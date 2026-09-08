@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T19:08:05.791Z",
+  "generatedAt": "2026-09-08T19:27:35.109Z",
   "collections": [
     {
       "name": "users",
@@ -2800,6 +2800,96 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "responsavel_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel_rg",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel_cpf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_sexo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "polo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status_aluno",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "liberar_apostila",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_fim_curso",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vendedor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "liberacao_certificado",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "aluno_bolsista",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tipo_acesso",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_login",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_password",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_photo",
+          "type": "file",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -4461,6 +4551,42 @@
         },
         {
           "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel_rg",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel_cpf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "polo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "funcionario_emissor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "aluno_bolsista",
           "type": "text",
           "required": false,
           "system": false

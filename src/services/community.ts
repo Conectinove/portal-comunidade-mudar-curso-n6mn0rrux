@@ -3328,6 +3328,10 @@ export async function updateStudentContract(
     .update<import('@/types/community').StudentContractRecord>(id, data)
 }
 
+export async function deleteStudentContract(id: string): Promise<boolean> {
+  return pb.collection('student_contracts').delete(id)
+}
+
 export async function getFinancialRules(): Promise<
   import('@/types/community').EnrollmentFinancialRulesRecord
 > {

@@ -34,7 +34,11 @@ routerAdd(
     const signatureCode = contract.getString('signature_code')
     let studentLogin = contract.getString('student_login')
     let studentPassword = contract.getString('student_password')
-    const eadUrl = contract.getString('ead_url') || 'http://ead.conectinove.com.br'
+    let eadUrl =
+      contract.getString('ead_url') || 'https://portal-comunidade-mudar-curso-93990.goskip.app'
+    if (eadUrl.includes('ead.conectinove.com.br')) {
+      eadUrl = 'https://portal-comunidade-mudar-curso-93990.goskip.app'
+    }
     const contractHtml = contract.getString('contract_html')
 
     // Garantir credenciais se ainda não existirem

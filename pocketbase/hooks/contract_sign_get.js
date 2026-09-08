@@ -63,7 +63,11 @@ routerAdd('GET', '/backend/v1/contract/sign/:token', (e) => {
     signed_at: contract.getString('signed_at'),
     signed_signer_name: contract.getString('signed_signer_name'),
     signed_content_hash: contract.getString('signed_content_hash'),
-    ead_url: contract.getString('ead_url') || 'http://ead.conectinove.com.br',
+    ead_url:
+      contract.getString('ead_url') &&
+      !contract.getString('ead_url').includes('ead.conectinove.com.br')
+        ? contract.getString('ead_url')
+        : 'https://portal-comunidade-mudar-curso-93990.goskip.app',
     student_login: contract.getString('student_login'),
     custom_fields: contract.get('custom_fields') || {},
   })

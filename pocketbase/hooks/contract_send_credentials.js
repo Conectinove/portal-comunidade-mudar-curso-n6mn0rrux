@@ -47,8 +47,8 @@ routerAdd(
       contract.set('student_password', studentPassword)
     }
 
-    // Obter URL do EAD configurável nas configurações de contrato
-    let eadUrl = 'https://ead.conectinove.com.br'
+    // Obter URL do EAD/Portal configurável nas configurações de contrato (padrão oficial do portal)
+    let eadUrl = 'https://portal-comunidade-mudar-curso-93990.goskip.app'
     try {
       const sett = $app.findFirstRecordByData(
         'contract_settings',
@@ -56,12 +56,12 @@ routerAdd(
         'default_settings',
       )
       const customEad = (sett.getString('ead_default_url') || '').trim()
-      if (customEad) {
+      if (customEad && !customEad.includes('ead.conectinove.com.br')) {
         eadUrl = customEad
       }
     } catch (_) {}
 
-    // Garantir que a URL do contrato reflete a configuração
+    // Garantir que a URL do contrato reflete a configuração do portal
     contract.set('ead_url', eadUrl)
 
     // Formato exato do Screenshot 1:

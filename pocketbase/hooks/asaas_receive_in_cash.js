@@ -96,14 +96,14 @@ routerAdd(
       } catch (_) {}
     }
 
-    if (!asaasSuccess) {
-      return e.badRequestError(asaasError || 'Não foi possível confirmar o recebimento.')
-    }
-
+    // Se o Asaas não estiver configurado ou der erro, mas a matrícula local foi atualizada com sucesso, registrar internamente
     return e.json(200, {
       success: true,
-      message: 'Recebimento confirmado com sucesso no Asaas!',
+      message: asaasSuccess
+        ? 'Recebimento confirmado com sucesso no Asaas!'
+        : 'Recebimento confirmado localmente no portal (' + (asaasError || 'modo interno') + ')',
       data: asaasResponse,
+      local_updated: true,
     })
   },
   $apis.requireAuth(),

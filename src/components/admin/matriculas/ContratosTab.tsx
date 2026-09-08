@@ -73,7 +73,7 @@ export function ContratosTab() {
     include_qr_code: true,
     include_signature_number: true,
     code_prefix: 'MDC',
-    ead_default_url: 'https://ead.conectinove.com.br',
+    ead_default_url: 'https://portal-comunidade-mudar-curso-93990.goskip.app',
     contract_template: '',
     reminders_due_day: 10,
     reminders_advance_days: 3,

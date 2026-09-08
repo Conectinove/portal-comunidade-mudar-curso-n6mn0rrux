@@ -393,7 +393,7 @@ routerAdd(
     // Obter prefixo do contrato configurado nas configurações de contrato e modelo padrão
     let contractPrefix = 'CTR'
     let signaturePrefix = 'MDC'
-    let eadUrlVal = 'http://ead.conectinove.com.br'
+    let eadUrlVal = 'https://portal-comunidade-mudar-curso-93990.goskip.app'
     let templateContent = ''
     try {
       const cSett = $app.findFirstRecordByData(
@@ -403,7 +403,10 @@ routerAdd(
       )
       if (cSett) {
         if (cSett.getString('code_prefix')) signaturePrefix = cSett.getString('code_prefix').trim()
-        if (cSett.getString('ead_default_url'))
+        if (
+          cSett.getString('ead_default_url') &&
+          !cSett.getString('ead_default_url').includes('ead.conectinove.com.br')
+        )
           eadUrlVal = cSett.getString('ead_default_url').trim()
 
         const defaultModelId = cSett.getString('default_model_id')
