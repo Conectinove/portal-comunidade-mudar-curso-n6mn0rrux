@@ -57,9 +57,8 @@ export const WIZARD_STEPS_DEF = [
   { step: 2, id: 'endereco', label: 'Endereço' },
   { step: 3, id: 'curso', label: 'Curso' },
   { step: 4, id: 'pagamento', label: 'Pagamento' },
-  { step: 5, id: 'checkout', label: 'Checkout MudarCurso' },
-  { step: 6, id: 'contrato', label: 'Contrato' },
-  { step: 7, id: 'revisao', label: 'Revisão Final' },
+  { step: 5, id: 'contrato', label: 'Contrato' },
+  { step: 6, id: 'revisao', label: 'Revisão Final' },
 ]
 
 export function PresencialSidebar({

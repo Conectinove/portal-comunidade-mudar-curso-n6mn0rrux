@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, FormEvent } from 'react'
 import {
   Users,
+  TrendingUp,
   Calendar,
   GraduationCap,
   Clock,
@@ -29,6 +30,9 @@ import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
+import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
+import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
+import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -874,6 +878,30 @@ export default function Gestao() {
             >
               <DollarSign className="h-4 w-4 text-emerald-500" />
               Financeiro
+            </TabsTrigger>
+          )}
+          {isAdmin && (
+            <TabsTrigger
+              value="fluxo-caixa"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5"
+            >
+              <DollarSign className="h-4 w-4 text-emerald-600" />
+              Fluxo de Caixa
+            </TabsTrigger>
+          )}
+          {isAdmin && (
+            <TabsTrigger
+              value="importar-alunos"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5"
+            >
+              <Users className="h-4 w-4 text-indigo-500" />
+              Importar Alunos
+            </TabsTrigger>
+          )}
+          {isAdmin && (
+            <TabsTrigger value="funil" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
+              <TrendingUp className="h-4 w-4 text-purple-600" />
+              Funil de Conversão
             </TabsTrigger>
           )}
           {isAdmin && (
@@ -2192,6 +2220,33 @@ export default function Gestao() {
                 void loadFinancialData()
               }}
             />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA FLUXO DE CAIXA COMPLETO */}
+        {/* ============================================================== */}
+        {isAdmin && (
+          <TabsContent value="fluxo-caixa" className="space-y-6">
+            <FluxoCaixaTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA IMPORTAR ALUNOS EM LOTE (CSV) */}
+        {/* ============================================================== */}
+        {isAdmin && (
+          <TabsContent value="importar-alunos" className="space-y-6">
+            <ImportarAlunosTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA FUNIL DE CONVERSÃO DE MATRÍCULAS */}
+        {/* ============================================================== */}
+        {isAdmin && (
+          <TabsContent value="funil" className="space-y-6">
+            <FunilConversaoTab />
           </TabsContent>
         )}
 

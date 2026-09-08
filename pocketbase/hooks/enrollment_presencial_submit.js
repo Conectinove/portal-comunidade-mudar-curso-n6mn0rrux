@@ -529,6 +529,33 @@ routerAdd(
     contract.set('sent_whatsapp', sentWhatsApp)
     $app.save(contract)
 
+    // Lançamento automático no fluxo de caixa se for pago
+    try {
+      const cashFlowCol = $app.findCollectionByNameOrId('cash_flow')
+      if (cashFlowCol) {
+        const cfRec = new Record(cashFlowCol)
+        cfRec.set('type', 'entrada')
+        cfRec.set('category', 'matricula')
+        cfRec.set(
+          'description',
+          'Matrícula Presencial - ' + studentName + ' (' + classNameStr + ')',
+        )
+        cfRec.set('amount', totalAmount)
+        cfRec.set('entry_date', new Date().toISOString())
+        cfRec.set('payment_method', paymentMethod === 'GRATIS' ? 'OUTRO' : paymentMethod)
+        cfRec.set('status', paymentStatus === 'paga' ? 'realizado' : 'previsto')
+        cfRec.set('enrollment', enrollment.id)
+        if (asaasPaymentId) cfRec.set('asaas_payment_id', asaasPaymentId)
+        cfRec.set(
+          'notes',
+          'Lançamento gerado via Nova Matrícula Presencial (Contrato: ' + contractNumber + ')',
+        )
+        $app.save(cfRec)
+      }
+    } catch (cfErr) {
+      console.log('Aviso ao alimentar cash_flow:', cfErr)
+    }
+
     return e.json(200, {
       success: true,
       enrollment_id: enrollment.id,

@@ -16,6 +16,8 @@ import { PresencialSidebar, type PresencialNavSection, WIZARD_STEPS_DEF } from '
 import { WizardProgressBar } from './WizardProgressBar'
 import { NovaMatriculaWizard } from './NovaMatriculaWizard'
 import { ListaMatriculas } from './ListaMatriculas'
+import { FluxoCaixaTab } from './FluxoCaixaTab'
+import { ImportarAlunosTab } from './ImportarAlunosTab'
 import { toast } from 'sonner'
 import {
   listCourses,
@@ -283,12 +285,16 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
             />
           )}
 
-          {/* Seções em Breve / Auxiliares com Tooltip explicativo */}
-          {(currentSection === 'importar-alunos' ||
-            currentSection.startsWith('turmas-') ||
+          {/* Seção Importar Alunos (CSV em Lote) */}
+          {currentSection === 'importar-alunos' && <ImportarAlunosTab />}
+
+          {/* Seção Fluxo de Caixa */}
+          {currentSection === 'fluxo-caixa' && <FluxoCaixaTab />}
+
+          {/* Seções Auxiliares com Informação Explicativa */}
+          {(currentSection.startsWith('turmas-') ||
             currentSection.startsWith('horarios-') ||
             currentSection.startsWith('financeiro-') ||
-            currentSection === 'fluxo-caixa' ||
             currentSection === 'contratos' ||
             currentSection === 'pedagogico') && (
             <Surface className="p-8 text-center space-y-4 max-w-xl mx-auto">
@@ -296,12 +302,12 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
                 <Clock className="h-6 w-6" />
               </div>
               <h3 className="text-base font-black">
-                Módulo em Sincronização: {currentSection.toUpperCase()}
+                Módulo Presencial Integrado: {currentSection.toUpperCase()}
               </h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Este módulo do painel administrativo está integrado à base de turmas e contratos. As
-                matrículas geradas no fluxo presencial já atualizam o Financeiro e as Turmas em
-                tempo real.
+                Este módulo do painel administrativo está integrado às turmas e contratos emitidos.
+                As matrículas geradas no fluxo presencial e as importações já alimentam o Fluxo de
+                Caixa e as Turmas em tempo real.
               </p>
               <div className="flex justify-center gap-3 pt-2">
                 <Button
@@ -312,15 +318,15 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
                   }}
                   className="gradient-button rounded-2xl text-xs font-black"
                 >
-                  Ir para Nova Matrícula
+                  Nova Matrícula Presencial
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setCurrentSection('matriculas-todas')}
+                  onClick={() => setCurrentSection('fluxo-caixa')}
                   className="rounded-2xl text-xs font-bold"
                 >
-                  Ver Lista de Matrículas
+                  Abrir Fluxo de Caixa
                 </Button>
               </div>
             </Surface>

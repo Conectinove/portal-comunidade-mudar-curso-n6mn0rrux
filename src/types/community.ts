@@ -1278,6 +1278,74 @@ export interface OnboardingPerformanceResponse {
   recent_events_count: number
 }
 
+export type CashFlowType = 'entrada' | 'saida'
+export type CashFlowCategory =
+  | 'matricula'
+  | 'mensalidade'
+  | 'material'
+  | 'servicos'
+  | 'salarios_professores'
+  | 'infraestrutura_polo'
+  | 'marketing_trafego'
+  | 'tecnologia_software'
+  | 'impostos_taxas'
+  | 'outros'
+
+export type CashFlowPaymentMethod =
+  | 'PIX'
+  | 'CARTAO'
+  | 'BOLETO'
+  | 'DINHEIRO'
+  | 'TRANSFERENCIA'
+  | 'OUTRO'
+
+export interface CashFlowRecord {
+  id: string
+  type: CashFlowType
+  category: CashFlowCategory
+  description: string
+  amount: number
+  entry_date: string
+  payment_method?: CashFlowPaymentMethod
+  status?: 'realizado' | 'previsto' | 'cancelado'
+  enrollment?: string
+  created_by?: string
+  asaas_payment_id?: string
+  receipt_url?: string
+  notes?: string
+  created: string
+  updated: string
+  expand?: {
+    enrollment?: EnrollmentRecord
+    created_by?: UserRecord
+  }
+}
+
+export interface FunnelMetricsResponse {
+  periodDays: number
+  visitorsCount: number
+  checkoutsCount: number
+  registersCount: number
+  paymentsGeneratedCount: number
+  enrollmentsPaidCount: number
+  conversionRates: {
+    visitorToCheckout: number
+    checkoutToRegister: number
+    registerToPayment: number
+    paymentToPaid: number
+    overallConversion: number
+  }
+  financials: {
+    totalReceived: number
+    totalForecast: number
+  }
+  topOrigins: Array<{
+    origin: string
+    count: number
+    percentage: number
+  }>
+}
+
 export const moodMeta: Record<
   MoodValue,
   { emoji: string; label: string; color: string; score: number }

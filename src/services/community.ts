@@ -3857,3 +3857,67 @@ export async function saveOnboardingAutoSettings(payload: {
     body: payload,
   })
 }
+
+// ============================================================================
+// FLUXO DE CAIXA (CASH FLOW)
+// ============================================================================
+
+export async function listCashFlowRecords(params?: {
+  startDate?: string
+  endDate?: string
+  type?: 'entrada' | 'saida' | 'todos'
+  category?: string
+  paymentMethod?: string
+}): Promise<import('@/types/community').CashFlowRecord[]> {
+  try {
+    const filters: string[] = ["id != ''"]
+    if (params?.type && params.type !== 'todos') {
+      filters.push(`type = "${params.type}"`)
+    }
+    if (params?.category && params.category !== 'todas') {
+      filters.push(`category = "${params.category}"`)
+    }
+    if (params?.paymentMethod && params.paymentMethod !== 'todas') {
+      filters.push(`payment_method = "${params.paymentMethod}"`)
+    }
+    if (params?.startDate) {
+      filters.push(`entry_date >= "${params.startDate} 00:00:00.000Z"`)
+    }
+    if (params?.endDate) {
+      filters.push(`entry_date <= "${params.endDate} 23:59:59.999Z"`)
+    }
+
+    return await pb
+      .collection('cash_flow')
+      .getFullList<import('@/types/community').CashFlowRecord>({
+        filter: filters.join(' && '),
+        sort: '-entry_date,-created',
+        expand: 'enrollment,created_by',
+      })
+  } catch (err) {
+    console.warn('listCashFlowRecords error:', err)
+    return []
+  }
+}
+
+export async function createCashFlowRecord(
+  data: Partial<import('@/types/community').CashFlowRecord>,
+): Promise<import('@/types/community').CashFlowRecord> {
+  const userId = pb.authStore.record?.id
+  return pb.collection('cash_flow').create<import('@/types/community').CashFlowRecord>({
+    ...data,
+    created_by: userId || data.created_by,
+    status: data.status || 'realizado',
+  })
+}
+
+export async function updateCashFlowRecord(
+  id: string,
+  data: Partial<import('@/types/community').CashFlowRecord>,
+): Promise<import('@/types/community').CashFlowRecord> {
+  return pb.collection('cash_flow').update<import('@/types/community').CashFlowRecord>(id, data)
+}
+
+export async function deleteCashFlowRecord(id: string): Promise<boolean> {
+  return pb.collection('cash_flow').delete(id)
+}
