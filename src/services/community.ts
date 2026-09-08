@@ -77,6 +77,31 @@ async function apiPost<T>(path: string, body: unknown): Promise<T> {
   return payload as T
 }
 
+async function apiGet<T>(path: string): Promise<T> {
+  const response = await fetch(`${apiBase}${path}`, {
+    method: 'GET',
+    headers: {
+      Authorization: pb.authStore.token,
+    },
+  })
+  const payload = (await response.json().catch(() => ({}))) as {
+    message?: string
+    error?: string
+    data?: Record<string, { message?: string }>
+  }
+  if (!response.ok) {
+    const fields: Record<string, string> = {}
+    for (const [field, detail] of Object.entries(payload.data || {})) {
+      if (detail?.message) fields[field] = detail.message
+    }
+    throw new CommunityApiError(
+      payload.error || payload.message || 'Não foi possível concluir a ação.',
+      fields,
+    )
+  }
+  return payload as T
+}
+
 export function backendUrl(path: string) {
   return `${apiBase}${path}`
 }
@@ -3146,4 +3171,30 @@ export async function finishLiveLesson(data: { class_id: string; lesson_id: stri
   attendees_count: number
 }> {
   return apiPost('/backend/v1/live-room/finish-lesson', data)
+}
+
+export async function getWhatsAppStatus(): Promise<
+  import('@/types/community').WhatsAppStatusResponse
+> {
+  return apiGet<import('@/types/community').WhatsAppStatusResponse>('/backend/v1/whatsapp/status')
+}
+
+export async function sendWhatsAppTest(data: {
+  phone: string
+  message?: string
+}): Promise<import('@/types/community').WhatsAppTestResponse> {
+  return apiPost<import('@/types/community').WhatsAppTestResponse>(
+    '/backend/v1/whatsapp/test-send',
+    data,
+  )
+}
+
+export async function updateUserPhone(
+  phone: string,
+): Promise<import('@/types/community').UserRecord> {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Usuário não autenticado.')
+  return pb
+    .collection('users')
+    .update<import('@/types/community').UserRecord>(currentUserId, { phone })
 }

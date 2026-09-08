@@ -148,6 +148,91 @@ cronAdd('community-event-24h-reminder', '*/30 * * * *', () => {
           $app.save(notif)
         } catch (_) {}
 
+        // 5.1 Enviar notificação WhatsApp via WATI (se o usuário tiver celular e opt-in ativo)
+        try {
+          let userPhone = user.getString('phone') || ''
+          let notifyWhatsapp = false
+          try {
+            const userSettingsList = $app.findRecordsByFilter(
+              'user_settings',
+              'user = "' + userId + '"',
+              'created',
+              1,
+              0,
+            )
+            if (userSettingsList.length > 0) {
+              notifyWhatsapp = userSettingsList[0].getBool('notify_whatsapp') === true
+            }
+          } catch (_) {}
+
+          if (notifyWhatsapp && userPhone) {
+            let cleanPhone = userPhone.replace(/\D/g, '')
+            if (cleanPhone.length === 10 || cleanPhone.length === 11) {
+              cleanPhone = '55' + cleanPhone
+            }
+
+            if (cleanPhone.length >= 12) {
+              let watiEndpoint = ($os.getenv('WATI_ENDPOINT') || '').trim()
+              let watiToken = (
+                $os.getenv('WATI_ACCESS_TOKEN') ||
+                $os.getenv('WHATSAPP_TOKEN') ||
+                ''
+              ).trim()
+
+              try {
+                const watiConfigs = $app.findRecordsByFilter(
+                  'whatsapp_config',
+                  "id != ''",
+                  'key',
+                  10,
+                  0,
+                )
+                for (const wc of watiConfigs) {
+                  const k = wc.getString('key')
+                  const v = wc.getString('value')
+                  if (k === 'endpoint' && !watiEndpoint) watiEndpoint = v.trim()
+                  if (k === 'access_token' && !watiToken) watiToken = v.trim()
+                }
+              } catch (_) {}
+
+              if (watiEndpoint && watiToken) {
+                if (watiEndpoint.endsWith('/')) watiEndpoint = watiEndpoint.slice(0, -1)
+                let authHdr = watiToken.toLowerCase().startsWith('bearer ')
+                  ? watiToken
+                  : 'Bearer ' + watiToken
+
+                const waText =
+                  '⏰ *Lembrete MudarCurso:* Olá, ' +
+                  userName +
+                  '! O evento "' +
+                  eventTitle +
+                  '" começa nas próximas 24h (' +
+                  dateFormatted +
+                  '). Prepare suas anotações e participe: ' +
+                  baseUrl +
+                  '/comunidade/eventos'
+
+                $http.send({
+                  url:
+                    watiEndpoint +
+                    '/api/v1/sendSessionMessage/' +
+                    cleanPhone +
+                    '?messageText=' +
+                    encodeURIComponent(waText),
+                  method: 'POST',
+                  headers: {
+                    Authorization: authHdr,
+                    accept: '*/*',
+                  },
+                  timeout: 10,
+                })
+              }
+            }
+          }
+        } catch (waErr) {
+          console.warn('Aviso: falha resiliente no envio de WhatsApp do lembrete de evento:', waErr)
+        }
+
         // 6. Enviar e-mail com branding oficial Planner 360
         try {
           const htmlBody =

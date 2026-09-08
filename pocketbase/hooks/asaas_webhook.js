@@ -70,6 +70,105 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (e) => {
           console.log('Erro ao enviar e-mail de confirmação de matrícula:', mailErr)
         }
       }
+
+      // Enviar WhatsApp via WATI para o aluno (se tiver celular e opt-in ou telefone cadastrado no enrollment/usuário)
+      try {
+        const studentUserId = enrollment.getString('student')
+        let studentUser = null
+        if (studentUserId) {
+          try {
+            studentUser = $app.findRecordById('users', studentUserId)
+          } catch (_) {}
+        }
+
+        let studentPhone = studentUser ? studentUser.getString('phone') || '' : ''
+        let notifyWhatsapp = false
+        if (studentUserId) {
+          try {
+            const userSettingsList = $app.findRecordsByFilter(
+              'user_settings',
+              'user = "' + studentUserId + '"',
+              'created',
+              1,
+              0,
+            )
+            if (userSettingsList.length > 0) {
+              notifyWhatsapp = userSettingsList[0].getBool('notify_whatsapp') === true
+            }
+          } catch (_) {}
+        }
+
+        // Se tem opt-in e telefone
+        if (notifyWhatsapp && studentPhone) {
+          let cleanPhone = studentPhone.replace(/\D/g, '')
+          if (cleanPhone.length === 10 || cleanPhone.length === 11) {
+            cleanPhone = '55' + cleanPhone
+          }
+
+          if (cleanPhone.length >= 12) {
+            let watiEndpoint = ($os.getenv('WATI_ENDPOINT') || '').trim()
+            let watiToken = (
+              $os.getenv('WATI_ACCESS_TOKEN') ||
+              $os.getenv('WHATSAPP_TOKEN') ||
+              ''
+            ).trim()
+
+            try {
+              const watiConfigs = $app.findRecordsByFilter(
+                'whatsapp_config',
+                "id != ''",
+                'key',
+                10,
+                0,
+              )
+              for (const wc of watiConfigs) {
+                const k = wc.getString('key')
+                const v = wc.getString('value')
+                if (k === 'endpoint' && !watiEndpoint) watiEndpoint = v.trim()
+                if (k === 'access_token' && !watiToken) watiToken = v.trim()
+              }
+            } catch (_) {}
+
+            if (watiEndpoint && watiToken) {
+              if (watiEndpoint.endsWith('/')) watiEndpoint = watiEndpoint.slice(0, -1)
+              let authHdr = watiToken.toLowerCase().startsWith('bearer ')
+                ? watiToken
+                : 'Bearer ' + watiToken
+              const siteUrl = ($os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br').replace(
+                /\/$/,
+                '',
+              )
+              const accessCode = enrollment.getString('access_code')
+              const studentName = enrollment.getString('student_name') || 'Aluno'
+
+              const waText =
+                '🎉 *Pagamento Confirmado!* Olá, ' +
+                studentName +
+                '! Sua matrícula na Comunidade MudarCurso foi aprovada com sucesso. Acesse suas aulas e acompanhe seu progresso pelo link: ' +
+                siteUrl +
+                '/aluno/' +
+                accessCode
+
+              $http.send({
+                url:
+                  watiEndpoint +
+                  '/api/v1/sendSessionMessage/' +
+                  cleanPhone +
+                  '?messageText=' +
+                  encodeURIComponent(waText),
+                method: 'POST',
+                headers: {
+                  Authorization: authHdr,
+                  accept: '*/*',
+                },
+                timeout: 10,
+              })
+            }
+          }
+        }
+      } catch (waErr) {
+        console.warn('Aviso: falha resiliente no envio de WhatsApp de confirmação Asaas:', waErr)
+      }
     } else if (isCancelled) {
       enrollment.set('payment_status', 'cancelada')
       $app.save(enrollment)

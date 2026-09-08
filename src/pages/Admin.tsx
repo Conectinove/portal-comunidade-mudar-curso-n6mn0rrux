@@ -82,6 +82,8 @@ import {
   getQuizSchedule,
   saveQuizSchedule,
   triggerPublishWeeklyChallengeNow,
+  getWhatsAppStatus,
+  sendWhatsAppTest,
 } from '@/services/community'
 import type {
   PostRecord,
@@ -92,6 +94,7 @@ import type {
   QuizTrack,
   QuizAdminStats,
   QuizScheduleRecord,
+  WhatsAppStatusResponse,
 } from '@/types/community'
 
 export default function Admin() {
@@ -180,6 +183,17 @@ export default function Admin() {
     active: true,
   })
   const [savingReward, setSavingReward] = useState(false)
+
+  // WhatsApp / WATI
+  const [whatsappStatus, setWhatsappStatus] = useState<WhatsAppStatusResponse | null>(null)
+  const [loadingWhatsapp, setLoadingWhatsapp] = useState(false)
+  const [testPhone, setTestPhone] = useState('')
+  const [testMessage, setTestMessage] = useState('')
+  const [sendingTestWa, setSendingTestWa] = useState(false)
+  const [lastTestResult, setLastTestResult] = useState<{
+    success: boolean
+    message: string
+  } | null>(null)
 
   // Gerenciamento de Simulados & Quizzes
   const openNewQuizModal = () => {
@@ -386,11 +400,66 @@ export default function Admin() {
   const [loadingMembers, setLoadingMembers] = useState(false)
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null)
 
+  // Carregar status do WhatsApp
+  const loadWhatsAppInfo = async () => {
+    setLoadingWhatsapp(true)
+    try {
+      const status = await getWhatsAppStatus()
+      setWhatsappStatus(status)
+      if (!testPhone && user?.phone) {
+        setTestPhone(user.phone)
+      }
+    } catch {
+      // Falha resiliente
+    } finally {
+      setLoadingWhatsapp(false)
+    }
+  }
+
+  const handleSendWaTest = async () => {
+    const rawDigits = testPhone.replace(/\D/g, '')
+    if (!rawDigits || rawDigits.length < 10) {
+      toast.error('Informe um número de celular válido com DDD para o teste.')
+      return
+    }
+
+    setSendingTestWa(true)
+    setLastTestResult(null)
+    try {
+      const res = await sendWhatsAppTest({
+        phone: testPhone,
+        message: testMessage.trim() || undefined,
+      })
+      if (res.success) {
+        toast.success('Mensagem de teste WhatsApp enviada com sucesso pela WATI! 🚀')
+        setLastTestResult({
+          success: true,
+          message: `Mensagem enviada com sucesso para +${res.phone || testPhone} (status ${res.status_code || 200}).`,
+        })
+      } else {
+        toast.error(`Falha no envio da mensagem: ${res.error || 'Erro retornado pela API WATI'}`)
+        setLastTestResult({
+          success: false,
+          message: res.error || 'A API WATI retornou erro ou status de recusa.',
+        })
+      }
+    } catch (err) {
+      toast.error('Erro de conexão ao enviar teste de WhatsApp.')
+      setLastTestResult({
+        success: false,
+        message: 'Erro de conexão ou servidor WATI inacessível.',
+      })
+    } finally {
+      setSendingTestWa(false)
+    }
+  }
+
   // Carregar visão geral
   const loadOverview = async () => {
     setLoadingStats(true)
     setLoadingQuizStats(true)
     try {
+      void loadWhatsAppInfo()
       const [
         allUsers,
         pendingP,
@@ -1671,12 +1740,146 @@ export default function Admin() {
         {/* TAB 4: CONFIGURAÇÕES DO ADMIN */}
         <TabsContent value="settings" className="space-y-4">
           <Surface className="p-5 space-y-4">
-            <h3 className="text-base font-black">Regras e Políticas Operacionais</h3>
-            <p className="text-xs text-muted-foreground">
-              Ajustes globais do ambiente que afetam todos os usuários da Comunidade MudarCurso.
-            </p>
+            <div className="flex items-center justify-between border-b border-violet-100 pb-3 dark:border-violet-900/50">
+              <div>
+                <h3 className="text-base font-black">Integração WhatsApp — WATI (wati.io)</h3>
+                <p className="text-xs text-muted-foreground">
+                  Status de conexão da API oficial WhatsApp e simulador de envio para
+                  administradores.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {loadingWhatsapp ? (
+                  <span className="text-xs text-muted-foreground">Verificando…</span>
+                ) : whatsappStatus?.connected ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    Conectado (WATI Ativo)
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-xs font-black text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                    <span className="h-2 w-2 rounded-full bg-rose-500" />
+                    Desconectado
+                  </span>
+                )}
+              </div>
+            </div>
 
-            <div className="divide-y divide-violet-100 dark:divide-violet-900/50">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3.5 dark:border-violet-900/40 dark:bg-white/5">
+                <span className="text-[11px] font-black uppercase text-muted-foreground block mb-1">
+                  Perfil Cadastrado
+                </span>
+                <span className="text-sm font-black text-foreground">
+                  {whatsappStatus?.profile_name || 'Donna Simpática'}
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3.5 dark:border-violet-900/40 dark:bg-white/5">
+                <span className="text-[11px] font-black uppercase text-muted-foreground block mb-1">
+                  Número Remetente
+                </span>
+                <span className="text-sm font-black text-foreground font-mono">
+                  {whatsappStatus?.sender_phone || '+556992686170'}
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3.5 dark:border-violet-900/40 dark:bg-white/5">
+                <span className="text-[11px] font-black uppercase text-muted-foreground block mb-1">
+                  Phone Number ID
+                </span>
+                <span className="text-xs font-black text-foreground font-mono">
+                  {whatsappStatus?.phone_number_id || '1238595032673922'}
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3.5 dark:border-violet-900/40 dark:bg-white/5">
+                <span className="text-[11px] font-black uppercase text-muted-foreground block mb-1">
+                  BSUID / Atributo
+                </span>
+                <span
+                  className="text-xs font-black text-foreground font-mono truncate block"
+                  title={whatsappStatus?.bsuid}
+                >
+                  {whatsappStatus?.bsuid || 'BR.3315415158637582'}
+                </span>
+              </div>
+            </div>
+
+            {/* Teste de Envio */}
+            <div className="rounded-2xl border border-violet-200/80 bg-gradient-to-r from-violet-50/40 to-pink-50/30 p-4 space-y-3 dark:border-violet-900/40 dark:bg-violet-950/10">
+              <div className="flex items-center justify-between">
+                <div>
+                  <strong className="block text-xs font-black text-foreground">
+                    Teste de Envio de WhatsApp (Disparo Real WATI)
+                  </strong>
+                  <span className="text-[11px] text-muted-foreground">
+                    Envie uma mensagem instantânea para o seu próprio número ou destinatário de
+                    homologação.
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end pt-1">
+                <div>
+                  <label className="text-[11px] font-black text-muted-foreground block mb-1">
+                    Número do Destinatário (com DDD)
+                  </label>
+                  <Input
+                    type="tel"
+                    value={testPhone}
+                    onChange={(e) => setTestPhone(e.target.value)}
+                    placeholder="(69) 99268-6170"
+                    className="rounded-xl text-xs font-bold bg-white dark:bg-card"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-black text-muted-foreground block mb-1">
+                    Mensagem Personalizada (opcional)
+                  </label>
+                  <Input
+                    value={testMessage}
+                    onChange={(e) => setTestMessage(e.target.value)}
+                    placeholder="Deixe em branco para usar a mensagem padrão de teste"
+                    className="rounded-xl text-xs bg-white dark:bg-card"
+                  />
+                </div>
+
+                <div>
+                  <Button
+                    onClick={() => void handleSendWaTest()}
+                    disabled={sendingTestWa}
+                    className="gradient-button w-full rounded-xl text-xs font-black h-9"
+                  >
+                    {sendingTestWa ? (
+                      <>
+                        <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        Disparando…
+                      </>
+                    ) : (
+                      'Disparar Teste WhatsApp'
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              {lastTestResult && (
+                <div
+                  className={cn(
+                    'rounded-xl p-3 text-xs font-bold flex items-center gap-2 border',
+                    lastTestResult.success
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300'
+                      : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-300',
+                  )}
+                >
+                  <span className="text-base">{lastTestResult.success ? '✅' : '⚠️'}</span>
+                  <span>{lastTestResult.message}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 divide-y divide-violet-100 dark:divide-violet-900/50">
               <div className="flex items-center justify-between py-3">
                 <div>
                   <strong className="block text-sm font-black">Moderação Prévia de Posts</strong>

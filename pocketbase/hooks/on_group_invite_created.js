@@ -44,6 +44,92 @@ onRecordAfterCreateSuccess((e) => {
       notif.set('read', false)
       $app.save(notif)
 
+      // 1.1 Enviar notificação WhatsApp via WATI (se o convidado tiver celular e opt-in ativo)
+      try {
+        let inviteePhone = invitee.getString('phone') || ''
+        let notifyWhatsapp = false
+        try {
+          const userSettingsList = $app.findRecordsByFilter(
+            'user_settings',
+            'user = "' + inviteeId + '"',
+            'created',
+            1,
+            0,
+          )
+          if (userSettingsList.length > 0) {
+            notifyWhatsapp = userSettingsList[0].getBool('notify_whatsapp') === true
+          }
+        } catch (_) {}
+
+        if (notifyWhatsapp && inviteePhone) {
+          let cleanPhone = inviteePhone.replace(/\D/g, '')
+          if (cleanPhone.length === 10 || cleanPhone.length === 11) {
+            cleanPhone = '55' + cleanPhone
+          }
+
+          if (cleanPhone.length >= 12) {
+            let watiEndpoint = ($os.getenv('WATI_ENDPOINT') || '').trim()
+            let watiToken = (
+              $os.getenv('WATI_ACCESS_TOKEN') ||
+              $os.getenv('WHATSAPP_TOKEN') ||
+              ''
+            ).trim()
+
+            try {
+              const watiConfigs = $app.findRecordsByFilter(
+                'whatsapp_config',
+                "id != ''",
+                'key',
+                10,
+                0,
+              )
+              for (const wc of watiConfigs) {
+                const k = wc.getString('key')
+                const v = wc.getString('value')
+                if (k === 'endpoint' && !watiEndpoint) watiEndpoint = v.trim()
+                if (k === 'access_token' && !watiToken) watiToken = v.trim()
+              }
+            } catch (_) {}
+
+            if (watiEndpoint && watiToken) {
+              if (watiEndpoint.endsWith('/')) watiEndpoint = watiEndpoint.slice(0, -1)
+              let authHdr = watiToken.toLowerCase().startsWith('bearer ')
+                ? watiToken
+                : 'Bearer ' + watiToken
+              const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
+
+              const waText =
+                '🔒 *Convite MudarCurso:* Olá, ' +
+                (invitee.getString('name') || 'Membro') +
+                '! ' +
+                inviterName +
+                ' convidou você para o grupo exclusivo "' +
+                groupName +
+                '". Acesse para aceitar: ' +
+                baseUrl +
+                '/comunidade/grupos'
+
+              $http.send({
+                url:
+                  watiEndpoint +
+                  '/api/v1/sendSessionMessage/' +
+                  cleanPhone +
+                  '?messageText=' +
+                  encodeURIComponent(waText),
+                method: 'POST',
+                headers: {
+                  Authorization: authHdr,
+                  accept: '*/*',
+                },
+                timeout: 10,
+              })
+            }
+          }
+        }
+      } catch (waErr) {
+        console.warn('Aviso: falha resiliente no envio de WhatsApp do convite de grupo:', waErr)
+      }
+
       // 2. Disparo de e-mail ao convidado
       const inviteeEmail = invitee.getString('email')
       if (inviteeEmail) {

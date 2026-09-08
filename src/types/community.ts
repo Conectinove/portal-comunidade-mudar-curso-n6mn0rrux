@@ -6,6 +6,7 @@ export type UserRecord = RecordModel & {
   avatar?: string
   role?: 'admin' | 'member'
   disabled?: boolean
+  phone?: string
   xp_month: number
   xp_total: number
   level: number
@@ -376,8 +377,28 @@ export type UserSettingsRecord = RecordModel & {
   notify_weekly_report?: boolean
   notify_event_broadcast?: boolean
   notify_event_reminder_24h?: boolean
+  notify_whatsapp?: boolean
   last_reengagement_email_at?: string
   accent: 'violeta' | 'rosa' | 'oceano'
+}
+
+export type WhatsAppStatusResponse = {
+  connected: boolean
+  endpoint: string
+  profile_name: string
+  sender_phone: string
+  phone_number_id: string
+  bsuid: string
+  contact_attribute: string
+}
+
+export type WhatsAppTestResponse = {
+  success: boolean
+  status_code?: number
+  phone?: string
+  message?: string
+  error?: string
+  wati_response?: unknown
 }
 
 export type MonthlyGoalCategory = 'aulas' | 'horas' | 'ofensiva' | 'simulado' | 'geral'

@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react'
 import {
   BellRing,
   Check,
+  CheckCircle2,
   Clipboard,
   Cloud,
   Copy,
   ExternalLink,
   Laptop,
   LoaderCircle,
+  MessageSquare,
   Palette,
+  Phone,
   PlugZap,
   Share2,
   SlidersHorizontal,
@@ -17,6 +20,7 @@ import {
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { PageHeader, Surface } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
@@ -29,7 +33,7 @@ import {
   showPushNotification,
 } from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
-import { getSettings, saveSettings } from '@/services/community'
+import { getSettings, saveSettings, updateUserPhone } from '@/services/community'
 import type { UserSettingsRecord } from '@/types/community'
 
 const accents: Array<{
@@ -79,8 +83,11 @@ export default function Configuracoes() {
     notify_weekly_report: true,
     notify_event_broadcast: true,
     notify_event_reminder_24h: true,
+    notify_whatsapp: false,
     accent: 'violeta' as UserSettingsRecord['accent'],
   })
+  const [phoneInput, setPhoneInput] = useState('')
+  const [savingPhone, setSavingPhone] = useState(false)
   const [pushEnabled, setPushEnabled] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -88,6 +95,12 @@ export default function Configuracoes() {
   useEffect(() => {
     setPushEnabled(isPushEnabledByUser())
   }, [])
+
+  useEffect(() => {
+    if (user?.phone) {
+      setPhoneInput(formatBrazilianPhone(user.phone))
+    }
+  }, [user?.phone])
 
   useEffect(() => {
     getSettings()
@@ -99,12 +112,47 @@ export default function Configuracoes() {
             notify_weekly_report: value.notify_weekly_report ?? true,
             notify_event_broadcast: value.notify_event_broadcast ?? true,
             notify_event_reminder_24h: value.notify_event_reminder_24h ?? true,
+            notify_whatsapp: value.notify_whatsapp ?? false,
             accent: value.accent || 'violeta',
           })
       })
       .catch(() => toast.error('Não foi possível carregar suas preferências.'))
       .finally(() => setLoading(false))
   }, [])
+
+  function formatBrazilianPhone(val: string) {
+    const digits = val.replace(/\D/g, '')
+    if (!digits) return ''
+    // Retira código 55 se estiver no início para exibição amigável
+    const local = digits.startsWith('55') && digits.length > 10 ? digits.slice(2) : digits
+    if (local.length <= 2) return `(${local}`
+    if (local.length <= 7) return `(${local.slice(0, 2)}) ${local.slice(2)}`
+    if (local.length <= 11)
+      return `(${local.slice(0, 2)}) ${local.slice(2, 7)}-${local.slice(7, 11)}`
+    return `(${local.slice(0, 2)}) ${local.slice(2, 7)}-${local.slice(7, 11)}`
+  }
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const formatted = formatBrazilianPhone(e.target.value)
+    setPhoneInput(formatted)
+  }
+
+  const handleSavePhone = async () => {
+    const raw = phoneInput.replace(/\D/g, '')
+    if (raw && (raw.length < 10 || raw.length > 13)) {
+      toast.error('Informe um número de celular válido com DDD (ex: (11) 98765-4321).')
+      return
+    }
+    setSavingPhone(true)
+    try {
+      await updateUserPhone(phoneInput)
+      toast.success('Número de WhatsApp salvo com sucesso!')
+    } catch {
+      toast.error('Não foi possível atualizar o número de celular.')
+    } finally {
+      setSavingPhone(false)
+    }
+  }
   useEffect(() => {
     const selected = accents.find((item) => item.key === settings.accent)!
     document.documentElement.style.setProperty('--accent-from', selected.from)
@@ -139,9 +187,13 @@ export default function Configuracoes() {
       | 'notify_events'
       | 'notify_weekly_report'
       | 'notify_event_broadcast'
-      | 'notify_event_reminder_24h',
+      | 'notify_event_reminder_24h'
+      | 'notify_whatsapp',
     value: boolean,
   ) => {
+    if (key === 'notify_whatsapp' && value && !phoneInput.trim()) {
+      toast.info('Para ativar notificações por WhatsApp, cadastre seu número de celular primeiro.')
+    }
     const next = { ...settings, [key]: value }
     setSettings(next)
     void persist(next)
@@ -313,6 +365,87 @@ export default function Configuracoes() {
               </label>{' '}
             </div>
           </Surface>
+
+          {/* NOVA SEÇÃO: NOTIFICAÇÕES WHATSAPP */}
+          <Surface id="whatsapp" className="settings-card settings-wide">
+            <div className="settings-title">
+              <MessageSquare className="text-emerald-500" />
+              <div>
+                <h2>Notificações por WhatsApp</h2>
+                <p>Receba avisos instantâneos e lembretes direto no seu celular via WATI.</p>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/40 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <span className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                      Opt-in Seguro e Resiliente
+                    </span>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Lembretes 24h antes de eventos ao vivo, convites de grupos de estudo, conexões
+                      de amigos e confirmação de matrícula no curso SERPRÓ.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 self-end sm:self-auto">
+                    <label
+                      htmlFor="toggle-whatsapp"
+                      className="text-xs font-black text-foreground cursor-pointer"
+                    >
+                      {settings.notify_whatsapp ? 'Ativado' : 'Desativado'}
+                    </label>
+                    <Switch
+                      id="toggle-whatsapp"
+                      checked={settings.notify_whatsapp}
+                      onCheckedChange={(value) => update('notify_whatsapp', value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label className="text-xs font-black text-foreground flex items-center gap-1.5">
+                    <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                    Número do seu WhatsApp (com DDD)
+                  </label>
+                  <Input
+                    type="tel"
+                    value={phoneInput}
+                    onChange={handlePhoneChange}
+                    placeholder="(69) 99268-6170"
+                    className="rounded-xl text-xs font-bold"
+                  />
+                  <span className="text-[11px] text-muted-foreground block">
+                    Utilizamos formato padrão brasileiro com DDD. Apenas notificações essenciais de
+                    estudo.
+                  </span>
+                </div>
+
+                <div>
+                  <Button
+                    onClick={() => void handleSavePhone()}
+                    disabled={savingPhone}
+                    variant="outline"
+                    className="w-full rounded-xl text-xs font-black border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                  >
+                    {savingPhone ? (
+                      <>
+                        <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        Salvando…
+                      </>
+                    ) : (
+                      'Salvar Celular'
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Surface>
+
           <Surface id="personalizacao" className="settings-card">
             <div className="settings-title">
               <Palette />
