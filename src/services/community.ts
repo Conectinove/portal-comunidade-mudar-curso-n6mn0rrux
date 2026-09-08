@@ -2875,3 +2875,248 @@ export async function listUnifiedCalendarItems(): Promise<CalendarUnifiedItem[]>
 
   return items
 }
+
+/* ==========================================================================
+   Gestão de Turmas, Painel do Professor, Asaas e Sala Ao Vivo
+   ========================================================================== */
+
+export async function listCourses(): Promise<import('@/types/community').CourseRecord[]> {
+  return pb.collection('courses').getFullList({
+    sort: '-created',
+  })
+}
+
+export async function listCourseClasses(): Promise<
+  import('@/types/community').CourseClassRecord[]
+> {
+  return pb.collection('course_classes').getFullList({
+    sort: 'name',
+    expand: 'course,teacher',
+  })
+}
+
+export async function createCourseClass(data: {
+  name: string
+  course: string
+  teacher?: string
+  schedule_days?: string
+  schedule_start_time?: string
+  schedule_end_time?: string
+  status: 'planejada' | 'ativa' | 'concluida'
+}): Promise<import('@/types/community').CourseClassRecord> {
+  return pb.collection('course_classes').create(data, {
+    expand: 'course,teacher',
+  })
+}
+
+export async function updateCourseClass(
+  id: string,
+  data: Partial<{
+    name: string
+    course: string
+    teacher?: string
+    schedule_days?: string
+    schedule_start_time?: string
+    schedule_end_time?: string
+    status: 'planejada' | 'ativa' | 'concluida'
+    is_live: boolean
+    current_lesson_id?: string
+    live_started_at?: string
+  }>,
+): Promise<import('@/types/community').CourseClassRecord> {
+  return pb.collection('course_classes').update(id, data, {
+    expand: 'course,teacher',
+  })
+}
+
+export async function deleteCourseClass(id: string): Promise<boolean> {
+  return pb.collection('course_classes').delete(id)
+}
+
+export async function listClassLessons(
+  classId: string,
+): Promise<import('@/types/community').ClassLessonRecord[]> {
+  return pb.collection('class_lessons').getFullList({
+    filter: `class = "${classId}"`,
+    sort: 'order',
+  })
+}
+
+export async function createClassLesson(data: {
+  class: string
+  title: string
+  order: number
+  scheduled_date?: string
+  status: 'agendada' | 'em_andamento' | 'concluida'
+  summary?: string
+  material_url?: string
+  recording_url?: string
+  duration_minutes?: number
+}): Promise<import('@/types/community').ClassLessonRecord> {
+  return pb.collection('class_lessons').create(data)
+}
+
+export async function updateClassLesson(
+  id: string,
+  data: Partial<{
+    title: string
+    order: number
+    scheduled_date?: string
+    status: 'agendada' | 'em_andamento' | 'concluida'
+    summary?: string
+    material_url?: string
+    recording_url?: string
+    started_at?: string
+    ended_at?: string
+    duration_minutes?: number
+    attendees_count?: number
+  }>,
+): Promise<import('@/types/community').ClassLessonRecord> {
+  return pb.collection('class_lessons').update(id, data)
+}
+
+export async function deleteClassLesson(id: string): Promise<boolean> {
+  return pb.collection('class_lessons').delete(id)
+}
+
+export async function listEnrollments(
+  classId?: string,
+): Promise<import('@/types/community').EnrollmentRecord[]> {
+  const filter = classId ? `class = "${classId}"` : ''
+  return pb.collection('enrollments').getFullList({
+    filter,
+    sort: '-created',
+    expand: 'student,class,course',
+  })
+}
+
+export async function updateEnrollmentPaymentStatus(
+  enrollmentId: string,
+  status: 'pendente' | 'paga' | 'cancelada',
+): Promise<import('@/types/community').EnrollmentRecord> {
+  const updateData: Record<string, unknown> = { payment_status: status }
+  if (status === 'paga') {
+    updateData.paid_at = new Date().toISOString()
+  }
+  return pb.collection('enrollments').update(enrollmentId, updateData, {
+    expand: 'student,class,course',
+  })
+}
+
+export async function createEnrollment(data: {
+  student: string
+  class: string
+  course?: string
+  payment_status: 'pendente' | 'paga' | 'cancelada'
+  amount: number
+  access_code: string
+  student_name?: string
+  student_email?: string
+  student_cpf?: string
+  asaas_payment_id?: string
+  asaas_invoice_url?: string
+}): Promise<import('@/types/community').EnrollmentRecord> {
+  return pb.collection('enrollments').create(data, {
+    expand: 'student,class,course',
+  })
+}
+
+export async function deleteEnrollment(id: string): Promise<boolean> {
+  return pb.collection('enrollments').delete(id)
+}
+
+export async function createAsaasCharge(data: {
+  course_id: string
+  class_id: string
+  student_name: string
+  student_email: string
+  student_cpf?: string
+}): Promise<{
+  enrollment_id: string
+  access_code: string
+  payment_status: 'pendente' | 'paga' | 'cancelada'
+  amount: number
+  asaas_payment_id?: string
+  asaas_invoice_url?: string
+  is_real_asaas_configured: boolean
+  class_name: string
+  course_title: string
+  notice: string
+}> {
+  return apiPost('/backend/v1/asaas/create-charge', data)
+}
+
+export async function getStudentPortalData(
+  accessCode: string,
+): Promise<import('@/types/community').StudentPortalData> {
+  const url = backendUrl(`/backend/v1/student/portal/${encodeURIComponent(accessCode)}`)
+  const res = await fetch(url)
+  if (!res.ok) {
+    throw new CommunityApiError(
+      'Não foi possível carregar os dados do aluno. Código inválido ou inexistente.',
+    )
+  }
+  return res.json()
+}
+
+export async function sendLiveRoomPresence(data: {
+  class_id: string
+  action: 'enter' | 'leave' | 'heartbeat'
+  lesson_title?: string
+}): Promise<{
+  success: boolean
+  action: string
+  class_id: string
+  active_count: number
+}> {
+  return apiPost('/backend/v1/live-room/presence', data)
+}
+
+export async function listLiveRoomEvents(
+  classId: string,
+): Promise<import('@/types/community').LiveRoomEventRecord[]> {
+  return pb.collection('live_room_events').getFullList({
+    filter: `class = "${classId}" && active = true`,
+    sort: '-updated',
+    expand: 'user',
+  })
+}
+
+export async function listLiveRoomMessages(
+  classId: string,
+): Promise<import('@/types/community').LiveRoomMessageRecord[]> {
+  return pb.collection('live_room_messages').getFullList({
+    filter: `class = "${classId}"`,
+    sort: 'created',
+    expand: 'author',
+  })
+}
+
+export async function sendLiveRoomMessage(
+  classId: string,
+  content: string,
+  type: 'chat' | 'system' | 'announcement' = 'chat',
+): Promise<import('@/types/community').LiveRoomMessageRecord> {
+  const userId = pb.authStore.record?.id
+  return pb.collection('live_room_messages').create(
+    {
+      class: classId,
+      author: userId || null,
+      content,
+      type,
+    },
+    {
+      expand: 'author',
+    },
+  )
+}
+
+export async function finishLiveLesson(data: { class_id: string; lesson_id: string }): Promise<{
+  success: boolean
+  class_id: string
+  lesson_id: string
+  lesson_status: string
+  attendees_count: number
+}> {
+  return apiPost('/backend/v1/live-room/finish-lesson', data)
+}

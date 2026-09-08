@@ -84,6 +84,13 @@ import { cn } from '@/lib/utils'
 
 const exploreTiles = [
   {
+    title: 'Gestão de Turmas',
+    caption: 'Grade, turmas, Asaas & ao vivo',
+    icon: Sparkles,
+    path: '/gestao',
+    color: 'pink',
+  },
+  {
     title: 'Sala de Aula',
     caption: 'Aulas e trilhas de estudo',
     icon: GraduationCap,

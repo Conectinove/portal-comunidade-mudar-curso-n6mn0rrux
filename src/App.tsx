@@ -27,6 +27,8 @@ import ValidarCertificado from '@/pages/ValidarCertificado'
 import Materiais from '@/pages/Materiais'
 import Calendario from '@/pages/Calendario'
 import Indicacoes from '@/pages/Indicacoes'
+import Gestao from '@/pages/Gestao'
+import TelaPublicaAluno from '@/pages/TelaPublicaAluno'
 
 export default function App() {
   return (
@@ -38,8 +40,11 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
+            <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
             <Route element={<Layout />}>
               <Route path="/comunidade" element={<Index />} />
+              <Route path="/gestao" element={<Gestao />} />
+              <Route path="/comunidade/gestao" element={<Gestao />} />
               <Route path="/comunidade/feed" element={<Feed />} />
               <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
               <Route path="/comunidade/metas" element={<Metas />} />

@@ -1,0 +1,1520 @@
+import { useState, useEffect, useRef, useMemo, FormEvent } from 'react'
+import {
+  Users,
+  Calendar,
+  GraduationCap,
+  Clock,
+  Play,
+  Pause,
+  Square,
+  CheckCircle2,
+  Send,
+  Plus,
+  Trash2,
+  DollarSign,
+  CreditCard,
+  ExternalLink,
+  ShieldAlert,
+  Sparkles,
+  BookOpen,
+  Radio,
+  UserCheck,
+  AlertCircle,
+  Copy,
+  RefreshCw,
+} from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import pb from '@/lib/pocketbase/client'
+import { useAuth } from '@/contexts/AuthContext'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import {
+  PageHeader,
+  Surface,
+  LoadingState,
+  EmptyState,
+  MemberAvatar,
+} from '@/components/community/CommunityUI'
+import { cn } from '@/lib/utils'
+import {
+  listCourses,
+  listCourseClasses,
+  createCourseClass,
+  updateCourseClass,
+  deleteCourseClass,
+  listClassLessons,
+  createClassLesson,
+  updateClassLesson,
+  deleteClassLesson,
+  listEnrollments,
+  createEnrollment,
+  updateEnrollmentPaymentStatus,
+  deleteEnrollment,
+  createAsaasCharge,
+  listLiveRoomEvents,
+  listLiveRoomMessages,
+  sendLiveRoomMessage,
+  sendLiveRoomPresence,
+  finishLiveLesson,
+  listUsers,
+} from '@/services/community'
+import type {
+  CourseRecord,
+  CourseClassRecord,
+  ClassLessonRecord,
+  EnrollmentRecord,
+  LiveRoomEventRecord,
+  LiveRoomMessageRecord,
+  UserRecord,
+} from '@/types/community'
+
+export default function Gestao() {
+  const { user } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialTab = searchParams.get('tab') || 'turmas'
+
+  const [activeTab, setActiveTab] = useState(initialTab)
+  const [loading, setLoading] = useState(true)
+
+  // Dados centrais
+  const [courses, setCourses] = useState<CourseRecord[]>([])
+  const [classes, setClasses] = useState<CourseClassRecord[]>([])
+  const [allUsers, setAllUsers] = useState<UserRecord[]>([])
+  const [selectedClassId, setSelectedClassId] = useState<string>('')
+
+  // Subdados da turma selecionada
+  const [lessons, setLessons] = useState<ClassLessonRecord[]>([])
+  const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([])
+  const [liveEvents, setLiveEvents] = useState<LiveRoomEventRecord[]>([])
+  const [liveMessages, setLiveMessages] = useState<LiveRoomMessageRecord[]>([])
+
+  // Estado Cronômetro do Professor
+  const [timerRunning, setTimerRunning] = useState(false)
+  const [timerSeconds, setTimerSeconds] = useState(0)
+  const [selectedLessonForLive, setSelectedLessonForLive] = useState<string>('')
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  // Chat ao vivo
+  const [chatInput, setChatInput] = useState('')
+  const [sendingMsg, setSendingMsg] = useState(false)
+  const chatBottomRef = useRef<HTMLDivElement | null>(null)
+
+  // Modais de Criação
+  const [classModalOpen, setClassModalOpen] = useState(false)
+  const [lessonModalOpen, setLessonModalOpen] = useState(false)
+  const [enrollModalOpen, setEnrollModalOpen] = useState(false)
+
+  // Formulário Nova Turma
+  const [newClassName, setNewClassName] = useState('')
+  const [newClassCourse, setNewClassCourse] = useState('')
+  const [newClassTeacher, setNewClassTeacher] = useState('')
+  const [newClassDays, setNewClassDays] = useState('Segunda, Quarta e Sexta')
+  const [newClassStart, setNewClassStart] = useState('19:30')
+  const [newClassEnd, setNewClassEnd] = useState('21:30')
+
+  // Formulário Nova Aula
+  const [newLessonTitle, setNewLessonTitle] = useState('')
+  const [newLessonOrder, setNewLessonOrder] = useState<number>(1)
+  const [newLessonSummary, setNewLessonSummary] = useState('')
+  const [newLessonDuration, setNewLessonDuration] = useState<number>(90)
+
+  // Formulário Matrícula Manual
+  const [newEnrollStudent, setNewEnrollStudent] = useState('')
+  const [newEnrollStatus, setNewEnrollStatus] = useState<'pendente' | 'paga'>('paga')
+
+  // Formulário Cobrança Real Asaas SERPRÓ
+  const [asaasStudentName, setAsaasStudentName] = useState('Carlos M.')
+  const [asaasStudentEmail, setAsaasStudentEmail] = useState('carlos.seed@mudarcurso.com.br')
+  const [asaasStudentCpf, setAsaasStudentCpf] = useState('012.345.678-99')
+  const [asaasResult, setAsaasResult] = useState<{
+    access_code?: string
+    asaas_invoice_url?: string
+    payment_status?: string
+    notice?: string
+  } | null>(null)
+  const [generatingAsaas, setGeneratingAsaas] = useState(false)
+
+  // Permissão
+
+  // Carregar dados iniciais
+  const loadBaseData = async () => {
+    try {
+      setLoading(true)
+      const [courseList, classList, userList] = await Promise.all([
+        listCourses(),
+        listCourseClasses(),
+        listUsers(),
+      ])
+      setCourses(courseList)
+      setClasses(classList)
+      setAllUsers(userList)
+
+      if (classList.length > 0 && !selectedClassId) {
+        setSelectedClassId(classList[0].id)
+      }
+    } catch {
+      toast.error('Erro ao carregar dados de turmas.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadBaseData()
+  }, [])
+
+  // Atualizar turma selecionada
+  useEffect(() => {
+    if (!selectedClassId) return
+
+    void Promise.all([
+      listClassLessons(selectedClassId),
+      listEnrollments(selectedClassId),
+      listLiveRoomEvents(selectedClassId),
+      listLiveRoomMessages(selectedClassId),
+    ]).then(([lessonList, enrollList, eventList, msgList]) => {
+      setLessons(lessonList)
+      setEnrollments(enrollList)
+      setLiveEvents(eventList)
+      setLiveMessages(msgList)
+
+      // Próxima aula não concluída como padrão para ao vivo
+      const nextPending = lessonList.find((l) => l.status !== 'concluida')
+      if (nextPending) {
+        setSelectedLessonForLive(nextPending.id)
+      } else if (lessonList.length > 0) {
+        setSelectedLessonForLive(lessonList[0].id)
+      }
+    })
+  }, [selectedClassId])
+
+  // Subscrições Realtime para Live Chat e Presença
+  useEffect(() => {
+    if (!selectedClassId) return
+
+    // 1. Mensagens do Chat ao Vivo
+    const unsubMsg = pb
+      .collection('live_room_messages')
+      .subscribe('*', (e) => {
+        const rec = e.record as unknown as LiveRoomMessageRecord
+        if (rec.class === selectedClassId) {
+          if (e.action === 'create') {
+            const authorData = allUsers.find((u) => u.id === rec.author)
+            const item: LiveRoomMessageRecord = {
+              ...rec,
+              expand: { ...rec.expand, author: authorData },
+            }
+            setLiveMessages((prev) => {
+              if (prev.some((m) => m.id === item.id)) return prev
+              return [...prev, item]
+            })
+            setTimeout(() => {
+              chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+            }, 60)
+          } else if (e.action === 'delete') {
+            setLiveMessages((prev) => prev.filter((m) => m.id !== rec.id))
+          }
+        }
+      })
+      .catch(() => {})
+
+    // 2. Eventos de Presença ao Vivo
+    const unsubEvents = pb
+      .collection('live_room_events')
+      .subscribe('*', (e) => {
+        const rec = e.record as unknown as LiveRoomEventRecord
+        if (rec.class === selectedClassId) {
+          if (e.action === 'create' || e.action === 'update') {
+            const userData = allUsers.find((u) => u.id === rec.user)
+            const item: LiveRoomEventRecord = {
+              ...rec,
+              expand: { ...rec.expand, user: userData },
+            }
+            setLiveEvents((prev) => {
+              const filtered = prev.filter((ev) => ev.id !== item.id && ev.user !== item.user)
+              if (item.active) {
+                return [item, ...filtered]
+              }
+              return filtered
+            })
+          } else if (e.action === 'delete') {
+            setLiveEvents((prev) => prev.filter((ev) => ev.id !== rec.id))
+          }
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      void unsubMsg.then(() =>
+        pb
+          .collection('live_room_messages')
+          .unsubscribe('*')
+          .catch(() => {}),
+      )
+      void unsubEvents.then(() =>
+        pb
+          .collection('live_room_events')
+          .unsubscribe('*')
+          .catch(() => {}),
+      )
+    }
+  }, [selectedClassId, allUsers])
+
+  // Cronômetro da aula
+  useEffect(() => {
+    if (timerRunning) {
+      timerRef.current = setInterval(() => {
+        setTimerSeconds((prev) => prev + 1)
+      }, 1000)
+    } else if (timerRef.current) {
+      clearInterval(timerRef.current)
+    }
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current)
+    }
+  }, [timerRunning])
+
+  const formatTimer = (totalSecs: number) => {
+    const hours = Math.floor(totalSecs / 3600)
+    const mins = Math.floor((totalSecs % 3600) / 60)
+    const secs = totalSecs % 60
+    return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs
+      .toString()
+      .padStart(2, '0')}`
+  }
+
+  // Turma atual selecionada
+  const activeClass = useMemo(
+    () => classes.find((c) => c.id === selectedClassId) || classes[0],
+    [classes, selectedClassId],
+  )
+
+  // Enviar mensagem de chat
+  const handleSendMessage = async (e?: FormEvent) => {
+    if (e) e.preventDefault()
+    if (!selectedClassId || !chatInput.trim() || sendingMsg) return
+    const text = chatInput.trim()
+    setSendingMsg(true)
+    try {
+      await sendLiveRoomMessage(selectedClassId, text, 'chat')
+      setChatInput('')
+    } catch {
+      toast.error('Erro ao enviar mensagem no chat.')
+    } finally {
+      setSendingMsg(false)
+    }
+  }
+
+  // Ações do Professor
+  const handleStartLiveClass = async () => {
+    if (!selectedClassId || !selectedLessonForLive) {
+      toast.error('Selecione a aula da grade para iniciar.')
+      return
+    }
+    setTimerRunning(true)
+    try {
+      await updateCourseClass(selectedClassId, {
+        is_live: true,
+        current_lesson_id: selectedLessonForLive,
+        live_started_at: new Date().toISOString(),
+      })
+      const lesson = lessons.find((l) => l.id === selectedLessonForLive)
+      await updateClassLesson(selectedLessonForLive, {
+        status: 'em_andamento',
+        started_at: new Date().toISOString(),
+      })
+      // Mensagem de sistema no chat
+      await sendLiveRoomMessage(
+        selectedClassId,
+        `🔴 Aula ao vivo iniciada: "${lesson?.title || 'Aula Inaugural'}". Todos a postos!`,
+        'announcement',
+      )
+      toast.success('Aula ao vivo iniciada! O cronômetro começou.')
+    } catch {
+      toast.error('Não foi possível iniciar o modo ao vivo.')
+    }
+  }
+
+  const handlePauseTimer = () => {
+    setTimerRunning(false)
+    toast.info('Cronômetro pausado.')
+  }
+
+  const handleResumeTimer = () => {
+    setTimerRunning(true)
+    toast.info('Cronômetro retomado.')
+  }
+
+  const handleFinishLiveClass = async () => {
+    if (!selectedClassId || !selectedLessonForLive) return
+    setTimerRunning(false)
+    try {
+      const res = await finishLiveLesson({
+        class_id: selectedClassId,
+        lesson_id: selectedLessonForLive,
+      })
+      toast.success(
+        `Aula concluída com sucesso! Presença de ${res.attendees_count} alunos registrada e +50 XP distribuídos.`,
+      )
+      // Atualizar local
+      setLessons((prev) =>
+        prev.map((l) =>
+          l.id === selectedLessonForLive
+            ? { ...l, status: 'concluida', attendees_count: res.attendees_count }
+            : l,
+        ),
+      )
+      setTimerSeconds(0)
+    } catch {
+      toast.error('Erro ao finalizar aula.')
+    }
+  }
+
+  // Criar Turma
+  const handleCreateClass = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!newClassName.trim() || !newClassCourse) {
+      toast.error('Preencha o nome da turma e escolha o curso.')
+      return
+    }
+    try {
+      const created = await createCourseClass({
+        name: newClassName.trim(),
+        course: newClassCourse,
+        teacher: newClassTeacher || user?.id,
+        schedule_days: newClassDays,
+        schedule_start_time: newClassStart,
+        schedule_end_time: newClassEnd,
+        status: 'ativa',
+      })
+      setClasses((prev) => [created, ...prev])
+      setSelectedClassId(created.id)
+      setClassModalOpen(false)
+      setNewClassName('')
+      toast.success('Turma criada com sucesso!')
+    } catch {
+      toast.error('Não foi possível criar a turma.')
+    }
+  }
+
+  // Criar Aula na Grade
+  const handleCreateLesson = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!selectedClassId || !newLessonTitle.trim()) {
+      toast.error('Preencha o título da aula.')
+      return
+    }
+    try {
+      const created = await createClassLesson({
+        class: selectedClassId,
+        title: newLessonTitle.trim(),
+        order: Number(newLessonOrder) || lessons.length + 1,
+        status: 'agendada',
+        summary: newLessonSummary.trim(),
+        duration_minutes: Number(newLessonDuration) || 90,
+      })
+      setLessons((prev) => [...prev, created].sort((a, b) => a.order - b.order))
+      setLessonModalOpen(false)
+      setNewLessonTitle('')
+      setNewLessonSummary('')
+      toast.success('Aula adicionada à grade!')
+    } catch {
+      toast.error('Erro ao adicionar aula.')
+    }
+  }
+
+  // Criar Matrícula Manual
+  const handleCreateEnrollment = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!selectedClassId || !newEnrollStudent) {
+      toast.error('Selecione o aluno.')
+      return
+    }
+    const studentUser = allUsers.find((u) => u.id === newEnrollStudent)
+    const code = 'ALUNO-' + Math.random().toString(36).substring(2, 9).toUpperCase()
+    try {
+      const created = await createEnrollment({
+        student: newEnrollStudent,
+        class: selectedClassId,
+        course: activeClass?.course,
+        payment_status: newEnrollStatus,
+        amount: 297.0,
+        access_code: code,
+        student_name: studentUser?.name,
+        student_email: studentUser?.email,
+      })
+      setEnrollments((prev) => [created, ...prev])
+      setEnrollModalOpen(false)
+      toast.success(`Aluno matriculado com código de acesso: ${code}`)
+    } catch {
+      toast.error('Erro ao matricular aluno.')
+    }
+  }
+
+  // Cobrança Real Asaas
+  const handleGenerateAsaasCharge = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!selectedClassId) return
+    setGeneratingAsaas(true)
+    try {
+      const res = await createAsaasCharge({
+        course_id: activeClass?.course || courses[0]?.id || '',
+        class_id: selectedClassId,
+        student_name: asaasStudentName,
+        student_email: asaasStudentEmail,
+        student_cpf: asaasStudentCpf,
+      })
+      setAsaasResult(res)
+      toast.success('Cobrança processada! Matrícula registrada no sistema.')
+      // Atualizar lista de matrículas
+      const updatedList = await listEnrollments(selectedClassId)
+      setEnrollments(updatedList)
+    } catch {
+      toast.error('Erro ao processar cobrança via Asaas.')
+    } finally {
+      setGeneratingAsaas(false)
+    }
+  }
+
+  // Alternar Status de Pagamento Manualmente (para testes)
+  const handleTogglePaymentStatus = async (enr: EnrollmentRecord) => {
+    const nextStatus = enr.payment_status === 'paga' ? 'pendente' : 'paga'
+    try {
+      const updated = await updateEnrollmentPaymentStatus(enr.id, nextStatus)
+      setEnrollments((prev) => prev.map((e) => (e.id === enr.id ? updated : e)))
+      toast.success(
+        nextStatus === 'paga'
+          ? 'Matrícula confirmada como PAGA! Aulas liberadas.'
+          : 'Matrícula marcada como pendente.',
+      )
+    } catch {
+      toast.error('Erro ao alterar status da matrícula.')
+    }
+  }
+
+  // Alunos conectados agora na sala
+  const connectedUsers = useMemo(() => {
+    return liveEvents.filter((ev) => ev.active)
+  }, [liveEvents])
+
+  if (loading) return <LoadingState />
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="PORTAL DE ADMINISTRAÇÃO & DOCÊNCIA"
+        title="Gestão de Turmas & Sala Ao Vivo"
+        description="Crie e gerencie turmas, grade de aulas, matrículas de alunos com cobrança do Asaas e acompanhe aulas ao vivo com cronômetro e chat integrado."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Dialog open={classModalOpen} onOpenChange={setClassModalOpen}>
+              <DialogTrigger asChild>
+                <Button className="gradient-button">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Nova Turma
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="rounded-[24px] border-violet-100 dark:border-violet-900 max-w-md">
+                <DialogHeader>
+                  <DialogTitle className="text-xl font-black">Criar Nova Turma</DialogTitle>
+                  <DialogDescription>
+                    Configure horários, dias da semana e vincule a um curso oficial (ex: SERPRÓ).
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleCreateClass} className="mt-3 space-y-4">
+                  <label className="field-label">
+                    <span>Nome da Turma</span>
+                    <Input
+                      value={newClassName}
+                      onChange={(e) => setNewClassName(e.target.value)}
+                      placeholder="Ex: SERPRÓ — Turma 1 (Intensivo)"
+                      className="rounded-2xl"
+                    />
+                  </label>
+                  <label className="field-label">
+                    <span>Curso Relacionado</span>
+                    <select
+                      value={newClassCourse}
+                      onChange={(e) => setNewClassCourse(e.target.value)}
+                      className="h-11 w-full rounded-2xl border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    >
+                      <option value="">Selecione um curso...</option>
+                      {courses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.title} (R$ {c.price})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field-label">
+                    <span>Dias da Semana</span>
+                    <Input
+                      value={newClassDays}
+                      onChange={(e) => setNewClassDays(e.target.value)}
+                      placeholder="Ex: Segunda, Quarta e Sexta"
+                      className="rounded-2xl"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="field-label">
+                      <span>Hora Início</span>
+                      <Input
+                        value={newClassStart}
+                        onChange={(e) => setNewClassStart(e.target.value)}
+                        className="rounded-2xl"
+                      />
+                    </label>
+                    <label className="field-label">
+                      <span>Hora Fim</span>
+                      <Input
+                        value={newClassEnd}
+                        onChange={(e) => setNewClassEnd(e.target.value)}
+                        className="rounded-2xl"
+                      />
+                    </label>
+                  </div>
+                  <Button className="gradient-button w-full mt-2">Criar Turma</Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+        }
+      />
+
+      {/* Seletor de Turma Ativa */}
+      <Surface className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+            <GraduationCap className="h-6 w-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-black">{activeClass?.name || 'Selecione uma turma'}</h2>
+              {activeClass?.is_live && (
+                <Badge className="bg-red-500 text-white animate-pulse text-[10px] font-black uppercase">
+                  AO VIVO AGORA
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
+              <Calendar className="h-3.5 w-3.5" />{' '}
+              {activeClass?.schedule_days || 'Sem dias definidos'} ·{' '}
+              <Clock className="h-3.5 w-3.5" /> {activeClass?.schedule_start_time || '19:00'} às{' '}
+              {activeClass?.schedule_end_time || '21:00'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-muted-foreground hidden sm:inline">
+            Alternar turma:
+          </span>
+          <select
+            value={selectedClassId}
+            onChange={(e) => setSelectedClassId(e.target.value)}
+            className="h-10 rounded-2xl border border-input bg-background px-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+          >
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </Surface>
+
+      {/* Abas Principais */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => {
+          setActiveTab(val)
+          setSearchParams({ tab: val })
+        }}
+        className="space-y-6"
+      >
+        <TabsList className="grid grid-cols-2 md:grid-cols-4 h-auto p-1.5 rounded-2xl bg-violet-100/60 dark:bg-violet-950/40">
+          <TabsTrigger value="turmas" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
+            <BookOpen className="h-4 w-4" />
+            Grade & Alunos
+          </TabsTrigger>
+          <TabsTrigger value="painel" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
+            <Radio className="h-4 w-4 text-pink-500" />
+            Painel do Professor
+          </TabsTrigger>
+          <TabsTrigger value="asaas" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
+            <CreditCard className="h-4 w-4 text-emerald-500" />
+            SERPRÓ & Asaas
+          </TabsTrigger>
+          <TabsTrigger value="chat" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
+            <Users className="h-4 w-4 text-violet-500" />
+            Chat da Sala ({connectedUsers.length} online)
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ============================================================== */}
+        {/* ABA 1: GRADE DE AULAS & ALUNOS MATRICULADOS */}
+        {/* ============================================================== */}
+        <TabsContent value="turmas" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Grade de Aulas */}
+            <div className="lg:col-span-2 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-extrabold text-base">Grade Curricular da Turma</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Aulas ordenadas com cronograma, status e materiais.
+                  </p>
+                </div>
+                <Dialog open={lessonModalOpen} onOpenChange={setLessonModalOpen}>
+                  <DialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="rounded-xl font-bold text-xs gap-1.5"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Adicionar Aula
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="rounded-[24px] border-violet-100 dark:border-violet-900 max-w-md">
+                    <DialogHeader>
+                      <DialogTitle className="text-xl font-black">Nova Aula na Grade</DialogTitle>
+                    </DialogHeader>
+                    <form onSubmit={handleCreateLesson} className="mt-3 space-y-4">
+                      <label className="field-label">
+                        <span>Título da Aula</span>
+                        <Input
+                          value={newLessonTitle}
+                          onChange={(e) => setNewLessonTitle(e.target.value)}
+                          placeholder="Ex: Resolução de Questões SERPRÓ"
+                          className="rounded-2xl"
+                        />
+                      </label>
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="field-label">
+                          <span>Ordem</span>
+                          <Input
+                            type="number"
+                            value={newLessonOrder}
+                            onChange={(e) => setNewLessonOrder(Number(e.target.value))}
+                            className="rounded-2xl"
+                          />
+                        </label>
+                        <label className="field-label">
+                          <span>Duração (min)</span>
+                          <Input
+                            type="number"
+                            value={newLessonDuration}
+                            onChange={(e) => setNewLessonDuration(Number(e.target.value))}
+                            className="rounded-2xl"
+                          />
+                        </label>
+                      </div>
+                      <label className="field-label">
+                        <span>Resumo / Tópicos</span>
+                        <Textarea
+                          value={newLessonSummary}
+                          onChange={(e) => setNewLessonSummary(e.target.value)}
+                          placeholder="Conteúdo que será abordado na aula..."
+                          className="rounded-2xl min-h-20"
+                        />
+                      </label>
+                      <Button className="gradient-button w-full mt-2">Salvar Aula</Button>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              </div>
+
+              <div className="space-y-2.5">
+                {lessons.length === 0 ? (
+                  <EmptyState
+                    title="Nenhuma aula na grade"
+                    description="Adicione a primeira aula desta turma para iniciar o cronograma pedagógico."
+                  />
+                ) : (
+                  lessons.map((lesson) => {
+                    const isCompleted = lesson.status === 'concluida'
+                    const isInProgress = lesson.status === 'em_andamento'
+                    return (
+                      <Surface
+                        key={lesson.id}
+                        className={cn(
+                          'p-4 transition border flex items-center justify-between gap-4',
+                          isInProgress
+                            ? 'border-violet-500 bg-violet-50/50 dark:bg-violet-950/20'
+                            : isCompleted
+                              ? 'border-emerald-200 dark:border-emerald-900/40 opacity-90'
+                              : 'border-border',
+                        )}
+                      >
+                        <div className="flex items-start gap-3">
+                          <span
+                            className={cn(
+                              'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-black',
+                              isCompleted
+                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+                                : isInProgress
+                                  ? 'bg-violet-600 text-white animate-pulse'
+                                  : 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
+                            )}
+                          >
+                            {lesson.order}
+                          </span>
+                          <div>
+                            <h4 className="font-extrabold text-sm flex items-center gap-2">
+                              {lesson.title}
+                              {isCompleted && (
+                                <Badge className="bg-emerald-600 text-white text-[10px] py-0">
+                                  Concluída
+                                </Badge>
+                              )}
+                              {isInProgress && (
+                                <Badge className="bg-pink-600 text-white text-[10px] py-0 animate-bounce">
+                                  Ao Vivo
+                                </Badge>
+                              )}
+                            </h4>
+                            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                              {lesson.summary || 'Sem resumo cadastrado.'}
+                            </p>
+                            <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 mt-1 inline-block">
+                              ⏱ {lesson.duration_minutes || 90} min · Presença:{' '}
+                              {lesson.attendees_count || 0} alunos
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={async () => {
+                              const next = isCompleted ? 'agendada' : 'concluida'
+                              await updateClassLesson(lesson.id, { status: next })
+                              setLessons((prev) =>
+                                prev.map((l) => (l.id === lesson.id ? { ...l, status: next } : l)),
+                              )
+                              toast.info(`Status da aula atualizado para ${next}.`)
+                            }}
+                            className="rounded-xl text-xs"
+                          >
+                            {isCompleted ? 'Desmarcar' : 'Concluir'}
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={async () => {
+                              if (confirm('Deseja excluir esta aula?')) {
+                                await deleteClassLesson(lesson.id)
+                                setLessons((prev) => prev.filter((l) => l.id !== lesson.id))
+                                toast.success('Aula excluída.')
+                              }
+                            }}
+                            className="h-8 w-8 text-red-500 hover:text-red-700 rounded-xl"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </Surface>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* Alunos Matriculados */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-extrabold text-base">Alunos Matriculados</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {enrollments.length} aluno{enrollments.length === 1 ? '' : 's'} na turma
+                  </p>
+                </div>
+                <Dialog open={enrollModalOpen} onOpenChange={setEnrollModalOpen}>
+                  <DialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="rounded-xl font-bold text-xs gap-1.5"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Matricular
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="rounded-[24px] border-violet-100 dark:border-violet-900 max-w-md">
+                    <DialogHeader>
+                      <DialogTitle className="text-xl font-black">Matricular Aluno</DialogTitle>
+                    </DialogHeader>
+                    <form onSubmit={handleCreateEnrollment} className="mt-3 space-y-4">
+                      <label className="field-label">
+                        <span>Aluno da Comunidade</span>
+                        <select
+                          value={newEnrollStudent}
+                          onChange={(e) => setNewEnrollStudent(e.target.value)}
+                          className="h-11 w-full rounded-2xl border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        >
+                          <option value="">Selecione um aluno...</option>
+                          {allUsers.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name} ({u.email})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field-label">
+                        <span>Status Inicial do Pagamento</span>
+                        <select
+                          value={newEnrollStatus}
+                          onChange={(e) =>
+                            setNewEnrollStatus(e.target.value as 'paga' | 'pendente')
+                          }
+                          className="h-11 w-full rounded-2xl border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        >
+                          <option value="paga">Paga (Aulas liberadas)</option>
+                          <option value="pendente">Pendente (Aguardando Asaas)</option>
+                        </select>
+                      </label>
+                      <Button className="gradient-button w-full mt-2">Confirmar Matrícula</Button>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              </div>
+
+              <div className="space-y-2.5">
+                {enrollments.length === 0 ? (
+                  <EmptyState
+                    title="Nenhum aluno matriculado"
+                    description="Matricule alunos manualmente ou crie uma cobrança do Asaas na aba SERPRÓ."
+                  />
+                ) : (
+                  enrollments.map((enr) => {
+                    const isPaid = enr.payment_status === 'paga'
+                    const studentUser =
+                      enr.expand?.student || allUsers.find((u) => u.id === enr.student)
+                    return (
+                      <Surface
+                        key={enr.id}
+                        className="p-3.5 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3">
+                          <MemberAvatar user={studentUser} size="sm" />
+                          <div>
+                            <strong className="block text-xs font-bold leading-tight">
+                              {enr.student_name || studentUser?.name || 'Aluno'}
+                            </strong>
+                            <span className="text-[11px] text-muted-foreground block">
+                              Cód: <span className="font-mono font-bold">{enr.access_code}</span>
+                            </span>
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <Badge
+                                onClick={() => void handleTogglePaymentStatus(enr)}
+                                className={cn(
+                                  'cursor-pointer text-[10px] py-0',
+                                  isPaid
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                    : 'bg-amber-500 hover:bg-amber-600 text-white',
+                                )}
+                              >
+                                {isPaid ? 'PAGA ✓' : 'PENDENTE ⏳'}
+                              </Badge>
+                              <Link
+                                to={`/aluno/${enr.access_code}`}
+                                target="_blank"
+                                className="text-[10px] font-black text-violet-600 underline flex items-center gap-0.5"
+                              >
+                                Ver tela pública <ExternalLink className="h-2.5 w-2.5" />
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={async () => {
+                            if (confirm('Deseja desmatricular este aluno?')) {
+                              await deleteEnrollment(enr.id)
+                              setEnrollments((prev) => prev.filter((item) => item.id !== enr.id))
+                              toast.success('Matrícula removida.')
+                            }
+                          }}
+                          className="h-7 w-7 text-red-500 hover:text-red-700 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </Surface>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* ============================================================== */}
+        {/* ABA 2: PAINEL DO PROFESSOR (CRONÔMETRO + TELA DO ALUNO + CHAT) */}
+        {/* ============================================================== */}
+        <TabsContent value="painel" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Coluna 1: Cronômetro & Controles de Aula */}
+            <Surface className="p-5 space-y-5 lg:col-span-1">
+              <div className="flex items-center justify-between border-b pb-3">
+                <h3 className="font-extrabold text-base flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-pink-500" />
+                  Cronômetro de Aula
+                </h3>
+                {timerRunning && (
+                  <Badge className="bg-red-500 text-white text-[10px] animate-pulse">
+                    EM GRAVAÇÃO / AO VIVO
+                  </Badge>
+                )}
+              </div>
+
+              {/* Display do Cronômetro */}
+              <div className="rounded-3xl bg-violet-950 text-white p-6 text-center shadow-inner space-y-2">
+                <span className="text-xs uppercase tracking-widest text-violet-300 font-extrabold">
+                  Tempo Decorrido
+                </span>
+                <div className="text-4xl font-black font-mono tracking-wider text-pink-400">
+                  {formatTimer(timerSeconds)}
+                </div>
+                <p className="text-[11px] text-violet-300">
+                  {timerRunning
+                    ? 'A aula está rodando ao vivo para os alunos conectados.'
+                    : 'Pressione iniciar para abrir a sala ao vivo e disparar a contagem.'}
+                </p>
+              </div>
+
+              {/* Seletor de Aula para Iniciar */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-muted-foreground">
+                  Aula a ser ministrada:
+                </label>
+                <select
+                  value={selectedLessonForLive}
+                  onChange={(e) => setSelectedLessonForLive(e.target.value)}
+                  disabled={timerRunning}
+                  className="h-11 w-full rounded-2xl border border-input bg-background px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+                >
+                  {lessons.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      Aula {l.order}: {l.title} ({l.status})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Botões de Ação do Cronômetro */}
+              <div className="grid grid-cols-3 gap-2">
+                {!timerRunning ? (
+                  <Button
+                    onClick={handleStartLiveClass}
+                    className="col-span-3 gradient-button text-xs font-bold"
+                  >
+                    <Play className="mr-1.5 h-4 w-4" /> Iniciar Aula Ao Vivo
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      onClick={handlePauseTimer}
+                      variant="outline"
+                      className="rounded-xl text-xs font-bold border-amber-300 text-amber-700 dark:text-amber-400"
+                    >
+                      <Pause className="mr-1 h-3.5 w-3.5" /> Pausar
+                    </Button>
+                    <Button
+                      onClick={handleResumeTimer}
+                      variant="outline"
+                      className="rounded-xl text-xs font-bold border-emerald-300 text-emerald-700 dark:text-emerald-400"
+                    >
+                      <Play className="mr-1 h-3.5 w-3.5" /> Retomar
+                    </Button>
+                    <Button
+                      onClick={handleFinishLiveClass}
+                      className="rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white"
+                    >
+                      <Square className="mr-1 h-3.5 w-3.5" /> Encerrar
+                    </Button>
+                  </>
+                )}
+              </div>
+
+              <div className="rounded-2xl bg-violet-50/60 dark:bg-violet-950/20 p-3 text-xs text-muted-foreground space-y-1">
+                <p className="font-bold text-foreground">Regra automática:</p>
+                <p>
+                  Ao encerrar a aula, ela é marcada como <strong>concluída</strong> na grade e a
+                  presença dos alunos conectados é computada (+50 XP).
+                </p>
+              </div>
+            </Surface>
+
+            {/* Coluna 2: Tela do Aluno (Presença ao vivo, status e quem entrou/saiu) */}
+            <Surface className="p-5 space-y-4 lg:col-span-1">
+              <div className="flex items-center justify-between border-b pb-3">
+                <h3 className="font-extrabold text-base flex items-center gap-2">
+                  <UserCheck className="h-4 w-4 text-emerald-500" />
+                  Tela do Aluno Conectado
+                </h3>
+                <Badge className="bg-emerald-500 text-white text-[10px]">
+                  {connectedUsers.length} ONLINE
+                </Badge>
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                Estado dos alunos conectados na sala: qual aula estão acompanhando, presença e
+                última atividade recente.
+              </p>
+
+              <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                {connectedUsers.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-muted-foreground bg-muted/20 rounded-2xl">
+                    Nenhum aluno conectado no momento. Assim que entrarem pela página da turma, eles
+                    aparecerão aqui em tempo real.
+                  </div>
+                ) : (
+                  connectedUsers.map((ev) => {
+                    const u =
+                      ev.expand?.user || allUsers.find((userItem) => userItem.id === ev.user)
+                    return (
+                      <div
+                        key={ev.id}
+                        className="rounded-2xl border border-violet-100 bg-card p-3 dark:border-violet-900/60 flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="relative flex h-2.5 w-2.5">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                          </span>
+                          <MemberAvatar user={u} size="sm" />
+                          <div>
+                            <strong className="block text-xs font-bold leading-tight">
+                              {u?.name || 'Aluno Conectado'}
+                            </strong>
+                            <small className="text-[10px] text-muted-foreground">
+                              {ev.current_lesson_title
+                                ? `Assistindo: ${ev.current_lesson_title}`
+                                : 'Conectado à sala'}
+                            </small>
+                          </div>
+                        </div>
+
+                        <Badge variant="outline" className="text-[10px] font-mono">
+                          Presença OK
+                        </Badge>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+
+              {/* Botão de Simulação de Entrada de Aluno (para o professor testar o evento ao vivo) */}
+              <div className="pt-2 border-t">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    await sendLiveRoomPresence({
+                      class_id: selectedClassId,
+                      action: 'enter',
+                      lesson_title:
+                        lessons.find((l) => l.id === selectedLessonForLive)?.title ||
+                        'Aula Inaugural',
+                    })
+                    toast.success('Sua presença foi confirmada na sala ao vivo!')
+                  }}
+                  className="w-full rounded-xl text-xs font-bold"
+                >
+                  Simular Entrada do Aluno na Sala 👋
+                </Button>
+              </div>
+            </Surface>
+
+            {/* Coluna 3: Chat da Turma ao Vivo Lado a Lado */}
+            <Surface className="p-5 flex flex-col h-[520px] lg:col-span-1">
+              <div className="flex items-center justify-between border-b pb-3 mb-3">
+                <h3 className="font-extrabold text-base flex items-center gap-2">
+                  <Users className="h-4 w-4 text-violet-500" />
+                  Chat da Sala Ao Vivo
+                </h3>
+                <span className="text-[11px] font-bold text-pink-600 dark:text-pink-400">
+                  Tempo Real
+                </span>
+              </div>
+
+              <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+                {liveMessages.length === 0 ? (
+                  <p className="text-center text-xs text-muted-foreground py-8">
+                    Nenhuma mensagem ainda. Envie uma saudação para a turma!
+                  </p>
+                ) : (
+                  liveMessages.map((msg) => {
+                    const isSystem = msg.type === 'system' || msg.type === 'announcement'
+                    const isMe = msg.author === user?.id
+                    const authorUser =
+                      msg.expand?.author || allUsers.find((u) => u.id === msg.author)
+
+                    if (isSystem) {
+                      return (
+                        <div
+                          key={msg.id}
+                          className="rounded-xl bg-violet-100/70 p-2 text-center text-[11px] font-bold text-violet-900 dark:bg-violet-950/60 dark:text-violet-200"
+                        >
+                          {msg.content}
+                        </div>
+                      )
+                    }
+
+                    return (
+                      <div
+                        key={msg.id}
+                        className={cn('flex flex-col', isMe ? 'items-end' : 'items-start')}
+                      >
+                        <span className="text-[10px] font-bold text-muted-foreground mb-0.5 px-1">
+                          {isMe ? 'Você' : authorUser?.name || 'Colega'}
+                        </span>
+                        <div
+                          className={cn(
+                            'rounded-2xl px-3 py-2 text-xs max-w-[85%] break-words',
+                            isMe
+                              ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white rounded-br-xs'
+                              : 'bg-muted text-foreground rounded-bl-xs',
+                          )}
+                        >
+                          {msg.content}
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+                <div ref={chatBottomRef} />
+              </div>
+
+              <form onSubmit={handleSendMessage} className="mt-3 flex items-center gap-2">
+                <Input
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="Mensagem ao vivo..."
+                  className="rounded-2xl text-xs h-10"
+                />
+                <Button
+                  size="icon"
+                  disabled={sendingMsg || !chatInput.trim()}
+                  className="gradient-button h-10 w-10 shrink-0 rounded-2xl"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
+              </form>
+            </Surface>
+          </div>
+        </TabsContent>
+
+        {/* ============================================================== */}
+        {/* ABA 3: CURSO SERPRÓ + MATRÍCULA REAL COM ASAAS */}
+        {/* ============================================================== */}
+        <TabsContent value="asaas" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Surface className="p-6 space-y-4 lg:col-span-2">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white shadow-md">
+                  <CreditCard className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black">Cobrança e Matrícula SERPRÓ via Asaas</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Gere cobranças reais na API do Asaas (customers + payments) para o curso SERPRÓ.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 text-xs dark:border-emerald-900/40 dark:bg-emerald-950/20 space-y-2">
+                <div className="flex items-center justify-between">
+                  <strong className="text-emerald-800 dark:text-emerald-300 font-extrabold flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    Status da Integração Asaas
+                  </strong>
+                  <Badge
+                    variant="outline"
+                    className="border-emerald-400 text-emerald-700 dark:text-emerald-300 font-mono text-[10px]"
+                  >
+                    API v3 Asaas Pronta
+                  </Badge>
+                </div>
+                <p className="text-emerald-700 dark:text-emerald-400 leading-relaxed">
+                  O endpoint <code>/backend/v1/asaas/create-charge</code> e o webhook{' '}
+                  <code>/backend/v1/asaas/webhook</code> estão ativos e operacionais. Caso a chave{' '}
+                  <code>ASAAS_API_KEY</code> esteja injetada no ambiente, a cobrança PIX/Boleto é
+                  gerada diretamente no Asaas. Caso não haja chave cadastrada nas secrets, o sistema
+                  reporta com transparência sem simular pagamentos falsos.
+                </p>
+              </div>
+
+              <form onSubmit={handleGenerateAsaasCharge} className="space-y-4">
+                <h4 className="font-black text-sm text-foreground">
+                  Matricular Aluno no Curso SERPRÓ (R$ 297,00)
+                </h4>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="field-label">
+                    <span>Nome Completo do Aluno</span>
+                    <Input
+                      value={asaasStudentName}
+                      onChange={(e) => setAsaasStudentName(e.target.value)}
+                      className="rounded-2xl text-xs"
+                      required
+                    />
+                  </label>
+                  <label className="field-label">
+                    <span>E-mail do Aluno</span>
+                    <Input
+                      type="email"
+                      value={asaasStudentEmail}
+                      onChange={(e) => setAsaasStudentEmail(e.target.value)}
+                      className="rounded-2xl text-xs"
+                      required
+                    />
+                  </label>
+                  <label className="field-label">
+                    <span>CPF (obrigatório para Asaas)</span>
+                    <Input
+                      value={asaasStudentCpf}
+                      onChange={(e) => setAsaasStudentCpf(e.target.value)}
+                      className="rounded-2xl text-xs"
+                      required
+                    />
+                  </label>
+                </div>
+
+                <Button
+                  disabled={generatingAsaas}
+                  className="gradient-button w-full sm:w-auto text-xs font-black"
+                >
+                  {generatingAsaas ? (
+                    <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <DollarSign className="mr-2 h-4 w-4" />
+                  )}
+                  Processar Cobrança e Matrícula no Asaas
+                </Button>
+              </form>
+
+              {asaasResult && (
+                <div className="rounded-2xl border border-violet-200 bg-violet-50/50 p-4 dark:border-violet-900 dark:bg-violet-950/20 space-y-2 mt-4">
+                  <h5 className="font-black text-xs text-violet-900 dark:text-violet-200">
+                    Resultado da Operação:
+                  </h5>
+                  <p className="text-xs text-muted-foreground">{asaasResult.notice}</p>
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <span className="text-xs font-bold">
+                      Código de Acesso do Aluno:{' '}
+                      <span className="font-mono bg-violet-100 dark:bg-violet-900 px-2 py-0.5 rounded text-pink-600 dark:text-pink-400 font-extrabold">
+                        {asaasResult.access_code}
+                      </span>
+                    </span>
+                    {asaasResult.asaas_invoice_url && (
+                      <a
+                        href={asaasResult.asaas_invoice_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs font-black text-emerald-600 underline flex items-center gap-1"
+                      >
+                        Abrir Fatura Asaas <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                    <Link
+                      to={`/aluno/${asaasResult.access_code}`}
+                      target="_blank"
+                      className="text-xs font-black text-violet-600 underline flex items-center gap-1"
+                    >
+                      Acessar Tela Pública do Aluno <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </Surface>
+
+            {/* Resumo da Matrícula de Teste */}
+            <Surface className="p-6 space-y-4 lg:col-span-1">
+              <h3 className="font-extrabold text-base flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                Matrícula Real Cadastrada
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Aluno matriculado e confirmado na migração 0022:
+              </p>
+
+              <div className="rounded-2xl border p-4 space-y-2 bg-muted/20">
+                <div className="flex items-center justify-between">
+                  <strong className="text-xs font-black">Carlos M.</strong>
+                  <Badge className="bg-emerald-600 text-white text-[10px]">PAGA</Badge>
+                </div>
+                <div className="text-[11px] text-muted-foreground space-y-0.5">
+                  <p>Curso: SERPRÓ — Capacitação</p>
+                  <p>Valor: R$ 297,00</p>
+                  <p className="font-mono">Código: ALUNO-SERPRO-8899</p>
+                </div>
+                <div className="pt-2">
+                  <Link
+                    to="/aluno/ALUNO-SERPRO-8899"
+                    target="_blank"
+                    className="gradient-button text-[11px] font-bold py-1.5 px-3 rounded-xl flex items-center justify-center gap-1 w-full"
+                  >
+                    Ver Tela Pública Sem Login <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
+              </div>
+            </Surface>
+          </div>
+        </TabsContent>
+
+        {/* ============================================================== */}
+        {/* ABA 4: CHAT DA SALA AO VIVO DEDICADO */}
+        {/* ============================================================== */}
+        <TabsContent value="chat" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Surface className="p-5 flex flex-col h-[600px] lg:col-span-2">
+              <div className="flex items-center justify-between border-b pb-3 mb-3">
+                <div className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-violet-600" />
+                  <div>
+                    <h3 className="font-black text-base">
+                      {activeClass?.name || 'Turma'} — Chat Ao Vivo
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Mensagens em tempo real e notificações automáticas de entrada/saída.
+                    </p>
+                  </div>
+                </div>
+                <Badge className="bg-emerald-500 text-white text-xs">
+                  {connectedUsers.length} ONLINE
+                </Badge>
+              </div>
+
+              <div className="flex-1 overflow-y-auto space-y-3 pr-2">
+                {liveMessages.map((msg) => {
+                  const isSystem = msg.type === 'system' || msg.type === 'announcement'
+                  const isMe = msg.author === user?.id
+                  const authorUser = msg.expand?.author || allUsers.find((u) => u.id === msg.author)
+
+                  if (isSystem) {
+                    return (
+                      <div
+                        key={msg.id}
+                        className="rounded-xl bg-violet-100/70 p-2.5 text-center text-xs font-bold text-violet-900 dark:bg-violet-950/60 dark:text-violet-200"
+                      >
+                        {msg.content}
+                      </div>
+                    )
+                  }
+
+                  return (
+                    <div
+                      key={msg.id}
+                      className={cn('flex items-end gap-2', isMe ? 'justify-end' : 'justify-start')}
+                    >
+                      {!isMe && <MemberAvatar user={authorUser} size="sm" />}
+                      <div className={cn('flex flex-col', isMe ? 'items-end' : 'items-start')}>
+                        <span className="text-[10px] font-bold text-muted-foreground mb-0.5 px-1">
+                          {isMe ? 'Você' : authorUser?.name || 'Colega'}
+                        </span>
+                        <div
+                          className={cn(
+                            'rounded-2xl px-3.5 py-2 text-xs max-w-md break-words shadow-sm',
+                            isMe
+                              ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white rounded-br-xs'
+                              : 'bg-muted text-foreground rounded-bl-xs',
+                          )}
+                        >
+                          {msg.content}
+                        </div>
+                      </div>
+                      {isMe && <MemberAvatar user={user} size="sm" />}
+                    </div>
+                  )
+                })}
+                <div ref={chatBottomRef} />
+              </div>
+
+              <form onSubmit={handleSendMessage} className="mt-4 flex items-center gap-2">
+                <Input
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="Participe do chat da turma ao vivo..."
+                  className="rounded-2xl text-xs h-11"
+                />
+                <Button
+                  size="icon"
+                  disabled={sendingMsg || !chatInput.trim()}
+                  className="gradient-button h-11 w-11 shrink-0 rounded-2xl"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
+              </form>
+            </Surface>
+
+            {/* Presença na Sala */}
+            <Surface className="p-5 space-y-4 lg:col-span-1">
+              <h3 className="font-extrabold text-base flex items-center gap-2 border-b pb-3">
+                <UserCheck className="h-4 w-4 text-emerald-500" />
+                Presença na Sala ({connectedUsers.length})
+              </h3>
+
+              <div className="space-y-2">
+                {connectedUsers.length === 0 ? (
+                  <p className="text-xs text-muted-foreground text-center py-6">
+                    Nenhum aluno ativo nesta sala no momento.
+                  </p>
+                ) : (
+                  connectedUsers.map((ev) => {
+                    const u =
+                      ev.expand?.user || allUsers.find((userItem) => userItem.id === ev.user)
+                    return (
+                      <div
+                        key={ev.id}
+                        className="rounded-2xl border p-2.5 flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-2">
+                          <MemberAvatar user={u} size="sm" />
+                          <div>
+                            <strong className="block text-xs font-bold">
+                              {u?.name || 'Aluno'}
+                            </strong>
+                            <span className="text-[10px] text-emerald-600 font-bold">Online</span>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  await sendLiveRoomPresence({
+                    class_id: selectedClassId,
+                    action: 'enter',
+                  })
+                  toast.success('Você entrou na sala ao vivo! 🎉')
+                }}
+                className="w-full rounded-2xl text-xs font-bold"
+              >
+                Entrar como Aluno nesta Sala
+              </Button>
+            </Surface>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

@@ -65,6 +65,7 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   { label: 'Dashboard', path: '/comunidade', icon: Home, exact: true },
+  { label: 'Gestão', path: '/gestao', icon: Sparkles },
   { label: 'Sala de Aula', path: '/comunidade/sala-de-aula', icon: GraduationCap },
   { label: 'Simulado & Quiz', path: '/comunidade/simulado', icon: Zap },
   { label: 'Metas', path: '/comunidade/metas', icon: Target },
@@ -250,6 +251,7 @@ export default function Layout() {
   }
 
   const quickActions = [
+    { label: 'Gestão de Turmas & Ao Vivo', icon: Sparkles, path: '/gestao' },
     { label: 'Ir para Sala de Aula', icon: GraduationCap, path: '/comunidade/sala-de-aula' },
     { label: 'Fazer Simulado & Ganhar XP', icon: Zap, path: '/comunidade/simulado' },
     { label: 'Materiais de Apoio (PDFs)', icon: FileDown, path: '/comunidade/materiais' },
@@ -461,6 +463,10 @@ export default function Layout() {
                       </Link>
                     ),
                   )}
+                  <Link className="sheet-nav-item" to="/gestao">
+                    <Sparkles />
+                    Gestão de Turmas & Ao Vivo
+                  </Link>
                   <Link className="sheet-nav-item" to="/comunidade/sala-de-aula">
                     <GraduationCap />
                     Sala de Aula
@@ -597,6 +603,10 @@ export default function Layout() {
                     </Link>
                   ),
                 )}
+              <Link className="sheet-nav-item" to="/gestao">
+                <Sparkles />
+                Gestão
+              </Link>
               <Link className="sheet-nav-item" to="/comunidade/simulado">
                 <Zap />
                 Simulado (XP)

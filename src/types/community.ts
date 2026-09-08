@@ -654,6 +654,163 @@ export type CommunityHealthStats = {
   periodLabel: string
 }
 
+export interface CourseRecord {
+  id: string
+  title: string
+  slug: string
+  description?: string
+  price: number
+  active: boolean
+  created: string
+  updated: string
+}
+
+export interface CourseClassRecord {
+  id: string
+  name: string
+  course: string
+  teacher?: string
+  schedule_days?: string
+  schedule_start_time?: string
+  schedule_end_time?: string
+  status: 'planejada' | 'ativa' | 'concluida'
+  is_live: boolean
+  current_lesson_id?: string
+  live_started_at?: string
+  created: string
+  updated: string
+  expand?: {
+    course?: CourseRecord
+    teacher?: UserRecord
+  }
+}
+
+export interface ClassLessonRecord {
+  id: string
+  class: string
+  title: string
+  order: number
+  scheduled_date?: string
+  status: 'agendada' | 'em_andamento' | 'concluida'
+  summary?: string
+  material_url?: string
+  recording_url?: string
+  started_at?: string
+  ended_at?: string
+  duration_minutes?: number
+  attendees_count?: number
+  created: string
+  updated: string
+}
+
+export interface EnrollmentRecord {
+  id: string
+  student: string
+  class: string
+  course?: string
+  payment_status: 'pendente' | 'paga' | 'cancelada'
+  paid_at?: string
+  amount: number
+  access_code: string
+  student_name?: string
+  student_email?: string
+  student_cpf?: string
+  asaas_payment_id?: string
+  asaas_customer_id?: string
+  asaas_invoice_url?: string
+  created: string
+  updated: string
+  expand?: {
+    student?: UserRecord
+    class?: CourseClassRecord
+    course?: CourseRecord
+  }
+}
+
+export interface LiveRoomEventRecord {
+  id: string
+  class: string
+  user: string
+  event_type: 'enter' | 'leave' | 'lesson_view' | 'heartbeat'
+  current_lesson_title?: string
+  active: boolean
+  last_seen_at?: string
+  created: string
+  updated: string
+  expand?: {
+    user?: UserRecord
+  }
+}
+
+export interface LiveRoomMessageRecord {
+  id: string
+  class: string
+  author?: string
+  content: string
+  type: 'chat' | 'system' | 'announcement'
+  created: string
+  updated: string
+  expand?: {
+    author?: UserRecord
+  }
+}
+
+export interface StudentPortalData {
+  student_name: string
+  student_email?: string
+  access_code: string
+  payment_status: 'pendente' | 'paga' | 'cancelada'
+  paid_at?: string
+  amount: number
+  course?: {
+    id: string
+    title: string
+    description?: string
+  } | null
+  class?: {
+    id: string
+    name: string
+    schedule_days?: string
+    schedule_start_time?: string
+    schedule_end_time?: string
+    is_live?: boolean
+  } | null
+  lessons: {
+    id: string
+    title: string
+    order: number
+    status: 'agendada' | 'em_andamento' | 'concluida'
+    summary?: string
+    duration_minutes?: number
+    material_url?: string
+    recording_url?: string
+  }[]
+  completed_lessons: {
+    id: string
+    title: string
+    order: number
+    status: string
+  }[]
+  certificate?: {
+    id: string
+    code: string
+    track: string
+    user_name: string
+    duration_hours: number
+    lessons_count: number
+    issued_at: string
+  } | null
+  history: {
+    id: string
+    type: 'matricula' | 'pagamento' | 'aula' | 'certificado'
+    title: string
+    date: string
+    description: string
+    status: 'completed' | 'pending'
+  }[]
+  lessons_unlocked: boolean
+}
+
 export const moodMeta: Record<
   MoodValue,
   { emoji: string; label: string; color: string; score: number }
