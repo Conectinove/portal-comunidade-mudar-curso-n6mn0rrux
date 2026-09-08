@@ -681,7 +681,7 @@ export function ContratosTab() {
 
                     <div className="rounded-xl bg-violet-50/50 p-2.5 text-[11px] text-violet-900/80 dark:bg-violet-950/20 dark:text-violet-300/80 font-medium">
                       ✓ Suporta variáveis $numerodocontrato$, $login$, $senha$, $todasasparcelas$,
-                      dados do aluno e {{ variavel }}.
+                      dados do aluno e &#123;&#123; variavel &#125;&#125;.
                     </div>
                   </div>
 

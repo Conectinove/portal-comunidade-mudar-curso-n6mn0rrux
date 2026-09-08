@@ -99,18 +99,16 @@ routerAdd(
             emailBody = `Olá, ${studentName}!\n\nSegue em anexo o documento do seu contrato de matrícula nº ${contractNumber}.\n\nCurso: ${courseTitle}\nCódigo de Assinatura: ${signatureCode || contractNumber}\nPortal do Aluno / EAD: ${eadUrl}\n${studentLogin ? `Login: ${studentLogin}\n` : ''}${studentPassword ? `Senha: ${studentPassword}\n` : ''}\nLink para assinatura/2ª via: ${signUrl}\n\nAtenciosamente,\nDireção de Ensino Conectinove / Comunidade MudarCurso`
           }
 
-          mailer.send(
-            new Mail({
-              from: {
-                address: 'nao-responda@mudarcurso.com.br',
-                name: 'Comunidade MudarCurso',
-              },
-              to: [{ address: studentEmail, name: studentName }],
-              subject: emailSubject,
-              text: emailBody,
-              html: contractHtml || emailBody,
-            }),
-          )
+          const mail = new MailerMessage()
+          mail.from = {
+            address: 'nao-responda@mudarcurso.com.br',
+            name: 'Comunidade MudarCurso',
+          }
+          mail.to = [{ address: studentEmail, name: studentName }]
+          mail.subject = emailSubject
+          mail.text = emailBody
+          mail.html = contractHtml || emailBody
+          mailer.send(mail)
           emailSent = true
           contract.set('sent_email', true)
         } catch (err) {

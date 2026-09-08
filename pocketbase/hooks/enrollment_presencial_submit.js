@@ -42,6 +42,9 @@ routerAdd(
     const paymentMethod = (body.payment_method || 'PIX').toString().toUpperCase().trim()
     const includeOrderBump = Boolean(body.include_order_bump || body.order_bump)
     const couponCode = (body.coupon_code || '').toString().trim().toUpperCase()
+    const installmentCount = Number(body.installments_count || body.installment_count || 1)
+    const installmentValue = Number(body.installment_value || 0)
+    const installmentData = Array.isArray(body.installments) ? body.installments : null
 
     if (!studentName || studentName.length < 3) {
       return e.badRequestError('Nome completo do aluno é obrigatório.')
@@ -685,15 +688,13 @@ routerAdd(
       Bons estudos!
       Equipe Comunidade MudarCurso
     `
-      mailer.send(
-        new Mail({
-          from: { address: 'nao-responda@mudarcurso.com.br', name: 'Comunidade MudarCurso' },
-          to: [{ address: studentEmail, name: studentName }],
-          subject: emailSubject,
-          text: emailBody,
-          html: contractHtml,
-        }),
-      )
+      const mail = new MailerMessage()
+      mail.from = { address: 'nao-responda@mudarcurso.com.br', name: 'Comunidade MudarCurso' }
+      mail.to = [{ address: studentEmail, name: studentName }]
+      mail.subject = emailSubject
+      mail.text = emailBody
+      mail.html = contractHtml
+      mailer.send(mail)
       sentEmail = true
     } catch (mailErr) {
       console.log('Aviso: envio de e-mail do contrato:', mailErr)
