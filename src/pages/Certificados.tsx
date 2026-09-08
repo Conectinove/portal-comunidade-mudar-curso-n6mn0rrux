@@ -10,10 +10,11 @@ import {
   GraduationCap,
   RotateCcw,
   Search,
+  Share2,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { EmptyState, LoadingState, PageHeader, Surface } from '@/components/community/CommunityUI'
@@ -21,14 +22,16 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/contexts/AuthContext'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
-import { listCertificates } from '@/services/community'
+import { createPost, listCertificates } from '@/services/community'
 import type { CertificateRecord } from '@/types/community'
 
 export default function Certificados() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [certificates, setCertificates] = useState<CertificateRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [sharingId, setSharingId] = useState<string | null>(null)
 
   useEffect(() => {
     listCertificates()
@@ -70,6 +73,33 @@ export default function Certificados() {
     toast.success('Link público de validação copiado!', {
       description: 'Qualquer pessoa ou instituição pode validar a autenticidade por esse link.',
     })
+  }
+
+  const handleShareOnFeed = async (cert: CertificateRecord) => {
+    if (!user) {
+      toast.error('Faça login para compartilhar no feed.')
+      return
+    }
+    setSharingId(cert.id)
+    try {
+      const message = `🏆 Concluí a trilha ${cert.track} e recebi meu certificado oficial! Muito feliz em dar mais esse passo no Planner 360 e compartilhar com a Comunidade MudarCurso. 🎓✨`
+      await createPost(message, undefined, false, {
+        post_type: 'certificate',
+        certificate: cert.id,
+        certificate_code: cert.code,
+        certificate_track: cert.track,
+      })
+      toast.success('Certificado compartilhado no Feed com sucesso! 🎉', {
+        action: {
+          label: 'Ver no Feed',
+          onClick: () => navigate('/comunidade/feed'),
+        },
+      })
+    } catch {
+      toast.error('Não foi possível compartilhar no feed agora.')
+    } finally {
+      setSharingId(null)
+    }
   }
 
   if (loading) return <LoadingState label="Carregando seus certificados emitidos..." />
@@ -227,14 +257,28 @@ export default function Certificados() {
                 </div>
 
                 <div className="mt-5 pt-3 border-t border-violet-100 dark:border-violet-900/40 flex flex-wrap items-center justify-between gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => handleDownload(cert)}
-                    className="gradient-button rounded-full px-3.5 text-xs font-bold"
-                  >
-                    <Download className="mr-1.5 h-3.5 w-3.5" />
-                    Baixar PDF
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => handleDownload(cert)}
+                      className="gradient-button rounded-full px-3.5 text-xs font-bold"
+                    >
+                      <Download className="mr-1.5 h-3.5 w-3.5" />
+                      Baixar PDF
+                    </Button>
+
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={sharingId === cert.id}
+                      onClick={() => handleShareOnFeed(cert)}
+                      className="rounded-full text-xs font-bold border-pink-200 text-pink-700 hover:bg-pink-50 dark:border-pink-900 dark:text-pink-300"
+                      title="Criar post no Feed com card comemorativo"
+                    >
+                      <Share2 className="mr-1.5 h-3.5 w-3.5 text-pink-500" />
+                      {sharingId === cert.id ? 'Compartilhando...' : 'Compartilhar no Feed'}
+                    </Button>
+                  </div>
 
                   <div className="flex items-center gap-1.5">
                     <Button

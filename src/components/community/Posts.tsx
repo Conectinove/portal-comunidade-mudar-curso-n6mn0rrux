@@ -1,5 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Heart, ImagePlus, LoaderCircle, MessageCircle, Send, X } from 'lucide-react'
+import {
+  Award,
+  CheckCircle2,
+  ExternalLink,
+  GraduationCap,
+  Heart,
+  ImagePlus,
+  LoaderCircle,
+  MessageCircle,
+  Send,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -244,32 +257,108 @@ export function PostCard({
         isNew && 'animate-slide-in',
       )}
     >
-      <header className="flex items-center gap-3">
-        <MemberAvatar user={author} />
-        <div>
-          <strong className="block text-sm font-black">
-            {author?.name || 'Membro da comunidade'}
-          </strong>
-          <span className="text-[11px] font-bold text-muted-foreground">
-            {relativeTime(post.created)}
-          </span>
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <MemberAvatar user={author} />
+          <div>
+            <div className="flex items-center gap-2">
+              <strong className="block text-sm font-black">
+                {author?.name || 'Membro da comunidade'}
+              </strong>
+              {post.post_type === 'certificate' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-2 py-0.5 text-[10px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300">
+                  <Sparkles className="h-3 w-3" /> Certificado
+                </span>
+              )}
+            </div>
+            <span className="text-[11px] font-bold text-muted-foreground">
+              {relativeTime(post.created)}
+            </span>
+          </div>
         </div>
       </header>
-      <p className="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed">
-        {post.content.split(/(@[a-zA-Z0-9À-ÿ_.-]+)/g).map((part, index) => {
-          if (part.startsWith('@')) {
-            return (
-              <span
-                key={index}
-                className="font-black text-violet-600 hover:underline dark:text-violet-400"
-              >
-                {part}
-              </span>
-            )
-          }
-          return part
-        })}
-      </p>
+
+      {/* Card comemorativo especial para post_type === 'certificate' */}
+      {post.post_type === 'certificate' ? (
+        <div className="mt-4 space-y-3">
+          <p className="whitespace-pre-wrap text-[15px] leading-relaxed font-medium">
+            {post.content.split(/(@[a-zA-Z0-9À-ÿ_.-]+)/g).map((part, index) => {
+              if (part.startsWith('@')) {
+                return (
+                  <span
+                    key={index}
+                    className="font-black text-violet-600 hover:underline dark:text-violet-400"
+                  >
+                    {part}
+                  </span>
+                )
+              }
+              return part
+            })}
+          </p>
+
+          <div className="relative overflow-hidden rounded-3xl border border-pink-200/80 bg-gradient-to-br from-violet-600/15 via-pink-500/10 to-amber-400/10 p-5 shadow-sm dark:border-pink-900/40">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+                  <Award className="h-6 w-6" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-pink-400">
+                      CONQUISTA ACADÊMICA
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.2 text-[9px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                      <CheckCircle2 className="h-2.5 w-2.5" /> Oficial
+                    </span>
+                  </div>
+                  <h4 className="text-base font-black text-foreground mt-0.5">
+                    {post.certificate_track
+                      ? `Trilha: ${post.certificate_track}`
+                      : 'Certificado de Conclusão de Trilha'}
+                  </h4>
+                  <p className="text-xs text-muted-foreground">
+                    Emitido pela Comunidade MudarCurso · Metodologia Planner 360
+                  </p>
+                </div>
+              </div>
+
+              {post.certificate_code && (
+                <div className="w-full sm:w-auto flex flex-col sm:items-end gap-1.5">
+                  <span className="text-[10px] font-bold text-muted-foreground">
+                    Código de Registro:
+                  </span>
+                  <Link
+                    to={`/certificado/${post.certificate_code}`}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-4 py-1.5 text-xs font-black text-white shadow-sm transition hover:opacity-95 hover:shadow-md"
+                  >
+                    <GraduationCap className="h-3.5 w-3.5" />
+                    Validar Certificado
+                    <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed">
+          {post.content.split(/(@[a-zA-Z0-9À-ÿ_.-]+)/g).map((part, index) => {
+            if (part.startsWith('@')) {
+              return (
+                <span
+                  key={index}
+                  className="font-black text-violet-600 hover:underline dark:text-violet-400"
+                >
+                  {part}
+                </span>
+              )
+            }
+            return part
+          })}
+        </p>
+      )}
+
       {post.image && (
         <img
           src={fileUrl(post, post.image)}

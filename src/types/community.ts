@@ -21,7 +21,11 @@ export type PostRecord = RecordModel & {
   image?: string
   likes_count: number
   status?: PostStatus
-  expand?: { author?: UserRecord }
+  post_type?: 'regular' | 'certificate'
+  certificate?: string
+  certificate_code?: string
+  certificate_track?: string
+  expand?: { author?: UserRecord; certificate?: CertificateRecord }
   liked?: boolean
   comments_count?: number
 }
@@ -142,6 +146,8 @@ export type LessonTrack =
   | 'Informática'
   | 'Metodologia & Rotina'
 
+export type QuizTrack = LessonTrack | 'Geral'
+
 export type LessonProgressStatus = 'nao_iniciada' | 'em_andamento' | 'concluida'
 
 export type ClassroomLessonRecord = RecordModel & {
@@ -200,7 +206,7 @@ export type QuizOption = {
 export type QuizRecord = RecordModel & {
   title: string
   description: string
-  track: LessonTrack
+  track: QuizTrack
   difficulty?: 'Iniciante' | 'Intermediário' | 'Avançado'
   duration_minutes?: number
   xp_per_question?: number
@@ -227,6 +233,7 @@ export type QuizAttemptRecord = RecordModel & {
   is_first_attempt: boolean
   answers?: Record<string, string>
   expand?: {
+    user?: UserRecord
     quiz?: QuizRecord
   }
 }
@@ -234,7 +241,7 @@ export type QuizAttemptRecord = RecordModel & {
 export type QuizSubmissionResult = {
   attempt_id: string
   quiz_id: string
-  track: LessonTrack
+  track: QuizTrack
   score: number
   total_questions: number
   percentage: number
@@ -248,6 +255,20 @@ export type QuizSubmissionResult = {
     is_correct: boolean
     explanation?: string
   }[]
+}
+
+export type QuizWeeklyRankingItem = {
+  userId: string
+  name: string
+  avatar?: string
+  role?: string
+  level?: number
+  totalCorrect: number
+  totalQuestions: number
+  totalAttempts: number
+  overallPercentage: number
+  totalXp: number
+  lastAttemptAt: string
 }
 
 export const moodMeta: Record<

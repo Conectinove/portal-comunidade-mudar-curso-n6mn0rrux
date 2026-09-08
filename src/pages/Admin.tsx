@@ -25,7 +25,9 @@ import {
   UserX,
   Users,
   XCircle,
+  Zap,
 } from 'lucide-react'
+import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
@@ -56,12 +58,23 @@ import {
   listRewards,
   listUsers,
   moderatePost,
+  listQuizzes,
+  createQuiz,
+  updateQuiz,
+  deleteQuiz,
   setAppSetting,
   updateRedemptionStatus,
   updateReward,
   updateUserRoleAndStatus,
 } from '@/services/community'
-import type { PostRecord, RedemptionRecord, RewardRecord, UserRecord } from '@/types/community'
+import type {
+  PostRecord,
+  RedemptionRecord,
+  RewardRecord,
+  UserRecord,
+  QuizRecord,
+  QuizTrack,
+} from '@/types/community'
 
 export default function Admin() {
   const { user } = useAuth()
@@ -76,6 +89,35 @@ export default function Admin() {
     lessonsCount: 0,
     pendingRedemptionsCount: 0,
     pendingPostsCount: 0,
+    quizzesCount: 0,
+  })
+
+  // Simulados & Quizzes
+  const [quizzes, setQuizzes] = useState<QuizRecord[]>([])
+  const [loadingQuizzes, setLoadingQuizzes] = useState(false)
+  const [quizModalOpen, setQuizModalOpen] = useState(false)
+  const [editingQuiz, setEditingQuiz] = useState<QuizRecord | null>(null)
+  const [questionsQuiz, setQuestionsQuiz] = useState<QuizRecord | null>(null)
+  const [quizQuestionsModalOpen, setQuizQuestionsModalOpen] = useState(false)
+  const [savingQuiz, setSavingQuiz] = useState(false)
+  const [quizForm, setQuizForm] = useState<{
+    title: string
+    description: string
+    track: QuizTrack
+    difficulty: 'Iniciante' | 'Intermediário' | 'Avançado'
+    duration_minutes: number
+    xp_per_question: number
+    bonus_perfect_xp: number
+    published: boolean
+  }>({
+    title: '',
+    description: '',
+    track: 'Geral',
+    difficulty: 'Intermediário',
+    duration_minutes: 20,
+    xp_per_question: 10,
+    bonus_perfect_xp: 25,
+    published: true,
   })
 
   // Moderação de Posts
@@ -101,6 +143,79 @@ export default function Admin() {
   })
   const [savingReward, setSavingReward] = useState(false)
 
+  // Gerenciamento de Simulados & Quizzes
+  const openNewQuizModal = () => {
+    setEditingQuiz(null)
+    setQuizForm({
+      title: '',
+      description: '',
+      track: 'Geral',
+      difficulty: 'Intermediário',
+      duration_minutes: 20,
+      xp_per_question: 10,
+      bonus_perfect_xp: 25,
+      published: true,
+    })
+    setQuizModalOpen(true)
+  }
+
+  const openEditQuizModal = (quiz: QuizRecord) => {
+    setEditingQuiz(quiz)
+    setQuizForm({
+      title: quiz.title,
+      description: quiz.description || '',
+      track: quiz.track || 'Geral',
+      difficulty: quiz.difficulty || 'Intermediário',
+      duration_minutes: quiz.duration_minutes || 20,
+      xp_per_question: quiz.xp_per_question || 10,
+      bonus_perfect_xp: quiz.bonus_perfect_xp || 25,
+      published: Boolean(quiz.published),
+    })
+    setQuizModalOpen(true)
+  }
+
+  const handleSaveQuiz = async () => {
+    if (!quizForm.title.trim()) {
+      toast.error('O título do simulado é obrigatório.')
+      return
+    }
+    setSavingQuiz(true)
+    try {
+      if (editingQuiz) {
+        const updated = await updateQuiz(editingQuiz.id, quizForm)
+        setQuizzes((prev) => prev.map((q) => (q.id === updated.id ? updated : q)))
+        toast.success('Simulado atualizado com sucesso!')
+      } else {
+        const created = await createQuiz(quizForm)
+        setQuizzes((prev) => [created, ...prev])
+        setStats((prev) => ({ ...prev, quizzesCount: prev.quizzesCount + 1 }))
+        toast.success('Simulado criado com sucesso! Agora você pode adicionar as questões.')
+      }
+      setQuizModalOpen(false)
+    } catch {
+      toast.error('Não foi possível salvar o simulado.')
+    } finally {
+      setSavingQuiz(false)
+    }
+  }
+
+  const handleDeleteQuiz = async (quizId: string) => {
+    if (!confirm('Tem certeza que deseja excluir este simulado e todas as suas questões?')) return
+    try {
+      await deleteQuiz(quizId)
+      setQuizzes((prev) => prev.filter((q) => q.id !== quizId))
+      setStats((prev) => ({ ...prev, quizzesCount: Math.max(0, prev.quizzesCount - 1) }))
+      toast.success('Simulado excluído.')
+    } catch {
+      toast.error('Erro ao excluir o simulado.')
+    }
+  }
+
+  const openManageQuestions = (quiz: QuizRecord) => {
+    setQuestionsQuiz(quiz)
+    setQuizQuestionsModalOpen(true)
+  }
+
   // Membros
   const [members, setMembers] = useState<UserRecord[]>([])
   const [memberSearch, setMemberSearch] = useState('')
@@ -111,25 +226,30 @@ export default function Admin() {
   const loadOverview = async () => {
     setLoadingStats(true)
     try {
-      const [allUsers, pendingP, evs, lessons, redemps, modSetting] = await Promise.all([
-        listUsers(),
-        listPendingPosts(),
-        listEvents(),
-        listClassroomLessons(true),
-        listRedemptions(),
-        getAppSetting('moderate_posts'),
-      ])
+      const [allUsers, pendingP, evs, lessons, redemps, modSetting, allQuizzes] = await Promise.all(
+        [
+          listUsers(),
+          listPendingPosts(),
+          listEvents(),
+          listClassroomLessons(true),
+          listRedemptions(),
+          getAppSetting('moderate_posts'),
+          listQuizzes(true),
+        ],
+      )
       const pendingRedemptions = redemps.filter((r) => r.status !== 'concluido')
       setStats({
         membersCount: allUsers.length,
-        postsCount: 50, // placeholder referencial
+        postsCount: 50,
         eventsCount: evs.length,
         lessonsCount: lessons.filter((l) => l.published).length,
         pendingRedemptionsCount: pendingRedemptions.length,
         pendingPostsCount: pendingP.length,
+        quizzesCount: allQuizzes.length,
       })
       setPendingPosts(pendingP)
       setModerateBeforePublish(modSetting)
+      setQuizzes(allQuizzes)
       setRewards(await listRewards(true))
       setRedemptions(redemps)
       setMembers(allUsers)
@@ -358,7 +478,21 @@ export default function Admin() {
       />
 
       {/* Grid de Métricas Principais */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <Surface className="p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span className="text-xs font-extrabold uppercase tracking-wider">Simulados</span>
+            <Zap className="h-4 w-4 text-violet-500" />
+          </div>
+          <div className="mt-2">
+            <span className="text-2xl font-black text-violet-600 dark:text-violet-400">
+              {stats.quizzesCount}
+            </span>
+            <span className="block text-[11px] font-bold text-muted-foreground">
+              Cadastrados no portal
+            </span>
+          </div>
+        </Surface>
         <Surface className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-extrabold uppercase tracking-wider">Membros</span>
@@ -460,6 +594,10 @@ export default function Admin() {
                 {pendingPosts.length}
               </span>
             )}
+          </TabsTrigger>
+          <TabsTrigger value="quizzes" className="rounded-xl font-black text-xs gap-1.5">
+            <Zap className="h-3.5 w-3.5" />
+            Simulados & Quizzes ({quizzes.length})
           </TabsTrigger>
           <TabsTrigger value="rewards" className="rounded-xl font-black text-xs gap-1.5">
             <Gift className="h-3.5 w-3.5" />
@@ -575,7 +713,109 @@ export default function Admin() {
           )}
         </TabsContent>
 
-        {/* TAB 2: RECOMPENSAS E RESGATES */}
+        {/* TAB 2: SIMULADOS & QUIZZES */}
+        <TabsContent value="quizzes" className="space-y-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-black">Simulados & Quizzes por Trilha</h3>
+              <p className="text-xs text-muted-foreground">
+                Crie simulados personalizados escolhendo a trilha (ou Geral), edite parâmetros e
+                cadastre as questões.
+              </p>
+            </div>
+            <Button
+              onClick={openNewQuizModal}
+              className="gradient-button rounded-full text-xs font-black shadow-sm"
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              Novo Simulado
+            </Button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {quizzes.map((quiz) => (
+              <Surface
+                key={quiz.id}
+                className={cn(
+                  'p-4 flex flex-col justify-between border-violet-100 hover:border-violet-300 transition dark:border-white/5',
+                  !quiz.published && 'opacity-70 border-dashed',
+                )}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                      {quiz.track}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <span
+                        className={cn(
+                          'rounded-full px-2 py-0.5 text-[10px] font-black',
+                          quiz.published
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
+                        )}
+                      >
+                        {quiz.published ? 'Publicado' : 'Rascunho'}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditQuizModal(quiz)}
+                        className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-violet-600"
+                        title="Editar simulado"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteQuiz(quiz.id)}
+                        className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-rose-600"
+                        title="Excluir simulado"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <h4 className="mt-2 text-sm font-black text-foreground">{quiz.title}</h4>
+                  <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+                    {quiz.description || 'Sem descrição informada.'}
+                  </p>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                    <span className="rounded-md bg-violet-50 px-2 py-0.5 font-bold dark:bg-white/5">
+                      ⏱ {quiz.duration_minutes || 20} min
+                    </span>
+                    <span className="rounded-md bg-pink-50 px-2 py-0.5 font-bold text-pink-700 dark:bg-pink-950/40 dark:text-pink-300">
+                      🎯 {quiz.difficulty || 'Intermediário'}
+                    </span>
+                    <span className="rounded-md bg-violet-50 px-2 py-0.5 font-bold text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">
+                      +{quiz.xp_per_question || 10} XP/q
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-violet-100 dark:border-violet-900/50 flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-muted-foreground">
+                    Gabarito e questões
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openManageQuestions(quiz)}
+                    className="h-7 rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
+                  >
+                    <BookOpen className="mr-1.5 h-3 w-3 text-violet-600" />
+                    Gerenciar Questões
+                  </Button>
+                </div>
+              </Surface>
+            ))}
+          </div>
+        </TabsContent>
+
+        {/* TAB 3: RECOMPENSAS E RESGATES */}
         <TabsContent value="rewards" className="space-y-6">
           {/* Seção Catálogo */}
           <div className="space-y-3">
@@ -938,6 +1178,179 @@ export default function Admin() {
           </Surface>
         </TabsContent>
       </Tabs>
+
+      {/* MODAL DE CRIAÇÃO / EDIÇÃO DE SIMULADO */}
+      <Dialog open={quizModalOpen} onOpenChange={setQuizModalOpen}>
+        <DialogContent className="rounded-3xl border-violet-100 sm:max-w-lg dark:border-violet-900">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black">
+              {editingQuiz ? 'Editar Simulado' : 'Novo Simulado Personalizado'}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Escolha a trilha ou Geral, defina duração, dificuldade e pontuação em XP.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="text-xs font-bold text-muted-foreground block mb-1">
+                Título do Simulado *
+              </label>
+              <Input
+                value={quizForm.title}
+                onChange={(e) => setQuizForm({ ...quizForm, title: e.target.value })}
+                placeholder="Ex.: Simulado Geral de Revisão Planner 360"
+                className="rounded-xl text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-muted-foreground block mb-1">
+                Descrição do Simulado
+              </label>
+              <Input
+                value={quizForm.description}
+                onChange={(e) => setQuizForm({ ...quizForm, description: e.target.value })}
+                placeholder="Ex.: Treino completo cobrindo as competências essenciais..."
+                className="rounded-xl text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-muted-foreground block mb-1">
+                  Trilha Alvo *
+                </label>
+                <select
+                  value={quizForm.track}
+                  onChange={(e) => setQuizForm({ ...quizForm, track: e.target.value as QuizTrack })}
+                  className="w-full h-9 rounded-xl border border-violet-200 bg-background px-3 text-xs font-bold text-foreground outline-none focus:ring-2 focus:ring-violet-400 dark:border-violet-800"
+                >
+                  <option value="Português">Português</option>
+                  <option value="Matemática">Matemática</option>
+                  <option value="Redação">Redação</option>
+                  <option value="Informática">Informática</option>
+                  <option value="Metodologia & Rotina">Metodologia & Rotina</option>
+                  <option value="Geral">Geral (Multidisciplinar)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-muted-foreground block mb-1">
+                  Nível de Dificuldade
+                </label>
+                <select
+                  value={quizForm.difficulty}
+                  onChange={(e) =>
+                    setQuizForm({
+                      ...quizForm,
+                      difficulty: e.target.value as 'Iniciante' | 'Intermediário' | 'Avançado',
+                    })
+                  }
+                  className="w-full h-9 rounded-xl border border-violet-200 bg-background px-3 text-xs font-bold text-foreground outline-none focus:ring-2 focus:ring-violet-400 dark:border-violet-800"
+                >
+                  <option value="Iniciante">Iniciante</option>
+                  <option value="Intermediário">Intermediário</option>
+                  <option value="Avançado">Avançado</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="text-xs font-bold text-muted-foreground block mb-1">
+                  Duração (min)
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={180}
+                  value={quizForm.duration_minutes}
+                  onChange={(e) =>
+                    setQuizForm({ ...quizForm, duration_minutes: Number(e.target.value) || 20 })
+                  }
+                  className="rounded-xl text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-muted-foreground block mb-1">
+                  XP por Acerto
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={quizForm.xp_per_question}
+                  onChange={(e) =>
+                    setQuizForm({ ...quizForm, xp_per_question: Number(e.target.value) || 10 })
+                  }
+                  className="rounded-xl text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-muted-foreground block mb-1">
+                  Bônus 100%
+                </label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={500}
+                  value={quizForm.bonus_perfect_xp}
+                  onChange={(e) =>
+                    setQuizForm({ ...quizForm, bonus_perfect_xp: Number(e.target.value) || 25 })
+                  }
+                  className="rounded-xl text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl bg-violet-50/50 p-3 dark:bg-white/5">
+              <div>
+                <strong className="block text-xs font-black">Publicar Imediatamente</strong>
+                <span className="text-[11px] text-muted-foreground">
+                  Alunos verão este simulado na lista pública da página /comunidade/simulado.
+                </span>
+              </div>
+              <Switch
+                checked={quizForm.published}
+                onCheckedChange={(val) => setQuizForm({ ...quizForm, published: val })}
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setQuizModalOpen(false)}
+              className="rounded-full text-xs font-bold"
+            >
+              Cancelar
+            </Button>
+            <Button
+              size="sm"
+              disabled={savingQuiz}
+              onClick={handleSaveQuiz}
+              className="gradient-button rounded-full text-xs font-black px-5 shadow-sm"
+            >
+              {savingQuiz ? 'Salvando…' : 'Salvar Simulado'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DE GERENCIAMENTO DE QUESTÕES DO SIMULADO */}
+      <QuizQuestionsModal
+        quiz={questionsQuiz}
+        open={quizQuestionsModalOpen}
+        onClose={() => {
+          setQuizQuestionsModalOpen(false)
+          setQuestionsQuiz(null)
+        }}
+        onQuestionsUpdated={() => void loadOverview()}
+      />
 
       {/* MODAL DE CRIAÇÃO / EDIÇÃO DE RECOMPENSA */}
       <Dialog open={rewardModalOpen} onOpenChange={setRewardModalOpen}>

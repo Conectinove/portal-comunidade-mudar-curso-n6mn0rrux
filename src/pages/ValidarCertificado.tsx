@@ -8,22 +8,28 @@ import {
   ExternalLink,
   GraduationCap,
   Search,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/contexts/AuthContext'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
-import { getCertificateByCode } from '@/services/community'
+import { createPost, getCertificateByCode } from '@/services/community'
 import type { CertificateRecord } from '@/types/community'
 
 export default function ValidarCertificado() {
   const { codigo } = useParams<{ codigo: string }>()
+  const { user } = useAuth()
+  const navigate = useNavigate()
   const [cert, setCert] = useState<CertificateRecord | null>(null)
   const [loading, setLoading] = useState(true)
   const [checked, setChecked] = useState(false)
+  const [sharing, setSharing] = useState(false)
 
   useEffect(() => {
     if (!codigo) {
@@ -59,6 +65,35 @@ export default function ValidarCertificado() {
       issueDate,
       verificationCode: cert.code,
     })
+  }
+
+  const handleShareOnFeed = async () => {
+    if (!cert) return
+    if (!user) {
+      toast.error('Faça login na plataforma para compartilhar em seu feed.')
+      navigate('/login')
+      return
+    }
+    setSharing(true)
+    try {
+      const message = `🏆 Concluí a trilha ${cert.track} e recebi meu certificado oficial! Muito feliz em dar mais esse passo no Planner 360 e compartilhar com a Comunidade MudarCurso. 🎓✨`
+      await createPost(message, undefined, false, {
+        post_type: 'certificate',
+        certificate: cert.id,
+        certificate_code: cert.code,
+        certificate_track: cert.track,
+      })
+      toast.success('Certificado compartilhado no seu Feed com sucesso! 🎉', {
+        action: {
+          label: 'Ir ao Feed',
+          onClick: () => navigate('/comunidade/feed'),
+        },
+      })
+    } catch {
+      toast.error('Não foi possível compartilhar no feed agora.')
+    } finally {
+      setSharing(false)
+    }
   }
 
   return (
@@ -183,16 +218,27 @@ export default function ValidarCertificado() {
               <div className="mt-6 flex flex-col sm:flex-row items-center gap-3 pt-2">
                 <Button
                   onClick={handleDownload}
-                  className="gradient-button w-full sm:w-auto rounded-full px-6 font-bold text-xs"
+                  className="gradient-button w-full sm:w-auto rounded-full px-5 font-bold text-xs"
                 >
                   <Download className="mr-1.5 h-4 w-4" /> Baixar via PDF Oficial
                 </Button>
+                {user && (
+                  <Button
+                    variant="outline"
+                    disabled={sharing}
+                    onClick={handleShareOnFeed}
+                    className="w-full sm:w-auto rounded-full text-xs font-bold border-pink-200 text-pink-700 hover:bg-pink-50 dark:border-pink-900 dark:text-pink-300"
+                  >
+                    <Share2 className="mr-1.5 h-4 w-4 text-pink-500" />
+                    {sharing ? 'Compartilhando...' : 'Compartilhar no Feed'}
+                  </Button>
+                )}
                 <Link to="/comunidade/sala-de-aula" className="w-full sm:w-auto">
                   <Button
                     variant="outline"
                     className="w-full rounded-full text-xs font-bold border-violet-200"
                   >
-                    <GraduationCap className="mr-1.5 h-4 w-4" /> Conhecer as Trilhas de Estudo
+                    <GraduationCap className="mr-1.5 h-4 w-4" /> Conhecer as Trilhas
                   </Button>
                 </Link>
               </div>

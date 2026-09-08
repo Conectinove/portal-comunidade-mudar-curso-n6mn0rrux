@@ -18,7 +18,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import {
@@ -37,6 +37,7 @@ import {
   listQuizQuestions,
   listUserQuizAttempts,
   submitQuizAttempt,
+  listWeeklyQuizRanking,
 } from '@/services/community'
 import type {
   LessonTrack,
@@ -44,9 +45,11 @@ import type {
   QuizQuestionRecord,
   QuizRecord,
   QuizSubmissionResult,
+  QuizTrack,
+  QuizWeeklyRankingItem,
 } from '@/types/community'
 
-const trackMeta: Record<LessonTrack, { emoji: string; color: string }> = {
+const trackMeta: Record<QuizTrack, { emoji: string; color: string }> = {
   Português: {
     emoji: '📚',
     color: 'text-violet-600 bg-violet-100 dark:bg-violet-950/60 dark:text-violet-300',
@@ -67,12 +70,18 @@ const trackMeta: Record<LessonTrack, { emoji: string; color: string }> = {
     emoji: '🎯',
     color: 'text-amber-600 bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300',
   },
+  Geral: {
+    emoji: '⚡',
+    color: 'text-indigo-600 bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300',
+  },
 }
 
 export default function Simulado() {
   const { user, refreshUser } = useAuth()
+  const navigate = useNavigate()
   const [quizzes, setQuizzes] = useState<QuizRecord[]>([])
   const [attempts, setAttempts] = useState<QuizAttemptRecord[]>([])
+  const [weeklyRanking, setWeeklyRanking] = useState<QuizWeeklyRankingItem[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedTrack, setSelectedTrack] = useState<string>('todas')
 
@@ -88,9 +97,14 @@ export default function Simulado() {
 
   const loadData = async () => {
     try {
-      const [quizRows, attemptRows] = await Promise.all([listQuizzes(), listUserQuizAttempts()])
+      const [quizRows, attemptRows, rankingData] = await Promise.all([
+        listQuizzes(),
+        listUserQuizAttempts(),
+        listWeeklyQuizRanking(),
+      ])
       setQuizzes(quizRows)
       setAttempts(attemptRows)
+      setWeeklyRanking(rankingData)
     } catch {
       toast.error('Não foi possível carregar os simulados.')
     } finally {
@@ -201,7 +215,7 @@ export default function Simulado() {
     (q) => selectedTrack === 'todas' || q.track === selectedTrack,
   )
 
-  const tracks = Object.keys(trackMeta) as LessonTrack[]
+  const tracks = Object.keys(trackMeta) as QuizTrack[]
 
   if (loading) return <LoadingState label="Carregando simulados e questões da comunidade..." />
 
@@ -553,20 +567,70 @@ export default function Simulado() {
             <PageHeader
               eyebrow="COMUNIDADE MUDARCURSO · PLANNER 360"
               title="Simulado e Quiz de Conhecimento"
-              description="Teste sua prontidão por disciplina, ganhe XP proporcional aos seus acertos e acelere sua evolução rumo aos melhores lugares do Ranking."
+              description="Teste sua prontidão por disciplina ou Geral, ganhe XP proporcional aos seus acertos e dispute o ranking semanal de simulados."
               action={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => navigate('/comunidade/ranking')}
+                    className="rounded-full text-xs font-bold border-pink-200 text-pink-700 hover:bg-pink-50 dark:border-pink-900 dark:text-pink-300"
+                  >
+                    <Trophy className="mr-1.5 h-3.5 w-3.5 text-pink-500" />
+                    Ranking de Simulados
+                  </Button>
                   <span className="soft-badge">
                     <Zap className="mr-1 h-3.5 w-3.5 text-pink-600" />
-                    +10 XP por questão certa
-                  </span>
-                  <span className="soft-badge">
-                    <Sparkles className="mr-1 h-3.5 w-3.5 text-amber-500" />
-                    +25 XP bônus 100%
+                    +10 XP por acerto
                   </span>
                 </div>
               }
             />
+
+            {/* Destaque do Ranking Semanal de Simulados */}
+            {weeklyRanking.length > 0 && (
+              <Surface className="overflow-hidden p-4 sm:p-5 border border-pink-200/80 bg-gradient-to-r from-violet-500/10 via-pink-500/10 to-amber-500/5 dark:border-pink-900/40">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 to-violet-600 text-white shadow-md">
+                      <Trophy className="h-6 w-6" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-pink-100 px-2 py-0.2 text-[10px] font-black uppercase text-pink-700 dark:bg-pink-950 dark:text-pink-300">
+                          Ranking da Semana
+                        </span>
+                        <span className="text-xs text-muted-foreground font-bold">
+                          Mais acertos nos últimos 7 dias
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 mt-1 text-xs">
+                        {weeklyRanking.slice(0, 3).map((lead, i) => (
+                          <span
+                            key={lead.userId}
+                            className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 border border-violet-100 font-bold dark:border-white/10"
+                          >
+                            <span>{i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'}</span>
+                            <strong className="text-foreground">{lead.name.split(' ')[0]}</strong>
+                            <span className="text-pink-600 dark:text-pink-400 font-black">
+                              {lead.totalCorrect} acertos
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate('/comunidade/ranking')}
+                    className="rounded-full text-xs font-black border-pink-300 text-pink-700 hover:bg-pink-50 dark:border-pink-800 dark:text-pink-300 shrink-0"
+                  >
+                    Ver Classificação Completa →
+                  </Button>
+                </div>
+              </Surface>
+            )}
 
             {/* Banner de Boas-vindas Gamificado */}
             <Surface className="overflow-hidden p-5 sm:p-6 bg-gradient-to-br from-violet-500/10 via-pink-500/5 to-transparent border-violet-100 dark:border-violet-900/40">

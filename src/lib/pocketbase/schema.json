@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T09:57:09.122Z",
+  "generatedAt": "2026-09-08T10:15:33.214Z",
   "collections": [
     {
       "name": "users",
@@ -145,12 +145,39 @@
           "required": false,
           "system": false,
           "selectValues": ["publicado", "pendente", "reprovado"]
+        },
+        {
+          "name": "post_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["regular", "certificate"]
+        },
+        {
+          "name": "certificate",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "certificates"
+        },
+        {
+          "name": "certificate_code",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "certificate_track",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_posts_author ON posts (author)",
         "CREATE INDEX idx_posts_created ON posts (created DESC)",
-        "CREATE INDEX `idx_posts_status` ON `posts` (status)"
+        "CREATE INDEX `idx_posts_status` ON `posts` (status)",
+        "CREATE INDEX `idx_posts_post_type` ON `posts` (post_type)"
       ]
     },
     {
@@ -1349,7 +1376,8 @@
             "Matemática",
             "Redação",
             "Informática",
-            "Metodologia & Rotina"
+            "Metodologia & Rotina",
+            "Geral"
           ]
         },
         {
@@ -1472,8 +1500,8 @@
       "name": "quiz_attempts",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
-        "view": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
         "create": "@request.auth.id != '' && user = @request.auth.id",
         "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
         "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"

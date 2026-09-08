@@ -285,6 +285,12 @@ export async function createPost(
   content: string,
   image?: File,
   requireApproval?: boolean,
+  extra?: {
+    post_type?: 'regular' | 'certificate'
+    certificate?: string
+    certificate_code?: string
+    certificate_track?: string
+  },
 ): Promise<PostRecord> {
   const userId = pb.authStore.record?.id
   if (!userId) throw new CommunityApiError('Faça login para publicar.')
@@ -295,8 +301,12 @@ export async function createPost(
   if (requireApproval !== undefined) {
     data.append('status', requireApproval ? 'pendente' : 'publicado')
   }
+  if (extra?.post_type) data.append('post_type', extra.post_type)
+  if (extra?.certificate) data.append('certificate', extra.certificate)
+  if (extra?.certificate_code) data.append('certificate_code', extra.certificate_code)
+  if (extra?.certificate_track) data.append('certificate_track', extra.certificate_track)
   if (image) data.append('image', image)
-  return pb.collection<PostRecord>('posts').create(data, { expand: 'author' })
+  return pb.collection<PostRecord>('posts').create(data, { expand: 'author,certificate' })
 }
 
 export async function togglePostLike(postId: string, liked: boolean): Promise<boolean> {
@@ -485,11 +495,44 @@ export async function listWeeklyHighlights(): Promise<PostRecord[]> {
   }
 }
 
-export async function listQuizzes(): Promise<QuizRecord[]> {
+export async function listQuizzes(includeUnpublished = false): Promise<QuizRecord[]> {
   return pb.collection<QuizRecord>('quizzes').getFullList({
-    filter: 'published = true',
+    filter: includeUnpublished ? '' : 'published = true',
     sort: 'track,created',
   })
+}
+
+export async function createQuiz(data: {
+  title: string
+  description?: string
+  track: QuizRecord['track']
+  difficulty?: QuizRecord['difficulty']
+  duration_minutes?: number
+  xp_per_question?: number
+  bonus_perfect_xp?: number
+  published: boolean
+}): Promise<QuizRecord> {
+  return pb.collection<QuizRecord>('quizzes').create(data)
+}
+
+export async function updateQuiz(
+  id: string,
+  data: Partial<{
+    title: string
+    description: string
+    track: QuizRecord['track']
+    difficulty: QuizRecord['difficulty']
+    duration_minutes: number
+    xp_per_question: number
+    bonus_perfect_xp: number
+    published: boolean
+  }>,
+): Promise<QuizRecord> {
+  return pb.collection<QuizRecord>('quizzes').update(id, data)
+}
+
+export async function deleteQuiz(id: string): Promise<boolean> {
+  return pb.collection('quizzes').delete(id)
 }
 
 export async function listQuizQuestions(quizId: string): Promise<QuizQuestionRecord[]> {
@@ -497,6 +540,34 @@ export async function listQuizQuestions(quizId: string): Promise<QuizQuestionRec
     filter: `quiz = "${quizId}"`,
     sort: 'order,created',
   })
+}
+
+export async function createQuizQuestion(data: {
+  quiz: string
+  statement: string
+  options: { id: string; text: string }[]
+  correct_option: string
+  explanation?: string
+  order: number
+}): Promise<QuizQuestionRecord> {
+  return pb.collection<QuizQuestionRecord>('quiz_questions').create(data)
+}
+
+export async function updateQuizQuestion(
+  id: string,
+  data: Partial<{
+    statement: string
+    options: { id: string; text: string }[]
+    correct_option: string
+    explanation: string
+    order: number
+  }>,
+): Promise<QuizQuestionRecord> {
+  return pb.collection<QuizQuestionRecord>('quiz_questions').update(id, data)
+}
+
+export async function deleteQuizQuestion(id: string): Promise<boolean> {
+  return pb.collection('quiz_questions').delete(id)
 }
 
 export async function listUserQuizAttempts(): Promise<QuizAttemptRecord[]> {
@@ -517,6 +588,95 @@ export async function submitQuizAttempt(
     quiz_id: quizId,
     answers,
   })
+}
+
+export async function listWeeklyQuizRanking(): Promise<
+  import('@/types/community').QuizWeeklyRankingItem[]
+> {
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+
+  let attempts: QuizAttemptRecord[] = []
+  try {
+    attempts = await pb.collection<QuizAttemptRecord>('quiz_attempts').getFullList({
+      filter: `created >= '${sevenDaysAgo}'`,
+      sort: '-created',
+      expand: 'user',
+    })
+  } catch {
+    // Fallback sem filtro de data caso o banco não tenha tentativas recentes
+    attempts = await pb.collection<QuizAttemptRecord>('quiz_attempts').getFullList({
+      sort: '-created',
+      expand: 'user',
+    })
+  }
+
+  // Agrupar por usuário
+  const userMap = new Map<
+    string,
+    {
+      userId: string
+      name: string
+      avatar?: string
+      role?: string
+      level?: number
+      totalCorrect: number
+      totalQuestions: number
+      totalAttempts: number
+      totalXp: number
+      lastAttemptAt: string
+    }
+  >()
+
+  for (const att of attempts) {
+    const u = att.expand?.user
+    const userId = att.user || u?.id
+    if (!userId) continue
+
+    const existing = userMap.get(userId)
+    if (!existing) {
+      userMap.set(userId, {
+        userId,
+        name: u?.name || 'Membro da Comunidade',
+        avatar: u?.avatar,
+        role: u?.role,
+        level: u?.level || 1,
+        totalCorrect: att.score || 0,
+        totalQuestions: att.total_questions || 0,
+        totalAttempts: 1,
+        totalXp: att.xp_earned || 0,
+        lastAttemptAt: att.created,
+      })
+    } else {
+      existing.totalCorrect += att.score || 0
+      existing.totalQuestions += att.total_questions || 0
+      existing.totalAttempts += 1
+      existing.totalXp += att.xp_earned || 0
+      if (new Date(att.created) > new Date(existing.lastAttemptAt)) {
+        existing.lastAttemptAt = att.created
+      }
+    }
+  }
+
+  // Converter para array e calcular métricas
+  const rankingList = Array.from(userMap.values()).map((item) => ({
+    ...item,
+    overallPercentage:
+      item.totalQuestions > 0 ? Math.round((item.totalCorrect / item.totalQuestions) * 100) : 0,
+  }))
+
+  // Ordenar conforme requisito:
+  // quem acertou mais questões na semana corrente; empate por maior percentual e depois tentativa mais recente
+  rankingList.sort((a, b) => {
+    if (b.totalCorrect !== a.totalCorrect) {
+      return b.totalCorrect - a.totalCorrect
+    }
+    if (b.overallPercentage !== a.overallPercentage) {
+      return b.overallPercentage - a.overallPercentage
+    }
+    return new Date(b.lastAttemptAt).getTime() - new Date(a.lastAttemptAt).getTime()
+  })
+
+  return rankingList
 }
 
 export async function getSettings(): Promise<UserSettingsRecord | null> {
