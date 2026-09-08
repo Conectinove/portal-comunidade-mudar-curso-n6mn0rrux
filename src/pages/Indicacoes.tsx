@@ -41,6 +41,13 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import {
+  ConvidarAmigosModal,
+  getUserReferralCode,
+  buildReferralMessage,
+  BASE_PRODUCTION_PORTAL_URL,
+} from '@/components/community/ConvidarAmigosModal'
+import { MessageCircle } from 'lucide-react'
+import {
   listUserAmbassadorMilestones,
   listUserReferrals,
   saveCustomInviteMessage,
@@ -129,20 +136,10 @@ export default function Indicacoes() {
   const [savingMessage, setSavingMessage] = useState(false)
   const [showPreviewModal, setShowPreviewModal] = useState(false)
 
-  // Gerar código único e link
-  const myCode =
-    user?.referral_code ||
-    (user
-      ? `${(user.email || 'membro')
-          .split('@')[0]
-          .replace(/[^a-zA-Z0-9]/g, '')
-          .slice(0, 8)
-          .toUpperCase()}-${user.id.slice(-4).toUpperCase()}`
-      : 'MUDAR-0000')
-
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://www.mudarcurso.com.br'
-  const inviteLink = `${origin}/login?ref=${encodeURIComponent(myCode)}`
+  // Gerar código único e link oficial solicitado
+  const myCode = getUserReferralCode(user)
+  const inviteLink = `${BASE_PRODUCTION_PORTAL_URL}/login?ref=${encodeURIComponent(myCode)}`
+  const exactInviteMessage = buildReferralMessage(myCode)
 
   const loadData = async () => {
     try {
@@ -215,32 +212,39 @@ export default function Indicacoes() {
   const defaultInviteText =
     'Vem estudar comigo no Planner 360 da Comunidade MudarCurso! Use meu código para começar ganhando +20 XP de boas-vindas:'
 
-  const shareTextContent = customMessage.trim()
-    ? `${customMessage.trim()}\n\nUse meu código ${myCode} e ganhe +20 XP de boas-vindas:`
-    : `Vem estudar comigo no Planner 360 da Comunidade MudarCurso! Use meu código ${myCode} para começar ganhando +20 XP de boas-vindas:`
-
-  const fullShareText = `${shareTextContent}\n${inviteLink}`
+  const shareTextContent = exactInviteMessage
 
   const handleCopyLink = async () => {
     try {
-      await navigator.clipboard.writeText(fullShareText)
+      await navigator.clipboard.writeText(exactInviteMessage)
       setCopied(true)
-      toast.success(
-        'Mensagem com link de convite copiada com sucesso! Compartilhe com seus amigos. 🎉',
-      )
+      toast.success('Mensagem de convite copiada com sucesso! Compartilhe com seus amigos. 🎉')
       setTimeout(() => setCopied(false), 3000)
     } catch {
-      toast.error('Não foi possível copiar o link automaticamente.')
+      toast.error('Não foi possível copiar a mensagem automaticamente.')
     }
+  }
+
+  const handleCopyCodeOnly = async () => {
+    try {
+      await navigator.clipboard.writeText(myCode)
+      toast.success(`Código ${myCode} copiado!`)
+    } catch {
+      toast.error('Não foi possível copiar o código.')
+    }
+  }
+
+  const handleShareWhatsApp = () => {
+    const url = `https://wa.me/?text=${encodeURIComponent(exactInviteMessage)}`
+    window.open(url, '_blank')
   }
 
   const handleShare = async () => {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Convite para a Comunidade MudarCurso',
-          text: shareTextContent,
-          url: inviteLink,
+          title: 'Convite Planner 360 · Comunidade MudarCurso',
+          text: exactInviteMessage,
         })
         toast.success('Compartilhamento iniciado!')
       } catch (err: unknown) {
@@ -272,10 +276,21 @@ export default function Indicacoes() {
         title="Convide um Amigo e Ganhe XP"
         description="Compartilhe seu link exclusivo com amigos, concurseiros e vestibulandos. Quando eles se cadastrarem, você ganha +30 XP e eles recebem +20 XP de boas-vindas!"
         action={
-          <span className="soft-badge">
-            <Gift className="mr-1 h-3.5 w-3.5 text-pink-500" />
-            +30 XP por amigo ativo
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="soft-badge">
+              <Gift className="mr-1 h-3.5 w-3.5 text-pink-500" />
+              +30 XP por amigo ativo
+            </span>
+            <ConvidarAmigosModal
+              user={user}
+              trigger={
+                <Button className="gradient-button h-9 rounded-full px-4 text-xs font-black shadow-xs">
+                  <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                  Convidar Amigos
+                </Button>
+              }
+            />
+          </div>
         }
       />
 
@@ -297,45 +312,66 @@ export default function Indicacoes() {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-black/20 p-4 border border-white/20 text-center shrink-0">
+            <div className="rounded-2xl bg-black/25 p-4 border border-white/20 text-center shrink-0 flex flex-col items-center">
               <span className="text-[10px] font-bold uppercase tracking-wider text-white/80 block">
                 Seu Código
               </span>
               <span className="text-lg font-black tracking-widest text-amber-300 font-mono block mt-0.5">
                 {myCode}
               </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleCopyCodeOnly}
+                className="mt-1 h-7 text-[10px] text-white hover:bg-white/20 font-bold px-2 rounded-lg"
+              >
+                <Copy className="h-3 w-3 mr-1" /> Copiar Código
+              </Button>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
-            <div className="relative flex-1 w-full">
-              <Input
-                readOnly
-                value={inviteLink}
-                className="bg-white/95 text-slate-900 font-mono text-xs h-11 rounded-2xl pr-24 select-all shadow-inner border-0"
-              />
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleCopyLink}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-xl bg-violet-600 text-white hover:bg-violet-700 text-xs font-black h-8 px-3"
-              >
-                {copied ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5 mr-1" />
-                )}
-                {copied ? 'Copiado!' : 'Copiar'}
-              </Button>
-            </div>
+          {/* Caixa de Texto Exata da Mensagem Solicitada */}
+          <div className="rounded-2xl bg-black/20 border border-white/15 p-3.5 text-xs text-white/95 space-y-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 block">
+              Mensagem Oficial de Convite:
+            </span>
+            <p className="font-mono text-[11px] leading-relaxed whitespace-pre-line bg-black/30 p-2.5 rounded-xl border border-white/10 select-all">
+              {exactInviteMessage}
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 pt-1">
+            <Button
+              type="button"
+              onClick={handleCopyLink}
+              className="w-full sm:flex-1 rounded-2xl bg-white text-violet-800 hover:bg-white/90 text-xs font-black h-11 px-4 shadow-sm shrink-0"
+            >
+              {copied ? (
+                <CheckCircle2 className="mr-1.5 h-4 w-4 text-emerald-600" />
+              ) : (
+                <Copy className="mr-1.5 h-4 w-4 text-violet-700" />
+              )}
+              {copied ? 'Mensagem Copiada!' : 'Copiar Mensagem'}
+            </Button>
+
+            <Button
+              type="button"
+              onClick={handleShareWhatsApp}
+              className="w-full sm:flex-1 rounded-2xl bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-black h-11 px-4 shadow-sm shrink-0"
+            >
+              <MessageCircle className="mr-1.5 h-4 w-4 text-white" />
+              Compartilhar no WhatsApp
+            </Button>
 
             <Button
               type="button"
               onClick={handleShare}
-              className="w-full sm:w-auto rounded-2xl bg-white text-violet-700 hover:bg-white/90 text-xs font-black h-11 px-5 shadow-sm shrink-0"
+              variant="outline"
+              className="w-full sm:w-auto rounded-2xl border-white/40 bg-white/10 text-white hover:bg-white/20 text-xs font-black h-11 px-4 shrink-0"
             >
-              <Share2 className="mr-1.5 h-4 w-4 text-violet-600" />
-              Compartilhar Convite
+              <Share2 className="mr-1.5 h-4 w-4" />
+              Outros Apps
             </Button>
           </div>
         </div>
@@ -723,27 +759,45 @@ export default function Indicacoes() {
             {referrals.map((r) => {
               const friend = r.expand?.referred
               const friendName = friend?.name || 'Novo Membro'
+              const friendEmail = friend?.email ? `(${friend.email})` : ''
               const dateStr = new Intl.DateTimeFormat('pt-BR', {
                 day: '2-digit',
                 month: 'short',
                 year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
               }).format(new Date(r.created))
 
               return (
-                <div key={r.id} className="flex items-center justify-between py-3.5 gap-3">
+                <div
+                  key={r.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between py-3.5 gap-3"
+                >
                   <div className="flex items-center gap-3 min-w-0">
                     <MemberAvatar user={friend || ({} as any)} />
                     <div className="min-w-0">
-                      <strong className="block text-sm font-black text-foreground truncate">
-                        {friendName}
-                      </strong>
-                      <span className="text-xs text-muted-foreground">Cadastrou em {dateStr}</span>
+                      <div className="flex items-center gap-2">
+                        <strong className="block text-sm font-black text-foreground truncate">
+                          {friendName}
+                        </strong>
+                        {r.referral_code && (
+                          <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 font-bold">
+                            {r.referral_code}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-muted-foreground block">
+                        Cadastrou em {dateStr} {friendEmail}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                      +{r.xp_referrer || 30} XP Concedido
+                  <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
+                    <span className="rounded-full bg-pink-100 px-2.5 py-1 text-[11px] font-bold text-pink-700 dark:bg-pink-950/40 dark:text-pink-300">
+                      Convidado recebeu +{r.xp_referred || 20} XP
+                    </span>
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 shadow-2xs">
+                      +{r.xp_referrer || 30} XP Ganho
                     </span>
                   </div>
                 </div>
@@ -811,7 +865,7 @@ export default function Indicacoes() {
               </span>
 
               <div className="rounded-2xl border border-violet-100 bg-emerald-50/50 p-4 text-xs font-mono text-emerald-950 dark:border-white/10 dark:bg-emerald-950/20 dark:text-emerald-200 leading-relaxed whitespace-pre-wrap">
-                {fullShareText}
+                {exactInviteMessage}
               </div>
             </div>
 

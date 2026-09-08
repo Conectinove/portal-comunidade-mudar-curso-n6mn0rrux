@@ -13,6 +13,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -85,7 +86,13 @@ export default function Login() {
         // Se houver indicação, reivindicar bônus de XP após cadastro
         if (refCode.trim()) {
           try {
-            await claimReferralCode(refCode.trim())
+            const claimResult = await claimReferralCode(refCode.trim())
+            if (claimResult && claimResult.success) {
+              toast.success('+20 XP de boas-vindas!', {
+                description: `Você foi indicado por ${claimResult.referrer_name || 'um amigo'} e começou ganhando +20 XP no Planner 360!`,
+                duration: 6000,
+              })
+            }
           } catch (refErr) {
             console.warn('Aviso ao aplicar indicação:', refErr)
           }
@@ -185,18 +192,25 @@ export default function Login() {
 
             {/* Badge de Indicação */}
             {mode === 'signup' && referrerInfo && (
-              <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-pink-200 bg-gradient-to-r from-pink-50 to-violet-50 p-3 text-xs dark:border-pink-900/40 dark:bg-pink-950/20">
-                <div className="grid h-8 w-8 place-items-center rounded-xl bg-pink-500 text-white shrink-0">
-                  <Gift className="h-4 w-4" />
+              <div className="mt-4 rounded-2xl border border-pink-200 bg-gradient-to-br from-pink-50 via-purple-50 to-violet-50 p-3.5 text-xs shadow-xs dark:border-pink-900/40 dark:bg-pink-950/20 space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-tr from-pink-500 to-purple-600 text-white shrink-0 shadow-xs">
+                    <Gift className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="font-black text-pink-700 dark:text-pink-300 block text-xs truncate">
+                      Você foi convidado por {referrerInfo.referrer_name}!
+                    </span>
+                    <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300">
+                      🎁 +20 XP de boas-vindas garantidos ao criar sua conta
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="font-black text-pink-700 dark:text-pink-300 block">
-                    Você foi convidado por {referrerInfo.referrer_name}!
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    Ao concluir o cadastro, você ganha <strong>+20 XP de boas-vindas</strong>!
-                  </span>
-                </div>
+                {referrerInfo.custom_invite_message && (
+                  <p className="rounded-xl border border-pink-200/60 bg-white/80 p-2.5 text-[11px] italic text-muted-foreground dark:bg-white/5 dark:border-white/10 leading-relaxed">
+                    “{referrerInfo.custom_invite_message}”
+                  </p>
+                )}
               </div>
             )}
 
@@ -258,15 +272,22 @@ export default function Login() {
               </label>
               {mode === 'signup' && (
                 <label className="field-label">
-                  <span>Código de Indicação (opcional)</span>
+                  <div className="flex items-center justify-between">
+                    <span>Código de Indicação (opcional)</span>
+                    {referrerInfo && (
+                      <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                        ✓ Bônus +20 XP ativo
+                      </span>
+                    )}
+                  </div>
                   <div className="field-with-icon">
                     <Gift />
                     <Input
                       value={refCode}
                       onChange={(e) => {
-                        const val = e.target.value.toUpperCase()
+                        const val = e.target.value.toUpperCase().trim()
                         setRefCode(val)
-                        if (val.length >= 6) {
+                        if (val.length >= 4) {
                           lookupReferralCode(val).then((info) => {
                             if (info && info.valid) setReferrerInfo(info)
                             else setReferrerInfo(null)
@@ -275,9 +296,13 @@ export default function Login() {
                           setReferrerInfo(null)
                         }
                       }}
-                      placeholder="Ex: MUDAR-A1B2"
+                      placeholder="Ex: JMHENZ-Y0ZQ"
+                      className="font-mono"
                     />
                   </div>
+                  <small className="text-[11px] text-muted-foreground">
+                    Ganhe <strong>+20 XP de boas-vindas</strong> inserindo o código do seu amigo.
+                  </small>
                 </label>
               )}
 

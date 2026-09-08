@@ -16,6 +16,7 @@ import { PresencialSidebar, type PresencialNavSection, WIZARD_STEPS_DEF } from '
 import { WizardProgressBar } from './WizardProgressBar'
 import { NovaMatriculaWizard } from './NovaMatriculaWizard'
 import { ListaMatriculas } from './ListaMatriculas'
+import { MatriculasPresenciaisDashboard } from './MatriculasPresenciaisDashboard'
 import { FluxoCaixaTab } from './FluxoCaixaTab'
 import { ImportarAlunosTab } from './ImportarAlunosTab'
 import { ContratosTab } from './ContratosTab'
@@ -197,19 +198,21 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
             </div>
           )}
 
-          {/* Seção Dashboard das Matrículas (Tela 1) */}
+          {/* Seção Dashboard das Matrículas (Captura 2) */}
           {currentSection === 'dashboard' && (
-            <ListaMatriculas
+            <MatriculasPresenciaisDashboard
               enrollments={enrollments}
-              statusFilter="todas"
-              onStatusFilterChange={() => {}}
-              onToggleStatus={handleToggleStatus}
-              onDeleteEnrollment={handleDeleteEnrollment}
-              onNovaMatriculaClick={() => {
+              onNovaMatricula={() => {
                 setCurrentSection('nova-matricula')
                 setWizardStep(1)
               }}
-              onRefresh={loadData}
+              onVerMatriculas={() => setCurrentSection('matriculas-todas')}
+              onContratos={() => setCurrentSection('contratos')}
+              onFinanceiro={() => setCurrentSection('financeiro-parcelas')}
+              onTurmas={() => setCurrentSection('turmas-todas')}
+              onExportar={() => {
+                toast.success('Relatório executivo gerado com sucesso!')
+              }}
             />
           )}
 

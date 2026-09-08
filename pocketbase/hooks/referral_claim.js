@@ -19,7 +19,7 @@ routerAdd(
     const XP_REFERRED = 20
     const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
     const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
-    const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
+    const baseUrl = 'https://portal-comunidade-mudar-curso-93990.goskip.app'
 
     // Definição dos patamares de embaixador (a cada 5 amigos convidados com sucesso)
     const AMBASSADOR_TIERS = [
@@ -116,7 +116,7 @@ routerAdd(
         }
         txApp.save(referredUser)
 
-        // 8. In-App Notification para quem indicou (bônus básico)
+        // 8. In-App Notification para quem indicou (bônus de indicação do sistema de embaixador)
         const notifCol = txApp.findCollectionByNameOrId('notifications')
         const notifReferrer = new Record(notifCol)
         notifReferrer.set('user', referrerUser.id)
@@ -124,24 +124,22 @@ routerAdd(
         notifReferrer.set(
           'body',
           (referredUser.getString('name') || 'Um amigo') +
-            ' acabou de entrar na comunidade com o seu link de convite. Você ganhou +' +
+            ' acabou de entrar na comunidade com o seu convite. Bônus de indicação creditado: +' +
             XP_REFERRER +
             ' XP!',
         )
         notifReferrer.set('read', false)
         txApp.save(notifReferrer)
 
-        // In-App Notification para o recém-chegado
+        // In-App Notification para o recém-chegado com +20 XP de boas-vindas
         const notifReferred = new Record(notifCol)
         notifReferred.set('user', referredUser.id)
-        notifReferred.set('title', 'Bônus de Indicação! +' + XP_REFERRED + ' XP 🎉')
+        notifReferred.set('title', '+20 XP de boas-vindas! 🎉')
         notifReferred.set(
           'body',
-          'Você entrou convidado por ' +
+          'Você entrou através do convite de ' +
             (referrerUser.getString('name') || 'um colega') +
-            ' e recebeu seu bônus de boas-vindas de +' +
-            XP_REFERRED +
-            ' XP!',
+            '! Concedemos +20 XP de boas-vindas no Planner 360.',
         )
         notifReferred.set('read', false)
         txApp.save(notifReferred)
@@ -429,7 +427,9 @@ routerAdd(
         result = {
           success: true,
           referral_id: referralRecord.id,
+          referrer_id: referrerUser.id,
           referrer_name: referrerUser.getString('name'),
+          referral_code: rawCode,
           xp_referrer: XP_REFERRER,
           xp_referred: XP_REFERRED,
           new_ambassador_tiers: newlyAwardedMilestones,

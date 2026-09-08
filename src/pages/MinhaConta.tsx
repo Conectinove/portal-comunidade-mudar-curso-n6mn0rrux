@@ -27,8 +27,14 @@ import {
   Upload,
   User,
   X,
+  Gift,
+  Share2,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  ConvidarAmigosModal,
+  getUserReferralCode,
+} from '@/components/community/ConvidarAmigosModal'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -434,6 +440,45 @@ export default function MinhaConta() {
                 <p className="text-xs text-muted-foreground">
                   Personalize sua foto, nome de exibição, biografia e número de WhatsApp.
                 </p>
+              </div>
+            </div>
+
+            {/* Bloco de Código de Convite / Indicação no Perfil */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50 via-purple-50 to-pink-50 p-4.5 dark:border-violet-900/50 dark:bg-violet-950/20">
+              <div className="flex items-center gap-3.5">
+                <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-600 text-white shadow-xs shrink-0">
+                  <Gift className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                      Seu Código de Indicação (Planner 360)
+                    </span>
+                    <span className="rounded-full bg-pink-100 text-pink-700 text-[10px] font-black px-2 py-0.2 dark:bg-pink-950/50 dark:text-pink-300">
+                      +20 XP para seu amigo
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="font-mono text-base sm:text-lg font-black tracking-wider text-foreground">
+                      {getUserReferralCode(user)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <ConvidarAmigosModal
+                  user={user}
+                  trigger={
+                    <Button
+                      type="button"
+                      className="gradient-button h-9 rounded-xl text-xs font-black px-4 shadow-xs flex-1 sm:flex-none"
+                    >
+                      <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                      Convidar Amigos
+                    </Button>
+                  }
+                />
               </div>
             </div>
 

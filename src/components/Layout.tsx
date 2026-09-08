@@ -42,6 +42,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
+import { ConvidarAmigosModal } from '@/components/community/ConvidarAmigosModal'
 import {
   getPushPermission,
   requestPushPermission,
@@ -105,6 +106,7 @@ export default function Layout() {
     const stored = localStorage.getItem('comunidade-tema')
     return stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
   })
+  const [convidarModalOpen, setConvidarModalOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [fabOpen, setFabOpen] = useState(false)
 
@@ -262,7 +264,12 @@ export default function Layout() {
     { label: 'Fazer Simulado & Ganhar XP', icon: Zap, path: '/comunidade/simulado' },
     { label: 'Materiais de Apoio (PDFs)', icon: FileDown, path: '/comunidade/materiais' },
     { label: 'Calendário Unificado', icon: CalendarDays, path: '/comunidade/calendario' },
-    { label: 'Convidar Amigo (+30 XP)', icon: UserPlus, path: '/comunidade/indicacoes' },
+    {
+      label: 'Convidar Amigos (+20 XP bônus)',
+      icon: Gift,
+      onClick: () => setConvidarModalOpen(true),
+    },
+    { label: 'Painel de Indicações', icon: UserPlus, path: '/comunidade/indicacoes' },
     { label: 'Meus Certificados', icon: Award, path: '/comunidade/certificados' },
     { label: 'Metas Mensais', icon: Target, path: '/comunidade/metas' },
     { label: 'Nova publicação', icon: MessageSquareText, path: '/comunidade/feed?criar=1' },
@@ -390,6 +397,16 @@ export default function Layout() {
               </PopoverContent>
             </Popover>
 
+            {/* Botão de Convidar Amigos no Header */}
+            <button
+              onClick={() => setConvidarModalOpen(true)}
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 text-white text-xs font-black shadow-xs hover:opacity-95 transition"
+              title="Convidar amigos e compartilhar seu código"
+            >
+              <Gift className="h-3.5 w-3.5 text-amber-300" />
+              <span>Convidar</span>
+            </button>
+
             <Link to="/comunidade/configuracoes" className="icon-button" aria-label="Configurações">
               <Settings />
             </Link>
@@ -426,6 +443,14 @@ export default function Layout() {
                   <LayoutDashboard className="h-4 w-4" />
                   Central do Aluno
                 </Link>
+                <button
+                  type="button"
+                  className="popover-menu-item text-pink-600 dark:text-pink-400 font-extrabold w-full text-left"
+                  onClick={() => setConvidarModalOpen(true)}
+                >
+                  <Gift className="h-4 w-4" />
+                  Convidar Amigos (+20 XP)
+                </button>
                 <Link
                   className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
                   to="/comunidade/minha-conta"
@@ -578,7 +603,11 @@ export default function Layout() {
                 key={item.label}
                 onClick={() => {
                   setFabOpen(false)
-                  navigate(item.path)
+                  if (item.onClick) {
+                    item.onClick()
+                  } else if (item.path) {
+                    navigate(item.path)
+                  }
                 }}
               >
                 <item.icon />
@@ -595,6 +624,12 @@ export default function Layout() {
           {fabOpen ? <X /> : <Plus />}
         </button>
       </div>
+
+      <ConvidarAmigosModal
+        user={user}
+        open={convidarModalOpen}
+        onOpenChange={setConvidarModalOpen}
+      />
 
       <nav className="mobile-nav" aria-label="Navegação móvel">
         {mobileItems.map((item) => {
