@@ -33,6 +33,7 @@ import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatricula
 import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
 import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
+import { ModuloPedagogicoIntegrado } from '@/components/admin/matriculas/ModuloPedagogicoTab'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -855,6 +856,15 @@ export default function Gestao() {
               <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse ml-0.5" />
             </TabsTrigger>
           )}
+          {isAdmin && (
+            <TabsTrigger
+              value="pedagogico"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5"
+            >
+              <GraduationCap className="h-4 w-4 text-violet-600" />
+              Pedagógico
+            </TabsTrigger>
+          )}
           <TabsTrigger value="turmas" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
             <BookOpen className="h-4 w-4" />
             Grade & Alunos
@@ -924,6 +934,19 @@ export default function Gestao() {
               onNavigateToCheckoutEdit={() => {
                 window.location.href = '/comunidade/admin'
               }}
+            />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA PEDAGÓGICO DIRETA NA GESTÃO */}
+        {/* ============================================================== */}
+        {isAdmin && (
+          <TabsContent value="pedagogico" className="space-y-6">
+            <ModuloPedagogicoIntegrado
+              enrollments={enrollments}
+              courses={courses}
+              classes={classes}
             />
           </TabsContent>
         )}

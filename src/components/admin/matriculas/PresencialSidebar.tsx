@@ -45,6 +45,9 @@ export type PresencialNavSection =
   | 'fluxo-caixa-previsto-recebido'
   | 'contratos'
   | 'pedagogico'
+  | 'pedagogico-progresso'
+  | 'pedagogico-modulo'
+  | 'pedagogico-controle'
 
 interface PresencialSidebarProps {
   currentSection: PresencialNavSection
@@ -75,6 +78,7 @@ export function PresencialSidebar({
   const [openTurmas, setOpenTurmas] = React.useState(false)
   const [openHorarios, setOpenHorarios] = React.useState(false)
   const [openFinanceiro, setOpenFinanceiro] = React.useState(false)
+  const [openPedagogico, setOpenPedagogico] = React.useState(true)
 
   const isNovaMatriculaActive = isWizardActive || currentSection === 'nova-matricula'
 
@@ -447,19 +451,53 @@ export function PresencialSidebar({
         </button>
 
         {/* 10. Pedagógico */}
-        <button
-          type="button"
-          onClick={() => onSelectSection('pedagogico')}
-          className={cn(
-            'flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 font-bold transition-all text-left',
-            currentSection === 'pedagogico'
-              ? 'bg-violet-600 text-white shadow-sm'
-              : 'text-foreground/80 hover:bg-violet-50 hover:text-violet-900 dark:hover:bg-violet-950/40',
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectSection('pedagogico')
+              setOpenPedagogico((v) => !v)
+            }}
+            className={cn(
+              'flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 font-bold transition-all text-left',
+              currentSection.startsWith('pedagogico')
+                ? 'bg-violet-600 text-white shadow-sm'
+                : 'text-foreground/80 hover:bg-violet-50 hover:text-violet-900 dark:hover:bg-violet-950/40',
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <GraduationCap className="h-4 w-4 shrink-0" />
+              <span>Pedagógico</span>
+            </div>
+            <ChevronDown
+              className={cn('h-3.5 w-3.5 transition-transform', !openPedagogico && '-rotate-90')}
+            />
+          </button>
+
+          {openPedagogico && (
+            <div className="ml-5 space-y-0.5 border-l-2 border-violet-100 pl-3 dark:border-violet-900/40 py-1">
+              {[
+                { id: 'pedagogico-progresso', label: 'Progresso dos Alunos' },
+                { id: 'pedagogico-modulo', label: 'Módulo & Evasão' },
+                { id: 'pedagogico-controle', label: 'Controle Avançado' },
+              ].map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => onSelectSection(sub.id as PresencialNavSection)}
+                  className={cn(
+                    'flex w-full items-center rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition-colors text-left',
+                    currentSection === sub.id
+                      ? 'bg-violet-600 text-white font-black'
+                      : 'text-muted-foreground hover:bg-violet-50 hover:text-violet-700 dark:hover:bg-violet-950/30',
+                  )}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
           )}
-        >
-          <GraduationCap className="h-4 w-4 shrink-0" />
-          <span>Pedagógico</span>
-        </button>
+        </div>
       </nav>
     </aside>
   )

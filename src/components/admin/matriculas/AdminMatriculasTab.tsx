@@ -20,6 +20,7 @@ import { FluxoCaixaTab } from './FluxoCaixaTab'
 import { ImportarAlunosTab } from './ImportarAlunosTab'
 import { ContratosTab } from './ContratosTab'
 import { ModuloFinanceiroTab } from './ModuloFinanceiroTab'
+import { ModuloPedagogicoIntegrado } from './ModuloPedagogicoTab'
 import { toast } from 'sonner'
 import {
   listCourses,
@@ -322,10 +323,20 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
             <ModuloFinanceiroTab initialSubTab="cobrancas" subSectionFilter="descontos" />
           )}
 
-          {/* Seções Auxiliares (Turmas, Horários, Pedagógico) */}
-          {(currentSection.startsWith('turmas-') ||
-            currentSection.startsWith('horarios-') ||
-            currentSection === 'pedagogico') && (
+          {/* Seção Pedagógico e Sub-Rotas fiéis aos screenshots */}
+          {(currentSection === 'pedagogico' ||
+            currentSection === 'pedagogico-progresso' ||
+            currentSection === 'pedagogico-modulo' ||
+            currentSection === 'pedagogico-controle') && (
+            <ModuloPedagogicoIntegrado
+              enrollments={enrollments}
+              courses={courses}
+              classes={classes}
+            />
+          )}
+
+          {/* Seções Auxiliares (Turmas, Horários) */}
+          {(currentSection.startsWith('turmas-') || currentSection.startsWith('horarios-')) && (
             <Surface className="p-8 text-center space-y-4 max-w-xl mx-auto">
               <div className="h-12 w-12 rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 mx-auto flex items-center justify-center">
                 <Clock className="h-6 w-6" />
@@ -336,18 +347,17 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Este módulo do painel administrativo está integrado às turmas e contratos emitidos.
                 As matrículas geradas no fluxo presencial e as importações já alimentam o Fluxo de
-                Caixa e as Turmas em tempo real.
+                Caixa, as Turmas e o Pedagógico em tempo real.
               </p>
               <div className="flex justify-center gap-3 pt-2">
                 <Button
                   type="button"
                   onClick={() => {
-                    setCurrentSection('nova-matricula')
-                    setWizardStep(1)
+                    setCurrentSection('pedagogico')
                   }}
                   className="gradient-button rounded-2xl text-xs font-black"
                 >
-                  Nova Matrícula Presencial
+                  Abrir Módulo Pedagógico
                 </Button>
                 <Button
                   type="button"
