@@ -4,6 +4,7 @@ export type UserRecord = RecordModel & {
   name: string
   email?: string
   avatar?: string
+  role?: 'admin' | 'member'
   xp_month: number
   xp_total: number
   level: number
@@ -125,6 +126,8 @@ export type ClassroomLessonRecord = RecordModel & {
   track: LessonTrack
   material_url?: string
   video_url?: string
+  video_file?: string
+  pdf_file?: string
   published: boolean
 }
 
@@ -142,6 +145,7 @@ export type UserSettingsRecord = RecordModel & {
   user: string
   notify_feed: boolean
   notify_events: boolean
+  notify_weekly_report?: boolean
   accent: 'violeta' | 'rosa' | 'oceano'
 }
 

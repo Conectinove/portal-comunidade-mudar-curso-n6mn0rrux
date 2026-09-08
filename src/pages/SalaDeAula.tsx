@@ -2,14 +2,18 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
   CheckCircle2,
-  ChevronRight,
   Clock,
   ExternalLink,
+  EyeOff,
+  FileText,
   GraduationCap,
+  Pencil,
   PlayCircle,
+  Plus,
   RotateCcw,
   Sparkles,
   Trophy,
+  Video,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -25,11 +29,14 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import {
+  fileUrl,
   listClassroomLessons,
   listUserLessonProgress,
   updateLessonProgress,
 } from '@/services/community'
 import type { ClassroomLessonRecord, LessonProgressRecord, LessonTrack } from '@/types/community'
+import { LessonEditorModal } from '@/components/classroom/LessonEditorModal'
+import { LessonPlayerModal } from '@/components/classroom/LessonPlayerModal'
 
 const trackMeta: Record<
   LessonTrack,
@@ -69,6 +76,8 @@ const trackMeta: Record<
 
 export default function SalaDeAula() {
   const { user, refreshUser } = useAuth()
+  const isAdmin = user?.role === 'admin'
+
   const [lessons, setLessons] = useState<ClassroomLessonRecord[]>([])
   const [progressList, setProgressList] = useState<LessonProgressRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -76,10 +85,16 @@ export default function SalaDeAula() {
   const [selectedTrack, setSelectedTrack] = useState<string>('todas')
   const [confetti, setConfetti] = useState(false)
 
+  // Modais de edição e player
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [lessonToEdit, setLessonToEdit] = useState<ClassroomLessonRecord | null>(null)
+  const [playerOpen, setPlayerOpen] = useState(false)
+  const [lessonToPlay, setLessonToPlay] = useState<ClassroomLessonRecord | null>(null)
+
   const loadData = async () => {
     try {
       const [fetchedLessons, fetchedProgress] = await Promise.all([
-        listClassroomLessons(),
+        listClassroomLessons(isAdmin),
         listUserLessonProgress(),
       ])
       setLessons(fetchedLessons)
@@ -93,7 +108,7 @@ export default function SalaDeAula() {
 
   useEffect(() => {
     void loadData()
-  }, [])
+  }, [isAdmin])
 
   const progressMap = useMemo(() => {
     const map = new Map<string, LessonProgressRecord>()
@@ -174,16 +189,52 @@ export default function SalaDeAula() {
 
   if (loading) return <LoadingState label="Preparando sua Sala de Aula Planner 360…" />
 
+  const openCreateModal = () => {
+    setLessonToEdit(null)
+    setEditorOpen(true)
+  }
+
+  const openEditModal = (lesson: ClassroomLessonRecord) => {
+    setLessonToEdit(lesson)
+    setEditorOpen(true)
+  }
+
+  const openPlayer = (lesson: ClassroomLessonRecord) => {
+    setLessonToPlay(lesson)
+    setPlayerOpen(true)
+  }
+
   return (
     <>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
+      <LessonEditorModal
+        open={editorOpen}
+        lessonToEdit={lessonToEdit}
+        onClose={() => setEditorOpen(false)}
+        onSaved={() => void loadData()}
+      />
+      <LessonPlayerModal
+        open={playerOpen}
+        lesson={lessonToPlay}
+        onClose={() => setPlayerOpen(false)}
+      />
+
       <div className="mx-auto max-w-6xl space-y-6">
         <PageHeader
           eyebrow="PLANNER 360 · SALA DE AULA"
           title="Sala de Aula e Trilhas de Estudo"
-          description="Acesse aulas estruturadas por disciplina, marque seu avanço, acumule +20 XP por aula concluída e fortaleça sua rotina rumo à aprovação."
+          description="Acesse aulas estruturadas por disciplina, assista aos vídeos, baixe PDFs de apoio, acumule +20 XP por aula concluída e fortaleça sua rotina rumo à aprovação."
           action={
             <div className="flex items-center gap-2">
+              {isAdmin && (
+                <Button
+                  onClick={openCreateModal}
+                  className="gradient-button rounded-full text-xs font-black shadow-sm"
+                >
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Nova Aula (Admin)
+                </Button>
+              )}
               <span className="soft-badge">
                 <Sparkles className="mr-1 h-3.5 w-3.5 text-violet-600" />
                 +20 XP por aula concluída
@@ -353,10 +404,29 @@ export default function SalaDeAula() {
                       >
                         <div>
                           <div className="flex items-start justify-between gap-2">
-                            <span className="soft-badge text-[10px]">
-                              Aula #{lesson.order || 1} · {lesson.track}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="soft-badge text-[10px]">
+                                Aula #{lesson.order || 1} · {lesson.track}
+                              </span>
+                              {!lesson.published && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                                  <EyeOff className="h-3 w-3" />
+                                  Rascunho
+                                </span>
+                              )}
+                            </div>
                             <div className="flex items-center gap-1.5">
+                              {isAdmin && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => openEditModal(lesson)}
+                                  className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-violet-600 hover:bg-violet-50"
+                                  title="Editar aula (Admin)"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
                               {isCompleted && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
                                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -398,6 +468,43 @@ export default function SalaDeAula() {
                           </div>
 
                           <div className="mt-3 flex flex-wrap items-center gap-2">
+                            {/* Botão de assistir / reproduzir aula */}
+                            {(lesson.video_file || lesson.video_url || lesson.pdf_file) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openPlayer(lesson)}
+                                className="h-9 rounded-full border-violet-200 px-3 text-xs font-bold text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                              >
+                                {lesson.video_file || lesson.video_url ? (
+                                  <>
+                                    <Video className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
+                                    Assistir Aula
+                                  </>
+                                ) : (
+                                  <>
+                                    <FileText className="mr-1.5 h-3.5 w-3.5 text-pink-600" />
+                                    Ver Material
+                                  </>
+                                )}
+                              </Button>
+                            )}
+
+                            {/* Anexo PDF direto */}
+                            {lesson.pdf_file && (
+                              <a
+                                href={fileUrl(lesson, lesson.pdf_file)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50/70 px-3 text-xs font-black text-pink-700 hover:bg-pink-100 dark:border-pink-900 dark:bg-pink-950/30 dark:text-pink-300"
+                              >
+                                <FileText className="h-3 w-3" />
+                                PDF
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+
+                            {/* Link de material complementar */}
                             {lesson.material_url && (
                               <a
                                 href={lesson.material_url}
@@ -406,7 +513,7 @@ export default function SalaDeAula() {
                                 className="inline-flex h-9 items-center gap-1.5 rounded-full border border-violet-200 bg-white px-3 text-xs font-bold text-violet-600 hover:bg-violet-50 dark:border-violet-800 dark:bg-white/5 dark:text-violet-300"
                               >
                                 <ExternalLink className="h-3 w-3" />
-                                Material
+                                Link
                               </a>
                             )}
 

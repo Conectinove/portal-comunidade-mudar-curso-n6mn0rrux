@@ -1,4 +1,4 @@
-import { ClientResponseError, type ListResult } from 'pocketbase'
+import { ClientResponseError, type ListResult, type RecordModel } from 'pocketbase'
 
 import pb from '@/lib/pocketbase/client'
 import type {
@@ -65,7 +65,7 @@ export function backendUrl(path: string) {
   return `${apiBase}${path}`
 }
 
-export function fileUrl(record: PostRecord | EventRecord, filename?: string) {
+export function fileUrl(record: RecordModel, filename?: string) {
   return filename ? pb.files.getURL(record, filename) : ''
 }
 
@@ -284,11 +284,28 @@ export async function saveAssistantMessage(content: string): Promise<ChatMessage
     .create({ user: userId, role: 'assistant', content })
 }
 
-export async function listClassroomLessons(): Promise<ClassroomLessonRecord[]> {
+export async function listClassroomLessons(
+  includeUnpublished = false,
+): Promise<ClassroomLessonRecord[]> {
   return pb.collection<ClassroomLessonRecord>('classroom_lessons').getFullList({
-    filter: 'published = true',
+    filter: includeUnpublished ? '' : 'published = true',
     sort: 'track,order,created',
   })
+}
+
+export async function createClassroomLesson(formData: FormData): Promise<ClassroomLessonRecord> {
+  return pb.collection<ClassroomLessonRecord>('classroom_lessons').create(formData)
+}
+
+export async function updateClassroomLesson(
+  id: string,
+  formData: FormData | Partial<ClassroomLessonRecord>,
+): Promise<ClassroomLessonRecord> {
+  return pb.collection<ClassroomLessonRecord>('classroom_lessons').update(id, formData)
+}
+
+export async function deleteClassroomLesson(id: string): Promise<boolean> {
+  return pb.collection<ClassroomLessonRecord>('classroom_lessons').delete(id)
 }
 
 export async function listUserLessonProgress(): Promise<LessonProgressRecord[]> {
@@ -330,7 +347,9 @@ export async function getSettings(): Promise<UserSettingsRecord | null> {
 }
 
 export async function saveSettings(
-  data: Pick<UserSettingsRecord, 'notify_feed' | 'notify_events' | 'accent'>,
+  data: Partial<
+    Pick<UserSettingsRecord, 'notify_feed' | 'notify_events' | 'notify_weekly_report' | 'accent'>
+  >,
 ) {
   const userId = pb.authStore.record?.id
   if (!userId) throw new CommunityApiError('Faça login para salvar suas preferências.')

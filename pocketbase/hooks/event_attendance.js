@@ -30,9 +30,7 @@ routerAdd(
         const eventDate = event.getString('date')
         const eventType = event.getString('type') || 'Evento'
         const eventDesc = event.getString('description') || ''
-        const baseUrl =
-          $os.getenv('SITE_URL') ||
-          'https://portal-comunidade-mudar-curso-93990.shrd00.internal.goskip.dev'
+        const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
 
         // Notificação in-app
         const notif = new Record($app.findCollectionByNameOrId('notifications'))
@@ -47,9 +45,8 @@ routerAdd(
 
         // Envio de e-mail de confirmação via PocketBase mailer
         if (userEmail) {
-          const meta = $app.settings().meta || {}
-          const senderAddr = meta.senderAddress || 'noreply@mudarcurso.com.br'
-          const senderName = meta.senderName || 'Comunidade MudarCurso'
+          const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
+          const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
 
           const htmlBody =
             '<!DOCTYPE html><html><head><meta charset="utf-8">' +
@@ -97,7 +94,9 @@ routerAdd(
             '</div>' +
             '</div>' +
             '<div class="footer">' +
-            'Enviado com 💜 pela Comunidade MudarCurso · Foco, Rotina e Resultados' +
+            'Enviado com 💜 pela Comunidade MudarCurso · Foco, Rotina e Resultados · <a href="' +
+            baseUrl +
+            '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
             '</div>' +
             '</div></body></html>'
 

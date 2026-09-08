@@ -5,15 +5,12 @@ onRecordAfterCreateSuccess((e) => {
     const eventType = event.getString('type') || 'Evento'
     const eventDate = event.getString('date')
     const eventDesc = event.getString('description') || ''
-    const baseUrl =
-      $os.getenv('SITE_URL') ||
-      'https://portal-comunidade-mudar-curso-93990.shrd00.internal.goskip.dev'
+    const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
 
     // Obter membros ativos com notificação de evento ligada
     const members = $app.findRecordsByFilter('users', "id != ''", 'created', 100, 0)
-    const meta = $app.settings().meta || {}
-    const senderAddr = meta.senderAddress || 'noreply@mudarcurso.com.br'
-    const senderName = meta.senderName || 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
 
     for (const member of members) {
       const email = member.getString('email')
@@ -95,7 +92,10 @@ onRecordAfterCreateSuccess((e) => {
           '</div>' +
           '</div>' +
           '<div class="footer">' +
-          'Você está recebendo este e-mail porque é membro ativo da Comunidade MudarCurso.' +
+          'Você está recebendo este e-mail porque é membro ativo da Comunidade MudarCurso.<br>' +
+          'MudarCurso · Foco, Rotina e Resultados · <a href="' +
+          baseUrl +
+          '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
           '</div>' +
           '</div></body></html>'
 

@@ -4,9 +4,7 @@ onRecordAfterCreateSuccess((e) => {
     const authorId = post.getString('author')
     const content = post.getString('content') || ''
     const postId = post.id
-    const baseUrl =
-      $os.getenv('SITE_URL') ||
-      'https://portal-comunidade-mudar-curso-93990.shrd00.internal.goskip.dev'
+    const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
 
     // Detectar @menções no formato @Nome ou @Nome_Sobrenome ou @Nome123
     const mentionRegex = /@([a-zA-Z0-9À-ÿ_.-]+)/g
@@ -26,9 +24,8 @@ onRecordAfterCreateSuccess((e) => {
     const allUsers = $app.findRecordsByFilter('users', "id != ''", 'created', 200, 0)
     const notifiedIds = {}
 
-    const meta = $app.settings().meta || {}
-    const senderAddr = meta.senderAddress || 'noreply@mudarcurso.com.br'
-    const senderName = meta.senderName || 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
 
     for (const mention of matches) {
       for (const targetUser of allUsers) {
@@ -101,7 +98,10 @@ onRecordAfterCreateSuccess((e) => {
                 '</div>' +
                 '</div>' +
                 '<div class="footer">' +
-                'Comunidade MudarCurso · Apoio mútuo e constância nos estudos.' +
+                'Comunidade MudarCurso · Apoio mútuo e constância nos estudos.<br>' +
+                '<a href="' +
+                baseUrl +
+                '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
                 '</div>' +
                 '</div></body></html>'
 

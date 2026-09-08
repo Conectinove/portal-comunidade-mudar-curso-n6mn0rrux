@@ -67,6 +67,7 @@ export default function Configuracoes() {
   const [settings, setSettings] = useState({
     notify_feed: true,
     notify_events: true,
+    notify_weekly_report: true,
     accent: 'violeta' as UserSettingsRecord['accent'],
   })
   const [loading, setLoading] = useState(true)
@@ -77,8 +78,9 @@ export default function Configuracoes() {
       .then((value) => {
         if (value)
           setSettings({
-            notify_feed: value.notify_feed,
-            notify_events: value.notify_events,
+            notify_feed: value.notify_feed ?? true,
+            notify_events: value.notify_events ?? true,
+            notify_weekly_report: value.notify_weekly_report ?? true,
             accent: value.accent || 'violeta',
           })
       })
@@ -113,7 +115,10 @@ export default function Configuracoes() {
       setSaving(false)
     }
   }
-  const update = (key: 'notify_feed' | 'notify_events', value: boolean) => {
+  const update = (
+    key: 'notify_feed' | 'notify_events' | 'notify_weekly_report',
+    value: boolean,
+  ) => {
     const next = { ...settings, [key]: value }
     setSettings(next)
     void persist(next)
@@ -175,6 +180,21 @@ export default function Configuracoes() {
                 <Switch
                   checked={settings.notify_events}
                   onCheckedChange={(value) => update('notify_events', value)}
+                />
+              </label>
+              <label>
+                <span>
+                  <Sparkles className="text-violet-500" />
+                  <span>
+                    <strong>Relatório semanal de progresso por e-mail</strong>
+                    <small>
+                      Resumo toda segunda-feira com suas aulas concluídas, XP, ofensiva e ranking.
+                    </small>
+                  </span>
+                </span>
+                <Switch
+                  checked={settings.notify_weekly_report}
+                  onCheckedChange={(value) => update('notify_weekly_report', value)}
                 />
               </label>
             </div>

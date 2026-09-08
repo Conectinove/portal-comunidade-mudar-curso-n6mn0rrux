@@ -4,9 +4,7 @@ onRecordAfterCreateSuccess((e) => {
     const authorId = comment.getString('author')
     const content = comment.getString('content') || ''
     const postId = comment.getString('post')
-    const baseUrl =
-      $os.getenv('SITE_URL') ||
-      'https://portal-comunidade-mudar-curso-93990.shrd00.internal.goskip.dev'
+    const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
 
     const mentionRegex = /@([a-zA-Z0-9À-ÿ_.-]+)/g
     const matches = []
@@ -25,9 +23,8 @@ onRecordAfterCreateSuccess((e) => {
     const allUsers = $app.findRecordsByFilter('users', "id != ''", 'created', 200, 0)
     const notifiedIds = {}
 
-    const meta = $app.settings().meta || {}
-    const senderAddr = meta.senderAddress || 'noreply@mudarcurso.com.br'
-    const senderName = meta.senderName || 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
 
     for (const mention of matches) {
       for (const targetUser of allUsers) {
@@ -99,7 +96,10 @@ onRecordAfterCreateSuccess((e) => {
                 '</div>' +
                 '</div>' +
                 '<div class="footer">' +
-                'Comunidade MudarCurso · Transforme sua rotina e mude seu rumo.' +
+                'Comunidade MudarCurso · Transforme sua rotina e mude seu rumo.<br>' +
+                '<a href="' +
+                baseUrl +
+                '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
                 '</div>' +
                 '</div></body></html>'
 
