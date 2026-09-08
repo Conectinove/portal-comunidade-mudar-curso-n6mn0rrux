@@ -2667,6 +2667,37 @@ export async function incrementMaterialDownload(id: string): Promise<void> {
   }
 }
 
+/**
+ * Retorna os top 5 materiais mais baixados da semana (últimos 7 dias).
+ * Se não houver downloads ou materiais atualizados nos últimos 7 dias, faz fallback
+ * automático para os mais baixados de todos os tempos.
+ */
+export async function listTopDownloadedMaterialsOfWeek(limit = 5): Promise<StudyMaterialRecord[]> {
+  try {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+    // Buscar materiais que tiveram atualização (download/modificação) nos últimos 7 dias com downloads_count > 0
+    const recent = await pb.collection<StudyMaterialRecord>('study_materials').getList(1, limit, {
+      filter: `updated >= "${sevenDaysAgo}" && downloads_count > 0`,
+      sort: '-downloads_count,-updated',
+      expand: 'uploaded_by',
+    })
+
+    if (recent.items && recent.items.length > 0) {
+      return recent.items
+    }
+
+    // Fallback: mais baixados de todos os tempos
+    const allTime = await pb.collection<StudyMaterialRecord>('study_materials').getList(1, limit, {
+      sort: '-downloads_count,-created',
+      expand: 'uploaded_by',
+    })
+    return allTime.items
+  } catch (err) {
+    console.warn('Erro ao carregar top materiais baixados:', err)
+    return []
+  }
+}
+
 /* ==========================================================================
    PROGRAMA DE INDICAÇÃO ("CONVIDE UM AMIGO E GANHE XP")
    ========================================================================== */
@@ -2711,6 +2742,19 @@ export async function listUserReferrals(): Promise<ReferralRecord[]> {
     sort: '-created',
     expand: 'referred',
   })
+}
+
+/**
+ * Salva a mensagem personalizada de convite do embaixador
+ */
+export async function saveCustomInviteMessage(message: string): Promise<UserRecord> {
+  const user = pb.authStore.record
+  if (!user) throw new Error('Usuário não autenticado')
+  const trimmed = message.trim().slice(0, 300)
+  const updated = await pb.collection<UserRecord>('users').update(user.id, {
+    custom_invite_message: trimmed,
+  })
+  return updated
 }
 
 export async function listUserAmbassadorMilestones(): Promise<AmbassadorMilestoneRecord[]> {

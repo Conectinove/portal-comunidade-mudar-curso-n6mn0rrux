@@ -2,17 +2,19 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Award,
   BarChart3,
+  BookOpen,
   Bot,
   CalendarDays,
   ChartNoAxesCombined,
   ChevronRight,
   CircleCheck,
   Compass,
+  Download,
   FileDown,
+  FileText,
   Flame,
   Gift,
   GraduationCap,
-  UserPlus,
   HeartHandshake,
   Link2,
   Medal,
@@ -27,7 +29,9 @@ import {
   Star,
   Swords,
   Target,
+  TrendingUp,
   Trophy,
+  UserPlus,
   UsersRound,
   Zap,
 } from 'lucide-react'
@@ -50,6 +54,7 @@ import {
   listMissions,
   listMoods,
   listRewards,
+  listTopDownloadedMaterialsOfWeek,
   listUsers,
   localDateKey,
   saveMood,
@@ -62,6 +67,7 @@ import type {
   MoodValue,
   OnboardingStep,
   RewardRecord,
+  StudyMaterialRecord,
   UserOnboardingRecord,
   UserRecord,
 } from '@/types/community'
@@ -274,6 +280,7 @@ export default function Index() {
   const [events, setEvents] = useState<EventRecord[]>([])
   const [moods, setMoods] = useState<MoodRecord[]>([])
   const [stats, setStats] = useState({ posts: 0, likes: 0, comments: 0, events: 0, activeDays: 0 })
+  const [topMaterials, setTopMaterials] = useState<StudyMaterialRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [savingMood, setSavingMood] = useState(false)
   const [confetti, setConfetti] = useState(false)
@@ -314,16 +321,30 @@ export default function Index() {
       listMoods(),
       dashboardStats(),
       loadOnboardingData(),
+      listTopDownloadedMaterialsOfWeek(5),
     ])
-      .then(([userRows, missionRows, rewardRows, dateRows, eventRows, moodRows, statRows]) => {
-        setUsers(userRows)
-        setMissions(missionRows)
-        setRewards(rewardRows)
-        setDates(dateRows)
-        setEvents(eventRows)
-        setMoods(moodRows)
-        setStats(statRows)
-      })
+      .then(
+        ([
+          userRows,
+          missionRows,
+          rewardRows,
+          dateRows,
+          eventRows,
+          moodRows,
+          statRows,
+          _onb,
+          topMatRows,
+        ]) => {
+          setUsers(userRows)
+          setMissions(missionRows)
+          setRewards(rewardRows)
+          setDates(dateRows)
+          setEvents(eventRows)
+          setMoods(moodRows)
+          setStats(statRows)
+          setTopMaterials(topMatRows || [])
+        },
+      )
       .catch(() => toast.error('Não foi possível carregar todos os dados da comunidade.'))
       .finally(() => setLoading(false))
   }, [])
@@ -334,6 +355,13 @@ export default function Index() {
       return [...current.filter((item) => item.id !== event.record.id), event.record].sort(
         (a, b) => b.xp_month - a.xp_month,
       )
+    })
+  })
+
+  // Atualização em tempo real para a vitrine de materiais de estudo
+  useRealtime<StudyMaterialRecord>('study_materials', () => {
+    void listTopDownloadedMaterialsOfWeek(5).then((data) => {
+      if (data) setTopMaterials(data)
     })
   })
 
@@ -770,6 +798,99 @@ export default function Index() {
         </div>
 
         <aside className="dashboard-right">
+          {/* Vitrine de Materiais Mais Baixados da Semana (Top 5) */}
+          <Surface
+            className="stagger-item overflow-hidden p-5 border border-violet-100 dark:border-white/10"
+            as="section"
+          >
+            <Link
+              to="/comunidade/materiais"
+              className="flex items-center justify-between pb-3 border-b border-violet-100/70 dark:border-white/10 group"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-xs">
+                  <TrendingUp className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-black text-foreground group-hover:text-violet-600 transition flex items-center gap-1.5">
+                    Mais Baixados da Semana
+                  </h2>
+                  <p className="text-[11px] text-muted-foreground">Top 5 resumos e PDFs em alta</p>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-violet-600 group-hover:translate-x-0.5 transition" />
+            </Link>
+
+            {topMaterials.length === 0 ? (
+              <div className="py-6 text-center text-xs text-muted-foreground space-y-2">
+                <FileDown className="mx-auto h-7 w-7 text-muted-foreground/40" />
+                <p className="font-bold">Nenhum material baixado recentemente</p>
+                <Link
+                  to="/comunidade/materiais"
+                  className="inline-block text-[11px] font-black text-violet-600 dark:text-violet-400 hover:underline"
+                >
+                  Explorar todos os materiais →
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-3 divide-y divide-violet-100/70 dark:divide-white/5">
+                {topMaterials.map((mat, index) => {
+                  const isPdf = mat.type === 'PDF'
+                  return (
+                    <Link
+                      to="/comunidade/materiais"
+                      key={mat.id}
+                      className="group flex items-center justify-between gap-2.5 py-2.5 hover:bg-violet-50/50 dark:hover:bg-white/5 rounded-xl px-2 -mx-2 transition"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-mono text-xs font-black text-violet-400 dark:text-violet-500 shrink-0 w-4 text-center">
+                          #{index + 1}
+                        </span>
+                        <div
+                          className={cn(
+                            'grid h-8 w-8 place-items-center rounded-lg text-xs shrink-0',
+                            isPdf
+                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                              : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+                          )}
+                        >
+                          {isPdf ? (
+                            <FileText className="h-4 w-4" />
+                          ) : (
+                            <BookOpen className="h-4 w-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <strong className="block text-xs font-bold text-foreground truncate group-hover:text-violet-600 transition">
+                            {mat.title}
+                          </strong>
+                          <span className="text-[10px] text-muted-foreground flex items-center gap-1.5">
+                            <span className="font-semibold text-violet-600 dark:text-violet-400">
+                              {mat.track}
+                            </span>
+                            <span>•</span>
+                            <span>{mat.downloads_count || 0} downloads</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      <span className="shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 bg-violet-100/80 text-violet-700 dark:bg-white/10 dark:text-violet-300">
+                        {mat.type}
+                      </span>
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+
+            <Link
+              to="/comunidade/materiais"
+              className="mt-3 flex items-center justify-center gap-1 text-center text-xs font-black text-violet-600 hover:text-violet-700 dark:text-violet-400 pt-2 border-t border-violet-100/70 dark:border-white/5"
+            >
+              Ver Biblioteca Completa <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </Surface>
+
           <Surface className="rewards-card card-lift stagger-item" as="section">
             <Link to="/comunidade/recompensas" className="rail-card-heading">
               <span className="right-icon">

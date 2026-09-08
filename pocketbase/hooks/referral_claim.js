@@ -283,7 +283,81 @@ routerAdd(
               '🎉 Seu amigo entrou na Comunidade MudarCurso! (+' + XP_REFERRER + ' XP para você)'
             mailMsg.html = htmlEmail
             $app.newMailClient().send(mailMsg)
+          }
 
+          // Envio de e-mail de boas-vindas para o NOVO usuário indicado, com a mensagem de convite do embaixador
+          const referredEmail = referredUser.getString('email')
+          if (referredEmail && !referredUser.getBool('disabled')) {
+            const referrerName = referrerUser.getString('name') || 'Um colega da comunidade'
+            const customMsg = (referrerUser.getString('custom_invite_message') || '').trim()
+            const defaultMsg =
+              'Estou muito feliz por ter você aqui com a gente! Vamos estudar juntos no Planner 360, manter a ofensiva e conquistar nossos objetivos acadêmicos.'
+            const displayedMsg = customMsg || defaultMsg
+
+            const welcomeInviteEmailHtml =
+              '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+              '<style>' +
+              'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f6f3fb; margin: 0; padding: 24px; color: #2d264b; }' +
+              '.card { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 24px; overflow: hidden; box-shadow: 0 10px 34px rgba(139, 92, 246, 0.14); }' +
+              '.header { background: linear-gradient(135deg, #7c3aed, #ec4899); padding: 36px 24px; text-align: center; color: #ffffff; }' +
+              '.header h1 { margin: 0; font-size: 24px; font-weight: 900; }' +
+              '.header p { margin: 8px 0 0; opacity: 0.95; font-size: 13px; font-weight: 600; }' +
+              '.content { padding: 30px 24px; font-size: 14px; line-height: 1.6; }' +
+              '.bonus-tag { display: inline-block; background: #dcfce7; color: #15803d; padding: 6px 16px; border-radius: 99px; font-size: 13px; font-weight: 900; margin-bottom: 16px; }' +
+              '.invite-quote { background: linear-gradient(135deg, #faf5ff, #fdf2f8); border-left: 4px solid #a855f7; border-radius: 14px; padding: 18px 20px; margin: 20px 0; }' +
+              '.invite-quote small { display: block; font-size: 11px; font-weight: 800; color: #7c3aed; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px; }' +
+              '.invite-quote p { margin: 0; font-style: italic; color: #4c1d95; font-size: 14px; line-height: 1.5; }' +
+              '.btn { display: inline-block; background: linear-gradient(135deg, #7c3aed, #ec4899); color: #ffffff !important; text-decoration: none; padding: 14px 34px; border-radius: 99px; font-weight: 800; font-size: 14px; margin-top: 12px; box-shadow: 0 4px 16px rgba(124,58,237,0.3); }' +
+              '.footer { text-align: center; font-size: 11px; color: #8c829e; padding: 22px 24px; border-top: 1px solid #f1edfb; line-height: 1.6; }' +
+              '</style></head><body>' +
+              '<div class="card">' +
+              '<div class="header">' +
+              '<h1>Bem-vindo(a) à Comunidade MudarCurso! 💜</h1>' +
+              '<p>Convite exclusivo aceito com sucesso</p>' +
+              '</div>' +
+              '<div class="content">' +
+              '<div style="text-align:center;"><span class="bonus-tag">🎉 Bônus Inicial: +' +
+              XP_REFERRED +
+              ' XP Creditados!</span></div>' +
+              '<p>Olá, <strong>' +
+              (referredUser.getString('name') || 'Estudante') +
+              '</strong>!</p>' +
+              '<p>Você acabou de se juntar ao <strong>Planner 360</strong> através do convite de <strong>' +
+              referrerName +
+              '</strong>.</p>' +
+              '<div class="invite-quote">' +
+              '<small>Mensagem de ' +
+              referrerName +
+              ':</small>' +
+              '<p>“' +
+              displayedMsg +
+              '”</p>' +
+              '</div>' +
+              '<p>Aproveite nossa Sala de Aula, biblioteca de materiais em PDF, simulados rápidos por disciplina e grupos de estudo colaborativos.</p>' +
+              '<div style="text-align: center;">' +
+              '<a href="' +
+              baseUrl +
+              '/comunidade" class="btn">Começar Meus Estudos Agora</a>' +
+              '</div>' +
+              '</div>' +
+              '<div class="footer">' +
+              'Comunidade MudarCurso · Foco, Rotina e Resultados · <a href="' +
+              baseUrl +
+              '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
+              '</div>' +
+              '</div></body></html>'
+
+            const welcomeMsg = new MailerMessage()
+            welcomeMsg.from = { address: senderAddr, name: senderName }
+            welcomeMsg.to = [{ address: referredEmail, name: referredUser.getString('name') }]
+            welcomeMsg.subject =
+              '💌 Convite de ' +
+              referrerName +
+              ' aceito! Bem-vindo(a) à Comunidade MudarCurso (+' +
+              XP_REFERRED +
+              ' XP)'
+            welcomeMsg.html = welcomeInviteEmailHtml
+            $app.newMailClient().send(welcomeMsg)
             // Se subiu de nível de embaixador, envia e-mail oficial comemorativo do marco
             for (let j = 0; j < newlyAwardedMilestones.length; j++) {
               const awarded = newlyAwardedMilestones[j]

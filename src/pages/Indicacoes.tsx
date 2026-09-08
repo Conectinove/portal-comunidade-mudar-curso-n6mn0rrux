@@ -5,10 +5,16 @@ import {
   ChevronRight,
   Copy,
   Crown,
+  Edit3,
+  Eye,
   Gift,
   HelpCircle,
+  LoaderCircle,
+  Mail,
   Medal,
+  MessageSquare,
   PartyPopper,
+  Save,
   Share2,
   ShieldAlert,
   Sparkles,
@@ -24,6 +30,7 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import {
   EmptyState,
   LoadingState,
@@ -33,7 +40,11 @@ import {
 } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
-import { listUserAmbassadorMilestones, listUserReferrals } from '@/services/community'
+import {
+  listUserAmbassadorMilestones,
+  listUserReferrals,
+  saveCustomInviteMessage,
+} from '@/services/community'
 import type {
   AmbassadorMilestoneRecord,
   AmbassadorTierConfig,
@@ -114,6 +125,9 @@ export default function Indicacoes() {
   const [milestones, setMilestones] = useState<AmbassadorMilestoneRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
+  const [customMessage, setCustomMessage] = useState(user?.custom_invite_message || '')
+  const [savingMessage, setSavingMessage] = useState(false)
+  const [showPreviewModal, setShowPreviewModal] = useState(false)
 
   // Gerar código único e link
   const myCode =
@@ -138,6 +152,9 @@ export default function Indicacoes() {
       ])
       setReferrals(refsData)
       setMilestones(milestonesData)
+      if (user?.custom_invite_message !== undefined) {
+        setCustomMessage(user.custom_invite_message)
+      }
     } catch {
       toast.error('Erro ao carregar sua lista de amigos convidados e marcos de embaixador.')
     } finally {
@@ -147,7 +164,7 @@ export default function Indicacoes() {
 
   useEffect(() => {
     void loadData()
-  }, [])
+  }, [user])
 
   const totalFriendsInvited = referrals.length
   const totalReferralXp = referrals.reduce((acc, curr) => acc + (curr.xp_referrer || 30), 0)
@@ -195,11 +212,22 @@ export default function Indicacoes() {
     }
   }, [currentTier, nextTier, totalFriendsInvited])
 
+  const defaultInviteText =
+    'Vem estudar comigo no Planner 360 da Comunidade MudarCurso! Use meu código para começar ganhando +20 XP de boas-vindas:'
+
+  const shareTextContent = customMessage.trim()
+    ? `${customMessage.trim()}\n\nUse meu código ${myCode} e ganhe +20 XP de boas-vindas:`
+    : `Vem estudar comigo no Planner 360 da Comunidade MudarCurso! Use meu código ${myCode} para começar ganhando +20 XP de boas-vindas:`
+
+  const fullShareText = `${shareTextContent}\n${inviteLink}`
+
   const handleCopyLink = async () => {
     try {
-      await navigator.clipboard.writeText(inviteLink)
+      await navigator.clipboard.writeText(fullShareText)
       setCopied(true)
-      toast.success('Link de convite copiado com sucesso! Compartilhe com seus amigos. 🎉')
+      toast.success(
+        'Mensagem com link de convite copiada com sucesso! Compartilhe com seus amigos. 🎉',
+      )
       setTimeout(() => setCopied(false), 3000)
     } catch {
       toast.error('Não foi possível copiar o link automaticamente.')
@@ -211,7 +239,7 @@ export default function Indicacoes() {
       try {
         await navigator.share({
           title: 'Convite para a Comunidade MudarCurso',
-          text: `Vem estudar comigo no Planner 360 da Comunidade MudarCurso! Use meu código ${myCode} para começar ganhando +20 XP de boas-vindas:`,
+          text: shareTextContent,
           url: inviteLink,
         })
         toast.success('Compartilhamento iniciado!')
@@ -222,6 +250,18 @@ export default function Indicacoes() {
       }
     } else {
       void handleCopyLink()
+    }
+  }
+
+  const handleSaveMessage = async () => {
+    setSavingMessage(true)
+    try {
+      await saveCustomInviteMessage(customMessage)
+      toast.success('Mensagem personalizada de convite salva com sucesso! 💬')
+    } catch {
+      toast.error('Não foi possível salvar a mensagem personalizada.')
+    } finally {
+      setSavingMessage(false)
     }
   }
 
@@ -297,6 +337,93 @@ export default function Indicacoes() {
               <Share2 className="mr-1.5 h-4 w-4 text-violet-600" />
               Compartilhar Convite
             </Button>
+          </div>
+        </div>
+      </Surface>
+
+      {/* Seção Nova: Personalizar Mensagem de Convite do Embaixador */}
+      <Surface className="p-6 sm:p-7 space-y-4 border border-violet-100 dark:border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100/70 pb-4 dark:border-white/10">
+          <div className="space-y-1">
+            <span className="text-[11px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 flex items-center gap-1.5">
+              <MessageSquare className="h-3.5 w-3.5" />
+              Toque Pessoal do Embaixador
+            </span>
+            <h3 className="text-lg font-black text-foreground">
+              Personalize sua Mensagem de Convite
+            </h3>
+            <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
+              Escreva uma mensagem especial para seus convidados. Ela será incluída automaticamente
+              ao compartilhar seu link e no corpo do e-mail oficial de boas-vindas quando seu amigo
+              se cadastrar!
+            </p>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowPreviewModal(true)}
+            className="rounded-full text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5 h-9 shrink-0"
+          >
+            <Eye className="mr-1.5 h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+            Visualizar Preview
+          </Button>
+        </div>
+
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-foreground">Sua Mensagem Personalizada:</span>
+            <span
+              className={cn(
+                'font-mono font-bold text-[11px]',
+                customMessage.length > 280
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-muted-foreground',
+              )}
+            >
+              {customMessage.length} / 300 caracteres
+            </span>
+          </div>
+
+          <textarea
+            value={customMessage}
+            onChange={(e) => setCustomMessage(e.target.value.slice(0, 300))}
+            placeholder="Ex: Vem estudar comigo no Planner 360! Essa comunidade tem me ajudado muito a manter o foco, fazer simulados e acompanhar metas de estudos. Bora juntos rumo à aprovação!"
+            rows={3}
+            className="w-full rounded-2xl border border-violet-200/90 bg-violet-50/30 p-3.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20 dark:border-white/10 dark:bg-white/5 resize-none leading-relaxed transition"
+          />
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2">
+            <p className="text-[11px] text-muted-foreground">
+              💡 <em>Deixe em branco se preferir usar a mensagem padrão do Planner 360.</em>
+            </p>
+
+            <div className="flex items-center gap-2 self-end sm:self-auto">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setCustomMessage('')}
+                disabled={!customMessage}
+                className="rounded-full text-xs font-bold h-9 text-muted-foreground hover:text-foreground"
+              >
+                Limpar
+              </Button>
+              <Button
+                type="button"
+                onClick={handleSaveMessage}
+                disabled={savingMessage}
+                className="gradient-button rounded-full text-xs font-black shadow-xs h-9 px-4"
+              >
+                {savingMessage ? (
+                  <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                Salvar Mensagem
+              </Button>
+            </div>
           </div>
         </div>
       </Surface>
@@ -625,6 +752,94 @@ export default function Indicacoes() {
           </div>
         )}
       </Surface>
+
+      {/* Modal de Pré-Visualização da Mensagem de Convite */}
+      <Dialog open={showPreviewModal} onOpenChange={setShowPreviewModal}>
+        <DialogContent className="max-w-xl rounded-3xl p-0 overflow-hidden border-violet-200 dark:border-violet-900 shadow-2xl">
+          <div className="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 text-white p-6">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="rounded-full bg-white/20 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
+                Preview do E-mail e Compartilhamento
+              </span>
+            </div>
+            <DialogTitle className="text-xl font-black text-white">
+              Como seu amigo verá seu convite
+            </DialogTitle>
+            <DialogDescription className="text-xs text-white/85 mt-1">
+              Assim sua mensagem personalizada aparecerá no e-mail oficial de boas-vindas e no
+              WhatsApp/Telegram.
+            </DialogDescription>
+          </div>
+
+          <div className="p-6 space-y-5 bg-background">
+            {/* Simulação do E-mail Oficial */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Mail className="h-3.5 w-3.5 text-violet-500" />
+                Preview do E-mail Oficial de Boas-Vindas
+              </span>
+
+              <div className="rounded-2xl border border-violet-100 bg-[#f6f3fb] p-5 dark:border-white/10 dark:bg-card/40 space-y-3">
+                <div className="rounded-xl bg-gradient-to-r from-violet-600 to-pink-600 text-white p-3 text-center">
+                  <strong className="block text-xs font-black">
+                    Bem-vindo(a) à Comunidade MudarCurso! 💜
+                  </strong>
+                  <span className="text-[10px] text-white/90">
+                    Bônus Inicial: +20 XP Creditados
+                  </span>
+                </div>
+
+                <div className="rounded-xl border-l-4 border-violet-500 bg-white p-3.5 text-xs shadow-2xs dark:bg-card">
+                  <span className="text-[10px] font-black text-violet-700 dark:text-violet-300 uppercase block mb-1">
+                    Mensagem de {user?.name || 'Seu Nome'}:
+                  </span>
+                  <p className="italic text-foreground leading-relaxed">
+                    “
+                    {customMessage.trim() ||
+                      'Estou muito feliz por ter você aqui com a gente! Vamos estudar juntos no Planner 360, manter a ofensiva e conquistar nossos objetivos acadêmicos.'}
+                    ”
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Simulação do Texto de Compartilhamento no WhatsApp */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Share2 className="h-3.5 w-3.5 text-pink-500" />
+                Preview do Texto Copiado / Compartilhado
+              </span>
+
+              <div className="rounded-2xl border border-violet-100 bg-emerald-50/50 p-4 text-xs font-mono text-emerald-950 dark:border-white/10 dark:bg-emerald-950/20 dark:text-emerald-200 leading-relaxed whitespace-pre-wrap">
+                {fullShareText}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-violet-100 dark:border-white/10">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowPreviewModal(false)}
+                className="rounded-full text-xs font-bold"
+              >
+                Fechar Preview
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setShowPreviewModal(false)
+                  void handleSaveMessage()
+                }}
+                className="gradient-button rounded-full text-xs font-black shadow-xs px-4"
+              >
+                Salvar Mensagem
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Como Funciona o Programa */}
       <Surface className="p-6 space-y-4">

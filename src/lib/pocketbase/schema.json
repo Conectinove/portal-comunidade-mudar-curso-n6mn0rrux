@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T11:41:04.627Z",
+  "generatedAt": "2026-09-08T11:48:06.101Z",
   "collections": [
     {
       "name": "users",
@@ -83,6 +83,12 @@
         },
         {
           "name": "referral_code",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "custom_invite_message",
           "type": "text",
           "required": false,
           "system": false
@@ -1011,6 +1017,12 @@
         {
           "name": "last_reengagement_email_at",
           "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notify_event_reminder_24h",
+          "type": "bool",
           "required": false,
           "system": false
         }
@@ -2228,6 +2240,63 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_ambassador_user_level ON ambassador_milestones (user, level_key)",
         "CREATE INDEX idx_ambassador_user ON ambassador_milestones (user)"
+      ]
+    },
+    {
+      "name": "event_reminders",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
+        "view": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "event",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "events"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "sent_at",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_event_reminders_event_user ON event_reminders (event, user)",
+        "CREATE INDEX idx_event_reminders_user ON event_reminders (user)"
       ]
     }
   ]

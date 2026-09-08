@@ -23,6 +23,7 @@ routerAdd('GET', '/backend/v1/referrals/lookup/{code}', (e) => {
       code: code,
       referrer_id: referrer.id,
       referrer_name: referrer.getString('name') || 'Membro da Comunidade',
+      custom_invite_message: referrer.getString('custom_invite_message') || '',
       bonus_xp_referrer: 30,
       bonus_xp_referred: 20,
     })

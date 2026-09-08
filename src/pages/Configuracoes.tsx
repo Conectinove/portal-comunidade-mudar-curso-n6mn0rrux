@@ -78,6 +78,7 @@ export default function Configuracoes() {
     notify_events: true,
     notify_weekly_report: true,
     notify_event_broadcast: true,
+    notify_event_reminder_24h: true,
     accent: 'violeta' as UserSettingsRecord['accent'],
   })
   const [pushEnabled, setPushEnabled] = useState(false)
@@ -97,6 +98,7 @@ export default function Configuracoes() {
             notify_events: value.notify_events ?? true,
             notify_weekly_report: value.notify_weekly_report ?? true,
             notify_event_broadcast: value.notify_event_broadcast ?? true,
+            notify_event_reminder_24h: value.notify_event_reminder_24h ?? true,
             accent: value.accent || 'violeta',
           })
       })
@@ -132,7 +134,12 @@ export default function Configuracoes() {
     }
   }
   const update = (
-    key: 'notify_feed' | 'notify_events' | 'notify_weekly_report' | 'notify_event_broadcast',
+    key:
+      | 'notify_feed'
+      | 'notify_events'
+      | 'notify_weekly_report'
+      | 'notify_event_broadcast'
+      | 'notify_event_reminder_24h',
     value: boolean,
   ) => {
     const next = { ...settings, [key]: value }
@@ -227,6 +234,22 @@ export default function Configuracoes() {
                 <Switch
                   checked={settings.notify_events}
                   onCheckedChange={(value) => update('notify_events', value)}
+                />
+              </label>
+              <label>
+                <span>
+                  <Sparkles className="text-amber-500" />
+                  <span>
+                    <strong>Lembrete de evento 24h antes por e-mail</strong>
+                    <small>
+                      Receba um lembrete automático oficial 24h antes de qualquer live ou workshop
+                      em que você tenha confirmado presença.
+                    </small>
+                  </span>
+                </span>
+                <Switch
+                  checked={settings.notify_event_reminder_24h}
+                  onCheckedChange={(value) => update('notify_event_reminder_24h', value)}
                 />
               </label>
               <label>

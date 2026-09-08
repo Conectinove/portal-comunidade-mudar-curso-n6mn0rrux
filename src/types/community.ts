@@ -12,6 +12,7 @@ export type UserRecord = RecordModel & {
   streak: number
   bio?: string
   referral_code?: string
+  custom_invite_message?: string
 }
 
 export type StudyMaterialType = 'PDF' | 'Resumo'
@@ -83,6 +84,7 @@ export type ReferralLookupResult = {
   code: string
   referrer_id: string
   referrer_name: string
+  custom_invite_message?: string
   bonus_xp_referrer: number
   bonus_xp_referred: number
 }
@@ -373,6 +375,7 @@ export type UserSettingsRecord = RecordModel & {
   notify_events: boolean
   notify_weekly_report?: boolean
   notify_event_broadcast?: boolean
+  notify_event_reminder_24h?: boolean
   last_reengagement_email_at?: string
   accent: 'violeta' | 'rosa' | 'oceano'
 }
