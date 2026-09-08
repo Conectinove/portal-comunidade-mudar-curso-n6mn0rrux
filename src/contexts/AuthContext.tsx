@@ -98,7 +98,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           throw error
         }
       },
-      logout: () => pb.authStore.clear(),
+      logout: () => {
+        try {
+          void pb.realtime.unsubscribe()
+        } catch {
+          // ignore
+        }
+        pb.authStore.clear()
+      },
       refreshUser: async () => {
         if (!pb.authStore.isValid) return
         const result = await pb.collection<UserRecord>('users').authRefresh()
