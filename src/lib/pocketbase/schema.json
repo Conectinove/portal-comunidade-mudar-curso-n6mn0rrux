@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T09:41:48.864Z",
+  "generatedAt": "2026-09-08T09:50:19.432Z",
   "collections": [
     {
       "name": "users",
@@ -917,6 +917,12 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "notify_event_broadcast",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_user_settings_user ON user_settings (user)"]
@@ -1209,6 +1215,106 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_app_settings_key ON app_settings (key)"]
+    },
+    {
+      "name": "monthly_goals",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["aulas", "horas", "ofensiva", "simulado", "geral"]
+        },
+        {
+          "name": "month",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "week",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "current",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_monthly_goals_user_month ON monthly_goals (user, month)",
+        "CREATE INDEX idx_monthly_goals_user_week ON monthly_goals (user, week)",
+        "CREATE INDEX idx_monthly_goals_completed ON monthly_goals (user, completed)"
+      ]
     }
   ]
 }

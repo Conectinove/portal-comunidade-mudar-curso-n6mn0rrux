@@ -18,6 +18,7 @@ import type {
   PostRecord,
   RedemptionRecord,
   RewardRecord,
+  MonthlyGoalRecord,
   UserRecord,
   UserSettingsRecord,
 } from '@/types/community'
@@ -453,7 +454,10 @@ export async function getSettings(): Promise<UserSettingsRecord | null> {
 
 export async function saveSettings(
   data: Partial<
-    Pick<UserSettingsRecord, 'notify_feed' | 'notify_events' | 'notify_weekly_report' | 'accent'>
+    Pick<
+      UserSettingsRecord,
+      'notify_feed' | 'notify_events' | 'notify_weekly_report' | 'notify_event_broadcast' | 'accent'
+    >
   >,
 ) {
   const userId = pb.authStore.record?.id
@@ -461,6 +465,96 @@ export async function saveSettings(
   const existing = await getSettings()
   if (existing) return pb.collection<UserSettingsRecord>('user_settings').update(existing.id, data)
   return pb.collection<UserSettingsRecord>('user_settings').create({ ...data, user: userId })
+}
+
+export async function listMonthlyGoals(month?: string): Promise<MonthlyGoalRecord[]> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return []
+  const currentMonth = month || new Date().toISOString().slice(0, 7)
+  return pb.collection<MonthlyGoalRecord>('monthly_goals').getFullList({
+    filter: `user = "${userId}" && month = "${currentMonth}"`,
+    sort: 'week,created',
+  })
+}
+
+export async function createMonthlyGoal(data: {
+  title: string
+  description?: string
+  category: MonthlyGoalRecord['category']
+  month: string
+  week: number
+  target: number
+  current?: number
+  unit: string
+}): Promise<MonthlyGoalRecord> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para cadastrar metas.')
+  return pb.collection<MonthlyGoalRecord>('monthly_goals').create({
+    user: userId,
+    title: data.title,
+    description: data.description || '',
+    category: data.category,
+    month: data.month,
+    week: data.week,
+    target: data.target,
+    current: data.current || 0,
+    unit: data.unit || 'unidades',
+    completed: (data.current || 0) >= data.target,
+  })
+}
+
+export async function updateMonthlyGoal(
+  id: string,
+  data: Partial<{
+    title: string
+    description: string
+    category: MonthlyGoalRecord['category']
+    week: number
+    target: number
+    current: number
+    unit: string
+    completed: boolean
+    completed_at: string | null
+  }>,
+): Promise<MonthlyGoalRecord> {
+  return pb.collection<MonthlyGoalRecord>('monthly_goals').update(id, data)
+}
+
+export async function deleteMonthlyGoal(id: string): Promise<boolean> {
+  return pb.collection('monthly_goals').delete(id)
+}
+
+export async function toggleMonthlyGoalCompleted(
+  goal: MonthlyGoalRecord,
+): Promise<MonthlyGoalRecord> {
+  const userId = pb.authStore.record?.id
+  const nextCompleted = !goal.completed
+  const nextCurrent = nextCompleted
+    ? Math.max(goal.current, goal.target)
+    : Math.min(goal.current, goal.target - 1)
+  const completedAt = nextCompleted ? new Date().toISOString() : null
+
+  const updated = await pb.collection<MonthlyGoalRecord>('monthly_goals').update(goal.id, {
+    completed: nextCompleted,
+    current: Math.max(0, nextCurrent),
+    completed_at: completedAt,
+  })
+
+  // Se concluiu a meta, criar notificação in-app celebrando a conquista
+  if (nextCompleted && userId) {
+    try {
+      await pb.collection('notifications').create({
+        user: userId,
+        title: `🎯 Meta mensal concluída: ${goal.title}`,
+        body: `Parabéns pela dedicação no Planner 360! Você concluiu o checkpoint da Semana ${goal.week}.`,
+        read: false,
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  return updated
 }
 
 export async function dashboardStats() {

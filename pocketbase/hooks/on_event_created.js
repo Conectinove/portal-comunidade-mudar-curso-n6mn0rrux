@@ -1,117 +1,191 @@
 onRecordAfterCreateSuccess((e) => {
   const event = e.record
   try {
+    const eventId = event.id
     const eventTitle = event.getString('title')
     const eventType = event.getString('type') || 'Evento'
     const eventDate = event.getString('date')
     const eventDesc = event.getString('description') || ''
     const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
-
-    // Obter membros ativos com notificação de evento ligada
-    const members = $app.findRecordsByFilter('users', "id != ''", 'created', 100, 0)
     const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
     const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
 
-    for (const member of members) {
-      const email = member.getString('email')
-      if (!email) continue
+    // Formatar data para exibição amigável
+    let dateFormatted = eventDate
+    try {
+      const d = new Date(eventDate)
+      dateFormatted = d.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    } catch (_) {}
 
-      // Verificar configurações do usuário (se preferiu não receber)
+    // 1. Identificar quem já participou de eventos anteriores (attendees em outros eventos)
+    // Buscamos eventos já existentes excluindo o atual
+    const pastEvents = $app.findRecordsByFilter('events', 'id != "' + eventId + '"', '-date', 50, 0)
+    const priorAttendeeSet = {}
+    for (const pastEv of pastEvents) {
+      const attendees = pastEv.getStringSlice('attendees') || []
+      for (const attId of attendees) {
+        if (attId) {
+          priorAttendeeSet[attId] = true
+        }
+      }
+    }
+
+    // 2. Obter usuários ativos da plataforma
+    const allUsers = $app.findRecordsByFilter('users', "id != ''", 'created', 500, 0)
+    const notifiedEmails = {}
+
+    for (const user of allUsers) {
+      const email = user.getString('email')
+      if (!email) continue
+      // Respeitar usuários desativados
+      if (user.getBool('disabled') === true) continue
+
+      // Verificar configurações do usuário
+      let canReceiveEventNotif = true
+      let canReceiveBroadcast = true
+
       try {
         const settings = $app.findRecordsByFilter(
           'user_settings',
-          'user = "' + member.id + '"',
+          'user = "' + user.id + '"',
           'created',
           1,
           0,
         )
-        if (settings.length > 0 && settings[0].getBool('notify_events') === false) {
-          continue
+        if (settings.length > 0) {
+          const userSetting = settings[0]
+          // notify_events controla alertas gerais de eventos
+          if (userSetting.getBool('notify_events') === false) {
+            canReceiveEventNotif = false
+          }
+          // notify_event_broadcast é o toggle específico de divulgação para quem participou
+          // Se o campo existir e for explicitamente false, não recebe divulgação
+          if (userSetting.getBool('notify_event_broadcast') === false) {
+            canReceiveBroadcast = false
+          }
         }
       } catch (_) {}
 
-      // Notificação in-app
-      try {
-        const notif = new Record($app.findCollectionByNameOrId('notifications'))
-        notif.set('user', member.id)
-        notif.set('title', 'Novo evento na comunidade: ' + eventTitle)
-        notif.set(
-          'body',
-          'Um novo ' +
+      // Notificação in-app (se canReceiveEventNotif estiver ativo)
+      if (canReceiveEventNotif) {
+        try {
+          const notif = new Record($app.findCollectionByNameOrId('notifications'))
+          notif.set('user', user.id)
+          notif.set('title', 'Novo evento na comunidade: ' + eventTitle)
+          notif.set(
+            'body',
+            'Um novo ' +
+              eventType +
+              ' foi agendado para ' +
+              (dateFormatted || eventDate) +
+              '. Clique para ver detalhes e participar!',
+          )
+          notif.set('read', false)
+          $app.save(notif)
+        } catch (_) {}
+      }
+
+      // Envio de e-mail de divulgação automática:
+      // Critério: usuário participou de pelo menos 1 evento anterior,
+      // não deu opt-out em canReceiveBroadcast e canReceiveEventNotif,
+      // e não recebeu e-mail duplicado nesta execução.
+      const hasAttendedPast = Boolean(priorAttendeeSet[user.id])
+
+      if (
+        hasAttendedPast &&
+        canReceiveBroadcast &&
+        canReceiveEventNotif &&
+        !notifiedEmails[email]
+      ) {
+        notifiedEmails[email] = true
+
+        try {
+          const userName = user.getString('name') || 'Estudante'
+          const htmlBody =
+            '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+            '<style>' +
+            'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f6f3fb; margin: 0; padding: 24px; color: #2d264b; }' +
+            '.card { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 24px; overflow: hidden; box-shadow: 0 10px 34px rgba(139, 92, 246, 0.12); }' +
+            '.header { background: linear-gradient(135deg, #7c3aed, #ec4899); padding: 36px 24px; text-align: center; color: #ffffff; }' +
+            '.header h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.5px; }' +
+            '.header p { margin: 8px 0 0; opacity: 0.95; font-size: 13px; font-weight: 600; }' +
+            '.content { padding: 30px 24px; font-size: 14px; line-height: 1.6; }' +
+            '.badge-invited { display: inline-block; background: #ede9fe; color: #6d28d9; padding: 4px 12px; border-radius: 99px; font-size: 11px; font-weight: 800; margin-bottom: 16px; }' +
+            '.event-box { background: linear-gradient(135deg, #faf5ff, #fdf2f8); border: 1px solid #ede9fe; border-radius: 18px; padding: 22px; margin: 20px 0; }' +
+            '.event-title { font-size: 18px; font-weight: 900; color: #5b21b6; margin: 8px 0; }' +
+            '.event-type { display: inline-block; background: linear-gradient(135deg, #7c3aed, #ec4899); color: white; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; }' +
+            '.btn { display: inline-block; background: linear-gradient(135deg, #7c3aed, #ec4899); color: #ffffff !important; text-decoration: none; padding: 14px 34px; border-radius: 99px; font-weight: 800; font-size: 14px; margin: 20px 0 10px; box-shadow: 0 4px 16px rgba(124,58,237,0.3); }' +
+            '.footer { text-align: center; font-size: 11px; color: #8c829e; padding: 22px 24px; border-top: 1px solid #f1edfb; line-height: 1.6; }' +
+            '</style></head><body>' +
+            '<div class="card">' +
+            '<div class="header">' +
+            '<h1>Novo Evento Exclusivo para Você! 📅✨</h1>' +
+            '<p>Comunidade MudarCurso · Encontros que transformam sua preparação</p>' +
+            '</div>' +
+            '<div class="content">' +
+            '<span class="badge-invited">🎯 Convite VIP para Participantes Anteriores</span>' +
+            '<p>Olá, <strong>' +
+            userName +
+            '</strong>!</p>' +
+            '<p>Como você já participou dos nossos encontros anteriores e sabe o valor de estar junto com a comunidade, preparamos uma nova oportunidade imperdível para tirar dúvidas ao vivo e acelerar seu ritmo:</p>' +
+            '<div class="event-box">' +
+            '<span class="event-type">' +
             eventType +
-            ' foi agendado. Clique para ver os detalhes e garantir sua vaga!',
-        )
-        notif.set('read', false)
-        $app.save(notif)
-      } catch (_) {}
+            '</span>' +
+            '<h3 class="event-title">' +
+            eventTitle +
+            '</h3>' +
+            '<p style="margin: 6px 0; font-size: 14px; color: #4c1d95;"><strong>🗓 Quando:</strong> ' +
+            (dateFormatted || eventDate) +
+            '</p>' +
+            (eventDesc
+              ? '<p style="margin: 10px 0 0; font-size: 13px; color: #6b5d84; line-height: 1.5;">' +
+                eventDesc +
+                '</p>'
+              : '') +
+            '</div>' +
+            '<p>Garanta sua presença antes que as vagas para a sala ao vivo se esgotem:</p>' +
+            '<div style="text-align: center;">' +
+            '<a href="' +
+            baseUrl +
+            '/comunidade/eventos" class="btn">Confirmar Presença no Evento</a>' +
+            '</div>' +
+            '</div>' +
+            '<div class="footer">' +
+            'Você está recebendo esta divulgação porque confirmou presença em eventos anteriores da Comunidade MudarCurso.<br>' +
+            'Para ajustar suas preferências de e-mail, visite <a href="' +
+            baseUrl +
+            '/comunidade/configuracoes#preferencias" style="color:#7c3aed;text-decoration:none;">Configurações &gt; Preferências</a>.<br><br>' +
+            'Comunidade MudarCurso · Foco, Rotina e Resultados · <a href="' +
+            baseUrl +
+            '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
+            '</div>' +
+            '</div></body></html>'
 
-      // Envio de e-mail (com fallback silencioso em caso de falha de SMTP)
-      try {
-        const htmlBody =
-          '<!DOCTYPE html><html><head><meta charset="utf-8">' +
-          '<style>' +
-          'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f6f3fb; margin: 0; padding: 24px; color: #2d264b; }' +
-          '.card { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 8px 30px rgba(139, 92, 246, 0.12); }' +
-          '.header { background: linear-gradient(135deg, #7c3aed, #ec4899); padding: 32px 24px; text-align: center; color: #ffffff; }' +
-          '.header h1 { margin: 0; font-size: 24px; font-weight: 900; }' +
-          '.header p { margin: 6px 0 0; opacity: 0.9; font-size: 13px; }' +
-          '.content { padding: 28px 24px; font-size: 14px; line-height: 1.6; }' +
-          '.event-box { background: #faf5ff; border: 1px solid #ede9fe; border-radius: 14px; padding: 18px; margin: 20px 0; }' +
-          '.event-title { font-size: 16px; font-weight: 800; color: #6d28d9; margin: 0 0 8px; }' +
-          '.btn { display: inline-block; background: linear-gradient(135deg, #7c3aed, #ec4899); color: #ffffff !important; text-decoration: none; padding: 12px 28px; border-radius: 99px; font-weight: 800; font-size: 13px; margin: 20px 0 10px; }' +
-          '.footer { text-align: center; font-size: 11px; color: #8c829e; padding: 20px 24px; border-top: 1px solid #f1edfb; }' +
-          '</style></head><body>' +
-          '<div class="card">' +
-          '<div class="header">' +
-          '<h1>Novo Evento Agendado! 📅</h1>' +
-          '<p>Comunidade MudarCurso</p>' +
-          '</div>' +
-          '<div class="content">' +
-          '<p>Olá, <strong>' +
-          (member.getString('name') || 'Membro') +
-          '</strong>!</p>' +
-          '<p>Tem encontro novo marcado na comunidade para acelerar sua jornada de estudos e tirar dúvidas ao vivo:</p>' +
-          '<div class="event-box">' +
-          '<span style="background: #8b5cf6; color: white; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 800;">' +
-          eventType +
-          '</span>' +
-          '<h3 class="event-title" style="margin-top: 8px;">' +
-          eventTitle +
-          '</h3>' +
-          '<p style="margin: 4px 0; font-size: 13px; color: #5b5175;">📅 Data: ' +
-          eventDate +
-          '</p>' +
-          (eventDesc
-            ? '<p style="margin: 8px 0 0; font-size: 12px; color: #7c7295;">' + eventDesc + '</p>'
-            : '') +
-          '</div>' +
-          '<div style="text-align: center;">' +
-          '<a href="' +
-          baseUrl +
-          '/comunidade/eventos" class="btn">Ver Detalhes e Participar</a>' +
-          '</div>' +
-          '</div>' +
-          '<div class="footer">' +
-          'Você está recebendo este e-mail porque é membro ativo da Comunidade MudarCurso.<br>' +
-          'MudarCurso · Foco, Rotina e Resultados · <a href="' +
-          baseUrl +
-          '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
-          '</div>' +
-          '</div></body></html>'
+          const message = new MailerMessage()
+          message.from = { address: senderAddr, name: senderName }
+          message.to = [{ address: email, name: userName }]
+          message.subject =
+            '📅 Convite: ' + eventType + ' — ' + eventTitle + ' (Comunidade MudarCurso)'
+          message.html = htmlBody
 
-        const message = new MailerMessage()
-        message.from = { address: senderAddr, name: senderName }
-        message.to = [{ address: email, name: member.getString('name') || 'Membro' }]
-        message.subject = '📅 Novo ' + eventType + ': ' + eventTitle + ' — Comunidade MudarCurso'
-        message.html = htmlBody
-
-        $app.newMailClient().send(message)
-      } catch (err) {
-        console.error('Falha ao enviar e-mail de novo evento para ' + email + ':', err)
+          $app.newMailClient().send(message)
+        } catch (mailErr) {
+          console.error(
+            'Falha ao enviar divulgação de evento para participante ' + email + ':',
+            mailErr,
+          )
+        }
       }
     }
   } catch (outerErr) {
-    console.error('Erro geral no hook de novo evento:', outerErr)
+    console.error('Erro geral no hook de divulgação de evento:', outerErr)
   }
   e.next()
 }, 'events')

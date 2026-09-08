@@ -77,6 +77,7 @@ export default function Configuracoes() {
     notify_feed: true,
     notify_events: true,
     notify_weekly_report: true,
+    notify_event_broadcast: true,
     accent: 'violeta' as UserSettingsRecord['accent'],
   })
   const [pushEnabled, setPushEnabled] = useState(false)
@@ -95,6 +96,7 @@ export default function Configuracoes() {
             notify_feed: value.notify_feed ?? true,
             notify_events: value.notify_events ?? true,
             notify_weekly_report: value.notify_weekly_report ?? true,
+            notify_event_broadcast: value.notify_event_broadcast ?? true,
             accent: value.accent || 'violeta',
           })
       })
@@ -130,7 +132,7 @@ export default function Configuracoes() {
     }
   }
   const update = (
-    key: 'notify_feed' | 'notify_events' | 'notify_weekly_report',
+    key: 'notify_feed' | 'notify_events' | 'notify_weekly_report' | 'notify_event_broadcast',
     value: boolean,
   ) => {
     const next = { ...settings, [key]: value }
@@ -218,8 +220,8 @@ export default function Configuracoes() {
                 <span>
                   <Cloud />
                   <span>
-                    <strong>Lembretes de eventos</strong>
-                    <small>Alertas para lives e workshops.</small>
+                    <strong>Lembretes e alertas de eventos</strong>
+                    <small>Alertas no portal para lives e workshops agendados.</small>
                   </span>
                 </span>
                 <Switch
@@ -230,6 +232,22 @@ export default function Configuracoes() {
               <label>
                 <span>
                   <Sparkles className="text-violet-500" />
+                  <span>
+                    <strong>Divulgação de eventos por e-mail</strong>
+                    <small>
+                      Receba convites prioritários para novas lives e workshops caso já tenha
+                      participado de eventos anteriores.
+                    </small>
+                  </span>
+                </span>
+                <Switch
+                  checked={settings.notify_event_broadcast}
+                  onCheckedChange={(value) => update('notify_event_broadcast', value)}
+                />
+              </label>
+              <label>
+                <span>
+                  <Sparkles className="text-pink-500" />
                   <span>
                     <strong>Relatório semanal de progresso por e-mail</strong>
                     <small>

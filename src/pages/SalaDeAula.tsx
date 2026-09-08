@@ -8,18 +8,22 @@ import {
   ExternalLink,
   EyeOff,
   FileText,
+  Filter,
   GraduationCap,
   Pencil,
   PlayCircle,
   Plus,
   RotateCcw,
+  Search,
   Sparkles,
   Trophy,
   Video,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import {
   Confetti,
@@ -88,6 +92,13 @@ export default function SalaDeAula() {
   const [loading, setLoading] = useState(true)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [selectedTrack, setSelectedTrack] = useState<string>('todas')
+  const [searchQuery, setSearchQuery] = useState<string>('')
+  const [durationFilter, setDurationFilter] = useState<'todas' | 'ate_15' | '15_30' | 'mais_30'>(
+    'todas',
+  )
+  const [statusFilter, setStatusFilter] = useState<
+    'todas' | 'nao_iniciada' | 'em_andamento' | 'concluida'
+  >('todas')
   const [confetti, setConfetti] = useState(false)
 
   // Modais de edição e player
@@ -183,9 +194,44 @@ export default function SalaDeAula() {
   }
 
   const filteredLessons = useMemo(() => {
-    if (selectedTrack === 'todas') return lessons
-    return lessons.filter((l) => l.track === selectedTrack)
-  }, [lessons, selectedTrack])
+    return lessons.filter((l) => {
+      // Filtro de trilha
+      if (selectedTrack !== 'todas' && l.track !== selectedTrack) return false
+
+      // Busca por texto (título ou descrição)
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim()
+        const titleMatch = (l.title || '').toLowerCase().includes(q)
+        const descMatch = (l.description || '').toLowerCase().includes(q)
+        if (!titleMatch && !descMatch) return false
+      }
+
+      // Filtro por duração
+      const dur = l.duration_minutes || 0
+      if (durationFilter === 'ate_15' && dur > 15) return false
+      if (durationFilter === '15_30' && (dur < 15 || dur > 30)) return false
+      if (durationFilter === 'mais_30' && dur <= 30) return false
+
+      // Filtro por status de conclusão
+      const currentStatus = progressMap.get(l.id)?.status || 'nao_iniciada'
+      if (statusFilter !== 'todas' && currentStatus !== statusFilter) return false
+
+      return true
+    })
+  }, [lessons, selectedTrack, searchQuery, durationFilter, statusFilter, progressMap])
+
+  const hasActiveFilters =
+    selectedTrack !== 'todas' ||
+    searchQuery.trim().length > 0 ||
+    durationFilter !== 'todas' ||
+    statusFilter !== 'todas'
+
+  const clearAllFilters = () => {
+    setSelectedTrack('todas')
+    setSearchQuery('')
+    setDurationFilter('todas')
+    setStatusFilter('todas')
+  }
 
   const lessonsByTrack = useMemo(() => {
     const grouped: Record<string, ClassroomLessonRecord[]> = {}
@@ -370,47 +416,207 @@ export default function SalaDeAula() {
           </div>
         </Surface>
 
-        {/* Filtros em chips */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          <button
-            onClick={() => setSelectedTrack('todas')}
-            className={cn(
-              'rounded-full px-4 py-2 text-xs font-black transition',
-              selectedTrack === 'todas'
-                ? 'bg-gradient-to-r from-violet-600 to-pink-500 text-white shadow-sm'
-                : 'border border-violet-100 bg-white/70 text-muted-foreground hover:bg-violet-50 dark:border-violet-900 dark:bg-white/5',
-            )}
-          >
-            Todas as Trilhas ({lessons.length})
-          </button>
-          {tracks.map((t) => {
-            const count = lessons.filter((l) => l.track === t).length
-            const active = selectedTrack === t
-            return (
+        {/* Barra de Busca e Filtros Avançados */}
+        <Surface className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            {/* Campo de Busca por Texto */}
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar aula por título, tema ou assunto..."
+                className="h-10 pl-10 pr-9 rounded-full border-violet-200 bg-background text-sm focus-visible:ring-violet-400 dark:border-violet-800"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Controles de Filtros Avançados */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Filtro de Duração */}
+              <div className="flex items-center gap-1 bg-violet-50/70 p-1 rounded-full border border-violet-100 dark:bg-white/5 dark:border-violet-900">
+                <Clock className="ml-2 h-3.5 w-3.5 text-violet-500" />
+                <button
+                  onClick={() => setDurationFilter('todas')}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-[11px] font-bold transition',
+                    durationFilter === 'todas'
+                      ? 'bg-white text-violet-700 shadow-xs dark:bg-violet-900 dark:text-white'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Todas durações
+                </button>
+                <button
+                  onClick={() => setDurationFilter('ate_15')}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-[11px] font-bold transition',
+                    durationFilter === 'ate_15'
+                      ? 'bg-white text-violet-700 shadow-xs dark:bg-violet-900 dark:text-white'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Até 15 min
+                </button>
+                <button
+                  onClick={() => setDurationFilter('15_30')}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-[11px] font-bold transition',
+                    durationFilter === '15_30'
+                      ? 'bg-white text-violet-700 shadow-xs dark:bg-violet-900 dark:text-white'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  15–30 min
+                </button>
+                <button
+                  onClick={() => setDurationFilter('mais_30')}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-[11px] font-bold transition',
+                    durationFilter === 'mais_30'
+                      ? 'bg-white text-violet-700 shadow-xs dark:bg-violet-900 dark:text-white'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  30+ min
+                </button>
+              </div>
+
+              {/* Filtro de Status de Conclusão */}
+              <div className="flex items-center gap-1 bg-violet-50/70 p-1 rounded-full border border-violet-100 dark:bg-white/5 dark:border-violet-900">
+                <Filter className="ml-2 h-3.5 w-3.5 text-pink-500" />
+                <button
+                  onClick={() => setStatusFilter('todas')}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-[11px] font-bold transition',
+                    statusFilter === 'todas'
+                      ? 'bg-white text-pink-700 shadow-xs dark:bg-pink-900 dark:text-white'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Todos status
+                </button>
+                <button
+                  onClick={() => setStatusFilter('nao_iniciada')}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-[11px] font-bold transition',
+                    statusFilter === 'nao_iniciada'
+                      ? 'bg-white text-slate-800 shadow-xs dark:bg-slate-800 dark:text-white'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Não iniciadas
+                </button>
+                <button
+                  onClick={() => setStatusFilter('em_andamento')}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-[11px] font-bold transition',
+                    statusFilter === 'em_andamento'
+                      ? 'bg-white text-amber-700 shadow-xs dark:bg-amber-900 dark:text-white'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Em andamento
+                </button>
+                <button
+                  onClick={() => setStatusFilter('concluida')}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-[11px] font-bold transition',
+                    statusFilter === 'concluida'
+                      ? 'bg-white text-emerald-700 shadow-xs dark:bg-emerald-900 dark:text-white'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Concluídas
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Filtros em chips de Trilha */}
+          <div className="flex items-center justify-between gap-2 border-t border-violet-100 pt-3 dark:border-violet-900/50">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
               <button
-                key={t}
-                onClick={() => setSelectedTrack(t)}
+                onClick={() => setSelectedTrack('todas')}
                 className={cn(
-                  'flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-black transition whitespace-nowrap',
-                  active
-                    ? 'bg-gradient-to-r from-violet-600 to-pink-500 text-white shadow-sm'
+                  'rounded-full px-4 py-1.5 text-xs font-black transition whitespace-nowrap',
+                  selectedTrack === 'todas'
+                    ? 'bg-gradient-to-r from-violet-600 to-pink-500 text-white shadow-xs'
                     : 'border border-violet-100 bg-white/70 text-muted-foreground hover:bg-violet-50 dark:border-violet-900 dark:bg-white/5',
                 )}
               >
-                <span>{trackMeta[t as LessonTrack]?.emoji || '📖'}</span>
-                <span>{t}</span>
-                <span className="opacity-70 text-[10px]">({count})</span>
+                Todas as Trilhas ({lessons.length})
               </button>
-            )
-          })}
-        </div>
+              {tracks.map((t) => {
+                const count = lessons.filter((l) => l.track === t).length
+                const active = selectedTrack === t
+                return (
+                  <button
+                    key={t}
+                    onClick={() => setSelectedTrack(t)}
+                    className={cn(
+                      'flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-black transition whitespace-nowrap',
+                      active
+                        ? 'bg-gradient-to-r from-violet-600 to-pink-500 text-white shadow-xs'
+                        : 'border border-violet-100 bg-white/70 text-muted-foreground hover:bg-violet-50 dark:border-violet-900 dark:bg-white/5',
+                    )}
+                  >
+                    <span>{trackMeta[t as LessonTrack]?.emoji || '📖'}</span>
+                    <span>{t}</span>
+                    <span className="opacity-70 text-[10px]">({count})</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Contagem e Limpar filtros */}
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-bold text-muted-foreground">
+                <strong className="text-foreground">{filteredLessons.length}</strong>{' '}
+                {filteredLessons.length === 1 ? 'aula encontrada' : 'aulas encontradas'}
+              </span>
+              {hasActiveFilters && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={clearAllFilters}
+                  className="h-7 rounded-full text-xs font-bold text-violet-600 hover:bg-violet-50 dark:text-violet-400"
+                >
+                  <RotateCcw className="mr-1 h-3 w-3" />
+                  Limpar filtros
+                </Button>
+              )}
+            </div>
+          </div>
+        </Surface>
 
         {/* Lista de Aulas agrupadas */}
-        {Object.keys(lessonsByTrack).length === 0 ? (
-          <EmptyState
-            title="Nenhuma aula encontrada"
-            description="Tente selecionar outra trilha ou volte para 'Todas'."
-          />
+        {filteredLessons.length === 0 ? (
+          <Surface className="p-8 text-center space-y-3">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-900/40 dark:text-violet-300">
+              <Search className="h-7 w-7" />
+            </div>
+            <h3 className="text-base font-black">Nenhuma aula encontrada com esses filtros</h3>
+            <p className="text-xs text-muted-foreground max-w-md mx-auto">
+              Nenhuma aula corresponde aos critérios combinados de busca, duração, status ou trilha
+              selecionada.
+            </p>
+            <Button
+              variant="outline"
+              onClick={clearAllFilters}
+              className="rounded-full text-xs font-bold mt-2 border-violet-200"
+            >
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              Limpar todos os filtros
+            </Button>
+          </Surface>
         ) : (
           Object.entries(lessonsByTrack).map(([trackName, trackLessons]) => {
             const meta = trackMeta[trackName as LessonTrack] || {

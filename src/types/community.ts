@@ -172,7 +172,24 @@ export type UserSettingsRecord = RecordModel & {
   notify_feed: boolean
   notify_events: boolean
   notify_weekly_report?: boolean
+  notify_event_broadcast?: boolean
   accent: 'violeta' | 'rosa' | 'oceano'
+}
+
+export type MonthlyGoalCategory = 'aulas' | 'horas' | 'ofensiva' | 'simulado' | 'geral'
+
+export type MonthlyGoalRecord = RecordModel & {
+  user: string
+  title: string
+  description?: string
+  category: MonthlyGoalCategory
+  month: string // 'YYYY-MM'
+  week: number // 1, 2, 3, 4
+  target: number
+  current: number
+  unit: string
+  completed: boolean
+  completed_at?: string
 }
 
 export const moodMeta: Record<

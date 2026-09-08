@@ -17,6 +17,7 @@ import {
   Plus,
   Settings,
   Share2,
+  Target,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -45,6 +46,7 @@ import { MemberAvatar } from './community/CommunityUI'
 const navItems = [
   { label: 'Dashboard', path: '/comunidade', icon: Home, exact: true },
   { label: 'Sala de Aula', path: '/comunidade/sala-de-aula', icon: GraduationCap },
+  { label: 'Metas Mensais', path: '/comunidade/metas', icon: Target },
   {
     label: 'Planner',
     path: 'https://www.mudarcurso.com.br/planner-360.html?v=0',
@@ -61,8 +63,8 @@ const navItems = [
 const mobileItems = [
   { label: 'Início', path: '/comunidade', icon: Home, exact: true },
   { label: 'Aulas', path: '/comunidade/sala-de-aula', icon: GraduationCap },
+  { label: 'Metas', path: '/comunidade/metas', icon: Target },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
-  { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
   { label: 'Assistente', path: '/comunidade/assistente', icon: Bot },
 ]
 
@@ -177,6 +179,7 @@ export default function Layout() {
 
   const quickActions = [
     { label: 'Ir para Sala de Aula', icon: GraduationCap, path: '/comunidade/sala-de-aula' },
+    { label: 'Metas Mensais', icon: Target, path: '/comunidade/metas' },
     { label: 'Nova publicação', icon: MessageSquareText, path: '/comunidade/feed?criar=1' },
     { label: 'Novo evento', icon: CalendarDays, path: '/comunidade/eventos' },
     { label: 'Registrar humor', icon: Compass, path: '/comunidade/humor?registrar=1' },
@@ -386,6 +389,10 @@ export default function Layout() {
                     <GraduationCap />
                     Sala de Aula
                   </Link>
+                  <Link className="sheet-nav-item" to="/comunidade/metas">
+                    <Target />
+                    Metas Mensais (Planner 360)
+                  </Link>
                   <Link className="sheet-nav-item" to="/comunidade/conquistas">
                     <BookOpenCheck />
                     Conquistas e Crachás
@@ -494,6 +501,10 @@ export default function Layout() {
                     </Link>
                   ),
                 )}
+              <Link className="sheet-nav-item" to="/comunidade/metas">
+                <Target />
+                Metas Mensais
+              </Link>
               <Link className="sheet-nav-item" to="/comunidade/ranking">
                 <Trophy />
                 Ranking

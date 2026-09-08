@@ -74,6 +74,13 @@ const exploreTiles = [
     color: 'violet',
   },
   {
+    title: 'Metas Mensais',
+    caption: 'Mapa de metas Planner 360',
+    icon: Target,
+    path: '/comunidade/metas',
+    color: 'pink',
+  },
+  {
     title: 'Feed',
     caption: 'Publicações recentes',
     icon: MessageSquareText,

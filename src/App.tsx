@@ -17,6 +17,7 @@ import Admin from '@/pages/Admin'
 import Login from '@/pages/Login'
 import Membros from '@/pages/Membros'
 import NotFound from '@/pages/NotFound'
+import Metas from '@/pages/Metas'
 import Ranking from '@/pages/Ranking'
 import Recompensas from '@/pages/Recompensas'
 import SalaDeAula from '@/pages/SalaDeAula'
@@ -34,6 +35,7 @@ export default function App() {
               <Route path="/comunidade" element={<Index />} />
               <Route path="/comunidade/feed" element={<Feed />} />
               <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
+              <Route path="/comunidade/metas" element={<Metas />} />
               <Route path="/comunidade/eventos" element={<Eventos />} />
               <Route path="/comunidade/grupos" element={<Grupos />} />
               <Route path="/comunidade/ranking" element={<Ranking />} />
