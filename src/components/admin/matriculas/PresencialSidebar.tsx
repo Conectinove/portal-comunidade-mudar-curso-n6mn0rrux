@@ -40,6 +40,7 @@ export type PresencialNavSection =
   | 'financeiro-recebimentos'
   | 'financeiro-inadimplencia'
   | 'financeiro-descontos'
+  | 'regras-financeiras'
   | 'fluxo-caixa'
   | 'fluxo-caixa-entradas'
   | 'fluxo-caixa-previsto-recebido'
@@ -48,6 +49,7 @@ export type PresencialNavSection =
   | 'pedagogico-progresso'
   | 'pedagogico-modulo'
   | 'pedagogico-controle'
+  | 'configuracoes'
 
 interface PresencialSidebarProps {
   currentSection: PresencialNavSection
@@ -372,6 +374,7 @@ export function PresencialSidebar({
                 { id: 'financeiro-recebimentos', label: 'Recebimentos' },
                 { id: 'financeiro-inadimplencia', label: 'Inadimplência' },
                 { id: 'financeiro-descontos', label: 'Descontos e Bolsas' },
+                { id: 'regras-financeiras', label: 'Regras Financeiras' },
               ].map((sub) => (
                 <button
                   key={sub.id}
@@ -450,7 +453,22 @@ export function PresencialSidebar({
           <span className="h-2 w-2 rounded-full bg-red-500 shadow-xs" />
         </button>
 
-        {/* 10. Pedagógico */}
+        {/* 10. Configurações / Regras Financeiras */}
+        <button
+          type="button"
+          onClick={() => onSelectSection('regras-financeiras')}
+          className={cn(
+            'flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 font-bold transition-all text-left',
+            currentSection === 'regras-financeiras' || currentSection === 'configuracoes'
+              ? 'bg-violet-600 text-white shadow-sm'
+              : 'text-foreground/80 hover:bg-violet-50 hover:text-violet-900 dark:hover:bg-violet-950/40',
+          )}
+        >
+          <Sparkles className="h-4 w-4 shrink-0" />
+          <span>Configurações</span>
+        </button>
+
+        {/* 11. Pedagógico */}
         <div className="space-y-1">
           <button
             type="button"

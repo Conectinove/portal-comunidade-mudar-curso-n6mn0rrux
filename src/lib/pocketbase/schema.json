@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T16:25:29.084Z",
+  "generatedAt": "2026-09-08T16:50:28.752Z",
   "collections": [
     {
       "name": "users",
@@ -4682,6 +4682,186 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_contract_models_slug ON contract_models (slug)"]
+    },
+    {
+      "name": "enrollment_financial_rules",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.email = 'ronaldoconectinove@gmail.com')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.email = 'ronaldoconectinove@gmail.com')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.email = 'ronaldoconectinove@gmail.com')"
+      },
+      "fields": [
+        {
+          "name": "rule_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "max_installments",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "min_installment_value",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "enrollment_fee",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pro_rata_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "auto_generate_carne",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "send_payment_reminder",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reminder_days_before",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "auto_suspension_overdue",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "suspension_days_after_due",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "max_discount_percentage",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pix_discount_percentage",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "family_discount_percentage",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cash_discount_percentage",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "late_fee_percentage",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "monthly_interest_percentage",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "grace_period_days",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "exemption_policy",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "material_fee",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "certificate_fee",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "class_replacement_fee",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "refund_policy_text",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "full_refund_days",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "allow_course_lock",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "overdue_suspension_rules_text",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_financial_rules_key ON enrollment_financial_rules (rule_key)"
+      ]
     }
   ]
 }

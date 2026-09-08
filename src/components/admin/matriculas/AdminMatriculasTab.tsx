@@ -21,6 +21,7 @@ import { ImportarAlunosTab } from './ImportarAlunosTab'
 import { ContratosTab } from './ContratosTab'
 import { ModuloFinanceiroTab } from './ModuloFinanceiroTab'
 import { ModuloPedagogicoIntegrado } from './ModuloPedagogicoTab'
+import { RegrasFinanceirasTab } from './RegrasFinanceirasTab'
 import { toast } from 'sonner'
 import {
   listCourses,
@@ -195,64 +196,20 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
             </div>
           )}
 
-          {/* Seção Dashboard das Matrículas */}
+          {/* Seção Dashboard das Matrículas (Tela 1) */}
           {currentSection === 'dashboard' && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <Surface className="p-5 flex items-center gap-4">
-                  <div className="p-3 rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
-                    <Users className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <span className="text-xs text-muted-foreground font-bold">
-                      Total Matrículas
-                    </span>
-                    <strong className="text-2xl font-black block">{totalMatriculas}</strong>
-                  </div>
-                </Surface>
-
-                <Surface className="p-5 flex items-center gap-4">
-                  <div className="p-3 rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                    <TrendingUp className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <span className="text-xs text-muted-foreground font-bold">
-                      Matrículas Ativas
-                    </span>
-                    <strong className="text-2xl font-black block text-emerald-600">
-                      {totalAtivas}
-                    </strong>
-                  </div>
-                </Surface>
-
-                <Surface className="p-5 flex items-center gap-4">
-                  <div className="p-3 rounded-2xl bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
-                    <DollarSign className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <span className="text-xs text-muted-foreground font-bold">
-                      Receita Confirmada
-                    </span>
-                    <strong className="text-2xl font-black block text-purple-700 dark:text-purple-300">
-                      R$ {totalReceita.toFixed(2).replace('.', ',')}
-                    </strong>
-                  </div>
-                </Surface>
-              </div>
-
-              {/* Tabela Rápida */}
-              <ListaMatriculas
-                enrollments={enrollments}
-                statusFilter="todas"
-                onStatusFilterChange={() => {}}
-                onToggleStatus={handleToggleStatus}
-                onDeleteEnrollment={handleDeleteEnrollment}
-                onNovaMatriculaClick={() => {
-                  setCurrentSection('nova-matricula')
-                  setWizardStep(1)
-                }}
-              />
-            </div>
+            <ListaMatriculas
+              enrollments={enrollments}
+              statusFilter="todas"
+              onStatusFilterChange={() => {}}
+              onToggleStatus={handleToggleStatus}
+              onDeleteEnrollment={handleDeleteEnrollment}
+              onNovaMatriculaClick={() => {
+                setCurrentSection('nova-matricula')
+                setWizardStep(1)
+              }}
+              onRefresh={loadData}
+            />
           )}
 
           {/* Seção Lista de Matrículas (Todas / Ativas / Pendentes / Canceladas) */}
@@ -285,6 +242,7 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
                 setCurrentSection('nova-matricula')
                 setWizardStep(1)
               }}
+              onRefresh={loadData}
             />
           )}
 
@@ -301,6 +259,11 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
 
           {currentSection === 'fluxo-caixa-previsto-recebido' && (
             <ModuloFinanceiroTab initialSubTab="fluxo-caixa" subSectionFilter="previsto-recebido" />
+          )}
+
+          {/* Regras Financeiras Avançadas (Tela 3) */}
+          {(currentSection === 'regras-financeiras' || currentSection === 'configuracoes') && (
+            <RegrasFinanceirasTab />
           )}
 
           {/* Módulo de Contratos (4 abas: Modelos, Editor, Configurações, Assinatura + Lista + Modal Detalhes) */}
@@ -329,9 +292,10 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
             currentSection === 'pedagogico-modulo' ||
             currentSection === 'pedagogico-controle') && (
             <ModuloPedagogicoIntegrado
-              enrollments={enrollments}
-              courses={courses}
-              classes={classes}
+              enrollments={enrollments.length > 0 ? enrollments : undefined}
+              courses={courses.length > 0 ? courses : undefined}
+              classes={classes.length > 0 ? classes : undefined}
+              onOpenFinancialRules={() => setCurrentSection('regras-financeiras')}
             />
           )}
 

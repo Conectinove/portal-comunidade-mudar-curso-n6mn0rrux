@@ -856,6 +856,42 @@ export interface StudentContractRecord {
   updated?: string
 }
 
+export interface EnrollmentFinancialRulesRecord {
+  id?: string
+  rule_key: string
+  // Aba 1: Parcelamento & Automações
+  max_installments: number
+  min_installment_value: number
+  enrollment_fee: number
+  pro_rata_enabled: boolean
+  auto_generate_carne: boolean
+  send_payment_reminder: boolean
+  reminder_days_before: number
+  auto_suspension_overdue: boolean
+  suspension_days_after_due: number
+  // Aba 2: Descontos
+  max_discount_percentage: number
+  pix_discount_percentage: number
+  family_discount_percentage: number
+  cash_discount_percentage: number
+  // Aba 3: Multas & Juros
+  late_fee_percentage: number
+  monthly_interest_percentage: number
+  grace_period_days: number
+  exemption_policy: string
+  // Aba 4: Taxas
+  material_fee: number
+  certificate_fee: number
+  class_replacement_fee: number
+  // Aba 5: Políticas
+  refund_policy_text: string
+  full_refund_days: number
+  allow_course_lock: boolean
+  overdue_suspension_rules_text: string
+  created?: string
+  updated?: string
+}
+
 export interface ContractSettingsRecord {
   id?: string
   setting_key: string

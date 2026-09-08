@@ -3328,6 +3328,79 @@ export async function updateStudentContract(
     .update<import('@/types/community').StudentContractRecord>(id, data)
 }
 
+export async function getFinancialRules(): Promise<
+  import('@/types/community').EnrollmentFinancialRulesRecord
+> {
+  try {
+    const recs = await pb
+      .collection('enrollment_financial_rules')
+      .getFullList<import('@/types/community').EnrollmentFinancialRulesRecord>({
+        filter: 'rule_key = "default_rules"',
+        sort: '-created',
+        requestKey: null,
+      })
+    if (recs.length > 0) return recs[0]
+  } catch (err) {
+    console.warn('getFinancialRules fallback error:', err)
+  }
+  return {
+    rule_key: 'default_rules',
+    max_installments: 12,
+    min_installment_value: 50,
+    enrollment_fee: 0,
+    pro_rata_enabled: true,
+    auto_generate_carne: true,
+    send_payment_reminder: true,
+    reminder_days_before: 3,
+    auto_suspension_overdue: true,
+    suspension_days_after_due: 30,
+    max_discount_percentage: 30,
+    pix_discount_percentage: 10,
+    family_discount_percentage: 15,
+    cash_discount_percentage: 10,
+    late_fee_percentage: 2,
+    monthly_interest_percentage: 1,
+    grace_period_days: 3,
+    exemption_policy:
+      'Isenção de juros mediante comprovação médica ou acordo prévio formalizado com a coordenação financeira em até 5 dias úteis.',
+    material_fee: 0,
+    certificate_fee: 0,
+    class_replacement_fee: 35,
+    refund_policy_text:
+      '<p>O cancelamento da matrícula e reembolso integral podem ser solicitados em até <strong>7 dias</strong> após a confirmação da compra ou início das aulas, em conformidade com o Código de Defesa do Consumidor.</p><p>Após esse prazo, o reembolso é proporcional às aulas ainda não ministradas com retenção de taxa administrativa de 10%.</p>',
+    full_refund_days: 7,
+    allow_course_lock: true,
+    overdue_suspension_rules_text:
+      '<p>Alunos com mensalidades vencidas há mais de <strong>30 dias</strong> terão o acesso presencial e ao ambiente EAD temporariamente suspensos até regularização do débito ou formalização de acordo no polo de ensino.</p>',
+  }
+}
+
+export async function saveFinancialRules(
+  rules: Partial<import('@/types/community').EnrollmentFinancialRulesRecord>,
+): Promise<import('@/types/community').EnrollmentFinancialRulesRecord> {
+  try {
+    const existing = await pb
+      .collection('enrollment_financial_rules')
+      .getFirstListItem<import('@/types/community').EnrollmentFinancialRulesRecord>(
+        'rule_key = "default_rules"',
+      )
+    if (existing?.id) {
+      return await pb
+        .collection('enrollment_financial_rules')
+        .update<import('@/types/community').EnrollmentFinancialRulesRecord>(existing.id, rules)
+    }
+  } catch {
+    /* intentionally ignored */
+  }
+
+  return await pb
+    .collection('enrollment_financial_rules')
+    .create<import('@/types/community').EnrollmentFinancialRulesRecord>({
+      rule_key: 'default_rules',
+      ...rules,
+    })
+}
+
 export async function getContractSettings(): Promise<
   import('@/types/community').ContractSettingsRecord
 > {
