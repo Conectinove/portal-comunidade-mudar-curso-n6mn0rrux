@@ -386,8 +386,30 @@ routerAdd(
     // 9. Gerar Contrato de Matrícula (student_contracts)
     const contractsCol = $app.findCollectionByNameOrId('student_contracts')
     const contract = new Record(contractsCol)
-    const contractNumber =
-      'CTR-' + new Date().getFullYear() + '-' + $security.randomString(5).toUpperCase()
+
+    // Obter prefixo do contrato configurado nas configurações de contrato
+    let contractPrefix = 'CTR'
+    let signaturePrefix = 'MDC'
+    let eadUrlVal = 'http://ead.conectinove.com.br'
+    try {
+      const cSett = $app.findFirstRecordByData(
+        'contract_settings',
+        'setting_key',
+        'default_settings',
+      )
+      if (cSett) {
+        if (cSett.getString('code_prefix')) signaturePrefix = cSett.getString('code_prefix').trim()
+        if (cSett.getString('ead_default_url'))
+          eadUrlVal = cSett.getString('ead_default_url').trim()
+      }
+    } catch (_) {}
+
+    const nowDt = new Date()
+    const yearMonth =
+      nowDt.getFullYear().toString() + (nowDt.getMonth() + 1).toString().padStart(2, '0')
+    const randPart = $security.randomString(6).toUpperCase()
+    const contractNumber = contractPrefix + '-' + yearMonth + '-' + randPart
+    const signatureCode = signaturePrefix + '-' + yearMonth + '-' + randPart
     const courseTitle = course
       ? course.getString('title')
       : checkoutConfig
@@ -418,17 +440,23 @@ routerAdd(
     contract.set('enrollment', enrollment.id)
     contract.set('user', studentUser.id)
     contract.set('contract_number', contractNumber)
+    contract.set('signature_code', signatureCode)
     contract.set('student_name', studentName)
     contract.set('student_email', studentEmail)
     contract.set('student_cpf', cleanCpf)
     contract.set('student_phone', studentPhone)
     contract.set('course_title', courseTitle)
     contract.set('class_name', classNameStr)
+    contract.set('course_type', 'Presencial')
     contract.set('selected_day', attendanceDay)
     contract.set('selected_time', attendanceTime)
     contract.set('payment_method', paymentMethod)
+    contract.set('original_amount', originalPrice)
+    contract.set('discount_amount', discountAmount + pixDiscount)
     contract.set('total_amount', totalAmount)
+    contract.set('ead_url', eadUrlVal)
     contract.set('terms_accepted', true)
+    contract.set('issued_at', new Date().toISOString())
     contract.set('accepted_at', new Date().toISOString())
     contract.set('contract_html', contractHtml)
     contract.set('status', 'assinado')

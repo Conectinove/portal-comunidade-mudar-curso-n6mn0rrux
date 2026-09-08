@@ -18,6 +18,8 @@ import { NovaMatriculaWizard } from './NovaMatriculaWizard'
 import { ListaMatriculas } from './ListaMatriculas'
 import { FluxoCaixaTab } from './FluxoCaixaTab'
 import { ImportarAlunosTab } from './ImportarAlunosTab'
+import { ContratosTab } from './ContratosTab'
+import { ModuloFinanceiroTab } from './ModuloFinanceiroTab'
 import { toast } from 'sonner'
 import {
   listCourses,
@@ -291,11 +293,38 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
           {/* Seção Fluxo de Caixa */}
           {currentSection === 'fluxo-caixa' && <FluxoCaixaTab />}
 
-          {/* Seções Auxiliares com Informação Explicativa */}
+          {/* Seções de Fluxo de Caixa vinculadas (Entradas / Previsto x Recebido) */}
+          {currentSection === 'fluxo-caixa-entradas' && (
+            <ModuloFinanceiroTab initialSubTab="fluxo-caixa" subSectionFilter="entradas" />
+          )}
+
+          {currentSection === 'fluxo-caixa-previsto-recebido' && (
+            <ModuloFinanceiroTab initialSubTab="fluxo-caixa" subSectionFilter="previsto-recebido" />
+          )}
+
+          {/* Módulo de Contratos (4 abas: Modelos, Editor, Configurações, Assinatura + Lista + Modal Detalhes) */}
+          {currentSection === 'contratos' && <ContratosTab />}
+
+          {/* Módulo Financeiro e suas sub-rotas da sidebar */}
+          {currentSection === 'financeiro-parcelas' && (
+            <ModuloFinanceiroTab initialSubTab="cobrancas" subSectionFilter="parcelas" />
+          )}
+
+          {currentSection === 'financeiro-recebimentos' && (
+            <ModuloFinanceiroTab initialSubTab="historico" subSectionFilter="recebimentos" />
+          )}
+
+          {currentSection === 'financeiro-inadimplencia' && (
+            <ModuloFinanceiroTab initialSubTab="cobrancas" subSectionFilter="inadimplencia" />
+          )}
+
+          {currentSection === 'financeiro-descontos' && (
+            <ModuloFinanceiroTab initialSubTab="cobrancas" subSectionFilter="descontos" />
+          )}
+
+          {/* Seções Auxiliares (Turmas, Horários, Pedagógico) */}
           {(currentSection.startsWith('turmas-') ||
             currentSection.startsWith('horarios-') ||
-            currentSection.startsWith('financeiro-') ||
-            currentSection === 'contratos' ||
             currentSection === 'pedagogico') && (
             <Surface className="p-8 text-center space-y-4 max-w-xl mx-auto">
               <div className="h-12 w-12 rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 mx-auto flex items-center justify-center">

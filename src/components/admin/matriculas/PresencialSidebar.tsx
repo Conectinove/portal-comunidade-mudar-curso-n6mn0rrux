@@ -41,6 +41,8 @@ export type PresencialNavSection =
   | 'financeiro-inadimplencia'
   | 'financeiro-descontos'
   | 'fluxo-caixa'
+  | 'fluxo-caixa-entradas'
+  | 'fluxo-caixa-previsto-recebido'
   | 'contratos'
   | 'pedagogico'
 
@@ -385,20 +387,46 @@ export function PresencialSidebar({
           )}
         </div>
 
-        {/* 8. Fluxo de Caixa */}
-        <button
-          type="button"
-          onClick={() => onSelectSection('fluxo-caixa')}
-          className={cn(
-            'flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 font-bold transition-all text-left',
-            currentSection === 'fluxo-caixa'
-              ? 'bg-violet-600 text-white shadow-sm'
-              : 'text-foreground/80 hover:bg-violet-50 hover:text-violet-900 dark:hover:bg-violet-950/40',
-          )}
-        >
-          <Briefcase className="h-4 w-4 shrink-0" />
-          <span>Fluxo de Caixa</span>
-        </button>
+        {/* 8. Fluxo de Caixa (com sub-itens: Entradas, Previsto x Recebido conforme a Captura 3) */}
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={() => onSelectSection('fluxo-caixa')}
+            className={cn(
+              'flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 font-bold transition-all text-left',
+              currentSection.startsWith('fluxo-caixa')
+                ? 'bg-violet-100/70 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300'
+                : 'text-foreground/80 hover:bg-violet-50 hover:text-violet-900 dark:hover:bg-violet-950/40',
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <Briefcase className="h-4 w-4 shrink-0" />
+              <span>Fluxo de Caixa</span>
+            </div>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+
+          <div className="ml-5 space-y-0.5 border-l-2 border-violet-100 pl-3 dark:border-violet-900/40 py-1">
+            {[
+              { id: 'fluxo-caixa-entradas', label: 'Entradas' },
+              { id: 'fluxo-caixa-previsto-recebido', label: 'Previsto x Recebido' },
+            ].map((sub) => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => onSelectSection(sub.id as PresencialNavSection)}
+                className={cn(
+                  'flex w-full items-center rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition-colors text-left',
+                  currentSection === sub.id
+                    ? 'bg-violet-600 text-white font-black'
+                    : 'text-muted-foreground hover:bg-violet-50 hover:text-violet-700 dark:hover:bg-violet-950/30',
+                )}
+              >
+                {sub.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {/* 9. Contratos (com bolinha vermelha no print) */}
         <button

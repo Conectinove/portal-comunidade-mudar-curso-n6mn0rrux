@@ -827,22 +827,50 @@ export interface StudentContractRecord {
   enrollment?: string
   user?: string
   contract_number: string
+  signature_code?: string
   student_name: string
   student_email: string
   student_cpf: string
   student_phone?: string
+  student_login?: string
+  student_password?: string
+  ead_url?: string
   course_title: string
   class_name: string
+  course_type?: string
   selected_day: string
   selected_time: string
   payment_method: string
+  original_amount?: number
+  discount_amount?: number
   total_amount: number
+  installments_count?: number
   terms_accepted: boolean
   accepted_at?: string
+  issued_at?: string
   sent_email?: boolean
   sent_whatsapp?: boolean
   contract_html?: string
-  status: 'pendente' | 'assinado' | 'cancelado'
+  status: 'pendente' | 'assinado' | 'com_problema' | 'cancelado'
+  created?: string
+  updated?: string
+}
+
+export interface ContractSettingsRecord {
+  id?: string
+  setting_key: string
+  show_logo: boolean
+  show_director_signature: boolean
+  director_name: string
+  director_role: string
+  include_qr_code: boolean
+  include_signature_number: boolean
+  code_prefix: string
+  ead_default_url: string
+  contract_template: string
+  reminders_due_day: number
+  reminders_advance_days: number
+  whatsapp_reminder_template: string
   created?: string
   updated?: string
 }

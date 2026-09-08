@@ -1,0 +1,792 @@
+import React, { useState, useEffect } from 'react'
+import {
+  FileText,
+  Edit,
+  Settings,
+  PenTool,
+  Save,
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+  QrCode,
+  ShieldCheck,
+  Building2,
+  RefreshCw,
+  Search,
+  Filter,
+  ExternalLink,
+  Printer,
+  Mail,
+  MessageSquare,
+  Sparkles,
+} from 'lucide-react'
+import { Surface } from '@/components/community/CommunityUI'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import { toast } from 'sonner'
+import type { StudentContractRecord, ContractSettingsRecord } from '@/types/community'
+import {
+  listStudentContracts,
+  getContractSettings,
+  saveContractSettings,
+} from '@/services/community'
+import { ContratoDetalhesModal } from './ContratoDetalhesModal'
+import { cn } from '@/lib/utils'
+
+export function ContratosTab() {
+  const [activeTab, setActiveTab] = useState<'modelos' | 'editor' | 'configuracoes' | 'assinatura'>(
+    'assinatura',
+  )
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  // Lista de Contratos
+  const [contracts, setContracts] = useState<StudentContractRecord[]>([])
+  const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState<
+    'todos' | 'emitido' | 'assinado' | 'com_problema' | 'cancelado'
+  >('todos')
+  const [selectedContract, setSelectedContract] = useState<StudentContractRecord | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+
+  // Configurações de Assinatura e Editor
+  const [settings, setSettings] = useState<ContractSettingsRecord>({
+    setting_key: 'default_settings',
+    show_logo: true,
+    show_director_signature: true,
+    director_name: 'Diretor(a) Geral',
+    director_role: 'Diretor(a) de Ensino - Conectinove',
+    include_qr_code: true,
+    include_signature_number: true,
+    code_prefix: 'MDC',
+    ead_default_url: 'http://ead.conectinove.com.br',
+    contract_template: '',
+    reminders_due_day: 10,
+    reminders_advance_days: 3,
+    whatsapp_reminder_template: '',
+  })
+
+  // Template do Editor
+  const [editorTemplate, setEditorTemplate] = useState('')
+
+  const loadData = async () => {
+    try {
+      setLoading(true)
+      const [cList, cSett] = await Promise.all([
+        listStudentContracts().catch(() => []),
+        getContractSettings().catch(() => null),
+      ])
+      setContracts(cList)
+      if (cSett) {
+        setSettings(cSett)
+        setEditorTemplate(cSett.contract_template || '')
+      }
+    } catch (err) {
+      console.error(err)
+      toast.error('Erro ao carregar dados de contratos.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  const handleSaveSettings = async () => {
+    try {
+      setSaving(true)
+      const updated = await saveContractSettings({
+        ...settings,
+        contract_template: editorTemplate || settings.contract_template,
+      })
+      setSettings(updated)
+      toast.success('Configurações de contrato salvas com sucesso!')
+    } catch {
+      toast.error('Erro ao salvar configurações.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Filtragem de Contratos
+  const filteredContracts = contracts.filter((c) => {
+    const term = searchTerm.toLowerCase()
+    const matchesSearch =
+      c.student_name?.toLowerCase().includes(term) ||
+      c.student_cpf?.includes(term) ||
+      c.contract_number?.toLowerCase().includes(term) ||
+      c.course_title?.toLowerCase().includes(term)
+
+    if (!matchesSearch) return false
+
+    if (statusFilter === 'todos') return true
+    if (statusFilter === 'com_problema') {
+      return c.status === 'com_problema' || !c.student_login?.trim() || !c.student_password?.trim()
+    }
+    return c.status === statusFilter
+  })
+
+  // Exemplo de código dinâmico gerado com base no prefixo
+  const prefix = settings.code_prefix || 'MDC'
+  const exampleCode = `${prefix}-202609-190569`
+
+  return (
+    <div className="space-y-6">
+      {/* Barra de Navegação das 4 Abas do Editor de Contratos conforme Captura 1 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 pb-3 dark:border-violet-900/50">
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-violet-50/70 border border-violet-100/80 dark:bg-violet-950/40 dark:border-violet-900/40">
+          <button
+            type="button"
+            onClick={() => setActiveTab('modelos')}
+            className={cn(
+              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all',
+              activeTab === 'modelos'
+                ? 'bg-white text-violet-700 shadow-xs dark:bg-card dark:text-violet-300'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <FileText className="h-4 w-4" />
+            Modelos
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('editor')}
+            className={cn(
+              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all',
+              activeTab === 'editor'
+                ? 'bg-white text-violet-700 shadow-xs dark:bg-card dark:text-violet-300'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <Edit className="h-4 w-4" />
+            Editor
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('configuracoes')}
+            className={cn(
+              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all',
+              activeTab === 'configuracoes'
+                ? 'bg-white text-violet-700 shadow-xs dark:bg-card dark:text-violet-300'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <Settings className="h-4 w-4" />
+            Configurações
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('assinatura')}
+            className={cn(
+              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all',
+              activeTab === 'assinatura'
+                ? 'bg-white text-violet-700 shadow-xs dark:bg-card dark:text-violet-300'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <PenTool className="h-4 w-4" />
+            Assinatura
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={loadData}
+            disabled={loading}
+            className="rounded-2xl text-xs font-bold gap-1.5"
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+            Atualizar
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleSaveSettings}
+            disabled={saving}
+            className="gradient-button rounded-2xl text-xs font-black gap-1.5"
+          >
+            <Save className="h-3.5 w-3.5" />
+            Salvar Configurações
+          </Button>
+        </div>
+      </div>
+
+      {/* ============================================================== */}
+      {/* ABA 4: ASSINATURA — EXATAMENTE COMO A CAPTURA 1 */}
+      {/* ============================================================== */}
+      {activeTab === 'assinatura' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Card 1: Logo do Portal */}
+          <Surface className="p-6 rounded-[28px] border-violet-100/80 dark:border-violet-900/40 space-y-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300 shrink-0">
+                <Building2 className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-foreground">Logo do Portal</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  A logo será inserida automaticamente no cabeçalho dos contratos
+                </p>
+              </div>
+            </div>
+
+            {/* Toggle Box */}
+            <div className="flex items-center justify-between p-4 rounded-2xl border border-violet-100/80 bg-background/50 dark:border-violet-900/40">
+              <div className="space-y-0.5 pr-4">
+                <div className="text-xs font-black text-foreground">Exibir Logo nos Contratos</div>
+                <div className="text-[11px] text-muted-foreground">
+                  Insere a logo MudarCurso no topo
+                </div>
+              </div>
+              <Switch
+                checked={settings.show_logo}
+                onCheckedChange={(checked) => setSettings({ ...settings, show_logo: checked })}
+              />
+            </div>
+
+            {/* Preview Box com a logo mudarcurso.com.br */}
+            <div className="rounded-2xl border border-dashed border-violet-200 bg-violet-50/40 p-6 text-center space-y-3 dark:border-violet-900/60 dark:bg-violet-950/20">
+              <div className="flex items-center justify-center gap-1.5">
+                <span className="text-2xl font-black tracking-tight text-violet-700 dark:text-violet-300">
+                  mudar
+                </span>
+                <span className="text-2xl font-black tracking-tight text-pink-500">
+                  curso<span className="text-sm text-muted-foreground font-semibold">.com.br</span>
+                </span>
+              </div>
+              <span className="text-[11px] font-semibold text-muted-foreground block">
+                Logo atual do portal (atualizada automaticamente)
+              </span>
+            </div>
+          </Surface>
+
+          {/* Card 2: Assinatura do Diretor */}
+          <Surface className="p-6 rounded-[28px] border-violet-100/80 dark:border-violet-900/40 space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300 shrink-0">
+                <PenTool className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-foreground">Assinatura do Diretor</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  Dados do responsável que assina os contratos
+                </p>
+              </div>
+            </div>
+
+            {/* Toggle Box */}
+            <div className="flex items-center justify-between p-4 rounded-2xl border border-violet-100/80 bg-background/50 dark:border-violet-900/40">
+              <div className="text-xs font-black text-foreground">Exibir Assinatura do Diretor</div>
+              <Switch
+                checked={settings.show_director_signature}
+                onCheckedChange={(checked) =>
+                  setSettings({ ...settings, show_director_signature: checked })
+                }
+              />
+            </div>
+
+            {/* Campos de Nome e Cargo */}
+            <div className="space-y-3">
+              <label className="text-xs font-bold block space-y-1">
+                <span className="text-foreground">Nome do Diretor(a)</span>
+                <Input
+                  value={settings.director_name}
+                  onChange={(e) => setSettings({ ...settings, director_name: e.target.value })}
+                  placeholder="Diretor(a) Geral"
+                  className="rounded-2xl h-11"
+                />
+              </label>
+
+              <label className="text-xs font-bold block space-y-1">
+                <span className="text-foreground">Cargo / Título</span>
+                <Input
+                  value={settings.director_role}
+                  onChange={(e) => setSettings({ ...settings, director_role: e.target.value })}
+                  placeholder="Diretor(a) de Ensino - Conectinove"
+                  className="rounded-2xl h-11"
+                />
+              </label>
+            </div>
+
+            {/* Pré-visualização da assinatura com linha e texto centralizado */}
+            <div className="rounded-2xl border border-violet-100/80 bg-violet-50/30 p-5 text-center space-y-1 dark:border-violet-900/40 dark:bg-violet-950/20">
+              <div className="w-48 mx-auto border-t-2 border-foreground/70 mb-2" />
+              <div className="text-xs font-black text-foreground">
+                {settings.director_name || 'Diretor(a) Geral'}
+              </div>
+              <div className="text-[11px] font-semibold text-muted-foreground">
+                {settings.director_role || 'Diretor(a) de Ensino - Conectinove'}
+              </div>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground/80 font-bold block pt-1">
+                Pré-visualização da assinatura
+              </span>
+            </div>
+          </Surface>
+
+          {/* Card 3: QR Code de Verificação */}
+          <Surface className="p-6 rounded-[28px] border-violet-100/80 dark:border-violet-900/40 space-y-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300 shrink-0">
+                <QrCode className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-foreground">QR Code de Verificação</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  QR Code gerado automaticamente para validação do contrato
+                </p>
+              </div>
+            </div>
+
+            {/* Toggle Box */}
+            <div className="flex items-center justify-between p-4 rounded-2xl border border-violet-100/80 bg-background/50 dark:border-violet-900/40">
+              <div className="space-y-0.5 pr-4">
+                <div className="text-xs font-black text-foreground">Incluir QR Code</div>
+                <div className="text-[11px] text-muted-foreground">
+                  Gera um QR Code único por contrato
+                </div>
+              </div>
+              <Switch
+                checked={settings.include_qr_code}
+                onCheckedChange={(checked) =>
+                  setSettings({ ...settings, include_qr_code: checked })
+                }
+              />
+            </div>
+
+            {/* Preview Box com QR de Exemplo conforme o print */}
+            <div className="rounded-2xl border border-violet-100/80 bg-violet-50/30 p-6 text-center space-y-3 dark:border-violet-900/40 dark:bg-violet-950/20">
+              <div className="flex justify-center">
+                <div className="p-2.5 rounded-2xl bg-white shadow-xs border border-violet-100 dark:border-violet-900/60 inline-block">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(
+                      `${window.location.origin}/contrato/validar/CTR-202608-N4UCS1`,
+                    )}`}
+                    alt="Exemplo QR Code"
+                    className="h-24 w-24 object-contain rounded-lg"
+                  />
+                </div>
+              </div>
+              <span className="text-[11px] font-semibold text-muted-foreground block">
+                Exemplo de QR Code (gerado por contrato)
+              </span>
+            </div>
+          </Surface>
+
+          {/* Card 4: Número Especial de Assinatura */}
+          <Surface className="p-6 rounded-[28px] border-violet-100/80 dark:border-violet-900/40 space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300 shrink-0">
+                <ShieldCheck className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-foreground">
+                  Número Especial de Assinatura
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  Código único gerado automaticamente para cada contrato
+                </p>
+              </div>
+            </div>
+
+            {/* Toggle Box */}
+            <div className="flex items-center justify-between p-4 rounded-2xl border border-violet-100/80 bg-background/50 dark:border-violet-900/40">
+              <div className="space-y-0.5 pr-4">
+                <div className="text-xs font-black text-foreground">Incluir Nº de Assinatura</div>
+                <div className="text-[11px] text-muted-foreground">
+                  Código alfanumérico exclusivo
+                </div>
+              </div>
+              <Switch
+                checked={settings.include_signature_number}
+                onCheckedChange={(checked) =>
+                  setSettings({ ...settings, include_signature_number: checked })
+                }
+              />
+            </div>
+
+            {/* Campo Prefixo do Código */}
+            <label className="text-xs font-bold block space-y-1">
+              <span className="text-foreground">Prefixo do Código</span>
+              <Input
+                value={settings.code_prefix}
+                onChange={(e) =>
+                  setSettings({ ...settings, code_prefix: e.target.value.toUpperCase() })
+                }
+                placeholder="MDC"
+                className="rounded-2xl h-11 uppercase"
+                maxLength={8}
+              />
+            </label>
+
+            {/* Card Roxo de Exemplo de Código conforme o Print 1 */}
+            <div className="rounded-2xl bg-purple-50/90 border border-purple-100 p-5 text-center space-y-1.5 dark:bg-purple-950/30 dark:border-purple-900/40">
+              <span className="text-[11px] text-muted-foreground font-semibold block">
+                Exemplo de código:
+              </span>
+              <div className="text-lg font-black tracking-widest text-purple-700 dark:text-purple-300 font-mono">
+                {exampleCode}
+              </div>
+              <div className="text-[11px] font-bold text-purple-900/70 dark:text-purple-300/80">
+                Formato: {prefix}-AAAAM-XXXXXX
+              </div>
+            </div>
+          </Surface>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* ABA 2: EDITOR DE CONTRATO (COM VARIÁVEIS {{nome}}, {{cpf}}, ETC.) */}
+      {/* ============================================================== */}
+      {activeTab === 'editor' && (
+        <Surface className="p-6 rounded-[28px] space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-4">
+            <div>
+              <h3 className="text-base font-extrabold text-foreground">Editor de Contrato</h3>
+              <p className="text-xs text-muted-foreground">
+                Personalize as cláusulas e use as variáveis automáticas para preenchimento.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                '{{nome_aluno}}',
+                '{{cpf_aluno}}',
+                '{{nome_curso}}',
+                '{{turma}}',
+                '{{valor_total}}',
+                '{{desconto}}',
+                '{{valor_final}}',
+                '{{login_aluno}}',
+                '{{senha_aluno}}',
+                '{{numero_contrato}}',
+                '{{codigo_assinatura}}',
+                '{{ead_url}}',
+              ].map((token) => (
+                <button
+                  key={token}
+                  type="button"
+                  onClick={() => setEditorTemplate((prev) => prev + ' ' + token)}
+                  className="rounded-lg bg-violet-100 text-violet-700 px-2 py-1 text-[11px] font-mono font-bold hover:bg-violet-200 dark:bg-violet-950/60 dark:text-violet-300"
+                >
+                  {token}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Textarea
+            value={editorTemplate}
+            onChange={(e) => setEditorTemplate(e.target.value)}
+            rows={14}
+            className="font-mono text-xs leading-relaxed rounded-2xl bg-background"
+            placeholder="Digite aqui o texto do contrato com as variáveis..."
+          />
+        </Surface>
+      )}
+
+      {/* ============================================================== */}
+      {/* ABA 1: MODELOS DE CONTRATO */}
+      {/* ============================================================== */}
+      {activeTab === 'modelos' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            {
+              title: 'Modelo Padrão Presencial',
+              desc: 'Utilizado para cursos presenciais regulares com aulas teóricas e práticas em polo.',
+              tag: 'Ativo',
+            },
+            {
+              title: 'Modelo Formação Informática Essencial',
+              desc: 'Com regras de certificação prática e acesso a laboratórios informatizados.',
+              tag: 'Pronto',
+            },
+            {
+              title: 'Modelo Preparatório SERPRÓ',
+              desc: 'Para turmas com imersão e cronograma intensivo de simulados.',
+              tag: 'Pronto',
+            },
+          ].map((m, i) => (
+            <Surface key={i} className="p-5 rounded-2xl space-y-3 flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] font-black uppercase text-violet-600"
+                  >
+                    {m.tag}
+                  </Badge>
+                  <FileText className="h-4 w-4 text-violet-600" />
+                </div>
+                <h4 className="font-extrabold text-sm">{m.title}</h4>
+                <p className="text-xs text-muted-foreground leading-relaxed">{m.desc}</p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setActiveTab('editor')
+                  toast.info(`Modelo "${m.title}" carregado no editor.`)
+                }}
+                className="w-full rounded-xl text-xs font-bold"
+              >
+                Abrir no Editor
+              </Button>
+            </Surface>
+          ))}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* ABA 3: CONFIGURAÇÕES */}
+      {/* ============================================================== */}
+      {activeTab === 'configuracoes' && (
+        <Surface className="p-6 rounded-[28px] space-y-5">
+          <div>
+            <h3 className="text-base font-extrabold text-foreground">
+              Configurações Gerais de Contratos & EAD
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Ajuste URLs padrão, vencimentos e mensagens de lembretes.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="text-xs font-bold block space-y-1">
+              <span className="text-foreground">URL Padrão do Ambiente Virtual (EAD)</span>
+              <Input
+                value={settings.ead_default_url}
+                onChange={(e) => setSettings({ ...settings, ead_default_url: e.target.value })}
+                placeholder="http://ead.conectinove.com.br"
+                className="rounded-2xl"
+              />
+            </label>
+
+            <label className="text-xs font-bold block space-y-1">
+              <span className="text-foreground">Prefixo da Numeração de Contrato</span>
+              <Input
+                value={settings.code_prefix}
+                onChange={(e) =>
+                  setSettings({ ...settings, code_prefix: e.target.value.toUpperCase() })
+                }
+                placeholder="MDC"
+                className="rounded-2xl uppercase"
+              />
+            </label>
+
+            <label className="text-xs font-bold block space-y-1">
+              <span className="text-foreground">Dia Padrão de Vencimento</span>
+              <Input
+                type="number"
+                value={settings.reminders_due_day}
+                onChange={(e) =>
+                  setSettings({ ...settings, reminders_due_day: Number(e.target.value) })
+                }
+                min={1}
+                max={31}
+                className="rounded-2xl"
+              />
+            </label>
+
+            <label className="text-xs font-bold block space-y-1">
+              <span className="text-foreground">Antecedência do Lembrete (dias)</span>
+              <Input
+                type="number"
+                value={settings.reminders_advance_days}
+                onChange={(e) =>
+                  setSettings({ ...settings, reminders_advance_days: Number(e.target.value) })
+                }
+                min={0}
+                max={30}
+                className="rounded-2xl"
+              />
+            </label>
+          </div>
+
+          <label className="text-xs font-bold block space-y-1">
+            <span className="text-foreground">Template do Lembrete WhatsApp de Cobrança</span>
+            <Textarea
+              value={settings.whatsapp_reminder_template}
+              onChange={(e) =>
+                setSettings({ ...settings, whatsapp_reminder_template: e.target.value })
+              }
+              rows={3}
+              className="rounded-2xl font-mono text-xs"
+            />
+          </label>
+        </Surface>
+      )}
+
+      {/* ============================================================== */}
+      {/* LISTA DE CONTRATOS EMITIDOS (COM BUSCA, FILTROS E ABRIR MODAL) */}
+      {/* ============================================================== */}
+      <Surface className="p-6 rounded-[28px] border-violet-100/80 dark:border-violet-900/40 space-y-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-4">
+          <div>
+            <h3 className="text-base font-extrabold text-foreground flex items-center gap-2">
+              <FileText className="h-5 w-5 text-violet-600" />
+              Contratos de Alunos Emitidos
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              {filteredContracts.length} contrato(s) localizado(s). Clique no contrato para abrir os
+              detalhes completos.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Buscar aluno, CPF ou contrato..."
+                className="pl-8 h-9 rounded-2xl text-xs"
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as any)}
+              className="h-9 rounded-2xl border border-input bg-background px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+            >
+              <option value="todos">Todos os status</option>
+              <option value="assinado">Assinado</option>
+              <option value="com_problema">⚠ Com Problema</option>
+              <option value="pendente">Pendente</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Tabela de Contratos */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b text-muted-foreground font-black uppercase text-[10px] tracking-wider">
+                <th className="py-2.5 px-3">Contrato / Código</th>
+                <th className="py-2.5 px-3">Aluno / CPF</th>
+                <th className="py-2.5 px-3">Curso</th>
+                <th className="py-2.5 px-3">Valor / Condição</th>
+                <th className="py-2.5 px-3">Status</th>
+                <th className="py-2.5 px-3 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/50">
+              {filteredContracts.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-muted-foreground font-bold">
+                    Nenhum contrato encontrado.
+                  </td>
+                </tr>
+              ) : (
+                filteredContracts.map((c) => {
+                  const hasProblem =
+                    c.status === 'com_problema' ||
+                    !c.student_login?.trim() ||
+                    !c.student_password?.trim()
+
+                  return (
+                    <tr
+                      key={c.id}
+                      className="hover:bg-violet-50/40 transition-colors cursor-pointer dark:hover:bg-violet-950/20"
+                      onClick={() => {
+                        setSelectedContract(c)
+                        setModalOpen(true)
+                      }}
+                    >
+                      <td className="py-3 px-3">
+                        <strong className="font-mono text-violet-700 dark:text-violet-300 block">
+                          {c.contract_number}
+                        </strong>
+                        <span className="text-[10px] text-muted-foreground font-mono">
+                          {c.signature_code || 'MDC-DEFAULT'}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-3">
+                        <strong className="text-foreground block">{c.student_name}</strong>
+                        <span className="text-[11px] text-muted-foreground">{c.student_cpf}</span>
+                      </td>
+
+                      <td className="py-3 px-3">
+                        <span className="font-medium text-foreground block line-clamp-1 max-w-[200px]">
+                          {c.course_title}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {c.selected_day || 'Sábado'} {c.selected_time || ''}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-3">
+                        <strong className="text-foreground block">
+                          R$ {(c.total_amount || 199.99).toFixed(2).replace('.', ',')}
+                        </strong>
+                        <span className="text-[10px] text-muted-foreground">
+                          {c.payment_method || '4x boleto'}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-3">
+                        {hasProblem ? (
+                          <Badge className="bg-rose-100 text-rose-700 hover:bg-rose-200 border-rose-200 text-[10px] font-bold dark:bg-rose-950/60 dark:text-rose-300">
+                            ⚠ Com Problema
+                          </Badge>
+                        ) : c.status === 'assinado' ? (
+                          <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-emerald-200 text-[10px] font-bold dark:bg-emerald-950/60 dark:text-emerald-300">
+                            Assinado
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px] font-bold">
+                            {c.status}
+                          </Badge>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setSelectedContract(c)
+                              setModalOpen(true)
+                            }}
+                            className="rounded-xl text-xs font-bold text-violet-700 dark:text-violet-300 gap-1"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Ver Modal
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Surface>
+
+      {/* Modal de Detalhes do Contrato da Captura 2 */}
+      <ContratoDetalhesModal
+        contract={selectedContract}
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        onContractUpdated={(updated) => {
+          setContracts((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+          setSelectedContract(updated)
+        }}
+      />
+    </div>
+  )
+}

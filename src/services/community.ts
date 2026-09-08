@@ -3304,9 +3304,145 @@ export async function submitPresencialEnrollment(
 export async function listStudentContracts(): Promise<
   import('@/types/community').StudentContractRecord[]
 > {
-  return pb.collection('student_contracts').getFullList({
-    sort: '-created',
-  })
+  return pb
+    .collection('student_contracts')
+    .getFullList<import('@/types/community').StudentContractRecord>({
+      sort: '-created',
+    })
+}
+
+export async function getStudentContractById(
+  id: string,
+): Promise<import('@/types/community').StudentContractRecord> {
+  return pb
+    .collection('student_contracts')
+    .getOne<import('@/types/community').StudentContractRecord>(id)
+}
+
+export async function updateStudentContract(
+  id: string,
+  data: Partial<import('@/types/community').StudentContractRecord>,
+): Promise<import('@/types/community').StudentContractRecord> {
+  return pb
+    .collection('student_contracts')
+    .update<import('@/types/community').StudentContractRecord>(id, data)
+}
+
+export async function getContractSettings(): Promise<
+  import('@/types/community').ContractSettingsRecord
+> {
+  try {
+    const recs = await pb
+      .collection('contract_settings')
+      .getFullList<import('@/types/community').ContractSettingsRecord>({
+        filter: 'setting_key = "default_settings"',
+        sort: '-created',
+        requestKey: null,
+      })
+    if (recs.length > 0) return recs[0]
+  } catch (err) {
+    console.warn('getContractSettings fallback error:', err)
+  }
+  return {
+    setting_key: 'default_settings',
+    show_logo: true,
+    show_director_signature: true,
+    director_name: 'Diretor(a) Geral',
+    director_role: 'Diretor(a) de Ensino - Conectinove',
+    include_qr_code: true,
+    include_signature_number: true,
+    code_prefix: 'MDC',
+    ead_default_url: 'http://ead.conectinove.com.br',
+    contract_template: '',
+    reminders_due_day: 10,
+    reminders_advance_days: 3,
+    whatsapp_reminder_template:
+      'Olá, {{nome}}! 📚 Lembramos que sua mensalidade referente ao curso {{curso}} tem vencimento em {{vencimento}}, no valor de R$ {{valor}}. Evite juros acessando a 2ª via: {{link}}',
+  }
+}
+
+export async function saveContractSettings(
+  settings: Partial<import('@/types/community').ContractSettingsRecord>,
+): Promise<import('@/types/community').ContractSettingsRecord> {
+  try {
+    const existing = await pb
+      .collection('contract_settings')
+      .getFirstListItem<import('@/types/community').ContractSettingsRecord>(
+        'setting_key = "default_settings"',
+      )
+    if (existing?.id) {
+      return await pb
+        .collection('contract_settings')
+        .update<import('@/types/community').ContractSettingsRecord>(existing.id, settings)
+    }
+  } catch {
+    /* intentionally ignored */
+  }
+
+  return await pb
+    .collection('contract_settings')
+    .create<import('@/types/community').ContractSettingsRecord>({
+      setting_key: 'default_settings',
+      ...settings,
+    })
+}
+
+export async function resendContract(params: {
+  contract_id: string
+  channel?: 'email' | 'whatsapp' | 'all'
+  email?: string
+  phone?: string
+}): Promise<{
+  success: boolean
+  email_sent: boolean
+  whatsapp_sent: boolean
+  email_error?: string | null
+  whatsapp_error?: string | null
+}> {
+  return apiPost('/backend/v1/contract/resend', params)
+}
+
+export async function validatePublicContract(code: string): Promise<{
+  valid: boolean
+  contract_number: string
+  signature_code: string
+  student_name: string
+  student_cpf_masked: string
+  course_title: string
+  class_name: string
+  issued_at: string
+  status: string
+  institution: string
+  director_role: string
+}> {
+  return apiGet(`/backend/v1/contract/validate/${encodeURIComponent(code)}`)
+}
+
+export async function sendFinancialReminder(params: {
+  installment_id?: string
+  student_name?: string
+  phone?: string
+  course?: string
+  due_date?: string
+  amount?: number
+  invoice_url?: string
+  items?: Array<{
+    id: string
+    student_name: string
+    phone: string
+    course?: string
+    due_date?: string
+    amount?: number
+    invoice_url?: string
+  }>
+}): Promise<{
+  success: boolean
+  batch?: boolean
+  sent?: number
+  failed?: number
+  reason?: string
+}> {
+  return apiPost('/backend/v1/financial/send-reminder', params)
 }
 
 export async function fetchAddressByCep(cep: string): Promise<{
