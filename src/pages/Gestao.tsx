@@ -28,6 +28,7 @@ import {
 import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
+import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -836,14 +837,24 @@ export default function Gestao() {
       >
         <TabsList
           className={cn(
-            'grid h-auto p-1.5 rounded-2xl bg-violet-100/60 dark:bg-violet-950/40',
-            isAdmin ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-6' : 'grid-cols-2 md:grid-cols-4',
+            'grid w-full rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 gap-1',
+            isAdmin ? 'grid-cols-2 sm:grid-cols-4 md:grid-cols-7' : 'grid-cols-2 md:grid-cols-4',
           )}
         >
+          {isAdmin && (
+            <TabsTrigger
+              value="matriculas"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 bg-gradient-to-r from-violet-600 to-purple-600 text-white data-[state=active]:bg-violet-700 data-[state=active]:text-white shadow-xs"
+            >
+              <GraduationCap className="h-4 w-4" />
+              Matrículas
+              <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse ml-0.5" />
+            </TabsTrigger>
+          )}
           <TabsTrigger value="turmas" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
             <BookOpen className="h-4 w-4" />
             Grade & Alunos
-          </TabsTrigger>
+          </TabsTrigger>{' '}
           <TabsTrigger value="painel" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
             <Radio className="h-4 w-4 text-pink-500" />
             Painel do Professor
@@ -875,6 +886,19 @@ export default function Gestao() {
             </TabsTrigger>
           )}
         </TabsList>
+
+        {/* ============================================================== */}
+        {/* ABA MATRÍCULAS PRESENCIAIS (WIZARD + SIDEBAR + LISTA CONFORME PRINTS) */}
+        {/* ============================================================== */}
+        {isAdmin && (
+          <TabsContent value="matriculas" className="space-y-6">
+            <AdminMatriculasTab
+              onNavigateToCheckoutEdit={() => {
+                window.location.href = '/comunidade/admin'
+              }}
+            />
+          </TabsContent>
+        )}
 
         {/* ============================================================== */}
         {/* ABA 1: GRADE DE AULAS & ALUNOS MATRICULADOS */}

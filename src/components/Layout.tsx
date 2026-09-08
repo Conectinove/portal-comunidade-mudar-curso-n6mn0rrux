@@ -68,6 +68,7 @@ type NavItem = {
 const navItems: NavItem[] = [
   { label: 'Central do Aluno', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Comunidade', path: '/comunidade', icon: Home, exact: true },
+  { label: 'Matrículas', path: '/gestao?tab=matriculas', icon: GraduationCap },
   { label: 'Gestão', path: '/gestao', icon: Sparkles },
   { label: 'Sala de Aula', path: '/comunidade/sala-de-aula', icon: GraduationCap },
   { label: 'Simulado & Quiz', path: '/comunidade/simulado', icon: Zap },
@@ -255,6 +256,7 @@ export default function Layout() {
 
   const quickActions = [
     { label: 'Central do Aluno', icon: LayoutDashboard, path: '/dashboard' },
+    { label: 'Matrículas Presenciais', icon: GraduationCap, path: '/gestao?tab=matriculas' },
     { label: 'Gestão de Turmas & Ao Vivo', icon: Sparkles, path: '/gestao' },
     { label: 'Ir para Sala de Aula', icon: GraduationCap, path: '/comunidade/sala-de-aula' },
     { label: 'Fazer Simulado & Ganhar XP', icon: Zap, path: '/comunidade/simulado' },

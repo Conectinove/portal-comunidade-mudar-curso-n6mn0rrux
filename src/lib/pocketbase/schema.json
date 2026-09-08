@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T15:08:18.464Z",
+  "generatedAt": "2026-09-08T15:27:10.147Z",
   "collections": [
     {
       "name": "users",
@@ -2752,6 +2752,54 @@
           "type": "json",
           "required": false,
           "system": false
+        },
+        {
+          "name": "student_phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_rg",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_birthdate",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "phone_secondary",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attendance_day",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attendance_time",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "enrollment_origin",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "full_address",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -4037,6 +4085,247 @@
       "indexes": [
         "CREATE INDEX idx_onboarding_events_acc ON onboarding_events (account, created DESC)",
         "CREATE INDEX idx_onboarding_events_status ON onboarding_events (status)"
+      ]
+    },
+    {
+      "name": "student_addresses",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "student_cpf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cep",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "logradouro",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "numero",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "complemento",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bairro",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cidade",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "uf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_student_addresses_user ON student_addresses (user)",
+        "CREATE INDEX idx_student_addresses_cpf ON student_addresses (student_cpf)"
+      ]
+    },
+    {
+      "name": "student_contracts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "enrollment",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "enrollments"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "contract_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_email",
+          "type": "email",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_cpf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "class_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "selected_day",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "selected_time",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payment_method",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_amount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "terms_accepted",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "accepted_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sent_email",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sent_whatsapp",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contract_html",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["pendente", "assinado", "cancelado"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_student_contracts_enrollment ON student_contracts (enrollment)",
+        "CREATE INDEX idx_student_contracts_cpf ON student_contracts (student_cpf)",
+        "CREATE UNIQUE INDEX idx_student_contracts_number ON student_contracts (contract_number)"
       ]
     }
   ]

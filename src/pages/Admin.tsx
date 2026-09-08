@@ -46,6 +46,7 @@ import { CommunityHealthTab } from '@/components/admin/CommunityHealthTab'
 import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { AdminDivulgacaoKitTab } from '@/components/admin/AdminDivulgacaoKitTab'
 import { AdminCheckoutTab } from '@/components/admin/AdminCheckoutTab'
+import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { getNurtureStatus } from '@/services/community'
 import type { NurtureStatusResponse } from '@/types/community'
 import { Navigate } from 'react-router-dom'
@@ -112,6 +113,7 @@ import type {
 export default function Admin() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
+  const [activeTab, setActiveTab] = useState<string>('matriculas')
 
   // Métricas
   const [loadingStats, setLoadingStats] = useState(true)
@@ -962,8 +964,16 @@ export default function Admin() {
       </div>
 
       {/* Tabs Principais */}
-      <Tabs defaultValue="posts" className="space-y-4">
-        <TabsList className="h-11 rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <TabsList className="h-11 rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 overflow-x-auto max-w-full">
+          <TabsTrigger
+            value="matriculas"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600 to-purple-600 text-white data-[state=active]:bg-violet-700 data-[state=active]:text-white shadow-xs"
+          >
+            <GraduationCap className="h-3.5 w-3.5 text-white" />
+            Matrículas Presenciais
+            <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse ml-0.5" />
+          </TabsTrigger>
           <TabsTrigger value="health" className="rounded-xl font-black text-xs gap-1.5">
             <Activity className="h-3.5 w-3.5 text-pink-500" />
             Saúde da Comunidade
@@ -1017,6 +1027,11 @@ export default function Admin() {
             Configurações do Admin
           </TabsTrigger>
         </TabsList>
+
+        {/* TAB: MATRÍCULAS PRESENCIAIS (WIZARD + SIDEBAR + LISTA CONFORME PRINTS) */}
+        <TabsContent value="matriculas" className="space-y-4">
+          <AdminMatriculasTab onNavigateToCheckoutEdit={() => setActiveTab('checkout')} />
+        </TabsContent>
 
         {/* TAB: CHECKOUT PERSONALIZADO & EDITÁVEL */}
         <TabsContent value="checkout" className="space-y-4">

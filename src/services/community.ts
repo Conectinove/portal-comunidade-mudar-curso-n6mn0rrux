@@ -3292,6 +3292,45 @@ export async function syncAsaasWebhook(): Promise<{
   return apiPost('/backend/v1/asaas/sync-webhook', {})
 }
 
+export async function submitPresencialEnrollment(
+  data: import('@/types/community').PresencialEnrollmentPayload,
+): Promise<import('@/types/community').PresencialEnrollmentResponse> {
+  return apiPost<import('@/types/community').PresencialEnrollmentResponse>(
+    '/backend/v1/enrollment/presencial/submit',
+    data,
+  )
+}
+
+export async function listStudentContracts(): Promise<
+  import('@/types/community').StudentContractRecord[]
+> {
+  return pb.collection('student_contracts').getFullList({
+    sort: '-created',
+  })
+}
+
+export async function fetchAddressByCep(cep: string): Promise<{
+  cep?: string
+  logradouro?: string
+  complemento?: string
+  bairro?: string
+  localidade?: string
+  uf?: string
+  erro?: boolean
+} | null> {
+  const clean = cep.replace(/\D/g, '')
+  if (clean.length !== 8) return null
+  try {
+    const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`)
+    if (!res.ok) return null
+    const data = await res.json()
+    if (data.erro) return null
+    return data
+  } catch {
+    return null
+  }
+}
+
 export async function getEnrollmentInstallments(enrollmentId: string): Promise<{
   enrollment_id: string
   access_code: string

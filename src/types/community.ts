@@ -774,6 +774,14 @@ export interface EnrollmentRecord {
   student_name?: string
   student_email?: string
   student_cpf?: string
+  student_phone?: string
+  student_rg?: string
+  student_birthdate?: string
+  phone_secondary?: string
+  attendance_day?: string
+  attendance_time?: string
+  enrollment_origin?: string
+  full_address?: string
   asaas_payment_id?: string
   asaas_installment_id?: string
   installment_count?: number
@@ -795,6 +803,105 @@ export interface EnrollmentRecord {
     student?: UserRecord
     class?: CourseClassRecord
     course?: CourseRecord
+  }
+}
+
+export interface StudentAddressRecord {
+  id: string
+  user?: string
+  student_cpf?: string
+  student_name?: string
+  cep: string
+  logradouro: string
+  numero: string
+  complemento?: string
+  bairro: string
+  cidade: string
+  uf: string
+  created?: string
+  updated?: string
+}
+
+export interface StudentContractRecord {
+  id: string
+  enrollment?: string
+  user?: string
+  contract_number: string
+  student_name: string
+  student_email: string
+  student_cpf: string
+  student_phone?: string
+  course_title: string
+  class_name: string
+  selected_day: string
+  selected_time: string
+  payment_method: string
+  total_amount: number
+  terms_accepted: boolean
+  accepted_at?: string
+  sent_email?: boolean
+  sent_whatsapp?: boolean
+  contract_html?: string
+  status: 'pendente' | 'assinado' | 'cancelado'
+  created?: string
+  updated?: string
+}
+
+export interface PresencialEnrollmentPayload {
+  student_name: string
+  student_email: string
+  student_cpf: string
+  student_rg?: string
+  student_birthdate?: string
+  student_phone: string
+  phone_secondary?: string
+  // Endereço
+  cep: string
+  logradouro: string
+  numero: string
+  complemento?: string
+  bairro: string
+  cidade: string
+  uf: string
+  // Curso / Turma / Agenda
+  class_id?: string
+  attendance_day: string
+  attendance_time: string
+  // Pagamento
+  payment_method: 'GRATIS' | 'ASSINATURA' | 'PIX' | 'CARTAO' | 'BOLETO'
+  include_order_bump?: boolean
+  coupon_code?: string
+  checkout_slug?: string
+}
+
+export interface PresencialEnrollmentResponse {
+  success: boolean
+  enrollment_id: string
+  contract_id: string
+  contract_number: string
+  access_code: string
+  payment_status: 'pendente' | 'paga' | 'cancelada'
+  payment_method: string
+  total_amount: number
+  asaas_payment_id?: string
+  asaas_invoice_url?: string
+  bank_slip_code?: string
+  pix_qr_code?: string
+  pix_copy_paste?: string
+  sent_email?: boolean
+  sent_whatsapp?: boolean
+  student: {
+    id: string
+    name: string
+    email: string
+    cpf: string
+    phone: string
+  }
+  class: {
+    id?: string | null
+    name: string
+    day: string
+    time: string
   }
 }
 
