@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
+import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import pb from '@/lib/pocketbase/client'
 import { streamAgentChat } from '@/lib/skipAi'
@@ -12,9 +13,10 @@ import { backendUrl, listChatMessages, saveAssistantMessage } from '@/services/c
 import type { ChatMessageRecord } from '@/types/community'
 
 const suggestions = [
-  'Como planejar minha semana de estudos?',
-  'O que está acontecendo na comunidade?',
-  'Sugira metas para este mês',
+  'Como organizar meu cronograma para mudar de vida?',
+  'Como manter minha ofensiva de estudos sem desanimar?',
+  'Quais matérias priorizar na Sala de Aula?',
+  'Como funcionam as missões e recompensas em XP?',
 ]
 
 function renderMarkdown(content: string) {
@@ -135,34 +137,36 @@ export default function Assistente() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <PageHeader
-        eyebrow="APOIO INTELIGENTE"
-        title="Assistente IA"
-        description="Planeje seus estudos, encontre recursos da comunidade e organize os próximos passos da sua mudança de curso."
+        eyebrow="COMUNIDADE MUDARCURSO"
+        title="Assistente da Comunidade"
+        description="Seu mentor de rotina, constância e motivação. Planeje estudos, tire dúvidas sobre a comunidade e avance rumo à sua aprovação ou transição de carreira."
         action={
           <span className="soft-badge">
             <span className="mr-1 h-2 w-2 rounded-full bg-emerald-500" />
-            Disponível agora
+            Mentor Online
           </span>
         }
       />
       <Surface className="chat-shell">
         <div className="chat-heading">
-          <span className="assistant-icon !h-11 !w-11">
-            <Sparkles />
+          <span className="assistant-icon !h-11 !w-11 !rounded-2xl !bg-gradient-to-br !from-violet-600 !to-pink-500 !text-white !shadow-[0_4px_14px_rgba(168,85,247,0.3)]">
+            <Sparkles className="h-5 w-5" />
           </span>
           <div>
-            <h2>Assistente IA</h2>
-            <p>Seu apoio para estudos e comunidade</p>
+            <h2>Assistente da Comunidade MudarCurso</h2>
+            <p>Apoio acolhedor para mudar de curso e transformar sua rotina</p>
           </div>
         </div>
         <div className="chat-messages">
           {messages.length === 0 ? (
             <div className="chat-empty">
-              <span>
-                <WandSparkles />
+              <span className="!h-16 !w-16 !rounded-3xl !bg-gradient-to-br !from-violet-600 !to-pink-500 !text-white !shadow-[0_8px_24px_rgba(168,85,247,0.35)]">
+                <WandSparkles className="h-7 w-7" />
               </span>
-              <h3>Como posso ajudar hoje?</h3>
-              <p>Faça uma pergunta ou comece com uma sugestão.</p>
+              <h3>Olá, concurseiro e estudante! 💜</h3>
+              <p>
+                Sou o Assistente da Comunidade MudarCurso. Como posso impulsionar seus estudos hoje?
+              </p>
               <div>
                 {suggestions.map((suggestion) => (
                   <button onClick={() => void send(suggestion)} key={suggestion}>
@@ -174,8 +178,18 @@ export default function Assistente() {
           ) : (
             messages.map((item) => (
               <div key={item.id} className={`chat-message ${item.role}`}>
-                <div className="chat-avatar">
-                  {item.role === 'user' ? <MemberAvatar user={user} size="sm" /> : <Bot />}
+                <div
+                  className={cn(
+                    'chat-avatar',
+                    item.role === 'assistant' &&
+                      '!bg-gradient-to-br !from-violet-500 !to-pink-500 !text-white !shadow-sm',
+                  )}
+                >
+                  {item.role === 'user' ? (
+                    <MemberAvatar user={user} size="sm" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" />
+                  )}
                 </div>
                 <div className="chat-bubble">
                   {item.content ? (
@@ -203,21 +217,21 @@ export default function Assistente() {
                 void send()
               }
             }}
-            placeholder="Pergunte ao Assistente…"
+            placeholder="Converse com o Assistente da Comunidade MudarCurso…"
             maxLength={4000}
             disabled={streaming}
           />
           <Button
             type={streaming ? 'button' : 'submit'}
             onClick={streaming ? () => controller.current?.abort() : undefined}
-            className="gradient-button h-11 w-11 p-0"
+            className="gradient-button h-11 w-11 shrink-0 p-0"
             aria-label={streaming ? 'Parar resposta' : 'Enviar mensagem'}
           >
             {streaming ? <Square className="h-4 w-4 fill-current" /> : <Send className="h-4 w-4" />}
           </Button>
         </form>
         <p className="pb-4 text-center text-[10px] text-muted-foreground">
-          O Assistente pode cometer erros. Confirme informações importantes.
+          O Assistente da Comunidade apoia sua rotina. Confirme datas e editais oficiais.
         </p>
       </Surface>
     </div>

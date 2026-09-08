@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T09:13:24.746Z",
+  "generatedAt": "2026-09-08T09:26:51.559Z",
   "collections": [
     {
       "name": "users",
@@ -874,6 +874,150 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_user_settings_user ON user_settings (user)"]
+    },
+    {
+      "name": "classroom_lessons",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duration_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "track",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Português",
+            "Matemática",
+            "Redação",
+            "Informática",
+            "Metodologia & Rotina"
+          ]
+        },
+        {
+          "name": "material_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "video_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "published",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_classroom_lessons_track_order ON classroom_lessons (track, \"order\")",
+        "CREATE INDEX idx_classroom_lessons_published ON classroom_lessons (published)"
+      ]
+    },
+    {
+      "name": "lesson_progress",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "lesson",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "classroom_lessons"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["nao_iniciada", "em_andamento", "concluida"]
+        },
+        {
+          "name": "completed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_lesson_progress_user_lesson ON lesson_progress (user, lesson)",
+        "CREATE INDEX idx_lesson_progress_user_status ON lesson_progress (user, status)"
+      ]
     }
   ]
 }

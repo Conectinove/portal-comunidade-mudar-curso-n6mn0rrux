@@ -10,6 +10,7 @@ import {
   Compass,
   Flame,
   Gift,
+  GraduationCap,
   HeartHandshake,
   Link2,
   Medal,
@@ -65,18 +66,25 @@ import { cn } from '@/lib/utils'
 
 const exploreTiles = [
   {
-    title: 'Feed',
-    caption: 'Atividades recentes',
-    icon: MessageSquareText,
-    path: '/comunidade/feed',
+    title: 'Sala de Aula',
+    caption: 'Aulas e trilhas de estudo',
+    icon: GraduationCap,
+    path: '/comunidade/sala-de-aula',
     color: 'violet',
   },
   {
-    title: 'Grupos',
-    caption: 'Fóruns de discussão',
+    title: 'Feed',
+    caption: 'Publicações recentes',
+    icon: MessageSquareText,
+    path: '/comunidade/feed',
+    color: 'pink',
+  },
+  {
+    title: 'Grupos de Estudo',
+    caption: 'Espaços por área',
     icon: UsersRound,
     path: '/comunidade/grupos',
-    color: 'pink',
+    color: 'orange',
   },
   {
     title: 'Eventos',
@@ -437,12 +445,14 @@ export default function Index() {
               <Sparkles />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="soft-badge">🧪 Assistente IA</span>
-              <h1>Pergunte qualquer coisa ao Assistente</h1>
-              <p>Tire dúvidas, peça recomendações ou planeje seus estudos</p>
+              <span className="soft-badge">✨ Assistente MudarCurso</span>
+              <h1>Seu Mentor de Estudos e Rotina</h1>
+              <p>
+                Organize sua semana, mantenha sua ofensiva de estudos e mude de vida com constância
+              </p>
             </div>
             <Button className="gradient-button" onClick={() => navigate('/comunidade/assistente')}>
-              Abrir <ChevronRight />
+              Conversar <ChevronRight />
             </Button>
           </Surface>
 

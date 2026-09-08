@@ -5,10 +5,12 @@ import type {
   AchievementRecord,
   BadgeRecord,
   ChatMessageRecord,
+  ClassroomLessonRecord,
   CommentRecord,
   EventRecord,
   GroupRecord,
   ImportantDateRecord,
+  LessonProgressRecord,
   MissionRecord,
   MoodRecord,
   MoodValue,
@@ -280,6 +282,38 @@ export async function saveAssistantMessage(content: string): Promise<ChatMessage
   return pb
     .collection<ChatMessageRecord>('chat_messages')
     .create({ user: userId, role: 'assistant', content })
+}
+
+export async function listClassroomLessons(): Promise<ClassroomLessonRecord[]> {
+  return pb.collection<ClassroomLessonRecord>('classroom_lessons').getFullList({
+    filter: 'published = true',
+    sort: 'track,order,created',
+  })
+}
+
+export async function listUserLessonProgress(): Promise<LessonProgressRecord[]> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return []
+  return pb.collection<LessonProgressRecord>('lesson_progress').getFullList({
+    filter: `user = "${userId}"`,
+    sort: '-updated',
+  })
+}
+
+export async function updateLessonProgress(
+  lessonId: string,
+  status: 'nao_iniciada' | 'em_andamento' | 'concluida',
+) {
+  return apiPost<{
+    progress_id: string
+    lesson_id: string
+    status: 'nao_iniciada' | 'em_andamento' | 'concluida'
+    xp_added: number
+    completed: boolean
+  }>('/backend/v1/classroom/progress', {
+    lesson_id: lessonId,
+    status,
+  })
 }
 
 export async function getSettings(): Promise<UserSettingsRecord | null> {

@@ -98,7 +98,7 @@ export function PostComposer({
               autoFocus={autofocus}
               value={content}
               onChange={(event) => setContent(event.target.value)}
-              placeholder="Compartilhe algo com a comunidade…"
+              placeholder="Compartilhe algo com a comunidade… Use @nome para mencionar colegas!"
               className="min-h-[96px] resize-none rounded-2xl border-violet-100 bg-violet-50/40 dark:border-violet-900 dark:bg-white/[.025]"
             />
             <div className="mt-1 flex justify-between text-[10px]">
@@ -235,7 +235,21 @@ export function PostCard({
           </span>
         </div>
       </header>
-      <p className="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed">{post.content}</p>
+      <p className="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed">
+        {post.content.split(/(@[a-zA-Z0-9À-ÿ_.-]+)/g).map((part, index) => {
+          if (part.startsWith('@')) {
+            return (
+              <span
+                key={index}
+                className="font-black text-violet-600 hover:underline dark:text-violet-400"
+              >
+                {part}
+              </span>
+            )
+          }
+          return part
+        })}
+      </p>
       {post.image && (
         <img
           src={fileUrl(post, post.image)}
@@ -269,7 +283,21 @@ export function PostCard({
                 <strong className="block font-black">
                   {item.expand?.author?.name || 'Membro'}
                 </strong>
-                <p className="mt-0.5 leading-relaxed">{item.content}</p>
+                <p className="mt-0.5 leading-relaxed">
+                  {item.content.split(/(@[a-zA-Z0-9À-ÿ_.-]+)/g).map((part, pIdx) => {
+                    if (part.startsWith('@')) {
+                      return (
+                        <span
+                          key={pIdx}
+                          className="font-black text-violet-600 hover:underline dark:text-violet-400"
+                        >
+                          {part}
+                        </span>
+                      )
+                    }
+                    return part
+                  })}
+                </p>
               </div>
             </div>
           ))}
@@ -283,7 +311,7 @@ export function PostCard({
               value={comment}
               onChange={(event) => setComment(event.target.value)}
               maxLength={1000}
-              placeholder="Escreva um comentário…"
+              placeholder="Escreva um comentário… use @nome para marcar alguém"
               className="h-10 min-w-0 flex-1 rounded-full border border-violet-100 bg-white px-4 text-xs outline-none focus:ring-2 focus:ring-violet-400 dark:border-violet-900 dark:bg-white/5"
             />
             <Button

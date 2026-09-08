@@ -108,6 +108,36 @@ export type ChatMessageRecord = RecordModel & {
   content: string
 }
 
+export type LessonTrack =
+  | 'Português'
+  | 'Matemática'
+  | 'Redação'
+  | 'Informática'
+  | 'Metodologia & Rotina'
+
+export type LessonProgressStatus = 'nao_iniciada' | 'em_andamento' | 'concluida'
+
+export type ClassroomLessonRecord = RecordModel & {
+  title: string
+  description: string
+  order: number
+  duration_minutes: number
+  track: LessonTrack
+  material_url?: string
+  video_url?: string
+  published: boolean
+}
+
+export type LessonProgressRecord = RecordModel & {
+  lesson: string
+  user: string
+  status: LessonProgressStatus
+  completed_at?: string
+  expand?: {
+    lesson?: ClassroomLessonRecord
+  }
+}
+
 export type UserSettingsRecord = RecordModel & {
   user: string
   notify_feed: boolean

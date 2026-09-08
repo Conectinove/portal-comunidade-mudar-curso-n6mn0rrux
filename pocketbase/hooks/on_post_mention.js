@@ -1,0 +1,128 @@
+onRecordAfterCreateSuccess((e) => {
+  const post = e.record
+  try {
+    const authorId = post.getString('author')
+    const content = post.getString('content') || ''
+    const postId = post.id
+    const baseUrl =
+      $os.getenv('SITE_URL') ||
+      'https://portal-comunidade-mudar-curso-93990.shrd00.internal.goskip.dev'
+
+    // Detectar @menções no formato @Nome ou @Nome_Sobrenome ou @Nome123
+    const mentionRegex = /@([a-zA-Z0-9À-ÿ_.-]+)/g
+    const matches = []
+    let match
+    while ((match = mentionRegex.exec(content)) !== null) {
+      if (match[1]) matches.push(match[1].toLowerCase())
+    }
+
+    if (matches.length === 0) {
+      e.next()
+      return
+    }
+
+    const author = $app.findRecordById('users', authorId)
+    const authorName = author.getString('name') || 'Alguém'
+    const allUsers = $app.findRecordsByFilter('users', "id != ''", 'created', 200, 0)
+    const notifiedIds = {}
+
+    const meta = $app.settings().meta || {}
+    const senderAddr = meta.senderAddress || 'noreply@mudarcurso.com.br'
+    const senderName = meta.senderName || 'Comunidade MudarCurso'
+
+    for (const mention of matches) {
+      for (const targetUser of allUsers) {
+        if (targetUser.id === authorId) continue
+        if (notifiedIds[targetUser.id]) continue
+
+        const targetName = (targetUser.getString('name') || '').toLowerCase()
+        const targetFirstName = targetName.split(' ')[0]
+        const targetEmail = targetUser.getString('email')
+
+        // Corresponde a primeiro nome ou nome completo sem espaços
+        const matched =
+          mention === targetFirstName ||
+          mention === targetName.replace(/\s+/g, '') ||
+          mention === targetName.replace(/\s+/g, '_') ||
+          targetName.startsWith(mention)
+
+        if (matched) {
+          notifiedIds[targetUser.id] = true
+
+          // 1. Notificação in-app
+          try {
+            const notif = new Record($app.findCollectionByNameOrId('notifications'))
+            notif.set('user', targetUser.id)
+            notif.set('title', authorName + ' mencionou você em um post 💬')
+            notif.set(
+              'body',
+              '"' + (content.length > 120 ? content.slice(0, 117) + '...' : content) + '"',
+            )
+            notif.set('read', false)
+            $app.save(notif)
+          } catch (notifErr) {
+            console.error('Falha ao criar notificação in-app de menção em post:', notifErr)
+          }
+
+          // 2. Envio de e-mail ao mencionado
+          if (targetEmail) {
+            try {
+              const htmlBody =
+                '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+                '<style>' +
+                'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f6f3fb; margin: 0; padding: 24px; color: #2d264b; }' +
+                '.card { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 8px 30px rgba(139, 92, 246, 0.12); }' +
+                '.header { background: linear-gradient(135deg, #7c3aed, #ec4899); padding: 32px 24px; text-align: center; color: #ffffff; }' +
+                '.header h1 { margin: 0; font-size: 24px; font-weight: 900; }' +
+                '.content { padding: 28px 24px; font-size: 14px; line-height: 1.6; }' +
+                '.quote-box { background: #faf5ff; border-left: 4px solid #8b5cf6; border-radius: 0 14px 14px 0; padding: 16px; margin: 18px 0; font-style: italic; color: #4c1d95; }' +
+                '.btn { display: inline-block; background: linear-gradient(135deg, #7c3aed, #ec4899); color: #ffffff !important; text-decoration: none; padding: 12px 28px; border-radius: 99px; font-weight: 800; font-size: 13px; margin: 20px 0 10px; }' +
+                '.footer { text-align: center; font-size: 11px; color: #8c829e; padding: 20px 24px; border-top: 1px solid #f1edfb; }' +
+                '</style></head><body>' +
+                '<div class="card">' +
+                '<div class="header">' +
+                '<h1>Você foi mencionado! 💬</h1>' +
+                '<p style="margin: 6px 0 0; opacity: 0.9; font-size: 13px;">Comunidade MudarCurso</p>' +
+                '</div>' +
+                '<div class="content">' +
+                '<p>Olá, <strong>' +
+                (targetUser.getString('name') || 'Membro') +
+                '</strong>!</p>' +
+                '<p><strong>' +
+                authorName +
+                '</strong> mencionou você em uma publicação no Feed da comunidade:</p>' +
+                '<div class="quote-box">“' +
+                content +
+                '”</div>' +
+                '<div style="text-align: center;">' +
+                '<a href="' +
+                baseUrl +
+                '/comunidade/feed" class="btn">Ver Publicação no Feed</a>' +
+                '</div>' +
+                '</div>' +
+                '<div class="footer">' +
+                'Comunidade MudarCurso · Apoio mútuo e constância nos estudos.' +
+                '</div>' +
+                '</div></body></html>'
+
+              const message = new MailerMessage()
+              message.from = { address: senderAddr, name: senderName }
+              message.to = [
+                { address: targetEmail, name: targetUser.getString('name') || 'Membro' },
+              ]
+              message.subject = authorName + ' mencionou você na Comunidade MudarCurso 💬'
+              message.html = htmlBody
+
+              $app.newMailClient().send(message)
+            } catch (err) {
+              console.error('Falha ao enviar e-mail de menção para ' + targetEmail + ':', err)
+            }
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Falha no hook de menção de post:', err)
+  }
+  e.next()
+}, 'posts')

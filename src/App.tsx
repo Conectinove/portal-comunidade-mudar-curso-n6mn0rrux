@@ -18,6 +18,7 @@ import Membros from '@/pages/Membros'
 import NotFound from '@/pages/NotFound'
 import Ranking from '@/pages/Ranking'
 import Recompensas from '@/pages/Recompensas'
+import SalaDeAula from '@/pages/SalaDeAula'
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="/comunidade" element={<Index />} />
               <Route path="/comunidade/feed" element={<Feed />} />
+              <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
               <Route path="/comunidade/eventos" element={<Eventos />} />
               <Route path="/comunidade/grupos" element={<Grupos />} />
               <Route path="/comunidade/ranking" element={<Ranking />} />

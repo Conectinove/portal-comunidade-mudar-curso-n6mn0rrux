@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Bell,
+  BookOpen,
   BookOpenCheck,
   Bot,
   CalendarDays,
   ChevronDown,
   Compass,
   Gift,
+  GraduationCap,
   Home,
   LogOut,
   Menu,
@@ -35,6 +37,7 @@ import { MemberAvatar } from './community/CommunityUI'
 
 const navItems = [
   { label: 'Dashboard', path: '/comunidade', icon: Home, exact: true },
+  { label: 'Sala de Aula', path: '/comunidade/sala-de-aula', icon: GraduationCap },
   {
     label: 'Planner',
     path: 'https://www.mudarcurso.com.br/planner-360.html?v=0',
@@ -44,16 +47,15 @@ const navItems = [
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
   { label: 'Grupos de Estudo', path: '/comunidade/grupos', icon: UsersRound },
-  { label: 'Compartilhar', path: '/comunidade/configuracoes#compartilhar', icon: Share2 },
   { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
   { label: 'Recompensas', path: '/comunidade/recompensas', icon: Gift },
 ]
 
 const mobileItems = [
   { label: 'Início', path: '/comunidade', icon: Home, exact: true },
+  { label: 'Aulas', path: '/comunidade/sala-de-aula', icon: GraduationCap },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
-  { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
   { label: 'Assistente', path: '/comunidade/assistente', icon: Bot },
 ]
 
@@ -119,6 +121,7 @@ export default function Layout() {
   }
 
   const quickActions = [
+    { label: 'Ir para Sala de Aula', icon: GraduationCap, path: '/comunidade/sala-de-aula' },
     { label: 'Nova publicação', icon: MessageSquareText, path: '/comunidade/feed?criar=1' },
     { label: 'Novo evento', icon: CalendarDays, path: '/comunidade/eventos' },
     { label: 'Registrar humor', icon: Compass, path: '/comunidade/humor?registrar=1' },
@@ -286,6 +289,10 @@ export default function Layout() {
                       </Link>
                     ),
                   )}
+                  <Link className="sheet-nav-item" to="/comunidade/sala-de-aula">
+                    <GraduationCap />
+                    Sala de Aula
+                  </Link>
                   <Link className="sheet-nav-item" to="/comunidade/conquistas">
                     <BookOpenCheck />
                     Conquistas e Crachás
@@ -385,6 +392,14 @@ export default function Layout() {
                     </Link>
                   ),
                 )}
+              <Link className="sheet-nav-item" to="/comunidade/ranking">
+                <Trophy />
+                Ranking
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/recompensas">
+                <Gift />
+                Recompensas
+              </Link>
               <Link className="sheet-nav-item" to="/comunidade/conquistas">
                 <BookOpenCheck />
                 Conquistas
