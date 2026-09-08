@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  AlertTriangle,
   BookOpen,
-  CalendarDays,
+  ChevronDown,
+  ChevronUp,
   Download,
   Eye,
   ExternalLink,
-  FileDown,
   FileText,
   Filter,
   GraduationCap,
+  KeyRound,
   Layers,
   Loader2,
   Lock,
@@ -16,12 +18,21 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { LoginAssistidoConectinove } from '@/components/classroom/LoginAssistidoConectinove'
+import {
+  CONECTINOVE_LOGIN_URL,
+  copyToClipboard,
+  detectThirdPartyCookieBlocking,
+  getSavedConectinoveCredentials,
+  openConectinoveDedicatedWindow,
+} from '@/lib/conectinoveLogin'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -95,8 +106,19 @@ export default function Materiais() {
   const [conectinovePortalOpen, setConectinovePortalOpen] = useState(false)
   const [conectinoveIframeLoading, setConectinoveIframeLoading] = useState(true)
   const [conectinoveIframeKey, setConectinoveIframeKey] = useState(0)
+  const [isCookieBlocked, setIsCookieBlocked] = useState(false)
+  const [cookieBlockReason, setCookieBlockReason] = useState('')
+  const [showInReaderAssistant, setShowInReaderAssistant] = useState(true)
+  const [showBannerAssistant, setShowBannerAssistant] = useState(false)
 
-  const CONECTINOVE_LOGIN_URL = 'https://www.conectinove.com.br/metodo/login.php'
+  // Detecção automática de bloqueio de cookies de terceiros ao carregar a tela
+  useEffect(() => {
+    void (async () => {
+      const result = await detectThirdPartyCookieBlocking()
+      setIsCookieBlocked(result.isBlocked)
+      setCookieBlockReason(result.description)
+    })()
+  }, [])
 
   const handleOpenConectinovePortal = () => {
     setConectinoveIframeLoading(true)
@@ -106,6 +128,37 @@ export default function Materiais() {
   const handleReloadConectinoveIframe = () => {
     setConectinoveIframeLoading(true)
     setConectinoveIframeKey((k) => k + 1)
+  }
+
+  // Abertura em nova aba / janela com credenciais copiadas
+  const handleOpenDirectExternal = async (e?: React.MouseEvent) => {
+    if (e) e.preventDefault()
+    const creds = getSavedConectinoveCredentials()
+    await copyToClipboard(creds.senha)
+    const win = window.open(CONECTINOVE_LOGIN_URL, '_blank')
+    if (!win) {
+      toast.info('Popup bloqueado. Abrindo portal direto.')
+      window.location.href = CONECTINOVE_LOGIN_URL
+    } else {
+      toast.success(
+        `Abrindo portal! Senha (${creds.senha}) copiada. Cole no campo de senha (Ctrl/Cmd+V).`,
+      )
+    }
+  }
+
+  // Abertura em janela popup dedicada (~90% da tela) com credenciais copiadas
+  const handleOpenDedicatedPopup = async () => {
+    const creds = getSavedConectinoveCredentials()
+    await copyToClipboard(creds.senha)
+    const win = openConectinoveDedicatedWindow(CONECTINOVE_LOGIN_URL)
+    if (!win) {
+      window.open(CONECTINOVE_LOGIN_URL, '_blank')
+      toast.info('Abrindo em nova aba (popup bloqueado pelo navegador).')
+    } else {
+      toast.success(
+        `Janela do Portal aberta! Senha (${creds.senha}) já copiada. Cole no campo senha e clique em Entrar.`,
+      )
+    }
   }
 
   const loadMaterials = async () => {
@@ -218,24 +271,46 @@ export default function Materiais() {
             <Button
               onClick={handleOpenConectinovePortal}
               size="lg"
-              className="rounded-full bg-white text-violet-800 hover:bg-white/90 font-black text-xs sm:text-sm shadow-lg px-6 h-11"
+              className="rounded-full bg-white text-violet-800 hover:bg-white/90 font-black text-xs sm:text-sm shadow-lg px-6 h-11 hover:scale-[1.02] transition-transform"
             >
               <Eye className="mr-2 h-4 w-4 text-violet-600" />
               Acessar no Portal
             </Button>
             <Button
-              asChild
+              type="button"
+              onClick={() => setShowBannerAssistant((prev) => !prev)}
+              variant="outline"
+              size="lg"
+              className="rounded-full border-white/40 bg-white/10 text-white hover:bg-white/20 text-xs sm:text-sm font-bold h-11 backdrop-blur-xs"
+            >
+              <KeyRound className="mr-1.5 h-4 w-4 text-yellow-300" />
+              Login Assistido (21064)
+              {showBannerAssistant ? (
+                <ChevronUp className="ml-1.5 h-4 w-4" />
+              ) : (
+                <ChevronDown className="ml-1.5 h-4 w-4" />
+              )}
+            </Button>
+            <Button
+              type="button"
+              onClick={handleOpenDirectExternal}
               variant="outline"
               size="lg"
               className="rounded-full border-white/40 text-white hover:bg-white/10 text-xs sm:text-sm font-bold h-11"
+              title="Abre direto em nova aba com senha copiada para a área de transferência"
             >
-              <a href={CONECTINOVE_LOGIN_URL} target="_blank" rel="noreferrer">
-                <ExternalLink className="mr-1.5 h-4 w-4" />
-                Abrir em Nova Aba
-              </a>
+              <ExternalLink className="mr-1.5 h-4 w-4" />
+              Abrir em Nova Aba
             </Button>
           </div>
         </div>
+
+        {/* Painel expansível de Login Assistido diretamente no banner principal */}
+        {showBannerAssistant && (
+          <div className="mt-5 pt-5 border-t border-white/20">
+            <LoginAssistidoConectinove />
+          </div>
+        )}
       </Surface>
 
       {/* Barra de Filtros e Busca */}
@@ -680,35 +755,95 @@ export default function Materiais() {
               </div>
             </div>
 
-            {/* Faixa discreta de aviso com atalho rápido caso o navegador restrinja cookies de terceiros */}
-            <div className="bg-violet-50/90 dark:bg-violet-950/40 border-b border-violet-100 dark:border-violet-900/50 px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-muted-foreground text-[11px] sm:text-xs">
-                <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Ambiente seguro: formulários e navegação liberados para login direto.</span>
+            {/* FAIXA AMARELA DE ALERTA: Detecção de bloqueio de cookies de terceiros */}
+            {isCookieBlocked ? (
+              <div className="bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800/60 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <div className="flex items-start sm:items-center gap-2">
+                  <div className="grid h-6 w-6 place-items-center rounded-full bg-amber-200/80 dark:bg-amber-900 text-amber-800 dark:text-amber-200 shrink-0 mt-0.5 sm:mt-0">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                  </div>
+                  <div>
+                    <span className="font-black">
+                      Seu navegador bloqueia o login dentro da janela embutida.{' '}
+                    </span>
+                    <span className="text-amber-800/90 dark:text-amber-300">
+                      Use o <strong>Login Assistido abaixo</strong> — abre em janela própria, onde a
+                      sessão funciona 100%.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowInReaderAssistant((v) => !v)}
+                    className="rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black h-7 px-3 shadow-xs"
+                  >
+                    <KeyRound className="mr-1 h-3 w-3" />
+                    {showInReaderAssistant ? 'Ocultar Assistente' : 'Ver Login Assistido'}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={handleOpenDirectExternal}
+                    className="inline-flex items-center gap-1 text-[11px] font-black text-amber-900 dark:text-amber-200 hover:underline"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    Abrir direto
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleReloadConectinoveIframe}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-700 dark:text-violet-300 hover:underline cursor-pointer"
-                  title="Recarregar tela de login"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                  Recarregar
-                </button>
-                <span className="text-muted-foreground">·</span>
-                <a
-                  href={CONECTINOVE_LOGIN_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-black text-pink-600 dark:text-pink-400 hover:underline"
-                  title="Caso o site exija abertura externa"
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  Abrir direto em nova aba
-                </a>
+            ) : (
+              /* Faixa informativa normal para navegadores sem bloqueio estrito */
+              <div className="bg-violet-50/90 dark:bg-violet-950/40 border-b border-violet-100 dark:border-violet-900/50 px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-muted-foreground text-[11px] sm:text-xs">
+                  <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>Ambiente seguro: formulários e navegação liberados para login direto.</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowInReaderAssistant((v) => !v)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-700 dark:text-violet-300 hover:underline cursor-pointer"
+                  >
+                    <KeyRound className="h-3 w-3 text-pink-500" />
+                    {showInReaderAssistant ? 'Ocultar Login Assistido' : 'Login Assistido (21064)'}
+                  </button>
+                  <span className="text-muted-foreground">·</span>
+                  <button
+                    type="button"
+                    onClick={handleReloadConectinoveIframe}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-700 dark:text-violet-300 hover:underline cursor-pointer"
+                    title="Recarregar tela de login"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Recarregar
+                  </button>
+                  <span className="text-muted-foreground">·</span>
+                  <button
+                    type="button"
+                    onClick={handleOpenDirectExternal}
+                    className="inline-flex items-center gap-1 text-[11px] font-black text-pink-600 dark:text-pink-400 hover:underline cursor-pointer"
+                    title="Caso o site exija abertura externa"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    Abrir direto em nova aba
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* Painel do Login Assistido EMBUTIDO NO LEITOR (sempre disponível ou aberto por padrão) */}
+            {showInReaderAssistant && (
+              <div className="border-b border-violet-100 dark:border-white/10 p-3 sm:p-4 bg-muted/30">
+                <LoginAssistidoConectinove
+                  className="max-w-4xl mx-auto shadow-sm"
+                  onSuccessOpen={() => {
+                    // Mantém o painel visível para orientar os 3 passos
+                  }}
+                />
+              </div>
+            )}
 
             {/* Corpo com iframe em tela útil restante (flex, min-height 600px) */}
             <div className="flex-1 bg-white relative overflow-hidden flex flex-col min-h-[500px]">
@@ -748,15 +883,25 @@ export default function Materiais() {
 
               <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
-                  asChild
+                  onClick={() => setShowInReaderAssistant((v) => !v)}
                   className="rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 text-violet-700 dark:border-white/10 dark:text-violet-300"
                 >
-                  <a href={CONECTINOVE_LOGIN_URL} target="_blank" rel="noreferrer">
-                    <Maximize2 className="mr-1.5 h-3.5 w-3.5" />
-                    Abrir em Nova Aba
-                  </a>
+                  <KeyRound className="mr-1.5 h-3.5 w-3.5 text-pink-500" />
+                  {showInReaderAssistant ? 'Recolher Assistente' : 'Login Assistido'}
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenDirectExternal}
+                  className="rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 text-violet-700 dark:border-white/10 dark:text-violet-300"
+                  title="Abrir em Nova Aba com a senha já copiada"
+                >
+                  <Maximize2 className="mr-1.5 h-3.5 w-3.5" />
+                  Abrir em Nova Aba
                 </Button>
 
                 <Button
