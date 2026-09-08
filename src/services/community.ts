@@ -3340,3 +3340,51 @@ export async function updateVideoTestimonial(
 export async function deleteVideoTestimonial(id: string): Promise<boolean> {
   return pb.collection('video_testimonials').delete(id)
 }
+
+export async function getCheckoutSettings(
+  slug = 'serpro',
+): Promise<import('@/types/community').CheckoutSettingsRecord | null> {
+  try {
+    const records = await pb
+      .collection('checkout_settings')
+      .getFullList<import('@/types/community').CheckoutSettingsRecord>({
+        filter: `slug = "${slug}"`,
+        sort: '-created',
+      })
+    if (records.length > 0) return records[0]
+  } catch (err) {
+    console.warn('getCheckoutSettings error:', err)
+  }
+  return null
+}
+
+export async function saveCheckoutSettings(
+  settings: Partial<import('@/types/community').CheckoutSettingsRecord> & { slug: string },
+): Promise<import('@/types/community').CheckoutSettingsRecord> {
+  // Se já tem ID, atualiza
+  if (settings.id) {
+    return pb
+      .collection('checkout_settings')
+      .update<import('@/types/community').CheckoutSettingsRecord>(settings.id, settings)
+  }
+
+  // Tenta localizar por slug
+  try {
+    const existing = await pb
+      .collection('checkout_settings')
+      .getFirstListItem<import('@/types/community').CheckoutSettingsRecord>(
+        `slug = "${settings.slug}"`,
+      )
+    if (existing) {
+      return pb
+        .collection('checkout_settings')
+        .update<import('@/types/community').CheckoutSettingsRecord>(existing.id, settings)
+    }
+  } catch (_) {
+    /* segue para create */
+  }
+
+  return pb
+    .collection('checkout_settings')
+    .create<import('@/types/community').CheckoutSettingsRecord>(settings)
+}

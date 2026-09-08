@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T13:35:32.881Z",
+  "generatedAt": "2026-09-08T13:49:31.129Z",
   "collections": [
     {
       "name": "users",
@@ -3237,6 +3237,250 @@
         "CREATE INDEX idx_video_testimonials_pub_ordem ON video_testimonials (publicado, ordem)",
         "CREATE INDEX idx_video_testimonials_destaque ON video_testimonials (destaque)"
       ]
+    },
+    {
+      "name": "checkout_settings",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "header_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "show_social_proof",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "social_proof_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "show_security_badge",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "security_badge_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "show_promo_banner",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "promo_banner_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "badge_category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "badge_discount",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "product_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "product_description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "product_image_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "product_image_file",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "benefits",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "original_price",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "promo_price",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "max_installments",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "interest_free_installments",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "monthly_interest_rate",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bank_slip_note",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bump_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bump_badge",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bump_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bump_description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bump_price",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bump_highlight_tag",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "warranty_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "warranty_days",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "warranty_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "warranty_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "countdown_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "countdown_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "countdown_duration_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "countdown_target_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_checkout_settings_slug ON checkout_settings (slug)"]
     }
   ]
 }

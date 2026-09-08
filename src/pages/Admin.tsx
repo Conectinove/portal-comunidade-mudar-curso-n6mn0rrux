@@ -45,6 +45,7 @@ import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
 import { CommunityHealthTab } from '@/components/admin/CommunityHealthTab'
 import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { AdminDivulgacaoKitTab } from '@/components/admin/AdminDivulgacaoKitTab'
+import { AdminCheckoutTab } from '@/components/admin/AdminCheckoutTab'
 import { getNurtureStatus } from '@/services/community'
 import type { NurtureStatusResponse } from '@/types/community'
 import { Navigate } from 'react-router-dom'
@@ -994,6 +995,13 @@ export default function Admin() {
             Materiais de Apoio
           </TabsTrigger>
           <TabsTrigger
+            value="checkout"
+            className="rounded-xl font-black text-xs gap-1.5 text-violet-700 dark:text-violet-300"
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            Checkout
+          </TabsTrigger>
+          <TabsTrigger
             value="divulgacao"
             className="rounded-xl font-black text-xs gap-1.5 text-pink-600 dark:text-pink-400"
           >
@@ -1009,6 +1017,11 @@ export default function Admin() {
             Configurações do Admin
           </TabsTrigger>
         </TabsList>
+
+        {/* TAB: CHECKOUT PERSONALIZADO & EDITÁVEL */}
+        <TabsContent value="checkout" className="space-y-4">
+          <AdminCheckoutTab />
+        </TabsContent>
 
         {/* TAB: KIT DE DIVULGAÇÃO SERPRÓ */}
         <TabsContent value="divulgacao" className="space-y-4">

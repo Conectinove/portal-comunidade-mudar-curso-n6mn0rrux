@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, FormEvent } from 'react'
+import { useState, useMemo, useRef, useEffect, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Sparkles,
@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Calendar,
   Clock,
-  BookOpen,
   CreditCard,
   QrCode,
   FileText,
@@ -14,13 +13,20 @@ import {
   ExternalLink,
   Lock,
   ArrowRight,
+  ArrowLeft,
   GraduationCap,
   Users,
-  Award,
   AlertTriangle,
   RefreshCw,
   PhoneCall,
   Check,
+  Sliders,
+  ChevronDown,
+  Gift,
+  Flame,
+  User,
+  Mail,
+  Fingerprint,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -28,8 +34,10 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Surface } from '@/components/community/CommunityUI'
-import { submitPublicCheckout, recordCheckoutLead } from '@/services/community'
-import type { PublicCheckoutResponse } from '@/types/community'
+import { submitPublicCheckout, recordCheckoutLead, getCheckoutSettings } from '@/services/community'
+import { DEFAULT_CHECKOUT_CONFIG } from '@/components/admin/AdminCheckoutTab'
+import type { PublicCheckoutResponse, CheckoutSettingsRecord } from '@/types/community'
+import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 
 function maskCpf(value: string): string {
@@ -63,17 +71,133 @@ function isValidCpf(raw: string): boolean {
 }
 
 export default function CheckoutSerpro() {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+
+  // Configurações do checkout
+  const [config, setConfig] = useState<CheckoutSettingsRecord>({
+    id: '',
+    ...DEFAULT_CHECKOUT_CONFIG,
+  })
+  const [loadingConfig, setLoadingConfig] = useState(true)
+
+  // Dados do formulário
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [cpf, setCpf] = useState('')
+  const [includeBump, setIncludeBump] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<PublicCheckoutResponse | null>(null)
+
+  // Estados de cópia
   const [copiedPix, setCopiedPix] = useState(false)
   const [copiedBoleto, setCopiedBoleto] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
 
-  // Rastreamento automático de abandono de carrinho / checkout lead
+  // Dropdown de parcelamento
+  const [isInstallmentOpen, setIsInstallmentOpen] = useState(false)
+  const [selectedInstallmentIndex, setSelectedInstallmentIndex] = useState(0)
+
+  // Rastreamento automático de lead
   const lastRecordedEmail = useRef<string>('')
+
+  // Carregar configurações dinâmicas
+  useEffect(() => {
+    let mounted = true
+    async function load() {
+      try {
+        setLoadingConfig(true)
+        const data = await getCheckoutSettings('serpro')
+        if (mounted && data) {
+          setConfig({
+            ...DEFAULT_CHECKOUT_CONFIG,
+            ...data,
+            benefits: Array.isArray(data.benefits)
+              ? data.benefits
+              : DEFAULT_CHECKOUT_CONFIG.benefits,
+          })
+        }
+      } catch (err) {
+        console.warn('Falha ao obter checkout_settings:', err)
+      } finally {
+        if (mounted) setLoadingConfig(false)
+      }
+    }
+    void load()
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  // Timer regressivo (ex.: 15 minutos / 13:38 estilo screenshot)
+  const [timeLeft, setTimeLeft] = useState<number>(() => {
+    return (config.countdown_duration_minutes || 15) * 60
+  })
+
+  useEffect(() => {
+    if (config.countdown_duration_minutes) {
+      setTimeLeft(config.countdown_duration_minutes * 60)
+    }
+  }, [config.countdown_duration_minutes])
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const formattedMinutes = String(Math.floor(timeLeft / 60)).padStart(2, '0')
+  const formattedSeconds = String(timeLeft % 60).padStart(2, '0')
+
+  // Preço base e cálculo de parcelamento
+  const promoPrice = Number(config.promo_price) || 297
+  const originalPrice = Number(config.original_price) || 597
+  const bumpPrice = config.bump_enabled ? Number(config.bump_price) || 9.9 : 0
+  const totalPrice = includeBump ? promoPrice + bumpPrice : promoPrice
+
+  const maxInstallments = Math.max(1, Math.min(12, Number(config.max_installments) || 10))
+  const interestFree = Math.max(1, Number(config.interest_free_installments) || 6)
+  const monthlyRate = (Number(config.monthly_interest_rate) || 1.99) / 100
+
+  // Gera todas as opções do dropdown
+  const installmentOptions = useMemo(() => {
+    const options = []
+    for (let i = 1; i <= maxInstallments; i++) {
+      if (i === 1) {
+        options.push({
+          times: 1,
+          value: promoPrice,
+          label: `1x de R$ ${promoPrice.toFixed(2).replace('.', ',')}`,
+          tag: 'à vista',
+          isInterestFree: true,
+        })
+      } else if (i <= interestFree) {
+        const val = promoPrice / i
+        options.push({
+          times: i,
+          value: val,
+          label: `${i}x de R$ ${val.toFixed(2).replace('.', ',')}`,
+          tag: 'sem juros',
+          isInterestFree: true,
+        })
+      } else {
+        // Amortização Price
+        const factor = Math.pow(1 + monthlyRate, i)
+        const pmt = (promoPrice * (monthlyRate * factor)) / (factor - 1)
+        options.push({
+          times: i,
+          value: pmt,
+          label: `${i}x de R$ ${pmt.toFixed(2).replace('.', ',')}`,
+          tag: `(${config.monthly_interest_rate || '1,99'}% a.m.)`,
+          isInterestFree: false,
+        })
+      }
+    }
+    return options
+  }, [promoPrice, maxInstallments, interestFree, monthlyRate, config.monthly_interest_rate])
+
+  const selectedInstallment = installmentOptions[selectedInstallmentIndex] || installmentOptions[0]
 
   const handleBlurEmail = () => {
     const trimmed = email.trim().toLowerCase()
@@ -82,7 +206,7 @@ export default function CheckoutSerpro() {
       recordCheckoutLead({
         email: trimmed,
         name: name.trim() || undefined,
-        course_slug: 'serpro-capacitacao',
+        course_slug: config.course_slug || 'serpro-capacitacao',
       }).catch((e) => console.warn('Aviso: falha ao registrar checkout lead:', e))
     }
   }
@@ -112,18 +236,20 @@ export default function CheckoutSerpro() {
 
     setSubmitting(true)
     try {
-      // Registrar/atualizar lead com dados completos
+      // Registrar/atualizar lead
       recordCheckoutLead({
         email: email.trim().toLowerCase(),
         name: name.trim(),
-        course_slug: 'serpro-capacitacao',
+        course_slug: config.course_slug || 'serpro-capacitacao',
       }).catch(() => {})
 
       const resp = await submitPublicCheckout({
         name: name.trim(),
         email: email.trim(),
         cpf: cpf.trim(),
-        course_slug: 'serpro-capacitacao',
+        course_slug: config.course_slug || 'serpro-capacitacao',
+        include_order_bump: includeBump,
+        bump_price: bumpPrice,
       })
       setResult(resp)
       toast.success('Inscrição registrada com sucesso!')
@@ -153,66 +279,89 @@ export default function CheckoutSerpro() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-violet-50/60 via-background to-background dark:from-violet-950/20 text-foreground transition-colors duration-200">
-      {/* Topo com identidade Planner 360 */}
-      <header className="border-b bg-card/80 backdrop-blur sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link to="/comunidade" className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
-              <Sparkles className="h-5 w-5" />
-            </span>
-            <div>
-              <span className="text-sm font-black tracking-tight block">Comunidade MudarCurso</span>
-              <span className="text-[10px] text-muted-foreground block -mt-1 font-bold">
-                Método Planner 360 · Concursos de TI
-              </span>
-            </div>
-          </Link>
-
-          <div className="flex items-center gap-3 text-xs">
+    <div className="min-h-screen bg-slate-50/70 dark:bg-slate-950 text-foreground transition-colors duration-200">
+      {/* 1. BARRA SUPERIOR "CHECKOUT SEGURO" ESTILO SCREENSHOT */}
+      <header className="border-b bg-card/95 backdrop-blur sticky top-0 z-40 shadow-xs">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
             <Link
               to="/curso/serpro"
-              className="font-bold text-violet-600 dark:text-violet-400 hover:text-pink-600 transition-colors flex items-center gap-1"
+              className="p-1.5 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              title="Voltar"
             >
-              Conheça o curso <ArrowRight className="h-3 w-3" />
+              <ArrowLeft className="h-4 w-4" />
             </Link>
-            <Badge
-              variant="outline"
-              className="border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 font-bold hidden md:inline-flex"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 mr-1 text-emerald-500" /> Ambiente Seguro
-            </Badge>
-            <Link
-              to="/login"
-              className="font-bold text-muted-foreground hover:text-foreground transition-colors hidden sm:inline"
-            >
-              Já é membro? Entrar
-            </Link>
+            <div className="flex items-center gap-2">
+              <span className="text-base sm:text-lg font-black tracking-tight text-foreground">
+                {config.header_title || 'Checkout Seguro'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 sm:gap-4">
+            {/* BOTÃO "EDIÇÃO AVANÇADA" (VISÍVEL SOMENTE PARA ADMIN) */}
+            {isAdmin && (
+              <Link
+                to="/comunidade/admin"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 hover:bg-violet-100 transition-colors shadow-xs"
+              >
+                <Sliders className="h-3.5 w-3.5 text-violet-600" />
+                <span>Edição avançada</span>
+                <Badge className="bg-gradient-to-r from-violet-600 to-pink-500 text-white text-[9px] font-black px-1.5 py-0 h-4">
+                  Admin
+                </Badge>
+              </Link>
+            )}
+
+            {/* SELO DE PROVA SOCIAL: "47 comprando agora" */}
+            {config.show_social_proof && (
+              <div className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-xl border">
+                <Users className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+                <span>{config.social_proof_text || '47 comprando agora'}</span>
+              </div>
+            )}
+
+            {/* SELO DADOS PROTEGIDOS */}
+            {config.show_security_badge && (
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+                <Lock className="h-3.5 w-3.5 text-emerald-500" />
+                <span>{config.security_badge_text || 'Dados protegidos'}</span>
+              </div>
+            )}
           </div>
         </div>
       </header>
 
-      {/* Conteúdo Principal */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-12">
-        {/* Caso já tenha finalizado e gerado a resposta */}
+      {/* BANNER PROMOCIONAL SUPERIOR (ROSA/LILÁS CLARO) */}
+      {config.show_promo_banner && (
+        <div className="w-full bg-gradient-to-r from-pink-50 via-purple-50 to-violet-50 dark:from-pink-950/30 dark:via-purple-950/20 dark:to-violet-950/30 border-b border-pink-100 dark:border-pink-900/40 py-2.5 px-4 text-center">
+          <p className="text-xs sm:text-[13px] font-extrabold text-violet-900 dark:text-violet-200 flex items-center justify-center gap-1.5 flex-wrap">
+            {config.promo_banner_text ||
+              '🎉 Oferta especial · Grátis · Assinatura · PIX · Cartão · Boleto — todas as formas de pagamento em um só lugar'}
+          </p>
+        </div>
+      )}
+
+      {/* CONTEÚDO PRINCIPAL */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {result ? (
+          /* TELA DE SUCESSO APÓS MATRÍCULA */
           <div className="max-w-3xl mx-auto space-y-6">
-            {/* Banner de Sucesso */}
             <Surface className="p-6 md:p-8 space-y-4 bg-gradient-to-tr from-violet-900 to-indigo-900 text-white rounded-3xl shadow-xl relative overflow-hidden">
               <div className="relative z-10 space-y-3">
                 <Badge className="bg-emerald-500 text-white text-xs font-black uppercase tracking-wider px-3 py-1">
                   Matrícula Solicitada com Sucesso
                 </Badge>
                 <h1 className="text-2xl md:text-3xl font-black text-white">
-                  Parabéns, {name.split(' ')[0]}! Sua vaga no SERPRÓ está reservada.
+                  Parabéns, {name.split(' ')[0]}! Sua vaga no curso está reservada.
                 </h1>
                 <p className="text-xs text-violet-200 leading-relaxed max-w-2xl">
                   Seu código de acesso único foi gerado. Assim que o pagamento for confirmado pelo
-                  gateway Asaas, suas aulas, cronograma e emissão de certificado serão liberados
-                  automaticamente na sua tela pública do aluno.
+                  gateway Asaas, suas aulas, materiais e certificado serão liberados automaticamente
+                  na sua tela pública do aluno.
                 </p>
 
-                {/* Código de Acesso com destaque */}
+                {/* Código de Acesso */}
                 <div className="bg-white/10 backdrop-blur rounded-2xl p-4 border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <span className="text-[10px] uppercase font-bold text-violet-300 block">
@@ -254,9 +403,18 @@ export default function CheckoutSerpro() {
                 <div>
                   <h2 className="text-lg font-black flex items-center gap-2">
                     <CreditCard className="h-5 w-5 text-emerald-500" />
-                    Escolha Como Pagar (R$ {result.amount.toFixed(2)})
+                    Escolha Como Pagar (R$ {Number(result.amount).toFixed(2).replace('.', ',')})
                   </h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
+                    {result.included_bump && (
+                      <span className="text-emerald-600 font-bold block mb-1">
+                        ✓ Inclui Oferta Especial / Order Bump (+ R${' '}
+                        {Number(result.bump_price || 0)
+                          .toFixed(2)
+                          .replace('.', ',')}
+                        )
+                      </span>
+                    )}
                     Pagamento 100% processado pelo Asaas com liberação imediata via Pix.
                   </p>
                 </div>
@@ -286,7 +444,7 @@ export default function CheckoutSerpro() {
                     </TabsTrigger>
                   </TabsList>
 
-                  {/* Aba Pix */}
+                  {/* Pix */}
                   <TabsContent value="pix" className="space-y-4">
                     <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20 p-5 space-y-4">
                       <div className="flex flex-col sm:flex-row items-center gap-5">
@@ -358,14 +516,14 @@ export default function CheckoutSerpro() {
                     </div>
                   </TabsContent>
 
-                  {/* Aba Boleto */}
+                  {/* Boleto */}
                   <TabsContent value="boleto" className="space-y-4">
                     <div className="rounded-2xl border p-5 space-y-4 bg-muted/20">
                       <div className="space-y-1">
                         <h4 className="font-black text-sm">Boleto Bancário Asaas</h4>
                         <p className="text-xs text-muted-foreground">
-                          Vencimento em 3 dias. A liberação ocorre em até 1 dia útil após a
-                          liquidação bancária.
+                          {config.bank_slip_note ||
+                            '1 boleto à vista, vencimento em 3 dias úteis. Acesso após compensação.'}
                         </p>
                       </div>
 
@@ -414,7 +572,7 @@ export default function CheckoutSerpro() {
                     </div>
                   </TabsContent>
 
-                  {/* Aba Cartão */}
+                  {/* Cartão */}
                   <TabsContent value="cartao" className="space-y-4">
                     <div className="rounded-2xl border p-5 space-y-4 bg-muted/20">
                       <div className="space-y-1">
@@ -437,17 +595,12 @@ export default function CheckoutSerpro() {
                             <ExternalLink className="h-3.5 w-3.5" />
                           </a>
                         </div>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          Acesse o link da fatura gerado para concluir o pagamento com cartão.
-                        </p>
-                      )}
+                      ) : null}
                     </div>
                   </TabsContent>
                 </Tabs>
               </Surface>
             ) : (
-              /* Caso o Asaas não esteja configurado no momento */
               <Surface className="p-6 md:p-8 space-y-4 border-amber-300 dark:border-amber-900 bg-amber-50/40 dark:bg-amber-950/20">
                 <div className="flex items-start gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300 shrink-0">
@@ -455,315 +608,428 @@ export default function CheckoutSerpro() {
                   </div>
                   <div className="space-y-1">
                     <h3 className="text-base font-black text-amber-900 dark:text-amber-200">
-                      Cobrança online temporariamente indisponível
+                      Cobrança online em processamento
                     </h3>
                     <p className="text-xs text-muted-foreground leading-relaxed">
                       Sua pré-matrícula foi <strong>salva e reservada com sucesso</strong> sob o
                       código{' '}
-                      <strong className="font-mono text-foreground">{result.access_code}</strong>. O
-                      módulo de cobrança online automatizada está em manutenção ou aguardando
-                      ativação da chave de integração da instituição.
+                      <strong className="font-mono text-foreground">{result.access_code}</strong>.
                     </p>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-card border p-4 space-y-2 text-xs">
-                  <p className="font-bold">O que fazer agora?</p>
-                  <p className="text-muted-foreground leading-relaxed">
-                    Você pode guardar seu código de acesso e entrar em contato com nossa equipe
-                    pedagógica para receber o link direto de pagamento ou a liberação manual da sua
-                    matrícula:
-                  </p>
-                  <div className="pt-2 flex flex-wrap items-center gap-2">
-                    <a
-                      href="mailto:contato@mudarcurso.com.br"
-                      className="gradient-button text-xs font-bold py-2 px-3 rounded-xl inline-flex items-center gap-1.5"
-                    >
-                      <PhoneCall className="h-3.5 w-3.5" /> Falar com o Atendimento
-                    </a>
-                    <Link
-                      to={`/aluno/${result.access_code}`}
-                      className="border border-input hover:bg-muted text-xs font-bold py-2 px-3 rounded-xl inline-flex items-center gap-1.5"
-                    >
-                      Acompanhar Status na Página do Aluno <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
                   </div>
                 </div>
               </Surface>
             )}
-
-            {/* Próximos Passos */}
-            <Surface className="p-6 space-y-3">
-              <h3 className="font-black text-sm flex items-center gap-2">
-                <GraduationCap className="h-4 w-4 text-violet-600" />
-                Como funciona a liberação das suas aulas?
-              </h3>
-              <ol className="text-xs text-muted-foreground space-y-2 list-decimal list-inside leading-relaxed">
-                <li>Você realiza o pagamento via Pix, Boleto ou Cartão no Asaas.</li>
-                <li>
-                  O webhook do Asaas confirma a transação e marca sua matrícula como{' '}
-                  <strong>PAGA</strong>.
-                </li>
-                <li>
-                  Você recebe um e-mail de confirmação e todas as 4 aulas da turma ficam liberadas
-                  na sua tela pública:{' '}
-                  <strong className="font-mono text-foreground">/aluno/{result.access_code}</strong>
-                  .
-                </li>
-              </ol>
-            </Surface>
           </div>
         ) : (
-          /* Formulário de Matrícula + Apresentação do Curso */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Coluna Esquerda: Detalhes do Curso SERPRÓ Planner 360 */}
-            <div className="lg:col-span-7 space-y-6">
-              {/* Selo & Título */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge className="gradient-button text-[11px] font-black uppercase tracking-wider py-1 px-3">
-                    Turma 1 · Intensivo Oficial
-                  </Badge>
-                  <Badge
-                    variant="outline"
-                    className="text-xs font-bold border-pink-400 text-pink-600"
-                  >
-                    4 Aulas Ao Vivo + Gravadas
-                  </Badge>
-                </div>
+          /* ESTRUTURA DO SCREENSHOT: 2 COLUNAS */
+          <form onSubmit={handleSubmit}>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* ========================================================= */}
+              {/* COLUNA ESQUERDA: DADOS + FORMA DE PGTO / PARCELAMENTO + ORDER BUMP + GARANTIA */}
+              {/* ========================================================= */}
+              <div className="lg:col-span-7 space-y-6">
+                {/* CARD "SEUS DADOS" */}
+                <div className="bg-card border rounded-3xl p-6 sm:p-7 shadow-sm space-y-5">
+                  <h3 className="text-lg font-black text-foreground">Seus Dados</h3>
 
-                <h1 className="text-3xl md:text-4xl font-black tracking-tight text-foreground">
-                  SERPRÓ — Tecnologia, Métodos & Carreira Pública
-                </h1>
-
-                <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-                  Prepare-se para o concurso do SERPRÓ com o método exclusivo{' '}
-                  <strong>Planner 360</strong>. Aulas imersivas, resolução de provas de TI,
-                  fundamentos de infraestrutura em nuvem, segurança da informação e mentoria ao vivo
-                  com cronômetro.{' '}
-                  <Link
-                    to="/curso/serpro"
-                    className="font-bold text-violet-600 dark:text-violet-400 underline hover:text-pink-600 inline-flex items-center gap-1"
-                  >
-                    Conheça a página completa do curso <ArrowRight className="h-3 w-3" />
-                  </Link>
-                </p>
-              </div>
-
-              {/* O que está incluído */}
-              <Surface className="p-6 space-y-4">
-                <h3 className="font-black text-base flex items-center gap-2 border-b pb-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-                  O Que Está Incluído no Seu Pacote:
-                </h3>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="flex items-start gap-2.5 p-2 rounded-xl bg-muted/30">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-100 dark:bg-violet-900 text-violet-700 dark:text-violet-300 font-bold shrink-0">
-                      1
-                    </div>
+                  <div className="space-y-4">
                     <div>
-                      <strong className="block text-foreground font-bold">
-                        Grade Completa com 4 Aulas
-                      </strong>
-                      <span className="text-muted-foreground">
-                        Nuvem, Segurança, Banco de Dados e Mentoria.
-                      </span>
+                      <label className="text-xs font-bold text-foreground block mb-1.5">
+                        Nome completo
+                      </label>
+                      <div className="relative">
+                        <User className="h-4 w-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <Input
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder="Seu nome"
+                          className="pl-10 rounded-2xl h-12 text-sm bg-background"
+                          required
+                        />
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-start gap-2.5 p-2 rounded-xl bg-muted/30">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-pink-100 dark:bg-pink-900 text-pink-700 dark:text-pink-300 font-bold shrink-0">
-                      2
-                    </div>
                     <div>
-                      <strong className="block text-foreground font-bold">
-                        Sala de Aula Ao Vivo & Chat
-                      </strong>
-                      <span className="text-muted-foreground">
-                        Interação com o professor e registro de presença.
-                      </span>
+                      <label className="text-xs font-bold text-foreground block mb-1.5">
+                        E-mail
+                      </label>
+                      <div className="relative">
+                        <Mail className="h-4 w-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <Input
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          onBlur={handleBlurEmail}
+                          placeholder="seu@email.com"
+                          className="pl-10 rounded-2xl h-12 text-sm bg-background"
+                          required
+                        />
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-start gap-2.5 p-2 rounded-xl bg-muted/30">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 font-bold shrink-0">
-                      3
-                    </div>
                     <div>
-                      <strong className="block text-foreground font-bold">
-                        Área do Aluno Sem Senha
-                      </strong>
-                      <span className="text-muted-foreground">
-                        Acesso fácil e seguro via link e código exclusivo.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 p-2 rounded-xl bg-muted/30">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300 font-bold shrink-0">
-                      4
-                    </div>
-                    <div>
-                      <strong className="block text-foreground font-bold">
-                        Certificado Oficial em PDF
-                      </strong>
-                      <span className="text-muted-foreground">
-                        Com código de validação pública autenticado.
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </Surface>
-
-              {/* Informações da Turma */}
-              <Surface className="p-6 space-y-4">
-                <h3 className="font-black text-base flex items-center gap-2">
-                  <Calendar className="h-5 w-5 text-violet-600" />
-                  Cronograma & Turma
-                </h3>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                  <div className="p-3 rounded-2xl border bg-card">
-                    <span className="text-[11px] text-muted-foreground block font-bold">
-                      Turma:
-                    </span>
-                    <strong className="text-sm font-black text-foreground">SERPRÓ — Turma 1</strong>
-                  </div>
-                  <div className="p-3 rounded-2xl border bg-card">
-                    <span className="text-[11px] text-muted-foreground block font-bold">
-                      Dias das Aulas:
-                    </span>
-                    <strong className="text-sm font-black text-foreground">Seg, Qua e Sex</strong>
-                  </div>
-                  <div className="p-3 rounded-2xl border bg-card">
-                    <span className="text-[11px] text-muted-foreground block font-bold">
-                      Horário:
-                    </span>
-                    <strong className="text-sm font-black text-foreground">19:30 às 21:30</strong>
-                  </div>
-                </div>
-              </Surface>
-            </div>
-
-            {/* Coluna Direita: Formulário de Inscrição */}
-            <div className="lg:col-span-5 space-y-6">
-              <Surface className="p-6 md:p-8 space-y-5 border-violet-200 dark:border-violet-800 shadow-xl relative">
-                {/* Cabeçalho do Card */}
-                <div className="border-b pb-4 space-y-1">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-pink-400">
-                    INSCRIÇÃO IMEDIATA
-                  </span>
-                  <div className="flex items-baseline justify-between">
-                    <h3 className="text-xl font-black text-foreground">Matrícula no Curso</h3>
-                    <div className="text-right">
-                      <span className="text-2xl font-black text-violet-600 dark:text-violet-400">
-                        R$ 297,00
-                      </span>
-                      <span className="text-[10px] text-muted-foreground block">
-                        Pagamento único
-                      </span>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs font-bold text-foreground">CPF</label>
+                        {isCpfValid !== null && (
+                          <span
+                            className={cn(
+                              'text-[10px] font-bold',
+                              isCpfValid ? 'text-emerald-600' : 'text-red-500',
+                            )}
+                          >
+                            {isCpfValid ? 'CPF válido ✓' : 'CPF incompleto ou inválido'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <Fingerprint className="h-4 w-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <Input
+                          value={cpf}
+                          onChange={(e) => setCpf(maskCpf(e.target.value))}
+                          placeholder="000.000.000-00"
+                          className={cn(
+                            'pl-10 rounded-2xl h-12 text-sm font-mono bg-background',
+                            isCpfValid === false && 'border-red-500 focus-visible:ring-red-400',
+                          )}
+                          maxLength={14}
+                          required
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  <label className="field-label">
-                    <span className="text-xs font-bold text-foreground">Nome Completo:</span>
-                    <Input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Ex: Carlos Eduardo de Morais"
-                      className="rounded-2xl h-11 text-xs"
-                      required
-                    />
-                  </label>
+                {/* CARD "FORMA DE PAGAMENTO & PARCELAMENTO COMPLETO" */}
+                <div className="bg-card border rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
+                  <h3 className="text-lg font-black text-foreground">Forma de Pagamento</h3>
 
-                  <label className="field-label">
-                    <span className="text-xs font-bold text-foreground">E-mail para Acesso:</span>
-                    <Input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      onBlur={handleBlurEmail}
-                      placeholder="seu.email@exemplo.com"
-                      className="rounded-2xl h-11 text-xs"
-                      required
-                    />
-                    <small className="text-[11px] text-muted-foreground mt-0.5">
-                      Você receberá as confirmações e o link de acesso neste e-mail.
-                    </small>
-                  </label>
+                  {/* Dropdown com lista suspensa estilo screenshot */}
+                  <div className="space-y-2 relative">
+                    <label className="text-xs font-bold text-muted-foreground block">
+                      Condições de parcelamento disponíveis:
+                    </label>
 
-                  <label className="field-label">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-foreground">CPF do Aluno:</span>
-                      {isCpfValid !== null && (
+                    {/* Botão Gatilho do Dropdown */}
+                    <button
+                      type="button"
+                      onClick={() => setIsInstallmentOpen(!isInstallmentOpen)}
+                      className={cn(
+                        'w-full text-left rounded-2xl border p-3.5 bg-background flex items-center justify-between transition-all shadow-xs',
+                        isInstallmentOpen
+                          ? 'ring-2 ring-violet-500 border-violet-500'
+                          : 'hover:border-violet-300',
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <CreditCard className="h-4 w-4 text-violet-600" />
+                        <span className="text-sm font-black text-foreground">
+                          {selectedInstallment.label}
+                        </span>
                         <span
                           className={cn(
-                            'text-[10px] font-bold',
-                            isCpfValid ? 'text-emerald-600' : 'text-red-500',
+                            'text-[10px] font-black px-2.5 py-0.5 rounded-full border',
+                            selectedInstallment.isInterestFree
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
+                              : 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300',
                           )}
                         >
-                          {isCpfValid ? 'CPF válido ✓' : 'CPF inválido'}
+                          {selectedInstallment.tag}
                         </span>
-                      )}
-                    </div>
-                    <Input
-                      value={cpf}
-                      onChange={(e) => setCpf(maskCpf(e.target.value))}
-                      placeholder="000.000.000-00"
-                      className={cn(
-                        'rounded-2xl h-11 text-xs font-mono',
-                        isCpfValid === false && 'border-red-500 focus-visible:ring-red-400',
-                      )}
-                      maxLength={14}
-                      required
-                    />
-                    <small className="text-[11px] text-muted-foreground mt-0.5">
-                      Exigido pela legislação fiscal e para emissão da cobrança no Asaas.
-                    </small>
-                  </label>
+                      </div>
+                      <ChevronDown
+                        className={cn(
+                          'h-4 w-4 text-muted-foreground transition-transform duration-200',
+                          isInstallmentOpen && 'rotate-180',
+                        )}
+                      />
+                    </button>
 
+                    {/* MENU SUSPENSO ABERTO COM TODAS AS PARCELAS (IGUAL AO SCREENSHOT) */}
+                    {isInstallmentOpen && (
+                      <div className="mt-1 w-full rounded-2xl border border-violet-200 dark:border-violet-800 bg-card shadow-xl overflow-hidden z-20 transition-all divide-y divide-border/60">
+                        {installmentOptions.map((opt, idx) => {
+                          const isSelected = selectedInstallmentIndex === idx
+                          return (
+                            <button
+                              key={opt.times}
+                              type="button"
+                              onClick={() => {
+                                setSelectedInstallmentIndex(idx)
+                                setIsInstallmentOpen(false)
+                              }}
+                              className={cn(
+                                'w-full text-left px-4 py-3 flex items-center justify-between text-xs sm:text-sm font-bold transition-colors',
+                                isSelected
+                                  ? 'bg-violet-600 text-white font-black'
+                                  : 'hover:bg-violet-50 dark:hover:bg-violet-950/30 text-foreground',
+                              )}
+                            >
+                              <div className="flex items-center gap-2">
+                                {isSelected ? (
+                                  <Check className="h-4 w-4 text-white" />
+                                ) : (
+                                  <span className="w-4" />
+                                )}
+                                <span>{opt.label}</span>
+                              </div>
+                              <span
+                                className={cn(
+                                  'text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider',
+                                  isSelected
+                                    ? 'bg-white/20 text-white'
+                                    : opt.isInterestFree
+                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                      : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+                                )}
+                              >
+                                {opt.tag}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    {/* Nota do Boleto */}
+                    <div className="pt-2 text-xs text-muted-foreground">
+                      <p>
+                        {config.bank_slip_note ||
+                          '1 boleto à vista, vencimento em 3 dias úteis. Acesso após compensação.'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. ORDER BUMP: "OFERTA ESPECIAL — LEVE JUNTO" */}
+                {config.bump_enabled && (
+                  <div
+                    onClick={() => setIncludeBump(!includeBump)}
+                    className={cn(
+                      'rounded-3xl border-2 p-5 sm:p-6 transition-all cursor-pointer relative shadow-sm',
+                      includeBump
+                        ? 'border-violet-600 bg-violet-100/50 dark:bg-violet-950/40'
+                        : 'border-violet-200 dark:border-violet-800 bg-violet-50/60 dark:bg-violet-950/20 hover:border-violet-400',
+                    )}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                      <Badge className="bg-gradient-to-r from-violet-600 to-pink-500 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 w-fit">
+                        ⚡ {config.bump_badge || 'Oferta Especial'}
+                      </Badge>
+                      <div className="text-right">
+                        <span className="text-xs text-muted-foreground font-bold mr-1.5">
+                          Por apenas
+                        </span>
+                        <span className="text-base sm:text-lg font-black text-violet-700 dark:text-pink-300">
+                          R${' '}
+                          {Number(config.bump_price || 9.9)
+                            .toFixed(2)
+                            .replace('.', ',')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={includeBump}
+                        onChange={() => {}} // tratado no wrapper onClick
+                        className="mt-1 h-5 w-5 rounded-md accent-violet-600 cursor-pointer"
+                      />
+                      <div className="space-y-1">
+                        <h4 className="text-sm font-black text-foreground">
+                          {config.bump_title || 'Leve Junto'}
+                        </h4>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          {config.bump_description ||
+                            'Adicione uma sessão estratégica de 1h para transformar o curso em um plano de ação.'}
+                        </p>
+                        {config.bump_highlight_tag && (
+                          <div className="pt-1.5 flex items-center gap-1 text-xs font-bold text-violet-700 dark:text-violet-300">
+                            <FileText className="h-3.5 w-3.5 text-pink-500" />
+                            <span>{config.bump_highlight_tag}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4. CARD "GARANTIA DE 7 DIAS" */}
+                {config.warranty_enabled && (
+                  <div className="rounded-3xl border border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/40 dark:bg-emerald-950/20 p-5 flex items-start gap-4 shadow-xs">
+                    <div className="h-10 w-10 rounded-2xl bg-emerald-100 dark:bg-emerald-900 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-black text-foreground">
+                        {config.warranty_title || 'Garantia de 7 dias'}
+                      </h4>
+                      <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                        {config.warranty_text ||
+                          'Se não gostar, devolvemos 100% do valor. Sem perguntas.'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* ========================================================= */}
+              {/* COLUNA DIREITA: IMAGEM + TÍTULO/DESC + BENEFÍCIOS + PREÇO + COUNTDOWN + RESUMO */}
+              {/* ========================================================= */}
+              <div className="lg:col-span-5 space-y-6">
+                {/* CARD DO PRODUTO */}
+                <div className="bg-card border rounded-3xl p-6 sm:p-7 shadow-sm space-y-5">
+                  {/* Imagem do Produto */}
+                  {config.product_image_url && (
+                    <div className="overflow-hidden rounded-2xl shadow-sm border">
+                      <img
+                        src={config.product_image_url}
+                        alt={config.product_title || 'Produto'}
+                        className="w-full h-44 sm:h-52 object-cover hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                  )}
+
+                  {/* Badges de Categoria e Desconto */}
+                  <div className="flex items-center gap-2">
+                    {config.badge_category && (
+                      <Badge className="bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold py-0.5 px-2.5">
+                        {config.badge_category}
+                      </Badge>
+                    )}
+                    {config.badge_discount && (
+                      <Badge className="bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-bold py-0.5 px-2.5">
+                        {config.badge_discount}
+                      </Badge>
+                    )}
+                  </div>
+
+                  {/* Título e Descrição */}
+                  <div className="space-y-2">
+                    <h2 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
+                      {config.product_title || 'Atendente de Farmácia - SERPRÓ'}
+                    </h2>
+                    <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed whitespace-pre-wrap">
+                      {config.product_description}
+                    </p>
+                  </div>
+
+                  {/* Lista de Benefícios com checks verdes */}
+                  {(config.benefits || []).length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-border/60">
+                      {(config.benefits || []).map((benefit, i) => (
+                        <div key={i} className="flex items-start gap-2.5 text-xs text-foreground">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                          <span className="leading-snug">{benefit}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Preço Grande com riscado */}
+                  <div className="pt-3 border-t border-border/60 flex items-baseline gap-3">
+                    <span className="text-3xl sm:text-4xl font-black text-foreground tracking-tight">
+                      R$ {promoPrice.toFixed(2).replace('.', ',')}
+                    </span>
+                    {originalPrice > 0 && (
+                      <span className="text-sm sm:text-base font-bold text-muted-foreground line-through">
+                        R$ {originalPrice.toFixed(2).replace('.', ',')}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* CARD "OFERTA EXPIRA EM: MM:SS" */}
+                {config.countdown_enabled && (
+                  <div className="rounded-3xl border border-rose-200 bg-rose-50/70 dark:border-rose-900/40 dark:bg-rose-950/20 p-4 flex items-center justify-between shadow-xs">
+                    <div className="flex items-center gap-2">
+                      <Flame className="h-4 w-4 text-rose-500 animate-pulse" />
+                      <span className="text-xs font-black text-rose-800 dark:text-rose-200">
+                        {config.countdown_label || 'Oferta expira em:'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 font-mono text-base font-black text-rose-600 dark:text-rose-400">
+                      <span className="bg-white dark:bg-card px-2 py-0.5 rounded-lg border shadow-2xs">
+                        {formattedMinutes}
+                      </span>
+                      <span>:</span>
+                      <span className="bg-white dark:bg-card px-2 py-0.5 rounded-lg border shadow-2xs">
+                        {formattedSeconds}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* CARD "RESUMO DO PEDIDO" */}
+                <div className="bg-card border rounded-3xl p-6 shadow-sm space-y-4">
+                  <h3 className="text-base font-black text-foreground">Resumo do Pedido</h3>
+
+                  <div className="space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Produto</span>
+                      <div className="text-right">
+                        {originalPrice > 0 && (
+                          <span className="text-[11px] text-muted-foreground line-through mr-1.5">
+                            R$ {originalPrice.toFixed(2).replace('.', ',')}
+                          </span>
+                        )}
+                        <strong className="text-foreground font-black">
+                          R$ {promoPrice.toFixed(2).replace('.', ',')}
+                        </strong>
+                      </div>
+                    </div>
+
+                    {includeBump && (
+                      <div className="flex items-center justify-between text-violet-700 dark:text-violet-300 font-bold">
+                        <span>Extra: {config.bump_title || 'Leve Junto'}</span>
+                        <span>+ R$ {bumpPrice.toFixed(2).replace('.', ',')}</span>
+                      </div>
+                    )}
+
+                    <div className="pt-3 border-t flex items-baseline justify-between">
+                      <div>
+                        <span className="text-sm font-black text-foreground block">
+                          Total a Pagar
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {selectedInstallment.label}
+                        </span>
+                      </div>
+                      <span className="text-2xl font-black text-violet-600 dark:text-violet-400">
+                        R$ {totalPrice.toFixed(2).replace('.', ',')}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Botão de Finalizar */}
                   <div className="pt-2">
                     <Button
                       type="submit"
                       disabled={submitting}
-                      className="gradient-button w-full h-12 rounded-2xl text-sm font-black shadow-lg"
+                      className="gradient-button w-full h-14 rounded-2xl text-sm font-black shadow-lg"
                     >
                       {submitting ? (
                         <>
                           <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                          Processando Matrícula...
+                          Processando Pagamento...
                         </>
                       ) : (
                         <>
-                          Gerar Matrícula & Pagamento Asaas
+                          Finalizar Matrícula Segura
                           <ArrowRight className="h-4 w-4 ml-2" />
                         </>
                       )}
                     </Button>
                   </div>
 
-                  <div className="rounded-xl bg-violet-50/50 dark:bg-violet-950/20 p-3 text-center text-[11px] text-muted-foreground space-y-1">
-                    <p className="flex items-center justify-center gap-1 font-bold text-foreground">
-                      <Lock className="h-3.5 w-3.5 text-emerald-500" /> Pagamento Seguro via Asaas
-                    </p>
-                    <p>Suporte a Pix, Boleto e Cartão de Crédito.</p>
-                  </div>
-                </form>
-              </Surface>
-
-              {/* Depoimento / Garantia */}
-              <div className="rounded-2xl border border-dashed p-4 text-center space-y-1 text-xs text-muted-foreground">
-                <span className="font-bold text-foreground">Garantia Incondicional de 7 Dias</span>
-                <p>
-                  Assista à primeira aula e se não gostar do método, devolvemos 100% do seu
-                  investimento.
-                </p>
+                  <p className="text-center text-[11px] text-muted-foreground flex items-center justify-center gap-1 pt-1">
+                    <Lock className="h-3 w-3 text-emerald-500" />
+                    Transação 100% Criptografada e Segura
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
+          </form>
         )}
       </main>
     </div>

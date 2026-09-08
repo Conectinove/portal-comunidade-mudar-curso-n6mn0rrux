@@ -5,6 +5,8 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   const rawCpf = (body.cpf || body.student_cpf || '').toString()
   const cleanCpf = rawCpf.replace(/\D/g, '')
   const courseSlug = (body.course_slug || 'serpro-capacitacao').trim()
+  const includeOrderBump = Boolean(body.include_order_bump || body.order_bump)
+  const requestedBumpPrice = Number(body.bump_price) || 0
 
   if (!studentName || studentName.length < 3) {
     return e.badRequestError('Nome completo é obrigatório (mínimo de 3 caracteres).')
@@ -106,6 +108,7 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   if (existingEnrollments.length > 0) {
     enrollment = existingEnrollments[0]
     accessCode = enrollment.getString('access_code')
+    // Se a matrícula existente já estiver paga, mantemos
   } else {
     enrollment = new Record(enrollmentsCol)
     // Gerar código único amigável tipo ALUNO-SERPRO-XXXX
@@ -116,7 +119,6 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
     enrollment.set('access_code', accessCode)
     enrollment.set('payment_status', 'pendente')
   }
-
   // 5. Integração com Asaas
   let asaasApiKey = ($os.getenv('ASAAS_API_KEY') || $os.getenv('ASAAS_TOKEN') || '').trim()
   let asaasEnv = ($os.getenv('ASAAS_ENV') || 'production').trim()
@@ -147,6 +149,35 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   let isRealAsaasConfigured = false
   let asaasAvailable = false
   let asaasNotice = ''
+
+  // Determinar preço base a partir de checkout_settings se disponível
+  let basePrice = course.getInt('price') || 297.0
+  let bumpPrice = 0
+  let bumpDescription = ''
+  try {
+    const settings = $app.findRecordsByFilter(
+      'checkout_settings',
+      'course_slug = "' + courseSlug + '" || slug = "serpro"',
+      'created',
+      1,
+      0,
+    )
+    if (settings.length > 0) {
+      const s = settings[0]
+      const promo = s.getInt('promo_price')
+      if (promo && promo > 0) basePrice = promo
+      if (s.getBool('bump_enabled') && includeOrderBump) {
+        bumpPrice = s.getInt('bump_price') || requestedBumpPrice || 9.9
+        bumpDescription = s.getString('bump_title') || 'Order Bump'
+      }
+    }
+  } catch (_) {}
+
+  if (includeOrderBump && bumpPrice === 0 && requestedBumpPrice > 0) {
+    bumpPrice = requestedBumpPrice
+  }
+
+  const finalAmount = Math.round((basePrice + bumpPrice) * 100) / 100
 
   if (asaasApiKey && asaasApiKey.length > 10) {
     isRealAsaasConfigured = true
@@ -196,7 +227,12 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
 
       // B. Se tem customerId e ainda não gerou cobrança Asaas ou já existe
       if (asaasCustomerId && !asaasPaymentId) {
-        const price = course.getInt('price') || 297.0
+        let chargeDescription =
+          'Matrícula no curso ' + course.getString('title') + ' - Comunidade MudarCurso'
+        if (includeOrderBump && bumpPrice > 0) {
+          chargeDescription += ' + ' + (bumpDescription || 'Extra Especial')
+        }
+
         const payRes = $http.send({
           url: asaasBaseUrl + '/payments',
           method: 'POST',
@@ -207,10 +243,9 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
           body: JSON.stringify({
             customer: asaasCustomerId,
             billingType: 'UNDEFINED',
-            value: price,
+            value: finalAmount,
             dueDate: dueDate,
-            description:
-              'Matrícula no curso ' + course.getString('title') + ' - Comunidade MudarCurso',
+            description: chargeDescription,
             postalService: false,
           }),
           timeout: 20,
@@ -282,7 +317,7 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   enrollment.set('student_name', studentName)
   enrollment.set('student_email', studentEmail)
   enrollment.set('student_cpf', rawCpf)
-  enrollment.set('amount', course.getInt('price') || 297.0)
+  enrollment.set('amount', finalAmount)
   enrollment.set('due_date', dueDate)
   enrollment.set('billing_type', 'UNDEFINED')
   if (asaasPaymentId) enrollment.set('asaas_payment_id', asaasPaymentId)
@@ -302,12 +337,15 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
     access_code: accessCode,
     student_portal_url: studentPortalUrl,
     payment_status: enrollment.getString('payment_status'),
-    amount: enrollment.getInt('amount') || 297.0,
+    amount: finalAmount,
+    base_price: basePrice,
+    bump_price: bumpPrice,
+    included_bump: includeOrderBump,
     due_date: dueDate,
     course: {
       id: course.id,
       title: course.getString('title'),
-      price: course.getInt('price') || 297.0,
+      price: basePrice,
     },
     class: {
       id: courseClass.id,

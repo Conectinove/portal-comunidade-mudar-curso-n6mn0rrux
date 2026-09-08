@@ -773,11 +773,55 @@ export interface EnrollmentRecord {
   }
 }
 
+export interface CheckoutSettingsRecord {
+  id: string
+  slug: string
+  header_title?: string
+  show_social_proof?: boolean
+  social_proof_text?: string
+  show_security_badge?: boolean
+  security_badge_text?: string
+  show_promo_banner?: boolean
+  promo_banner_text?: string
+  course_slug?: string
+  badge_category?: string
+  badge_discount?: string
+  product_title?: string
+  product_description?: string
+  product_image_url?: string
+  product_image_file?: string
+  benefits?: string[]
+  original_price?: number
+  promo_price?: number
+  max_installments?: number
+  interest_free_installments?: number
+  monthly_interest_rate?: number
+  bank_slip_note?: string
+  bump_enabled?: boolean
+  bump_badge?: string
+  bump_title?: string
+  bump_description?: string
+  bump_price?: number
+  bump_highlight_tag?: string
+  warranty_enabled?: boolean
+  warranty_days?: number
+  warranty_title?: string
+  warranty_text?: string
+  countdown_enabled?: boolean
+  countdown_label?: string
+  countdown_duration_minutes?: number
+  countdown_target_date?: string
+  created?: string
+  updated?: string
+}
+
 export interface PublicCheckoutPayload {
   name: string
   email: string
   cpf: string
   course_slug?: string
+  include_order_bump?: boolean
+  bump_price?: number
 }
 
 export interface PublicCheckoutResponse {
@@ -787,6 +831,9 @@ export interface PublicCheckoutResponse {
   student_portal_url: string
   payment_status: 'pendente' | 'paga' | 'cancelada'
   amount: number
+  base_price?: number
+  bump_price?: number
+  included_bump?: boolean
   due_date?: string
   course: {
     id: string
