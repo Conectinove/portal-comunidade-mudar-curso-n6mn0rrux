@@ -403,6 +403,13 @@ export type AsaasStatusResponse = {
   account_document?: string
   error?: string
   http_status?: number
+  webhook?: {
+    id?: string
+    url?: string
+    status?: string
+    events?: string[]
+    synced_at?: string
+  }
 }
 
 export type WhatsAppTestResponse = {

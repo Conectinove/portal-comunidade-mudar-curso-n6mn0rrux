@@ -13,14 +13,31 @@ routerAdd(
     let asaasBaseUrl =
       asaasEnv === 'sandbox' ? 'https://sandbox.asaas.com/api/v3' : 'https://api.asaas.com/v3'
 
+    let webhookId = ''
+    let webhookUrl = ''
+    let webhookStatus = ''
+    let webhookEvents = []
+    let webhookSyncedAt = ''
+
     try {
-      const records = $app.findRecordsByFilter('asaas_config', "id != ''", 'key', 10, 0)
+      const records = $app.findRecordsByFilter('asaas_config', "id != ''", 'key', 20, 0)
       for (const rec of records) {
         const k = rec.getString('key')
         const v = rec.getString('value')
         if (k === 'api_key' && (!asaasApiKey || asaasApiKey.length < 10)) asaasApiKey = v.trim()
         if (k === 'environment') asaasEnv = v.trim()
         if (k === 'api_base_url') asaasBaseUrl = v.trim()
+        if (k === 'webhook_id') webhookId = v.trim()
+        if (k === 'webhook_url') webhookUrl = v.trim()
+        if (k === 'webhook_status') webhookStatus = v.trim()
+        if (k === 'webhook_synced_at') webhookSyncedAt = v.trim()
+        if (k === 'webhook_events') {
+          try {
+            webhookEvents = JSON.parse(v)
+          } catch (_) {
+            webhookEvents = [v]
+          }
+        }
       }
     } catch (_) {}
 
@@ -97,6 +114,13 @@ routerAdd(
       account_document: accountCpfCnpj,
       error: errorMessage || undefined,
       http_status: httpStatus || undefined,
+      webhook: {
+        id: webhookId || undefined,
+        url: webhookUrl || undefined,
+        status: webhookStatus || (webhookId ? 'active' : 'not_registered'),
+        events: webhookEvents && webhookEvents.length > 0 ? webhookEvents : undefined,
+        synced_at: webhookSyncedAt || undefined,
+      },
     })
   },
   $apis.requireAuth(),

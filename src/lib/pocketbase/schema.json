@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T12:54:01.823Z",
+  "generatedAt": "2026-09-08T13:02:12.997Z",
   "collections": [
     {
       "name": "users",
@@ -2928,6 +2928,75 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_asaas_config_key ON asaas_config (key)"]
+    },
+    {
+      "name": "overdue_reminders",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "enrollment",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "enrollments"
+        },
+        {
+          "name": "student",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "sent_at",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "days_overdue",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recipient_email",
+          "type": "email",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_overdue_reminders_enrollment ON overdue_reminders (enrollment)",
+        "CREATE INDEX idx_overdue_reminders_sent_at ON overdue_reminders (sent_at)"
+      ]
     }
   ]
 }

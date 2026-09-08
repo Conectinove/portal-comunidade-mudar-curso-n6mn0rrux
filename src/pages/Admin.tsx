@@ -43,6 +43,7 @@ import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -2058,6 +2059,54 @@ export default function Admin() {
                   </span>
                 </div>
               )}
+
+              {/* Status do Webhook Asaas Registrado via API */}
+              <div className="rounded-xl border border-violet-100 bg-white/80 p-3.5 space-y-2.5 dark:border-violet-900/40 dark:bg-card/60">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm">🔔</span>
+                    <div>
+                      <strong className="text-xs font-bold text-foreground block">
+                        Webhook de Notificações Automáticas
+                      </strong>
+                      <span className="text-[11px] text-muted-foreground">
+                        {asaasStatus?.webhook?.url ||
+                          'https://portal-comunidade-mudar-curso-93990.shrd00.internal.goskip.dev/backend/v1/asaas/webhook'}
+                      </span>
+                    </div>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={`font-black text-[10px] uppercase tracking-wider self-start sm:self-auto ${
+                      asaasStatus?.webhook?.status === 'active' || asaasStatus?.webhook?.id
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                    }`}
+                  >
+                    {asaasStatus?.webhook?.status === 'active' || asaasStatus?.webhook?.id
+                      ? '● Ativo na API Asaas'
+                      : '○ Não Registrado'}
+                  </Badge>
+                </div>
+
+                {asaasStatus?.webhook?.id && (
+                  <div className="pt-2 border-t border-violet-100/60 dark:border-violet-900/30 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                    <div>
+                      <span className="text-muted-foreground">ID do Webhook no Asaas: </span>
+                      <code className="font-mono font-bold text-violet-700 dark:text-violet-300">
+                        {asaasStatus.webhook.id}
+                      </code>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Eventos monitorados: </span>
+                      <span className="font-semibold text-foreground">
+                        {asaasStatus.webhook.events?.join(', ') ||
+                          'PAYMENT_RECEIVED, PAYMENT_CONFIRMED, PAYMENT_OVERDUE'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </Surface>
         </TabsContent>

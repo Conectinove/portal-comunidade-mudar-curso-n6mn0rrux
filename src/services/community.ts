@@ -3183,6 +3183,18 @@ export async function getAsaasStatus(): Promise<import('@/types/community').Asaa
   return apiGet<import('@/types/community').AsaasStatusResponse>('/backend/v1/asaas/status')
 }
 
+export async function syncAsaasWebhook(): Promise<{
+  success: boolean
+  action?: string
+  api_status?: number
+  webhook_id?: string
+  webhook_url?: string
+  webhook_status?: string
+  events?: string[]
+}> {
+  return apiPost('/backend/v1/asaas/sync-webhook', {})
+}
+
 export async function sendWhatsAppTest(data: {
   phone: string
   message?: string

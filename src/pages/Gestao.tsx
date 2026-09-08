@@ -297,6 +297,53 @@ export default function Gestao() {
     }
   }, [selectedClassId, allUsers])
 
+  // Subscrição Realtime para a coleção 'enrollments' (mantém o Painel Financeiro sempre atualizado em tempo real)
+  useEffect(() => {
+    if (!isAdmin) return
+
+    const unsubEnrollments = pb
+      .collection('enrollments')
+      .subscribe('*', (e) => {
+        const record = e.record as unknown as EnrollmentRecord
+        if (e.action === 'create') {
+          setFinancialEnrollments((prev) => {
+            if (prev.some((item) => item.id === record.id)) return prev
+            return [record, ...prev]
+          })
+          if (record.class === selectedClassId) {
+            setEnrollments((prev) => {
+              if (prev.some((item) => item.id === record.id)) return prev
+              return [record, ...prev]
+            })
+          }
+        } else if (e.action === 'update') {
+          setFinancialEnrollments((prev) =>
+            prev.map((item) => (item.id === record.id ? { ...item, ...record } : item)),
+          )
+          if (record.class === selectedClassId) {
+            setEnrollments((prev) =>
+              prev.map((item) => (item.id === record.id ? { ...item, ...record } : item)),
+            )
+          }
+        } else if (e.action === 'delete') {
+          setFinancialEnrollments((prev) => prev.filter((item) => item.id !== record.id))
+          if (record.class === selectedClassId) {
+            setEnrollments((prev) => prev.filter((item) => item.id !== record.id))
+          }
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      void unsubEnrollments.then(() =>
+        pb
+          .collection('enrollments')
+          .unsubscribe('*')
+          .catch(() => {}),
+      )
+    }
+  }, [isAdmin, selectedClassId])
+
   // Cronômetro da aula
   useEffect(() => {
     if (timerRunning) {
