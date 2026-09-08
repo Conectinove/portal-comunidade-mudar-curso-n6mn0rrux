@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   Calendar,
   CheckCircle2,
@@ -25,12 +25,18 @@ import { Surface } from '@/components/community/CommunityUI'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { maskCpf, maskDate, maskPhone, maskRg, maskCep, validateCpf } from '@/lib/masks'
-import { fetchAddressByCep, validateCoupon, submitPresencialEnrollment } from '@/services/community'
+import {
+  fetchAddressByCep,
+  validateCoupon,
+  submitPresencialEnrollment,
+  getFinancialRules,
+} from '@/services/community'
 import type {
   CourseClassRecord,
   CourseRecord,
   CheckoutSettingsRecord,
   PresencialEnrollmentResponse,
+  EnrollmentFinancialRulesRecord,
 } from '@/types/community'
 
 export interface WizardFormData {
@@ -138,6 +144,17 @@ export function NovaMatriculaWizard({
   const [submitting, setSubmitting] = useState(false)
   const [createdResult, setCreatedResult] = useState<PresencialEnrollmentResponse | null>(null)
 
+  // Regras financeiras sincronizadas com enrollment_financial_rules
+  const [financialRules, setFinancialRules] = useState<EnrollmentFinancialRulesRecord | null>(null)
+
+  useEffect(() => {
+    getFinancialRules()
+      .then((rules) => {
+        if (rules) setFinancialRules(rules)
+      })
+      .catch(() => {})
+  }, [])
+
   // Preços conforme o print de referência
   const basePromoPrice = checkoutConfig?.promo_price ?? 197.0
   const baseOriginalPrice = checkoutConfig?.original_price ?? 397.0
@@ -145,12 +162,19 @@ export function NovaMatriculaWizard({
   const bumpTitle = checkoutConfig?.bump_title || 'Order Bump'
   const bumpBadge = checkoutConfig?.bump_badge || 'Oferta Especial'
 
+  // Limite de parcelas lido das Regras Financeiras (padrão 12)
+  const maxInstallments = financialRules?.max_installments ?? 12
+  // Percentual de desconto PIX lido das Regras Financeiras (padrão 10%)
+  const pixDiscountPercent = financialRules?.pix_discount_percentage ?? 10
+
   // Cálculos financeiros
   const bumpTotal = formData.include_order_bump ? bumpPrice : 0
   const subtotalWithCoupon = Math.max(0, basePromoPrice - appliedDiscount)
-  // Desconto PIX de 10%
+  // Desconto PIX calculado dinamicamente com base nas regras financeiras
   const pixDiscount =
-    formData.payment_method === 'PIX' ? Math.round(subtotalWithCoupon * 0.1 * 100) / 100 : 0
+    formData.payment_method === 'PIX'
+      ? Math.round(subtotalWithCoupon * (pixDiscountPercent / 100) * 100) / 100
+      : 0
   const finalTotal =
     formData.payment_method === 'GRATIS'
       ? 0
@@ -956,7 +980,9 @@ export function NovaMatriculaWizard({
                   >
                     <span className="text-sm">💳</span>
                     <strong className="text-[11px] font-black mt-1">Cartão</strong>
-                    <span className="text-[9px] text-muted-foreground leading-tight">Até 12x</span>
+                    <span className="text-[9px] text-muted-foreground leading-tight">
+                      Até {maxInstallments}x
+                    </span>
                   </button>
 
                   {/* Opção Boleto */}
@@ -972,19 +998,22 @@ export function NovaMatriculaWizard({
                   >
                     <span className="text-sm">📄</span>
                     <strong className="text-[11px] font-black mt-1">Boleto</strong>
-                    <span className="text-[9px] text-muted-foreground leading-tight">Até 12x</span>
+                    <span className="text-[9px] text-muted-foreground leading-tight">
+                      Até {maxInstallments}x
+                    </span>
                   </button>
                 </div>
 
-                {/* Bloco Verde % Desconto PIX: 10% do Print */}
+                {/* Bloco Verde % Desconto PIX integrado às Regras Financeiras */}
                 {formData.payment_method === 'PIX' && (
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-1 dark:border-emerald-900/50 dark:bg-emerald-950/20">
                     <h5 className="text-xs font-black text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                      <span>%</span> Desconto PIX: 10%
+                      <span>%</span> Desconto PIX: {pixDiscountPercent}%
                     </h5>
                     <p className="text-xs text-emerald-900 dark:text-emerald-200">
                       Pague <strong>R$ {finalTotal.toFixed(2).replace('.', ',')}</strong> à vista
-                      via PIX. QR Code gerado após confirmar o pedido.
+                      via PIX (-{pixDiscountPercent}% configurado nas regras financeiras). QR Code
+                      gerado após confirmar o pedido.
                     </p>
                   </div>
                 )}

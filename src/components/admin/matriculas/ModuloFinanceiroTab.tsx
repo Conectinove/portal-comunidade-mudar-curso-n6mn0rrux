@@ -50,12 +50,14 @@ import {
   saveContractSettings,
   sendFinancialReminder,
   updateCashFlowRecord,
+  getFinancialRules,
 } from '@/services/community'
 import type {
   CashFlowRecord,
   EnrollmentRecord,
   StudentContractRecord,
   ContractSettingsRecord,
+  EnrollmentFinancialRulesRecord,
 } from '@/types/community'
 
 export interface FinancialInstallmentItem {
@@ -98,10 +100,15 @@ export function ModuloFinanceiroTab({
   // Configurações
   const [configModalOpen, setConfigModalOpen] = useState(false)
   const [settings, setSettings] = useState<ContractSettingsRecord | null>(null)
+  const [financialRules, setFinancialRules] = useState<EnrollmentFinancialRulesRecord | null>(null)
   const [savingSettings, setSavingSettings] = useState(false)
   const [dueDayInput, setDueDayInput] = useState<number>(10)
   const [advanceDaysInput, setAdvanceDaysInput] = useState<number>(3)
   const [reminderTemplateInput, setReminderTemplateInput] = useState<string>('')
+
+  // Multa e juros dinâmicos vindos de enrollment_financial_rules
+  const lateFeePercent = financialRules?.late_fee_percentage ?? 2.0
+  const monthlyInterestPercent = financialRules?.monthly_interest_percentage ?? 1.0
 
   // Dados
   const [cashFlow, setCashFlow] = useState<CashFlowRecord[]>([])
@@ -120,25 +127,34 @@ export function ModuloFinanceiroTab({
       if (isManualRefresh) setRefreshing(true)
       else setLoading(true)
 
-      const [cfList, enrList, contList, sett] = await Promise.all([
+      const [cfList, enrList, contList, sett, finRules] = await Promise.all([
         listCashFlowRecords().catch(() => []),
         listEnrollments().catch(() => []),
         listStudentContracts().catch(() => []),
         getContractSettings().catch(() => null),
+        getFinancialRules().catch(() => null),
       ])
 
       setCashFlow(cfList)
       setEnrollments(enrList)
       setContracts(contList)
 
+      if (finRules) {
+        setFinancialRules(finRules)
+      }
+
       if (sett) {
         setSettings(sett)
         setDueDayInput(sett.reminders_due_day || 10)
-        setAdvanceDaysInput(sett.reminders_advance_days || 3)
+        // Ler dias antes do vencimento com preferência para as regras financeiras da migração 0054
+        const daysBefore = finRules?.reminder_days_before ?? sett.reminders_advance_days ?? 3
+        setAdvanceDaysInput(daysBefore)
         setReminderTemplateInput(
           sett.whatsapp_reminder_template ||
             'Olá, {{nome}}! 📚 Lembramos que sua mensalidade referente ao curso {{curso}} tem vencimento em {{vencimento}}, no valor de R$ {{valor}}. Evite juros acessando a 2ª via: {{link}}',
         )
+      } else if (finRules) {
+        setAdvanceDaysInput(finRules.reminder_days_before || 3)
       }
 
       if (isManualRefresh) toast.success('Módulo Financeiro atualizado com sucesso!')
@@ -489,10 +505,12 @@ export function ModuloFinanceiroTab({
             <div>
               <strong className="text-sm font-black block">
                 ⚠ {metrics.countAtrasadas} parcela(s) em atraso — Total: R${' '}
-                {metrics.totalAtrasadas.toFixed(2).replace('.', ',')}
+                {metrics.totalAtrasadas.toFixed(2).replace('.', ',')} (Incidência de multa{' '}
+                {lateFeePercent}% e juros de {monthlyInterestPercent}% a.m.)
               </strong>
               <p className="text-xs text-rose-700/80 font-medium dark:text-rose-300/80">
-                Acesse a aba "Cobranças" para enviar lembretes via WhatsApp
+                Acesse a aba "Cobranças" para enviar lembretes via WhatsApp (antecedência
+                configurada de {advanceDaysInput} dias)
               </p>
             </div>
           </div>
