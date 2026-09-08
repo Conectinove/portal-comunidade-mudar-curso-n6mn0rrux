@@ -1,6 +1,28 @@
-import { ExternalLink, FileText, Film, X } from 'lucide-react'
+import React, { useState } from 'react'
+import {
+  ExternalLink,
+  FileText,
+  Film,
+  X,
+  Lock,
+  Sparkles,
+  FlaskConical,
+  FileArchive,
+  Volume2,
+  CheckCircle2,
+  Play,
+  Share2,
+  MessageCircle,
+  Twitter,
+  Instagram,
+  Music2,
+  Code,
+  AlertCircle,
+  ShieldAlert,
+} from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
   DialogContent,
@@ -8,8 +30,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { fileUrl } from '@/services/community'
-import type { ClassroomLessonRecord } from '@/types/community'
+import type {
+  ClassroomLessonRecord,
+  LessonEmbedItem,
+  LessonExternalLinkItem,
+} from '@/types/community'
+import { useAuth } from '@/contexts/AuthContext'
+import { toast } from 'sonner'
 
 interface LessonPlayerModalProps {
   lesson: ClassroomLessonRecord | null
@@ -17,115 +46,624 @@ interface LessonPlayerModalProps {
   onClose: () => void
 }
 
-function getEmbedUrl(url: string): string | null {
-  if (!url) return null
-  // YouTube
-  const ytMatch = url.match(
-    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/,
-  )
-  if (ytMatch && ytMatch[1]) {
-    return `https://www.youtube.com/embed/${ytMatch[1]}`
+/**
+ * Converte segundos ou strings de formato "MM:SS" / "HH:MM:SS" para segundos numéricos
+ */
+function parseTimeToSeconds(timeStr?: string): number | null {
+  if (!timeStr) return null
+  const cleaned = timeStr.trim()
+  if (/^\d+$/.test(cleaned)) return parseInt(cleaned, 10)
+
+  const parts = cleaned.split(':').map((p) => parseInt(p, 10))
+  if (parts.some(isNaN)) return null
+
+  if (parts.length === 2) {
+    return parts[0] * 60 + parts[1]
   }
-  // Vimeo
-  const vimeoMatch = url.match(/vimeo\.com\/(\d+)/)
-  if (vimeoMatch && vimeoMatch[1]) {
-    return `https://player.vimeo.com/video/${vimeoMatch[1]}`
+  if (parts.length === 3) {
+    return parts[0] * 3600 + parts[1] * 60 + parts[2]
   }
   return null
 }
 
+/**
+ * Converte URLs de YouTube para formato embed seguro com parâmetros start e end
+ */
+function getYouTubeEmbedUrl(url: string, start?: string, end?: string): string | null {
+  if (!url) return null
+  const ytMatch = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/,
+  )
+  if (!ytMatch || !ytMatch[1]) return null
+
+  const videoId = ytMatch[1]
+  const params = new URLSearchParams()
+  params.set('rel', '0')
+  const startSec = parseTimeToSeconds(start)
+  const endSec = parseTimeToSeconds(end)
+  if (startSec !== null && startSec >= 0) params.set('start', String(startSec))
+  if (endSec !== null && endSec > 0) params.set('end', String(endSec))
+
+  return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`
+}
+
+/**
+ * Converte URLs de Vimeo para formato embed
+ */
+function getVimeoEmbedUrl(url: string, start?: string): string | null {
+  if (!url) return null
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)
+  if (!vimeoMatch || !vimeoMatch[1]) return null
+
+  const videoId = vimeoMatch[1]
+  const startSec = parseTimeToSeconds(start)
+  const hash = startSec ? `#t=${startSec}s` : ''
+  return `https://player.vimeo.com/video/${videoId}${hash}`
+}
+
 export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalProps) {
+  const { user } = useAuth()
+  const [completedLabTasks, setCompletedLabTasks] = useState<Record<string, boolean>>({})
+  const [activeTab, setActiveTab] = useState<'video' | 'lab' | 'scorm' | 'links'>('video')
+
   if (!lesson) return null
+
+  // ====================================================================
+  // VERIFICAÇÃO DE REGRA PREMIUM (Bloqueio por Plano ou XP)
+  // ====================================================================
+  const isUserAdmin = user?.role === 'admin'
+  const isPremiumLesson = Boolean(lesson.is_premium)
+  const requiredXp = lesson.premium_min_xp || 0
+  const userTotalXp = user?.xp_total || 0
+
+  // Se for admin, nunca bloqueia; caso contrário, verifica requisitos de XP/Plano
+  const isLockedByXp = isPremiumLesson && !isUserAdmin && userTotalXp < requiredXp
 
   const directVideoUrl = lesson.video_file ? fileUrl(lesson, lesson.video_file) : null
   const directPdfUrl = lesson.pdf_file ? fileUrl(lesson, lesson.pdf_file) : null
-  const embedUrl = lesson.video_url ? getEmbedUrl(lesson.video_url) : null
+  const rawEmbeds: LessonEmbedItem[] = Array.isArray(lesson.embeds) ? lesson.embeds : []
+  const externalLinks: LessonExternalLinkItem[] = Array.isArray(lesson.external_links)
+    ? lesson.external_links
+    : []
+  const labConfig = lesson.lab_config
+  const isLabActive = Boolean(labConfig?.enabled)
+  const scormConfig = lesson.scorm_config
+  const scormFileUrl = lesson.scorm_file
+    ? fileUrl(lesson, lesson.scorm_file)
+    : scormConfig?.file_url
+
+  // URL do vídeo principal da aula
+  const mainVideoEmbedUrl = lesson.video_url
+    ? getYouTubeEmbedUrl(lesson.video_url) || getVimeoEmbedUrl(lesson.video_url)
+    : null
+
+  const toggleLabTask = (taskId: string) => {
+    setCompletedLabTasks((prev) => {
+      const updated = { ...prev, [taskId]: !prev[taskId] }
+      if (updated[taskId]) {
+        toast.success('Tarefa do laboratório marcada como realizada!')
+      }
+      return updated
+    })
+  }
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <div className="flex items-center gap-2">
-            <span className="soft-badge text-[10px]">
-              Aula #{lesson.order || 1} · {lesson.track}
-            </span>
-            <span className="text-xs text-muted-foreground">{lesson.duration_minutes} min</span>
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl p-0 gap-0 rounded-3xl border border-neutral-200 bg-white">
+        {/* Cabeçalho da Aula */}
+        <div className="p-6 border-b border-neutral-100 bg-neutral-50/50 rounded-t-3xl space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#8031dc] text-white">
+                Aula #{lesson.order || 1}
+              </span>
+              <span className="text-xs font-semibold text-neutral-600">
+                {lesson.track || 'Informática'}
+              </span>
+              <span className="text-xs text-neutral-400">•</span>
+              <span className="text-xs font-medium text-neutral-500">
+                {lesson.duration_minutes || 15} min
+              </span>
+
+              {isPremiumLesson && (
+                <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[10px] font-bold gap-1">
+                  <Sparkles className="w-3 h-3 text-amber-600" />
+                  Premium
+                </Badge>
+              )}
+            </div>
           </div>
-          <DialogTitle className="text-xl font-black">{lesson.title}</DialogTitle>
+
+          <DialogTitle className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
+            {lesson.title}
+          </DialogTitle>
+
           {lesson.description && (
-            <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
+            <DialogDescription className="text-xs leading-relaxed text-neutral-600">
               {lesson.description}
             </DialogDescription>
           )}
-        </DialogHeader>
+        </div>
 
-        <div className="space-y-4 py-2">
-          {/* Player de Vídeo */}
-          {directVideoUrl ? (
-            <div className="overflow-hidden rounded-2xl bg-black shadow-lg">
-              <video
-                controls
-                controlsList="nodownload"
-                className="w-full max-h-[420px] aspect-video object-contain bg-black"
-                src={directVideoUrl}
-              >
-                Seu navegador não suporta a tag de vídeo.
-              </video>
+        {/* ================================================================
+            SEÇÃO BLOQUEADA POR REGRA PREMIUM
+            ================================================================ */}
+        {isLockedByXp ? (
+          <div className="p-8 text-center space-y-4 max-w-lg mx-auto py-12">
+            <div className="w-16 h-16 rounded-3xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto shadow-sm">
+              <Lock className="w-8 h-8" />
             </div>
-          ) : embedUrl ? (
-            <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-lg">
-              <iframe
-                src={embedUrl}
-                title={lesson.title}
-                className="h-full w-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-          ) : lesson.video_url ? (
-            <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-4 text-center dark:border-violet-900 dark:bg-violet-950/20">
-              <Film className="mx-auto h-8 w-8 text-violet-500 mb-2" />
-              <p className="text-xs font-bold">Vídeo disponível via link externo:</p>
-              <a
-                href={lesson.video_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 mt-2 text-xs font-extrabold text-violet-600 hover:underline dark:text-violet-400"
-              >
-                Abrir vídeo em nova aba <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-          ) : null}
 
-          {/* Materiais e PDFs anexados */}
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            {directPdfUrl && (
-              <a
-                href={directPdfUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-pink-500 px-4 text-xs font-black text-white hover:bg-pink-600 shadow-sm transition"
+            <div className="space-y-2">
+              <h3 className="text-lg font-black text-neutral-900">Conteúdo Exclusivo Premium</h3>
+              <p className="text-xs text-neutral-600 leading-relaxed">
+                {lesson.premium_lock_message ||
+                  'Esta aula é exclusiva para alunos com plano ativo ou nível de experiência mínimo configurado.'}
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 space-y-1">
+              <div className="flex justify-between font-bold">
+                <span>XP necessário:</span>
+                <span>{requiredXp} XP</span>
+              </div>
+              <div className="flex justify-between font-medium text-neutral-600">
+                <span>Seu XP atual:</span>
+                <span>{userTotalXp} XP</span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-neutral-400">
+              Conclua outras aulas ou participe dos simulados da comunidade para acumular XP e
+              desbloquear este conteúdo!
+            </p>
+          </div>
+        ) : (
+          /* ================================================================
+              CONTEÚDO DA AULA COMPLETO (VÍDEO / INCORPORAÇÕES / LAB / SCORM / LINKS)
+              ================================================================ */
+          <div className="p-6 space-y-6">
+            {/* Abas Superiores se houver Lab ou SCORM */}
+            {(isLabActive || scormFileUrl || externalLinks.length > 0) && (
+              <Tabs
+                value={activeTab}
+                onValueChange={(v) => setActiveTab(v as any)}
+                className="w-full"
               >
-                <FileText className="h-4 w-4" />
-                Abrir PDF da Aula (Nova Aba)
-                <ExternalLink className="h-3 w-3" />
-              </a>
+                <TabsList className="grid grid-cols-4 bg-neutral-100/80 p-1 rounded-2xl h-11">
+                  <TabsTrigger
+                    value="video"
+                    className="rounded-xl text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#8031dc] data-[state=active]:shadow-xs gap-1.5"
+                  >
+                    <Film className="w-3.5 h-3.5" />
+                    <span>Conteúdo & Mídia</span>
+                  </TabsTrigger>
+
+                  <TabsTrigger
+                    value="lab"
+                    disabled={!isLabActive}
+                    className="rounded-xl text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#8031dc] data-[state=active]:shadow-xs gap-1.5 disabled:opacity-40"
+                  >
+                    <FlaskConical className="w-3.5 h-3.5" />
+                    <span>Laboratório</span>
+                    {isLabActive && (
+                      <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse" />
+                    )}
+                  </TabsTrigger>
+
+                  <TabsTrigger
+                    value="scorm"
+                    disabled={!scormFileUrl}
+                    className="rounded-xl text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#8031dc] data-[state=active]:shadow-xs gap-1.5 disabled:opacity-40"
+                  >
+                    <FileArchive className="w-3.5 h-3.5" />
+                    <span>SCORM</span>
+                  </TabsTrigger>
+
+                  <TabsTrigger
+                    value="links"
+                    disabled={externalLinks.length === 0}
+                    className="rounded-xl text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#8031dc] data-[state=active]:shadow-xs gap-1.5 disabled:opacity-40"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Links ({externalLinks.length})</span>
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
             )}
 
-            {lesson.material_url && (
-              <a
-                href={lesson.material_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-violet-200 bg-white px-4 text-xs font-bold text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:bg-white/5 dark:text-violet-300 transition"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                Material Complementar / Link
-              </a>
+            {/* ABA 1: CONTEÚDO PRINCIPAL & MÍDIAS INCORPORADAS */}
+            {activeTab === 'video' && (
+              <div className="space-y-6 animate-in fade-in-50">
+                {/* 1. Mídia Principal (Upload de Arquivo ou URL direta) */}
+                {directVideoUrl ? (
+                  <div className="overflow-hidden rounded-2xl bg-black shadow-lg">
+                    <video
+                      controls
+                      controlsList="nodownload"
+                      className="w-full max-h-[420px] aspect-video object-contain bg-black"
+                      src={directVideoUrl}
+                    >
+                      Seu navegador não suporta a tag de vídeo.
+                    </video>
+                  </div>
+                ) : mainVideoEmbedUrl ? (
+                  <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-lg">
+                    <iframe
+                      src={mainVideoEmbedUrl}
+                      title={lesson.title}
+                      className="h-full w-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : lesson.video_url ? (
+                  <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-5 text-center space-y-2">
+                    <Film className="mx-auto h-8 w-8 text-violet-500" />
+                    <p className="text-xs font-bold text-neutral-800">
+                      Vídeo disponível via link externo:
+                    </p>
+                    <a
+                      href={lesson.video_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#8031dc] hover:underline"
+                    >
+                      Abrir vídeo em nova aba <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                ) : null}
+
+                {/* 2. Mídias Incorporadas Salvas na Aba Incorporar (YouTube, Vimeo, TikTok, Instagram, Twitter, Áudio, Custom) */}
+                {rawEmbeds.length > 0 && (
+                  <div className="space-y-4 pt-2 border-t border-neutral-100">
+                    <div className="flex items-center gap-2">
+                      <Film className="w-4 h-4 text-[#8031dc]" />
+                      <h3 className="text-sm font-bold text-neutral-900">
+                        Mídias Incorporadas Complementares ({rawEmbeds.length})
+                      </h3>
+                    </div>
+
+                    <div className="space-y-4">
+                      {rawEmbeds.map((emb, idx) => {
+                        const ytUrl =
+                          emb.type === 'youtube'
+                            ? getYouTubeEmbedUrl(emb.url, emb.start_time, emb.end_time)
+                            : null
+                        const vimUrl =
+                          emb.type === 'vimeo' ? getVimeoEmbedUrl(emb.url, emb.start_time) : null
+
+                        return (
+                          <div
+                            key={emb.id || idx}
+                            className="bg-neutral-50/70 border border-neutral-200 rounded-2xl p-4 space-y-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="w-6 h-6 rounded-lg bg-violet-100 text-[#8031dc] flex items-center justify-center text-xs font-bold">
+                                  {idx + 1}
+                                </span>
+                                <h4 className="text-xs font-bold text-neutral-900">
+                                  {emb.title || `Mídia (${emb.type})`}
+                                </h4>
+                              </div>
+
+                              <div className="flex items-center gap-2 text-[11px] text-neutral-500 font-medium">
+                                <span className="capitalize">{emb.type}</span>
+                                {(emb.start_time || emb.end_time) && (
+                                  <span className="text-purple-600 font-semibold">
+                                    [{emb.start_time || '00:00'}
+                                    {emb.end_time ? ` → ${emb.end_time}` : ''}]
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Renderização real por tipo */}
+                            {emb.type === 'youtube' && ytUrl ? (
+                              <div className="aspect-video w-full rounded-xl overflow-hidden bg-black shadow-xs">
+                                <iframe
+                                  src={ytUrl}
+                                  title={emb.title || 'YouTube Media'}
+                                  className="w-full h-full border-0"
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen
+                                />
+                              </div>
+                            ) : emb.type === 'vimeo' && vimUrl ? (
+                              <div className="aspect-video w-full rounded-xl overflow-hidden bg-black shadow-xs">
+                                <iframe
+                                  src={vimUrl}
+                                  title={emb.title || 'Vimeo Media'}
+                                  className="w-full h-full border-0"
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen
+                                />
+                              </div>
+                            ) : emb.type === 'audio' ? (
+                              <div className="p-3 bg-white rounded-xl border border-neutral-200 flex flex-col gap-2">
+                                <div className="flex items-center gap-2 text-xs text-neutral-700 font-semibold">
+                                  <Volume2 className="w-4 h-4 text-[#8031dc]" />
+                                  <span>Player de Áudio</span>
+                                </div>
+                                <audio controls className="w-full h-10" src={emb.url}>
+                                  Seu navegador não suporta a tag de áudio.
+                                </audio>
+                              </div>
+                            ) : emb.type === 'custom' && emb.url.includes('<iframe') ? (
+                              <div
+                                className="aspect-video w-full rounded-xl overflow-hidden bg-neutral-900 shadow-xs flex items-center justify-center [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0"
+                                dangerouslySetInnerHTML={{ __html: emb.url }}
+                              />
+                            ) : (
+                              <div className="p-3 bg-white rounded-xl border border-neutral-200 flex items-center justify-between gap-3 text-xs">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {emb.type === 'tiktok' && (
+                                    <Music2 className="w-4 h-4 text-pink-500 shrink-0" />
+                                  )}
+                                  {emb.type === 'instagram' && (
+                                    <Instagram className="w-4 h-4 text-rose-500 shrink-0" />
+                                  )}
+                                  {emb.type === 'twitter' && (
+                                    <Twitter className="w-4 h-4 text-sky-500 shrink-0" />
+                                  )}
+                                  {emb.type === 'custom' && (
+                                    <Code className="w-4 h-4 text-neutral-500 shrink-0" />
+                                  )}
+                                  <span className="truncate text-neutral-600 font-mono text-[11px]">
+                                    {emb.url}
+                                  </span>
+                                </div>
+
+                                <a
+                                  href={emb.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#8031dc] text-white text-xs font-bold hover:bg-[#6d28d9] shrink-0"
+                                >
+                                  <span>Visualizar Mídia</span>
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. Conteúdo HTML ou Texto da Aula */}
+                {lesson.content && (
+                  <div className="pt-2 border-t border-neutral-100 space-y-2">
+                    <h3 className="text-sm font-bold text-neutral-900">Apostila / Texto da Aula</h3>
+                    <div
+                      className="prose prose-sm max-w-none text-xs text-neutral-700 leading-relaxed bg-neutral-50 p-4 rounded-2xl border border-neutral-200"
+                      dangerouslySetInnerHTML={{ __html: lesson.content }}
+                    />
+                  </div>
+                )}
+
+                {/* 4. Materiais e PDFs anexados */}
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100">
+                  {directPdfUrl && (
+                    <a
+                      href={directPdfUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-9 items-center gap-2 rounded-xl bg-pink-500 px-4 text-xs font-black text-white hover:bg-pink-600 shadow-xs transition"
+                    >
+                      <FileText className="h-4 w-4" />
+                      Abrir PDF da Aula (Nova Aba)
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+
+                  {lesson.material_url && (
+                    <a
+                      href={lesson.material_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-9 items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-bold text-violet-700 hover:bg-violet-50 transition"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Material Complementar
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ABA 2: LABORATÓRIO PRÁTICO (ATIVIDADE DO LAB) */}
+            {activeTab === 'lab' && isLabActive && labConfig && (
+              <div className="space-y-5 animate-in fade-in-50">
+                <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#8031dc] text-white flex items-center justify-center shrink-0">
+                    <FlaskConical className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1 min-w-0">
+                    <h3 className="text-sm font-black text-neutral-900">
+                      {labConfig.title || 'Laboratório Prático'}
+                    </h3>
+                    <p className="text-xs text-neutral-600">
+                      {labConfig.description ||
+                        'Execute as tarefas práticas abaixo para fixar os conceitos aplicados desta aula.'}
+                    </p>
+                    {labConfig.estimated_minutes && (
+                      <span className="inline-block text-[10px] font-bold text-purple-700">
+                        Tempo estimado: {labConfig.estimated_minutes} min
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {labConfig.instructions && (
+                  <div className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-2">
+                    <h4 className="text-xs font-bold text-neutral-800">Instruções Gerais:</h4>
+                    <p className="text-xs text-neutral-600 whitespace-pre-line leading-relaxed">
+                      {labConfig.instructions}
+                    </p>
+                  </div>
+                )}
+
+                {/* Tarefas Práticas com Checkbox */}
+                {labConfig.tasks && labConfig.tasks.length > 0 && (
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-black text-neutral-900 uppercase tracking-wider">
+                      Passo a Passo de Execução:
+                    </h4>
+
+                    <div className="space-y-2.5">
+                      {labConfig.tasks.map((task, idx) => {
+                        const isDone = Boolean(completedLabTasks[task.id || String(idx)])
+
+                        return (
+                          <div
+                            key={task.id || idx}
+                            onClick={() => toggleLabTask(task.id || String(idx))}
+                            className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start gap-3.5 ${
+                              isDone
+                                ? 'bg-emerald-50/50 border-emerald-300'
+                                : 'bg-white border-neutral-200 hover:border-violet-300'
+                            }`}
+                          >
+                            <span
+                              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition ${
+                                isDone
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'border border-neutral-300 text-neutral-400'
+                              }`}
+                            >
+                              {isDone ? (
+                                <CheckCircle2 className="w-4 h-4 stroke-[3]" />
+                              ) : (
+                                <span className="text-[11px] font-bold">{idx + 1}</span>
+                              )}
+                            </span>
+
+                            <div className="space-y-1 min-w-0 flex-1">
+                              <h5
+                                className={`text-xs font-bold ${
+                                  isDone ? 'line-through text-neutral-500' : 'text-neutral-900'
+                                }`}
+                              >
+                                {task.title}
+                              </h5>
+                              <p className="text-xs text-neutral-600 leading-relaxed">
+                                {task.instruction}
+                              </p>
+                              {task.expected_result && (
+                                <p className="text-[11px] text-purple-700 bg-purple-50 p-2 rounded-xl mt-1 border border-purple-100">
+                                  <strong>Resultado esperado:</strong> {task.expected_result}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {labConfig.starter_code_or_data && (
+                  <div className="p-4 rounded-2xl bg-neutral-900 text-neutral-100 space-y-2">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-purple-300 block">
+                      Dados / Código Base
+                    </span>
+                    <pre className="text-xs font-mono overflow-x-auto whitespace-pre-wrap">
+                      {labConfig.starter_code_or_data}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ABA 3: PACOTE SCORM */}
+            {activeTab === 'scorm' && scormFileUrl && (
+              <div className="space-y-4 animate-in fade-in-50">
+                <div className="p-5 rounded-2xl bg-purple-50/60 border border-purple-200 space-y-3 text-center sm:text-left sm:flex sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-[#8031dc] text-white flex items-center justify-center shrink-0 mx-auto sm:mx-0">
+                      <FileArchive className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-neutral-900">
+                        {scormConfig?.package_name || 'Pacote SCORM Interativo'}
+                      </h4>
+                      <p className="text-xs text-neutral-500">
+                        Versão {scormConfig?.version || '1.2'} · Acesso completo às simulações
+                      </p>
+                    </div>
+                  </div>
+
+                  <a
+                    href={scormFileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#8031dc] hover:bg-[#6d28d9] text-white text-xs font-bold shadow-xs transition"
+                  >
+                    <span>Abrir SCORM em Nova Janela</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+
+                {/* Prévia em iFrame se for HTML/URL direta */}
+                {scormConfig?.entry_url ? (
+                  <div className="aspect-[16/10] w-full rounded-2xl overflow-hidden border border-neutral-200 shadow-sm">
+                    <iframe
+                      src={scormConfig.entry_url}
+                      title="SCORM Player"
+                      className="w-full h-full border-0"
+                    />
+                  </div>
+                ) : (
+                  <p className="text-xs text-neutral-500 text-center py-4">
+                    O pacote SCORM está pronto para download ou execução no LMS integrado.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* ABA 4: LINKS EXTERNOS */}
+            {activeTab === 'links' && (
+              <div className="space-y-3 animate-in fade-in-50">
+                <h3 className="text-sm font-bold text-neutral-900">
+                  Referências e Links Externos Recomendados
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {externalLinks.map((link) => (
+                    <a
+                      key={link.id}
+                      href={link.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="p-4 rounded-2xl border border-neutral-200 bg-white hover:border-[#8031dc] hover:shadow-xs transition group flex items-start justify-between gap-3"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <h4 className="text-xs font-bold text-neutral-900 group-hover:text-[#8031dc] transition truncate">
+                          {link.title}
+                        </h4>
+                        <p className="text-[11px] text-neutral-500 font-mono truncate">
+                          {link.url}
+                        </p>
+                        {link.category && (
+                          <span className="inline-block text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
+                            {link.category}
+                          </span>
+                        )}
+                      </div>
+
+                      <ExternalLink className="w-4 h-4 text-neutral-400 group-hover:text-[#8031dc] shrink-0 mt-0.5" />
+                    </a>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
-        </div>
+        )}
       </DialogContent>
     </Dialog>
   )
 }
+export default LessonPlayerModal

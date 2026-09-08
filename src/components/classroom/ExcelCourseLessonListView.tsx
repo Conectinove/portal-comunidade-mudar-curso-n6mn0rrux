@@ -28,7 +28,7 @@ import {
 import { ClassroomLessonRecord, CourseHeaderSettings } from '@/types/community'
 import { toast } from 'sonner'
 import { updateClassroomLessonFull, createClassroomLessonFull } from '@/services/community'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 interface ExcelCourseLessonListViewProps {
   lessons: ClassroomLessonRecord[]

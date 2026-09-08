@@ -51,6 +51,8 @@ interface ModernCourseExperienceProps {
   onOpenCertificate: () => void
   onOpenCarteirinha: () => void
   onOpenLab: () => void
+  onOpenAdvancedEditor?: (lesson: ClassroomLessonRecord) => void
+  onPlayLesson?: (lesson: ClassroomLessonRecord) => void
 }
 
 export function ModernCourseExperience({
@@ -66,6 +68,8 @@ export function ModernCourseExperience({
   onOpenCertificate,
   onOpenCarteirinha,
   onOpenLab,
+  onOpenAdvancedEditor,
+  onPlayLesson,
 }: ModernCourseExperienceProps) {
   // Módulo selecionado/expandido (por padrão Módulo 1)
   const [activeModuleId, setActiveModuleId] = useState<string>('')
@@ -667,19 +671,37 @@ export function ModernCourseExperience({
                       {durMinutes}min
                     </span>
 
-                    {/* Botão de Edição Avançada Admin (Print 3) */}
+                    {/* Botão de Assistir se tiver vídeo ou player */}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        if (onPlayLesson) onPlayLesson(lesson)
+                      }}
+                      className="rounded-xl text-neutral-600 hover:text-violet-700 hover:bg-violet-50 h-8 text-xs font-semibold gap-1 px-2"
+                    >
+                      <PlayCircle className="h-3.5 w-3.5 text-violet-600" />
+                      Assistir
+                    </Button>
+
+                    {/* Botão de Edição Avançada Admin */}
                     {isAdmin && (
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => {
-                          setLessonToEdit(lesson)
-                          setLessonEditorOpen(true)
+                          if (onOpenAdvancedEditor) {
+                            onOpenAdvancedEditor(lesson)
+                          } else {
+                            setLessonToEdit(lesson)
+                            setLessonEditorOpen(true)
+                          }
                         }}
                         className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 h-8 text-xs font-bold gap-1.5 shadow-2xs"
                       >
-                        <Settings className="h-3.5 w-3.5 text-violet-600" />
+                        <Sparkles className="h-3.5 w-3.5 text-violet-600" />
                         Edição Avançada
                       </Button>
                     )}

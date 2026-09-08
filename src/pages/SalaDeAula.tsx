@@ -494,9 +494,22 @@ export default function SalaDeAula() {
         </div>
 
         {/* =========================================================
-            EXPERIÊNCIA MODERNA DO CURSO (ENTREGA 2 - PRINTS 2 E 3)
+            VISÕES DA SALA DE AULA:
+            1. 'excel' (Captura 3 fiel - Cabeçalho do Curso + Lista de Aulas)
+            2. 'modern' (Módulos, Método Conectinove e Prova)
+            3. 'all' (Catálogo com filtros e todas as trilhas)
             ========================================================= */}
-        {viewMode === 'modern' ? (
+        {viewMode === 'excel' ? (
+          <ExcelCourseLessonListView
+            lessons={lessons}
+            headerSettings={headerSettings}
+            isAdmin={isAdmin}
+            onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'incorporar')}
+            onOpenBasicEditor={(lesson) => openEditModal(lesson)}
+            onPlayLesson={(lesson) => openPlayer(lesson)}
+            onReload={() => void loadData()}
+          />
+        ) : viewMode === 'modern' ? (
           <ModernCourseExperience
             courseModules={courseModules}
             lessons={lessons}
@@ -513,6 +526,8 @@ export default function SalaDeAula() {
             onOpenCertificate={() => navigate('/certificados')}
             onOpenCarteirinha={() => navigate('/minha-conta')}
             onOpenLab={() => navigate('/simulado')}
+            onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'incorporar')}
+            onPlayLesson={(lesson) => openPlayer(lesson)}
           />
         ) : (
           <>
