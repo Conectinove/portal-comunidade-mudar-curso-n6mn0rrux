@@ -348,6 +348,89 @@ export type QuizTrack = LessonTrack | 'Geral'
 
 export type LessonProgressStatus = 'nao_iniciada' | 'em_andamento' | 'concluida'
 
+export type LessonEmbedMediaType =
+  | 'youtube'
+  | 'tiktok'
+  | 'instagram'
+  | 'twitter'
+  | 'audio'
+  | 'vimeo'
+  | 'custom'
+
+export interface LessonEmbedItem {
+  id: string
+  type: LessonEmbedMediaType
+  url: string
+  title?: string
+  start_time?: string
+  end_time?: string
+  notes?: string
+}
+
+export interface LessonLabTask {
+  id: string
+  title: string
+  instruction: string
+  expected_result?: string
+  points?: number
+}
+
+export interface LessonLabConfig {
+  enabled: boolean
+  title?: string
+  description?: string
+  instructions?: string
+  estimated_minutes?: number
+  tasks: LessonLabTask[]
+  starter_code_or_data?: string
+  solution_notes?: string
+}
+
+export interface LessonQuizQuestionOption {
+  id: string
+  text: string
+}
+
+export interface LessonQuizQuestionItem {
+  id: string
+  statement: string
+  options: LessonQuizQuestionOption[]
+  correct_option: string
+  explanation?: string
+  points?: number
+}
+
+export interface LessonQuizConfig {
+  enabled?: boolean
+  passing_score_percent?: number
+  questions: LessonQuizQuestionItem[]
+}
+
+export interface LessonExternalLinkItem {
+  id: string
+  title: string
+  url: string
+  category?: string
+}
+
+export interface LessonScormConfig {
+  package_name?: string
+  file_name?: string
+  file_url?: string
+  version?: '1.2' | '2004'
+  entry_url?: string
+  manifest_valid?: boolean
+  uploaded_at?: string
+}
+
+export interface LessonGenerationHistoryItem {
+  id: string
+  timestamp: string
+  type: string
+  prompt?: string
+  summary: string
+}
+
 export type ClassroomLessonRecord = RecordModel & {
   title: string
   description: string
@@ -359,6 +442,20 @@ export type ClassroomLessonRecord = RecordModel & {
   video_file?: string
   pdf_file?: string
   published: boolean
+  content?: string
+  course_id?: string
+  embeds?: LessonEmbedItem[]
+  lab_config?: LessonLabConfig
+  quiz_config?: LessonQuizConfig
+  scorm_config?: LessonScormConfig
+  scorm_file?: string
+  external_links?: LessonExternalLinkItem[]
+  tags?: string[]
+  admin_notes?: string
+  is_premium?: boolean
+  premium_min_plan?: string
+  premium_min_xp?: number
+  premium_lock_message?: string
 }
 
 export type LessonProgressRecord = RecordModel & {

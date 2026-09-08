@@ -47,6 +47,8 @@ import type { ClassroomLessonRecord, LessonProgressRecord, LessonTrack } from '@
 import { useNavigate } from 'react-router-dom'
 import { LessonEditorModal } from '@/components/classroom/LessonEditorModal'
 import { LessonPlayerModal } from '@/components/classroom/LessonPlayerModal'
+import { LessonAdvancedEditorModal } from '@/components/classroom/LessonAdvancedEditorModal'
+import { ExcelCourseLessonListView } from '@/components/classroom/ExcelCourseLessonListView'
 import { ModernCourseExperience } from '@/components/classroom/ModernCourseExperience'
 import { CourseTurboGeneratorModal } from '@/components/classroom/CourseTurboGeneratorModal'
 import {
@@ -98,8 +100,24 @@ export default function SalaDeAula() {
   const isAdmin = user?.role === 'admin'
   const navigate = useNavigate()
 
-  // Controle de Visualização: 'modern' (Print 2 & 3) ou 'all' (visão de catálogo tradicional)
-  const [viewMode, setViewMode] = useState<'modern' | 'all'>('modern')
+  // Controle de Visualização: 'excel' (Captura 3 fiel), 'modern' (com módulos e método conectinove) ou 'all' (catálogo com filtros)
+  const [viewMode, setViewMode] = useState<'excel' | 'modern' | 'all'>('excel')
+  const [advancedEditorOpen, setAdvancedEditorOpen] = useState(false)
+  const [advancedEditorLesson, setAdvancedEditorLesson] = useState<ClassroomLessonRecord | null>(
+    null,
+  )
+  const [advancedEditorInitialTab, setAdvancedEditorInitialTab] = useState<
+    | 'basico'
+    | 'ia_import'
+    | 'lab'
+    | 'quiz'
+    | 'scorm'
+    | 'links'
+    | 'incorporar'
+    | 'tags'
+    | 'notas'
+    | 'premium'
+  >('incorporar')
 
   const [lessons, setLessons] = useState<ClassroomLessonRecord[]>([])
   const [courseModules, setCourseModules] = useState<CourseModuleRecord[]>([])
@@ -301,6 +319,25 @@ export default function SalaDeAula() {
     setEditorOpen(true)
   }
 
+  const openAdvancedEditor = (
+    lesson: ClassroomLessonRecord,
+    tab:
+      | 'basico'
+      | 'ia_import'
+      | 'lab'
+      | 'quiz'
+      | 'scorm'
+      | 'links'
+      | 'incorporar'
+      | 'tags'
+      | 'notas'
+      | 'premium' = 'incorporar',
+  ) => {
+    setAdvancedEditorLesson(lesson)
+    setAdvancedEditorInitialTab(tab)
+    setAdvancedEditorOpen(true)
+  }
+
   const openPlayer = (lesson: ClassroomLessonRecord) => {
     setLessonToPlay(lesson)
     setPlayerOpen(true)
@@ -369,6 +406,16 @@ export default function SalaDeAula() {
         onClose={() => setEditorOpen(false)}
         onSaved={() => void loadData()}
       />
+      <LessonAdvancedEditorModal
+        open={advancedEditorOpen}
+        lesson={advancedEditorLesson}
+        initialTab={advancedEditorInitialTab}
+        onClose={() => setAdvancedEditorOpen(false)}
+        onSaved={() => {
+          void loadData()
+          toast.success('Aula atualizada com sucesso!')
+        }}
+      />
       <LessonPlayerModal
         open={playerOpen}
         lesson={lessonToPlay}
@@ -376,9 +423,21 @@ export default function SalaDeAula() {
       />
 
       <div className="mx-auto max-w-6xl space-y-6">
-        {/* Toggle superior entre a Experiência Moderna do Curso (Prints 2 e 3) e Todas as Trilhas */}
+        {/* Toggle superior com as 3 visões da Sala de Aula */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 pb-3 dark:border-violet-900/40">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={() => setViewMode('excel')}
+              className={cn(
+                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5',
+                viewMode === 'excel'
+                  ? 'bg-[#8031dc] text-white shadow-md'
+                  : 'bg-purple-50 text-purple-700 hover:bg-purple-100',
+              )}
+            >
+              <span>📖</span>
+              <span>Excel Essencial (Captura 3)</span>
+            </button>
             <button
               onClick={() => setViewMode('modern')}
               className={cn(
@@ -389,7 +448,7 @@ export default function SalaDeAula() {
               )}
             >
               <span>💻</span>
-              <span>Informática Essencial (Novo Modelo)</span>
+              <span>Módulos & Conectinove</span>
             </button>
             <button
               onClick={() => setViewMode('all')}
@@ -401,7 +460,7 @@ export default function SalaDeAula() {
               )}
             >
               <span>📚</span>
-              <span>Todas as Trilhas ({lessons.length} aulas)</span>
+              <span>Todas as Trilhas ({lessons.length})</span>
             </button>
           </div>
 

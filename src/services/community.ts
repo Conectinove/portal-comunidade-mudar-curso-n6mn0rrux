@@ -4532,3 +4532,44 @@ export async function generateTurboLessonContent(params: {
   }
   return res.json()
 }
+
+export async function generateTurboLab(params: {
+  lesson_title: string
+  track?: string
+  custom_prompt?: string
+}): Promise<{
+  success: boolean
+  lab: import('@/types/community').LessonLabConfig
+  lesson_title: string
+}> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-lab`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(params),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao gerar laboratório com IA Turbo')
+  }
+  return res.json()
+}
+
+export async function updateClassroomLessonFull(
+  lessonId: string,
+  data: Partial<import('@/types/community').ClassroomLessonRecord> | FormData,
+): Promise<import('@/types/community').ClassroomLessonRecord> {
+  return pb
+    .collection('classroom_lessons')
+    .update<import('@/types/community').ClassroomLessonRecord>(lessonId, data)
+}
+
+export async function createClassroomLessonFull(
+  data: Partial<import('@/types/community').ClassroomLessonRecord> | FormData,
+): Promise<import('@/types/community').ClassroomLessonRecord> {
+  return pb
+    .collection('classroom_lessons')
+    .create<import('@/types/community').ClassroomLessonRecord>(data)
+}

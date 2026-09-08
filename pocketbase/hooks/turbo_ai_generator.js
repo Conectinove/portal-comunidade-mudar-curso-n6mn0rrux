@@ -391,6 +391,130 @@ routerAdd(
 
 routerAdd(
   'POST',
+  '/backend/v1/turbo-ai/generate-lab',
+  (e) => {
+    try {
+      const authUser = e.auth
+      if (!authUser) return e.unauthorizedError('Autenticação necessária')
+      const isAdmin = authUser.getString('role') === 'admin'
+      if (!isAdmin) return e.forbiddenError('Apenas administradores podem gerar laboratório')
+
+      const body = e.requestInfo().body || {}
+      const lessonTitle = typeof body.lesson_title === 'string' ? body.lesson_title.trim() : ''
+      const track = typeof body.track === 'string' ? body.track.trim() : 'Geral'
+      const customPrompt = typeof body.custom_prompt === 'string' ? body.custom_prompt.trim() : ''
+
+      if (!lessonTitle) return e.badRequestError('Título da aula é obrigatório')
+
+      const userPrompt =
+        'Gere um Laboratório Prático / Atividade Configurável completa para a aula:\n' +
+        '- Aula: ' +
+        lessonTitle +
+        '\n' +
+        '- Trilha / Contexto: ' +
+        track +
+        '\n' +
+        (customPrompt ? '- Instruções Extras: ' + customPrompt + '\n' : '') +
+        '\n' +
+        'O resultado DEVE ser um JSON estrito no formato:\n' +
+        '{\n' +
+        '  "title": "Laboratório Prático: Nome da Atividade",\n' +
+        '  "description": "Objetivo do laboratório em 1 parágrafo",\n' +
+        '  "instructions": "Passo a passo textual detalhado para o aluno executar.",\n' +
+        '  "estimated_minutes": 25,\n' +
+        '  "tasks": [\n' +
+        '    {\n' +
+        '      "id": "task-1",\n' +
+        '      "title": "Título da Tarefa 1",\n' +
+        '      "instruction": "Instrução específica",\n' +
+        '      "expected_result": "O que o aluno deve obter ou comprovar",\n' +
+        '      "points": 10\n' +
+        '    }\n' +
+        '  ],\n' +
+        '  "starter_code_or_data": "Dados de exemplo, planilha ou código inicial (opcional)",\n' +
+        '  "solution_notes": "Critérios de avaliação e gabarito para o professor"\n' +
+        '}\n' +
+        'Forneça de 2 a 4 tarefas no array "tasks". Nenhum texto fora do JSON.'
+
+      const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
+        user_id: authUser.id,
+        title: 'Lab: ' + lessonTitle.slice(0, 50),
+      })
+
+      const res = $ai.agent('gerador-turbo-conteudo').chat({
+        user_id: authUser.id,
+        conversation_id: conv.id,
+        message: userPrompt,
+      })
+
+      let labData = null
+      try {
+        const raw = res.content || ''
+        const jsonMatch = raw.match(/\{[\s\S]*\}/)
+        if (jsonMatch) {
+          labData = JSON.parse(jsonMatch[0])
+        }
+      } catch (err) {
+        console.log('Falha ao fazer parse do JSON do Lab:', err)
+      }
+
+      if (!labData || !Array.isArray(labData.tasks)) {
+        labData = {
+          title: 'Laboratório Prático: ' + lessonTitle,
+          description: 'Atividade prática para fixação das habilidades desenvolvidas nesta aula.',
+          instructions:
+            '1. Abra o arquivo ou ferramenta indicada.\n2. Execute cada uma das tarefas abaixo.\n3. Salve seu resultado e verifique o checklist antes do envio.',
+          estimated_minutes: 20,
+          tasks: [
+            {
+              id: 'task-1',
+              title: 'Configuração do Ambiente e Início',
+              instruction: 'Abra a ferramenta e prepare a estrutura base dos dados.',
+              expected_result: 'Arquivo estruturado e salvo corretamente.',
+              points: 10,
+            },
+            {
+              id: 'task-2',
+              title: 'Aplicação da Técnica Central',
+              instruction: 'Aplique as fórmulas ou rotinas explicadas na aula.',
+              expected_result: 'Resultados calculados e formatados conforme o padrão.',
+              points: 15,
+            },
+            {
+              id: 'task-3',
+              title: 'Validação e Revisão Executiva',
+              instruction: 'Realize o checklist de auditoria e garanta que não há erros.',
+              expected_result: 'Planilha/documento pronto para entrega profissional.',
+              points: 15,
+            },
+          ],
+          starter_code_or_data: '',
+          solution_notes: 'Validar clareza, formatação visual e exatidão das fórmulas.',
+        }
+      }
+
+      return e.json(200, {
+        success: true,
+        lab: labData,
+        lesson_title: lessonTitle,
+      })
+    } catch (err) {
+      if (err instanceof SkipAiConfigError) {
+        return e.json(503, { error: 'IA temporariamente indisponível' })
+      }
+      if (err instanceof SkipAiAgentsError) {
+        return e.json(err.status || 500, {
+          error: err.status >= 500 ? 'Falha ao consultar agente' : err.message,
+        })
+      }
+      return e.json(500, { error: err.message || 'Erro ao gerar laboratório' })
+    }
+  },
+  $apis.requireAuth(),
+)
+
+routerAdd(
+  'POST',
   '/backend/v1/turbo-ai/generate-lesson-content',
   (e) => {
     try {
