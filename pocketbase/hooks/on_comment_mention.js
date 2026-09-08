@@ -6,6 +6,42 @@ onRecordAfterCreateSuccess((e) => {
     const postId = comment.getString('post')
     const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
 
+    // 1. Notificar autor do post sobre o novo comentário (incluindo card de certificado)
+    try {
+      const post = $app.findRecordById('posts', postId)
+      const postAuthorId = post.getString('author')
+      const postType = post.getString('post_type') || 'regular'
+
+      if (postAuthorId && postAuthorId !== authorId) {
+        const commentAuthor = $app.findRecordById('users', authorId)
+        const commentAuthorName = commentAuthor.getString('name') || 'Alguém'
+        const notif = new Record($app.findCollectionByNameOrId('notifications'))
+        notif.set('user', postAuthorId)
+
+        if (postType === 'certificate') {
+          notif.set('title', 'Comentaram no seu certificado! 🎓💬')
+          notif.set(
+            'body',
+            commentAuthorName +
+              ' comentou em comemoração ao seu certificado: "' +
+              (content.length > 90 ? content.slice(0, 87) + '...' : content) +
+              '"',
+          )
+        } else {
+          notif.set('title', commentAuthorName + ' comentou na sua publicação 💬')
+          notif.set(
+            'body',
+            '"' + (content.length > 100 ? content.slice(0, 97) + '...' : content) + '"',
+          )
+        }
+        notif.set('read', false)
+        $app.save(notif)
+      }
+    } catch (postAuthorErr) {
+      console.error('Falha ao notificar autor do post:', postAuthorErr)
+    }
+
+    // 2. Menções (@nome) em comentários
     const mentionRegex = /@([a-zA-Z0-9À-ÿ_.-]+)/g
     const matches = []
     let match
@@ -44,7 +80,7 @@ onRecordAfterCreateSuccess((e) => {
         if (matched) {
           notifiedIds[targetUser.id] = true
 
-          // 1. Notificação in-app
+          // Notificação in-app
           try {
             const notif = new Record($app.findCollectionByNameOrId('notifications'))
             notif.set('user', targetUser.id)
@@ -59,7 +95,7 @@ onRecordAfterCreateSuccess((e) => {
             console.error('Falha ao criar notificação in-app de menção em comentário:', notifErr)
           }
 
-          // 2. Envio de e-mail ao mencionado
+          // Envio de e-mail ao mencionado
           if (targetEmail) {
             try {
               const htmlBody =

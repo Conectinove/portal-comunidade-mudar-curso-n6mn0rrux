@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T10:15:33.214Z",
+  "generatedAt": "2026-09-08T10:21:10.036Z",
   "collections": [
     {
       "name": "users",
@@ -1424,11 +1424,36 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "is_weekly_challenge",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "challenge_starts_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "challenge_ends_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "challenge_bonus_xp",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_quizzes_track ON quizzes (track)",
-        "CREATE INDEX idx_quizzes_published ON quizzes (published)"
+        "CREATE INDEX idx_quizzes_published ON quizzes (published)",
+        "CREATE INDEX `idx_quizzes_weekly_challenge` ON `quizzes` (is_weekly_challenge)"
       ]
     },
     {

@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
   Award,
+  BarChart3,
   BookOpen,
   CalendarDays,
   CheckCircle2,
   Clock,
   Eye,
+  Flame,
   Gift,
   GraduationCap,
+  HelpCircle,
   MessageSquareText,
   Package,
   Pencil,
@@ -20,13 +23,16 @@ import {
   Sliders,
   SlidersHorizontal,
   Sparkles,
+  Target,
   Trash2,
+  TrendingDown,
   UserCheck,
   UserX,
   Users,
   XCircle,
   Zap,
 } from 'lucide-react'
+import { Progress } from '@/components/ui/progress'
 import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -62,6 +68,7 @@ import {
   createQuiz,
   updateQuiz,
   deleteQuiz,
+  getQuizAdminStats,
   setAppSetting,
   updateRedemptionStatus,
   updateReward,
@@ -74,6 +81,7 @@ import type {
   UserRecord,
   QuizRecord,
   QuizTrack,
+  QuizAdminStats,
 } from '@/types/community'
 
 export default function Admin() {
@@ -100,6 +108,8 @@ export default function Admin() {
   const [questionsQuiz, setQuestionsQuiz] = useState<QuizRecord | null>(null)
   const [quizQuestionsModalOpen, setQuizQuestionsModalOpen] = useState(false)
   const [savingQuiz, setSavingQuiz] = useState(false)
+  const [quizStats, setQuizStats] = useState<QuizAdminStats | null>(null)
+  const [loadingQuizStats, setLoadingQuizStats] = useState(false)
   const [quizForm, setQuizForm] = useState<{
     title: string
     description: string
@@ -109,6 +119,10 @@ export default function Admin() {
     xp_per_question: number
     bonus_perfect_xp: number
     published: boolean
+    is_weekly_challenge: boolean
+    challenge_starts_at: string
+    challenge_ends_at: string
+    challenge_bonus_xp: number
   }>({
     title: '',
     description: '',
@@ -118,6 +132,10 @@ export default function Admin() {
     xp_per_question: 10,
     bonus_perfect_xp: 25,
     published: true,
+    is_weekly_challenge: false,
+    challenge_starts_at: '',
+    challenge_ends_at: '',
+    challenge_bonus_xp: 50,
   })
 
   // Moderação de Posts
@@ -146,6 +164,8 @@ export default function Admin() {
   // Gerenciamento de Simulados & Quizzes
   const openNewQuizModal = () => {
     setEditingQuiz(null)
+    const now = new Date()
+    const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
     setQuizForm({
       title: '',
       description: '',
@@ -155,12 +175,18 @@ export default function Admin() {
       xp_per_question: 10,
       bonus_perfect_xp: 25,
       published: true,
+      is_weekly_challenge: false,
+      challenge_starts_at: now.toISOString().slice(0, 16),
+      challenge_ends_at: nextWeek.toISOString().slice(0, 16),
+      challenge_bonus_xp: 50,
     })
     setQuizModalOpen(true)
   }
 
   const openEditQuizModal = (quiz: QuizRecord) => {
     setEditingQuiz(quiz)
+    const now = new Date()
+    const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
     setQuizForm({
       title: quiz.title,
       description: quiz.description || '',
@@ -170,6 +196,14 @@ export default function Admin() {
       xp_per_question: quiz.xp_per_question || 10,
       bonus_perfect_xp: quiz.bonus_perfect_xp || 25,
       published: Boolean(quiz.published),
+      is_weekly_challenge: Boolean(quiz.is_weekly_challenge),
+      challenge_starts_at: quiz.challenge_starts_at
+        ? new Date(quiz.challenge_starts_at).toISOString().slice(0, 16)
+        : now.toISOString().slice(0, 16),
+      challenge_ends_at: quiz.challenge_ends_at
+        ? new Date(quiz.challenge_ends_at).toISOString().slice(0, 16)
+        : nextWeek.toISOString().slice(0, 16),
+      challenge_bonus_xp: quiz.challenge_bonus_xp || 50,
     })
     setQuizModalOpen(true)
   }
@@ -181,17 +215,38 @@ export default function Admin() {
     }
     setSavingQuiz(true)
     try {
+      const payload = {
+        ...quizForm,
+        challenge_starts_at:
+          quizForm.is_weekly_challenge && quizForm.challenge_starts_at
+            ? new Date(quizForm.challenge_starts_at).toISOString()
+            : undefined,
+        challenge_ends_at:
+          quizForm.is_weekly_challenge && quizForm.challenge_ends_at
+            ? new Date(quizForm.challenge_ends_at).toISOString()
+            : undefined,
+      }
+
       if (editingQuiz) {
-        const updated = await updateQuiz(editingQuiz.id, quizForm)
+        const updated = await updateQuiz(editingQuiz.id, payload)
         setQuizzes((prev) => prev.map((q) => (q.id === updated.id ? updated : q)))
-        toast.success('Simulado atualizado com sucesso!')
+        toast.success(
+          quizForm.is_weekly_challenge
+            ? 'Simulado atualizado como Desafio Semanal!'
+            : 'Simulado atualizado com sucesso!',
+        )
       } else {
-        const created = await createQuiz(quizForm)
+        const created = await createQuiz(payload)
         setQuizzes((prev) => [created, ...prev])
         setStats((prev) => ({ ...prev, quizzesCount: prev.quizzesCount + 1 }))
-        toast.success('Simulado criado com sucesso! Agora você pode adicionar as questões.')
+        toast.success(
+          quizForm.is_weekly_challenge
+            ? 'Desafio da Semana publicado com sucesso!'
+            : 'Simulado criado com sucesso! Agora você pode adicionar as questões.',
+        )
       }
       setQuizModalOpen(false)
+      void loadOverview()
     } catch {
       toast.error('Não foi possível salvar o simulado.')
     } finally {
@@ -225,9 +280,10 @@ export default function Admin() {
   // Carregar visão geral
   const loadOverview = async () => {
     setLoadingStats(true)
+    setLoadingQuizStats(true)
     try {
-      const [allUsers, pendingP, evs, lessons, redemps, modSetting, allQuizzes] = await Promise.all(
-        [
+      const [allUsers, pendingP, evs, lessons, redemps, modSetting, allQuizzes, quizStatsData] =
+        await Promise.all([
           listUsers(),
           listPendingPosts(),
           listEvents(),
@@ -235,8 +291,8 @@ export default function Admin() {
           listRedemptions(),
           getAppSetting('moderate_posts'),
           listQuizzes(true),
-        ],
-      )
+          getQuizAdminStats().catch(() => null),
+        ])
       const pendingRedemptions = redemps.filter((r) => r.status !== 'concluido')
       setStats({
         membersCount: allUsers.length,
@@ -250,6 +306,7 @@ export default function Admin() {
       setPendingPosts(pendingP)
       setModerateBeforePublish(modSetting)
       setQuizzes(allQuizzes)
+      setQuizStats(quizStatsData)
       setRewards(await listRewards(true))
       setRedemptions(redemps)
       setMembers(allUsers)
@@ -257,6 +314,7 @@ export default function Admin() {
       toast.error('Erro ao carregar dados do painel administrativo.')
     } finally {
       setLoadingStats(false)
+      setLoadingQuizStats(false)
     }
   }
 
@@ -714,13 +772,143 @@ export default function Admin() {
         </TabsContent>
 
         {/* TAB 2: SIMULADOS & QUIZZES */}
-        <TabsContent value="quizzes" className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <TabsContent value="quizzes" className="space-y-6">
+          {/* BLOCO DE ESTATÍSTICAS DE SIMULADOS */}
+          <div className="space-y-4 rounded-3xl bg-gradient-to-br from-violet-50/70 via-purple-50/40 to-pink-50/60 p-5 border border-violet-100 dark:from-violet-950/20 dark:via-purple-950/10 dark:to-pink-950/20 dark:border-violet-900/40">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-violet-100/80 pb-3 dark:border-violet-900/40">
+              <div className="flex items-center gap-2.5">
+                <div className="rounded-xl bg-gradient-to-tr from-violet-600 to-pink-500 p-2 text-white shadow-sm">
+                  <BarChart3 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-foreground">
+                    Estatísticas de Desempenho dos Simulados
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Média de aproveitamento por trilha e diagnóstico das questões com maior taxa de
+                    erro.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-violet-700 shadow-sm border border-violet-100 dark:bg-card dark:text-violet-300 dark:border-violet-900">
+                  🎯 {quizStats?.totalAttempts || 0} tentativas registradas
+                </span>
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-pink-700 shadow-sm border border-pink-100 dark:bg-card dark:text-pink-300 dark:border-pink-900">
+                  ⚡ Média geral: {quizStats?.overallAveragePercent || 0}%
+                </span>
+              </div>
+            </div>
+
+            {loadingQuizStats ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                <RefreshCw className="mx-auto h-5 w-5 animate-spin text-violet-600 mb-2" />
+                Processando estatísticas de tentativas e questões…
+              </div>
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {/* 1. Média de acertos por trilha */}
+                <Surface className="p-4 bg-white/90 dark:bg-card/90 shadow-sm">
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                      <Target className="h-4 w-4" /> Média de Acertos por Trilha
+                    </h4>
+                    <span className="text-[11px] font-bold text-muted-foreground">
+                      % de aproveitamento
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {quizStats?.trackStats.map((item) => (
+                      <div key={item.track} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-foreground">{item.track}</span>
+                          <span className="text-violet-700 dark:text-violet-300">
+                            {item.averageScorePercent}%
+                            <span className="text-[10px] text-muted-foreground font-medium ml-1.5">
+                              ({item.totalAttempts}{' '}
+                              {item.totalAttempts === 1 ? 'tentativa' : 'tentativas'})
+                            </span>
+                          </span>
+                        </div>
+                        <Progress
+                          value={item.averageScorePercent}
+                          className="h-2 bg-violet-100 dark:bg-violet-950/60"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </Surface>
+
+                {/* 2. Questões mais erradas */}
+                <Surface className="p-4 bg-white/90 dark:bg-card/90 shadow-sm flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+                        <TrendingDown className="h-4 w-4" /> Questões Mais Erradas (Top 10)
+                      </h4>
+                      <span className="text-[11px] font-bold text-muted-foreground">
+                        Taxa de Erro
+                      </span>
+                    </div>
+
+                    {!quizStats || quizStats.hardestQuestions.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-muted-foreground">
+                        <HelpCircle className="mx-auto h-6 w-6 text-muted-foreground/60 mb-1" />
+                        Nenhum dado de erro coletado ainda. Conforme os membros responderem aos
+                        simulados, o ranking aparecerá aqui.
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+                        {quizStats.hardestQuestions.map((q, idx) => (
+                          <div
+                            key={q.questionId}
+                            className="rounded-xl border border-rose-100 bg-rose-50/30 p-2.5 text-xs transition hover:bg-rose-50/70 dark:border-rose-950/40 dark:bg-rose-950/10"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="rounded-md bg-rose-600 text-white font-black text-[10px] px-1.5 py-0.5">
+                                  #{idx + 1}
+                                </span>
+                                <span className="rounded-full bg-violet-100 px-2 py-0.2 text-[9px] font-black text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                                  {q.track}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground font-medium truncate max-w-[140px]">
+                                  {q.quizTitle}
+                                </span>
+                              </div>
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 shrink-0">
+                                {q.errorRate}% erro ({q.timesWrong}/{q.timesAnswered})
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-xs font-semibold text-foreground line-clamp-2">
+                              {q.statement}
+                            </p>
+                            <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground pt-1 border-t border-rose-100/60 dark:border-rose-950/40">
+                              <span>
+                                Gabarito correto:{' '}
+                                <strong>Opção {q.correctOption?.toUpperCase()}</strong>
+                              </span>
+                              <span>
+                                {q.timesAnswered} {q.timesAnswered === 1 ? 'resposta' : 'respostas'}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </Surface>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
             <div>
-              <h3 className="text-base font-black">Simulados & Quizzes por Trilha</h3>
+              <h3 className="text-base font-black">Simulados & Quizzes Cadastrados</h3>
               <p className="text-xs text-muted-foreground">
-                Crie simulados personalizados escolhendo a trilha (ou Geral), edite parâmetros e
-                cadastre as questões.
+                Crie simulados, marque o <strong>Desafio da Semana</strong> com contagem regressiva
+                e cadastre as questões.
               </p>
             </div>
             <Button
@@ -733,85 +921,130 @@ export default function Admin() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {quizzes.map((quiz) => (
-              <Surface
-                key={quiz.id}
-                className={cn(
-                  'p-4 flex flex-col justify-between border-violet-100 hover:border-violet-300 transition dark:border-white/5',
-                  !quiz.published && 'opacity-70 border-dashed',
-                )}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-                      {quiz.track}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <span
-                        className={cn(
-                          'rounded-full px-2 py-0.5 text-[10px] font-black',
-                          quiz.published
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                            : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
-                        )}
-                      >
-                        {quiz.published ? 'Publicado' : 'Rascunho'}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEditQuizModal(quiz)}
-                        className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-violet-600"
-                        title="Editar simulado"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeleteQuiz(quiz.id)}
-                        className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-rose-600"
-                        title="Excluir simulado"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+            {quizzes.map((quiz) => {
+              const isChallenge = Boolean(quiz.is_weekly_challenge)
+              const hasActiveDates = Boolean(quiz.challenge_ends_at)
+              const isEnded = hasActiveDates && new Date(quiz.challenge_ends_at!) < new Date()
+
+              return (
+                <Surface
+                  key={quiz.id}
+                  className={cn(
+                    'p-4 flex flex-col justify-between border-violet-100 hover:border-violet-300 transition dark:border-white/5 relative overflow-hidden',
+                    !quiz.published && 'opacity-70 border-dashed',
+                    isChallenge &&
+                      'border-amber-300 shadow-md ring-1 ring-amber-400/40 bg-gradient-to-b from-amber-50/20 to-transparent dark:border-amber-600/40',
+                  )}
+                >
+                  {isChallenge && (
+                    <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-500 to-pink-500 text-white text-[9px] font-black uppercase px-3 py-0.5 rounded-bl-xl shadow-xs flex items-center gap-1">
+                      <Flame className="h-3 w-3 fill-current" />
+                      Desafio da Semana
                     </div>
+                  )}
+
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                          {quiz.track}
+                        </span>
+                        {isChallenge && (
+                          <span
+                            className={cn(
+                              'rounded-full px-2 py-0.5 text-[9px] font-black',
+                              isEnded
+                                ? 'bg-zinc-100 text-zinc-600 dark:bg-white/10 dark:text-zinc-400'
+                                : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+                            )}
+                          >
+                            {isEnded ? 'Desafio Expirado' : 'Desafio Ativo'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span
+                          className={cn(
+                            'rounded-full px-2 py-0.5 text-[10px] font-black',
+                            quiz.published
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
+                          )}
+                        >
+                          {quiz.published ? 'Publicado' : 'Rascunho'}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditQuizModal(quiz)}
+                          className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-violet-600"
+                          title="Editar simulado"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteQuiz(quiz.id)}
+                          className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-rose-600"
+                          title="Excluir simulado"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <h4 className="mt-2 text-sm font-black text-foreground">{quiz.title}</h4>
+                    <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+                      {quiz.description || 'Sem descrição informada.'}
+                    </p>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                      <span className="rounded-md bg-violet-50 px-2 py-0.5 font-bold dark:bg-white/5">
+                        ⏱ {quiz.duration_minutes || 20} min
+                      </span>
+                      <span className="rounded-md bg-pink-50 px-2 py-0.5 font-bold text-pink-700 dark:bg-pink-950/40 dark:text-pink-300">
+                        🎯 {quiz.difficulty || 'Intermediário'}
+                      </span>
+                      <span className="rounded-md bg-violet-50 px-2 py-0.5 font-bold text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">
+                        +{quiz.xp_per_question || 10} XP/q
+                      </span>
+                      {isChallenge && (
+                        <span className="rounded-md bg-amber-50 px-2 py-0.5 font-black text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                          ⚡ +{quiz.challenge_bonus_xp || 50} XP Desafio
+                        </span>
+                      )}
+                    </div>
+
+                    {isChallenge && quiz.challenge_ends_at && (
+                      <div className="mt-2 text-[10px] text-amber-700 dark:text-amber-300 font-bold flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        Até:{' '}
+                        {new Date(quiz.challenge_ends_at).toLocaleString('pt-BR', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })}
+                      </div>
+                    )}
                   </div>
 
-                  <h4 className="mt-2 text-sm font-black text-foreground">{quiz.title}</h4>
-                  <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                    {quiz.description || 'Sem descrição informada.'}
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                    <span className="rounded-md bg-violet-50 px-2 py-0.5 font-bold dark:bg-white/5">
-                      ⏱ {quiz.duration_minutes || 20} min
+                  <div className="mt-4 pt-3 border-t border-violet-100 dark:border-violet-900/50 flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-muted-foreground">
+                      Gabarito e questões
                     </span>
-                    <span className="rounded-md bg-pink-50 px-2 py-0.5 font-bold text-pink-700 dark:bg-pink-950/40 dark:text-pink-300">
-                      🎯 {quiz.difficulty || 'Intermediário'}
-                    </span>
-                    <span className="rounded-md bg-violet-50 px-2 py-0.5 font-bold text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">
-                      +{quiz.xp_per_question || 10} XP/q
-                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openManageQuestions(quiz)}
+                      className="h-7 rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
+                    >
+                      <BookOpen className="mr-1.5 h-3 w-3 text-violet-600" />
+                      Gerenciar Questões
+                    </Button>
                   </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-violet-100 dark:border-violet-900/50 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-muted-foreground">
-                    Gabarito e questões
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => openManageQuestions(quiz)}
-                    className="h-7 rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
-                  >
-                    <BookOpen className="mr-1.5 h-3 w-3 text-violet-600" />
-                    Gerenciar Questões
-                  </Button>
-                </div>
-              </Surface>
-            ))}
+                </Surface>
+              )
+            })}
           </div>
         </TabsContent>
 
@@ -1304,6 +1537,80 @@ export default function Admin() {
                   className="rounded-xl text-xs"
                 />
               </div>
+            </div>
+
+            {/* BLOCO DESAFIO DA SEMANA */}
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-3 dark:border-amber-900/40 dark:bg-amber-950/20">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="rounded-lg bg-amber-500 p-1 text-white">
+                    <Flame className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <strong className="block text-xs font-black text-amber-950 dark:text-amber-200">
+                      Desafio da Semana (Tempo Limitado)
+                    </strong>
+                    <span className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
+                      Destaca no topo da página de simulados com contagem regressiva e XP extra.
+                    </span>
+                  </div>
+                </div>
+                <Switch
+                  checked={quizForm.is_weekly_challenge}
+                  onCheckedChange={(val) => setQuizForm({ ...quizForm, is_weekly_challenge: val })}
+                />
+              </div>
+
+              {quizForm.is_weekly_challenge && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-amber-200/60 dark:border-amber-900/40">
+                  <div>
+                    <label className="text-[11px] font-bold text-amber-900 dark:text-amber-200 block mb-1">
+                      Início do Desafio
+                    </label>
+                    <Input
+                      type="datetime-local"
+                      value={quizForm.challenge_starts_at}
+                      onChange={(e) =>
+                        setQuizForm({ ...quizForm, challenge_starts_at: e.target.value })
+                      }
+                      className="rounded-xl text-xs bg-white dark:bg-card"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-amber-900 dark:text-amber-200 block mb-1">
+                      Fim do Desafio (Prazo)
+                    </label>
+                    <Input
+                      type="datetime-local"
+                      value={quizForm.challenge_ends_at}
+                      onChange={(e) =>
+                        setQuizForm({ ...quizForm, challenge_ends_at: e.target.value })
+                      }
+                      className="rounded-xl text-xs bg-white dark:bg-card"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-amber-900 dark:text-amber-200 block mb-1">
+                      Bônus Especial XP
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      value={quizForm.challenge_bonus_xp}
+                      onChange={(e) =>
+                        setQuizForm({
+                          ...quizForm,
+                          challenge_bonus_xp: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="rounded-xl text-xs bg-white dark:bg-card"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-between rounded-2xl bg-violet-50/50 p-3 dark:bg-white/5">

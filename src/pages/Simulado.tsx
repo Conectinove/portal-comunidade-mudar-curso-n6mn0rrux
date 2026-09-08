@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock,
   Compass,
+  Flame,
   GraduationCap,
   HelpCircle,
   History,
@@ -163,12 +164,22 @@ export default function Simulado() {
       const submissionResult = await submitQuizAttempt(activeQuiz.id, selectedAnswers)
       setResult(submissionResult)
 
-      if (submissionResult.percentage >= 70) {
+      const isChallengeWin =
+        submissionResult.is_weekly_challenge && (submissionResult.challenge_bonus_awarded || 0) > 0
+
+      if (isChallengeWin || submissionResult.percentage >= 70) {
         setConfetti(true)
-        toast.success(
-          `Excelente resultado! +${submissionResult.xp_earned} XP acumulados no seu perfil! 🎉`,
-          { description: `Aproveitamento: ${submissionResult.percentage}%` },
-        )
+        if (isChallengeWin) {
+          toast.success(
+            `🏆 Desafio Semanal Concluído com Sucesso! +${submissionResult.xp_earned} XP (+${submissionResult.challenge_bonus_awarded} de bônus)! 🎉`,
+            { description: `Aproveitamento: ${submissionResult.percentage}%` },
+          )
+        } else {
+          toast.success(
+            `Excelente resultado! +${submissionResult.xp_earned} XP acumulados no seu perfil! 🎉`,
+            { description: `Aproveitamento: ${submissionResult.percentage}%` },
+          )
+        }
       } else {
         toast.info(
           `Simulado finalizado! +${submissionResult.xp_earned} XP. Revise o gabarito comentado abaixo!`,
@@ -210,6 +221,49 @@ export default function Simulado() {
     }
     return map
   }, [attempts])
+
+  // Desafio Semanal Ativo com contagem regressiva
+  const activeWeeklyChallenge = useMemo(() => {
+    const now = Date.now()
+    return quizzes.find((q) => {
+      if (!q.is_weekly_challenge || !q.published) return false
+      if (q.challenge_starts_at && new Date(q.challenge_starts_at).getTime() > now) return false
+      if (q.challenge_ends_at && new Date(q.challenge_ends_at).getTime() < now) return false
+      return true
+    })
+  }, [quizzes])
+
+  // Timer para contagem regressiva viva
+  const [timeLeftStr, setTimeLeftStr] = useState<string>('')
+
+  useEffect(() => {
+    if (!activeWeeklyChallenge?.challenge_ends_at) {
+      setTimeLeftStr('')
+      return
+    }
+
+    const updateTimer = () => {
+      const diffMs = new Date(activeWeeklyChallenge.challenge_ends_at!).getTime() - Date.now()
+      if (diffMs <= 0) {
+        setTimeLeftStr('Encerrado')
+        return
+      }
+
+      const days = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+      const hours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
+      const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60))
+
+      if (days > 0) {
+        setTimeLeftStr(`${days}d ${hours}h ${minutes}min`)
+      } else {
+        setTimeLeftStr(`${hours}h ${minutes}min`)
+      }
+    }
+
+    updateTimer()
+    const interval = setInterval(updateTimer, 60000)
+    return () => clearInterval(interval)
+  }, [activeWeeklyChallenge])
 
   const filteredQuizzes = quizzes.filter(
     (q) => selectedTrack === 'todas' || q.track === selectedTrack,
@@ -632,6 +686,75 @@ export default function Simulado() {
               </Surface>
             )}
 
+            {/* CARD DE DESTAQUE: DESAFIO DA SEMANA (ativo por tempo limitado) */}
+            {activeWeeklyChallenge && (
+              <Surface className="relative overflow-hidden p-5 sm:p-6 border-2 border-amber-300 bg-gradient-to-br from-amber-500/15 via-pink-500/10 to-violet-500/10 shadow-lg dark:border-amber-500/40">
+                <div className="absolute -top-12 -right-12 h-40 w-40 rounded-full bg-amber-400/20 blur-2xl pointer-events-none" />
+
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+                  <div className="flex items-start gap-3.5">
+                    <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-pink-500 text-white shadow-md">
+                      <Flame className="h-7 w-7 animate-pulse" />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-amber-500 text-white px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-xs">
+                          <Flame className="h-3 w-3 fill-current" /> Desafio da Semana
+                        </span>
+                        <span className="rounded-full bg-violet-100 px-2 py-0.2 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                          {activeWeeklyChallenge.track}
+                        </span>
+                        {timeLeftStr && (
+                          <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-black text-amber-700 shadow-xs border border-amber-200 dark:bg-card dark:text-amber-300 dark:border-amber-900 flex items-center gap-1">
+                            <Clock className="h-3 w-3 animate-spin text-amber-500" />
+                            Termina em {timeLeftStr}
+                          </span>
+                        )}
+                      </div>
+
+                      <h2 className="mt-1.5 text-lg sm:text-xl font-black text-foreground">
+                        {activeWeeklyChallenge.title}
+                      </h2>
+                      <p className="mt-1 text-xs text-muted-foreground line-clamp-2 max-w-2xl">
+                        {activeWeeklyChallenge.description ||
+                          'Encare o simulado especial da semana! Garanta pontuação de XP máxima e bônus exclusivo completando dentro da janela de tempo.'}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="rounded-md bg-amber-100/90 text-amber-900 font-extrabold px-2.5 py-1 text-[11px] dark:bg-amber-950 dark:text-amber-200">
+                          ⚡ +{activeWeeklyChallenge.challenge_bonus_xp || 50} XP de Bônus Especial
+                        </span>
+                        <span className="text-[11px] text-muted-foreground font-medium">
+                          ⏱ {activeWeeklyChallenge.duration_minutes || 20} min · 🎯 Nível{' '}
+                          {activeWeeklyChallenge.difficulty || 'Intermediário'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end justify-between gap-2 shrink-0">
+                    {bestAttemptsMap.get(activeWeeklyChallenge.id) && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Você já concluiu:{' '}
+                        {bestAttemptsMap.get(activeWeeklyChallenge.id)!.percentage}%
+                      </span>
+                    )}
+                    <Button
+                      size="default"
+                      disabled={loadingQuestions}
+                      onClick={() => handleStartQuiz(activeWeeklyChallenge)}
+                      className="gradient-button rounded-full px-6 py-2.5 text-xs font-black shadow-md w-full sm:w-auto"
+                    >
+                      <Play className="mr-1.5 h-4 w-4" />
+                      {bestAttemptsMap.get(activeWeeklyChallenge.id)
+                        ? 'Repetir Desafio'
+                        : 'Encarar o Desafio Agora'}
+                    </Button>
+                  </div>
+                </div>
+              </Surface>
+            )}
+
             {/* Banner de Boas-vindas Gamificado */}
             <Surface className="overflow-hidden p-5 sm:p-6 bg-gradient-to-br from-violet-500/10 via-pink-500/5 to-transparent border-violet-100 dark:border-violet-900/40">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -715,21 +838,32 @@ export default function Simulado() {
                   return (
                     <Surface
                       key={quiz.id}
-                      className="overflow-hidden p-5 flex flex-col justify-between border-violet-100/80 transition hover:border-violet-300 dark:border-white/5 dark:hover:border-violet-700 shadow-sm"
+                      className={cn(
+                        'overflow-hidden p-5 flex flex-col justify-between border-violet-100/80 transition hover:border-violet-300 dark:border-white/5 dark:hover:border-violet-700 shadow-sm relative',
+                        quiz.is_weekly_challenge &&
+                          'border-amber-300 shadow-md ring-1 ring-amber-400/30',
+                      )}
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/40">
                           <div className="flex items-center gap-2">
                             <span className="text-2xl">{meta.emoji}</span>
                             <div>
-                              <span
-                                className={cn(
-                                  'rounded-full px-2 py-0.5 text-[10px] font-black uppercase',
-                                  meta.color,
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span
+                                  className={cn(
+                                    'rounded-full px-2 py-0.5 text-[10px] font-black uppercase',
+                                    meta.color,
+                                  )}
+                                >
+                                  {quiz.track}
+                                </span>
+                                {quiz.is_weekly_challenge && (
+                                  <span className="rounded-full bg-gradient-to-r from-amber-500 to-pink-500 text-white px-2 py-0.5 text-[9px] font-black uppercase flex items-center gap-0.5">
+                                    <Flame className="h-2.5 w-2.5 fill-current" /> Desafio
+                                  </span>
                                 )}
-                              >
-                                {quiz.track}
-                              </span>
+                              </div>
                               <h3 className="text-base font-black text-foreground mt-0.5">
                                 {quiz.title}
                               </h3>

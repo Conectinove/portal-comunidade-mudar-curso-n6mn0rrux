@@ -212,6 +212,10 @@ export type QuizRecord = RecordModel & {
   xp_per_question?: number
   bonus_perfect_xp?: number
   published: boolean
+  is_weekly_challenge?: boolean
+  challenge_starts_at?: string
+  challenge_ends_at?: string
+  challenge_bonus_xp?: number
 }
 
 export type QuizQuestionRecord = RecordModel & {
@@ -247,6 +251,8 @@ export type QuizSubmissionResult = {
   percentage: number
   xp_earned: number
   is_first_attempt: boolean
+  is_weekly_challenge?: boolean
+  challenge_bonus_awarded?: number
   feedback: {
     question_id: string
     statement: string
@@ -269,6 +275,31 @@ export type QuizWeeklyRankingItem = {
   overallPercentage: number
   totalXp: number
   lastAttemptAt: string
+}
+
+export type QuizTrackStat = {
+  track: QuizTrack
+  totalAttempts: number
+  averageScorePercent: number
+  totalQuizzes: number
+}
+
+export type QuizHardestQuestion = {
+  questionId: string
+  statement: string
+  quizTitle: string
+  track: QuizTrack
+  correctOption: string
+  timesAnswered: number
+  timesWrong: number
+  errorRate: number
+}
+
+export type QuizAdminStats = {
+  totalAttempts: number
+  overallAveragePercent: number
+  trackStats: QuizTrackStat[]
+  hardestQuestions: QuizHardestQuestion[]
 }
 
 export const moodMeta: Record<

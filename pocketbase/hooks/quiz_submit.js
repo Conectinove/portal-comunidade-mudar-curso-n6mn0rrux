@@ -64,6 +64,23 @@ routerAdd(
       const xpPerQuestion = quiz.getInt('xp_per_question') || 10
       const bonusPerfect = quiz.getInt('bonus_perfect_xp') || 25
 
+      // Verificar se é Desafio Semanal Ativo dentro da janela
+      const isChallengeFlag = quiz.getBool('is_weekly_challenge')
+      const startsAtStr = quiz.getString('challenge_starts_at')
+      const endsAtStr = quiz.getString('challenge_ends_at')
+      const nowMs = Date.now()
+      let isChallengeActive = false
+
+      if (isChallengeFlag) {
+        const startsMs = startsAtStr ? new Date(startsAtStr).getTime() : 0
+        const endsMs = endsAtStr ? new Date(endsAtStr).getTime() : Number.MAX_SAFE_INTEGER
+        if (nowMs >= startsMs && nowMs <= endsMs) {
+          isChallengeActive = true
+        }
+      }
+
+      const challengeBonusXp = quiz.getInt('challenge_bonus_xp') || 50
+
       let calculatedXp = score * xpPerQuestion
       if (percentage === 100) {
         calculatedXp += bonusPerfect
@@ -74,6 +91,13 @@ routerAdd(
       let finalXp = calculatedXp
       if (!isFirstAttempt) {
         finalXp = Math.max(score > 0 ? 5 : 0, Math.round(calculatedXp * 0.25))
+      }
+
+      // Se for Desafio Semanal dentro da janela e primeira conclusão com bom rendimento (>= 60%), soma o bônus do desafio
+      let challengeBonusAwarded = 0
+      if (isChallengeActive && isFirstAttempt && percentage >= 60) {
+        challengeBonusAwarded = challengeBonusXp
+        finalXp += challengeBonusAwarded
       }
 
       // Registrar a tentativa
@@ -107,25 +131,40 @@ routerAdd(
         const notificationsCol = txApp.findCollectionByNameOrId('notifications')
         const notif = new Record(notificationsCol)
         notif.set('user', userId)
-        notif.set(
-          'title',
-          percentage >= 70
-            ? 'Mandou bem no Simulado! +' + finalXp + ' XP 🎯'
-            : 'Simulado concluído! +' + finalXp + ' XP 📝',
-        )
-        notif.set(
-          'body',
-          'Você acertou ' +
-            score +
-            ' de ' +
-            totalQuestions +
-            ' questões (' +
-            percentage +
-            '%) no simulado de ' +
-            quiz.getString('track') +
-            '. ' +
-            (isFirstAttempt ? 'Primeira tentativa concluída!' : 'Tentativa de revisão.'),
-        )
+
+        if (isChallengeActive && challengeBonusAwarded > 0) {
+          notif.set('title', '🏆 Desafio Semanal Concluído! +' + finalXp + ' XP')
+          notif.set(
+            'body',
+            'Incrível! Você concluiu o Desafio Semanal de ' +
+              quiz.getString('track') +
+              ' com ' +
+              percentage +
+              '% de acertos e garantiu +' +
+              challengeBonusAwarded +
+              ' XP de bônus especial!',
+          )
+        } else {
+          notif.set(
+            'title',
+            percentage >= 70
+              ? 'Mandou bem no Simulado! +' + finalXp + ' XP 🎯'
+              : 'Simulado concluído! +' + finalXp + ' XP 📝',
+          )
+          notif.set(
+            'body',
+            'Você acertou ' +
+              score +
+              ' de ' +
+              totalQuestions +
+              ' questões (' +
+              percentage +
+              '%) no simulado de ' +
+              quiz.getString('track') +
+              '. ' +
+              (isFirstAttempt ? 'Primeira tentativa concluída!' : 'Tentativa de revisão.'),
+          )
+        }
         notif.set('read', false)
         txApp.save(notif)
       }
@@ -139,6 +178,8 @@ routerAdd(
         percentage: percentage,
         xp_earned: finalXp,
         is_first_attempt: isFirstAttempt,
+        is_weekly_challenge: isChallengeActive,
+        challenge_bonus_awarded: challengeBonusAwarded,
         feedback: detailedFeedback,
       }
     })

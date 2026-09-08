@@ -208,6 +208,17 @@ export function PostCard({
     })
     try {
       await togglePostLike(post.id, Boolean(post.liked))
+      if (!previous.liked && post.post_type === 'certificate') {
+        toast.success('Parabéns enviados com sucesso!')
+        // Se comentários estiverem abertos, recarrega para exibir os parabéns automáticos
+        if (commentsOpen) {
+          try {
+            setComments(await listComments(post.id))
+          } catch {
+            /* intentionally ignored */
+          }
+        }
+      }
     } catch {
       onChange(previous)
       toast.error('Não foi possível atualizar a curtida.')

@@ -24,6 +24,9 @@ import type {
   QuizQuestionRecord,
   QuizAttemptRecord,
   QuizSubmissionResult,
+  QuizTrack,
+  QuizAdminStats,
+  QuizWeeklyRankingItem,
   UserRecord,
   UserSettingsRecord,
 } from '@/types/community'
@@ -505,12 +508,16 @@ export async function listQuizzes(includeUnpublished = false): Promise<QuizRecor
 export async function createQuiz(data: {
   title: string
   description?: string
-  track: QuizRecord['track']
+  track: QuizTrack
   difficulty?: QuizRecord['difficulty']
   duration_minutes?: number
   xp_per_question?: number
   bonus_perfect_xp?: number
   published: boolean
+  is_weekly_challenge?: boolean
+  challenge_starts_at?: string
+  challenge_ends_at?: string
+  challenge_bonus_xp?: number
 }): Promise<QuizRecord> {
   return pb.collection<QuizRecord>('quizzes').create(data)
 }
@@ -520,17 +527,20 @@ export async function updateQuiz(
   data: Partial<{
     title: string
     description: string
-    track: QuizRecord['track']
+    track: QuizTrack
     difficulty: QuizRecord['difficulty']
     duration_minutes: number
     xp_per_question: number
     bonus_perfect_xp: number
     published: boolean
+    is_weekly_challenge: boolean
+    challenge_starts_at?: string
+    challenge_ends_at?: string
+    challenge_bonus_xp?: number
   }>,
 ): Promise<QuizRecord> {
   return pb.collection<QuizRecord>('quizzes').update(id, data)
 }
-
 export async function deleteQuiz(id: string): Promise<boolean> {
   return pb.collection('quizzes').delete(id)
 }
@@ -588,6 +598,122 @@ export async function submitQuizAttempt(
     quiz_id: quizId,
     answers,
   })
+}
+
+export async function getQuizAdminStats(): Promise<import('@/types/community').QuizAdminStats> {
+  const [quizzes, allAttempts, allQuestions] = await Promise.all([
+    pb.collection<QuizRecord>('quizzes').getFullList(),
+    pb.collection<QuizAttemptRecord>('quiz_attempts').getFullList({ expand: 'quiz' }),
+    pb.collection<QuizQuestionRecord>('quiz_questions').getFullList({ expand: 'quiz' }),
+  ])
+
+  const quizMap = new Map<string, QuizRecord>()
+  for (const q of quizzes) {
+    quizMap.set(q.id, q)
+  }
+
+  // Estatísticas por Trilha
+  const allTracks: QuizTrack[] = [
+    'Português',
+    'Matemática',
+    'Redação',
+    'Informática',
+    'Metodologia & Rotina',
+    'Geral',
+  ]
+
+  const trackStatsMap = new Map<
+    QuizTrack,
+    { attempts: number; sumPercentage: number; totalQuizzes: number }
+  >()
+
+  for (const t of allTracks) {
+    const trackQuizzes = quizzes.filter((q) => q.track === t).length
+    trackStatsMap.set(t, { attempts: 0, sumPercentage: 0, totalQuizzes: trackQuizzes })
+  }
+
+  let totalAttempts = allAttempts.length
+  let sumAllPercentage = 0
+
+  for (const att of allAttempts) {
+    const q = att.expand?.quiz || quizMap.get(att.quiz)
+    const track = (q?.track || 'Geral') as QuizTrack
+    sumAllPercentage += att.percentage || 0
+
+    const stat = trackStatsMap.get(track)
+    if (stat) {
+      stat.attempts += 1
+      stat.sumPercentage += att.percentage || 0
+    }
+  }
+
+  const trackStats: import('@/types/community').QuizTrackStat[] = allTracks.map((t) => {
+    const stat = trackStatsMap.get(t)!
+    return {
+      track: t,
+      totalAttempts: stat.attempts,
+      averageScorePercent: stat.attempts > 0 ? Math.round(stat.sumPercentage / stat.attempts) : 0,
+      totalQuizzes: stat.totalQuizzes,
+    }
+  })
+
+  // Questões mais erradas
+  // questionId -> { answeredCount, wrongCount }
+  const questionPerformance = new Map<string, { answered: number; wrong: number }>()
+
+  for (const att of allAttempts) {
+    const answers = att.answers || {}
+    for (const [qId, chosenOption] of Object.entries(answers)) {
+      if (!chosenOption) continue
+      const existing = questionPerformance.get(qId) || { answered: 0, wrong: 0 }
+      existing.answered += 1
+
+      // Verificar se a questão correspondente tem gabarito
+      const questionRecord = allQuestions.find((q) => q.id === qId)
+      if (questionRecord) {
+        const correct = (questionRecord.correct_option || '').trim().toLowerCase()
+        const chosen = String(chosenOption).trim().toLowerCase()
+        if (chosen !== correct) {
+          existing.wrong += 1
+        }
+      }
+      questionPerformance.set(qId, existing)
+    }
+  }
+
+  const hardestQuestions: import('@/types/community').QuizHardestQuestion[] = []
+  for (const q of allQuestions) {
+    const perf = questionPerformance.get(q.id)
+    if (!perf || perf.answered === 0) continue
+    const errorRate = Math.round((perf.wrong / perf.answered) * 100)
+    const quizInfo = quizMap.get(q.quiz)
+
+    hardestQuestions.push({
+      questionId: q.id,
+      statement: q.statement,
+      quizTitle: quizInfo?.title || 'Simulado',
+      track: (quizInfo?.track || 'Geral') as QuizTrack,
+      correctOption: q.correct_option,
+      timesAnswered: perf.answered,
+      timesWrong: perf.wrong,
+      errorRate,
+    })
+  }
+
+  // Ordenar decrescente pela taxa de erro e vezes respondida
+  hardestQuestions.sort((a, b) => {
+    if (b.errorRate !== a.errorRate) {
+      return b.errorRate - a.errorRate
+    }
+    return b.timesAnswered - a.timesAnswered
+  })
+
+  return {
+    totalAttempts,
+    overallAveragePercent: totalAttempts > 0 ? Math.round(sumAllPercentage / totalAttempts) : 0,
+    trackStats,
+    hardestQuestions: hardestQuestions.slice(0, 10),
+  }
 }
 
 export async function listWeeklyQuizRanking(): Promise<
