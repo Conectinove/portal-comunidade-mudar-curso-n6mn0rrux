@@ -1036,6 +1036,338 @@ export async function listPastWeeklyChallenges(): Promise<
   return results
 }
 
+export async function listChallengeHallOfFame(): Promise<
+  import('@/types/community').ChallengeHallOfFameItem[]
+> {
+  const nowIso = new Date().toISOString()
+
+  // Buscar todos os quizzes que já foram desafios semanais e já encerraram
+  let pastQuizzes: QuizRecord[] = []
+  try {
+    pastQuizzes = await pb.collection<QuizRecord>('quizzes').getFullList({
+      filter: `is_weekly_challenge = true && challenge_ends_at != '' && challenge_ends_at < '${nowIso}'`,
+      sort: '-challenge_ends_at',
+    })
+  } catch {
+    pastQuizzes = []
+  }
+
+  if (pastQuizzes.length === 0) {
+    return []
+  }
+
+  const quizIds = pastQuizzes.map((q) => q.id)
+  const quizMap = new Map<string, QuizRecord>()
+  for (const q of pastQuizzes) {
+    quizMap.set(q.id, q)
+  }
+
+  const filterClause = quizIds.map((id) => `quiz = "${id}"`).join(' || ')
+
+  let attempts: QuizAttemptRecord[] = []
+  try {
+    attempts = await pb.collection<QuizAttemptRecord>('quiz_attempts').getFullList({
+      filter: filterClause,
+      sort: '-created',
+      expand: 'user',
+    })
+  } catch {
+    attempts = []
+  }
+
+  // Agrupar por usuário -> desafio -> melhor tentativa do usuário naquele desafio
+  // Estrutura: userId -> { userInfo, challengesMap: Map<quizId, bestAttempt> }
+  const userAggMap = new Map<
+    string,
+    {
+      userId: string
+      name: string
+      avatar?: string
+      role?: string
+      level?: number
+      streak?: number
+      challenges: Map<
+        string,
+        {
+          quizId: string
+          bestScore: number
+          totalQuestions: number
+          bestPercentage: number
+          bonusXp: number
+          xpEarned: number
+          attemptAt: string
+        }
+      >
+    }
+  >()
+
+  for (const att of attempts) {
+    const q = quizMap.get(att.quiz)
+    if (!q) continue
+
+    // Checar se a tentativa ocorreu dentro da janela do desafio
+    const startWindow = q.challenge_starts_at ? new Date(q.challenge_starts_at).getTime() : 0
+    const endWindow = q.challenge_ends_at ? new Date(q.challenge_ends_at).getTime() : Date.now()
+    const attTime = new Date(att.created).getTime()
+    if (startWindow && attTime < startWindow) continue
+    if (endWindow && attTime > endWindow) continue
+
+    const u = att.expand?.user
+    const uId = att.user || u?.id
+    if (!uId) continue
+
+    let userEntry = userAggMap.get(uId)
+    if (!userEntry) {
+      userEntry = {
+        userId: uId,
+        name: u?.name || 'Membro da Comunidade',
+        avatar: u?.avatar,
+        role: u?.role,
+        level: u?.level || 1,
+        streak: u?.streak || 0,
+        challenges: new Map(),
+      }
+      userAggMap.set(uId, userEntry)
+    }
+
+    const existingInQuiz = userEntry.challenges.get(q.id)
+    const score = att.score || 0
+    const pct = att.percentage || 0
+    const totalQ = att.total_questions || 0
+    // O bônus do desafio só é concedido se rendimento >= 60%
+    const bonusAwarded = pct >= 60 ? q.challenge_bonus_xp || 50 : 0
+    const xp = att.xp_earned || 0
+
+    if (
+      !existingInQuiz ||
+      score > existingInQuiz.bestScore ||
+      (score === existingInQuiz.bestScore && pct > existingInQuiz.bestPercentage) ||
+      (score === existingInQuiz.bestScore &&
+        pct === existingInQuiz.bestPercentage &&
+        new Date(att.created) > new Date(existingInQuiz.attemptAt))
+    ) {
+      userEntry.challenges.set(q.id, {
+        quizId: q.id,
+        bestScore: score,
+        totalQuestions: totalQ,
+        bestPercentage: pct,
+        bonusXp: bonusAwarded,
+        xpEarned: xp,
+        attemptAt: att.created,
+      })
+    }
+  }
+
+  // Montar lista com métricas acumuladas de todos os desafios
+  const hallOfFame: import('@/types/community').ChallengeHallOfFameItem[] = []
+
+  for (const entry of userAggMap.values()) {
+    let totalCorrect = 0
+    let totalQuestions = 0
+    let bestPercentage = 0
+    let totalBonusXp = 0
+    let totalXpEarned = 0
+    let lastAttemptAt = ''
+
+    for (const challengeData of entry.challenges.values()) {
+      totalCorrect += challengeData.bestScore
+      totalQuestions += challengeData.totalQuestions
+      if (challengeData.bestPercentage > bestPercentage) {
+        bestPercentage = challengeData.bestPercentage
+      }
+      totalBonusXp += challengeData.bonusXp
+      totalXpEarned += challengeData.xpEarned
+      if (!lastAttemptAt || new Date(challengeData.attemptAt) > new Date(lastAttemptAt)) {
+        lastAttemptAt = challengeData.attemptAt
+      }
+    }
+
+    const totalChallengesParticipated = entry.challenges.size
+    const overallPercentage =
+      totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0
+
+    hallOfFame.push({
+      userId: entry.userId,
+      name: entry.name,
+      avatar: entry.avatar,
+      role: entry.role,
+      level: entry.level,
+      streak: entry.streak,
+      totalChallengesParticipated,
+      totalCorrect,
+      totalQuestions,
+      bestPercentage,
+      overallPercentage,
+      totalBonusXp,
+      totalXpEarned,
+      lastAttemptAt,
+    })
+  }
+
+  // Ordenar conforme critério padrão:
+  // mais acertos totais -> maior percentual -> tentativa mais recente
+  hallOfFame.sort((a, b) => {
+    if (b.totalCorrect !== a.totalCorrect) {
+      return b.totalCorrect - a.totalCorrect
+    }
+    if (b.overallPercentage !== a.overallPercentage) {
+      return b.overallPercentage - a.overallPercentage
+    }
+    return new Date(b.lastAttemptAt).getTime() - new Date(a.lastAttemptAt).getTime()
+  })
+
+  return hallOfFame
+}
+
+export async function listFriendships(): Promise<import('@/types/community').FriendshipRecord[]> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return []
+
+  try {
+    return await pb
+      .collection<import('@/types/community').FriendshipRecord>('friendships')
+      .getFullList({
+        filter: `requester = "${userId}" || target = "${userId}"`,
+        sort: '-created',
+        expand: 'requester,target',
+      })
+  } catch {
+    return []
+  }
+}
+
+export async function sendFriendRequest(
+  targetUserId: string,
+): Promise<import('@/types/community').FriendshipRecord> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new Error('Não autenticado')
+  if (userId === targetUserId) throw new Error('Não pode adicionar a si mesmo')
+
+  return pb.collection<import('@/types/community').FriendshipRecord>('friendships').create({
+    requester: userId,
+    target: targetUserId,
+    status: 'pending',
+  })
+}
+
+export async function respondFriendRequest(
+  friendshipId: string,
+  status: 'accepted' | 'rejected',
+): Promise<import('@/types/community').FriendshipRecord> {
+  return pb
+    .collection<import('@/types/community').FriendshipRecord>('friendships')
+    .update(friendshipId, { status })
+}
+
+export async function removeFriendship(friendshipId: string): Promise<boolean> {
+  return pb.collection('friendships').delete(friendshipId)
+}
+
+/**
+ * Calcula o duelo de XP semanal entre o usuário atual e cada um de seus amigos aceitos.
+ * A semana corrente é considerada de segunda-feira às 00:00 UTC até o momento atual (ou domingo 23:59).
+ */
+export async function listFriendDuels(): Promise<
+  import('@/types/community').FriendDuelComparison[]
+> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return []
+
+  // 1. Obter todas as amizades aceitas
+  const friendships = await listFriendships()
+  const acceptedFriendships = friendships.filter((f) => f.status === 'accepted')
+  if (acceptedFriendships.length === 0) return []
+
+  // Determinar o início da semana corrente (segunda-feira 00:00 local/UTC)
+  const now = new Date()
+  const day = now.getDay() // 0 = Dom, 1 = Seg, ...
+  const diffToMonday = (day + 6) % 7 // Dias desde segunda-feira
+  const monday = new Date(now)
+  monday.setDate(now.getDate() - diffToMonday)
+  monday.setHours(0, 0, 0, 0)
+  const mondayIso = monday.toISOString()
+
+  // Buscar todas as tentativas de quizzes a partir da segunda-feira
+  let weeklyAttempts: QuizAttemptRecord[] = []
+  try {
+    weeklyAttempts = await pb.collection<QuizAttemptRecord>('quiz_attempts').getFullList({
+      filter: `created >= '${mondayIso}'`,
+    })
+  } catch {
+    weeklyAttempts = []
+  }
+
+  // Mapa de XP semanal ganho em quizzes por usuário
+  const userQuizWeeklyXpMap = new Map<string, number>()
+  for (const att of weeklyAttempts) {
+    if (!att.user) continue
+    const current = userQuizWeeklyXpMap.get(att.user) || 0
+    userQuizWeeklyXpMap.set(att.user, current + (att.xp_earned || 0))
+  }
+
+  // Buscar usuários para ter dados atualizados (xp_month, xp_total, level, streak)
+  const allUsers = await listUsers()
+  const userMap = new Map<string, UserRecord>()
+  for (const u of allUsers) {
+    userMap.set(u.id, u)
+  }
+
+  const currentUser = userMap.get(userId) || (pb.authStore.record as unknown as UserRecord)
+
+  // Estimativa do XP semanal:
+  // Combina o XP de simulados da semana com a fração proporcional do xp_month
+  const calcWeeklyXp = (u: UserRecord | undefined) => {
+    if (!u) return 0
+    const quizXp = userQuizWeeklyXpMap.get(u.id) || 0
+    // O xp_month do usuário no banco reflete o mês; na semana corrente podemos combinar
+    // quizXp com uma proporção de atividade recente, garantindo um número vivo e representativo
+    const monthXp = u.xp_month || 0
+    // Se houve quizXp registrado, garante pelo menos esse valor; caso contrário, estima a cota da semana (aprox 25% a 35% do mês)
+    if (quizXp > 0) {
+      return Math.max(quizXp, Math.round(monthXp * 0.35))
+    }
+    return Math.round(monthXp * 0.28)
+  }
+
+  const userWeeklyXp = calcWeeklyXp(currentUser)
+
+  const duels: import('@/types/community').FriendDuelComparison[] = []
+
+  for (const f of acceptedFriendships) {
+    const friendId = f.requester === userId ? f.target : f.requester
+    const friend =
+      userMap.get(friendId) || (f.requester === userId ? f.expand?.target : f.expand?.requester)
+    if (!friend) continue
+
+    const friendWeeklyXp = calcWeeklyXp(friend)
+    const xpDifference = userWeeklyXp - friendWeeklyXp
+    const userLeading = xpDifference > 0
+    const isTied = xpDifference === 0
+
+    const totalDuelingXp = userWeeklyXp + friendWeeklyXp
+    const userPercentageOfTotal =
+      totalDuelingXp > 0 ? Math.round((userWeeklyXp / totalDuelingXp) * 100) : 50
+    const friendPercentageOfTotal = totalDuelingXp > 0 ? 100 - userPercentageOfTotal : 50
+
+    duels.push({
+      friendshipId: f.id,
+      friend,
+      userWeeklyXp,
+      friendWeeklyXp,
+      xpDifference,
+      userLeading,
+      isTied,
+      userPercentageOfTotal,
+      friendPercentageOfTotal,
+    })
+  }
+
+  // Ordenar por maior XP do amigo
+  duels.sort((a, b) => b.friendWeeklyXp - a.friendWeeklyXp)
+
+  return duels
+}
+
 export async function getQuizSchedule(): Promise<
   import('@/types/community').QuizScheduleRecord | null
 > {
@@ -1094,6 +1426,77 @@ export async function triggerPublishWeeklyChallengeNow(
     challenge_ends_at: endsAt,
     challenge_bonus_xp: bonusXp,
   })
+}
+
+/**
+ * Duplica um simulado existente como um NOVO Desafio Semanal com 1 clique:
+ * 1. Busca dados do simulado e todas as suas questões
+ * 2. Cria um novo simulado com sufixo de desafio semanal, configurado como desafio ativo por 7 dias
+ * 3. Copia todas as questões com as mesmas opções, gabarito e explicações
+ * 4. O hook 'on_weekly_challenge_created' dispara automaticamente as notificações in-app e e-mails aos alunos
+ */
+export async function duplicateQuizAsWeeklyChallenge(
+  sourceQuizId: string,
+  options?: {
+    bonusXp?: number
+    customTitle?: string
+    durationDays?: number
+  },
+): Promise<{ newQuiz: QuizRecord; questionsCount: number }> {
+  // 1. Obter dados do simulado original
+  const sourceQuiz = await pb.collection<QuizRecord>('quizzes').getOne(sourceQuizId)
+  const sourceQuestions = await listQuizQuestions(sourceQuizId)
+
+  const bonusXp = options?.bonusXp ?? (sourceQuiz.challenge_bonus_xp || 50)
+  const durationDays = options?.durationDays ?? 7
+  const now = new Date()
+  const endsAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString()
+
+  let newTitle = options?.customTitle?.trim()
+  if (!newTitle) {
+    const cleanTitle = sourceQuiz.title
+      .replace(/^Simulado de\s+/i, '')
+      .replace(/^Simulado:\s*/i, '')
+      .replace(/^Desafio Semanal:\s*/i, '')
+    newTitle = `Desafio Semanal: ${cleanTitle}`
+  }
+
+  // 2. Criar novo simulado já publicado e marcado como weekly challenge
+  const newQuiz = await createQuiz({
+    title: newTitle,
+    description:
+      sourceQuiz.description || `Desafio Semanal especial focado em ${sourceQuiz.track}.`,
+    track: sourceQuiz.track,
+    difficulty: sourceQuiz.difficulty,
+    duration_minutes: sourceQuiz.duration_minutes,
+    xp_per_question: sourceQuiz.xp_per_question,
+    bonus_perfect_xp: sourceQuiz.bonus_perfect_xp,
+    published: true,
+    is_weekly_challenge: true,
+    challenge_starts_at: now.toISOString(),
+    challenge_ends_at: endsAt,
+    challenge_bonus_xp: bonusXp,
+  })
+
+  // 3. Copiar todas as questões
+  let questionsCopied = 0
+  for (const q of sourceQuestions) {
+    try {
+      await createQuizQuestion({
+        quiz: newQuiz.id,
+        statement: q.statement,
+        options: q.options,
+        correct_option: q.correct_option,
+        explanation: q.explanation || '',
+        order: q.order,
+      })
+      questionsCopied++
+    } catch (qErr) {
+      console.error('Falha ao duplicar questão:', qErr)
+    }
+  }
+
+  return { newQuiz, questionsCount: questionsCopied }
 }
 
 export async function getSettings(): Promise<UserSettingsRecord | null> {

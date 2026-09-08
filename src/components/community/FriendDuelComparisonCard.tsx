@@ -1,0 +1,196 @@
+import { useState } from 'react'
+import { Flame, Swords, Trophy, UserCheck, UserMinus, Zap } from 'lucide-react'
+import { toast } from 'sonner'
+
+import { Button } from '@/components/ui/button'
+import { MemberAvatar, Surface } from '@/components/community/CommunityUI'
+import { useAuth } from '@/contexts/AuthContext'
+import { cn } from '@/lib/utils'
+import { removeFriendship } from '@/services/community'
+import type { FriendDuelComparison } from '@/types/community'
+
+type FriendDuelComparisonCardProps = {
+  duel: FriendDuelComparison
+  onDuelUpdated?: () => void
+}
+
+export function FriendDuelComparisonCard({ duel, onDuelUpdated }: FriendDuelComparisonCardProps) {
+  const { user } = useAuth()
+  const [removing, setRemoving] = useState(false)
+
+  const handleRemove = async () => {
+    if (
+      !confirm(
+        `Deseja realmente desfazer a amizade com ${duel.friend.name}? O duelo semanal não será mais exibido.`,
+      )
+    ) {
+      return
+    }
+
+    setRemoving(true)
+    try {
+      await removeFriendship(duel.friendshipId)
+      toast.success(`Amizade com ${duel.friend.name} desfeita.`)
+      onDuelUpdated?.()
+    } catch {
+      toast.error('Não foi possível remover a amizade.')
+    } finally {
+      setRemoving(false)
+    }
+  }
+
+  const userWon = duel.userLeading
+  const friendWon = !duel.userLeading && !duel.isTied
+  const tied = duel.isTied
+
+  return (
+    <Surface className="overflow-hidden border-violet-100 dark:border-violet-900/50 p-5 space-y-4">
+      {/* Topo do Duelo */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-violet-100 pb-3 dark:border-violet-900/40">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-sm">
+            <Swords className="h-5 w-5" />
+          </span>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black uppercase text-pink-700 dark:bg-pink-950 dark:text-pink-300">
+                Semana Corrente
+              </span>
+              <span className="text-[11px] font-bold text-muted-foreground">Segunda a Domingo</span>
+            </div>
+            <h4 className="text-sm font-black text-foreground mt-0.5">
+              Duelo com {duel.friend.name}
+            </h4>
+          </div>
+        </div>
+
+        {/* Status do Confronto */}
+        <div className="flex items-center gap-2">
+          {tied ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+              ⚡ Empate Técnico!
+            </span>
+          ) : userWon ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              <Trophy className="h-3.5 w-3.5" />
+              Você está na frente (+{Math.abs(duel.xpDifference)} XP)
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-3 py-1 text-xs font-black text-violet-800 dark:bg-violet-950 dark:text-violet-300">
+              <Flame className="h-3.5 w-3.5 text-pink-500" />
+              {duel.friend.name} na frente (+{Math.abs(duel.xpDifference)} XP)
+            </span>
+          )}
+
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={handleRemove}
+            disabled={removing}
+            className="h-8 w-8 p-0 rounded-full text-muted-foreground hover:text-rose-600"
+            title="Desfazer amizade"
+          >
+            <UserMinus className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Grid com os 2 concorrentes frente a frente */}
+      <div className="grid grid-cols-2 gap-3 pt-1">
+        {/* Lado do Usuário */}
+        <div
+          className={cn(
+            'flex flex-col items-center text-center p-3.5 rounded-2xl transition border',
+            userWon
+              ? 'bg-gradient-to-b from-violet-50/70 to-pink-50/40 border-violet-200 dark:from-violet-950/30 dark:to-pink-950/20 dark:border-violet-800'
+              : 'bg-violet-50/20 border-transparent dark:bg-white/[0.02]',
+          )}
+        >
+          <div className="relative">
+            <MemberAvatar user={user} size="lg" />
+            {userWon && (
+              <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 to-pink-500 text-[10px] text-white shadow">
+                👑
+              </span>
+            )}
+          </div>
+          <strong className="mt-2 text-xs font-black text-foreground">Você ({user?.name})</strong>
+          <span className="text-[10px] text-muted-foreground font-bold">
+            Nv {user?.level || 1} · 🔥 {user?.streak || 0}d
+          </span>
+
+          <div className="mt-2.5">
+            <span className="text-xl font-black text-violet-600 dark:text-violet-400">
+              +{duel.userWeeklyXp}
+            </span>
+            <small className="block text-[10px] font-black uppercase text-muted-foreground">
+              XP na semana
+            </small>
+          </div>
+        </div>
+
+        {/* Lado do Amigo */}
+        <div
+          className={cn(
+            'flex flex-col items-center text-center p-3.5 rounded-2xl transition border',
+            friendWon
+              ? 'bg-gradient-to-b from-pink-50/70 to-violet-50/40 border-pink-200 dark:from-pink-950/30 dark:to-violet-950/20 dark:border-pink-800'
+              : 'bg-violet-50/20 border-transparent dark:bg-white/[0.02]',
+          )}
+        >
+          <div className="relative">
+            <MemberAvatar user={duel.friend} size="lg" />
+            {friendWon && (
+              <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 to-pink-500 text-[10px] text-white shadow">
+                👑
+              </span>
+            )}
+          </div>
+          <strong className="mt-2 text-xs font-black text-foreground">{duel.friend.name}</strong>
+          <span className="text-[10px] text-muted-foreground font-bold">
+            Nv {duel.friend.level || 1} · 🔥 {duel.friend.streak || 0}d
+          </span>
+
+          <div className="mt-2.5">
+            <span className="text-xl font-black text-pink-600 dark:text-pink-400">
+              +{duel.friendWeeklyXp}
+            </span>
+            <small className="block text-[10px] font-black uppercase text-muted-foreground">
+              XP na semana
+            </small>
+          </div>
+        </div>
+      </div>
+
+      {/* Barras Comparativas Lado a Lado (estilo roxo-rosa) */}
+      <div className="space-y-1.5 pt-1">
+        <div className="flex items-center justify-between text-xs font-extrabold text-muted-foreground">
+          <span className="text-violet-600 dark:text-violet-400">
+            Você ({duel.userPercentageOfTotal}%)
+          </span>
+          <span className="text-pink-600 dark:text-pink-400">
+            {duel.friend.name} ({duel.friendPercentageOfTotal}%)
+          </span>
+        </div>
+
+        <div className="flex h-3 w-full overflow-hidden rounded-full bg-violet-100 dark:bg-violet-950/50 p-0.5">
+          <div
+            className="h-full rounded-l-full bg-gradient-to-r from-violet-600 to-violet-400 transition-all duration-700"
+            style={{ width: `${Math.max(5, Math.min(95, duel.userPercentageOfTotal))}%` }}
+          />
+          <div
+            className="h-full rounded-r-full bg-gradient-to-r from-pink-400 to-pink-600 transition-all duration-700"
+            style={{
+              width: `${Math.max(5, Math.min(95, duel.friendPercentageOfTotal))}%`,
+            }}
+          />
+        </div>
+
+        <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-0.5">
+          <span>XP Total Acumulado: {user?.xp_total || 0} XP</span>
+          <span>XP Total Acumulado: {duel.friend.xp_total || 0} XP</span>
+        </div>
+      </div>
+    </Surface>
+  )
+}

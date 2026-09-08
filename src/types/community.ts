@@ -336,6 +336,23 @@ export type PastChallengeItem = {
   challengeEndedAt: string
 }
 
+export type ChallengeHallOfFameItem = {
+  userId: string
+  name: string
+  avatar?: string
+  role?: string
+  level?: number
+  streak?: number
+  totalChallengesParticipated: number
+  totalCorrect: number
+  totalQuestions: number
+  bestPercentage: number
+  overallPercentage: number
+  totalBonusXp: number
+  totalXpEarned: number
+  lastAttemptAt: string
+}
+
 export type QuizScheduleRecord = RecordModel & {
   quiz: string
   active: boolean
@@ -348,6 +365,30 @@ export type QuizScheduleRecord = RecordModel & {
   expand?: {
     quiz?: QuizRecord
   }
+}
+
+export type FriendshipStatus = 'pending' | 'accepted' | 'rejected'
+
+export type FriendshipRecord = RecordModel & {
+  requester: string
+  target: string
+  status: FriendshipStatus
+  expand?: {
+    requester?: UserRecord
+    target?: UserRecord
+  }
+}
+
+export type FriendDuelComparison = {
+  friendshipId: string
+  friend: UserRecord
+  userWeeklyXp: number
+  friendWeeklyXp: number
+  xpDifference: number
+  userLeading: boolean
+  isTied: boolean
+  userPercentageOfTotal: number
+  friendPercentageOfTotal: number
 }
 
 export const moodMeta: Record<

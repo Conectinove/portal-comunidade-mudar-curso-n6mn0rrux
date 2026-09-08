@@ -19,12 +19,14 @@ import {
   Plus,
   Settings,
   Share2,
-  Target,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Sun,
+  Swords,
+  Target,
   Trophy,
+  Users,
   UsersRound,
   X,
   Zap,
@@ -63,7 +65,8 @@ const navItems: NavItem[] = [
   { label: 'Certificados', path: '/comunidade/certificados', icon: Award },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
   { label: 'Grupos', path: '/comunidade/grupos', icon: UsersRound },
-  { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
+  { label: 'Ranking & Recordes', path: '/comunidade/ranking', icon: Trophy },
+  { label: 'Duelo de XP', path: '/comunidade/membros?aba=duelos', icon: Swords },
   { label: 'Recompensas', path: '/comunidade/recompensas', icon: Gift },
 ]
 
@@ -416,12 +419,12 @@ export default function Layout() {
                   </Link>
                   <Link className="sheet-nav-item" to="/comunidade/humor">
                     <Compass />
-                    Humor
+                    Registro de Humor
                   </Link>
                   <Link className="sheet-nav-item" to="/comunidade/membros">
-                    <UsersRound />
-                    Membros
-                  </Link>
+                    <Users />
+                    Membros & Duelo de XP
+                  </Link>{' '}
                   {user.role === 'admin' && (
                     <Link
                       className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"

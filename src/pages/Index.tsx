@@ -23,6 +23,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
+  Swords,
   Target,
   Trophy,
   UsersRound,
@@ -117,11 +118,18 @@ const exploreTiles = [
     color: 'orange',
   },
   {
-    title: 'Ranking',
-    caption: 'Classificação geral',
+    title: 'Ranking & Recordes',
+    caption: 'Classificação e Hall da Fama',
     icon: Trophy,
     path: '/comunidade/ranking',
     color: 'amber',
+  },
+  {
+    title: 'Duelo de XP',
+    caption: 'Disputa semanal com amigos',
+    icon: Swords,
+    path: '/comunidade/membros?aba=duelos',
+    color: 'pink',
   },
   {
     title: 'Recompensas',

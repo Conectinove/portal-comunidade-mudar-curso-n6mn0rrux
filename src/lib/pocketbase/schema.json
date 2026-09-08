@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T10:31:25.076Z",
+  "generatedAt": "2026-09-08T10:42:37.126Z",
   "collections": [
     {
       "name": "users",
@@ -1678,6 +1678,58 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_quiz_schedules_active ON quiz_schedules (active)"]
+    },
+    {
+      "name": "friendships",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (requester = @request.auth.id || target = @request.auth.id)",
+        "view": "@request.auth.id != '' && (requester = @request.auth.id || target = @request.auth.id)",
+        "create": "@request.auth.id != '' && requester = @request.auth.id && target != @request.auth.id",
+        "update": "@request.auth.id != '' && (requester = @request.auth.id || target = @request.auth.id)",
+        "delete": "@request.auth.id != '' && (requester = @request.auth.id || target = @request.auth.id)"
+      },
+      "fields": [
+        {
+          "name": "requester",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "target",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pending", "accepted", "rejected"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_friendships_pair ON friendships (requester, target)",
+        "CREATE INDEX idx_friendships_status ON friendships (status)"
+      ]
     }
   ]
 }

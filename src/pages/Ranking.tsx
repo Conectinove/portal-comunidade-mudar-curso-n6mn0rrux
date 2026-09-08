@@ -3,9 +3,13 @@ import {
   Award,
   CheckCircle2,
   Crown,
+  Flame,
   LoaderCircle,
+  Medal,
   Radio,
   Sparkles,
+  Star,
+  Target,
   Trophy,
   Zap,
 } from 'lucide-react'
@@ -15,21 +19,23 @@ import { MemberAvatar, PageHeader, Surface } from '@/components/community/Commun
 import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
 import { cn } from '@/lib/utils'
-import { listUsers, listWeeklyQuizRanking } from '@/services/community'
-import type { QuizWeeklyRankingItem, UserRecord } from '@/types/community'
+import { listChallengeHallOfFame, listUsers, listWeeklyQuizRanking } from '@/services/community'
+import type { ChallengeHallOfFameItem, QuizWeeklyRankingItem, UserRecord } from '@/types/community'
 
 export default function Ranking() {
   const { user } = useAuth()
   const [users, setUsers] = useState<UserRecord[]>([])
   const [quizRanking, setQuizRanking] = useState<QuizWeeklyRankingItem[]>([])
-  const [tab, setTab] = useState<'month' | 'all' | 'simulado'>('month')
+  const [hallOfFame, setHallOfFame] = useState<ChallengeHallOfFameItem[]>([])
+  const [tab, setTab] = useState<'month' | 'all' | 'simulado' | 'records'>('month')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    Promise.all([listUsers(), listWeeklyQuizRanking()])
-      .then(([userData, quizData]) => {
+    Promise.all([listUsers(), listWeeklyQuizRanking(), listChallengeHallOfFame()])
+      .then(([userData, quizData, recordsData]) => {
         setUsers(userData)
         setQuizRanking(quizData)
+        setHallOfFame(recordsData)
       })
       .catch(() => toast.error('Não foi possível carregar o ranking.'))
       .finally(() => setLoading(false))
@@ -73,6 +79,16 @@ export default function Ranking() {
               <Zap className="h-3.5 w-3.5" />
               Simulados da Semana
             </button>
+            <button
+              className={cn(
+                tab === 'records' && 'active',
+                'flex items-center gap-1 text-amber-600 dark:text-amber-400 font-extrabold',
+              )}
+              onClick={() => setTab('records')}
+            >
+              <Flame className="h-3.5 w-3.5" />
+              Mural de Recordes
+            </button>
           </div>
         }
       />
@@ -80,6 +96,143 @@ export default function Ranking() {
         <div className="grid min-h-52 place-items-center">
           <LoaderCircle className="animate-spin text-violet-500" />
         </div>
+      ) : tab === 'records' ? (
+        /* ABA ESPECÍFICA: MURAL DE RECORDES - MAIORES CAMPEÕES DE DESAFIOS DE TODOS OS TEMPOS */
+        <>
+          <div className="rounded-3xl border border-amber-300/80 bg-gradient-to-br from-amber-500/15 via-pink-500/10 to-violet-600/15 p-5 dark:border-amber-700/50">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 to-pink-500 text-white shadow-md">
+                  <Flame className="h-6 w-6" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                      Hall da Fama Eterno
+                    </span>
+                    <span className="text-xs font-bold text-muted-foreground">
+                      Histórico acumulado de desafios semanais
+                    </span>
+                  </div>
+                  <h3 className="text-base font-black text-foreground mt-0.5">
+                    Maiores Campeões de Desafios de Todos os Tempos
+                  </h3>
+                </div>
+              </div>
+
+              <div className="text-left sm:text-right text-xs">
+                <span className="text-muted-foreground font-bold block">
+                  Critério de desempate:
+                </span>
+                <span className="text-[11px] font-extrabold text-amber-700 dark:text-amber-400">
+                  Total de acertos → Maior % → Tentativa mais recente
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {hallOfFame.length === 0 ? (
+            <Surface className="p-8 text-center space-y-2">
+              <Flame className="mx-auto h-8 w-8 text-amber-400" />
+              <h4 className="font-bold text-sm">Nenhum campeão registrado ainda</h4>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                Participe dos desafios semanais da comunidade para acumular acertos, bônus de XP e
+                cravar seu nome no Mural de Recordes!
+              </p>
+            </Surface>
+          ) : (
+            <>
+              {/* Pódio de Campeões de Todos os Tempos */}
+              <Surface className="podium">
+                {hallOfFame.slice(0, 3).map((item, index) => {
+                  const fakeUser = {
+                    name: item.name,
+                    avatar: item.avatar,
+                    id: item.userId,
+                  } as UserRecord
+
+                  return (
+                    <div className="podium-item" key={item.userId}>
+                      <span className="medal">
+                        {index === 0 ? '👑 🥇' : index === 1 ? '🥈' : '🥉'}
+                      </span>
+                      <MemberAvatar
+                        user={fakeUser}
+                        size={index === 0 ? 'xl' : 'lg'}
+                        className="mt-2 ring-2 ring-amber-400/50"
+                      />
+                      <strong>{item.name}</strong>
+                      <small className="text-amber-700 font-extrabold dark:text-amber-400">
+                        {item.totalCorrect} acertos ({item.overallPercentage}%)
+                      </small>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                        ⚡ +{item.totalBonusXp} XP bônus
+                      </span>
+                      <div className="podium-base">
+                        <Crown className="mx-auto h-5 w-5 text-amber-300" />
+                        <span className="mt-1 block text-xl font-black">#{index + 1}</span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </Surface>
+
+              {/* Tabela / Lista Completa de Campeões */}
+              <Surface className="ranking-list">
+                <div className="mb-1 flex items-center justify-between px-4 py-3">
+                  <h2 className="flex items-center gap-2 font-black">
+                    <Medal className="h-4 w-4 text-amber-500" />
+                    Quadro Geral de Recordes de Desafios
+                  </h2>
+                  <span className="flex items-center gap-1 text-[10px] font-extrabold text-amber-600 dark:text-amber-400">
+                    <Sparkles className="h-3 w-3" />
+                    TODOS OS TEMPOS
+                  </span>
+                </div>
+
+                {hallOfFame.map((item, index) => {
+                  const fakeUser = {
+                    name: item.name,
+                    avatar: item.avatar,
+                    id: item.userId,
+                  } as UserRecord
+
+                  return (
+                    <div
+                      className={cn('ranking-row', item.userId === user?.id && 'current')}
+                      key={item.userId}
+                    >
+                      <span className="rank-number font-black">#{index + 1}</span>
+                      <span className="ranking-person">
+                        <MemberAvatar user={fakeUser} size="sm" />
+                        <span>
+                          <strong>
+                            {item.name}
+                            {item.userId === user?.id && ' (você)'}
+                          </strong>
+                          <small>
+                            {item.totalChallengesParticipated} desafio(s) disputado(s) ·{' '}
+                            {item.overallPercentage}% de aproveitamento geral · Melhor marca:{' '}
+                            {item.bestPercentage}%
+                          </small>
+                        </span>
+                      </span>
+                      <span className="ranking-xp">
+                        <strong className="text-amber-600 dark:text-amber-400 flex items-center justify-end gap-1">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {item.totalCorrect}/{item.totalQuestions} acertos
+                        </strong>
+                        <small className="font-bold text-violet-600 dark:text-violet-400">
+                          +{item.totalBonusXp} XP Bônus ({item.totalXpEarned} XP total)
+                        </small>
+                      </span>
+                    </div>
+                  )
+                })}
+              </Surface>
+            </>
+          )}
+        </>
       ) : tab === 'simulado' ? (
         /* ABA ESPECÍFICA: RANKING DE SIMULADOS (QUEM ACERTOU MAIS NA SEMANA) */
         <>

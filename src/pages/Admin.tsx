@@ -7,6 +7,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  Copy,
   Eye,
   Flame,
   Gift,
@@ -68,6 +69,7 @@ import {
   createQuiz,
   updateQuiz,
   deleteQuiz,
+  duplicateQuizAsWeeklyChallenge,
   getQuizAdminStats,
   setAppSetting,
   updateRedemptionStatus,
@@ -123,6 +125,7 @@ export default function Admin() {
   const [scheduleBonusXp, setScheduleBonusXp] = useState<number>(50)
   const [savingSchedule, setSavingSchedule] = useState(false)
   const [publishingNow, setPublishingNow] = useState(false)
+  const [duplicatingQuizId, setDuplicatingQuizId] = useState<string | null>(null)
   const [quizForm, setQuizForm] = useState<{
     title: string
     description: string
@@ -282,6 +285,36 @@ export default function Admin() {
   const openManageQuestions = (quiz: QuizRecord) => {
     setQuestionsQuiz(quiz)
     setQuizQuestionsModalOpen(true)
+  }
+
+  // Duplicar simulado anterior como novo desafio com 1 clique
+  const handleDuplicateAsChallenge = async (quiz: QuizRecord) => {
+    const defaultBonus = scheduleBonusXp || quiz.challenge_bonus_xp || 50
+    if (
+      !confirm(
+        `Deseja duplicar o simulado "${quiz.title}" como um NOVO Desafio Semanal com ${defaultBonus} XP de bônus e janela de 7 dias?\n\nEle será publicado imediatamente com todas as questões e os membros serão notificados!`,
+      )
+    ) {
+      return
+    }
+
+    setDuplicatingQuizId(quiz.id)
+    try {
+      const result = await duplicateQuizAsWeeklyChallenge(quiz.id, {
+        bonusXp: defaultBonus,
+        durationDays: 7,
+      })
+      setQuizzes((prev) => [result.newQuiz, ...prev])
+      setStats((prev) => ({ ...prev, quizzesCount: prev.quizzesCount + 1 }))
+      toast.success(
+        `🎉 Desafio Semanal criado com sucesso! ${result.questionsCount} questões copiadas e ativas por 7 dias.`,
+      )
+      void loadOverview()
+    } catch {
+      toast.error('Erro ao duplicar simulado como novo desafio.')
+    } finally {
+      setDuplicatingQuizId(null)
+    }
   }
 
   // Salvar configuração de agendamento automático do desafio semanal
@@ -1179,7 +1212,6 @@ export default function Admin() {
                       Desafio da Semana
                     </div>
                   )}
-
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -1264,11 +1296,19 @@ export default function Admin() {
                       </div>
                     )}
                   </div>
+                  <div className="mt-4 pt-3 border-t border-violet-100 dark:border-violet-900/50 flex flex-wrap items-center justify-between gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDuplicateAsChallenge(quiz)}
+                      disabled={duplicatingQuizId === quiz.id}
+                      className="h-7 rounded-full text-xs font-black border-amber-200 text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                      title="Duplica as questões e publica como novo desafio semanal de 7 dias"
+                    >
+                      <Copy className="mr-1 h-3 w-3 text-amber-500" />
+                      {duplicatingQuizId === quiz.id ? 'Duplicando…' : 'Duplicar como Desafio'}
+                    </Button>
 
-                  <div className="mt-4 pt-3 border-t border-violet-100 dark:border-violet-900/50 flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-muted-foreground">
-                      Gabarito e questões
-                    </span>
                     <Button
                       size="sm"
                       variant="outline"
@@ -1276,9 +1316,9 @@ export default function Admin() {
                       className="h-7 rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
                     >
                       <BookOpen className="mr-1.5 h-3 w-3 text-violet-600" />
-                      Gerenciar Questões
+                      Questões
                     </Button>
-                  </div>
+                  </div>{' '}
                 </Surface>
               )
             })}
