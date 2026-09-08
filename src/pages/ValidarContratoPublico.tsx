@@ -30,6 +30,10 @@ export function ValidarContratoPublico() {
     class_name: string
     issued_at: string
     status: string
+    signed_at?: string
+    signer_name?: string
+    content_hash?: string
+    is_electronically_signed?: boolean
     institution: string
     director_role: string
   } | null>(null)
@@ -131,6 +135,46 @@ export function ValidarContratoPublico() {
                   Autenticado
                 </Badge>
               </div>
+
+              {/* Selo de Assinatura Eletrônica quando assinado */}
+              {data.status === 'assinado' && (
+                <div className="p-4 rounded-2xl bg-violet-50/80 border border-violet-200 dark:bg-violet-950/30 dark:border-violet-900/50 space-y-2">
+                  <div className="flex items-center gap-2 text-violet-800 dark:text-violet-300 font-black text-xs uppercase tracking-wider">
+                    <ShieldCheck className="h-4 w-4" />
+                    Selo de Assinatura Eletrônica Válida
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+                    <div>
+                      <span className="text-muted-foreground block text-[10px] font-bold uppercase">
+                        Signatário
+                      </span>
+                      <strong className="text-foreground">
+                        {data.signer_name || data.student_name}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block text-[10px] font-bold uppercase">
+                        Data/Hora da Assinatura
+                      </span>
+                      <span className="font-mono text-foreground font-semibold">
+                        {data.signed_at
+                          ? new Date(data.signed_at).toLocaleString('pt-BR')
+                          : data.issued_at?.slice(0, 10)}
+                      </span>
+                    </div>
+                  </div>
+                  {data.content_hash && (
+                    <div className="pt-1.5 border-t border-violet-200/60 dark:border-violet-900/40">
+                      <span className="text-muted-foreground block text-[10px] font-bold uppercase">
+                        Hash de Integridade (SHA-256)
+                      </span>
+                      <span className="font-mono text-[10px] text-muted-foreground break-all select-all block bg-white/70 dark:bg-background/70 p-1.5 rounded-lg border">
+                        {data.content_hash}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Detalhes do Contrato */}
               <div className="space-y-3.5 text-xs">

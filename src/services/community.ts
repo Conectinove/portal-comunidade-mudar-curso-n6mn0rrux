@@ -3483,14 +3483,23 @@ export async function resendContract(params: {
   channel?: 'email' | 'whatsapp' | 'all'
   email?: string
   phone?: string
+  is_signature_request?: boolean
+  origin?: string
 }): Promise<{
   success: boolean
   email_sent: boolean
   whatsapp_sent: boolean
+  sign_url?: string
+  sign_token?: string
   email_error?: string | null
   whatsapp_error?: string | null
+  contract_id?: string
+  contract_number?: string
 }> {
-  return apiPost('/backend/v1/contract/resend', params)
+  return apiPost('/backend/v1/contract/resend', {
+    ...params,
+    origin: params.origin || window.location.origin,
+  })
 }
 
 export async function validatePublicContract(code: string): Promise<{
@@ -3503,10 +3512,104 @@ export async function validatePublicContract(code: string): Promise<{
   class_name: string
   issued_at: string
   status: string
+  signed_at?: string
+  signer_name?: string
+  content_hash?: string
+  is_electronically_signed?: boolean
   institution: string
   director_role: string
 }> {
   return apiGet(`/backend/v1/contract/validate/${encodeURIComponent(code)}`)
+}
+
+export async function getContractBySignToken(token: string): Promise<{
+  valid: boolean
+  is_expired?: boolean
+  contract_id: string
+  contract_number: string
+  signature_code: string
+  student_name: string
+  student_cpf_masked: string
+  student_email: string
+  student_phone?: string
+  course_title: string
+  class_name: string
+  selected_day?: string
+  selected_time?: string
+  payment_method: string
+  original_amount: number
+  discount_amount: number
+  total_amount: number
+  installments_count?: number
+  contract_html: string
+  status: string
+  issued_at: string
+  signed_at?: string
+  signed_signer_name?: string
+  signed_content_hash?: string
+  ead_url?: string
+  student_login?: string
+  custom_fields?: Record<string, any>
+}> {
+  return apiGet(`/backend/v1/contract/sign/${encodeURIComponent(token)}`)
+}
+
+export async function signContractElectronically(
+  token: string,
+  payload: {
+    signer_name: string
+    signer_cpf?: string
+    agreed_terms: boolean
+  },
+): Promise<{
+  success: boolean
+  message: string
+  contract_number: string
+  signature_code: string
+  signed_at: string
+  signer_name: string
+  content_hash: string
+}> {
+  return apiPost(`/backend/v1/contract/sign/${encodeURIComponent(token)}`, payload)
+}
+
+export async function updateContractFullAdmin(payload: {
+  contract_id: string
+  student_name?: string
+  student_cpf?: string
+  student_rg?: string
+  student_birthdate?: string
+  student_email?: string
+  student_phone?: string
+  full_address?: string
+  course_title?: string
+  class_name?: string
+  course_type?: string
+  selected_day?: string
+  selected_time?: string
+  payment_method?: string
+  original_amount?: number
+  discount_amount?: number
+  total_amount?: number
+  installments_count?: number
+  student_login?: string
+  student_password?: string
+  ead_url?: string
+  contract_html?: string
+  custom_fields?: Record<string, any>
+  notes?: string
+  invalidate_signature?: boolean
+}): Promise<{
+  success: boolean
+  contract_id: string
+  contract_number: string
+  status: string
+  signature_invalidated: boolean
+  changes_count: number
+  sign_token?: string
+  updated_contract: import('@/types/community').StudentContractRecord
+}> {
+  return apiPost('/backend/v1/contract/admin/update-full', payload)
 }
 
 export async function sendFinancialReminder(params: {

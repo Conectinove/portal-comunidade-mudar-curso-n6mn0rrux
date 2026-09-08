@@ -27,52 +27,18 @@ export function useRealtime<TRecord extends RecordModel = RecordModel>(
     let unsubscribeFn: (() => Promise<void>) | undefined
     let cancelled = false
 
-    const listener = (e: RecordSubscription<TRecord>) => {
-      callbackRef.current(e)
-    }
-
-    const startSubscribe = async () => {
-      try {
-        const fn = await pb.collection<TRecord>(collectionName).subscribe('*', listener)
+    pb.collection<TRecord>(collectionName)
+      .subscribe('*', (e) => {
+        callbackRef.current(e)
+      })
+      .then((fn) => {
         if (cancelled) {
           fn().catch(() => {})
         } else {
           unsubscribeFn = fn
         }
-      } catch (err: unknown) {
-        if (cancelled) return
-        const isClientResponseError = Boolean(
-          err && typeof err === 'object' && ('status' in err || 'message' in err),
-        )
-        const errorMsg =
-          err instanceof Error ? err.message : String((err as { message?: string })?.message || '')
-        const isInvalidClient =
-          (err as { status?: number })?.status === 400 ||
-          errorMsg.toLowerCase().includes('invalid realtime client') ||
-          errorMsg.toLowerCase().includes('client id')
-
-        if (isInvalidClient) {
-          try {
-            await pb.realtime.unsubscribe()
-          } catch {
-            // ignore
-          }
-          if (cancelled) return
-          try {
-            const retryFn = await pb.collection<TRecord>(collectionName).subscribe('*', listener)
-            if (cancelled) {
-              retryFn().catch(() => {})
-            } else {
-              unsubscribeFn = retryFn
-            }
-          } catch {
-            // Silently suppress so UI is never crashed
-          }
-        }
-      }
-    }
-
-    void startSubscribe()
+      })
+      .catch(() => {})
 
     return () => {
       cancelled = true

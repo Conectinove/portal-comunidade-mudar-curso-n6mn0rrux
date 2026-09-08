@@ -36,6 +36,12 @@ routerAdd('GET', '/backend/v1/contract/validate/:code', (e) => {
   const signatureCode = contract.getString('signature_code') || ''
   const issuedAt = contract.getString('issued_at') || contract.getString('created') || ''
   const status = contract.getString('status') || 'pendente'
+  const signedAt =
+    contract.getString('signed_at') ||
+    (status === 'assinado' ? contract.getString('accepted_at') : '')
+  const signerName =
+    contract.getString('signed_signer_name') || (status === 'assinado' ? studentName : '')
+  const contentHash = contract.getString('signed_content_hash') || ''
 
   return e.json(200, {
     valid: true,
@@ -47,6 +53,10 @@ routerAdd('GET', '/backend/v1/contract/validate/:code', (e) => {
     class_name: contract.getString('class_name') || '',
     issued_at: issuedAt,
     status: status,
+    signed_at: signedAt,
+    signer_name: signerName,
+    content_hash: contentHash,
+    is_electronically_signed: Boolean(signedAt && status === 'assinado'),
     institution: 'Comunidade MudarCurso / Conectinove Ensino',
     director_role: 'Diretor(a) de Ensino - Conectinove',
   })

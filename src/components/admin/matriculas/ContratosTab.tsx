@@ -19,6 +19,8 @@ import {
   Mail,
   MessageSquare,
   Sparkles,
+  Copy,
+  Send,
 } from 'lucide-react'
 import { Surface } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
@@ -37,6 +39,7 @@ import {
   getContractSettings,
   saveContractSettings,
   listContractModels,
+  resendContract,
 } from '@/services/community'
 import { ContratoDetalhesModal } from './ContratoDetalhesModal'
 import { cn } from '@/lib/utils'
@@ -57,6 +60,7 @@ export function ContratosTab() {
   const [selectedContract, setSelectedContract] = useState<StudentContractRecord | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [models, setModels] = useState<ContractModelRecord[]>([])
+  const [sendingContractId, setSendingContractId] = useState<string | null>(null)
 
   // Configurações de Assinatura e Editor
   const [settings, setSettings] = useState<ContractSettingsRecord>({
@@ -119,6 +123,38 @@ export function ContratosTab() {
       toast.error('Erro ao salvar configurações.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleCopyLinkQuick = (c: StudentContractRecord, e: React.MouseEvent) => {
+    e.stopPropagation()
+    const signUrl = `${window.location.origin}/contrato/assinar/${c.sign_token || ''}`
+    navigator.clipboard.writeText(signUrl)
+    toast.success(`Link de assinatura copiado: ${c.contract_number}`)
+  }
+
+  const handleSendQuick = async (c: StudentContractRecord, e: React.MouseEvent) => {
+    e.stopPropagation()
+    try {
+      setSendingContractId(c.id)
+      const res = await resendContract({
+        contract_id: c.id,
+        channel: 'all',
+        email: c.student_email,
+        phone: c.student_phone,
+        is_signature_request: true,
+      })
+      if (res.whatsapp_sent || res.email_sent) {
+        toast.success(`Link de assinatura enviado com sucesso para ${c.student_name}!`)
+      } else {
+        toast.error(
+          'Falha ao enviar: ' + (res.whatsapp_error || res.email_error || 'Erro no envio'),
+        )
+      }
+    } catch {
+      toast.error('Falha ao enviar link de assinatura.')
+    } finally {
+      setSendingContractId(null)
     }
   }
 
@@ -784,7 +820,14 @@ export function ContratosTab() {
 
                       <td className="py-3 px-3">
                         <strong className="text-foreground block">{c.student_name}</strong>
-                        <span className="text-[11px] text-muted-foreground">{c.student_cpf}</span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[11px] text-muted-foreground">{c.student_cpf}</span>
+                          {c.student_password === '12345' && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                              senha padrão
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       <td className="py-3 px-3">
@@ -811,18 +854,44 @@ export function ContratosTab() {
                             ⚠ Com Problema
                           </Badge>
                         ) : c.status === 'assinado' ? (
-                          <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-emerald-200 text-[10px] font-bold dark:bg-emerald-950/60 dark:text-emerald-300">
-                            Assinado
+                          <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-emerald-200 text-[10px] font-bold dark:bg-emerald-950/60 dark:text-emerald-300 gap-1">
+                            <ShieldCheck className="h-3 w-3" /> Assinado
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-[10px] font-bold">
-                            {c.status}
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-bold text-amber-700 dark:text-amber-300 border-amber-300 bg-amber-50/50"
+                          >
+                            Pendente
                           </Badge>
                         )}
                       </td>
 
                       <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
+                          {c.sign_token && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={(e) => handleCopyLinkQuick(c, e)}
+                              title="Copiar link de assinatura pública"
+                              className="h-7 w-7 p-0 rounded-lg text-muted-foreground hover:text-violet-700"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={(e) => handleSendQuick(c, e)}
+                            disabled={sendingContractId === c.id}
+                            title="Enviar para assinatura via Zap e E-mail"
+                            className="h-7 w-7 p-0 rounded-lg text-muted-foreground hover:text-emerald-600"
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                          </Button>
                           <Button
                             type="button"
                             size="sm"
@@ -834,7 +903,7 @@ export function ContratosTab() {
                             className="rounded-xl text-xs font-bold text-violet-700 dark:text-violet-300 gap-1"
                           >
                             <Eye className="h-3.5 w-3.5" />
-                            Ver Modal
+                            Ver / Editar
                           </Button>
                         </div>
                       </td>

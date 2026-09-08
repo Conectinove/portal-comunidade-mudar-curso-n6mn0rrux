@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T17:15:30.762Z",
+  "generatedAt": "2026-09-08T17:51:26.576Z",
   "collections": [
     {
       "name": "users",
@@ -4374,12 +4374,103 @@
           "type": "date",
           "required": false,
           "system": false
+        },
+        {
+          "name": "sign_token",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sign_token_expires_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "signed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "signed_signer_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "signed_signer_cpf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "signed_ip",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "signed_user_agent",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "signed_content_hash",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "custom_fields",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "audit_log",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sent_signature_request_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_rg",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "student_birthdate",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "full_address",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_student_contracts_enrollment ON student_contracts (enrollment)",
         "CREATE INDEX idx_student_contracts_cpf ON student_contracts (student_cpf)",
-        "CREATE UNIQUE INDEX idx_student_contracts_number ON student_contracts (contract_number)"
+        "CREATE UNIQUE INDEX idx_student_contracts_number ON student_contracts (contract_number)",
+        "CREATE INDEX `idx_student_contracts_sign_token` ON `student_contracts` (sign_token)"
       ]
     },
     {

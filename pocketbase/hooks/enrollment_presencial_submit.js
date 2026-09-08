@@ -383,7 +383,7 @@ routerAdd(
 
     $app.save(enrollment)
 
-    // 9. Gerar Contrato de Matrícula (student_contracts)
+    // 9. Gerar Contrato de Matrícula (student_contracts) com Credenciais Automáticas
     const contractsCol = $app.findCollectionByNameOrId('student_contracts')
     const contract = new Record(contractsCol)
 
@@ -417,15 +417,55 @@ routerAdd(
         : 'Descubra Seu Propósito'
     const classNameStr = courseClass ? courseClass.getString('name') : 'Turma Presencial 2026'
 
+    // Credenciais Padrão Automáticas:
+    // Login derivado do nome (ex: janete.henz — sem acentos, minúsculas; se duplicar, sufixo numérico)
+    let baseLogin = studentName
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s]/g, '')
+      .trim()
+    const nameParts = baseLogin.split(/\s+/).filter(Boolean)
+    let candidateLogin =
+      nameParts.length >= 2
+        ? `${nameParts[0]}.${nameParts[nameParts.length - 1]}`
+        : nameParts[0] || 'aluno'
+    let finalLogin = candidateLogin
+    let suffixNum = 2
+    try {
+      while (true) {
+        const existing = $app.findRecordsByFilter(
+          'student_contracts',
+          'student_login = "' + finalLogin + '"',
+          '-created',
+          1,
+          0,
+        )
+        if (!existing || existing.length === 0) break
+        finalLogin = candidateLogin + suffixNum
+        suffixNum++
+      }
+    } catch (_) {}
+    const defaultPassword = '12345'
+
+    // Token de assinatura eletrônica (expiração de 7 dias)
+    const signToken = $security.randomString(32)
+    const signTokenExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+
     const contractHtml = `
     <div style="font-family: sans-serif; line-height: 1.6; color: #1e1b4b; padding: 20px;">
       <h2 style="color: #6d28d9; border-bottom: 2px solid #ddd; padding-bottom: 8px;">CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS E MATRÍCULA PRESENCIAL</h2>
-      <p><strong>NÚMERO DO CONTRATO:</strong> ${contractNumber}</p>
+      <p><strong>NÚMERO DO CONTRATO:</strong> ${contractNumber} | <strong>CÓDIGO DE ASSINATURA:</strong> ${signatureCode}</p>
       <p><strong>CONTRATADA:</strong> COMUNIDADE MUDARCURSO LTDA · Polo Presencial Planner 360</p>
       <p><strong>CONTRATANTE (ALUNO):</strong> ${studentName}</p>
       <p><strong>CPF:</strong> ${cleanCpf} | <strong>RG:</strong> ${studentRg || 'Não informado'}</p>
       <p><strong>E-MAIL:</strong> ${studentEmail} | <strong>WHATSAPP:</strong> ${studentPhone}</p>
       <p><strong>ENDEREÇO:</strong> ${fullAddress || 'Conforme cadastro escolar'}</p>
+      <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:12px;margin:16px 0;">
+        <strong style="color:#6d28d9;">Credenciais de Acesso ao Ambiente Virtual (EAD):</strong><br />
+        Portal: <a href="${eadUrlVal}">${eadUrlVal}</a><br />
+        Login: <strong>${finalLogin}</strong> | Senha Padrão: <strong>${defaultPassword}</strong>
+      </div>
       <hr style="border: 0; border-top: 1px solid #eee; margin: 16px 0;" />
       <h3>CLÁUSULA 1ª — DO OBJETO E LOCAL</h3>
       <p>O presente contrato tem como objeto a prestação de serviços educacionais no curso presencial <strong>${courseTitle}</strong>, ministrado na turma <strong>${classNameStr}</strong>, no dia da semana <strong>${attendanceDay}</strong> no horário <strong>${attendanceTime}</strong>, totalizando 2 horas semanais de aulas práticas e teóricas.</p>
@@ -445,6 +485,9 @@ routerAdd(
     contract.set('student_email', studentEmail)
     contract.set('student_cpf', cleanCpf)
     contract.set('student_phone', studentPhone)
+    contract.set('student_rg', studentRg)
+    contract.set('student_birthdate', studentBirthdate)
+    contract.set('full_address', fullAddress)
     contract.set('course_title', courseTitle)
     contract.set('class_name', classNameStr)
     contract.set('course_type', 'Presencial')
@@ -455,11 +498,14 @@ routerAdd(
     contract.set('discount_amount', discountAmount + pixDiscount)
     contract.set('total_amount', totalAmount)
     contract.set('ead_url', eadUrlVal)
-    contract.set('terms_accepted', true)
+    contract.set('student_login', finalLogin)
+    contract.set('student_password', defaultPassword)
+    contract.set('sign_token', signToken)
+    contract.set('sign_token_expires_at', signTokenExpires)
+    contract.set('terms_accepted', false)
     contract.set('issued_at', new Date().toISOString())
-    contract.set('accepted_at', new Date().toISOString())
     contract.set('contract_html', contractHtml)
-    contract.set('status', 'assinado')
+    contract.set('status', 'pendente')
 
     // 10. Envio do contrato por E-mail e WhatsApp (Donna Simpática / WATI)
     let sentEmail = false

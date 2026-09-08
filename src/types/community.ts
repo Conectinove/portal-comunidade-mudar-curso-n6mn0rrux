@@ -822,6 +822,27 @@ export interface StudentAddressRecord {
   updated?: string
 }
 
+export interface ContractAuditLogEntry {
+  action: string
+  performed_by: string
+  performed_by_id?: string
+  ip?: string
+  user_agent?: string
+  timestamp: string
+  hash?: string
+  details?: string
+  signature_invalidated?: boolean
+  changes_count?: number
+  changes?: Array<{
+    field: string
+    old_value: any
+    new_value: any
+  }>
+  previous_hash?: string
+  previous_signed_at?: string
+  previous_signer?: string
+}
+
 export interface StudentContractRecord {
   id: string
   enrollment?: string
@@ -831,7 +852,11 @@ export interface StudentContractRecord {
   student_name: string
   student_email: string
   student_cpf: string
+  student_rg?: string
+  student_birthdate?: string
   student_phone?: string
+  full_address?: string
+  notes?: string
   student_login?: string
   student_password?: string
   ead_url?: string
@@ -850,6 +875,17 @@ export interface StudentContractRecord {
   issued_at?: string
   sent_email?: boolean
   sent_whatsapp?: boolean
+  sent_signature_request_at?: string
+  sign_token?: string
+  sign_token_expires_at?: string
+  signed_at?: string
+  signed_signer_name?: string
+  signed_signer_cpf?: string
+  signed_ip?: string
+  signed_user_agent?: string
+  signed_content_hash?: string
+  custom_fields?: Record<string, any>
+  audit_log?: ContractAuditLogEntry[]
   contract_html?: string
   status: 'pendente' | 'assinado' | 'com_problema' | 'cancelado'
   created?: string

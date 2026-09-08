@@ -1407,23 +1407,38 @@ export function NovaMatriculaWizard({
           {/* Resultado Pós Matrícula (se já enviou) */}
           {createdResult && (
             <div className="rounded-3xl border-2 border-emerald-500 bg-emerald-50/70 p-5 space-y-4 dark:bg-emerald-950/30">
-              <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
-                <CheckCircle2 className="h-5 w-5" />
-                <h4 className="font-black text-sm">
-                  Matrícula Confirmada! Código: {createdResult.access_code}
-                </h4>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
+                  <CheckCircle2 className="h-5 w-5" />
+                  <h4 className="font-black text-sm">
+                    Matrícula Confirmada! Código: {createdResult.access_code}
+                  </h4>
+                </div>
+                <Badge className="bg-emerald-600 text-white font-bold text-[10px]">
+                  Credenciais EAD Ativas
+                </Badge>
               </div>
 
-              <div className="text-xs space-y-1 text-emerald-900 dark:text-emerald-200">
+              <div className="text-xs space-y-1.5 text-emerald-900 dark:text-emerald-200">
                 <p>
                   Contrato emitido: <strong>{createdResult.contract_number}</strong>
                 </p>
+                <div className="p-3 bg-white/80 dark:bg-card/80 rounded-xl border border-emerald-200 dark:border-emerald-900 space-y-1">
+                  <div className="text-[11px] font-bold text-violet-700 dark:text-violet-300">
+                    Credenciais automáticas do aluno (EAD):
+                  </div>
+                  <div className="font-mono text-xs text-foreground">
+                    Senha padrão gerada: <strong>12345</strong> (login derivado do nome)
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    Link de assinatura eletrônica enviado por WhatsApp (Donna Simpática) e E-mail.
+                  </div>
+                </div>
                 <p>
                   Notificações: {createdResult.sent_email ? '✓ E-mail enviado' : 'E-mail em fila'} ·{' '}
                   {createdResult.sent_whatsapp ? '✓ WhatsApp enviado' : 'WhatsApp pronto'}
                 </p>
               </div>
-
               {createdResult.pix_copy_paste && (
                 <div className="space-y-2 pt-2 border-t border-emerald-200 dark:border-emerald-900">
                   <span className="text-xs font-bold">PIX Copia e Cola:</span>

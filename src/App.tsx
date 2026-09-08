@@ -25,6 +25,7 @@ import Simulado from '@/pages/Simulado'
 import Certificados from '@/pages/Certificados'
 import ValidarCertificado from '@/pages/ValidarCertificado'
 import { ValidarContratoPublico } from '@/pages/ValidarContratoPublico'
+import { AssinarContratoPublico } from '@/pages/AssinarContratoPublico'
 import Materiais from '@/pages/Materiais'
 import Calendario from '@/pages/Calendario'
 import Indicacoes from '@/pages/Indicacoes'
@@ -47,6 +48,8 @@ export default function App() {
             <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
             <Route path="/contrato/validar/:codigo" element={<ValidarContratoPublico />} />
             <Route path="/validar-contrato/:codigo" element={<ValidarContratoPublico />} />
+            <Route path="/contrato/assinar/:token" element={<AssinarContratoPublico />} />
+            <Route path="/assinar-contrato/:token" element={<AssinarContratoPublico />} />
             <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
             <Route path="/curso/serpro" element={<CursoSerpro />} />
             <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
