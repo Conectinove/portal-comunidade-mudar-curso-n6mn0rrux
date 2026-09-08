@@ -29,6 +29,7 @@ import Calendario from '@/pages/Calendario'
 import Indicacoes from '@/pages/Indicacoes'
 import Gestao from '@/pages/Gestao'
 import TelaPublicaAluno from '@/pages/TelaPublicaAluno'
+import CheckoutSerpro from '@/pages/CheckoutSerpro'
 
 export default function App() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
             <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
+            <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
             <Route element={<Layout />}>
               <Route path="/comunidade" element={<Index />} />
               <Route path="/gestao" element={<Gestao />} />

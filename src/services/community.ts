@@ -3036,14 +3036,41 @@ export async function createAsaasCharge(data: {
   access_code: string
   payment_status: 'pendente' | 'paga' | 'cancelada'
   amount: number
+  due_date?: string
   asaas_payment_id?: string
+  asaas_customer_id?: string
   asaas_invoice_url?: string
+  bank_slip_code?: string
+  pix_qr_code?: string
+  pix_copy_paste?: string
   is_real_asaas_configured: boolean
   class_name: string
   course_title: string
   notice: string
 }> {
   return apiPost('/backend/v1/asaas/create-charge', data)
+}
+
+export async function submitPublicCheckout(
+  data: import('@/types/community').PublicCheckoutPayload,
+): Promise<import('@/types/community').PublicCheckoutResponse> {
+  const url = backendUrl('/backend/v1/asaas/public-checkout')
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  if (!res.ok) {
+    let msg = 'Erro ao processar matrícula e cobrança.'
+    try {
+      const errJson = await res.json()
+      if (errJson?.message) msg = errJson.message
+    } catch {
+      /* intentionally ignored */
+    }
+    throw new CommunityApiError(msg)
+  }
+  return res.json()
 }
 
 export async function getStudentPortalData(

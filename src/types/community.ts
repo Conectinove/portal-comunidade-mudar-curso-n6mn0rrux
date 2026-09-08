@@ -718,12 +718,56 @@ export interface EnrollmentRecord {
   asaas_payment_id?: string
   asaas_customer_id?: string
   asaas_invoice_url?: string
+  due_date?: string
+  billing_type?: string
+  bank_slip_code?: string
+  pix_qr_code?: string
+  pix_copy_paste?: string
   created: string
   updated: string
   expand?: {
     student?: UserRecord
     class?: CourseClassRecord
     course?: CourseRecord
+  }
+}
+
+export interface PublicCheckoutPayload {
+  name: string
+  email: string
+  cpf: string
+  course_slug?: string
+}
+
+export interface PublicCheckoutResponse {
+  success: boolean
+  enrollment_id: string
+  access_code: string
+  student_portal_url: string
+  payment_status: 'pendente' | 'paga' | 'cancelada'
+  amount: number
+  due_date?: string
+  course: {
+    id: string
+    title: string
+    price: number
+  }
+  class: {
+    id: string
+    name: string
+    schedule_days: string
+    schedule_start_time: string
+    schedule_end_time: string
+  }
+  asaas: {
+    is_configured: boolean
+    is_available: boolean
+    notice: string
+    payment_id?: string
+    invoice_url?: string
+    bank_slip_code?: string
+    pix_qr_code?: string
+    pix_copy_paste?: string
   }
 }
 

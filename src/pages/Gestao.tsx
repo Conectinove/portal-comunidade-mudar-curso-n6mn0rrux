@@ -146,7 +146,29 @@ export default function Gestao() {
   } | null>(null)
   const [generatingAsaas, setGeneratingAsaas] = useState(false)
 
-  // Permissão
+  // Permissão de Admin
+  const isAdmin = user?.role === 'admin' || user?.email === 'ronaldoconectinove@gmail.com'
+
+  // Estados da Aba Financeiro
+  const [financialEnrollments, setFinancialEnrollments] = useState<EnrollmentRecord[]>([])
+  const [financialLoading, setFinancialLoading] = useState(false)
+  const [financialSearch, setFinancialSearch] = useState('')
+  const [financialStatusFilter, setFinancialStatusFilter] = useState<
+    'todos' | 'paga' | 'pendente' | 'inadimplente'
+  >('todos')
+
+  const loadFinancialData = async () => {
+    if (!isAdmin) return
+    try {
+      setFinancialLoading(true)
+      const allEnrs = await listEnrollments() // Busca todas as matrículas do sistema
+      setFinancialEnrollments(allEnrs)
+    } catch {
+      toast.error('Erro ao carregar dados financeiros.')
+    } finally {
+      setFinancialLoading(false)
+    }
+  }
 
   // Carregar dados iniciais
   const loadBaseData = async () => {
@@ -173,7 +195,10 @@ export default function Gestao() {
 
   useEffect(() => {
     void loadBaseData()
-  }, [])
+    if (isAdmin) {
+      void loadFinancialData()
+    }
+  }, [isAdmin])
 
   // Atualizar turma selecionada
   useEffect(() => {
@@ -509,6 +534,79 @@ export default function Gestao() {
     return liveEvents.filter((ev) => ev.active)
   }, [liveEvents])
 
+  // Cálculos Financeiros
+  const financialMetrics = useMemo(() => {
+    const now = new Date()
+    let receitaTotal = 0
+    let receitaPrevista = 0
+    let totalPagas = 0
+    let totalPendentes = 0
+    let totalInadimplentes = 0
+
+    financialEnrollments.forEach((enr) => {
+      const amt = enr.amount || 297.0
+      if (enr.payment_status === 'paga') {
+        receitaTotal += amt
+        totalPagas++
+      } else if (enr.payment_status === 'pendente') {
+        receitaPrevista += amt
+        totalPendentes++
+
+        if (enr.due_date) {
+          const due = new Date(enr.due_date)
+          if (due < now) {
+            totalInadimplentes++
+          }
+        }
+      }
+    })
+
+    const totalMatriculas = financialEnrollments.length
+    const taxaConversao =
+      totalMatriculas > 0 ? ((totalPagas / totalMatriculas) * 100).toFixed(1) : '0.0'
+
+    return {
+      receitaTotal,
+      receitaPrevista,
+      totalPagas,
+      totalPendentes,
+      totalInadimplentes,
+      totalMatriculas,
+      taxaConversao,
+    }
+  }, [financialEnrollments])
+
+  // Filtragem da lista financeira
+  const filteredFinancialEnrollments = useMemo(() => {
+    const now = new Date()
+    return financialEnrollments.filter((enr) => {
+      const studentName = enr.student_name || enr.expand?.student?.name || ''
+      const studentEmail = enr.student_email || enr.expand?.student?.email || ''
+      const code = enr.access_code || ''
+
+      const matchesSearch =
+        studentName.toLowerCase().includes(financialSearch.toLowerCase()) ||
+        studentEmail.toLowerCase().includes(financialSearch.toLowerCase()) ||
+        code.toLowerCase().includes(financialSearch.toLowerCase())
+
+      if (!matchesSearch) return false
+
+      if (financialStatusFilter === 'paga') {
+        return enr.payment_status === 'paga'
+      }
+      if (financialStatusFilter === 'pendente') {
+        return enr.payment_status === 'pendente'
+      }
+      if (financialStatusFilter === 'inadimplente') {
+        if (enr.payment_status !== 'pendente') return false
+        if (!enr.due_date) return false
+        return new Date(enr.due_date) < now
+      }
+
+      return true
+    })
+  }, [financialEnrollments, financialSearch, financialStatusFilter])
+
   if (loading) return <LoadingState />
 
   return (
@@ -644,7 +742,12 @@ export default function Gestao() {
         }}
         className="space-y-6"
       >
-        <TabsList className="grid grid-cols-2 md:grid-cols-4 h-auto p-1.5 rounded-2xl bg-violet-100/60 dark:bg-violet-950/40">
+        <TabsList
+          className={cn(
+            'grid h-auto p-1.5 rounded-2xl bg-violet-100/60 dark:bg-violet-950/40',
+            isAdmin ? 'grid-cols-2 md:grid-cols-5' : 'grid-cols-2 md:grid-cols-4',
+          )}
+        >
           <TabsTrigger value="turmas" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
             <BookOpen className="h-4 w-4" />
             Grade & Alunos
@@ -659,8 +762,17 @@ export default function Gestao() {
           </TabsTrigger>
           <TabsTrigger value="chat" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
             <Users className="h-4 w-4 text-violet-500" />
-            Chat da Sala ({connectedUsers.length} online)
+            Chat ({connectedUsers.length})
           </TabsTrigger>
+          {isAdmin && (
+            <TabsTrigger
+              value="financeiro"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5"
+            >
+              <DollarSign className="h-4 w-4 text-emerald-500" />
+              Financeiro
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* ============================================================== */}
@@ -1241,7 +1353,7 @@ export default function Gestao() {
                 <div className="flex items-center justify-between">
                   <strong className="text-emerald-800 dark:text-emerald-300 font-extrabold flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    Status da Integração Asaas
+                    Status da Integração Asaas (API v3 & Webhook)
                   </strong>
                   <Badge
                     variant="outline"
@@ -1251,12 +1363,23 @@ export default function Gestao() {
                   </Badge>
                 </div>
                 <p className="text-emerald-700 dark:text-emerald-400 leading-relaxed">
-                  O endpoint <code>/backend/v1/asaas/create-charge</code> e o webhook{' '}
-                  <code>/backend/v1/asaas/webhook</code> estão ativos e operacionais. Caso a chave{' '}
-                  <code>ASAAS_API_KEY</code> esteja injetada no ambiente, a cobrança PIX/Boleto é
-                  gerada diretamente no Asaas. Caso não haja chave cadastrada nas secrets, o sistema
-                  reporta com transparência sem simular pagamentos falsos.
+                  Os endpoints <code>/backend/v1/asaas/create-charge</code>,{' '}
+                  <code>/backend/v1/asaas/public-checkout</code> e o webhook{' '}
+                  <code>/backend/v1/asaas/webhook</code> leem a chave da variável de ambiente{' '}
+                  <code>ASAAS_API_KEY</code> (via $os.getenv). Se a chave não estiver no ambiente, o
+                  sistema responde com erro amigável de cobrança online temporariamente
+                  indisponível. Assim que a chave for cadastrada, cria automaticamente o cliente e a
+                  cobrança no Asaas com suporte a Pix, boleto e cartão.
                 </p>
+                <div className="pt-1 flex items-center gap-2">
+                  <Link
+                    to="/matricula/serpro"
+                    target="_blank"
+                    className="gradient-button text-[11px] font-bold py-1.5 px-3 rounded-xl inline-flex items-center gap-1"
+                  >
+                    Ver Checkout Público (/matricula/serpro) <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
               </div>
 
               <form onSubmit={handleGenerateAsaasCharge} className="space-y-4">
@@ -1514,6 +1637,343 @@ export default function Gestao() {
             </Surface>
           </div>
         </TabsContent>
+
+        {/* ============================================================== */}
+        {/* ABA 5: PAINEL FINANCEIRO (RECEITA, PAGAS, INADIMPLÊNCIA)      */}
+        {/* ============================================================== */}
+        {isAdmin && (
+          <TabsContent value="financeiro" className="space-y-6">
+            {/* Cards de Métricas Principais */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <Surface className="p-4 space-y-2 border-emerald-200 dark:border-emerald-900/40">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-muted-foreground">Receita Total</span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                    <DollarSign className="h-4 w-4" />
+                  </div>
+                </div>
+                <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                  R${' '}
+                  {financialMetrics.receitaTotal.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                  })}
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Soma de todas as matrículas pagas
+                </p>
+              </Surface>
+
+              <Surface className="p-4 space-y-2 border-amber-200 dark:border-amber-900/40">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-muted-foreground">Receita Prevista</span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                    <Clock className="h-4 w-4" />
+                  </div>
+                </div>
+                <div className="text-2xl font-black text-amber-600 dark:text-amber-400">
+                  R${' '}
+                  {financialMetrics.receitaPrevista.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                  })}
+                </div>
+                <p className="text-[10px] text-muted-foreground">Aguardando compensação Asaas</p>
+              </Surface>
+
+              <Surface className="p-4 space-y-2 border-violet-200 dark:border-violet-900/40">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-muted-foreground">Matrículas Pagas</span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300">
+                    <CheckCircle2 className="h-4 w-4" />
+                  </div>
+                </div>
+                <div className="text-2xl font-black text-violet-600 dark:text-violet-400">
+                  {financialMetrics.totalPagas}
+                </div>
+                <p className="text-[10px] text-muted-foreground">Alunos com aulas liberadas</p>
+              </Surface>
+
+              <Surface className="p-4 space-y-2 border-rose-200 dark:border-rose-900/40">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-muted-foreground">Inadimplentes</span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">
+                    <AlertCircle className="h-4 w-4" />
+                  </div>
+                </div>
+                <div className="text-2xl font-black text-rose-600 dark:text-rose-400">
+                  {financialMetrics.totalInadimplentes}
+                </div>
+                <p className="text-[10px] text-muted-foreground">Vencidas sem pagamento</p>
+              </Surface>
+
+              <Surface className="p-4 space-y-2 border-pink-200 dark:border-pink-900/40">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-muted-foreground">Taxa de Conversão</span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300">
+                    <Sparkles className="h-4 w-4" />
+                  </div>
+                </div>
+                <div className="text-2xl font-black text-pink-600 dark:text-pink-400">
+                  {financialMetrics.taxaConversao}%
+                </div>
+                <p className="text-[10px] text-muted-foreground">Pagas vs Total de matrículas</p>
+              </Surface>
+            </div>
+
+            {/* Ações, Filtros e Tabela Financeira */}
+            <Surface className="p-6 space-y-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
+                <div>
+                  <h3 className="text-lg font-black flex items-center gap-2">
+                    <CreditCard className="h-5 w-5 text-violet-600" />
+                    Controle de Cobranças & Matrículas Asaas
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Histórico detalhado com valores, IDs de pagamento e links diretos para faturas
+                    do Asaas.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Link
+                    to="/matricula/serpro"
+                    target="_blank"
+                    className="gradient-button text-xs font-bold py-2 px-3 rounded-xl inline-flex items-center gap-1.5"
+                  >
+                    Abrir Checkout Público <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void loadFinancialData()}
+                    disabled={financialLoading}
+                    className="rounded-xl text-xs font-bold gap-1.5"
+                  >
+                    <RefreshCw className={cn('h-3.5 w-3.5', financialLoading && 'animate-spin')} />
+                    Atualizar
+                  </Button>
+                </div>
+              </div>
+
+              {/* Filtros e Busca */}
+              <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
+                <div className="w-full sm:w-72">
+                  <Input
+                    value={financialSearch}
+                    onChange={(e) => setFinancialSearch(e.target.value)}
+                    placeholder="Buscar aluno, e-mail ou código..."
+                    className="rounded-2xl text-xs h-10"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto">
+                  <span className="text-xs font-bold text-muted-foreground whitespace-nowrap hidden md:inline">
+                    Filtrar status:
+                  </span>
+                  {(['todos', 'paga', 'pendente', 'inadimplente'] as const).map((st) => (
+                    <Button
+                      key={st}
+                      size="sm"
+                      variant={financialStatusFilter === st ? 'default' : 'outline'}
+                      onClick={() => setFinancialStatusFilter(st)}
+                      className={cn(
+                        'rounded-xl text-xs font-bold capitalize h-8',
+                        financialStatusFilter === st &&
+                          'gradient-button text-white border-transparent',
+                      )}
+                    >
+                      {st === 'todos'
+                        ? 'Todos'
+                        : st === 'paga'
+                          ? 'Pagas'
+                          : st === 'pendente'
+                            ? 'Pendentes'
+                            : 'Inadimplentes'}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Tabela de Matrículas */}
+              <div className="overflow-x-auto">
+                {financialLoading ? (
+                  <div className="py-12">
+                    <LoadingState />
+                  </div>
+                ) : filteredFinancialEnrollments.length === 0 ? (
+                  <EmptyState
+                    title="Nenhuma cobrança encontrada"
+                    description="Não há matrículas correspondentes aos critérios de filtro selecionados."
+                  />
+                ) : (
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b text-[11px] uppercase tracking-wider text-muted-foreground font-black">
+                        <th className="py-3 px-3">Aluno</th>
+                        <th className="py-3 px-3">Turma / Curso</th>
+                        <th className="py-3 px-3">Valor</th>
+                        <th className="py-3 px-3">Status</th>
+                        <th className="py-3 px-3">Data Pgto / Vencimento</th>
+                        <th className="py-3 px-3">Cobrança Asaas</th>
+                        <th className="py-3 px-3 text-right">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {filteredFinancialEnrollments.map((enr) => {
+                        const isPaid = enr.payment_status === 'paga'
+                        const isCancelled = enr.payment_status === 'cancelada'
+                        const studentUser = enr.expand?.student
+                        const courseClass = enr.expand?.class
+                        const course = enr.expand?.course
+
+                        // Verificar atraso
+                        let isOverdue = false
+                        let daysOverdue = 0
+                        if (!isPaid && !isCancelled && enr.due_date) {
+                          const due = new Date(enr.due_date)
+                          const now = new Date()
+                          if (due < now) {
+                            isOverdue = true
+                            daysOverdue = Math.floor(
+                              (now.getTime() - due.getTime()) / (1000 * 3600 * 24),
+                            )
+                          }
+                        }
+
+                        return (
+                          <tr key={enr.id} className="hover:bg-muted/30 transition-colors">
+                            <td className="py-3.5 px-3">
+                              <div className="flex items-center gap-2.5">
+                                <MemberAvatar user={studentUser} size="sm" />
+                                <div>
+                                  <strong className="block text-foreground font-black">
+                                    {enr.student_name || studentUser?.name || 'Aluno'}
+                                  </strong>
+                                  <span className="text-[11px] text-muted-foreground block">
+                                    {enr.student_email || studentUser?.email}
+                                  </span>
+                                  <span className="text-[10px] font-mono text-pink-600 dark:text-pink-400 font-bold">
+                                    {enr.access_code}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-3">
+                              <strong className="block text-foreground">
+                                {courseClass?.name || 'SERPRÓ — Turma 1'}
+                              </strong>
+                              <span className="text-[10px] text-muted-foreground">
+                                {course?.title || 'SERPRÓ'}
+                              </span>
+                            </td>
+
+                            <td className="py-3.5 px-3 font-black text-foreground whitespace-nowrap">
+                              R$ {(enr.amount || 297.0).toFixed(2)}
+                            </td>
+
+                            <td className="py-3.5 px-3 whitespace-nowrap">
+                              {isPaid ? (
+                                <Badge className="bg-emerald-600 text-white text-[10px] font-bold">
+                                  PAGA ✓
+                                </Badge>
+                              ) : isOverdue ? (
+                                <div className="space-y-0.5">
+                                  <Badge className="bg-rose-600 text-white text-[10px] font-bold">
+                                    ATRASADA ({daysOverdue}d)
+                                  </Badge>
+                                  <span className="block text-[10px] text-rose-500 font-bold">
+                                    Inadimplente
+                                  </span>
+                                </div>
+                              ) : (
+                                <Badge className="bg-amber-500 text-white text-[10px] font-bold">
+                                  PENDENTE ⏳
+                                </Badge>
+                              )}
+                            </td>
+
+                            <td className="py-3.5 px-3 whitespace-nowrap text-muted-foreground">
+                              {isPaid && enr.paid_at ? (
+                                <div>
+                                  <span className="text-emerald-600 dark:text-emerald-400 font-bold block">
+                                    {new Date(enr.paid_at).toLocaleDateString('pt-BR')}
+                                  </span>
+                                  <span className="text-[10px]">Liquidado</span>
+                                </div>
+                              ) : enr.due_date ? (
+                                <div>
+                                  <span
+                                    className={cn(
+                                      'block font-bold',
+                                      isOverdue ? 'text-rose-500' : 'text-foreground',
+                                    )}
+                                  >
+                                    Venc: {new Date(enr.due_date).toLocaleDateString('pt-BR')}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span>{new Date(enr.created).toLocaleDateString('pt-BR')}</span>
+                              )}
+                            </td>
+
+                            <td className="py-3.5 px-3">
+                              {enr.asaas_payment_id ? (
+                                <div className="space-y-1">
+                                  <span
+                                    className="text-[10px] font-mono font-bold text-muted-foreground block truncate max-w-[140px]"
+                                    title={enr.asaas_payment_id}
+                                  >
+                                    ID: {enr.asaas_payment_id}
+                                  </span>
+                                  {enr.asaas_invoice_url && (
+                                    <a
+                                      href={enr.asaas_invoice_url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 underline inline-flex items-center gap-1"
+                                    >
+                                      Abrir Fatura <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-[10px] text-muted-foreground italic">
+                                  Sem vínculo Asaas
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => void handleTogglePaymentStatus(enr)}
+                                  title={isPaid ? 'Marcar como pendente' : 'Marcar como paga'}
+                                  className="h-8 text-xs rounded-xl"
+                                >
+                                  {isPaid ? 'Desmarcar' : 'Aprovar'}
+                                </Button>
+                                <Link
+                                  to={`/aluno/${enr.access_code}`}
+                                  target="_blank"
+                                  className="p-1.5 hover:bg-muted rounded-xl text-violet-600"
+                                  title="Abrir tela pública do aluno"
+                                >
+                                  <ExternalLink className="h-4 w-4" />
+                                </Link>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </Surface>
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   )
