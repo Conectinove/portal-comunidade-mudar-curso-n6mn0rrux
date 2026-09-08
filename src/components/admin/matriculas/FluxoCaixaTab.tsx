@@ -107,9 +107,12 @@ export function FluxoCaixaTab() {
     void loadData()
 
     // Realtime do cash_flow
-    const unsub = pb
-      .collection('cash_flow')
+    let unsubCleanup: (() => Promise<void>) | null = null
+    let active = true
+
+    pb.collection('cash_flow')
       .subscribe('*', (e) => {
+        if (!active) return
         const item = e.record as unknown as CashFlowRecord
         if (e.action === 'create') {
           setRecords((prev) => [item, ...prev.filter((r) => r.id !== item.id)])
@@ -119,15 +122,22 @@ export function FluxoCaixaTab() {
           setRecords((prev) => prev.filter((r) => r.id !== item.id))
         }
       })
-      .catch(() => {})
+      .then((cleanup) => {
+        if (!active) {
+          if (typeof cleanup === 'function') cleanup().catch(() => {})
+        } else {
+          unsubCleanup = typeof cleanup === 'function' ? cleanup : null
+        }
+      })
+      .catch((err) => {
+        console.warn('[FluxoCaixaTab] Realtime indisponível:', err)
+      })
 
     return () => {
-      void unsub.then(() =>
-        pb
-          .collection('cash_flow')
-          .unsubscribe('*')
-          .catch(() => {}),
-      )
+      active = false
+      if (unsubCleanup) {
+        unsubCleanup().catch(() => {})
+      }
     }
   }, [])
 

@@ -159,33 +159,50 @@ export function FunilConversaoTab() {
     void loadFunnelData()
 
     // Subscrição realtime em enrollments e checkout_leads
-    const unsubEnroll = pb
-      .collection('enrollments')
-      .subscribe('*', () => {
-        void loadFunnelData()
-      })
-      .catch(() => {})
+    let unsubEnrollCleanup: (() => Promise<void>) | null = null
+    let unsubLeadsCleanup: (() => Promise<void>) | null = null
+    let active = true
 
-    const unsubLeads = pb
-      .collection('checkout_leads')
+    pb.collection('enrollments')
       .subscribe('*', () => {
+        if (!active) return
         void loadFunnelData()
       })
-      .catch(() => {})
+      .then((cleanup) => {
+        if (!active) {
+          if (typeof cleanup === 'function') cleanup().catch(() => {})
+        } else {
+          unsubEnrollCleanup = typeof cleanup === 'function' ? cleanup : null
+        }
+      })
+      .catch((err) => {
+        console.warn('[FunilConversaoTab] Realtime enrollments indisponível:', err)
+      })
+
+    pb.collection('checkout_leads')
+      .subscribe('*', () => {
+        if (!active) return
+        void loadFunnelData()
+      })
+      .then((cleanup) => {
+        if (!active) {
+          if (typeof cleanup === 'function') cleanup().catch(() => {})
+        } else {
+          unsubLeadsCleanup = typeof cleanup === 'function' ? cleanup : null
+        }
+      })
+      .catch((err) => {
+        console.warn('[FunilConversaoTab] Realtime checkout_leads indisponível:', err)
+      })
 
     return () => {
-      void unsubEnroll.then(() =>
-        pb
-          .collection('enrollments')
-          .unsubscribe('*')
-          .catch(() => {}),
-      )
-      void unsubLeads.then(() =>
-        pb
-          .collection('checkout_leads')
-          .unsubscribe('*')
-          .catch(() => {}),
-      )
+      active = false
+      if (unsubEnrollCleanup) {
+        unsubEnrollCleanup().catch(() => {})
+      }
+      if (unsubLeadsCleanup) {
+        unsubLeadsCleanup().catch(() => {})
+      }
     }
   }, [periodDays])
 

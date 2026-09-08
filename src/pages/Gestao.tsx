@@ -249,9 +249,13 @@ export default function Gestao() {
     if (!selectedClassId) return
 
     // 1. Mensagens do Chat ao Vivo
-    const unsubMsg = pb
-      .collection('live_room_messages')
+    let unsubMsgCleanup: (() => Promise<void>) | null = null
+    let unsubEventsCleanup: (() => Promise<void>) | null = null
+    let active = true
+
+    pb.collection('live_room_messages')
       .subscribe('*', (e) => {
+        if (!active) return
         const rec = e.record as unknown as LiveRoomMessageRecord
         if (rec.class === selectedClassId) {
           if (e.action === 'create') {
@@ -272,12 +276,23 @@ export default function Gestao() {
           }
         }
       })
-      .catch(() => {})
+      .then((cleanup) => {
+        if (!active) {
+          if (typeof cleanup === 'function') {
+            cleanup().catch(() => {})
+          }
+        } else {
+          unsubMsgCleanup = typeof cleanup === 'function' ? cleanup : null
+        }
+      })
+      .catch((err) => {
+        console.warn('[Gestao] Erro na subscrição de live_room_messages:', err)
+      })
 
     // 2. Eventos de Presença ao Vivo
-    const unsubEvents = pb
-      .collection('live_room_events')
+    pb.collection('live_room_events')
       .subscribe('*', (e) => {
+        if (!active) return
         const rec = e.record as unknown as LiveRoomEventRecord
         if (rec.class === selectedClassId) {
           if (e.action === 'create' || e.action === 'update') {
@@ -298,31 +313,39 @@ export default function Gestao() {
           }
         }
       })
-      .catch(() => {})
+      .then((cleanup) => {
+        if (!active) {
+          if (typeof cleanup === 'function') {
+            cleanup().catch(() => {})
+          }
+        } else {
+          unsubEventsCleanup = typeof cleanup === 'function' ? cleanup : null
+        }
+      })
+      .catch((err) => {
+        console.warn('[Gestao] Erro na subscrição de live_room_events:', err)
+      })
 
     return () => {
-      void unsubMsg.then(() =>
-        pb
-          .collection('live_room_messages')
-          .unsubscribe('*')
-          .catch(() => {}),
-      )
-      void unsubEvents.then(() =>
-        pb
-          .collection('live_room_events')
-          .unsubscribe('*')
-          .catch(() => {}),
-      )
+      active = false
+      if (unsubMsgCleanup) {
+        unsubMsgCleanup().catch(() => {})
+      }
+      if (unsubEventsCleanup) {
+        unsubEventsCleanup().catch(() => {})
+      }
     }
   }, [selectedClassId, allUsers])
 
   // Subscrição Realtime para a coleção 'enrollments' (mantém o Painel Financeiro sempre atualizado em tempo real)
   useEffect(() => {
     if (!isAdmin) return
+    let unsubEnrollmentsCleanup: (() => Promise<void>) | null = null
+    let active = true
 
-    const unsubEnrollments = pb
-      .collection('enrollments')
+    pb.collection('enrollments')
       .subscribe('*', (e) => {
+        if (!active) return
         const record = e.record as unknown as EnrollmentRecord
         if (e.action === 'create') {
           setFinancialEnrollments((prev) => {
@@ -351,15 +374,24 @@ export default function Gestao() {
           }
         }
       })
-      .catch(() => {})
+      .then((cleanup) => {
+        if (!active) {
+          if (typeof cleanup === 'function') {
+            cleanup().catch(() => {})
+          }
+        } else {
+          unsubEnrollmentsCleanup = typeof cleanup === 'function' ? cleanup : null
+        }
+      })
+      .catch((err) => {
+        console.warn('[Gestao] Erro na subscrição de enrollments:', err)
+      })
 
     return () => {
-      void unsubEnrollments.then(() =>
-        pb
-          .collection('enrollments')
-          .unsubscribe('*')
-          .catch(() => {}),
-      )
+      active = false
+      if (unsubEnrollmentsCleanup) {
+        unsubEnrollmentsCleanup().catch(() => {})
+      }
     }
   }, [isAdmin, selectedClassId])
 

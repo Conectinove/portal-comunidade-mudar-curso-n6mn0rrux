@@ -147,24 +147,39 @@ export function AdminOnboardingTab({ enrollments = [], users = [] }: AdminOnboar
     void loadAll()
 
     // Realtime subscriptions
-    const subSteps = pb.collection('onboarding_steps').subscribe('*', () => {
-      void listOnboardingSteps().then(setSteps)
-    })
-    const subAccs = pb.collection('onboarding_accounts').subscribe('*', () => {
-      void listOnboardingAccounts().then(setAccounts)
-    })
-    const subEvts = pb.collection('onboarding_events').subscribe('*', () => {
-      void listOnboardingEvents().then(setEvents)
-    })
-    const subVers = pb.collection('onboarding_step_versions').subscribe('*', () => {
-      void listOnboardingStepVersions().then(setVersions)
-    })
+    let active = true
+    const cleanups: Array<() => Promise<void>> = []
+
+    const registerSub = (collectionName: string, onEvent: () => void) => {
+      pb.collection(collectionName)
+        .subscribe('*', () => {
+          if (active) onEvent()
+        })
+        .then((cleanup) => {
+          if (!active) {
+            if (typeof cleanup === 'function') cleanup().catch(() => {})
+          } else if (typeof cleanup === 'function') {
+            cleanups.push(cleanup)
+          }
+        })
+        .catch((err) => {
+          console.warn(`[AdminOnboardingTab] Realtime ${collectionName} indisponível:`, err)
+        })
+    }
+
+    registerSub('onboarding_steps', () => void listOnboardingSteps().then(setSteps))
+    registerSub('onboarding_accounts', () => void listOnboardingAccounts().then(setAccounts))
+    registerSub('onboarding_events', () => void listOnboardingEvents().then(setEvents))
+    registerSub(
+      'onboarding_step_versions',
+      () => void listOnboardingStepVersions().then(setVersions),
+    )
 
     return () => {
-      void pb.collection('onboarding_steps').unsubscribe('*')
-      void pb.collection('onboarding_accounts').unsubscribe('*')
-      void pb.collection('onboarding_events').unsubscribe('*')
-      void pb.collection('onboarding_step_versions').unsubscribe('*')
+      active = false
+      cleanups.forEach((cleanup) => {
+        cleanup().catch(() => {})
+      })
     }
   }, [])
 
