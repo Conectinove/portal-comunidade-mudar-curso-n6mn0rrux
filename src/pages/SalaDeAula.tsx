@@ -48,6 +48,7 @@ import { useNavigate } from 'react-router-dom'
 import { LessonEditorModal } from '@/components/classroom/LessonEditorModal'
 import { LessonPlayerModal } from '@/components/classroom/LessonPlayerModal'
 import { ModernCourseExperience } from '@/components/classroom/ModernCourseExperience'
+import { CourseTurboGeneratorModal } from '@/components/classroom/CourseTurboGeneratorModal'
 import {
   listCourseModules,
   updateCourseModule,
@@ -129,6 +130,7 @@ export default function SalaDeAula() {
   const [confetti, setConfetti] = useState(false)
 
   // Modais de edição e player
+  const [turboModalOpen, setTurboModalOpen] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
   const [lessonToEdit, setLessonToEdit] = useState<ClassroomLessonRecord | null>(null)
   const [playerOpen, setPlayerOpen] = useState(false)
@@ -356,6 +358,11 @@ export default function SalaDeAula() {
   return (
     <>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
+      <CourseTurboGeneratorModal
+        open={turboModalOpen}
+        onClose={() => setTurboModalOpen(false)}
+        onCourseCreated={() => void loadData()}
+      />
       <LessonEditorModal
         open={editorOpen}
         lessonToEdit={lessonToEdit}
@@ -400,14 +407,25 @@ export default function SalaDeAula() {
 
           <div className="flex items-center gap-2">
             {isAdmin && (
-              <Button
-                onClick={openCreateModal}
-                size="sm"
-                className="gradient-button rounded-full text-xs font-black shadow-xs"
-              >
-                <Plus className="mr-1.5 h-4 w-4" />
-                Nova Aula (Admin)
-              </Button>
+              <>
+                <Button
+                  onClick={() => setTurboModalOpen(true)}
+                  size="sm"
+                  className="rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 text-white text-xs font-black shadow-xs hover:opacity-95"
+                >
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                  Gerador Turbo IA
+                </Button>
+                <Button
+                  onClick={openCreateModal}
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                >
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Nova Aula
+                </Button>
+              </>
             )}
             <span className="soft-badge text-xs">
               <Sparkles className="mr-1 h-3.5 w-3.5 text-violet-600" />

@@ -4428,3 +4428,107 @@ export async function saveCourseHeaderSettings(
     description: 'Configurações visuais do cabeçalho do curso',
   })
 }
+
+export interface TurboSuggestionItem {
+  title: string
+  description: string
+  target_audience: string
+}
+
+export interface TurboGeneratedLesson {
+  order: number
+  title: string
+  description: string
+  duration_minutes: number
+  script?: string
+}
+
+export interface TurboGeneratedQuestion {
+  statement: string
+  options: Array<{ id: string; text: string }>
+  correct_option: string
+  explanation: string
+}
+
+export interface TurboGeneratedModule {
+  order: number
+  title: string
+  icon?: string
+  badge_label?: string
+  description: string
+  tecnica_text?: string
+  mercado_text?: string
+  portfolio_text?: string
+  lessons: TurboGeneratedLesson[]
+  exam?: TurboGeneratedQuestion[]
+}
+
+export interface TurboGeneratedCourse {
+  title: string
+  slug?: string
+  description: string
+  tagline?: string
+  total_hours?: string
+  modules: TurboGeneratedModule[]
+}
+
+export async function fetchTurboAiSuggestions(idea?: string): Promise<TurboSuggestionItem[]> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/suggestions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify({ idea: idea || '' }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao gerar sugestões de curso com IA')
+  }
+  const data = await res.json()
+  return data.suggestions || []
+}
+
+export async function generateTurboCourse(params: {
+  title: string
+  description?: string
+  target_audience?: string
+  category?: string
+  generate_thumbnails?: boolean
+  generate_scripts?: boolean
+  save?: boolean
+}): Promise<{ course: TurboGeneratedCourse; saved?: boolean; course_id?: string }> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-course`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(params),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao gerar curso com IA Turbo')
+  }
+  return res.json()
+}
+
+export async function generateTurboLessonContent(params: {
+  lesson_title: string
+  content_type: 'aula_completa' | 'roteiro' | 'resumo' | 'quiz' | 'material'
+  additional_context?: string
+}): Promise<{ content: string; content_type: string; lesson_title: string }> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-lesson-content`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(params),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao gerar conteúdo de aula com IA Turbo')
+  }
+  return res.json()
+}

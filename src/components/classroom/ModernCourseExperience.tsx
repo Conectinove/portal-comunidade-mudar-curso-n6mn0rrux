@@ -34,6 +34,7 @@ import { CourseHeaderEditModal } from './CourseHeaderEditModal'
 import { ConectinoveEditModal } from './ConectinoveEditModal'
 import { ModuleExamModal, type QuizQuestionItem } from './ModuleExamModal'
 import { LessonEditorModal } from './LessonEditorModal'
+import { CourseTurboGeneratorModal } from './CourseTurboGeneratorModal'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -75,6 +76,9 @@ export function ModernCourseExperience({
   const [moduleToEditConectinove, setModuleToEditConectinove] = useState<CourseModuleRecord | null>(
     null,
   )
+
+  // Modal Gerador Turbo com IA (Print 1)
+  const [turboGeneratorOpen, setTurboGeneratorOpen] = useState(false)
 
   // Editor de Aula Admin
   const [lessonToEdit, setLessonToEdit] = useState<ClassroomLessonRecord | null>(null)
@@ -196,6 +200,12 @@ export function ModernCourseExperience({
   return (
     <div className="space-y-6">
       {/* Modais Administrativos e de Prova */}
+      <CourseTurboGeneratorModal
+        open={turboGeneratorOpen}
+        onClose={() => setTurboGeneratorOpen(false)}
+        onCourseCreated={onReloadLessons}
+      />
+
       <CourseHeaderEditModal
         open={headerEditOpen}
         onClose={() => setHeaderEditOpen(false)}
@@ -246,13 +256,11 @@ export function ModernCourseExperience({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() =>
-                    toast.info('Editor Turbo DEMO: Todos os recursos e atalhos ativados!')
-                  }
+                  onClick={() => setTurboGeneratorOpen(true)}
                   className="h-8 rounded-full bg-fuchsia-600/80 hover:bg-fuchsia-600 text-white border border-fuchsia-400/40 text-xs font-black gap-1.5 px-3 shadow-xs"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                  Editor Turbo
+                  Gerador Turbo com IA
                   <span className="text-[10px] bg-white text-fuchsia-800 rounded px-1 py-0.2 font-black">
                     {headerSettings.turboBadge || 'PRO'}
                   </span>
@@ -382,11 +390,17 @@ export function ModernCourseExperience({
           <Button
             type="button"
             variant="outline"
-            onClick={onOpenLab}
+            onClick={() => {
+              if (isAdmin) {
+                setTurboGeneratorOpen(true)
+              } else {
+                onOpenLab()
+              }
+            }}
             className="h-9 rounded-2xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 shadow-2xs"
           >
-            <FlaskConical className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-            Gerador Lab
+            <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+            Gerador Turbo IA
           </Button>
         </div>
       </div>
@@ -560,10 +574,10 @@ export function ModernCourseExperience({
           ======================================================== */}
       {currentActiveModule && (
         <Surface className="p-6 sm:p-7 rounded-3xl border border-violet-200 dark:border-violet-900/50 space-y-6 shadow-sm">
-          {/* Topo do Módulo Expandido */}
+          {/* Topo do Módulo Expandido (Exatamente como o Print 3) */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 dark:bg-violet-950 px-3 py-1 text-xs font-black text-violet-700 dark:text-violet-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 dark:border-violet-800 bg-white dark:bg-violet-950 px-3 py-0.5 text-xs font-bold text-foreground shadow-2xs">
                 🔍 {currentActiveModule.badge_label || `Módulo ${currentActiveModule.order}`}
               </span>
               <div className="text-right">
@@ -577,8 +591,9 @@ export function ModernCourseExperience({
             </div>
 
             <div className="flex items-center gap-2">
+              <span className="text-xl">🔍</span>
               <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-                {currentActiveModule.title}
+                {currentActiveModule.title?.replace(/^M\d+:\s*/, '')}
               </h2>
             </div>
 
@@ -588,13 +603,12 @@ export function ModernCourseExperience({
               </span>
             </div>
 
-            {/* Barra roxa de progresso */}
+            {/* Barra roxa de progresso sólida */}
             <Progress
               value={activeModuleStatus?.percentage || 0}
-              className="h-2 rounded-full bg-violet-100 dark:bg-violet-950 [&>div]:bg-gradient-to-r [&>div]:from-purple-600 [&>div]:to-violet-500"
+              className="h-2 rounded-full bg-violet-100 dark:bg-violet-950 [&>div]:bg-purple-600"
             />
           </div>
-
           {/* Lista de 4 aulas numeradas com avatar, títulos, descrições, tags de duração e Edição Avançada */}
           <div className="space-y-3 pt-2">
             {activeLessons.map((lesson, idx) => {
@@ -647,13 +661,13 @@ export function ModernCourseExperience({
                   </div>
 
                   <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                    {/* Pill de Duração Colorida (15min, 12min, 18min, 10min) */}
-                    <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950 px-2.5 py-1 text-[11px] font-black text-violet-700 dark:text-violet-300">
-                      <Clock className="h-3 w-3" />
+                    {/* Pill de Duração Colorida (Print 3: 15min, 12min, 18min, 10min com fundo gradiente roxo) */}
+                    <span className="inline-flex items-center gap-1 rounded-full bg-purple-600/90 text-white px-2.5 py-0.5 text-[10px] font-black shadow-xs">
+                      <Clock className="h-2.5 w-2.5" />
                       {durMinutes}min
                     </span>
 
-                    {/* Botão de Edição Avançada Admin (Print 2) */}
+                    {/* Botão de Edição Avançada Admin (Print 3) */}
                     {isAdmin && (
                       <Button
                         type="button"
@@ -663,9 +677,9 @@ export function ModernCourseExperience({
                           setLessonToEdit(lesson)
                           setLessonEditorOpen(true)
                         }}
-                        className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 h-8 text-xs font-black gap-1.5 shadow-2xs"
+                        className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 h-8 text-xs font-bold gap-1.5 shadow-2xs"
                       >
-                        <Settings className="h-3 w-3" />
+                        <Settings className="h-3.5 w-3.5 text-violet-600" />
                         Edição Avançada
                       </Button>
                     )}
@@ -676,19 +690,17 @@ export function ModernCourseExperience({
           </div>
 
           {/* ========================================================
-              CARD: PROVA DO MÓDULO (PRINT 2)
+              CARD: PROVA DO MÓDULO (PRINT 3)
               ======================================================== */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-violet-50/40 dark:bg-violet-950/20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-purple-50/30 dark:bg-violet-950/20">
             <div className="flex items-center gap-3">
-              <span className="h-10 w-10 rounded-2xl bg-violet-100 dark:bg-violet-900/60 text-violet-600 flex items-center justify-center shrink-0">
+              <span className="h-10 w-10 rounded-2xl bg-purple-100 dark:bg-violet-900/60 text-purple-600 flex items-center justify-center shrink-0">
                 <HelpCircle className="h-5 w-5" />
               </span>
               <div>
-                <h4 className="text-sm font-black text-foreground">
-                  💬 Prova do Módulo — Responda 4 questões para validar
-                </h4>
+                <h4 className="text-sm font-black text-foreground">Prova do Módulo</h4>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Aprovação libera pontuação XP e validação no certificado oficial.
+                  Responda 4 questões para validar
                 </p>
               </div>
             </div>
@@ -696,9 +708,9 @@ export function ModernCourseExperience({
             <Button
               type="button"
               onClick={() => openExam(currentActiveModule)}
-              className="gradient-button rounded-xl h-10 px-5 text-xs font-black shadow-md self-start sm:self-auto shrink-0"
+              className="rounded-xl h-10 px-5 text-xs font-black shadow-md self-start sm:self-auto shrink-0 bg-[#7c3aed] hover:bg-[#6d28d9] text-white flex items-center gap-1.5"
             >
-              Iniciar Prova
+              💬 Iniciar Prova
             </Button>
           </div>
 
@@ -729,35 +741,35 @@ export function ModernCourseExperience({
               )}
             </div>
 
-            {/* 3 Sub-Cards: TÉCNICA, MERCADO, PORTFÓLIO */}
+            {/* 3 Sub-Cards: TÉCNICA, MERCADO, PORTFÓLIO (Print 3) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* 1. TÉCNICA */}
-              <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 block">
-                  🥪 TÉCNICA
+              <div className="rounded-2xl border border-neutral-200 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5 shadow-2xs">
+                <span className="text-[10px] font-black uppercase tracking-wider text-rose-500 block flex items-center gap-1">
+                  <span>🥪</span> TÉCNICA
                 </span>
-                <p className="text-xs text-muted-foreground leading-relaxed font-medium">
+                <p className="text-xs text-foreground/80 leading-relaxed font-medium">
                   {currentActiveModule.tecnica_text || 'Prints protocolos + checklist diário.'}
                 </p>
               </div>
 
               {/* 2. MERCADO */}
-              <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 block">
-                  💼 MERCADO
+              <div className="rounded-2xl border border-neutral-200 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5 shadow-2xs">
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 block flex items-center gap-1">
+                  <span>💼</span> MERCADO
                 </span>
-                <p className="text-xs text-muted-foreground leading-relaxed font-medium">
+                <p className="text-xs text-foreground/80 leading-relaxed font-medium">
                   {currentActiveModule.mercado_text ||
                     'PDF-isca "10 Cuidados Essenciais" (3 grupos FB).'}
                 </p>
               </div>
 
               {/* 3. PORTFÓLIO */}
-              <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 block">
-                  📋 PORTFÓLIO
+              <div className="rounded-2xl border border-neutral-200 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5 shadow-2xs">
+                <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 block flex items-center gap-1">
+                  <span>📋</span> PORTFÓLIO
                 </span>
-                <p className="text-xs text-muted-foreground leading-relaxed font-medium">
+                <p className="text-xs text-foreground/80 leading-relaxed font-medium">
                   {currentActiveModule.portfolio_text ||
                     'Apresentação "Confiança no Cuidado" (PDF + mockup).'}
                 </p>
