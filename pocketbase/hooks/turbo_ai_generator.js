@@ -37,7 +37,11 @@ routerAdd(
 
       let parsed = null
       try {
-        const raw = res.content || ''
+        let raw = res.content || ''
+        raw = raw
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
         const jsonMatch = raw.match(/\{[\s\S]*\}/)
         if (jsonMatch) {
           parsed = JSON.parse(jsonMatch[0])
@@ -196,7 +200,11 @@ routerAdd(
 
       let courseData = null
       try {
-        const raw = res.content || ''
+        let raw = res.content || ''
+        raw = raw
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
         const jsonMatch = raw.match(/\{[\s\S]*\}/)
         if (jsonMatch) {
           courseData = JSON.parse(jsonMatch[0])
@@ -414,42 +422,66 @@ routerAdd(
         '- Trilha / Contexto: ' +
         track +
         '\n' +
-        (customPrompt ? '- Instruções Extras: ' + customPrompt + '\n' : '') +
+        (customPrompt ? '- Foco / Instruções Específicas: ' + customPrompt + '\n' : '') +
         '\n' +
-        'O resultado DEVE ser um JSON estrito no formato:\n' +
+        'O resultado DEVE ser um JSON estrito no formato abaixo, SEM CERCAS ```json nem texto antes/depois:\n' +
         '{\n' +
         '  "title": "Laboratório Prático: Nome da Atividade",\n' +
-        '  "description": "Objetivo do laboratório em 1 parágrafo",\n' +
-        '  "instructions": "Passo a passo textual detalhado para o aluno executar.",\n' +
+        '  "description": "Objetivo do laboratório em 1 a 2 parágrafos claros",\n' +
+        '  "instructions": "Passo a passo textual detalhado para o aluno executar com checklist.",\n' +
         '  "estimated_minutes": 25,\n' +
         '  "tasks": [\n' +
         '    {\n' +
         '      "id": "task-1",\n' +
-        '      "title": "Título da Tarefa 1",\n' +
-        '      "instruction": "Instrução específica",\n' +
-        '      "expected_result": "O que o aluno deve obter ou comprovar",\n' +
-        '      "points": 10\n' +
+        '      "title": "1. Preparação do Ambiente e Setup",\n' +
+        '      "instruction": "Instrução específica e clara para preparar os dados ou arquivos.",\n' +
+        '      "expected_result": "O que o aluno deve obter ou comprovar nesta etapa",\n' +
+        '      "points": 30\n' +
+        '    },\n' +
+        '    {\n' +
+        '      "id": "task-2",\n' +
+        '      "title": "2. Aplicação Prática da Técnica Central",\n' +
+        '      "instruction": "Execução guiada da fórmula, configuração ou procedimento.",\n' +
+        '      "expected_result": "Planilha ou código executado com sucesso",\n' +
+        '      "points": 40\n' +
+        '    },\n' +
+        '    {\n' +
+        '      "id": "task-3",\n' +
+        '      "title": "3. Validação Executiva e Entrega",\n' +
+        '      "instruction": "Auditoria de consistência e exportação final do resultado.",\n' +
+        '      "expected_result": "Checklist concluído e artefato pronto para avaliação",\n' +
+        '      "points": 30\n' +
         '    }\n' +
         '  ],\n' +
-        '  "starter_code_or_data": "Dados de exemplo, planilha ou código inicial (opcional)",\n' +
-        '  "solution_notes": "Critérios de avaliação e gabarito para o professor"\n' +
+        '  "starter_code_or_data": "Exemplo de dados em tabela, fórmula ou código base para começar.",\n' +
+        '  "solution_notes": "Critérios de avaliação e gabarito detalhado para o professor."\n' +
         '}\n' +
-        'Forneça de 2 a 4 tarefas no array "tasks". Nenhum texto fora do JSON.'
+        'Forneça 3 tarefas no array "tasks", com pontuações somando exatamente 100 pontos (ex: 30, 40, 30). NUNCA utilize "lorem ipsum" ou termos genéricos proibidos.'
 
-      const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
-        user_id: authUser.id,
-        title: 'Lab: ' + lessonTitle.slice(0, 50),
-      })
+      let resContent = ''
+      try {
+        const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
+          user_id: authUser.id,
+          title: 'Lab: ' + lessonTitle.slice(0, 50),
+        })
 
-      const res = $ai.agent('gerador-turbo-conteudo').chat({
-        user_id: authUser.id,
-        conversation_id: conv.id,
-        message: userPrompt,
-      })
+        const res = $ai.agent('gerador-turbo-conteudo').chat({
+          user_id: authUser.id,
+          conversation_id: conv.id,
+          message: userPrompt,
+        })
+        resContent = res.content || ''
+      } catch (agentErr) {
+        console.log('Agente falhou em gerar lab, ativando fallback estruturado:', agentErr)
+      }
 
       let labData = null
       try {
-        const raw = res.content || ''
+        let raw = resContent.trim()
+        raw = raw
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
         const jsonMatch = raw.match(/\{[\s\S]*\}/)
         if (jsonMatch) {
           labData = JSON.parse(jsonMatch[0])
@@ -458,39 +490,75 @@ routerAdd(
         console.log('Falha ao fazer parse do JSON do Lab:', err)
       }
 
-      if (!labData || !Array.isArray(labData.tasks)) {
+      if (!labData || !Array.isArray(labData.tasks) || labData.tasks.length === 0) {
         labData = {
           title: 'Laboratório Prático: ' + lessonTitle,
-          description: 'Atividade prática para fixação das habilidades desenvolvidas nesta aula.',
+          description:
+            'Atividade prática aplicada para consolidar as habilidades desenvolvidas em ' +
+            lessonTitle +
+            '.',
           instructions:
-            '1. Abra o arquivo ou ferramenta indicada.\n2. Execute cada uma das tarefas abaixo.\n3. Salve seu resultado e verifique o checklist antes do envio.',
-          estimated_minutes: 20,
+            '1. Baixe o arquivo modelo e abra na ferramenta indicada.\n2. Siga as tarefas guiadas em ordem: Setup, Aplicação da Técnica e Validação.\n3. Confira o checklist de qualidade e entregue o resultado.',
+          estimated_minutes: 25,
           tasks: [
             {
               id: 'task-1',
-              title: 'Configuração do Ambiente e Início',
-              instruction: 'Abra a ferramenta e prepare a estrutura base dos dados.',
-              expected_result: 'Arquivo estruturado e salvo corretamente.',
-              points: 10,
+              title: '1. Setup e Estrutura Inicial',
+              instruction:
+                'Abra o ambiente de trabalho e configure as colunas, células e referências iniciais com precisão.',
+              expected_result:
+                'Ambiente configurado com os dados base organizados sem inconsistências.',
+              points: 30,
             },
             {
               id: 'task-2',
-              title: 'Aplicação da Técnica Central',
-              instruction: 'Aplique as fórmulas ou rotinas explicadas na aula.',
-              expected_result: 'Resultados calculados e formatados conforme o padrão.',
-              points: 15,
+              title: '2. Aplicação da Técnica Central',
+              instruction:
+                'Aplique os comandos, fórmulas ou protocolos explicados na videoaula da unidade.',
+              expected_result:
+                'Rotina executada e cálculos/processamentos funcionando com exatidão.',
+              points: 40,
             },
             {
               id: 'task-3',
-              title: 'Validação e Revisão Executiva',
-              instruction: 'Realize o checklist de auditoria e garanta que não há erros.',
-              expected_result: 'Planilha/documento pronto para entrega profissional.',
-              points: 15,
+              title: '3. Validação Executiva e Entrega',
+              instruction:
+                'Realize a verificação de integridade, ajuste o layout profissional e salve o arquivo final.',
+              expected_result:
+                'Documento/planilha 100% validado conforme o padrão profissional da comunidade.',
+              points: 30,
             },
           ],
-          starter_code_or_data: '',
-          solution_notes: 'Validar clareza, formatação visual e exatidão das fórmulas.',
+          starter_code_or_data:
+            '// Dados base do Laboratório (' +
+            lessonTitle +
+            ')\n[Item, Quantidade, Valor Unitário, Status]\nProduto A, 12, R$ 45.00, Ativo\nProduto B, 08, R$ 120.00, Ativo\nProduto C, 25, R$ 15.50, Pendente',
+          solution_notes:
+            'Gabarito: conferir se a soma dos pontos é 100, se a formatação atende ao padrão e se o resultado da tarefa 2 reflete a técnica ensinada.',
         }
+      }
+
+      // Garantir formato estrito das tarefas
+      if (Array.isArray(labData.tasks)) {
+        let currentSum = 0
+        labData.tasks = labData.tasks.map((t, idx) => {
+          const pts =
+            typeof t.points === 'number' && t.points > 0
+              ? t.points
+              : idx === 0
+                ? 30
+                : idx === 1
+                  ? 40
+                  : 30
+          currentSum += pts
+          return {
+            id: t.id || 'task-' + (idx + 1),
+            title: t.title || 'Tarefa #' + (idx + 1),
+            instruction: t.instruction || 'Instrução guiada da tarefa.',
+            expected_result: t.expected_result || 'Resultado verificado.',
+            points: pts,
+          }
+        })
       }
 
       return e.json(200, {
@@ -535,14 +603,44 @@ routerAdd(
       let typeLabel = 'Aula Completa com introdução, desenvolvimento, exemplos e checklist prático'
       if (contentType === 'roteiro')
         typeLabel =
-          'Roteiro de Videoaula detalhado (gancho inicial, blocos de explicação, falas do professor, transições e fechamento com chamada para ação)'
+          'Roteiro de Videoaula detalhado (gancho inicial de 30s, blocos de explicação, falas do professor, transições e fechamento com chamada para ação)'
       if (contentType === 'resumo')
-        typeLabel = 'Resumo Executivo em tópicos, pontos de atenção e mapa mental textual'
+        typeLabel =
+          'Resumo Executivo em tópicos, pontos de atenção, mapa mental textual e glossário'
       if (contentType === 'quiz')
-        typeLabel = 'Simulado/Quiz com 4 questões de múltipla escolha com gabarito comentado'
+        typeLabel =
+          'Simulado/Quiz com 4 questões de múltipla escolha com gabarito comentado e alternativas a, b, c, d'
       if (contentType === 'material')
         typeLabel =
-          'Material de Apoio didático (apostila textual, exercícios práticos e referências)'
+          'Material de Apoio didático (apostila textual estruturada, exercícios de fixação, referências e glossário)'
+
+      let promptInstructions = ''
+      if (contentType === 'quiz') {
+        promptInstructions =
+          'IMPORTANTE PARA QUIZ: Forneça a resposta em formato JSON estrito (sem texto em volta) com a chave "quiz_config":\n' +
+          '{\n' +
+          '  "enabled": true,\n' +
+          '  "passing_score_percent": 75,\n' +
+          '  "questions": [\n' +
+          '    {\n' +
+          '      "id": "q-1",\n' +
+          '      "statement": "Enunciado da questão",\n' +
+          '      "options": [\n' +
+          '        {"id": "a", "text": "Opção A"},\n' +
+          '        {"id": "b", "text": "Opção B"},\n' +
+          '        {"id": "c", "text": "Opção C"},\n' +
+          '        {"id": "d", "text": "Opção D"}\n' +
+          '      ],\n' +
+          '      "correct_option": "b",\n' +
+          '      "explanation": "Explicação didática da alternativa correta",\n' +
+          '      "points": 25\n' +
+          '    }\n' +
+          '  ]\n' +
+          '}'
+      } else {
+        promptInstructions =
+          'Formate a resposta em Markdown rico, didático, com títulos claros e listas organizadas.'
+      }
 
       const userPrompt =
         'Gere o seguinte conteúdo com profundidade pedagógica para a aula:\n' +
@@ -556,23 +654,150 @@ routerAdd(
         (additionalContext ||
           'Foque em exemplos do mercado brasileiro para iniciantes, com clareza e didática impecável.') +
         '\n\n' +
-        'Se o tipo for Quiz, forneça um bloco JSON com as 4 questões formatadas e também a versão em texto.\n' +
-        'Formate a resposta em Markdown rico e agradável.'
+        promptInstructions
 
-      const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
-        user_id: authUser.id,
-        title: 'Aula: ' + lessonTitle.slice(0, 50),
-      })
+      let resContent = ''
+      try {
+        const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
+          user_id: authUser.id,
+          title: 'Aula: ' + lessonTitle.slice(0, 50),
+        })
 
-      const res = $ai.agent('gerador-turbo-conteudo').chat({
-        user_id: authUser.id,
-        conversation_id: conv.id,
-        message: userPrompt,
-      })
+        const res = $ai.agent('gerador-turbo-conteudo').chat({
+          user_id: authUser.id,
+          conversation_id: conv.id,
+          message: userPrompt,
+        })
+        resContent = res.content || ''
+      } catch (agentErr) {
+        console.log('Agente gerador-turbo-conteudo falhou em generate-lesson-content:', agentErr)
+      }
+
+      let parsedQuizConfig = null
+      if (contentType === 'quiz') {
+        try {
+          let clean = resContent
+            .replace(/```json/gi, '')
+            .replace(/```/g, '')
+            .trim()
+          const jsonMatch = clean.match(/\{[\s\S]*\}/)
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0])
+            if (parsed.quiz_config && Array.isArray(parsed.quiz_config.questions)) {
+              parsedQuizConfig = parsed.quiz_config
+            } else if (Array.isArray(parsed.questions)) {
+              parsedQuizConfig = {
+                enabled: true,
+                passing_score_percent: 75,
+                questions: parsed.questions,
+              }
+            }
+          }
+        } catch (_) {}
+
+        if (!parsedQuizConfig) {
+          // Fallback resiliente de quiz para a aula
+          parsedQuizConfig = {
+            enabled: true,
+            passing_score_percent: 75,
+            questions: [
+              {
+                id: 'q-1',
+                statement: 'Qual é o objetivo central trabalhado na aula "' + lessonTitle + '"?',
+                options: [
+                  {
+                    id: 'a',
+                    text: 'Compreender a teoria e aplicação prática dos conceitos ensinados.',
+                  },
+                  { id: 'b', text: 'Evitar o uso de ferramentas estruturadas.' },
+                  { id: 'c', text: 'Apenas decorar termos sem aplicabilidade.' },
+                  { id: 'd', text: 'Ignorar as etapas de conferência e entrega.' },
+                ],
+                correct_option: 'a',
+                explanation: 'A aula visa fixar a base conceitual unida à prática real no mercado.',
+                points: 25,
+              },
+              {
+                id: 'q-2',
+                statement:
+                  'Qual boa prática é indispensável antes de finalizar a atividade de "' +
+                  lessonTitle +
+                  '"?',
+                options: [
+                  { id: 'a', text: 'Compartilhar o arquivo sem testar.' },
+                  { id: 'b', text: 'Revisar o checklist e validar os resultados esperados.' },
+                  { id: 'c', text: 'Apagar o histórico de alterações.' },
+                  { id: 'd', text: 'Pular as etapas de verificação.' },
+                ],
+                correct_option: 'b',
+                explanation:
+                  'A revisão ativa e a checagem pelo checklist garantem a excelência na entrega.',
+                points: 25,
+              },
+              {
+                id: 'q-3',
+                statement: 'Como o Método Conectinove conecta o conteúdo desta aula ao mercado?',
+                options: [
+                  {
+                    id: 'a',
+                    text: 'Unindo Técnica (protocolos), Mercado (captação) e Portfólio (artefato).',
+                  },
+                  { id: 'b', text: 'Limitando o estudo apenas à leitura de apostilas.' },
+                  { id: 'c', text: 'Focando somente em conceitos ultrapassados.' },
+                  { id: 'd', text: 'Eliminando o suporte de ferramentas modernas.' },
+                ],
+                correct_option: 'a',
+                explanation:
+                  'O tripé Técnica + Mercado + Portfólio é a base de conversão profissional da plataforma.',
+                points: 25,
+              },
+              {
+                id: 'q-4',
+                statement:
+                  'Qual é a recomendação para fixação duradoura do conteúdo de ' +
+                  lessonTitle +
+                  '?',
+                options: [
+                  { id: 'a', text: 'Assistir à aula apenas uma vez sem praticar.' },
+                  {
+                    id: 'b',
+                    text: 'Executar as tarefas do laboratório prático e conferir o gabarito.',
+                  },
+                  { id: 'c', text: 'Aguardar a prova final para ter contato com o tema.' },
+                  { id: 'd', text: 'Delegar as tarefas para colegas.' },
+                ],
+                correct_option: 'b',
+                explanation:
+                  'A prática imediata no laboratório é o motor mais eficaz de aprendizado.',
+                points: 25,
+              },
+            ],
+          }
+        }
+      }
+
+      if (!resContent && contentType !== 'quiz') {
+        resContent =
+          '## ' +
+          lessonTitle +
+          '\n\n' +
+          '### 1. Visão Geral e Objetivos\n' +
+          'Nesta aula, abordamos as competências essenciais para dominar ' +
+          lessonTitle +
+          ' com foco em aplicação profissional imediata.\n\n' +
+          '### 2. Desenvolvimento Técnico\n' +
+          '- **Conceito Chave:** Estrutura fundamental e aplicação passo a passo.\n' +
+          '- **Rotina Recomendada:** Execução guiada com foco em qualidade e agilidade.\n\n' +
+          '### 3. Checklist Prático Conectinove\n' +
+          '- [ ] Preparar ambiente de trabalho e dados.\n' +
+          '- [ ] Aplicar protocolos explicados no vídeo.\n' +
+          '- [ ] Validar entrega conforme critérios de mercado.\n'
+      }
 
       return e.json(200, {
         success: true,
-        content: res.content || '',
+        content: resContent || '',
+        quiz_config: parsedQuizConfig,
         content_type: contentType,
         lesson_title: lessonTitle,
       })

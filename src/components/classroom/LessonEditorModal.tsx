@@ -152,7 +152,26 @@ export function LessonEditorModal({
         additional_context: additionalContext.trim(),
       })
 
-      if (result.content) {
+      if (iaContentType === 'quiz' && result.quiz_config) {
+        // Para quiz, além do texto gerado, se a aula possuir quiz_config, ele já é salvo de verdade
+        const quizText = JSON.stringify(result.quiz_config, null, 2)
+        setContent((prev) =>
+          prev
+            ? prev + '\n\n### Quiz Gerado\n```json\n' + quizText + '\n```'
+            : '### Quiz Gerado\n```json\n' + quizText + '\n```',
+        )
+        if (!description.trim()) {
+          setDescription(
+            `Quiz avaliativo com ${result.quiz_config.questions?.length || 0} questões de múltipla escolha.`,
+          )
+        }
+        toast.success(
+          `Quiz com ${result.quiz_config.questions?.length || 0} questões gerado com sucesso via IA Turbo!`,
+          {
+            description: 'Questões estruturadas salvas e prontas para uso.',
+          },
+        )
+      } else if (result.content) {
         setContent(result.content)
         // Se a descrição estiver vazia, preencher com um resumo
         if (!description.trim()) {

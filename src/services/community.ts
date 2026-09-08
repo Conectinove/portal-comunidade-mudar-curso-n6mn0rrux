@@ -4517,7 +4517,12 @@ export async function generateTurboLessonContent(params: {
   lesson_title: string
   content_type: 'aula_completa' | 'roteiro' | 'resumo' | 'quiz' | 'material'
   additional_context?: string
-}): Promise<{ content: string; content_type: string; lesson_title: string }> {
+}): Promise<{
+  content: string
+  content_type: string
+  lesson_title: string
+  quiz_config?: import('@/types/community').LessonQuizConfig
+}> {
   const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-lesson-content`, {
     method: 'POST',
     headers: {
@@ -4531,6 +4536,56 @@ export async function generateTurboLessonContent(params: {
     throw new Error(err?.error || 'Erro ao gerar conteúdo de aula com IA Turbo')
   }
   return res.json()
+}
+
+export async function listClassroomLabHistory(
+  lessonId?: string,
+): Promise<import('@/types/community').LessonLabHistoryRecord[]> {
+  try {
+    const filter = lessonId ? `lesson = "${lessonId}"` : ''
+    return await pb
+      .collection('classroom_lab_history')
+      .getFullList<import('@/types/community').LessonLabHistoryRecord>({
+        filter: filter || undefined,
+        sort: '-created',
+      })
+  } catch (err) {
+    console.warn('Erro ao carregar histórico do lab do banco:', err)
+    return []
+  }
+}
+
+export async function saveClassroomLabHistory(data: {
+  lesson?: string
+  user?: string
+  type: string
+  summary: string
+  prompt?: string
+  lab_config_snapshot?: import('@/types/community').LessonLabConfig
+  audit_result?: import('@/types/community').LessonLabAuditResult
+}): Promise<import('@/types/community').LessonLabHistoryRecord | null> {
+  try {
+    return await pb
+      .collection('classroom_lab_history')
+      .create<import('@/types/community').LessonLabHistoryRecord>({
+        ...data,
+        user: data.user || pb.authStore.record?.id,
+      })
+  } catch (err) {
+    console.warn('Erro ao persistir histórico do lab:', err)
+    return null
+  }
+}
+
+export async function clearClassroomLabHistory(lessonId?: string): Promise<boolean> {
+  try {
+    const records = await listClassroomLabHistory(lessonId)
+    await Promise.all(records.map((r) => pb.collection('classroom_lab_history').delete(r.id)))
+    return true
+  } catch (err) {
+    console.warn('Erro ao limpar histórico do lab:', err)
+    return false
+  }
 }
 
 export async function generateTurboLab(params: {

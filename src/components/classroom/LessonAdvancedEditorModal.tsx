@@ -29,6 +29,8 @@ import {
   Bell,
   Copy,
   Info,
+  BookOpen,
+  FileDown,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -52,11 +54,16 @@ import {
   LessonQuizConfig,
   LessonExternalLinkItem,
   LessonScormConfig,
+  LessonLabAuditResult,
+  LessonLabHistoryRecord,
 } from '@/types/community'
 import {
   updateClassroomLessonFull,
   generateTurboLessonContent,
   generateTurboLab,
+  listClassroomLabHistory,
+  saveClassroomLabHistory,
+  clearClassroomLabHistory,
   fileUrl,
 } from '@/services/community'
 
@@ -125,16 +132,20 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     starter_code_or_data: '',
     solution_notes: '',
   })
-  const [labStep, setLabStep] = useState<1 | 2 | 3>(3) // 1. Gerar -> 2. Editar -> 3. Revisar (fiel ao print)
+  const [labStep, setLabStep] = useState<1 | 2 | 3>(1) // 1. Gerar -> 2. Editar -> 3. Revisar
   const [labAiGenerating, setLabAiGenerating] = useState(false)
   const [labNotifications, setLabNotifications] = useState<
     Array<{ id: string; type: 'success' | 'warning' | 'info'; text: string; time: string }>
   >([])
-  const [labHistory, setLabHistory] = useState<
-    Array<{ id: string; time: string; summary: string }>
-  >([])
+  const [labHistoryList, setLabHistoryList] = useState<LessonLabHistoryRecord[]>([])
+  const [labHistoryModalOpen, setLabHistoryModalOpen] = useState(false)
   const [labPrompt, setLabPrompt] = useState('')
   const [labPreviewOpen, setLabPreviewOpen] = useState(false)
+  const [labPreviewCompletedTasks, setLabPreviewCompletedTasks] = useState<Record<string, boolean>>(
+    {},
+  )
+  const [labPreviewStarterExpanded, setLabPreviewStarterExpanded] = useState(true)
+  const [labPreviewSolutionExpanded, setLabPreviewSolutionExpanded] = useState(false)
 
   // Aba Quiz
   const [quizConfig, setQuizConfig] = useState<LessonQuizConfig>({
@@ -184,6 +195,18 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   const fileInputScormRef = useRef<HTMLInputElement>(null)
   const fileInputVideoRef = useRef<HTMLInputElement>(null)
   const fileInputPdfRef = useRef<HTMLInputElement>(null)
+
+  // Carregar histórico de lab do banco
+  const refreshLabHistory = async (targetLessonId?: string) => {
+    const id = targetLessonId || lesson?.id
+    if (!id) return
+    try {
+      const records = await listClassroomLabHistory(id)
+      setLabHistoryList(records)
+    } catch (err) {
+      console.warn('Falha ao listar histórico de labs:', err)
+    }
+  }
 
   // Inicializa dados da aula quando aberta
   useEffect(() => {
@@ -264,47 +287,341 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     }
   }, [lesson, initialTab, open])
 
+  useEffect(() => {
+    if (lesson?.id && open) {
+      refreshLabHistory(lesson.id)
+    }
+  }, [lesson?.id, open])
+
   if (!open || !lesson) return null
 
   const markDirty = () => {
     if (!isDirty) setIsDirty(true)
   }
 
-  // Auditoria do Lab (calcula erros e avisos em tempo real)
-  const calculateLabAudit = () => {
+  // Auditoria Estrutural e Pedagógica Real do Lab
+  const calculateLabAudit = (): LessonLabAuditResult => {
     let errors = 0
     let warnings = 0
     const issues: string[] = []
+    let totalPoints = 0
+    let hasChecklist = false
+    let hasProhibitedTerms = false
 
-    if (labConfig.enabled) {
-      if (!labConfig.instructions?.trim()) {
-        errors++
-        issues.push('O campo de instruções do laboratório está vazio.')
-      }
-      if (!labConfig.tasks || labConfig.tasks.length === 0) {
-        errors++
-        issues.push('Nenhuma tarefa foi configurada para o laboratório.')
-      } else {
-        labConfig.tasks.forEach((t, idx) => {
-          if (!t.title?.trim()) {
-            errors++
-            issues.push(`A Tarefa #${idx + 1} está sem título.`)
-          }
-          if (!t.instruction?.trim()) {
-            warnings++
-            issues.push(`A Tarefa #${idx + 1} está sem instruções detalhadas.`)
-          }
-        })
-      }
-      if ((labConfig.instructions?.length || 0) > 1500) {
-        errors++
-        issues.push('Instruções ultrapassaram o limite de 1500 caracteres.')
+    const prohibitedPatterns = [
+      /\blorem\s+ipsum\b/i,
+      /\bdolor\s+sit\b/i,
+      /\bbla\s+bla\b/i,
+      /\betc\.{1,3}\b/i,
+      /\bteste\s+teste\b/i,
+      /\basdf\b/i,
+    ]
+
+    const checkProhibited = (text?: string, location?: string) => {
+      if (!text) return
+      for (const pattern of prohibitedPatterns) {
+        if (pattern.test(text)) {
+          hasProhibitedTerms = true
+          warnings++
+          issues.push(
+            `Aviso: Termo genérico/proibido detectado (${pattern.source}) em: ${location}`,
+          )
+        }
       }
     }
-    return { errors, warnings, issues }
+
+    if (labConfig.enabled) {
+      // 1. Título do Lab
+      if (!labConfig.title?.trim()) {
+        errors++
+        issues.push('Erro: O título do laboratório é obrigatório.')
+      } else {
+        checkProhibited(labConfig.title, 'Título do Lab')
+      }
+
+      // 2. Instruções Gerais
+      if (!labConfig.instructions?.trim()) {
+        errors++
+        issues.push('Erro: As instruções gerais do laboratório estão vazias.')
+      } else {
+        checkProhibited(labConfig.instructions, 'Instruções Gerais')
+        if ((labConfig.instructions?.length || 0) > 1500) {
+          errors++
+          issues.push('Erro: As instruções ultrapassam o limite máximo de 1500 caracteres.')
+        }
+        // Checar presença de checklist ou passos numerados
+        if (
+          labConfig.instructions.includes('- [ ]') ||
+          labConfig.instructions.includes('1.') ||
+          labConfig.instructions.toLowerCase().includes('passo') ||
+          labConfig.instructions.toLowerCase().includes('checklist')
+        ) {
+          hasChecklist = true
+        } else {
+          warnings++
+          issues.push('Aviso: Recomenda-se incluir um checklist ou passo a passo nas instruções.')
+        }
+      }
+
+      // 3. Tarefas Guiadas
+      if (!labConfig.tasks || labConfig.tasks.length === 0) {
+        errors++
+        issues.push('Erro: Nenhuma tarefa configurada. É necessário ao menos 1 tarefa prática.')
+      } else {
+        if (labConfig.tasks.length < 3) {
+          warnings++
+          issues.push(
+            `Aviso: Recomendado ao menos 3 tarefas guiadas (Setup, Aplicação e Validação). Atualmente possui ${labConfig.tasks.length}.`,
+          )
+        }
+
+        labConfig.tasks.forEach((t, idx) => {
+          const taskNum = idx + 1
+          const pts = typeof t.points === 'number' ? t.points : 0
+          totalPoints += pts
+
+          if (!t.title?.trim()) {
+            errors++
+            issues.push(`Erro: Tarefa #${taskNum} está sem título.`)
+          } else {
+            checkProhibited(t.title, `Título da Tarefa #${taskNum}`)
+          }
+
+          if (!t.instruction?.trim()) {
+            errors++
+            issues.push(`Erro: Tarefa #${taskNum} precisa de instrução clara do que fazer.`)
+          } else {
+            checkProhibited(t.instruction, `Instrução da Tarefa #${taskNum}`)
+            if (t.instruction.length < 15) {
+              warnings++
+              issues.push(
+                `Aviso: Instrução da Tarefa #${taskNum} muito curta. Detalhe mais o procedimento.`,
+              )
+            }
+          }
+
+          if (!t.expected_result?.trim()) {
+            warnings++
+            issues.push(
+              `Aviso: Tarefa #${taskNum} não definiu o resultado esperado para validação do aluno.`,
+            )
+          } else {
+            checkProhibited(t.expected_result, `Resultado Esperado da Tarefa #${taskNum}`)
+          }
+
+          if (pts <= 0) {
+            errors++
+            issues.push(`Erro: Tarefa #${taskNum} deve possuir pontuação maior que 0.`)
+          }
+        })
+
+        // Checar soma de 100 pontos
+        if (totalPoints !== 100) {
+          warnings++
+          issues.push(
+            `Aviso: A soma das pontuações das tarefas é ${totalPoints} pontos. O ideal é exatamente 100 pontos.`,
+          )
+        }
+      }
+
+      // 4. Starter code / data
+      if (!labConfig.starter_code_or_data?.trim()) {
+        warnings++
+        issues.push('Aviso: Não há dados ou código base (starter_code_or_data) configurado.')
+      }
+
+      // 5. Solution notes / gabarito
+      if (!labConfig.solution_notes?.trim()) {
+        warnings++
+        issues.push('Aviso: Nenhuma nota de solução / gabarito para avaliação do instrutor.')
+      }
+    }
+
+    return {
+      errors,
+      warnings,
+      issues,
+      passed: errors === 0,
+      total_points: totalPoints,
+      has_checklist: hasChecklist,
+      has_prohibited_terms: hasProhibitedTerms,
+    }
   }
 
   const labAudit = calculateLabAudit()
+
+  // Executar auditoria interativa e persistir no histórico
+  const handleRunAudit = async () => {
+    const result = calculateLabAudit()
+
+    // Adicionar notificação
+    const timeStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    setLabNotifications((prev) => [
+      {
+        id: Date.now().toString(),
+        type: result.errors > 0 ? 'warning' : 'success',
+        text: `Auditoria: ${result.errors} erro(s), ${result.warnings} aviso(s) — Total ${result.total_points}pts.`,
+        time: timeStr,
+      },
+      ...prev,
+    ])
+
+    // Persistir no banco de dados e na memória
+    await saveClassroomLabHistory({
+      lesson: lesson.id,
+      type: 'auditoria',
+      summary: `Auditoria: ${result.errors} erros, ${result.warnings} avisos (Soma: ${result.total_points} pts)`,
+      lab_config_snapshot: labConfig,
+      audit_result: result,
+    })
+
+    await refreshLabHistory(lesson.id)
+    setLabStep(3) // Vai para o passo de revisão/auditoria
+  }
+
+  // Inserir Template Completo e Estruturado (Instruções + 3 Tarefas Setup/Aplicação/Validação + Starter + Gabarito)
+  const handleApplyFullTemplate = (templateType: 'planilha' | 'codigo' | 'negocios') => {
+    let tTitle = `Laboratório Prático: ${title || lesson.title}`
+    let tDesc = `Atividade prática para consolidação de competências em ${title || lesson.title}.`
+    let tInstructions =
+      '### Instruções do Laboratório\n' +
+      '1. Baixe o conjunto de dados ou arquivo base fornecido abaixo.\n' +
+      '2. Siga as 3 tarefas guiadas em ordem sequencial.\n' +
+      '3. Valide os cálculos e confira os resultados antes da entrega.\n\n' +
+      '### Checklist de Entrega\n' +
+      '- [ ] Ambiente e colunas configurados conforme layout padrão\n' +
+      '- [ ] Fórmulas e processamentos executados sem erro de sintaxe\n' +
+      '- [ ] Conferência de totais e valores finais de validação'
+
+    let tTasks = [
+      {
+        id: 'task-1-setup',
+        title: '1. Setup e Estrutura dos Dados Iniciais',
+        instruction:
+          'Abra o ambiente de trabalho e configure as colunas, células e referências iniciais com precisão.',
+        expected_result:
+          'Ambiente de trabalho preparado e arquivo inicial salvo com dados organizados.',
+        points: 30,
+      },
+      {
+        id: 'task-2-aplicacao',
+        title: '2. Aplicação da Técnica Central e Processamento',
+        instruction:
+          'Aplique as fórmulas, regras ou comandos explicados na videoaula desta unidade.',
+        expected_result:
+          'Rotina executada e todos os cálculos e transformações concluídos com sucesso.',
+        points: 40,
+      },
+      {
+        id: 'task-3-validacao',
+        title: '3. Validação Executiva e Entrega Final',
+        instruction:
+          'Realize a conferência pelo checklist de qualidade, formate o resultado final e gere o artefato.',
+        expected_result: 'Arquivo final validado com 100% de consistência pronto para avaliação.',
+        points: 30,
+      },
+    ]
+
+    let tStarter =
+      '// Dados Base do Laboratório (' +
+      (title || lesson.title) +
+      ')\n' +
+      '[ID, Item, Categoria, Quantidade, Valor Unitário, Status]\n' +
+      '101, Teclado Mecânico, Periféricos, 14, R$ 220.00, Ativo\n' +
+      '102, Monitor 24pol, Monitores, 06, R$ 850.00, Ativo\n' +
+      '103, Mouse Sem Fio, Periféricos, 28, R$ 75.00, Ativo\n' +
+      '104, Hub USB-C, Acessórios, 19, R$ 110.00, Pendente'
+
+    let tSolution =
+      'Gabarito e Critérios de Avaliação:\n' +
+      '1. Setup (30 pts): Verificar organização de cabeçalhos e ausência de dados corrompidos.\n' +
+      '2. Técnica Central (40 pts): Verificar cálculo de subtotal por item e aplicação da taxa correta.\n' +
+      '3. Validação (30 pts): Conferir total geral consolidado e formatação monetária correta (R$).'
+
+    if (templateType === 'codigo') {
+      tStarter =
+        '// Código Base para a Atividade (' +
+        (title || lesson.title) +
+        ')\n' +
+        'function processarRegistros(itens) {\n' +
+        '  // 1. Filtre apenas os itens ativos\n' +
+        '  // 2. Calcule o valor total acumulado\n' +
+        '  return itens;\n' +
+        '}\n'
+      tSolution =
+        'Gabarito: A função deve retornar array filtrado e calcular o total usando reduce() ou loop sem mutações indevidas.'
+    } else if (templateType === 'negocios') {
+      tStarter =
+        '// Briefing do Cliente para Análise de Negócio:\n' +
+        '- Cliente: Distribuidora Sol Nascente\n' +
+        '- Meta: Reduzir tempo de ciclo de atendimento em 25%\n' +
+        '- Desafio atual: Inconsistência de registros no recebimento de pedidos'
+      tSolution =
+        'Gabarito: Proposta com mapeamento de gargalos, plano de ação 5W2H e indicadores SMART.'
+    }
+
+    setLabConfig({
+      enabled: true,
+      title: tTitle,
+      description: tDesc,
+      instructions: tInstructions,
+      estimated_minutes: 25,
+      tasks: tTasks,
+      starter_code_or_data: tStarter,
+      solution_notes: tSolution,
+    })
+
+    markDirty()
+    setLabStep(2) // Leva para editar tarefas
+    setSuccessNotice(
+      `Template completo (${templateType.toUpperCase()}) aplicado com sucesso! 3 tarefas configuradas (100 pontos).`,
+    )
+
+    // Registrar no histórico
+    saveClassroomLabHistory({
+      lesson: lesson.id,
+      type: 'template',
+      summary: `Aplicação do template completo: ${templateType.toUpperCase()} (3 tarefas, 100 pts)`,
+      lab_config_snapshot: {
+        enabled: true,
+        title: tTitle,
+        description: tDesc,
+        instructions: tInstructions,
+        estimated_minutes: 25,
+        tasks: tTasks,
+        starter_code_or_data: tStarter,
+        solution_notes: tSolution,
+      },
+    }).then(() => refreshLabHistory(lesson.id))
+  }
+
+  // Restaurar snapshot do histórico no editor
+  const handleRestoreLabSnapshot = (record: LessonLabHistoryRecord) => {
+    if (record.lab_config_snapshot) {
+      setLabConfig(record.lab_config_snapshot)
+      markDirty()
+      setSuccessNotice(
+        `Versão do histórico restaurada (${new Date(record.created).toLocaleString('pt-BR')})!`,
+      )
+      setLabHistoryModalOpen(false)
+      setLabStep(2)
+    } else {
+      setErrorMessage('Este registro não possui dados de configuração salvos para restauração.')
+    }
+  }
+
+  // Limpar histórico
+  const handleClearHistory = async () => {
+    if (
+      window.confirm(
+        'Tem certeza de que deseja limpar todo o histórico de gerações e auditorias desta aula?',
+      )
+    ) {
+      await clearClassroomLabHistory(lesson.id)
+      setLabHistoryList([])
+      setSuccessNotice('Histórico de laboratórios limpo com sucesso!')
+    }
+  }
 
   // Adicionar Mídia Incorporada
   const handleAddEmbed = () => {
@@ -348,46 +665,55 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       })
 
       if (res?.lab) {
-        setLabConfig((prev) => ({
-          ...prev,
+        const generatedLab: LessonLabConfig = {
           enabled: true,
-          title: res.lab.title || 'Laboratório: ' + title,
+          title: res.lab.title || 'Laboratório: ' + (title || lesson.title),
           description: res.lab.description || '',
           instructions: res.lab.instructions || '',
-          estimated_minutes: res.lab.estimated_minutes || 20,
-          tasks: res.lab.tasks || [],
+          estimated_minutes: res.lab.estimated_minutes || 25,
+          tasks: Array.isArray(res.lab.tasks) ? res.lab.tasks : [],
           starter_code_or_data: res.lab.starter_code_or_data || '',
           solution_notes: res.lab.solution_notes || '',
-        }))
+        }
 
-        // Notificação de evento em tempo real
+        setLabConfig(generatedLab)
+        markDirty() // Reativo e marca não salvo
+
+        const timeStr = new Date().toLocaleTimeString('pt-BR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
         setLabNotifications((prev) => [
           {
             id: Date.now().toString(),
             type: 'success',
-            text: `Laboratório gerado com sucesso via Agente Turbo (${res.lab.tasks?.length || 0} tarefas).`,
-            time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+            text: `Laboratório gerado com sucesso via Agente Turbo (${generatedLab.tasks?.length || 0} tarefas).`,
+            time: timeStr,
           },
           ...prev,
         ])
 
-        // Histórico
-        setLabHistory((prev) => [
-          {
-            id: Date.now().toString(),
-            time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-            summary: `Geração automática de ${res.lab.tasks?.length || 0} tarefas práticas`,
-          },
-          ...prev,
-        ])
+        // Persistir no banco de dados
+        await saveClassroomLabHistory({
+          lesson: lesson.id,
+          type: 'geracao_ia',
+          prompt: labPrompt || undefined,
+          summary: `Geração IA Turbo: ${generatedLab.tasks?.length || 0} tarefas práticas (${generatedLab.estimated_minutes} min)`,
+          lab_config_snapshot: generatedLab,
+        })
+        await refreshLabHistory(lesson.id)
 
-        setLabStep(3)
-        markDirty()
-        setSuccessNotice('Laboratório gerado com sucesso! Revise antes de salvar.')
+        setLabStep(2) // Move para Edição para o usuário poder refinar
+        setSuccessNotice('Laboratório gerado com sucesso pela IA Turbo! Revise e edite as tarefas.')
+      } else {
+        throw new Error('A IA não retornou uma estrutura de laboratório válida.')
       }
     } catch (err: any) {
       console.error('Erro ao gerar lab:', err)
-      setErrorMessage(err.message || 'Falha ao gerar laboratório prático.')
+      setErrorMessage(
+        (err.message || 'Falha ao conectar com o gerador de IA.') +
+          ' Você pode tentar novamente ou aplicar um template completo.',
+      )
       setLabNotifications((prev) => [
         {
           id: Date.now().toString(),
@@ -404,40 +730,101 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
 
   // Exportar Lab em JSON
   const handleExportLabJson = () => {
-    const dataStr =
-      'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(labConfig, null, 2))
-    const downloadAnchor = document.createElement('a')
-    downloadAnchor.setAttribute('href', dataStr)
-    downloadAnchor.setAttribute('download', `lab-aula-${lesson.order}-${lesson.id}.json`)
-    document.body.appendChild(downloadAnchor)
-    downloadAnchor.click()
-    downloadAnchor.remove()
+    try {
+      const dataStr =
+        'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(labConfig, null, 2))
+      const downloadAnchor = document.createElement('a')
+      downloadAnchor.setAttribute('href', dataStr)
+      downloadAnchor.setAttribute(
+        'download',
+        `lab-${(title || 'aula').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${lesson.id}.json`,
+      )
+      document.body.appendChild(downloadAnchor)
+      downloadAnchor.click()
+      downloadAnchor.remove()
+      setSuccessNotice('JSON do laboratório exportado com sucesso!')
+    } catch (err) {
+      setErrorMessage('Erro ao exportar JSON.')
+    }
   }
 
-  // Importar Lab de JSON
+  // Importar Lab de JSON com validação de schema
   const handleImportLabJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
     reader.onload = (event) => {
       try {
-        const parsed = JSON.parse(event.target?.result as string)
-        if (parsed && typeof parsed === 'object') {
-          setLabConfig({
-            enabled: parsed.enabled !== false,
-            title: parsed.title || '',
-            description: parsed.description || '',
-            instructions: parsed.instructions || '',
-            estimated_minutes: parsed.estimated_minutes || 20,
-            tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-            starter_code_or_data: parsed.starter_code_or_data || '',
-            solution_notes: parsed.solution_notes || '',
-          })
-          markDirty()
-          setSuccessNotice('Arquivo de laboratório importado com sucesso!')
+        const text = event.target?.result as string
+        if (!text) throw new Error('O arquivo selecionado está vazio.')
+
+        let parsed: any = null
+        try {
+          parsed = JSON.parse(text)
+        } catch (parseErr) {
+          throw new Error('Arquivo JSON corrompido ou com sintaxe inválida.')
         }
-      } catch (err) {
-        setErrorMessage('Formato JSON inválido para laboratório.')
+
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error(
+            'O JSON importado deve ser um objeto contendo a configuração do laboratório.',
+          )
+        }
+
+        // Validação de schema amigável
+        const issues: string[] = []
+        if (typeof parsed.title !== 'undefined' && typeof parsed.title !== 'string') {
+          issues.push('O campo "title" deve ser um texto.')
+        }
+        if (parsed.tasks && !Array.isArray(parsed.tasks)) {
+          issues.push('O campo "tasks" deve ser uma lista (array) de tarefas.')
+        }
+
+        if (issues.length > 0) {
+          throw new Error('Estrutura inválida:\n' + issues.join('\n'))
+        }
+
+        const validTasks = Array.isArray(parsed.tasks)
+          ? parsed.tasks.map((t: any, idx: number) => ({
+              id: t.id || `task-${Date.now()}-${idx}`,
+              title: typeof t.title === 'string' && t.title ? t.title : `Tarefa #${idx + 1}`,
+              instruction: typeof t.instruction === 'string' ? t.instruction : '',
+              expected_result: typeof t.expected_result === 'string' ? t.expected_result : '',
+              points: typeof t.points === 'number' && t.points >= 0 ? t.points : 10,
+            }))
+          : []
+
+        const newConfig: LessonLabConfig = {
+          enabled: parsed.enabled !== false,
+          title: parsed.title || title || 'Laboratório Importado',
+          description: parsed.description || '',
+          instructions: parsed.instructions || '',
+          estimated_minutes:
+            typeof parsed.estimated_minutes === 'number' ? parsed.estimated_minutes : 20,
+          tasks: validTasks,
+          starter_code_or_data: parsed.starter_code_or_data || '',
+          solution_notes: parsed.solution_notes || '',
+        }
+
+        setLabConfig(newConfig)
+        markDirty()
+        setLabStep(2)
+        setSuccessNotice(
+          `Laboratório importado com sucesso! (${validTasks.length} tarefas carregadas)`,
+        )
+
+        // Salvar evento no histórico
+        saveClassroomLabHistory({
+          lesson: lesson.id,
+          type: 'importacao_json',
+          summary: `Importação de JSON: ${validTasks.length} tarefas, ${newConfig.estimated_minutes} min`,
+          lab_config_snapshot: newConfig,
+        }).then(() => refreshLabHistory(lesson.id))
+      } catch (err: any) {
+        setErrorMessage(`Falha na importação: ${err.message}`)
+      } finally {
+        // Limpar input para permitir reimportar mesmo arquivo se necessário
+        e.target.value = ''
       }
     }
     reader.readAsText(file)
@@ -476,7 +863,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     markDirty()
   }
 
-  // Geração de Conteúdo IA Turbo
+  // Geração de Conteúdo IA Turbo para os 5 tipos (aula_completa, roteiro, resumo, quiz, material)
   const handleGenerateAiLessonContent = async () => {
     try {
       setAiGenerating(true)
@@ -486,16 +873,24 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         content_type: aiContentType,
         additional_context: aiContext,
       })
-      if (res?.content) {
+
+      if (aiContentType === 'quiz' && res.quiz_config) {
+        setQuizConfig(res.quiz_config)
+        markDirty()
+        setAiResultText(JSON.stringify(res.quiz_config, null, 2))
+        setSuccessNotice(
+          `Quiz com ${res.quiz_config.questions?.length || 0} questões gerado e salvo em quiz_config! Você pode revisá-lo na aba "Quiz".`,
+        )
+      } else if (res?.content) {
         setAiResultText(res.content)
-        if (aiContentType === 'aula_completa' || aiContentType === 'resumo') {
-          setContentHtml(res.content)
-          markDirty()
-        }
-        setSuccessNotice('Conteúdo gerado com IA Turbo! Aplicado à aula.')
+        setContentHtml(res.content) // Salva em content para aula_completa, roteiro, resumo e material
+        markDirty()
+        setSuccessNotice(
+          `Conteúdo (${aiContentType.replace('_', ' ').toUpperCase()}) gerado via Agente Turbo e aplicado ao campo de Conteúdo da aula!`,
+        )
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Erro ao gerar conteúdo com IA.')
+      setErrorMessage(err.message || 'Erro ao gerar conteúdo com IA Turbo.')
     } finally {
       setAiGenerating(false)
     }
@@ -672,8 +1067,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-semibold">
             {[
               { id: 'basico', label: 'Básico', icon: FileText },
-              { id: 'ia_import', label: 'IA & Import', icon: Sparkles },
-              { id: 'lab', label: 'Lab', icon: FlaskConical },
+              { id: 'ia_import', label: '✨ IA Turbo', icon: Sparkles },
+              { id: 'lab', label: '🔬 IA Lab', icon: FlaskConical },
               { id: 'quiz', label: 'Quiz', icon: HelpCircle },
               { id: 'scorm', label: 'SCORM', icon: FileArchive },
               { id: 'links', label: 'Links', icon: Link2 },
@@ -960,7 +1355,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                       <h4 className="text-sm font-bold text-neutral-900">IA Avançada</h4>
                     </div>
 
-                    {/* 4 Pílulas: Gerar em lote / unidade | Auditoria | Templates | Histórico (1) */}
+                    {/* 4 Pílulas: Gerar unidade | Auditoria | Templates | Histórico */}
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <Button
                         type="button"
@@ -968,47 +1363,45 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                         size="sm"
                         onClick={handleGenerateLabAi}
                         disabled={labAiGenerating}
-                        className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg"
+                        className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg font-medium"
                       >
-                        <Sparkles className="w-3 h-3 mr-1" />
-                        {labAiGenerating ? 'Gerando...' : 'Gerar unidade'}
+                        <Sparkles className="w-3 h-3 mr-1 text-violet-600" />
+                        {labAiGenerating ? 'Gerando com IA...' : '⚙ Gerar unidade'}
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => {
-                          const result = calculateLabAudit()
-                          alert(
-                            `Auditoria do Lab:\nErros: ${result.errors}\nAvisos: ${result.warnings}\n\n${result.issues.join('\n') || 'Nenhum problema encontrado!'}`,
-                          )
-                        }}
-                        className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg"
+                        onClick={handleRunAudit}
+                        className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg font-medium"
                       >
-                        Auditoria
+                        🔍 Auditoria
                       </Button>
+                      <div className="relative inline-block">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleApplyFullTemplate('planilha')}
+                          className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg font-medium"
+                          title="Clique para aplicar template completo de Planilha/Tabela com 3 tarefas guiadas e gabarito"
+                        >
+                          📋 Template
+                        </Button>
+                      </div>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => {
-                          setLabConfig((prev) => ({
-                            ...prev,
-                            instructions:
-                              'Template Padrão: 1. Baixe o arquivo modelo. 2. Realize a análise de dados. 3. Submeta o relatório.',
-                          }))
-                          markDirty()
-                        }}
-                        className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg"
+                        onClick={() => setLabHistoryModalOpen(true)}
+                        className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg font-medium flex items-center gap-1.5 bg-violet-50/40"
                       >
-                        Templates
-                      </Button>
-                      <div className="inline-flex items-center border border-violet-300 px-2.5 py-1 rounded-lg text-xs font-semibold text-violet-700 bg-violet-50/50 gap-1.5">
+                        <Clock className="w-3 h-3 text-violet-600" />
                         <span>Histórico</span>
                         <span className="w-4 h-4 rounded-full bg-violet-600 text-white text-[10px] flex items-center justify-center font-bold">
-                          {labHistory.length || 1}
+                          {labHistoryList.length}
                         </span>
-                      </div>
+                      </Button>
                     </div>
                   </div>
 
@@ -1020,7 +1413,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                         onClick={() => setLabStep(1)}
                         className={`px-3 py-1.5 rounded-lg transition ${
                           labStep === 1
-                            ? 'bg-violet-600 text-white font-bold'
+                            ? 'bg-violet-600 text-white font-bold shadow-sm'
                             : 'hover:bg-neutral-200 text-neutral-700'
                         }`}
                       >
@@ -1032,7 +1425,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                         onClick={() => setLabStep(2)}
                         className={`px-3 py-1.5 rounded-lg transition ${
                           labStep === 2
-                            ? 'bg-violet-600 text-white font-bold'
+                            ? 'bg-violet-600 text-white font-bold shadow-sm'
                             : 'hover:bg-neutral-200 text-neutral-700'
                         }`}
                       >
@@ -1044,7 +1437,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                         onClick={() => setLabStep(3)}
                         className={`px-3 py-1.5 rounded-lg transition ${
                           labStep === 3
-                            ? 'bg-white shadow-sm border border-neutral-200 text-neutral-900 font-bold'
+                            ? 'bg-violet-600 text-white font-bold shadow-sm'
                             : 'hover:bg-neutral-200 text-neutral-700'
                         }`}
                       >
@@ -1057,27 +1450,798 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                       variant="outline"
                       size="sm"
                       onClick={() => setLabPreviewOpen(!labPreviewOpen)}
-                      className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg"
+                      className={`border-violet-300 text-xs h-8 rounded-lg font-medium transition ${
+                        labPreviewOpen
+                          ? 'bg-violet-600 text-white border-violet-600'
+                          : 'text-violet-700 hover:bg-violet-50'
+                      }`}
                     >
-                      <Play className="w-3 h-3 mr-1" />⚡ Prévia
+                      <Play className="w-3 h-3 mr-1" />
+                      {labPreviewOpen ? 'Fechar Prévia' : '⚡ Prévia do Aluno'}
                     </Button>
                   </div>
 
-                  {/* Chips de status: 0 erros, 0 avisos */}
+                  {/* Chips de status calculados pela auditoria real */}
                   <div className="flex items-center gap-2 text-xs flex-wrap">
-                    <Badge className="bg-neutral-900 text-white font-semibold px-2.5 py-0.5 rounded-full">
+                    <Badge
+                      className={`${
+                        labAudit.errors > 0 ? 'bg-red-600 text-white' : 'bg-neutral-900 text-white'
+                      } font-semibold px-2.5 py-0.5 rounded-full`}
+                    >
                       {labAudit.errors} erro(s)
                     </Badge>
                     <Badge
                       variant="outline"
-                      className="bg-purple-100 text-purple-700 border-purple-200 font-semibold px-2.5 py-0.5 rounded-full"
+                      className={`${
+                        labAudit.warnings > 0
+                          ? 'bg-amber-100 text-amber-800 border-amber-300'
+                          : 'bg-purple-100 text-purple-700 border-purple-200'
+                      } font-semibold px-2.5 py-0.5 rounded-full`}
                     >
                       {labAudit.warnings} aviso(s)
                     </Badge>
+                    <Badge
+                      variant="outline"
+                      className={`font-semibold px-2.5 py-0.5 rounded-full ${
+                        labAudit.total_points === 100
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                          : 'bg-neutral-100 text-neutral-700 border-neutral-300'
+                      }`}
+                    >
+                      Soma: {labAudit.total_points}/100 pts
+                    </Badge>
                     <span className="text-neutral-500 text-[11px]">
-                      Corrija os erros na aba "Editar" antes de aplicar ao laboratório.
+                      {labAudit.errors > 0
+                        ? 'Corrija os erros na etapa "2. Editar" antes de publicar.'
+                        : 'Estrutura validada! Você pode testar na prévia ou salvar.'}
                     </span>
                   </div>
+
+                  {/* Prévia do Aluno Fiel ao LessonPlayerModal */}
+                  {labPreviewOpen && (
+                    <div className="border-2 border-violet-300 rounded-2xl p-5 bg-gradient-to-br from-violet-50/90 via-white to-purple-50/50 shadow-md space-y-4 animate-in fade-in-50 duration-150">
+                      <div className="flex items-center justify-between pb-3 border-b border-violet-100">
+                        <div className="flex items-center gap-2">
+                          <span className="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center text-xs font-bold">
+                            ⚡
+                          </span>
+                          <div>
+                            <h4 className="text-sm font-bold text-neutral-900">
+                              Visão do Aluno — LessonPlayerModal
+                            </h4>
+                            <p className="text-[11px] text-neutral-500">
+                              Simulação fiel da interface interativa com cálculo de progresso e
+                              persistência de sessão.
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setLabPreviewOpen(false)}
+                          className="text-xs h-7 text-neutral-500 hover:text-neutral-800"
+                        >
+                          ✕ Fechar Prévia
+                        </Button>
+                      </div>
+
+                      {/* Cabeçalho do Lab no Player */}
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Badge className="bg-violet-600 text-white text-[10px] font-bold">
+                            LAB PRÁTICO
+                          </Badge>
+                          <span className="text-xs text-neutral-500">
+                            ⏱ Duração estimada: {labConfig.estimated_minutes || 20} minutos
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold text-neutral-900 mt-1">
+                          {labConfig.title || 'Laboratório Prático da Aula'}
+                        </h3>
+                        {labConfig.description && (
+                          <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
+                            {labConfig.description}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Barra de Progresso das Tarefas */}
+                      {labConfig.tasks && labConfig.tasks.length > 0 && (
+                        <div className="space-y-1.5 p-3 rounded-xl bg-white border border-violet-100">
+                          {(() => {
+                            const completedCount = labConfig.tasks.filter(
+                              (t) => labPreviewCompletedTasks[t.id],
+                            ).length
+                            const totalCount = labConfig.tasks.length
+                            const pct = Math.round((completedCount / totalCount) * 100)
+                            const earnedPoints = labConfig.tasks
+                              .filter((t) => labPreviewCompletedTasks[t.id])
+                              .reduce((acc, cur) => acc + (cur.points || 0), 0)
+
+                            return (
+                              <>
+                                <div className="flex items-center justify-between text-xs font-semibold">
+                                  <span className="text-violet-900">
+                                    Progresso: {completedCount} de {totalCount} tarefas concluídas
+                                  </span>
+                                  <span className="text-violet-700 font-bold">
+                                    {pct}% · {earnedPoints} / {labAudit.total_points} pts
+                                  </span>
+                                </div>
+                                <div className="w-full bg-neutral-100 rounded-full h-2.5 overflow-hidden">
+                                  <div
+                                    className="bg-gradient-to-r from-violet-600 to-fuchsia-600 h-2.5 rounded-full transition-all duration-300"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </>
+                            )
+                          })()}
+                        </div>
+                      )}
+
+                      {/* Instruções Gerais */}
+                      {labConfig.instructions && (
+                        <div className="p-3.5 bg-white rounded-xl border border-neutral-200 text-xs space-y-1">
+                          <p className="font-bold text-neutral-800">📋 Instruções Gerais</p>
+                          <pre className="text-xs text-neutral-700 whitespace-pre-wrap font-sans leading-relaxed">
+                            {labConfig.instructions}
+                          </pre>
+                        </div>
+                      )}
+
+                      {/* Bloco de Código ou Dados Base Expansível */}
+                      {labConfig.starter_code_or_data && (
+                        <div className="border border-neutral-200 rounded-xl overflow-hidden bg-white">
+                          <button
+                            type="button"
+                            onClick={() => setLabPreviewStarterExpanded(!labPreviewStarterExpanded)}
+                            className="w-full px-3.5 py-2.5 flex items-center justify-between bg-neutral-50 hover:bg-neutral-100 text-xs font-bold text-neutral-800 transition"
+                          >
+                            <span>📦 Dados Base / Arquivo Inicial</span>
+                            <span className="text-neutral-500 text-[11px]">
+                              {labPreviewStarterExpanded ? '▲ Recolher' : '▼ Expandir'}
+                            </span>
+                          </button>
+                          {labPreviewStarterExpanded && (
+                            <div className="p-3 bg-neutral-900 text-neutral-100 text-xs font-mono overflow-x-auto max-h-48 border-t border-neutral-800">
+                              <pre>{labConfig.starter_code_or_data}</pre>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Tarefas com Checkbox interativo */}
+                      <div className="space-y-2.5">
+                        <p className="text-xs font-bold text-neutral-800 uppercase tracking-wider">
+                          Tarefas Práticas Guiadas
+                        </p>
+                        {(!labConfig.tasks || labConfig.tasks.length === 0) && (
+                          <p className="text-xs text-neutral-400 italic">
+                            Nenhuma tarefa configurada ainda.
+                          </p>
+                        )}
+                        {labConfig.tasks?.map((t, idx) => {
+                          const isDone = Boolean(labPreviewCompletedTasks[t.id])
+                          return (
+                            <div
+                              key={t.id || idx}
+                              className={`p-3.5 rounded-xl border transition ${
+                                isDone
+                                  ? 'bg-emerald-50/70 border-emerald-300'
+                                  : 'bg-white border-neutral-200'
+                              }`}
+                            >
+                              <div className="flex items-start gap-3">
+                                <input
+                                  type="checkbox"
+                                  id={`preview-task-${t.id || idx}`}
+                                  checked={isDone}
+                                  onChange={(e) => {
+                                    setLabPreviewCompletedTasks((prev) => ({
+                                      ...prev,
+                                      [t.id]: e.target.checked,
+                                    }))
+                                  }}
+                                  className="mt-1 h-4 w-4 rounded border-neutral-300 text-violet-600 focus:ring-violet-500 cursor-pointer"
+                                />
+                                <div className="flex-1 space-y-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <label
+                                      htmlFor={`preview-task-${t.id || idx}`}
+                                      className={`text-xs font-bold cursor-pointer ${
+                                        isDone
+                                          ? 'line-through text-neutral-500'
+                                          : 'text-neutral-900'
+                                      }`}
+                                    >
+                                      {t.title}
+                                    </label>
+                                    <Badge
+                                      variant="outline"
+                                      className={`text-[10px] ${
+                                        isDone
+                                          ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                          : 'bg-violet-100 text-violet-700 border-violet-200'
+                                      }`}
+                                    >
+                                      {t.points || 0} pts
+                                    </Badge>
+                                  </div>
+                                  <p className="text-xs text-neutral-600 leading-relaxed">
+                                    {t.instruction}
+                                  </p>
+                                  {t.expected_result && (
+                                    <div className="mt-1.5 p-2 rounded-lg bg-neutral-50 border border-neutral-200 text-[11px] text-neutral-700">
+                                      <span className="font-semibold text-neutral-800">
+                                        Resultado esperado:{' '}
+                                      </span>
+                                      {t.expected_result}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+
+                      {/* Gabarito / Solução */}
+                      {labConfig.solution_notes && (
+                        <div className="border border-purple-200 rounded-xl overflow-hidden bg-white">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLabPreviewSolutionExpanded(!labPreviewSolutionExpanded)
+                            }
+                            className="w-full px-3.5 py-2.5 flex items-center justify-between bg-purple-50 hover:bg-purple-100 text-xs font-bold text-purple-900 transition"
+                          >
+                            <span>🔑 Gabarito e Critérios (Instrutor)</span>
+                            <span className="text-purple-600 text-[11px]">
+                              {labPreviewSolutionExpanded ? '▲ Ocultar' : '▼ Visualizar'}
+                            </span>
+                          </button>
+                          {labPreviewSolutionExpanded && (
+                            <div className="p-3 bg-purple-50/40 text-xs text-purple-900 whitespace-pre-wrap leading-relaxed border-t border-purple-200">
+                              {labConfig.solution_notes}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ETAPA CONDICIONAL 1: GERAR */}
+                  {labStep === 1 && (
+                    <div className="border border-violet-200 rounded-xl p-5 bg-white space-y-4 animate-in fade-in-50 duration-150">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-lg bg-violet-600 text-white flex items-center justify-center text-xs font-bold">
+                            1
+                          </span>
+                          <h4 className="text-sm font-bold text-neutral-900">
+                            Etapa 1: Geração Rápida & Foco da IA
+                          </h4>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className="text-xs border-violet-300 text-violet-700"
+                        >
+                          Agente "gerador-turbo-conteudo"
+                        </Badge>
+                      </div>
+
+                      <p className="text-xs text-neutral-600 leading-relaxed">
+                        Configure as diretrizes ou selecione um template completo para criar o
+                        laboratório prático adaptado à aula <strong>{title || lesson.title}</strong>
+                        .
+                      </p>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-neutral-800">
+                          Foco Específico ou Instruções Adicionais para a IA (opcional)
+                        </Label>
+                        <Textarea
+                          value={labPrompt}
+                          onChange={(e) => setLabPrompt(e.target.value)}
+                          placeholder="Ex: Focar em fórmulas PROCV e tabela dinâmica, dados do setor varejista, checklist com 3 passos claros..."
+                          rows={2}
+                          className="text-xs bg-neutral-50/50"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-3 pt-1 flex-wrap">
+                        <Button
+                          type="button"
+                          onClick={handleGenerateLabAi}
+                          disabled={labAiGenerating}
+                          className="bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold h-10 px-4 rounded-xl shadow-sm shadow-violet-200"
+                        >
+                          <Sparkles className="w-4 h-4 mr-2" />
+                          {labAiGenerating ? 'Gerando Laboratório...' : 'Gerar Laboratório com IA'}
+                        </Button>
+
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs text-neutral-400">ou use templates:</span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleApplyFullTemplate('planilha')}
+                            className="text-xs h-8 rounded-lg border-neutral-300"
+                          >
+                            📊 Planilha
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleApplyFullTemplate('codigo')}
+                            className="text-xs h-8 rounded-lg border-neutral-300"
+                          >
+                            💻 Código
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleApplyFullTemplate('negocios')}
+                            className="text-xs h-8 rounded-lg border-neutral-300"
+                          >
+                            💼 Negócios
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Fallback amigável de erro se falhou anteriormente */}
+                      {errorMessage && (
+                        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 flex items-center justify-between">
+                          <span>{errorMessage}</span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleGenerateLabAi}
+                            className="h-7 text-[11px] border-red-300 text-red-700 hover:bg-red-100"
+                          >
+                            <RotateCcw className="w-3 h-3 mr-1" /> Tentar de novo
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ETAPA CONDICIONAL 2: EDITAR */}
+                  {labStep === 2 && (
+                    <div className="border border-neutral-200 rounded-xl p-5 bg-white space-y-4 animate-in fade-in-50 duration-150">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-lg bg-violet-600 text-white flex items-center justify-center text-xs font-bold">
+                            2
+                          </span>
+                          <h4 className="text-sm font-bold text-neutral-900">
+                            Etapa 2: Editor Estrutural & CRUD de Tarefas
+                          </h4>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setLabStep(3)}
+                          className="text-xs h-8 border-violet-300 text-violet-700"
+                        >
+                          Ir para Revisão →
+                        </Button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="sm:col-span-2 space-y-1">
+                          <Label className="text-xs font-bold text-neutral-700">
+                            Título do Laboratório
+                          </Label>
+                          <Input
+                            value={labConfig.title}
+                            onChange={(e) => {
+                              setLabConfig((prev) => ({ ...prev, title: e.target.value }))
+                              markDirty()
+                            }}
+                            placeholder="Ex: Laboratório Prático: Análise com PROCV"
+                            className="text-xs bg-white"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs font-bold text-neutral-700">
+                            Minutos Estimados
+                          </Label>
+                          <Input
+                            type="number"
+                            value={labConfig.estimated_minutes || 20}
+                            onChange={(e) => {
+                              setLabConfig((prev) => ({
+                                ...prev,
+                                estimated_minutes: Number(e.target.value),
+                              }))
+                              markDirty()
+                            }}
+                            className="text-xs bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs font-bold text-neutral-700">
+                          Descrição / Objetivo do Lab
+                        </Label>
+                        <Textarea
+                          value={labConfig.description || ''}
+                          onChange={(e) => {
+                            setLabConfig((prev) => ({ ...prev, description: e.target.value }))
+                            markDirty()
+                          }}
+                          placeholder="Objetivo prático da atividade..."
+                          rows={2}
+                          className="text-xs bg-white"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs font-bold text-neutral-700">
+                            Instruções Gerais do Aluno (com checklist)
+                          </Label>
+                          <span className="text-[11px] text-neutral-400">
+                            {labConfig.instructions?.length || 0} / 1500 caracteres
+                          </span>
+                        </div>
+                        <Textarea
+                          value={labConfig.instructions || ''}
+                          onChange={(e) => {
+                            setLabConfig((prev) => ({ ...prev, instructions: e.target.value }))
+                            markDirty()
+                          }}
+                          placeholder="Passo a passo textual detalhado para o aluno executar a atividade no software ou plataforma..."
+                          rows={3}
+                          className="text-xs border-neutral-200"
+                        />
+                      </div>
+
+                      {/* CRUD COMPLETO DE TAREFAS */}
+                      <div className="space-y-3 pt-2 border-t border-neutral-100">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Label className="text-xs font-bold text-neutral-800">
+                              Tarefas do Lab ({labConfig.tasks?.length || 0})
+                            </Label>
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] ${
+                                labAudit.total_points === 100
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-amber-50 text-amber-700 border-amber-200'
+                              }`}
+                            >
+                              Soma: {labAudit.total_points} / 100 pts
+                            </Badge>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              const newTask = {
+                                id: 'task_' + Date.now().toString(36),
+                                title: `${(labConfig.tasks?.length || 0) + 1}. Nova Tarefa Prática`,
+                                instruction: 'Descreva a tarefa prática que o aluno deve cumprir.',
+                                expected_result: 'Resultado esperado com validação.',
+                                points: 25,
+                              }
+                              setLabConfig((prev) => ({
+                                ...prev,
+                                tasks: [...(prev.tasks || []), newTask],
+                              }))
+                              markDirty()
+                            }}
+                            className="text-xs h-8 border-violet-300 text-violet-700 hover:bg-violet-50 font-medium"
+                          >
+                            + Nova Tarefa
+                          </Button>
+                        </div>
+
+                        {labConfig.tasks?.map((t, i) => (
+                          <div
+                            key={t.id || i}
+                            className="p-4 bg-neutral-50/80 rounded-xl border border-neutral-200 space-y-3 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 flex-1">
+                                <span className="w-5 h-5 rounded-full bg-violet-600 text-white flex items-center justify-center font-bold text-[10px]">
+                                  {i + 1}
+                                </span>
+                                <Input
+                                  value={t.title}
+                                  onChange={(e) => {
+                                    const updated = [...labConfig.tasks]
+                                    updated[i].title = e.target.value
+                                    setLabConfig((prev) => ({ ...prev, tasks: updated }))
+                                    markDirty()
+                                  }}
+                                  placeholder="Título da Tarefa"
+                                  className="font-bold text-xs h-8 bg-white border-neutral-200"
+                                />
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1">
+                                  <span className="text-[11px] text-neutral-500">Pontos:</span>
+                                  <Input
+                                    type="number"
+                                    value={t.points ?? 10}
+                                    onChange={(e) => {
+                                      const updated = [...labConfig.tasks]
+                                      updated[i].points = Number(e.target.value)
+                                      setLabConfig((prev) => ({ ...prev, tasks: updated }))
+                                      markDirty()
+                                    }}
+                                    className="w-16 text-xs h-8 bg-white text-center font-bold"
+                                  />
+                                </div>
+
+                                {/* Reordenar botões */}
+                                <div className="flex items-center">
+                                  <button
+                                    type="button"
+                                    disabled={i === 0}
+                                    onClick={() => {
+                                      if (i === 0) return
+                                      const updated = [...labConfig.tasks]
+                                      const temp = updated[i - 1]
+                                      updated[i - 1] = updated[i]
+                                      updated[i] = temp
+                                      setLabConfig((prev) => ({ ...prev, tasks: updated }))
+                                      markDirty()
+                                    }}
+                                    className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-30"
+                                    title="Mover para cima"
+                                  >
+                                    ▲
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={i === (labConfig.tasks?.length || 0) - 1}
+                                    onClick={() => {
+                                      if (i >= (labConfig.tasks?.length || 0) - 1) return
+                                      const updated = [...labConfig.tasks]
+                                      const temp = updated[i + 1]
+                                      updated[i + 1] = updated[i]
+                                      updated[i] = temp
+                                      setLabConfig((prev) => ({ ...prev, tasks: updated }))
+                                      markDirty()
+                                    }}
+                                    className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-30"
+                                    title="Mover para baixo"
+                                  >
+                                    ▼
+                                  </button>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = labConfig.tasks.filter((_, idx) => idx !== i)
+                                    setLabConfig((prev) => ({ ...prev, tasks: updated }))
+                                    markDirty()
+                                  }}
+                                  className="text-neutral-400 hover:text-red-600 p-1"
+                                  title="Remover tarefa"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              <div className="space-y-1">
+                                <Label className="text-[11px] font-semibold text-neutral-700">
+                                  Instrução da Tarefa
+                                </Label>
+                                <Input
+                                  value={t.instruction}
+                                  onChange={(e) => {
+                                    const updated = [...labConfig.tasks]
+                                    updated[i].instruction = e.target.value
+                                    setLabConfig((prev) => ({ ...prev, tasks: updated }))
+                                    markDirty()
+                                  }}
+                                  placeholder="O que o aluno deve realizar..."
+                                  className="text-xs h-8 bg-white border-neutral-200"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <Label className="text-[11px] font-semibold text-neutral-700">
+                                  Resultado Esperado / Gabarito
+                                </Label>
+                                <Input
+                                  value={t.expected_result}
+                                  onChange={(e) => {
+                                    const updated = [...labConfig.tasks]
+                                    updated[i].expected_result = e.target.value
+                                    setLabConfig((prev) => ({ ...prev, tasks: updated }))
+                                    markDirty()
+                                  }}
+                                  placeholder="Como validar se está correto..."
+                                  className="text-xs h-8 bg-white border-neutral-200"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Dados base e Gabarito */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-neutral-100">
+                        <div className="space-y-1">
+                          <Label className="text-xs font-bold text-neutral-700">
+                            Dados ou Código Base (Starter Data)
+                          </Label>
+                          <Textarea
+                            value={labConfig.starter_code_or_data || ''}
+                            onChange={(e) => {
+                              setLabConfig((prev) => ({
+                                ...prev,
+                                starter_code_or_data: e.target.value,
+                              }))
+                              markDirty()
+                            }}
+                            rows={3}
+                            placeholder="Dados em tabela ou código inicial para o aluno começar..."
+                            className="text-xs font-mono bg-white"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-xs font-bold text-neutral-700">
+                            Notas de Solução / Gabarito do Instrutor
+                          </Label>
+                          <Textarea
+                            value={labConfig.solution_notes || ''}
+                            onChange={(e) => {
+                              setLabConfig((prev) => ({ ...prev, solution_notes: e.target.value }))
+                              markDirty()
+                            }}
+                            rows={3}
+                            placeholder="Critérios de correção e notas para o professor..."
+                            className="text-xs bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ETAPA CONDICIONAL 3: REVISAR */}
+                  {labStep === 3 && (
+                    <div className="border border-neutral-200 rounded-xl p-5 bg-white space-y-4 animate-in fade-in-50 duration-150">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-lg bg-violet-600 text-white flex items-center justify-center text-xs font-bold">
+                            3
+                          </span>
+                          <h4 className="text-sm font-bold text-neutral-900">
+                            Etapa 3: Revisão Pedagógica & Auditoria de Qualidade
+                          </h4>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleRunAudit}
+                          className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg font-medium"
+                        >
+                          🔍 Reexecutar Auditoria
+                        </Button>
+                      </div>
+
+                      {/* Relatório de Auditoria Estrutural */}
+                      <div className="p-4 rounded-xl border space-y-3 bg-neutral-50/70 border-neutral-200">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-neutral-800">
+                            Checklist de Conformidade Pedagógica
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Badge className="bg-neutral-900 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">
+                              {labAudit.errors} erro(s)
+                            </Badge>
+                            <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-[10px] px-2 py-0.5 rounded-full font-bold">
+                              {labAudit.warnings} aviso(s)
+                            </Badge>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                          <div className="p-2.5 rounded-lg bg-white border border-neutral-200 flex items-center justify-between">
+                            <span>Soma de Pontos:</span>
+                            <span
+                              className={`font-bold ${
+                                labAudit.total_points === 100
+                                  ? 'text-emerald-600'
+                                  : 'text-amber-600'
+                              }`}
+                            >
+                              {labAudit.total_points} / 100 pts
+                            </span>
+                          </div>
+                          <div className="p-2.5 rounded-lg bg-white border border-neutral-200 flex items-center justify-between">
+                            <span>Checklist de Instruções:</span>
+                            <span
+                              className={`font-bold ${
+                                labAudit.has_checklist ? 'text-emerald-600' : 'text-amber-600'
+                              }`}
+                            >
+                              {labAudit.has_checklist ? 'Presente ✓' : 'Pendente ⚠'}
+                            </span>
+                          </div>
+                          <div className="p-2.5 rounded-lg bg-white border border-neutral-200 flex items-center justify-between">
+                            <span>Termos Proibidos:</span>
+                            <span
+                              className={`font-bold ${
+                                !labAudit.has_prohibited_terms ? 'text-emerald-600' : 'text-red-600'
+                              }`}
+                            >
+                              {!labAudit.has_prohibited_terms ? 'Nenhum ✓' : 'Detectado ✕'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {labAudit.issues.length > 0 ? (
+                          <div className="space-y-1.5 pt-2 border-t border-neutral-200">
+                            <p className="text-[11px] font-bold text-neutral-700">Apontamentos:</p>
+                            {labAudit.issues.map((issue, idx) => (
+                              <div
+                                key={idx}
+                                className={`text-xs p-2 rounded-lg flex items-start gap-2 ${
+                                  issue.startsWith('Erro')
+                                    ? 'bg-red-50 text-red-800 border border-red-200'
+                                    : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                }`}
+                              >
+                                <span>{issue.startsWith('Erro') ? '✕' : '⚠'}</span>
+                                <span className="leading-snug">{issue}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            <span>
+                              Laboratório 100% validado pedagogicamente! Nenhuma inconsistência
+                              encontrada.
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setLabStep(2)}
+                          className="text-xs h-8 border-neutral-300"
+                        >
+                          ← Voltar para Editar Tarefas
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setLabPreviewOpen(true)}
+                          className="bg-violet-600 hover:bg-violet-700 text-white text-xs h-8 px-4 rounded-lg font-bold"
+                        >
+                          <Play className="w-3.5 h-3.5 mr-1" /> Ver Prévia do Aluno
+                        </Button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Card "Notificações em tempo real" */}
                   <div className="border border-neutral-200 rounded-xl p-4 bg-white space-y-2">
@@ -1092,8 +2256,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                     </div>
                     {labNotifications.length === 0 ? (
                       <p className="text-xs text-neutral-400">
-                        Nenhum evento ainda. Ao gerar em lote você recebe alertas de conclusão, erro
-                        e pausa aqui.
+                        Nenhum evento ainda. Gerações de IA, importações e auditorias emitem
+                        notificações aqui.
                       </p>
                     ) : (
                       <div className="space-y-1.5 max-h-32 overflow-y-auto pt-1">
@@ -1108,134 +2272,6 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                         ))}
                       </div>
                     )}
-                  </div>
-
-                  {/* Card "Resumo por template" */}
-                  <div className="border border-neutral-200 rounded-xl p-4 bg-white space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-xs font-bold text-neutral-800">
-                        <span>≡</span>
-                        <span>Resumo por template</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Badge className="bg-neutral-900 text-white text-[10px] px-2 py-0.5 rounded-full">
-                          {labAudit.errors} erro(s)
-                        </Badge>
-                        <Badge
-                          variant="outline"
-                          className="bg-purple-100 text-purple-700 border-purple-200 text-[10px] px-2 py-0.5 rounded-full font-bold"
-                        >
-                          {labAudit.warnings} aviso(s)
-                        </Badge>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge
-                        variant="outline"
-                        className="rounded-full text-[11px] py-1 px-3 border-neutral-300 text-neutral-700"
-                      >
-                        Termos proibidos: lorem, etc., bla
-                      </Badge>
-                      <Badge
-                        variant="outline"
-                        className="rounded-full text-[11px] py-1 px-3 border-neutral-300 text-neutral-700"
-                      >
-                        Máximo de 1500 caracteres por campo
-                      </Badge>
-                    </div>
-
-                    {/* Editor de campos do lab (quando em Editar ou Revisar) */}
-                    <div className="pt-2 space-y-3 border-t border-neutral-100">
-                      <div className="space-y-1">
-                        <Label className="text-xs font-bold text-neutral-700">
-                          Instruções Gerais do Aluno
-                        </Label>
-                        <Textarea
-                          value={labConfig.instructions || ''}
-                          onChange={(e) => {
-                            setLabConfig((prev) => ({ ...prev, instructions: e.target.value }))
-                            markDirty()
-                          }}
-                          placeholder="Passo a passo textual detalhado para o aluno executar a atividade no software ou plataforma..."
-                          rows={3}
-                          className="text-xs border-neutral-200"
-                        />
-                      </div>
-
-                      {/* Tarefas configuradas */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-xs font-bold text-neutral-700">
-                            Tarefas ({labConfig.tasks?.length || 0})
-                          </Label>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              const newTask = {
-                                id: 'task_' + Date.now().toString(36),
-                                title: `Tarefa #${(labConfig.tasks?.length || 0) + 1}`,
-                                instruction: 'Descreva a tarefa prática que o aluno deve cumprir.',
-                                expected_result: 'Resultado esperado com validação.',
-                                points: 10,
-                              }
-                              setLabConfig((prev) => ({
-                                ...prev,
-                                tasks: [...(prev.tasks || []), newTask],
-                              }))
-                              markDirty()
-                            }}
-                            className="text-xs h-7 border-violet-200 text-violet-700"
-                          >
-                            + Nova Tarefa
-                          </Button>
-                        </div>
-
-                        {labConfig.tasks?.map((t, i) => (
-                          <div
-                            key={t.id || i}
-                            className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2 text-xs"
-                          >
-                            <div className="flex items-center justify-between">
-                              <Input
-                                value={t.title}
-                                onChange={(e) => {
-                                  const updated = [...labConfig.tasks]
-                                  updated[i].title = e.target.value
-                                  setLabConfig((prev) => ({ ...prev, tasks: updated }))
-                                  markDirty()
-                                }}
-                                className="font-bold text-xs h-8 bg-white border-neutral-200 max-w-sm"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const updated = labConfig.tasks.filter((_, idx) => idx !== i)
-                                  setLabConfig((prev) => ({ ...prev, tasks: updated }))
-                                  markDirty()
-                                }}
-                                className="text-neutral-400 hover:text-red-600 p-1"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                            <Input
-                              value={t.instruction}
-                              onChange={(e) => {
-                                const updated = [...labConfig.tasks]
-                                updated[i].instruction = e.target.value
-                                setLabConfig((prev) => ({ ...prev, tasks: updated }))
-                                markDirty()
-                              }}
-                              placeholder="Instrução da tarefa"
-                              className="text-xs h-8 bg-white border-neutral-200"
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -1438,70 +2474,138 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           )}
 
           {/* ==================================================================
-              ABA 4: IA & IMPORT (Geração com Agente Nativo)
+              ABA 4: ✨ IA TURBO (Geração com Agente Nativo - 5 Tipos Reais)
               ================================================================== */}
           {activeTab === 'ia_import' && (
             <div className="space-y-6 animate-in fade-in-50 duration-150">
-              <div className="border border-violet-200 rounded-2xl p-6 bg-violet-50/40 space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center font-bold">
-                    <Sparkles className="w-5 h-5" />
+              {/* Card Roxo Claro com Ícone de Brilho e Badge PRO (Fiel ao design Planner 360) */}
+              <div className="border border-violet-200 rounded-2xl p-6 bg-gradient-to-r from-violet-50/90 to-fuchsia-50/60 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center font-bold shadow-sm">
+                      <Sparkles className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-bold text-neutral-900">
+                          Gerador Turbo com IA
+                        </h3>
+                        <Badge className="bg-violet-600 text-white text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded">
+                          PRO
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-neutral-500 mt-0.5">
+                        Gere conteúdo completo, roteiros de vídeo, materiais de apoio e quizzes com
+                        IA nativa.
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-neutral-900">
-                      Gerador Turbo — Agente Skip Cloud
-                    </h3>
-                    <p className="text-xs text-neutral-500">
-                      Gere automaticamente a estrutura, roteiro ou resumo didático desta aula.
-                    </p>
+                  <Badge
+                    variant="outline"
+                    className="border-violet-300 text-violet-700 text-xs font-semibold"
+                  >
+                    Skip Cloud AI
+                  </Badge>
+                </div>
+
+                {/* Seletor dos 5 tipos em cartões interativos */}
+                <div className="space-y-2 pt-2">
+                  <Label className="text-xs font-bold text-neutral-800">
+                    Tipo de conteúdo a ser gerado
+                  </Label>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    {[
+                      {
+                        id: 'aula_completa',
+                        label: 'Aula Completa',
+                        icon: BookOpen,
+                        desc: 'Texto com introdução e passos',
+                      },
+                      {
+                        id: 'roteiro',
+                        label: 'Roteiro Vídeo',
+                        icon: Video,
+                        desc: 'Script falado com tempos',
+                      },
+                      {
+                        id: 'resumo',
+                        label: 'Resumo',
+                        icon: FileText,
+                        desc: 'Tópicos essenciais e notas',
+                      },
+                      {
+                        id: 'quiz',
+                        label: 'Quiz',
+                        icon: HelpCircle,
+                        desc: '4 questões com gabarito',
+                      },
+                      {
+                        id: 'material',
+                        label: 'Material Apoio',
+                        icon: FileDown,
+                        desc: 'Apostila e fixação',
+                      },
+                    ].map((t) => {
+                      const Icon = t.icon
+                      const isSelected = aiContentType === t.id
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setAiContentType(t.id as any)}
+                          className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center space-y-1.5 transition-all ${
+                            isSelected
+                              ? 'border-violet-600 bg-white text-violet-900 font-bold shadow-md ring-2 ring-violet-400/30'
+                              : 'border-violet-200 bg-white/70 hover:bg-white text-neutral-700 hover:border-violet-300'
+                          }`}
+                        >
+                          <Icon
+                            className={`w-5 h-5 ${isSelected ? 'text-violet-600' : 'text-neutral-500'}`}
+                          />
+                          <span className="text-xs leading-tight">{t.label}</span>
+                          <span className="text-[10px] text-neutral-400 hidden sm:block">
+                            {t.desc}
+                          </span>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Tipo de Conteúdo Desejado</Label>
-                    <Select
-                      value={aiContentType}
-                      onValueChange={(val: any) => setAiContentType(val)}
-                    >
-                      <SelectTrigger className="text-xs h-9 bg-white">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="aula_completa">Aula Completa em Texto</SelectItem>
-                        <SelectItem value="roteiro">Roteiro de Videoaula</SelectItem>
-                        <SelectItem value="resumo">Resumo Executivo em Tópicos</SelectItem>
-                        <SelectItem value="material">Material de Apoio e Exercícios</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Contexto / Foco Adicional</Label>
-                    <Input
-                      value={aiContext}
-                      onChange={(e) => setAiContext(e.target.value)}
-                      placeholder="Ex: Exemplos para quem trabalha em escritório ou finanças..."
-                      className="text-xs h-9 bg-white"
-                    />
-                  </div>
+                {/* Campo Contexto adicional */}
+                <div className="space-y-1.5 pt-2">
+                  <Label className="text-xs font-bold text-neutral-800">
+                    Contexto adicional (opcional)
+                  </Label>
+                  <Textarea
+                    value={aiContext}
+                    onChange={(e) => setAiContext(e.target.value)}
+                    placeholder="Ex: Foque em exemplos práticos para iniciantes, inclua dicas de mercado, destaque erros comuns..."
+                    rows={2}
+                    className="text-xs bg-white border-violet-200 rounded-xl"
+                  />
                 </div>
 
                 <Button
                   type="button"
                   onClick={handleGenerateAiLessonContent}
                   disabled={aiGenerating}
-                  className="bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-xl h-10 px-4"
+                  className="w-full bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:opacity-95 text-white text-xs font-bold rounded-xl h-11 px-5 shadow-md shadow-violet-200 transition-all flex items-center justify-center gap-2"
                 >
-                  <Sparkles className="w-4 h-4 mr-1.5" />
-                  {aiGenerating ? 'Gerando com IA Turbo...' : 'Gerar e Aplicar à Aula'}
+                  <Sparkles className="w-4 h-4" />
+                  {aiGenerating
+                    ? `Gerando ${aiContentType.replace('_', ' ')} com Agente Turbo...`
+                    : `✨ Gerar ${aiContentType.replace('_', ' ').toUpperCase()}`}
                 </Button>
 
                 {aiResultText && (
-                  <div className="p-4 bg-white rounded-xl border border-neutral-200 space-y-2">
+                  <div className="p-4 bg-white rounded-xl border border-violet-200 shadow-sm space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-neutral-800">
-                        Resultado Gerado (Salvo em Conteúdo da Aula):
+                      <span className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        {aiContentType === 'quiz'
+                          ? 'Quiz gerado e aplicado em quiz_config da aula!'
+                          : 'Conteúdo gerado e aplicado ao campo de Conteúdo da aula!'}
                       </span>
                       <Button
                         type="button"
@@ -1514,7 +2618,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                         Copiar
                       </Button>
                     </div>
-                    <pre className="text-xs text-neutral-700 whitespace-pre-wrap max-h-60 overflow-y-auto font-sans p-2 bg-neutral-50 rounded-lg">
+                    <pre className="text-xs text-neutral-700 whitespace-pre-wrap max-h-64 overflow-y-auto font-sans p-3 bg-neutral-50 rounded-lg border border-neutral-200 leading-relaxed">
                       {aiResultText}
                     </pre>
                   </div>
@@ -2001,6 +3105,146 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           </div>
         </div>
       </div>
+
+      {/* Modal / Painel de Histórico Funcional de Gerações e Auditorias */}
+      {labHistoryModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border border-violet-200 max-w-2xl w-full max-h-[80vh] flex flex-col overflow-hidden text-neutral-800">
+            <div className="p-5 border-b border-neutral-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-violet-600 text-white flex items-center justify-center font-bold text-sm">
+                  <Clock className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-neutral-900">
+                    Histórico do IA Lab ({labHistoryList.length})
+                  </h3>
+                  <p className="text-[11px] text-neutral-500">
+                    Gerações, templates, importações e auditorias salvas para esta aula.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLabHistoryModalOpen(false)}
+                className="text-neutral-400 hover:text-neutral-700 p-1.5 rounded-lg hover:bg-neutral-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto flex-1 space-y-3">
+              {labHistoryList.length === 0 ? (
+                <div className="text-center py-10 space-y-2">
+                  <Clock className="w-8 h-8 text-neutral-300 mx-auto" />
+                  <p className="text-xs text-neutral-500 font-medium">
+                    Nenhum registro no histórico ainda.
+                  </p>
+                  <p className="text-[11px] text-neutral-400 max-w-sm mx-auto">
+                    Ao clicar em "Gerar Unidade", "Auditoria", "Template" ou "Importar", os
+                    snapshots ficam salvos aqui permanentemente.
+                  </p>
+                </div>
+              ) : (
+                labHistoryList.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3.5 rounded-xl border border-neutral-200 bg-neutral-50/60 hover:bg-white hover:border-violet-300 transition space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-bold ${
+                            item.type === 'geracao_ia'
+                              ? 'bg-violet-100 text-violet-800 border-violet-200'
+                              : item.type === 'auditoria'
+                                ? 'bg-amber-100 text-amber-800 border-amber-200'
+                                : item.type === 'template'
+                                  ? 'bg-blue-100 text-blue-800 border-blue-200'
+                                  : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                          }`}
+                        >
+                          {item.type === 'geracao_ia'
+                            ? 'IA Turbo'
+                            : item.type === 'auditoria'
+                              ? 'Auditoria'
+                              : item.type === 'template'
+                                ? 'Template'
+                                : 'Importação'}
+                        </Badge>
+                        <span className="text-[11px] text-neutral-400">
+                          {new Date(item.created).toLocaleString('pt-BR')}
+                        </span>
+                      </div>
+
+                      {item.lab_config_snapshot && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleRestoreLabSnapshot(item)}
+                          className="h-7 text-xs border-violet-200 text-violet-700 hover:bg-violet-50 font-semibold"
+                        >
+                          <RotateCcw className="w-3 h-3 mr-1" /> Restaurar
+                        </Button>
+                      )}
+                    </div>
+
+                    <p className="text-xs font-semibold text-neutral-800 leading-snug">
+                      {item.summary}
+                    </p>
+
+                    {item.prompt && (
+                      <p className="text-[11px] text-neutral-500 italic bg-white p-2 rounded border border-neutral-100">
+                        "Foco: {item.prompt}"
+                      </p>
+                    )}
+
+                    {item.audit_result && (
+                      <div className="flex items-center gap-2 text-[10px] text-neutral-600">
+                        <span>
+                          Erros: <strong>{item.audit_result.errors}</strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Avisos: <strong>{item.audit_result.warnings}</strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Pontos: <strong>{item.audit_result.total_points}</strong>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="p-4 border-t border-neutral-100 bg-neutral-50 flex items-center justify-between">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleClearHistory}
+                disabled={labHistoryList.length === 0}
+                className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+              >
+                <Trash2 className="w-3.5 h-3.5 mr-1" /> Limpar Histórico
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setLabHistoryModalOpen(false)}
+                className="text-xs border-neutral-300"
+              >
+                Fechar
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

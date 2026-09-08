@@ -423,12 +423,34 @@ export interface LessonScormConfig {
   uploaded_at?: string
 }
 
+export interface LessonLabAuditResult {
+  errors: number
+  warnings: number
+  issues: string[]
+  passed: boolean
+  total_points: number
+  has_checklist: boolean
+  has_prohibited_terms: boolean
+}
+
+export interface LessonLabHistoryRecord extends RecordModel {
+  lesson?: string
+  user?: string
+  type: string
+  summary: string
+  prompt?: string
+  lab_config_snapshot?: LessonLabConfig
+  audit_result?: LessonLabAuditResult
+}
+
 export interface LessonGenerationHistoryItem {
   id: string
   timestamp: string
   type: string
   prompt?: string
   summary: string
+  lab_config_snapshot?: LessonLabConfig
+  audit_result?: LessonLabAuditResult
 }
 
 export type ClassroomLessonRecord = RecordModel & {
