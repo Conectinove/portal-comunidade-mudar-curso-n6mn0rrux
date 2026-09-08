@@ -26,6 +26,7 @@ import {
   Sliders,
   SlidersHorizontal,
   Sparkles,
+  CreditCard,
   Target,
   Trash2,
   TrendingDown,
@@ -84,6 +85,7 @@ import {
   triggerPublishWeeklyChallengeNow,
   getWhatsAppStatus,
   sendWhatsAppTest,
+  getAsaasStatus,
 } from '@/services/community'
 import type {
   PostRecord,
@@ -95,6 +97,7 @@ import type {
   QuizAdminStats,
   QuizScheduleRecord,
   WhatsAppStatusResponse,
+  AsaasStatusResponse,
 } from '@/types/community'
 
 export default function Admin() {
@@ -194,6 +197,10 @@ export default function Admin() {
     success: boolean
     message: string
   } | null>(null)
+
+  // Asaas (Cobranças e Pagamentos)
+  const [asaasStatus, setAsaasStatus] = useState<AsaasStatusResponse | null>(null)
+  const [loadingAsaas, setLoadingAsaas] = useState(false)
 
   // Gerenciamento de Simulados & Quizzes
   const openNewQuizModal = () => {
@@ -416,6 +423,19 @@ export default function Admin() {
     }
   }
 
+  // Carregar status do Asaas
+  const loadAsaasInfo = async () => {
+    setLoadingAsaas(true)
+    try {
+      const status = await getAsaasStatus()
+      setAsaasStatus(status)
+    } catch {
+      // Falha resiliente
+    } finally {
+      setLoadingAsaas(false)
+    }
+  }
+
   const handleSendWaTest = async () => {
     const rawDigits = testPhone.replace(/\D/g, '')
     if (!rawDigits || rawDigits.length < 10) {
@@ -460,6 +480,7 @@ export default function Admin() {
     setLoadingQuizStats(true)
     try {
       void loadWhatsAppInfo()
+      void loadAsaasInfo()
       const [
         allUsers,
         pendingP,
@@ -1909,6 +1930,134 @@ export default function Admin() {
                   Sempre Ativo
                 </span>
               </div>
+            </div>
+          </Surface>
+
+          {/* CARD DE STATUS DA CONEXÃO ASAAS */}
+          <Surface className="p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-violet-100 pb-3 dark:border-violet-900/50">
+              <div>
+                <div className="flex items-center gap-2">
+                  <CreditCard className="h-4 w-4 text-pink-500" />
+                  <h3 className="text-base font-black">Integração Asaas — Gateway de Pagamentos</h3>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Status de conexão da API Asaas v3 para geração de cobranças (Pix, Boleto, Cartão),
+                  matrículas automáticas e webhooks financeiros.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {loadingAsaas ? (
+                  <span className="text-xs text-muted-foreground">Verificando…</span>
+                ) : asaasStatus?.connected ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    Conectado (Asaas Ativo)
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-xs font-black text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                    <span className="h-2 w-2 rounded-full bg-rose-500" />
+                    Desconectado
+                  </span>
+                )}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => void loadAsaasInfo()}
+                  disabled={loadingAsaas}
+                  title="Atualizar status Asaas"
+                  className="h-8 w-8 rounded-full"
+                >
+                  <RefreshCw className={cn('h-3.5 w-3.5', loadingAsaas && 'animate-spin')} />
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3.5 dark:border-violet-900/40 dark:bg-white/5">
+                <span className="text-[11px] font-black uppercase text-muted-foreground block mb-1">
+                  Ambiente Asaas
+                </span>
+                <span className="text-sm font-black text-foreground capitalize flex items-center gap-1.5">
+                  <span
+                    className={cn(
+                      'inline-block h-2 w-2 rounded-full',
+                      asaasStatus?.environment === 'production' ? 'bg-emerald-500' : 'bg-amber-500',
+                    )}
+                  />
+                  {asaasStatus?.environment || 'production'}
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3.5 dark:border-violet-900/40 dark:bg-white/5">
+                <span className="text-[11px] font-black uppercase text-muted-foreground block mb-1">
+                  Chave de API (Protegida)
+                </span>
+                <span
+                  className="text-xs font-black text-foreground font-mono truncate block"
+                  title="Chave mascarada por segurança"
+                >
+                  {asaasStatus?.masked_key || 'Não configurada'}
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3.5 dark:border-violet-900/40 dark:bg-white/5">
+                <span className="text-[11px] font-black uppercase text-muted-foreground block mb-1">
+                  Titular da Conta Asaas
+                </span>
+                <span
+                  className="text-sm font-black text-foreground truncate block"
+                  title={asaasStatus?.account_name || 'Conta Asaas Homologada'}
+                >
+                  {asaasStatus?.account_name || (asaasStatus?.connected ? 'Conta Homologada' : '—')}
+                </span>
+              </div>
+
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3.5 dark:border-violet-900/40 dark:bg-white/5">
+                <span className="text-[11px] font-black uppercase text-muted-foreground block mb-1">
+                  Documento / CPF / CNPJ
+                </span>
+                <span className="text-xs font-black text-foreground font-mono truncate block">
+                  {asaasStatus?.account_document ||
+                    (asaasStatus?.connected ? 'Cadastrado no Asaas' : '—')}
+                </span>
+              </div>
+            </div>
+
+            {/* Painel de Diagnóstico e Endpoint Base */}
+            <div className="rounded-2xl border border-violet-200/80 bg-gradient-to-r from-violet-50/40 via-purple-50/30 to-pink-50/30 p-4 space-y-3 dark:border-violet-900/40 dark:bg-violet-950/10">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <strong className="block text-xs font-black text-foreground">
+                    Status dos Endpoints e Webhook Financeiro
+                  </strong>
+                  <span className="text-[11px] text-muted-foreground">
+                    Comunicação ativa entre o backend do Portal Comunidade e a API v3 oficial do
+                    Asaas.
+                  </span>
+                </div>
+                <div className="text-xs font-mono text-muted-foreground bg-white/70 dark:bg-white/5 px-2.5 py-1 rounded-xl border border-violet-100 dark:border-violet-900/40 self-start sm:self-auto">
+                  {asaasStatus?.api_base || 'https://api.asaas.com/v3'}
+                </div>
+              </div>
+
+              {asaasStatus?.connected ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 text-xs font-bold text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300 flex items-center gap-2">
+                  <span className="text-base">✅</span>
+                  <span>
+                    Conexão estabelecida com sucesso com a API v3 do Asaas em produção. Chave
+                    autenticada e pronta para emissão de Pix e boletos.
+                  </span>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs font-bold text-rose-800 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-300 flex items-center gap-2">
+                  <span className="text-base">⚠️</span>
+                  <span>
+                    {asaasStatus?.error ||
+                      'Não foi possível validar a chave de API do Asaas. Verifique as credenciais no servidor.'}
+                  </span>
+                </div>
+              )}
             </div>
           </Surface>
         </TabsContent>

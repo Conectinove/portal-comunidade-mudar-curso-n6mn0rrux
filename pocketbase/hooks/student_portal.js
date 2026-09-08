@@ -1,5 +1,6 @@
 routerAdd('GET', '/backend/v1/student/portal/{code}', (e) => {
-  const code = e.requestInfo().pathParams.code
+  const pathParams = e.requestInfo()?.pathParams || {}
+  const code = pathParams.code || ''
   if (!code) return e.badRequestError('Código de acesso é obrigatório')
 
   const enrollments = $app.findRecordsByFilter(

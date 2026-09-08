@@ -392,6 +392,19 @@ export type WhatsAppStatusResponse = {
   contact_attribute: string
 }
 
+export type AsaasStatusResponse = {
+  configured: boolean
+  connected: boolean
+  environment: string
+  api_base: string
+  masked_key: string
+  account_name?: string
+  account_email?: string
+  account_document?: string
+  error?: string
+  http_status?: number
+}
+
 export type WhatsAppTestResponse = {
   success: boolean
   status_code?: number

@@ -3179,6 +3179,10 @@ export async function getWhatsAppStatus(): Promise<
   return apiGet<import('@/types/community').WhatsAppStatusResponse>('/backend/v1/whatsapp/status')
 }
 
+export async function getAsaasStatus(): Promise<import('@/types/community').AsaasStatusResponse> {
+  return apiGet<import('@/types/community').AsaasStatusResponse>('/backend/v1/asaas/status')
+}
+
 export async function sendWhatsAppTest(data: {
   phone: string
   message?: string
