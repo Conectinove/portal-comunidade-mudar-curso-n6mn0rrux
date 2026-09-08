@@ -3425,13 +3425,73 @@ export async function getContractSettings(): Promise<
     include_qr_code: true,
     include_signature_number: true,
     code_prefix: 'MDC',
-    ead_default_url: 'http://ead.conectinove.com.br',
+    ead_default_url: 'https://ead.conectinove.com.br',
     contract_template: '',
     reminders_due_day: 10,
     reminders_advance_days: 3,
     whatsapp_reminder_template:
       'Olá, {{nome}}! 📚 Lembramos que sua mensalidade referente ao curso {{curso}} tem vencimento em {{vencimento}}, no valor de R$ {{valor}}. Evite juros acessando a 2ª via: {{link}}',
+    validity_days: 365,
+    require_digital_signature: true,
+    send_email_enabled: true,
+    email_subject: 'Seu contrato de matrícula - Conectinove',
+    send_whatsapp_enabled: true,
+    whatsapp_contract_message:
+      'Olá {{nome}}! 📋 Seu contrato de matrícula está pronto. Acesse o link para visualizar e assinar: {{contract_url}}',
   }
+}
+
+export async function sendContractCredentials(params: {
+  contract_id: string
+  phone?: string
+}): Promise<{
+  success: boolean
+  wati_configured: boolean
+  phone: string
+  login: string
+  password: string
+  ead_url: string
+  message_preview: string
+  error?: string | null
+}> {
+  return apiPost('/backend/v1/contract/send-credentials', params)
+}
+
+export async function listClassSchedules(): Promise<
+  import('@/types/community').ClassScheduleRecord[]
+> {
+  try {
+    return await pb
+      .collection('class_schedules')
+      .getFullList<import('@/types/community').ClassScheduleRecord>({
+        sort: 'day_of_week,start_time',
+        requestKey: null,
+      })
+  } catch (err) {
+    console.warn('listClassSchedules fallback error:', err)
+    return []
+  }
+}
+
+export async function createClassSchedule(
+  data: Partial<import('@/types/community').ClassScheduleRecord>,
+): Promise<import('@/types/community').ClassScheduleRecord> {
+  return pb
+    .collection('class_schedules')
+    .create<import('@/types/community').ClassScheduleRecord>(data)
+}
+
+export async function updateClassSchedule(
+  id: string,
+  data: Partial<import('@/types/community').ClassScheduleRecord>,
+): Promise<import('@/types/community').ClassScheduleRecord> {
+  return pb
+    .collection('class_schedules')
+    .update<import('@/types/community').ClassScheduleRecord>(id, data)
+}
+
+export async function deleteClassSchedule(id: string): Promise<boolean> {
+  return pb.collection('class_schedules').delete(id)
 }
 
 export async function listContractModels(): Promise<

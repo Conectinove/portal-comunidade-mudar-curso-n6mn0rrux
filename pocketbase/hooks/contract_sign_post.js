@@ -81,6 +81,98 @@ routerAdd('POST', '/backend/v1/contract/sign/:token', (e) => {
   contract.set('signed_content_hash', contentHash)
   contract.set('status', 'assinado')
 
+  // Garantir credenciais se ainda não existirem
+  let studentLogin = contract.getString('student_login')
+  let studentPassword = contract.getString('student_password')
+  if (!studentLogin) {
+    let baseLogin = signerName
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s]/g, '')
+      .trim()
+    const parts = baseLogin.split(/\s+/).filter(Boolean)
+    studentLogin =
+      parts.length >= 2 ? `${parts[0]}.${parts[parts.length - 1]}` : parts[0] || 'aluno'
+    contract.set('student_login', studentLogin)
+  }
+  if (!studentPassword) {
+    studentPassword = '12345'
+    contract.set('student_password', studentPassword)
+  }
+
+  // Obter URL do EAD configurada
+  let eadUrl = 'https://ead.conectinove.com.br'
+  try {
+    const sett = $app.findFirstRecordByData('contract_settings', 'setting_key', 'default_settings')
+    const customEad = (sett.getString('ead_default_url') || '').trim()
+    if (customEad) eadUrl = customEad
+  } catch (_) {}
+  contract.set('ead_url', eadUrl)
+
+  // Envio automático das credenciais via WhatsApp após assinatura eletrônica (Screenshot 1)
+  const studentPhone = contract.getString('student_phone')
+  let waSent = false
+  let waErr = ''
+  if (studentPhone) {
+    try {
+      let watiUrl = (
+        $os.getenv('WATI_API_ENDPOINT') ||
+        $os.getenv('WHATSAPP_ENDPOINT') ||
+        ''
+      ).trim()
+      let watiToken = ($os.getenv('WATI_ACCESS_TOKEN') || $os.getenv('WHATSAPP_TOKEN') || '').trim()
+
+      try {
+        const watiConfigs = $app.findRecordsByFilter('whatsapp_config', "id != ''", 'key', 15, 0)
+        for (const wrec of watiConfigs) {
+          const k = wrec.getString('key')
+          const v = wrec.getString('value')
+          if (k === 'endpoint' && (!watiUrl || watiUrl.length < 5)) watiUrl = v.trim()
+          if (k === 'access_token' && (!watiToken || watiToken.length < 10)) watiToken = v.trim()
+        }
+      } catch (_) {}
+
+      if (watiUrl && watiToken) {
+        if (!watiUrl.endsWith('/')) watiUrl += '/'
+        const cleanPhone = studentPhone.replace(/\D/g, '')
+        const normalizedPhone = cleanPhone.startsWith('55') ? cleanPhone : '55' + cleanPhone
+
+        const credentialsMsg =
+          `🎓 Olá, tudo bem?\n\n` +
+          `Aqui estão as informações para suas aulas 👇\n\n` +
+          `👤 L: ${studentLogin}\n` +
+          `🔒 S: ${studentPassword}\n` +
+          `🌐 Acesse aqui: ${eadUrl}\n\n` +
+          `ℹ️ Esta mensagem contém apenas informações do seu curso. Não é necessário responder.\n\n` +
+          `Desejamos uma excelente experiência de aprendizado! 🚀📚`
+
+        const waRes = $http.send({
+          url:
+            watiUrl +
+            'api/v1/sendSessionMessage/' +
+            normalizedPhone +
+            '?messageText=' +
+            encodeURIComponent(credentialsMsg),
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + watiToken,
+          },
+          timeout: 15,
+        })
+
+        if (waRes.statusCode >= 200 && waRes.statusCode < 300) {
+          waSent = true
+          contract.set('sent_whatsapp', true)
+        } else {
+          waErr = `WATI status ${waRes.statusCode}: ${waRes.raw || 'Erro janela 24h'}`
+        }
+      }
+    } catch (sendErr) {
+      waErr = String(sendErr)
+    }
+  }
+
   // Registrar na trilha de auditoria
   let auditLogs = []
   try {
@@ -99,6 +191,18 @@ routerAdd('POST', '/backend/v1/contract/sign/:token', (e) => {
     hash: contentHash,
     details: 'Contrato assinado eletronicamente via link seguro público.',
   })
+
+  auditLogs.push({
+    action: 'DISPARO_CREDENCIAIS_WHATSAPP_AUTO',
+    performed_by: 'Sistema / Donna Simpática',
+    timestamp: nowIso,
+    recipient: studentPhone,
+    success: waSent,
+    details: waSent
+      ? 'Credenciais enviadas automaticamente após assinatura eletrônica.'
+      : `Disparo automático de credenciais registrado (janela/status WATI): ${waErr || 'Sem telefone ou resposta fora da janela'}`,
+  })
+
   contract.set('audit_log', auditLogs)
 
   $app.save(contract)

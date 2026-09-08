@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T17:51:26.576Z",
+  "generatedAt": "2026-09-08T18:09:22.836Z",
   "collections": [
     {
       "name": "users",
@@ -4692,6 +4692,48 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "default_model_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "validity_days",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "require_digital_signature",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "send_email_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "email_subject",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "send_whatsapp_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "whatsapp_contract_message",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -4952,6 +4994,114 @@
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_financial_rules_key ON enrollment_financial_rules (rule_key)"
+      ]
+    },
+    {
+      "name": "class_schedules",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.email = 'ronaldoconectinove@gmail.com')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.email = 'ronaldoconectinove@gmail.com')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.email = 'ronaldoconectinove@gmail.com')"
+      },
+      "fields": [
+        {
+          "name": "course",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "courses"
+        },
+        {
+          "name": "course_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "day_of_week",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Domingo",
+            "Segunda-feira",
+            "Terça-feira",
+            "Quarta-feira",
+            "Quinta-feira",
+            "Sexta-feira",
+            "Sábado"
+          ]
+        },
+        {
+          "name": "modality",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Presencial", "EAD", "Híbrido"]
+        },
+        {
+          "name": "start_time",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "end_time",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "instructor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "room_or_link",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "max_students",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_class_schedules_day ON class_schedules (day_of_week)",
+        "CREATE INDEX idx_class_schedules_modality ON class_schedules (modality)"
       ]
     }
   ]

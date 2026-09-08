@@ -29,7 +29,11 @@ import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 import type { StudentContractRecord, ContractAuditLogEntry } from '@/types/community'
-import { resendContract, updateContractFullAdmin } from '@/services/community'
+import {
+  resendContract,
+  updateContractFullAdmin,
+  sendContractCredentials,
+} from '@/services/community'
 import { maskCpf, maskPhone } from '@/lib/masks'
 import { cn } from '@/lib/utils'
 
@@ -57,6 +61,7 @@ export function ContratoDetalhesModal({
   const [savingFull, setSavingFull] = useState(false)
   const [sendingEmail, setSendingEmail] = useState(false)
   const [sendingWhatsApp, setSendingWhatsApp] = useState(false)
+  const [sendingCredentials, setSendingCredentials] = useState(false)
   const [sendingSignLink, setSendingSignLink] = useState(false)
   const [showAuditModal, setShowAuditModal] = useState(false)
 
@@ -329,6 +334,49 @@ export function ContratoDetalhesModal({
       toast.error('Falha ao reenviar WhatsApp.')
     } finally {
       setSendingWhatsApp(false)
+    }
+  }
+
+  // Disparo manual das credenciais no formato do Screenshot 1
+  const handleSendCredentials = async () => {
+    if (!contract?.id) return
+    const phone = studentPhone || contract.student_phone
+    if (!phone) {
+      toast.error('Aluno não possui telefone cadastrado para receber credenciais.')
+      return
+    }
+
+    try {
+      setSendingCredentials(true)
+      const res = await sendContractCredentials({
+        contract_id: contract.id,
+        phone: phone,
+      })
+
+      if (res.login) setStudentLogin(res.login)
+      if (res.password) setStudentPassword(res.password)
+      if (res.ead_url) setEadUrl(res.ead_url)
+
+      if (res.success) {
+        toast.success(`Credenciais enviadas com sucesso para ${phone}!`)
+      } else {
+        // Respeitar a limitação real já conhecida da WATI (janela 24h/template):
+        // falha registra no histórico sem quebrar o fluxo.
+        toast.info(
+          res.error || 'Envio registrado no histórico do contrato (status/janela 24h WATI).',
+        )
+      }
+
+      onContractUpdated?.({
+        ...contract,
+        student_login: res.login || studentLogin,
+        student_password: res.password || studentPassword,
+        ead_url: res.ead_url || eadUrl,
+      })
+    } catch (err: any) {
+      toast.error(err?.message || 'Falha ao acionar envio de credenciais.')
+    } finally {
+      setSendingCredentials(false)
     }
   }
 
@@ -1159,6 +1207,18 @@ ${eadUrl}
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 Reenviar WhatsApp
+              </Button>
+
+              {/* Botão de Envio de Credenciais (Item 1 do Requisito) */}
+              <Button
+                type="button"
+                onClick={handleSendCredentials}
+                disabled={sendingCredentials}
+                className="rounded-2xl text-xs font-black gap-1.5 bg-violet-600 hover:bg-violet-700 text-white shadow-xs"
+                title="Enviar credenciais de acesso ao aluno pelo formato oficial"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                {sendingCredentials ? 'Enviando...' : 'Enviar credenciais'}
               </Button>
             </div>
           </div>

@@ -21,6 +21,7 @@ import { ImportarAlunosTab } from './ImportarAlunosTab'
 import { ContratosTab } from './ContratosTab'
 import { ModuloFinanceiroTab } from './ModuloFinanceiroTab'
 import { ModuloPedagogicoIntegrado } from './ModuloPedagogicoTab'
+import { HorariosTab } from './HorariosTab'
 import { RegrasFinanceirasTab } from './RegrasFinanceirasTab'
 import { toast } from 'sonner'
 import {
@@ -269,6 +270,14 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
           {/* Módulo de Contratos (4 abas: Modelos, Editor, Configurações, Assinatura + Lista + Modal Detalhes) */}
           {currentSection === 'contratos' && <ContratosTab />}
 
+          {/* Seção Horários (Grade completa e Modal Novo Horário - Screenshot 3) */}
+          {currentSection.startsWith('horarios-') && (
+            <HorariosTab
+              courses={courses.map((c) => ({ id: c.id, title: c.title }))}
+              initialOpenNewModal={currentSection === 'horarios-novo'}
+            />
+          )}
+
           {/* Módulo Financeiro e suas sub-rotas da sidebar */}
           {currentSection === 'financeiro-parcelas' && (
             <ModuloFinanceiroTab initialSubTab="cobrancas" subSectionFilter="parcelas" />
@@ -299,8 +308,8 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
             />
           )}
 
-          {/* Seções Auxiliares (Turmas, Horários) */}
-          {(currentSection.startsWith('turmas-') || currentSection.startsWith('horarios-')) && (
+          {/* Seções Auxiliares de Turmas */}
+          {currentSection.startsWith('turmas-') && (
             <Surface className="p-8 text-center space-y-4 max-w-xl mx-auto">
               <div className="h-12 w-12 rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 mx-auto flex items-center justify-center">
                 <Clock className="h-6 w-6" />

@@ -72,11 +72,19 @@ export function ContratosTab() {
     include_qr_code: true,
     include_signature_number: true,
     code_prefix: 'MDC',
-    ead_default_url: 'http://ead.conectinove.com.br',
+    ead_default_url: 'https://ead.conectinove.com.br',
     contract_template: '',
     reminders_due_day: 10,
     reminders_advance_days: 3,
     whatsapp_reminder_template: '',
+    default_model_id: '',
+    validity_days: 365,
+    require_digital_signature: true,
+    send_email_enabled: true,
+    email_subject: 'Seu contrato de matrícula - Conectinove',
+    send_whatsapp_enabled: true,
+    whatsapp_contract_message:
+      'Olá {{nome}}! 📋 Seu contrato de matrícula está pronto. Acesse o link para visualizar e assinar: {{contract_url}}',
   })
 
   // Template do Editor
@@ -653,83 +661,216 @@ export function ContratosTab() {
       )}
 
       {/* ============================================================== */}
-      {/* ABA 3: CONFIGURAÇÕES */}
+      {/* ABA 3: CONFIGURAÇÕES — EXATAMENTE CONFORME SCREENSHOT 2 */}
       {/* ============================================================== */}
       {activeTab === 'configuracoes' && (
-        <Surface className="p-6 rounded-[28px] space-y-5">
-          <div>
-            <h3 className="text-base font-extrabold text-foreground">
-              Configurações Gerais de Contratos & EAD
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Ajuste URLs padrão, vencimentos e mensagens de lembretes.
-            </p>
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            {/* Card Esquerdo: Configurações Gerais */}
+            <div className="rounded-[28px] border border-violet-100/90 bg-white p-6 shadow-xs space-y-6 dark:border-violet-900/50 dark:bg-card">
+              <div className="flex items-center gap-2">
+                <span className="text-lg">⚙️</span>
+                <h3 className="text-base font-extrabold text-foreground">Configurações Gerais</h3>
+              </div>
+
+              <div className="space-y-5">
+                {/* Campo Modelo Padrão */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-foreground block">Modelo Padrão</label>
+                  <select
+                    value={
+                      settings.default_model_id ||
+                      models.find((m) => m.slug === 'ead-semipresencial')?.id ||
+                      models[0]?.id ||
+                      ''
+                    }
+                    onChange={(e) => setSettings({ ...settings, default_model_id: e.target.value })}
+                    className="w-full h-11 rounded-2xl border border-input bg-background px-3.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  >
+                    {models.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.title}
+                      </option>
+                    ))}
+                    {models.length === 0 && (
+                      <>
+                        <option value="ead">Contrato Conectinove EAD</option>
+                        <option value="presencial">Contrato de Matrícula — Curso Presencial</option>
+                        <option value="livre">
+                          Contrato — Curso Livre / Certificação Profissional
+                        </option>
+                      </>
+                    )}
+                  </select>
+                </div>
+
+                {/* Campo Validade do Contrato (dias) */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-foreground block">
+                    Validade do Contrato (dias)
+                  </label>
+                  <Input
+                    type="number"
+                    value={settings.validity_days ?? 365}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        validity_days: Math.max(1, parseInt(e.target.value, 10) || 365),
+                      })
+                    }
+                    className="h-11 rounded-2xl text-xs font-medium bg-background"
+                  />
+                </div>
+
+                {/* Toggle Assinatura Digital Obrigatória com Box */}
+                <div className="flex items-center justify-between p-4 rounded-2xl border border-violet-100/90 bg-background/50 dark:border-violet-900/40">
+                  <div className="space-y-0.5 pr-4">
+                    <div className="text-xs font-bold text-foreground">
+                      Assinatura Digital Obrigatória
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Requer assinatura do aluno para confirmar
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings.require_digital_signature ?? true}
+                    onCheckedChange={(checked) =>
+                      setSettings({ ...settings, require_digital_signature: checked })
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Card Direito: Configurações de Envio */}
+            <div className="rounded-[28px] border border-violet-100/90 bg-white p-6 shadow-xs space-y-6 dark:border-violet-900/50 dark:bg-card">
+              <div className="flex items-center gap-2">
+                <span className="text-lg">📤</span>
+                <h3 className="text-base font-extrabold text-foreground">Configurações de Envio</h3>
+              </div>
+
+              <div className="space-y-5">
+                {/* Toggle Enviar por E-mail */}
+                <div className="flex items-center justify-between p-3.5 rounded-2xl border border-violet-100/90 bg-background/50 dark:border-violet-900/40">
+                  <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                    <Mail className="h-4 w-4 text-violet-600" />
+                    <span>Enviar por E-mail</span>
+                  </div>
+                  <Switch
+                    checked={settings.send_email_enabled ?? true}
+                    onCheckedChange={(checked) =>
+                      setSettings({ ...settings, send_email_enabled: checked })
+                    }
+                  />
+                </div>
+
+                {/* Assunto do E-mail */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-foreground block">
+                    Assunto do E-mail
+                  </label>
+                  <Input
+                    value={settings.email_subject ?? 'Seu contrato de matrícula - Conectinove'}
+                    onChange={(e) => setSettings({ ...settings, email_subject: e.target.value })}
+                    placeholder="Seu contrato de matrícula - Conectinove"
+                    className="h-11 rounded-2xl text-xs font-medium bg-background"
+                  />
+                </div>
+
+                {/* Toggle Enviar por WhatsApp */}
+                <div className="flex items-center justify-between p-3.5 rounded-2xl border border-violet-100/90 bg-background/50 dark:border-violet-900/40">
+                  <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                    <MessageSquare className="h-4 w-4 text-violet-600" />
+                    <span>Enviar por WhatsApp</span>
+                  </div>
+                  <Switch
+                    checked={settings.send_whatsapp_enabled ?? true}
+                    onCheckedChange={(checked) =>
+                      setSettings({ ...settings, send_whatsapp_enabled: checked })
+                    }
+                  />
+                </div>
+
+                {/* Mensagem do WhatsApp */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-foreground block">
+                    Mensagem do WhatsApp
+                  </label>
+                  <Textarea
+                    value={
+                      settings.whatsapp_contract_message ??
+                      'Olá {{nome}}! 📋 Seu contrato de matrícula está pronto. Acesse o link para visualizar e assinar: {{contract_url}}'
+                    }
+                    onChange={(e) =>
+                      setSettings({ ...settings, whatsapp_contract_message: e.target.value })
+                    }
+                    rows={4}
+                    className="rounded-2xl text-xs font-mono leading-relaxed bg-background"
+                  />
+                  {/* Legenda de variáveis disponíveis */}
+                  <div className="pt-1 text-[11px] text-muted-foreground space-y-1">
+                    <span className="font-bold text-foreground block">Variáveis disponíveis:</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        '{{nome_aluno}}',
+                        '{{contract_url}}',
+                        '{{ead_url}}',
+                        '{{login}}',
+                        '{{senha}}',
+                        '{{curso}}',
+                        '{{valor}}',
+                        '{{parcelas}}',
+                      ].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() =>
+                            setSettings((prev) => ({
+                              ...prev,
+                              whatsapp_contract_message:
+                                (prev.whatsapp_contract_message || '') + ' ' + v,
+                            }))
+                          }
+                          className="px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 font-mono text-[10px] font-bold border border-violet-200 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800"
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Campo URL do EAD */}
+                <div className="space-y-1.5 pt-1">
+                  <label className="text-xs font-bold text-foreground block">URL do EAD</label>
+                  <Input
+                    value={settings.ead_default_url ?? 'https://ead.conectinove.com.br'}
+                    onChange={(e) => setSettings({ ...settings, ead_default_url: e.target.value })}
+                    placeholder="https://ead.conectinove.com.br"
+                    className="h-11 rounded-2xl text-xs font-medium bg-background"
+                  />
+                  <span className="text-[10px] text-muted-foreground block">
+                    Utilizada na mensagem de credenciais enviada ao aluno após a assinatura do
+                    contrato.
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="text-xs font-bold block space-y-1">
-              <span className="text-foreground">URL Padrão do Ambiente Virtual (EAD)</span>
-              <Input
-                value={settings.ead_default_url}
-                onChange={(e) => setSettings({ ...settings, ead_default_url: e.target.value })}
-                placeholder="http://ead.conectinove.com.br"
-                className="rounded-2xl"
-              />
-            </label>
-
-            <label className="text-xs font-bold block space-y-1">
-              <span className="text-foreground">Prefixo da Numeração de Contrato</span>
-              <Input
-                value={settings.code_prefix}
-                onChange={(e) =>
-                  setSettings({ ...settings, code_prefix: e.target.value.toUpperCase() })
-                }
-                placeholder="MDC"
-                className="rounded-2xl uppercase"
-              />
-            </label>
-
-            <label className="text-xs font-bold block space-y-1">
-              <span className="text-foreground">Dia Padrão de Vencimento</span>
-              <Input
-                type="number"
-                value={settings.reminders_due_day}
-                onChange={(e) =>
-                  setSettings({ ...settings, reminders_due_day: Number(e.target.value) })
-                }
-                min={1}
-                max={31}
-                className="rounded-2xl"
-              />
-            </label>
-
-            <label className="text-xs font-bold block space-y-1">
-              <span className="text-foreground">Antecedência do Lembrete (dias)</span>
-              <Input
-                type="number"
-                value={settings.reminders_advance_days}
-                onChange={(e) =>
-                  setSettings({ ...settings, reminders_advance_days: Number(e.target.value) })
-                }
-                min={0}
-                max={30}
-                className="rounded-2xl"
-              />
-            </label>
+          {/* Botão Salvar persistindo tudo */}
+          <div className="flex justify-end pt-2">
+            <Button
+              type="button"
+              onClick={handleSaveSettings}
+              disabled={saving}
+              className="gradient-button rounded-2xl px-6 py-2.5 text-xs font-black gap-2 shadow-xs"
+            >
+              <Save className="h-4 w-4" />
+              {saving ? 'Salvando...' : 'Salvar'}
+            </Button>
           </div>
-
-          <label className="text-xs font-bold block space-y-1">
-            <span className="text-foreground">Template do Lembrete WhatsApp de Cobrança</span>
-            <Textarea
-              value={settings.whatsapp_reminder_template}
-              onChange={(e) =>
-                setSettings({ ...settings, whatsapp_reminder_template: e.target.value })
-              }
-              rows={3}
-              className="rounded-2xl font-mono text-xs"
-            />
-          </label>
-        </Surface>
+        </div>
       )}
 
       {/* ============================================================== */}

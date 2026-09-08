@@ -158,24 +158,33 @@ routerAdd(
             const normalizedPhone = cleanPhone.startsWith('55') ? cleanPhone : '55' + cleanPhone
 
             let waText = ''
+            // Carregar mensagem customizada das configurações se disponível
+            let customWaTemplate = ''
+            try {
+              const sett = $app.findFirstRecordByData(
+                'contract_settings',
+                'setting_key',
+                'default_settings',
+              )
+              customWaTemplate = (sett.getString('whatsapp_contract_message') || '').trim()
+            } catch (_) {}
+
             if (isSignatureRequest) {
-              waText = `Olá, *${studentName}*! ✍️\n\nAqui é a Donna Simpática da *Comunidade MudarCurso / Conectinove*.\n\n`
-              waText += `Seu contrato de matrícula no curso *${courseTitle}* está pronto para assinatura eletrônica!\n\n`
-              waText += `📄 *Nº Contrato:* ${contractNumber}\n`
-              waText += `👉 *Link para Assinar Agora (rápido e seguro):*\n${signUrl}\n\n`
-              waText += `🔹 *Ambiente EAD:* ${eadUrl}\n`
-              waText += `👤 *Login:* ${studentLogin}\n`
-              waText += `🔑 *Senha Padrão:* ${studentPassword}\n\n`
-              waText += `_Este link expira em 7 dias. Ao assinar, você garante sua vaga com validade jurídica digital._`
+              if (customWaTemplate) {
+                waText = customWaTemplate
+                  .replace(/\{\{nome\}\}/g, studentName)
+                  .replace(/\{\{nome_aluno\}\}/g, studentName)
+                  .replace(/\{\{contract_url\}\}/g, signUrl)
+                  .replace(/\{\{link\}\}/g, signUrl)
+                  .replace(/\{\{ead_url\}\}/g, eadUrl)
+                  .replace(/\{\{login\}\}/g, studentLogin)
+                  .replace(/\{\{senha\}\}/g, studentPassword)
+                  .replace(/\{\{curso\}\}/g, courseTitle)
+              } else {
+                waText = `Olá ${studentName}! 📋 Seu contrato de matrícula está pronto. Acesse o link para visualizar e assinar: ${signUrl}`
+              }
             } else {
-              waText = `Olá, *${studentName}*! 📄\n\nAqui está a via digital do seu contrato de matrícula no curso *${courseTitle}*.\n\n`
-              waText += `🔹 *Nº Contrato:* ${contractNumber}\n`
-              if (signatureCode) waText += `🔹 *Código Validador:* ${signatureCode}\n`
-              waText += `🔹 *Ambiente EAD:* ${eadUrl}\n`
-              waText += `👤 *Login:* ${studentLogin}\n`
-              waText += `🔑 *Senha Padrão:* ${studentPassword}\n`
-              waText += `\n✍️ *Link para visualização/assinatura eletrônica:* ${signUrl}\n`
-              waText += `\nCaso precise de suporte ou 2ª via física, procure a secretaria do seu polo.\n_Donna Simpática — MudarCurso / Conectinove_`
+              waText = `Olá ${studentName}! 📋 Seu contrato de matrícula está pronto. Acesse o link para visualizar e assinar: ${signUrl}`
             }
 
             const waRes = $http.send({

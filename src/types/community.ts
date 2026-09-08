@@ -931,18 +931,49 @@ export interface EnrollmentFinancialRulesRecord {
 export interface ContractSettingsRecord {
   id?: string
   setting_key: string
-  show_logo: boolean
-  show_director_signature: boolean
-  director_name: string
-  director_role: string
-  include_qr_code: boolean
-  include_signature_number: boolean
-  code_prefix: string
+  show_logo?: boolean
+  show_director_signature?: boolean
+  director_name?: string
+  director_role?: string
+  include_qr_code?: boolean
+  include_signature_number?: boolean
+  code_prefix?: string
   ead_default_url: string
-  contract_template: string
-  reminders_due_day: number
-  reminders_advance_days: number
-  whatsapp_reminder_template: string
+  contract_template?: string
+  reminders_due_day?: number
+  reminders_advance_days?: number
+  whatsapp_reminder_template?: string
+  default_model_id?: string
+  validity_days?: number
+  require_digital_signature?: boolean
+  send_email_enabled?: boolean
+  email_subject?: string
+  send_whatsapp_enabled?: boolean
+  whatsapp_contract_message?: string
+  created?: string
+  updated?: string
+}
+
+export interface ClassScheduleRecord {
+  id: string
+  course?: string
+  course_title?: string
+  day_of_week:
+    | 'Domingo'
+    | 'Segunda-feira'
+    | 'Terça-feira'
+    | 'Quarta-feira'
+    | 'Quinta-feira'
+    | 'Sexta-feira'
+    | 'Sábado'
+  modality: 'Presencial' | 'EAD' | 'Híbrido'
+  start_time: string
+  end_time: string
+  instructor?: string
+  room_or_link?: string
+  max_students?: number
+  active?: boolean
+  notes?: string
   created?: string
   updated?: string
 }

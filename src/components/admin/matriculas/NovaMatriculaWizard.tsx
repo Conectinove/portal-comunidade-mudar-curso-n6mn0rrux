@@ -30,6 +30,7 @@ import {
   validateCoupon,
   submitPresencialEnrollment,
   getFinancialRules,
+  listClassSchedules,
 } from '@/services/community'
 import type {
   CourseClassRecord,
@@ -37,6 +38,7 @@ import type {
   CheckoutSettingsRecord,
   PresencialEnrollmentResponse,
   EnrollmentFinancialRulesRecord,
+  ClassScheduleRecord,
 } from '@/types/community'
 
 export interface WizardFormData {
@@ -146,11 +148,18 @@ export function NovaMatriculaWizard({
 
   // Regras financeiras sincronizadas com enrollment_financial_rules
   const [financialRules, setFinancialRules] = useState<EnrollmentFinancialRulesRecord | null>(null)
+  const [dbSchedules, setDbSchedules] = useState<ClassScheduleRecord[]>([])
 
   useEffect(() => {
     getFinancialRules()
       .then((rules) => {
         if (rules) setFinancialRules(rules)
+      })
+      .catch(() => {})
+
+    listClassSchedules()
+      .then((res) => {
+        if (res && res.length > 0) setDbSchedules(res)
       })
       .catch(() => {})
   }, [])
@@ -881,24 +890,41 @@ export function NovaMatriculaWizard({
                     <Clock className="h-3 w-3" /> HORÁRIO
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    {(TIME_SLOTS[formData.attendance_day] || ['19:00 às 21:00']).map((t) => {
-                      const isTimeSelected = formData.attendance_time === t
-                      return (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setFormData({ ...formData, attendance_time: t })}
-                          className={cn(
-                            'rounded-xl border py-2 px-3 text-xs font-bold transition-all text-center',
-                            isTimeSelected
-                              ? 'border-violet-600 bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300'
-                              : 'border-border bg-card text-foreground hover:border-violet-200',
-                          )}
-                        >
-                          {t}
-                        </button>
-                      )
-                    })}
+                    {(() => {
+                      // Se houver horários cadastrados na coleção class_schedules para esse dia, priorizar
+                      const customDaySchedules = dbSchedules
+                        .filter(
+                          (s) =>
+                            s.active !== false &&
+                            (s.day_of_week === formData.attendance_day ||
+                              s.day_of_week.startsWith(formData.attendance_day.split('-')[0])),
+                        )
+                        .map((s) => `${s.start_time} às ${s.end_time}`)
+
+                      const availableSlots =
+                        customDaySchedules.length > 0
+                          ? Array.from(new Set(customDaySchedules))
+                          : TIME_SLOTS[formData.attendance_day] || ['19:00 às 21:00']
+
+                      return availableSlots.map((t) => {
+                        const isTimeSelected = formData.attendance_time === t
+                        return (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setFormData({ ...formData, attendance_time: t })}
+                            className={cn(
+                              'rounded-xl border py-2 px-3 text-xs font-bold transition-all text-center',
+                              isTimeSelected
+                                ? 'border-violet-600 bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300'
+                                : 'border-border bg-card text-foreground hover:border-violet-200',
+                            )}
+                          >
+                            {t}
+                          </button>
+                        )
+                      })
+                    })()}
                   </div>
                 </div>
               </Surface>
