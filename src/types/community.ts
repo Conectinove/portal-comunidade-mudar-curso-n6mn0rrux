@@ -773,9 +773,36 @@ export interface EnrollmentRecord {
   }
 }
 
+export interface CouponRecord {
+  id: string
+  code: string
+  discount_type: 'percentage' | 'fixed'
+  discount_value: number
+  expires_at?: string
+  max_uses?: number
+  used_count?: number
+  active: boolean
+  course_slug?: string
+  description?: string
+  created?: string
+  updated?: string
+}
+
+export interface CouponValidationResult {
+  valid: boolean
+  message?: string
+  code?: string
+  discount_type?: 'percentage' | 'fixed'
+  discount_value?: number
+  calculated_discount?: number
+  description?: string
+  course_slug?: string
+}
+
 export interface CheckoutSettingsRecord {
   id: string
   slug: string
+  published?: boolean
   header_title?: string
   show_social_proof?: boolean
   social_proof_text?: string
@@ -820,8 +847,11 @@ export interface PublicCheckoutPayload {
   email: string
   cpf: string
   course_slug?: string
+  checkout_slug?: string
+  slug?: string
   include_order_bump?: boolean
   bump_price?: number
+  coupon_code?: string
 }
 
 export interface PublicCheckoutResponse {
@@ -833,20 +863,27 @@ export interface PublicCheckoutResponse {
   amount: number
   base_price?: number
   bump_price?: number
+  discount_amount?: number
+  coupon_code?: string | null
   included_bump?: boolean
   due_date?: string
-  course: {
-    id: string
+  product?: {
+    slug: string
     title: string
     price: number
   }
-  class: {
+  course?: {
+    id: string
+    title: string
+    price: number
+  } | null
+  class?: {
     id: string
     name: string
     schedule_days: string
     schedule_start_time: string
     schedule_end_time: string
-  }
+  } | null
   asaas: {
     is_configured: boolean
     is_available: boolean

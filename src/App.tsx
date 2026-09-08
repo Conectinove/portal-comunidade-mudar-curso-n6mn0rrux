@@ -45,6 +45,7 @@ export default function App() {
             <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
             <Route path="/curso/serpro" element={<CursoSerpro />} />
             <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
+            <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
             <Route element={<Layout />}>
               <Route path="/comunidade" element={<Index />} />
               <Route path="/gestao" element={<Gestao />} />

@@ -34,6 +34,21 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (e) => {
       }
       $app.save(enrollment)
 
+      // Se houver cupom utilizado, incrementar used_count no registro da coleção coupons
+      const usedCouponCode = (enrollment.getString('coupon_code') || '').trim()
+      if (usedCouponCode) {
+        try {
+          const couponRec = $app.findFirstRecordByData('coupons', 'code', usedCouponCode)
+          if (couponRec) {
+            const currentUses = couponRec.getInt('used_count') || 0
+            couponRec.set('used_count', currentUses + 1)
+            $app.save(couponRec)
+          }
+        } catch (couponCountErr) {
+          console.warn('Aviso: falha ao incrementar contador do cupom:', couponCountErr)
+        }
+      }
+
       // Marcar lead correspondente em checkout_leads como matriculado=true
       const studentEmailLower = (enrollment.getString('student_email') || '').trim().toLowerCase()
       if (studentEmailLower) {

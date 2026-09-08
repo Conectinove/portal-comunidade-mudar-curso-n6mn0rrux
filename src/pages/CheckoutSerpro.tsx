@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect, FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   Sparkles,
   ShieldCheck,
@@ -27,6 +27,8 @@ import {
   User,
   Mail,
   Fingerprint,
+  Tag,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -34,9 +36,18 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Surface } from '@/components/community/CommunityUI'
-import { submitPublicCheckout, recordCheckoutLead, getCheckoutSettings } from '@/services/community'
+import {
+  submitPublicCheckout,
+  recordCheckoutLead,
+  getCheckoutSettings,
+  validateCoupon,
+} from '@/services/community'
 import { DEFAULT_CHECKOUT_CONFIG } from '@/components/admin/AdminCheckoutTab'
-import type { PublicCheckoutResponse, CheckoutSettingsRecord } from '@/types/community'
+import type {
+  PublicCheckoutResponse,
+  CheckoutSettingsRecord,
+  CouponValidationResult,
+} from '@/types/community'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 
@@ -71,6 +82,9 @@ function isValidCpf(raw: string): boolean {
 }
 
 export default function CheckoutSerpro() {
+  const { slug } = useParams<{ slug?: string }>()
+  const effectiveSlug = (slug || 'serpro').trim()
+
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
 
@@ -78,6 +92,7 @@ export default function CheckoutSerpro() {
   const [config, setConfig] = useState<CheckoutSettingsRecord>({
     id: '',
     ...DEFAULT_CHECKOUT_CONFIG,
+    slug: effectiveSlug,
   })
   const [loadingConfig, setLoadingConfig] = useState(true)
 
@@ -88,6 +103,11 @@ export default function CheckoutSerpro() {
   const [includeBump, setIncludeBump] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<PublicCheckoutResponse | null>(null)
+
+  // Cupom de Desconto
+  const [couponInput, setCouponInput] = useState('')
+  const [validatingCoupon, setValidatingCoupon] = useState(false)
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResult | null>(null)
 
   // Estados de cópia
   const [copiedPix, setCopiedPix] = useState(false)
@@ -101,13 +121,13 @@ export default function CheckoutSerpro() {
   // Rastreamento automático de lead
   const lastRecordedEmail = useRef<string>('')
 
-  // Carregar configurações dinâmicas
+  // Carregar configurações dinâmicas por slug
   useEffect(() => {
     let mounted = true
     async function load() {
       try {
         setLoadingConfig(true)
-        const data = await getCheckoutSettings('serpro')
+        const data = await getCheckoutSettings(effectiveSlug)
         if (mounted && data) {
           setConfig({
             ...DEFAULT_CHECKOUT_CONFIG,
@@ -116,6 +136,12 @@ export default function CheckoutSerpro() {
               ? data.benefits
               : DEFAULT_CHECKOUT_CONFIG.benefits,
           })
+        } else if (mounted) {
+          // Se não encontrou slug específico e for diferente de 'serpro', tenta fallback
+          setConfig((prev) => ({
+            ...prev,
+            slug: effectiveSlug,
+          }))
         }
       } catch (err) {
         console.warn('Falha ao obter checkout_settings:', err)
@@ -127,7 +153,7 @@ export default function CheckoutSerpro() {
     return () => {
       mounted = false
     }
-  }, [])
+  }, [effectiveSlug])
 
   // Timer regressivo (ex.: 15 minutos / 13:38 estilo screenshot)
   const [timeLeft, setTimeLeft] = useState<number>(() => {
@@ -154,26 +180,39 @@ export default function CheckoutSerpro() {
   const promoPrice = Number(config.promo_price) || 297
   const originalPrice = Number(config.original_price) || 597
   const bumpPrice = config.bump_enabled ? Number(config.bump_price) || 9.9 : 0
-  const totalPrice = includeBump ? promoPrice + bumpPrice : promoPrice
+
+  // Cálculo do desconto pelo cupom
+  const discountAmount = useMemo(() => {
+    if (!appliedCoupon || !appliedCoupon.valid) return 0
+    if (appliedCoupon.discount_type === 'percentage') {
+      const val = appliedCoupon.discount_value || 0
+      return Math.round(((promoPrice * val) / 100) * 100) / 100
+    }
+    return Math.min(promoPrice, appliedCoupon.discount_value || 0)
+  }, [appliedCoupon, promoPrice])
+
+  const effectiveBasePrice = Math.max(1, promoPrice - discountAmount)
+  const totalPrice = Math.max(1, includeBump ? effectiveBasePrice + bumpPrice : effectiveBasePrice)
 
   const maxInstallments = Math.max(1, Math.min(12, Number(config.max_installments) || 10))
   const interestFree = Math.max(1, Number(config.interest_free_installments) || 6)
   const monthlyRate = (Number(config.monthly_interest_rate) || 1.99) / 100
 
-  // Gera todas as opções do dropdown
+  // Gera todas as opções do dropdown com base no totalPrice
   const installmentOptions = useMemo(() => {
     const options = []
+    const priceToFinance = totalPrice
     for (let i = 1; i <= maxInstallments; i++) {
       if (i === 1) {
         options.push({
           times: 1,
-          value: promoPrice,
-          label: `1x de R$ ${promoPrice.toFixed(2).replace('.', ',')}`,
+          value: priceToFinance,
+          label: `1x de R$ ${priceToFinance.toFixed(2).replace('.', ',')}`,
           tag: 'à vista',
           isInterestFree: true,
         })
       } else if (i <= interestFree) {
-        const val = promoPrice / i
+        const val = priceToFinance / i
         options.push({
           times: i,
           value: val,
@@ -184,7 +223,7 @@ export default function CheckoutSerpro() {
       } else {
         // Amortização Price
         const factor = Math.pow(1 + monthlyRate, i)
-        const pmt = (promoPrice * (monthlyRate * factor)) / (factor - 1)
+        const pmt = (priceToFinance * (monthlyRate * factor)) / (factor - 1)
         options.push({
           times: i,
           value: pmt,
@@ -195,9 +234,41 @@ export default function CheckoutSerpro() {
       }
     }
     return options
-  }, [promoPrice, maxInstallments, interestFree, monthlyRate, config.monthly_interest_rate])
+  }, [totalPrice, maxInstallments, interestFree, monthlyRate, config.monthly_interest_rate])
 
   const selectedInstallment = installmentOptions[selectedInstallmentIndex] || installmentOptions[0]
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase()
+    if (!code) {
+      toast.error('Digite o código do cupom de desconto.')
+      return
+    }
+    setValidatingCoupon(true)
+    try {
+      const res = await validateCoupon({
+        code,
+        course_slug: config.course_slug || effectiveSlug,
+        price: promoPrice,
+      })
+      if (res.valid) {
+        setAppliedCoupon(res)
+        toast.success(`Cupom ${res.code} aplicado com sucesso!`)
+      } else {
+        toast.error(res.message || 'Cupom inválido ou expirado.')
+      }
+    } catch (err) {
+      toast.error('Erro ao validar cupom de desconto.')
+    } finally {
+      setValidatingCoupon(false)
+    }
+  }
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null)
+    setCouponInput('')
+    toast.info('Cupom removido.')
+  }
 
   const handleBlurEmail = () => {
     const trimmed = email.trim().toLowerCase()
@@ -206,7 +277,7 @@ export default function CheckoutSerpro() {
       recordCheckoutLead({
         email: trimmed,
         name: name.trim() || undefined,
-        course_slug: config.course_slug || 'serpro-capacitacao',
+        course_slug: config.course_slug || effectiveSlug,
       }).catch((e) => console.warn('Aviso: falha ao registrar checkout lead:', e))
     }
   }
@@ -240,16 +311,18 @@ export default function CheckoutSerpro() {
       recordCheckoutLead({
         email: email.trim().toLowerCase(),
         name: name.trim(),
-        course_slug: config.course_slug || 'serpro-capacitacao',
+        course_slug: config.course_slug || effectiveSlug,
       }).catch(() => {})
 
       const resp = await submitPublicCheckout({
         name: name.trim(),
         email: email.trim(),
         cpf: cpf.trim(),
-        course_slug: config.course_slug || 'serpro-capacitacao',
+        course_slug: config.course_slug || effectiveSlug,
+        checkout_slug: effectiveSlug,
         include_order_bump: includeBump,
         bump_price: bumpPrice,
+        coupon_code: appliedCoupon?.code || undefined,
       })
       setResult(resp)
       toast.success('Inscrição registrada com sucesso!')
@@ -295,6 +368,14 @@ export default function CheckoutSerpro() {
               <span className="text-base sm:text-lg font-black tracking-tight text-foreground">
                 {config.header_title || 'Checkout Seguro'}
               </span>
+              {config.published === false && (
+                <Badge
+                  variant="outline"
+                  className="border-amber-400 text-amber-600 bg-amber-50 dark:bg-amber-950/40 text-[10px] font-bold"
+                >
+                  Rascunho
+                </Badge>
+              )}
             </div>
           </div>
 
@@ -983,6 +1064,66 @@ export default function CheckoutSerpro() {
                       <div className="flex items-center justify-between text-violet-700 dark:text-violet-300 font-bold">
                         <span>Extra: {config.bump_title || 'Leve Junto'}</span>
                         <span>+ R$ {bumpPrice.toFixed(2).replace('.', ',')}</span>
+                      </div>
+                    )}
+
+                    {/* CUPOM DE DESCONTO APLICADO NO RESUMO */}
+                    {appliedCoupon && discountAmount > 0 && (
+                      <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50/60 dark:bg-emerald-950/30 p-2 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                        <div className="flex items-center gap-1.5">
+                          <Tag className="h-3.5 w-3.5" />
+                          <span>Cupom {appliedCoupon.code}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span>- R$ {discountAmount.toFixed(2).replace('.', ',')}</span>
+                          <button
+                            type="button"
+                            onClick={handleRemoveCoupon}
+                            className="text-muted-foreground hover:text-red-500 transition-colors p-0.5"
+                            title="Remover cupom"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* CAMPO DE CUPOM DE DESCONTO */}
+                    {!appliedCoupon && (
+                      <div className="pt-2 border-t border-border/60">
+                        <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+                          Possui cupom de desconto?
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <div className="relative flex-1">
+                            <Tag className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                            <Input
+                              value={couponInput}
+                              onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault()
+                                  void handleApplyCoupon()
+                                }
+                              }}
+                              placeholder="CÓDIGO DO CUPOM"
+                              className="pl-9 text-xs h-9 font-mono uppercase tracking-wider rounded-xl bg-background"
+                            />
+                          </div>
+                          <Button
+                            type="button"
+                            onClick={handleApplyCoupon}
+                            disabled={validatingCoupon || !couponInput.trim()}
+                            variant="outline"
+                            className="h-9 px-3 text-xs font-bold rounded-xl border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50"
+                          >
+                            {validatingCoupon ? (
+                              <RefreshCw className="h-3 w-3 animate-spin" />
+                            ) : (
+                              'Aplicar'
+                            )}
+                          </Button>
+                        </div>
                       </div>
                     )}
 

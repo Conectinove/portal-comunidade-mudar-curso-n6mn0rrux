@@ -3341,6 +3341,21 @@ export async function deleteVideoTestimonial(id: string): Promise<boolean> {
   return pb.collection('video_testimonials').delete(id)
 }
 
+export async function listCheckoutSettings(): Promise<
+  import('@/types/community').CheckoutSettingsRecord[]
+> {
+  try {
+    return await pb
+      .collection('checkout_settings')
+      .getFullList<import('@/types/community').CheckoutSettingsRecord>({
+        sort: 'created',
+      })
+  } catch (err) {
+    console.warn('listCheckoutSettings error:', err)
+    return []
+  }
+}
+
 export async function getCheckoutSettings(
   slug = 'serpro',
 ): Promise<import('@/types/community').CheckoutSettingsRecord | null> {
@@ -3387,4 +3402,70 @@ export async function saveCheckoutSettings(
   return pb
     .collection('checkout_settings')
     .create<import('@/types/community').CheckoutSettingsRecord>(settings)
+}
+
+export async function deleteCheckoutSettings(id: string): Promise<boolean> {
+  return pb.collection('checkout_settings').delete(id)
+}
+
+// ==========================================
+// CUPONS DE DESCONTO (VALIDAÇÃO E CRUD)
+// ==========================================
+
+export async function validateCoupon(params: {
+  code: string
+  course_slug?: string
+  price?: number
+}): Promise<import('@/types/community').CouponValidationResult> {
+  const url = backendUrl('/backend/v1/coupons/validate')
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  })
+  const json = await res.json()
+  if (!res.ok) {
+    return {
+      valid: false,
+      message: json?.message || 'Cupom inválido ou expirado.',
+    }
+  }
+  return json
+}
+
+export async function listCoupons(): Promise<import('@/types/community').CouponRecord[]> {
+  try {
+    return await pb.collection('coupons').getFullList<import('@/types/community').CouponRecord>({
+      sort: '-created',
+    })
+  } catch (err) {
+    console.warn('listCoupons error:', err)
+    return []
+  }
+}
+
+export async function createCoupon(
+  coupon: Partial<import('@/types/community').CouponRecord>,
+): Promise<import('@/types/community').CouponRecord> {
+  return pb.collection('coupons').create<import('@/types/community').CouponRecord>({
+    ...coupon,
+    code: (coupon.code || '').trim().toUpperCase(),
+    used_count: coupon.used_count || 0,
+    active: coupon.active !== false,
+  })
+}
+
+export async function updateCoupon(
+  id: string,
+  coupon: Partial<import('@/types/community').CouponRecord>,
+): Promise<import('@/types/community').CouponRecord> {
+  const payload = { ...coupon }
+  if (payload.code) {
+    payload.code = payload.code.trim().toUpperCase()
+  }
+  return pb.collection('coupons').update<import('@/types/community').CouponRecord>(id, payload)
+}
+
+export async function deleteCoupon(id: string): Promise<boolean> {
+  return pb.collection('coupons').delete(id)
 }
