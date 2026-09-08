@@ -805,6 +805,297 @@ export async function listWeeklyQuizRanking(): Promise<
   return rankingList
 }
 
+export async function getQuizCommunityComparison(
+  quizId: string,
+): Promise<import('@/types/community').QuizCommunityComparison> {
+  const userId = pb.authStore.record?.id
+
+  // Obter todas as tentativas do simulado
+  let attempts: QuizAttemptRecord[] = []
+  try {
+    attempts = await pb.collection<QuizAttemptRecord>('quiz_attempts').getFullList({
+      filter: `quiz = "${quizId}"`,
+      sort: '-created',
+    })
+  } catch {
+    attempts = []
+  }
+
+  const totalCommunityAttempts = attempts.length
+  const uniqueUsers = new Set(attempts.map((a) => a.user).filter(Boolean))
+  const totalCommunityUsers = uniqueUsers.size
+
+  const sumPercentages = attempts.reduce((acc, a) => acc + (a.percentage || 0), 0)
+  const communityAveragePercentage =
+    totalCommunityAttempts > 0 ? Math.round(sumPercentages / totalCommunityAttempts) : 0
+
+  // Identificar melhor tentativa do usuário atual
+  let userBestAttempt: QuizAttemptRecord | null = null
+  if (userId) {
+    for (const a of attempts) {
+      if (a.user === userId) {
+        if (!userBestAttempt || (a.percentage || 0) > (userBestAttempt.percentage || 0)) {
+          userBestAttempt = a
+        }
+      }
+    }
+  }
+
+  const userPercentage = userBestAttempt ? userBestAttempt.percentage : null
+  const userBestScore = userBestAttempt ? userBestAttempt.score : null
+  const userTotalQuestions = userBestAttempt ? userBestAttempt.total_questions : null
+
+  const isAboveAverage =
+    userPercentage !== null ? userPercentage >= communityAveragePercentage : false
+  const difference =
+    userPercentage !== null ? Math.round(userPercentage - communityAveragePercentage) : 0
+
+  return {
+    quizId,
+    userPercentage,
+    userBestScore,
+    userTotalQuestions,
+    communityAveragePercentage,
+    totalCommunityAttempts,
+    totalCommunityUsers,
+    isAboveAverage,
+    difference,
+  }
+}
+
+export async function listAllQuizzesCommunityStats(): Promise<
+  Map<string, { averagePercentage: number; totalAttempts: number }>
+> {
+  const map = new Map<string, { averagePercentage: number; totalAttempts: number }>()
+  try {
+    const attempts = await pb.collection<QuizAttemptRecord>('quiz_attempts').getFullList()
+    const accumulator = new Map<string, { sum: number; count: number }>()
+
+    for (const att of attempts) {
+      if (!att.quiz) continue
+      const current = accumulator.get(att.quiz) || { sum: 0, count: 0 }
+      current.sum += att.percentage || 0
+      current.count += 1
+      accumulator.set(att.quiz, current)
+    }
+
+    for (const [qId, data] of accumulator.entries()) {
+      map.set(qId, {
+        averagePercentage: data.count > 0 ? Math.round(data.sum / data.count) : 0,
+        totalAttempts: data.count,
+      })
+    }
+  } catch {
+    // Retorna mapa vazio se der erro
+  }
+  return map
+}
+
+export async function listPastWeeklyChallenges(): Promise<
+  import('@/types/community').PastChallengeItem[]
+> {
+  const nowIso = new Date().toISOString()
+
+  // Buscar simulados que foram desafios semanais e já encerraram
+  let pastQuizzes: QuizRecord[] = []
+  try {
+    pastQuizzes = await pb.collection<QuizRecord>('quizzes').getFullList({
+      filter: `is_weekly_challenge = true && challenge_ends_at != '' && challenge_ends_at < '${nowIso}'`,
+      sort: '-challenge_ends_at',
+    })
+  } catch {
+    pastQuizzes = []
+  }
+
+  if (pastQuizzes.length === 0) {
+    return []
+  }
+
+  // Buscar tentativas de todos esses desafios
+  const quizIds = pastQuizzes.map((q) => q.id)
+  const filterClause = quizIds.map((id) => `quiz = "${id}"`).join(' || ')
+
+  let attempts: QuizAttemptRecord[] = []
+  try {
+    attempts = await pb.collection<QuizAttemptRecord>('quiz_attempts').getFullList({
+      filter: filterClause,
+      sort: '-created',
+      expand: 'user',
+    })
+  } catch {
+    attempts = []
+  }
+
+  const results: import('@/types/community').PastChallengeItem[] = []
+
+  for (const quiz of pastQuizzes) {
+    const startWindow = quiz.challenge_starts_at ? new Date(quiz.challenge_starts_at).getTime() : 0
+    const endWindow = quiz.challenge_ends_at
+      ? new Date(quiz.challenge_ends_at).getTime()
+      : Date.now()
+
+    // Filtrar tentativas que ocorreram dentro da janela do desafio
+    const quizAttempts = attempts.filter((a) => {
+      if (a.quiz !== quiz.id) return false
+      const createdTime = new Date(a.created).getTime()
+      if (startWindow && createdTime < startWindow) return false
+      if (endWindow && createdTime > endWindow) return false
+      return true
+    })
+
+    // Agrupar melhor tentativa por usuário ou agregar
+    // Regra: mesma lógica de desempate de listWeeklyQuizRanking:
+    // mais acertos totais -> maior percentual -> tentativa mais recente
+    const userBestMap = new Map<
+      string,
+      {
+        userId: string
+        name: string
+        avatar?: string
+        role?: string
+        level?: number
+        score: number
+        totalQuestions: number
+        percentage: number
+        bonusXpEarned: number
+        created: string
+      }
+    >()
+
+    let totalScoreSum = 0
+
+    for (const att of quizAttempts) {
+      const u = att.expand?.user
+      const uId = att.user || u?.id
+      if (!uId) continue
+
+      totalScoreSum += att.percentage || 0
+
+      const existing = userBestMap.get(uId)
+      if (
+        !existing ||
+        att.score > existing.score ||
+        (att.score === existing.score && att.percentage > existing.percentage) ||
+        (att.score === existing.score &&
+          att.percentage === existing.percentage &&
+          new Date(att.created) > new Date(existing.created))
+      ) {
+        userBestMap.set(uId, {
+          userId: uId,
+          name: u?.name || 'Membro da Comunidade',
+          avatar: u?.avatar,
+          role: u?.role,
+          level: u?.level || 1,
+          score: att.score || 0,
+          totalQuestions: att.total_questions || 0,
+          percentage: att.percentage || 0,
+          bonusXpEarned: quiz.challenge_bonus_xp || 50,
+          created: att.created,
+        })
+      }
+    }
+
+    const participantsList = Array.from(userBestMap.values())
+
+    // Ordenar participantes: mais acertos -> maior percentual -> mais recente
+    participantsList.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score
+      if (b.percentage !== a.percentage) return b.percentage - a.percentage
+      return new Date(b.created).getTime() - new Date(a.created).getTime()
+    })
+
+    const winners: import('@/types/community').ChallengeWinner[] = participantsList
+      .slice(0, 3)
+      .map((item, idx) => ({
+        userId: item.userId,
+        name: item.name,
+        avatar: item.avatar,
+        role: item.role,
+        level: item.level,
+        position: (idx + 1) as 1 | 2 | 3,
+        score: item.score,
+        totalQuestions: item.totalQuestions,
+        percentage: item.percentage,
+        bonusXpEarned: item.bonusXpEarned,
+        attemptDate: item.created,
+      }))
+
+    const totalParticipants = participantsList.length
+    const averageScorePercentage =
+      quizAttempts.length > 0 ? Math.round(totalScoreSum / quizAttempts.length) : 0
+
+    results.push({
+      quiz,
+      winners,
+      totalParticipants,
+      averageScorePercentage,
+      challengeEndedAt: quiz.challenge_ends_at || '',
+    })
+  }
+
+  return results
+}
+
+export async function getQuizSchedule(): Promise<
+  import('@/types/community').QuizScheduleRecord | null
+> {
+  try {
+    const list = await pb
+      .collection<import('@/types/community').QuizScheduleRecord>('quiz_schedules')
+      .getFullList({
+        sort: '-created',
+        expand: 'quiz',
+      })
+    return list[0] || null
+  } catch {
+    return null
+  }
+}
+
+export async function saveQuizSchedule(data: {
+  quiz: string
+  active: boolean
+  day_of_week?: number
+  time_utc?: string
+  bonus_xp?: number
+  duration_days?: number
+}): Promise<import('@/types/community').QuizScheduleRecord> {
+  const existing = await getQuizSchedule()
+  const payload = {
+    quiz: data.quiz,
+    active: data.active,
+    day_of_week: data.day_of_week ?? 1,
+    time_utc: data.time_utc ?? '11:00',
+    bonus_xp: data.bonus_xp ?? 50,
+    duration_days: data.duration_days ?? 7,
+  }
+
+  if (existing) {
+    return pb
+      .collection<import('@/types/community').QuizScheduleRecord>('quiz_schedules')
+      .update(existing.id, payload)
+  }
+
+  return pb
+    .collection<import('@/types/community').QuizScheduleRecord>('quiz_schedules')
+    .create(payload)
+}
+
+export async function triggerPublishWeeklyChallengeNow(
+  quizId: string,
+  bonusXp = 50,
+): Promise<QuizRecord> {
+  const now = new Date()
+  const endsAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
+  return updateQuiz(quizId, {
+    published: true,
+    is_weekly_challenge: true,
+    challenge_starts_at: now.toISOString(),
+    challenge_ends_at: endsAt,
+    challenge_bonus_xp: bonusXp,
+  })
+}
+
 export async function getSettings(): Promise<UserSettingsRecord | null> {
   const userId = pb.authStore.record?.id
   if (!userId) return null

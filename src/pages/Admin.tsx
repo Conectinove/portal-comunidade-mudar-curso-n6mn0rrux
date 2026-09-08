@@ -73,6 +73,9 @@ import {
   updateRedemptionStatus,
   updateReward,
   updateUserRoleAndStatus,
+  getQuizSchedule,
+  saveQuizSchedule,
+  triggerPublishWeeklyChallengeNow,
 } from '@/services/community'
 import type {
   PostRecord,
@@ -82,6 +85,7 @@ import type {
   QuizRecord,
   QuizTrack,
   QuizAdminStats,
+  QuizScheduleRecord,
 } from '@/types/community'
 
 export default function Admin() {
@@ -110,6 +114,15 @@ export default function Admin() {
   const [savingQuiz, setSavingQuiz] = useState(false)
   const [quizStats, setQuizStats] = useState<QuizAdminStats | null>(null)
   const [loadingQuizStats, setLoadingQuizStats] = useState(false)
+
+  // Agendamento Recorrente de Desafio Semanal (toda segunda-feira)
+  const [quizSchedule, setQuizSchedule] = useState<QuizScheduleRecord | null>(null)
+  const [scheduleActive, setScheduleActive] = useState(false)
+  const [scheduledQuizId, setScheduledQuizId] = useState<string>('')
+  const [scheduleHourBrt, setScheduleHourBrt] = useState<string>('08:00')
+  const [scheduleBonusXp, setScheduleBonusXp] = useState<number>(50)
+  const [savingSchedule, setSavingSchedule] = useState(false)
+  const [publishingNow, setPublishingNow] = useState(false)
   const [quizForm, setQuizForm] = useState<{
     title: string
     description: string
@@ -271,6 +284,65 @@ export default function Admin() {
     setQuizQuestionsModalOpen(true)
   }
 
+  // Salvar configuração de agendamento automático do desafio semanal
+  const handleSaveSchedule = async (newActiveState?: boolean) => {
+    if (!scheduledQuizId) {
+      toast.error('Selecione um simulado para o agendamento.')
+      return
+    }
+
+    setSavingSchedule(true)
+    try {
+      const activeToSave = newActiveState !== undefined ? newActiveState : scheduleActive
+      // Converter BRT para UTC (BRT = UTC - 3, logo UTC = BRT + 3)
+      const brtParts = scheduleHourBrt.split(':')
+      const brtHour = parseInt(brtParts[0], 10) || 8
+      const utcHour = (brtHour + 3) % 24
+      const timeUtc = `${String(utcHour).padStart(2, '0')}:${brtParts[1] || '00'}`
+
+      const updated = await saveQuizSchedule({
+        quiz: scheduledQuizId,
+        active: activeToSave,
+        day_of_week: 1, // Segunda-feira
+        time_utc: timeUtc,
+        bonus_xp: scheduleBonusXp,
+        duration_days: 7,
+      })
+
+      setQuizSchedule(updated)
+      setScheduleActive(activeToSave)
+      toast.success(
+        activeToSave
+          ? `Agendamento ativado! Toda segunda-feira às ${scheduleHourBrt} o simulado será publicado como Desafio Semanal.`
+          : 'Agendamento automático desativado.',
+      )
+    } catch {
+      toast.error('Não foi possível salvar o agendamento do desafio.')
+    } finally {
+      setSavingSchedule(false)
+    }
+  }
+
+  // Publicar o desafio agora com base no simulado escolhido
+  const handlePublishChallengeNow = async () => {
+    if (!scheduledQuizId) {
+      toast.error('Selecione um simulado.')
+      return
+    }
+
+    setPublishingNow(true)
+    try {
+      const updatedQuiz = await triggerPublishWeeklyChallengeNow(scheduledQuizId, scheduleBonusXp)
+      setQuizzes((prev) => prev.map((q) => (q.id === updatedQuiz.id ? updatedQuiz : q)))
+      toast.success('🔥 Desafio Semanal publicado com sucesso para toda a comunidade!')
+      void loadOverview()
+    } catch {
+      toast.error('Erro ao publicar o desafio semanal imediatamente.')
+    } finally {
+      setPublishingNow(false)
+    }
+  }
+
   // Membros
   const [members, setMembers] = useState<UserRecord[]>([])
   const [memberSearch, setMemberSearch] = useState('')
@@ -282,17 +354,27 @@ export default function Admin() {
     setLoadingStats(true)
     setLoadingQuizStats(true)
     try {
-      const [allUsers, pendingP, evs, lessons, redemps, modSetting, allQuizzes, quizStatsData] =
-        await Promise.all([
-          listUsers(),
-          listPendingPosts(),
-          listEvents(),
-          listClassroomLessons(true),
-          listRedemptions(),
-          getAppSetting('moderate_posts'),
-          listQuizzes(true),
-          getQuizAdminStats().catch(() => null),
-        ])
+      const [
+        allUsers,
+        pendingP,
+        evs,
+        lessons,
+        redemps,
+        modSetting,
+        allQuizzes,
+        quizStatsData,
+        scheduleData,
+      ] = await Promise.all([
+        listUsers(),
+        listPendingPosts(),
+        listEvents(),
+        listClassroomLessons(true),
+        listRedemptions(),
+        getAppSetting('moderate_posts'),
+        listQuizzes(true),
+        getQuizAdminStats().catch(() => null),
+        getQuizSchedule().catch(() => null),
+      ])
       const pendingRedemptions = redemps.filter((r) => r.status !== 'concluido')
       setStats({
         membersCount: allUsers.length,
@@ -307,6 +389,19 @@ export default function Admin() {
       setModerateBeforePublish(modSetting)
       setQuizzes(allQuizzes)
       setQuizStats(quizStatsData)
+      if (scheduleData) {
+        setQuizSchedule(scheduleData)
+        setScheduleActive(Boolean(scheduleData.active))
+        setScheduledQuizId(scheduleData.quiz || allQuizzes[0]?.id || '')
+        // Converter time_utc para BRT (ex: 11:00 UTC = 08:00 BRT)
+        const utcParts = (scheduleData.time_utc || '11:00').split(':')
+        const utcHour = parseInt(utcParts[0], 10) || 11
+        const brtHour = (utcHour - 3 + 24) % 24
+        setScheduleHourBrt(`${String(brtHour).padStart(2, '0')}:${utcParts[1] || '00'}`)
+        setScheduleBonusXp(scheduleData.bonus_xp || 50)
+      } else if (allQuizzes.length > 0) {
+        setScheduledQuizId(allQuizzes[0].id)
+      }
       setRewards(await listRewards(true))
       setRedemptions(redemps)
       setMembers(allUsers)
@@ -902,6 +997,148 @@ export default function Admin() {
               </div>
             )}
           </div>
+
+          {/* CONTROLE DE AGENDAMENTO AUTOMÁTICO DO DESAFIO SEMANAL (TODA SEGUNDA-FEIRA) */}
+          <Surface className="overflow-hidden p-5 sm:p-6 border-2 border-amber-300/80 bg-gradient-to-br from-amber-500/10 via-pink-500/5 to-violet-500/5 shadow-md dark:border-amber-500/40 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200/60 pb-3 dark:border-amber-900/40">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-pink-500 text-white shadow-md">
+                  <Flame className="h-6 w-6" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                      Automação Recorrente
+                    </span>
+                    <span className="text-xs text-muted-foreground font-bold">
+                      PocketBase Cron (`weekly-challenge-scheduler`)
+                    </span>
+                  </div>
+                  <h3 className="text-base font-black text-foreground mt-0.5">
+                    Publicação Automática de Desafio Semanal (Toda Segunda-feira)
+                  </h3>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <Switch
+                    checked={scheduleActive}
+                    disabled={savingSchedule}
+                    onCheckedChange={(checked) => {
+                      setScheduleActive(checked)
+                      void handleSaveSchedule(checked)
+                    }}
+                  />
+                  <span className="text-xs font-bold">
+                    {scheduleActive ? 'Agendamento Ativo' : 'Desativado'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Toda <strong>segunda-feira</strong> no horário agendado, o sistema PocketBase
+              automaticamente transforma o simulado selecionado em{' '}
+              <strong>Desafio da Semana</strong> por 7 dias, dispara notificações in-app e envia
+              e-mails informativos aos membros (remetente: nao-responda@mudarcurso.com.br).
+            </p>
+
+            <div className="grid gap-4 sm:grid-cols-3 pt-1">
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Simulado Escolhido para o Desafio:
+                </label>
+                <select
+                  value={scheduledQuizId}
+                  onChange={(e) => setScheduledQuizId(e.target.value)}
+                  className="w-full rounded-2xl border border-violet-200 bg-background px-3 py-2 text-xs font-bold text-foreground shadow-xs dark:border-white/10"
+                >
+                  <option value="">Selecione um simulado...</option>
+                  {quizzes.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      [{q.track}] {q.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Horário de Disparo (Segunda-feira, Horário de Brasília):
+                </label>
+                <Input
+                  type="time"
+                  value={scheduleHourBrt}
+                  onChange={(e) => setScheduleHourBrt(e.target.value)}
+                  className="rounded-2xl text-xs h-9 font-bold"
+                />
+                <span className="text-[10px] text-muted-foreground font-medium mt-1 block">
+                  Padrão recomendado: 08:00 BRT (11:00 UTC)
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Bônus Extra de XP por Participação:
+                </label>
+                <Input
+                  type="number"
+                  min="0"
+                  max="500"
+                  value={scheduleBonusXp}
+                  onChange={(e) => setScheduleBonusXp(Number(e.target.value))}
+                  className="rounded-2xl text-xs h-9 font-bold"
+                />
+                <span className="text-[10px] text-muted-foreground font-medium mt-1 block">
+                  XP concedido aos membros que concluírem o desafio (+50 XP)
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-amber-200/60 dark:border-amber-900/40">
+              <div className="text-[11px] text-muted-foreground">
+                {quizSchedule?.last_published_at ? (
+                  <span>
+                    Última publicação automática:{' '}
+                    <strong>
+                      {new Date(quizSchedule.last_published_at).toLocaleDateString('pt-BR', {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </strong>
+                  </span>
+                ) : (
+                  <span>Nenhuma publicação automática realizada ainda.</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={publishingNow || !scheduledQuizId}
+                  onClick={handlePublishChallengeNow}
+                  className="rounded-full text-xs font-bold border-amber-300 text-amber-800 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-200"
+                  title="Publica imediatamente para teste ou lançamento manual"
+                >
+                  <Flame className="mr-1 h-3.5 w-3.5 text-amber-600" />
+                  {publishingNow ? 'Publicando...' : 'Publicar Agora (Manual)'}
+                </Button>
+
+                <Button
+                  size="sm"
+                  disabled={savingSchedule}
+                  onClick={() => handleSaveSchedule()}
+                  className="gradient-button rounded-full px-5 text-xs font-black shadow-sm"
+                >
+                  {savingSchedule ? 'Salvando...' : 'Salvar Configuração'}
+                </Button>
+              </div>
+            </div>
+          </Surface>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
             <div>

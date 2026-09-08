@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T10:21:10.036Z",
+  "generatedAt": "2026-09-08T10:31:25.076Z",
   "collections": [
     {
       "name": "users",
@@ -1601,6 +1601,83 @@
         "CREATE INDEX idx_quiz_attempts_user_quiz ON quiz_attempts (user, quiz)",
         "CREATE INDEX idx_quiz_attempts_percentage ON quiz_attempts (percentage DESC)"
       ]
+    },
+    {
+      "name": "quiz_schedules",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "quiz",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "quizzes"
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "day_of_week",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "time_utc",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bonus_xp",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duration_days",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_published_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_challenge_ends_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_quiz_schedules_active ON quiz_schedules (active)"]
     }
   ]
 }

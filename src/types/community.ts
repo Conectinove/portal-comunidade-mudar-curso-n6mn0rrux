@@ -302,6 +302,54 @@ export type QuizAdminStats = {
   hardestQuestions: QuizHardestQuestion[]
 }
 
+export type QuizCommunityComparison = {
+  quizId: string
+  userPercentage: number | null
+  userBestScore: number | null
+  userTotalQuestions: number | null
+  communityAveragePercentage: number
+  totalCommunityAttempts: number
+  totalCommunityUsers: number
+  isAboveAverage: boolean
+  difference: number
+}
+
+export type ChallengeWinner = {
+  userId: string
+  name: string
+  avatar?: string
+  role?: string
+  level?: number
+  position: 1 | 2 | 3
+  score: number
+  totalQuestions: number
+  percentage: number
+  bonusXpEarned: number
+  attemptDate: string
+}
+
+export type PastChallengeItem = {
+  quiz: QuizRecord
+  winners: ChallengeWinner[]
+  totalParticipants: number
+  averageScorePercentage: number
+  challengeEndedAt: string
+}
+
+export type QuizScheduleRecord = RecordModel & {
+  quiz: string
+  active: boolean
+  day_of_week: number
+  time_utc: string
+  bonus_xp: number
+  duration_days: number
+  last_published_at?: string
+  last_challenge_ends_at?: string
+  expand?: {
+    quiz?: QuizRecord
+  }
+}
+
 export const moodMeta: Record<
   MoodValue,
   { emoji: string; label: string; color: string; score: number }

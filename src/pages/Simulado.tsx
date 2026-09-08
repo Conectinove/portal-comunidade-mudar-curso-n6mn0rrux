@@ -39,9 +39,14 @@ import {
   listUserQuizAttempts,
   submitQuizAttempt,
   listWeeklyQuizRanking,
+  listPastWeeklyChallenges,
+  listAllQuizzesCommunityStats,
 } from '@/services/community'
+import { QuizPerformanceComparison } from '@/components/community/QuizPerformanceComparison'
+import { PastChallengesHistory } from '@/components/community/PastChallengesHistory'
 import type {
   LessonTrack,
+  PastChallengeItem,
   QuizAttemptRecord,
   QuizQuestionRecord,
   QuizRecord,
@@ -83,6 +88,11 @@ export default function Simulado() {
   const [quizzes, setQuizzes] = useState<QuizRecord[]>([])
   const [attempts, setAttempts] = useState<QuizAttemptRecord[]>([])
   const [weeklyRanking, setWeeklyRanking] = useState<QuizWeeklyRankingItem[]>([])
+  const [pastChallenges, setPastChallenges] = useState<PastChallengeItem[]>([])
+  const [communityStatsMap, setCommunityStatsMap] = useState<
+    Map<string, { averagePercentage: number; totalAttempts: number }>
+  >(new Map())
+  const [activeTab, setActiveTab] = useState<'simulados' | 'historico'>('simulados')
   const [loading, setLoading] = useState(true)
   const [selectedTrack, setSelectedTrack] = useState<string>('todas')
 
@@ -98,14 +108,18 @@ export default function Simulado() {
 
   const loadData = async () => {
     try {
-      const [quizRows, attemptRows, rankingData] = await Promise.all([
+      const [quizRows, attemptRows, rankingData, pastData, statsMap] = await Promise.all([
         listQuizzes(),
         listUserQuizAttempts(),
         listWeeklyQuizRanking(),
+        listPastWeeklyChallenges(),
+        listAllQuizzesCommunityStats(),
       ])
       setQuizzes(quizRows)
       setAttempts(attemptRows)
       setWeeklyRanking(rankingData)
+      setPastChallenges(pastData)
+      setCommunityStatsMap(statsMap)
     } catch {
       toast.error('Não foi possível carregar os simulados.')
     } finally {
@@ -379,6 +393,18 @@ export default function Simulado() {
                     </strong>
                   </div>
                 </div>
+
+                {/* COMPARAÇÃO: SUA NOTA VS. MÉDIA DA COMUNIDADE NO GABARITO FINAL */}
+                <div className="pt-2 text-left">
+                  <QuizPerformanceComparison
+                    userPercentage={result.percentage}
+                    communityAveragePercentage={
+                      communityStatsMap.get(activeQuiz.id)?.averagePercentage || result.percentage
+                    }
+                    totalAttempts={(communityStatsMap.get(activeQuiz.id)?.totalAttempts || 0) + 1}
+                    quizTitle={activeQuiz.title}
+                  />
+                </div>
               </Surface>
             )}
 
@@ -621,7 +647,7 @@ export default function Simulado() {
             <PageHeader
               eyebrow="COMUNIDADE MUDARCURSO · PLANNER 360"
               title="Simulado e Quiz de Conhecimento"
-              description="Teste sua prontidão por disciplina ou Geral, ganhe XP proporcional aos seus acertos e dispute o ranking semanal de simulados."
+              description="Teste sua prontidão por disciplina ou Geral, compare seu percentual com a média da comunidade e dispute o pódio semanal."
               action={
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
@@ -640,349 +666,412 @@ export default function Simulado() {
               }
             />
 
-            {/* Destaque do Ranking Semanal de Simulados */}
-            {weeklyRanking.length > 0 && (
-              <Surface className="overflow-hidden p-4 sm:p-5 border border-pink-200/80 bg-gradient-to-r from-violet-500/10 via-pink-500/10 to-amber-500/5 dark:border-pink-900/40">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 to-violet-600 text-white shadow-md">
-                      <Trophy className="h-6 w-6" />
-                    </span>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-pink-100 px-2 py-0.2 text-[10px] font-black uppercase text-pink-700 dark:bg-pink-950 dark:text-pink-300">
-                          Ranking da Semana
-                        </span>
-                        <span className="text-xs text-muted-foreground font-bold">
-                          Mais acertos nos últimos 7 dias
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 mt-1 text-xs">
-                        {weeklyRanking.slice(0, 3).map((lead, i) => (
-                          <span
-                            key={lead.userId}
-                            className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 border border-violet-100 font-bold dark:border-white/10"
-                          >
-                            <span>{i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'}</span>
-                            <strong className="text-foreground">{lead.name.split(' ')[0]}</strong>
-                            <span className="text-pink-600 dark:text-pink-400 font-black">
-                              {lead.totalCorrect} acertos
-                            </span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => navigate('/comunidade/ranking')}
-                    className="rounded-full text-xs font-black border-pink-300 text-pink-700 hover:bg-pink-50 dark:border-pink-800 dark:text-pink-300 shrink-0"
-                  >
-                    Ver Classificação Completa →
-                  </Button>
-                </div>
-              </Surface>
-            )}
-
-            {/* CARD DE DESTAQUE: DESAFIO DA SEMANA (ativo por tempo limitado) */}
-            {activeWeeklyChallenge && (
-              <Surface className="relative overflow-hidden p-5 sm:p-6 border-2 border-amber-300 bg-gradient-to-br from-amber-500/15 via-pink-500/10 to-violet-500/10 shadow-lg dark:border-amber-500/40">
-                <div className="absolute -top-12 -right-12 h-40 w-40 rounded-full bg-amber-400/20 blur-2xl pointer-events-none" />
-
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
-                  <div className="flex items-start gap-3.5">
-                    <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-pink-500 text-white shadow-md">
-                      <Flame className="h-7 w-7 animate-pulse" />
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-amber-500 text-white px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-xs">
-                          <Flame className="h-3 w-3 fill-current" /> Desafio da Semana
-                        </span>
-                        <span className="rounded-full bg-violet-100 px-2 py-0.2 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-                          {activeWeeklyChallenge.track}
-                        </span>
-                        {timeLeftStr && (
-                          <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-black text-amber-700 shadow-xs border border-amber-200 dark:bg-card dark:text-amber-300 dark:border-amber-900 flex items-center gap-1">
-                            <Clock className="h-3 w-3 animate-spin text-amber-500" />
-                            Termina em {timeLeftStr}
-                          </span>
-                        )}
-                      </div>
-
-                      <h2 className="mt-1.5 text-lg sm:text-xl font-black text-foreground">
-                        {activeWeeklyChallenge.title}
-                      </h2>
-                      <p className="mt-1 text-xs text-muted-foreground line-clamp-2 max-w-2xl">
-                        {activeWeeklyChallenge.description ||
-                          'Encare o simulado especial da semana! Garanta pontuação de XP máxima e bônus exclusivo completando dentro da janela de tempo.'}
-                      </p>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                        <span className="rounded-md bg-amber-100/90 text-amber-900 font-extrabold px-2.5 py-1 text-[11px] dark:bg-amber-950 dark:text-amber-200">
-                          ⚡ +{activeWeeklyChallenge.challenge_bonus_xp || 50} XP de Bônus Especial
-                        </span>
-                        <span className="text-[11px] text-muted-foreground font-medium">
-                          ⏱ {activeWeeklyChallenge.duration_minutes || 20} min · 🎯 Nível{' '}
-                          {activeWeeklyChallenge.difficulty || 'Intermediário'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end justify-between gap-2 shrink-0">
-                    {bestAttemptsMap.get(activeWeeklyChallenge.id) && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Você já concluiu:{' '}
-                        {bestAttemptsMap.get(activeWeeklyChallenge.id)!.percentage}%
-                      </span>
-                    )}
-                    <Button
-                      size="default"
-                      disabled={loadingQuestions}
-                      onClick={() => handleStartQuiz(activeWeeklyChallenge)}
-                      className="gradient-button rounded-full px-6 py-2.5 text-xs font-black shadow-md w-full sm:w-auto"
-                    >
-                      <Play className="mr-1.5 h-4 w-4" />
-                      {bestAttemptsMap.get(activeWeeklyChallenge.id)
-                        ? 'Repetir Desafio'
-                        : 'Encarar o Desafio Agora'}
-                    </Button>
-                  </div>
-                </div>
-              </Surface>
-            )}
-
-            {/* Banner de Boas-vindas Gamificado */}
-            <Surface className="overflow-hidden p-5 sm:p-6 bg-gradient-to-br from-violet-500/10 via-pink-500/5 to-transparent border-violet-100 dark:border-violet-900/40">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
-                    <Trophy className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <p className="overline">TREINO FOCADO EM RESULTADOS</p>
-                    <h2 className="text-xl font-black">
-                      {attempts.length}{' '}
-                      {attempts.length === 1 ? 'Simulado realizado' : 'Simulados realizados'}
-                    </h2>
-                  </div>
-                </div>
-                <div className="text-left sm:text-right">
-                  <span className="text-xs font-bold text-muted-foreground block">
-                    Total de XP acumulado em simulados:{' '}
-                    <strong className="text-violet-600 dark:text-violet-400">
-                      +{attempts.reduce((sum, a) => sum + (a.xp_earned || 0), 0)} XP
-                    </strong>
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    1ª tentativa: 100% de XP · Revisões de fixação: 25% de XP
-                  </span>
-                </div>
-              </div>
-            </Surface>
-
-            {/* Filtro por Trilha */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            {/* Abas Superiores: Simulados Ativos vs. Histórico de Desafios */}
+            <div className="flex items-center gap-2 border-b border-violet-100 pb-2 dark:border-violet-900/40">
               <button
-                onClick={() => setSelectedTrack('todas')}
+                onClick={() => setActiveTab('simulados')}
                 className={cn(
-                  'rounded-full px-4 py-1.5 text-xs font-black transition whitespace-nowrap',
-                  selectedTrack === 'todas'
-                    ? 'bg-gradient-to-r from-violet-600 to-pink-500 text-white shadow-xs'
-                    : 'border border-violet-100 bg-white/70 text-muted-foreground hover:bg-violet-50 dark:border-violet-900 dark:bg-white/5',
+                  'flex items-center gap-2 rounded-full px-5 py-2 text-xs font-black transition',
+                  activeTab === 'simulados'
+                    ? 'bg-gradient-to-r from-violet-600 to-pink-500 text-white shadow-sm'
+                    : 'bg-card text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 border border-violet-100 dark:border-white/5',
                 )}
               >
-                Todas as Disciplinas ({quizzes.length})
+                <Zap className="h-3.5 w-3.5" />
+                Simulados & Desafio Ativo
               </button>
-              {tracks.map((t) => {
-                const count = quizzes.filter((q) => q.track === t).length
-                const active = selectedTrack === t
-                return (
+
+              <button
+                onClick={() => setActiveTab('historico')}
+                className={cn(
+                  'flex items-center gap-2 rounded-full px-5 py-2 text-xs font-black transition relative',
+                  activeTab === 'historico'
+                    ? 'bg-gradient-to-r from-violet-600 to-pink-500 text-white shadow-sm'
+                    : 'bg-card text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 border border-violet-100 dark:border-white/5',
+                )}
+              >
+                <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                Histórico de Desafios Passados
+                {pastChallenges.length > 0 && (
+                  <span className="rounded-full bg-pink-100 px-1.5 py-0.2 text-[10px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300">
+                    {pastChallenges.length}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Conteúdo da Aba Histórico de Desafios */}
+            {activeTab === 'historico' ? (
+              <PastChallengesHistory
+                challenges={pastChallenges}
+                onSelectQuiz={(quiz) => {
+                  void handleStartQuiz(quiz)
+                }}
+              />
+            ) : (
+              <>
+                {/* Destaque do Ranking Semanal de Simulados */}
+                {weeklyRanking.length > 0 && (
+                  <Surface className="overflow-hidden p-4 sm:p-5 border border-pink-200/80 bg-gradient-to-r from-violet-500/10 via-pink-500/10 to-amber-500/5 dark:border-pink-900/40">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 to-violet-600 text-white shadow-md">
+                          <Trophy className="h-6 w-6" />
+                        </span>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="rounded-full bg-pink-100 px-2 py-0.2 text-[10px] font-black uppercase text-pink-700 dark:bg-pink-950 dark:text-pink-300">
+                              Ranking da Semana
+                            </span>
+                            <span className="text-xs text-muted-foreground font-bold">
+                              Mais acertos nos últimos 7 dias
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 mt-1 text-xs">
+                            {weeklyRanking.slice(0, 3).map((lead, i) => (
+                              <span
+                                key={lead.userId}
+                                className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 border border-violet-100 font-bold dark:border-white/10"
+                              >
+                                <span>{i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'}</span>
+                                <strong className="text-foreground">
+                                  {lead.name.split(' ')[0]}
+                                </strong>
+                                <span className="text-pink-600 dark:text-pink-400 font-black">
+                                  {lead.totalCorrect} acertos
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate('/comunidade/ranking')}
+                        className="rounded-full text-xs font-black border-pink-300 text-pink-700 hover:bg-pink-50 dark:border-pink-800 dark:text-pink-300 shrink-0"
+                      >
+                        Ver Classificação Completa →
+                      </Button>
+                    </div>
+                  </Surface>
+                )}
+
+                {/* CARD DE DESTAQUE: DESAFIO DA SEMANA (ativo por tempo limitado) */}
+                {activeWeeklyChallenge && (
+                  <Surface className="relative overflow-hidden p-5 sm:p-6 border-2 border-amber-300 bg-gradient-to-br from-amber-500/15 via-pink-500/10 to-violet-500/10 shadow-lg dark:border-amber-500/40">
+                    <div className="absolute -top-12 -right-12 h-40 w-40 rounded-full bg-amber-400/20 blur-2xl pointer-events-none" />
+
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+                      <div className="flex items-start gap-3.5">
+                        <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-pink-500 text-white shadow-md">
+                          <Flame className="h-7 w-7 animate-pulse" />
+                        </div>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-amber-500 text-white px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-xs">
+                              <Flame className="h-3 w-3 fill-current" /> Desafio da Semana
+                            </span>
+                            <span className="rounded-full bg-violet-100 px-2 py-0.2 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                              {activeWeeklyChallenge.track}
+                            </span>
+                            {timeLeftStr && (
+                              <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-black text-amber-700 shadow-xs border border-amber-200 dark:bg-card dark:text-amber-300 dark:border-amber-900 flex items-center gap-1">
+                                <Clock className="h-3 w-3 animate-spin text-amber-500" />
+                                Termina em {timeLeftStr}
+                              </span>
+                            )}
+                          </div>
+
+                          <h2 className="mt-1.5 text-lg sm:text-xl font-black text-foreground">
+                            {activeWeeklyChallenge.title}
+                          </h2>
+                          <p className="mt-1 text-xs text-muted-foreground line-clamp-2 max-w-2xl">
+                            {activeWeeklyChallenge.description ||
+                              'Encare o simulado especial da semana! Garanta pontuação de XP máxima e bônus exclusivo completando dentro da janela de tempo.'}
+                          </p>
+
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                            <span className="rounded-md bg-amber-100/90 text-amber-900 font-extrabold px-2.5 py-1 text-[11px] dark:bg-amber-950 dark:text-amber-200">
+                              ⚡ +{activeWeeklyChallenge.challenge_bonus_xp || 50} XP de Bônus
+                              Especial
+                            </span>
+                            <span className="text-[11px] text-muted-foreground font-medium">
+                              ⏱ {activeWeeklyChallenge.duration_minutes || 20} min · 🎯 Nível{' '}
+                              {activeWeeklyChallenge.difficulty || 'Intermediário'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end justify-between gap-2 shrink-0">
+                        {bestAttemptsMap.get(activeWeeklyChallenge.id) && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Você já concluiu:{' '}
+                            {bestAttemptsMap.get(activeWeeklyChallenge.id)!.percentage}%
+                          </span>
+                        )}
+                        <Button
+                          size="default"
+                          disabled={loadingQuestions}
+                          onClick={() => handleStartQuiz(activeWeeklyChallenge)}
+                          className="gradient-button rounded-full px-6 py-2.5 text-xs font-black shadow-md w-full sm:w-auto"
+                        >
+                          <Play className="mr-1.5 h-4 w-4" />
+                          {bestAttemptsMap.get(activeWeeklyChallenge.id)
+                            ? 'Repetir Desafio'
+                            : 'Encarar o Desafio Agora'}
+                        </Button>
+                      </div>
+                    </div>
+                  </Surface>
+                )}
+
+                {/* Banner de Boas-vindas Gamificado */}
+                <Surface className="overflow-hidden p-5 sm:p-6 bg-gradient-to-br from-violet-500/10 via-pink-500/5 to-transparent border-violet-100 dark:border-violet-900/40">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+                        <Trophy className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <p className="overline">TREINO FOCADO EM RESULTADOS</p>
+                        <h2 className="text-xl font-black">
+                          {attempts.length}{' '}
+                          {attempts.length === 1 ? 'Simulado realizado' : 'Simulados realizados'}
+                        </h2>
+                      </div>
+                    </div>
+                    <div className="text-left sm:text-right">
+                      <span className="text-xs font-bold text-muted-foreground block">
+                        Total de XP acumulado em simulados:{' '}
+                        <strong className="text-violet-600 dark:text-violet-400">
+                          +{attempts.reduce((sum, a) => sum + (a.xp_earned || 0), 0)} XP
+                        </strong>
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        1ª tentativa: 100% de XP · Revisões de fixação: 25% de XP
+                      </span>
+                    </div>
+                  </div>
+                </Surface>
+
+                {/* Filtro por Trilha */}
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
                   <button
-                    key={t}
-                    onClick={() => setSelectedTrack(t)}
+                    onClick={() => setSelectedTrack('todas')}
                     className={cn(
-                      'flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-black transition whitespace-nowrap',
-                      active
+                      'rounded-full px-4 py-1.5 text-xs font-black transition whitespace-nowrap',
+                      selectedTrack === 'todas'
                         ? 'bg-gradient-to-r from-violet-600 to-pink-500 text-white shadow-xs'
                         : 'border border-violet-100 bg-white/70 text-muted-foreground hover:bg-violet-50 dark:border-violet-900 dark:bg-white/5',
                     )}
                   >
-                    <span>{trackMeta[t]?.emoji}</span>
-                    <span>{t}</span>
-                    <span className="opacity-70 text-[10px]">({count})</span>
+                    Todas as Disciplinas ({quizzes.length})
                   </button>
-                )
-              })}
-            </div>
-
-            {/* Grade de Simulados Disponíveis */}
-            {filteredQuizzes.length === 0 ? (
-              <EmptyState
-                icon={<BookOpen />}
-                title="Nenhum simulado disponível nesta trilha"
-                description="Selecione outra disciplina ou volte mais tarde para novos testes."
-              />
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                {filteredQuizzes.map((quiz) => {
-                  const meta = trackMeta[quiz.track] || {
-                    emoji: '📖',
-                    color: 'bg-violet-100 text-violet-700',
-                  }
-                  const bestAttempt = bestAttemptsMap.get(quiz.id)
-
-                  return (
-                    <Surface
-                      key={quiz.id}
-                      className={cn(
-                        'overflow-hidden p-5 flex flex-col justify-between border-violet-100/80 transition hover:border-violet-300 dark:border-white/5 dark:hover:border-violet-700 shadow-sm relative',
-                        quiz.is_weekly_challenge &&
-                          'border-amber-300 shadow-md ring-1 ring-amber-400/30',
-                      )}
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/40">
-                          <div className="flex items-center gap-2">
-                            <span className="text-2xl">{meta.emoji}</span>
-                            <div>
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span
-                                  className={cn(
-                                    'rounded-full px-2 py-0.5 text-[10px] font-black uppercase',
-                                    meta.color,
-                                  )}
-                                >
-                                  {quiz.track}
-                                </span>
-                                {quiz.is_weekly_challenge && (
-                                  <span className="rounded-full bg-gradient-to-r from-amber-500 to-pink-500 text-white px-2 py-0.5 text-[9px] font-black uppercase flex items-center gap-0.5">
-                                    <Flame className="h-2.5 w-2.5 fill-current" /> Desafio
-                                  </span>
-                                )}
-                              </div>
-                              <h3 className="text-base font-black text-foreground mt-0.5">
-                                {quiz.title}
-                              </h3>
-                            </div>
-                          </div>
-                          {bestAttempt && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                              <CheckCircle2 className="h-3 w-3" /> Recorde: {bestAttempt.percentage}
-                              %
-                            </span>
-                          )}
-                        </div>
-
-                        <p className="mt-3 text-xs text-muted-foreground leading-relaxed line-clamp-3">
-                          {quiz.description}
-                        </p>
-
-                        <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 text-violet-500" />
-                            {quiz.duration_minutes || 20} min
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Zap className="h-3.5 w-3.5 text-pink-500" />+
-                            {quiz.xp_per_question || 10} XP / acerto
-                          </span>
-                          {quiz.difficulty && (
-                            <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-600 dark:bg-white/5 dark:text-violet-300">
-                              Nível {quiz.difficulty}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-5 pt-3 border-t border-violet-100 dark:border-violet-900/40 flex items-center justify-between">
-                        {bestAttempt ? (
-                          <span className="text-[11px] font-bold text-muted-foreground">
-                            {bestAttempt.score}/{bestAttempt.total_questions} acertos na melhor
-                            tentativa
-                          </span>
-                        ) : (
-                          <span className="text-[11px] font-bold text-pink-600 dark:text-pink-400">
-                            Ainda não realizado
-                          </span>
-                        )}
-
-                        <Button
-                          size="sm"
-                          disabled={loadingQuestions}
-                          onClick={() => handleStartQuiz(quiz)}
-                          className="gradient-button rounded-full px-4 text-xs font-black shadow-sm"
-                        >
-                          <Play className="mr-1.5 h-3.5 w-3.5" />
-                          {bestAttempt ? 'Refazer Simulado' : 'Iniciar Simulado'}
-                        </Button>
-                      </div>
-                    </Surface>
-                  )
-                })}
-              </div>
-            )}
-
-            {/* Histórico Recente de Tentativas do Usuário */}
-            {attempts.length > 0 && (
-              <Surface className="p-5 sm:p-6 space-y-4">
-                <div className="flex items-center gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/40">
-                  <History className="h-5 w-5 text-violet-600" />
-                  <h3 className="text-base font-black text-foreground">
-                    Seu Histórico Recente de Tentativas
-                  </h3>
-                </div>
-
-                <div className="divide-y divide-violet-100 dark:divide-violet-900/30">
-                  {attempts.slice(0, 5).map((att) => {
-                    const quizInfo = att.expand?.quiz || quizzes.find((q) => q.id === att.quiz)
-                    const dateStr = att.created
-                      ? new Date(att.created).toLocaleDateString('pt-BR', {
-                          day: '2-digit',
-                          month: 'short',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })
-                      : ''
-
+                  {tracks.map((t) => {
+                    const count = quizzes.filter((q) => q.track === t).length
+                    const active = selectedTrack === t
                     return (
-                      <div
-                        key={att.id}
-                        className="py-3 flex items-center justify-between gap-3 text-xs"
+                      <button
+                        key={t}
+                        onClick={() => setSelectedTrack(t)}
+                        className={cn(
+                          'flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-black transition whitespace-nowrap',
+                          active
+                            ? 'bg-gradient-to-r from-violet-600 to-pink-500 text-white shadow-xs'
+                            : 'border border-violet-100 bg-white/70 text-muted-foreground hover:bg-violet-50 dark:border-violet-900 dark:bg-white/5',
+                        )}
                       >
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={cn(
-                              'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-black text-xs',
-                              att.percentage >= 70
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-                            )}
-                          >
-                            {att.percentage}%
-                          </span>
-                          <div>
-                            <strong className="block text-foreground text-xs font-bold">
-                              {quizInfo?.title || 'Simulado de Trilha'}
-                            </strong>
-                            <span className="text-[11px] text-muted-foreground">
-                              {dateStr} · {att.score}/{att.total_questions} acertos ·{' '}
-                              {att.is_first_attempt ? '1ª tentativa' : 'Revisão'}
-                            </span>
-                          </div>
-                        </div>
-
-                        <span className="font-black text-violet-600 dark:text-violet-400 shrink-0">
-                          +{att.xp_earned} XP
-                        </span>
-                      </div>
+                        <span>{trackMeta[t]?.emoji}</span>
+                        <span>{t}</span>
+                        <span className="opacity-70 text-[10px]">({count})</span>
+                      </button>
                     )
                   })}
                 </div>
-              </Surface>
+
+                {/* Grade de Simulados Disponíveis */}
+                {filteredQuizzes.length === 0 ? (
+                  <EmptyState
+                    icon={<BookOpen />}
+                    title="Nenhum simulado disponível nesta trilha"
+                    description="Selecione outra disciplina ou volte mais tarde para novos testes."
+                  />
+                ) : (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {filteredQuizzes.map((quiz) => {
+                      const meta = trackMeta[quiz.track] || {
+                        emoji: '📖',
+                        color: 'bg-violet-100 text-violet-700',
+                      }
+                      const bestAttempt = bestAttemptsMap.get(quiz.id)
+
+                      return (
+                        <Surface
+                          key={quiz.id}
+                          className={cn(
+                            'overflow-hidden p-5 flex flex-col justify-between border-violet-100/80 transition hover:border-violet-300 dark:border-white/5 dark:hover:border-violet-700 shadow-sm relative',
+                            quiz.is_weekly_challenge &&
+                              'border-amber-300 shadow-md ring-1 ring-amber-400/30',
+                          )}
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/40">
+                              <div className="flex items-center gap-2">
+                                <span className="text-2xl">{meta.emoji}</span>
+                                <div>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span
+                                      className={cn(
+                                        'rounded-full px-2 py-0.5 text-[10px] font-black uppercase',
+                                        meta.color,
+                                      )}
+                                    >
+                                      {quiz.track}
+                                    </span>
+                                    {quiz.is_weekly_challenge && (
+                                      <span className="rounded-full bg-gradient-to-r from-amber-500 to-pink-500 text-white px-2 py-0.5 text-[9px] font-black uppercase flex items-center gap-0.5">
+                                        <Flame className="h-2.5 w-2.5 fill-current" /> Desafio
+                                      </span>
+                                    )}
+                                  </div>
+                                  <h3 className="text-base font-black text-foreground mt-0.5">
+                                    {quiz.title}
+                                  </h3>
+                                </div>
+                              </div>
+                              {bestAttempt && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                  <CheckCircle2 className="h-3 w-3" /> Recorde:{' '}
+                                  {bestAttempt.percentage}%
+                                </span>
+                              )}
+                            </div>
+
+                            <p className="mt-3 text-xs text-muted-foreground leading-relaxed line-clamp-3">
+                              {quiz.description}
+                            </p>
+
+                            <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                              <span className="flex items-center gap-1">
+                                <Clock className="h-3.5 w-3.5 text-violet-500" />
+                                {quiz.duration_minutes || 20} min
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <Zap className="h-3.5 w-3.5 text-pink-500" />+
+                                {quiz.xp_per_question || 10} XP / acerto
+                              </span>
+                              {quiz.difficulty && (
+                                <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-600 dark:bg-white/5 dark:text-violet-300">
+                                  Nível {quiz.difficulty}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Comparação com Média da Comunidade no card do simulado */}
+                            {communityStatsMap.has(quiz.id) && (
+                              <div className="mt-3">
+                                <QuizPerformanceComparison
+                                  userPercentage={bestAttempt ? bestAttempt.percentage : null}
+                                  communityAveragePercentage={
+                                    communityStatsMap.get(quiz.id)?.averagePercentage || 0
+                                  }
+                                  totalAttempts={communityStatsMap.get(quiz.id)?.totalAttempts || 0}
+                                  compact
+                                />
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="mt-5 pt-3 border-t border-violet-100 dark:border-violet-900/40 flex items-center justify-between">
+                            {bestAttempt ? (
+                              <span className="text-[11px] font-bold text-muted-foreground">
+                                {bestAttempt.score}/{bestAttempt.total_questions} acertos na melhor
+                                tentativa
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-bold text-pink-600 dark:text-pink-400">
+                                Ainda não realizado
+                              </span>
+                            )}
+
+                            <Button
+                              size="sm"
+                              disabled={loadingQuestions}
+                              onClick={() => handleStartQuiz(quiz)}
+                              className="gradient-button rounded-full px-4 text-xs font-black shadow-sm"
+                            >
+                              <Play className="mr-1.5 h-3.5 w-3.5" />
+                              {bestAttempt ? 'Refazer Simulado' : 'Iniciar Simulado'}
+                            </Button>
+                          </div>
+                        </Surface>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* Histórico Recente de Tentativas do Usuário */}
+                {attempts.length > 0 && (
+                  <Surface className="p-5 sm:p-6 space-y-4">
+                    <div className="flex items-center gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/40">
+                      <History className="h-5 w-5 text-violet-600" />
+                      <h3 className="text-base font-black text-foreground">
+                        Seu Histórico Recente de Tentativas
+                      </h3>
+                    </div>
+
+                    <div className="divide-y divide-violet-100 dark:divide-violet-900/30">
+                      {attempts.slice(0, 5).map((att) => {
+                        const quizInfo = att.expand?.quiz || quizzes.find((q) => q.id === att.quiz)
+                        const dateStr = att.created
+                          ? new Date(att.created).toLocaleDateString('pt-BR', {
+                              day: '2-digit',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : ''
+
+                        return (
+                          <div
+                            key={att.id}
+                            className="py-3 flex items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={cn(
+                                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-black text-xs',
+                                  att.percentage >= 70
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+                                )}
+                              >
+                                {att.percentage}%
+                              </span>
+                              <div>
+                                <strong className="block text-foreground text-xs font-bold">
+                                  {quizInfo?.title || 'Simulado de Trilha'}
+                                </strong>
+                                <span className="text-[11px] text-muted-foreground">
+                                  {dateStr} · {att.score}/{att.total_questions} acertos ·{' '}
+                                  {att.is_first_attempt ? '1ª tentativa' : 'Revisão'}
+                                </span>
+                              </div>
+                            </div>
+
+                            <span className="font-black text-violet-600 dark:text-violet-400 shrink-0">
+                              +{att.xp_earned} XP
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </Surface>
+                )}
+              </>
             )}
           </div>
         )}
