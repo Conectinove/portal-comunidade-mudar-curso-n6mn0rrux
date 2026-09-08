@@ -19,6 +19,9 @@ import { Input } from '@/components/ui/input'
 import { useAuth, translatedFieldErrors } from '@/contexts/AuthContext'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { cn } from '@/lib/utils'
+import { claimReferralCode, lookupReferralCode } from '@/services/community'
+import type { ReferralLookupResult } from '@/types/community'
+import { Gift } from 'lucide-react'
 
 export default function Login() {
   const { user, loading, login, signUp } = useAuth()
@@ -33,6 +36,25 @@ export default function Login() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [generalError, setGeneralError] = useState('')
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+
+  // Suporte a código de indicação via URL (?ref=CODIGO)
+  const [refCode, setRefCode] = useState('')
+  const [referrerInfo, setReferrerInfo] = useState<ReferralLookupResult | null>(null)
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const refParam = params.get('ref')
+    if (refParam?.trim()) {
+      const codeClean = refParam.trim().toUpperCase()
+      setRefCode(codeClean)
+      setMode('signup') // se veio por indicação, abre em modo cadastro
+      lookupReferralCode(codeClean).then((info) => {
+        if (info && info.valid) {
+          setReferrerInfo(info)
+        }
+      })
+    }
+  }, [location.search])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -56,8 +78,19 @@ export default function Login() {
     setFieldErrors({})
     setGeneralError('')
     try {
-      if (mode === 'login') await login(email, password)
-      else await signUp({ name, email, password })
+      if (mode === 'login') {
+        await login(email, password)
+      } else {
+        await signUp({ name, email, password })
+        // Se houver indicação, reivindicar bônus de XP após cadastro
+        if (refCode.trim()) {
+          try {
+            await claimReferralCode(refCode.trim())
+          } catch (refErr) {
+            console.warn('Aviso ao aplicar indicação:', refErr)
+          }
+        }
+      }
       navigate((location.state as { from?: string } | null)?.from || '/comunidade', {
         replace: true,
       })
@@ -149,6 +182,24 @@ export default function Login() {
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-900/40">
               <GraduationCap />
             </span>
+
+            {/* Badge de Indicação */}
+            {mode === 'signup' && referrerInfo && (
+              <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-pink-200 bg-gradient-to-r from-pink-50 to-violet-50 p-3 text-xs dark:border-pink-900/40 dark:bg-pink-950/20">
+                <div className="grid h-8 w-8 place-items-center rounded-xl bg-pink-500 text-white shrink-0">
+                  <Gift className="h-4 w-4" />
+                </div>
+                <div>
+                  <span className="font-black text-pink-700 dark:text-pink-300 block">
+                    Você foi convidado por {referrerInfo.referrer_name}!
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Ao concluir o cadastro, você ganha <strong>+20 XP de boas-vindas</strong>!
+                  </span>
+                </div>
+              </div>
+            )}
+
             <h2 className="mt-5 text-3xl font-black tracking-tight">
               {mode === 'login' ? 'Que bom ter você aqui!' : 'Comece sua nova jornada'}
             </h2>
@@ -205,6 +256,31 @@ export default function Login() {
                   <small className="field-error">{fieldErrors.email || fieldErrors.identity}</small>
                 )}
               </label>
+              {mode === 'signup' && (
+                <label className="field-label">
+                  <span>Código de Indicação (opcional)</span>
+                  <div className="field-with-icon">
+                    <Gift />
+                    <Input
+                      value={refCode}
+                      onChange={(e) => {
+                        const val = e.target.value.toUpperCase()
+                        setRefCode(val)
+                        if (val.length >= 6) {
+                          lookupReferralCode(val).then((info) => {
+                            if (info && info.valid) setReferrerInfo(info)
+                            else setReferrerInfo(null)
+                          })
+                        } else {
+                          setReferrerInfo(null)
+                        }
+                      }}
+                      placeholder="Ex: MUDAR-A1B2"
+                    />
+                  </div>
+                </label>
+              )}
+
               <label className="field-label">
                 <span>Senha</span>
                 <div className="field-with-icon">

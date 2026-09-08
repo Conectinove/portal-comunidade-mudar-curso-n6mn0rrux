@@ -24,6 +24,9 @@ import SalaDeAula from '@/pages/SalaDeAula'
 import Simulado from '@/pages/Simulado'
 import Certificados from '@/pages/Certificados'
 import ValidarCertificado from '@/pages/ValidarCertificado'
+import Materiais from '@/pages/Materiais'
+import Calendario from '@/pages/Calendario'
+import Indicacoes from '@/pages/Indicacoes'
 
 export default function App() {
   return (
@@ -43,6 +46,9 @@ export default function App() {
               <Route path="/comunidade/simulado" element={<Simulado />} />
               <Route path="/comunidade/certificados" element={<Certificados />} />
               <Route path="/comunidade/eventos" element={<Eventos />} />
+              <Route path="/comunidade/materiais" element={<Materiais />} />
+              <Route path="/comunidade/calendario" element={<Calendario />} />
+              <Route path="/comunidade/indicacoes" element={<Indicacoes />} />
               <Route path="/comunidade/grupos" element={<Grupos />} />
               <Route path="/comunidade/ranking" element={<Ranking />} />
               <Route path="/comunidade/recompensas" element={<Recompensas />} />

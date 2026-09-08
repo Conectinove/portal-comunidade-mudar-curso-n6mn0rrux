@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T11:19:18.743Z",
+  "generatedAt": "2026-09-08T11:28:59.408Z",
   "collections": [
     {
       "name": "users",
@@ -80,13 +80,20 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "referral_code",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE UNIQUE INDEX `idx_tokenKey__pb_users_auth_` ON `users` (`tokenKey`)",
         "CREATE UNIQUE INDEX `idx_email__pb_users_auth_` ON `users` (`email`) WHERE `email` != ''",
         "CREATE INDEX `idx_users_xp_month` ON `users` (xp_month)",
-        "CREATE INDEX `idx_users_xp_total` ON `users` (xp_total)"
+        "CREATE INDEX `idx_users_xp_total` ON `users` (xp_total)",
+        "CREATE INDEX `idx_users_referral_code` ON `users` (referral_code)"
       ]
     },
     {
@@ -1982,6 +1989,177 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_user_onboarding_user ON user_onboarding (user)"]
+    },
+    {
+      "name": "study_materials",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "track",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Português",
+            "Matemática",
+            "Redação",
+            "Informática",
+            "Metodologia & Rotina",
+            "Geral"
+          ]
+        },
+        {
+          "name": "type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["PDF", "Resumo"]
+        },
+        {
+          "name": "file",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "external_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "file_size_bytes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "file_size_formatted",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "downloads_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "uploaded_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_study_materials_track ON study_materials (track)",
+        "CREATE INDEX idx_study_materials_type ON study_materials (type)"
+      ]
+    },
+    {
+      "name": "referrals",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (referrer = @request.auth.id || referred = @request.auth.id || @request.auth.role = 'admin')",
+        "view": "@request.auth.id != '' && (referrer = @request.auth.id || referred = @request.auth.id || @request.auth.role = 'admin')",
+        "create": null,
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "referrer",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "referred",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "referral_code",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "xp_referrer",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "xp_referred",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["concluido", "cancelado"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_referrals_referrer ON referrals (referrer)",
+        "CREATE UNIQUE INDEX idx_referrals_referred ON referrals (referred)"
+      ]
     }
   ]
 }

@@ -1,0 +1,207 @@
+// Endpoint autenticado para processar e vincular uma indicação após cadastro
+routerAdd(
+  'POST',
+  '/backend/v1/referrals/claim',
+  (e) => {
+    const userId = e.auth?.id
+    if (!userId) {
+      return e.json(401, { error: 'Autenticação necessária' })
+    }
+
+    const body = e.requestInfo().body || {}
+    const rawCode = (body.referral_code || '').trim().toUpperCase()
+    if (!rawCode) {
+      return e.json(400, { error: 'Código de indicação é obrigatório' })
+    }
+
+    const XP_REFERRER = 30
+    const XP_REFERRED = 20
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
+    const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
+
+    let result = null
+
+    try {
+      $app.runInTransaction((txApp) => {
+        // 1. Obter o usuário convidado (recém-cadastrado)
+        const referredUser = txApp.findRecordById('users', userId)
+        if (!referredUser) {
+          throw new Error('Usuário não encontrado')
+        }
+
+        // 2. Verificar se este usuário já foi indicado anteriormente (proteção contra duplicidade)
+        const existingReferrals = txApp.findRecordsByFilter(
+          'referrals',
+          'referred = "' + userId + '"',
+          'created',
+          1,
+          0,
+        )
+        if (existingReferrals.length > 0) {
+          throw new Error('Este usuário já utilizou uma indicação anteriormente.')
+        }
+
+        // 3. Localizar o dono do código
+        const referrers = txApp.findRecordsByFilter(
+          'users',
+          'referral_code = "' + rawCode.replace(/"/g, '') + '"',
+          'created',
+          1,
+          0,
+        )
+        if (referrers.length === 0) {
+          throw new Error('Código de indicação inválido ou expirado.')
+        }
+
+        const referrerUser = referrers[0]
+
+        // 4. Proteção contra auto-indicação
+        if (referrerUser.id === userId) {
+          throw new Error('Não é permitido utilizar o próprio código de indicação.')
+        }
+
+        // 5. Criar registro na coleção 'referrals'
+        const referralsCol = txApp.findCollectionByNameOrId('referrals')
+        const referralRecord = new Record(referralsCol)
+        referralRecord.set('referrer', referrerUser.id)
+        referralRecord.set('referred', referredUser.id)
+        referralRecord.set('referral_code', rawCode)
+        referralRecord.set('xp_referrer', XP_REFERRER)
+        referralRecord.set('xp_referred', XP_REFERRED)
+        referralRecord.set('status', 'concluido')
+        txApp.save(referralRecord)
+
+        // 6. Conceder XP ao usuário que indicou (+30 XP)
+        const refMonthXp = referrerUser.getInt('xp_month') || 0
+        const refTotalXp = referrerUser.getInt('xp_total') || 0
+        referrerUser.set('xp_month', refMonthXp + XP_REFERRER)
+        referrerUser.set('xp_total', refTotalXp + XP_REFERRER)
+        const newRefLevel = Math.max(1, Math.floor((refTotalXp + XP_REFERRER) / 350) + 1)
+        if (newRefLevel > referrerUser.getInt('level')) {
+          referrerUser.set('level', newRefLevel)
+        }
+        txApp.save(referrerUser)
+
+        // 7. Conceder XP bônus de boas-vindas ao indicado (+20 XP)
+        const targetMonthXp = referredUser.getInt('xp_month') || 0
+        const targetTotalXp = referredUser.getInt('xp_total') || 0
+        referredUser.set('xp_month', targetMonthXp + XP_REFERRED)
+        referredUser.set('xp_total', targetTotalXp + XP_REFERRED)
+        const newTargetLevel = Math.max(1, Math.floor((targetTotalXp + XP_REFERRED) / 350) + 1)
+        if (newTargetLevel > referredUser.getInt('level')) {
+          referredUser.set('level', newTargetLevel)
+        }
+        txApp.save(referredUser)
+
+        // 8. In-App Notification para quem indicou
+        const notifCol = txApp.findCollectionByNameOrId('notifications')
+        const notifReferrer = new Record(notifCol)
+        notifReferrer.set('user', referrerUser.id)
+        notifReferrer.set('title', 'Amigo Convidado! +' + XP_REFERRER + ' XP 🎁')
+        notifReferrer.set(
+          'body',
+          (referredUser.getString('name') || 'Um amigo') +
+            ' acabou de entrar na comunidade com o seu link de convite. Você ganhou +' +
+            XP_REFERRER +
+            ' XP!',
+        )
+        notifReferrer.set('read', false)
+        txApp.save(notifReferrer)
+
+        // In-App Notification para o recém-chegado
+        const notifReferred = new Record(notifCol)
+        notifReferred.set('user', referredUser.id)
+        notifReferred.set('title', 'Bônus de Indicação! +' + XP_REFERRED + ' XP 🎉')
+        notifReferred.set(
+          'body',
+          'Você entrou convidado por ' +
+            (referrerUser.getString('name') || 'um colega') +
+            ' e recebeu seu bônus de boas-vindas de +' +
+            XP_REFERRED +
+            ' XP!',
+        )
+        notifReferred.set('read', false)
+        txApp.save(notifReferred)
+
+        // 9. Disparar e-mail oficial para quem indicou com remetente oficial
+        try {
+          const referrerEmail = referrerUser.getString('email')
+          if (referrerEmail && !referrerUser.getBool('disabled')) {
+            const htmlEmail =
+              '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+              '<style>' +
+              'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f6f3fb; margin: 0; padding: 24px; color: #2d264b; }' +
+              '.card { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 24px; overflow: hidden; box-shadow: 0 10px 34px rgba(139, 92, 246, 0.12); }' +
+              '.header { background: linear-gradient(135deg, #7c3aed, #ec4899); padding: 36px 24px; text-align: center; color: #ffffff; }' +
+              '.header h1 { margin: 0; font-size: 24px; font-weight: 900; }' +
+              '.header p { margin: 8px 0 0; opacity: 0.95; font-size: 13px; font-weight: 600; }' +
+              '.content { padding: 30px 24px; font-size: 14px; line-height: 1.6; }' +
+              '.bonus-badge { display: inline-block; background: #ede9fe; color: #6d28d9; padding: 6px 16px; border-radius: 99px; font-size: 13px; font-weight: 900; margin-bottom: 16px; }' +
+              '.info-box { background: linear-gradient(135deg, #faf5ff, #fdf2f8); border: 1px solid #ede9fe; border-radius: 18px; padding: 20px; margin: 20px 0; }' +
+              '.btn { display: inline-block; background: linear-gradient(135deg, #7c3aed, #ec4899); color: #ffffff !important; text-decoration: none; padding: 14px 32px; border-radius: 99px; font-weight: 800; font-size: 14px; margin-top: 10px; }' +
+              '.footer { text-align: center; font-size: 11px; color: #8c829e; padding: 22px 24px; border-top: 1px solid #f1edfb; }' +
+              '</style></head><body>' +
+              '<div class="card">' +
+              '<div class="header">' +
+              '<h1>Seu Amigo Chegou! +' +
+              XP_REFERRER +
+              ' XP 🎁</h1>' +
+              '<p>Programa de Indicação · Comunidade MudarCurso</p>' +
+              '</div>' +
+              '<div class="content">' +
+              '<div style="text-align:center;"><span class="bonus-badge">🚀 Parabéns, ' +
+              (referrerUser.getString('name') || 'Membro') +
+              '!</span></div>' +
+              '<p>Seu amigo <strong>' +
+              (referredUser.getString('name') || 'um novo estudante') +
+              '</strong> acabou de se cadastrar na Comunidade MudarCurso através do seu link exclusivo!</p>' +
+              '<div class="info-box">' +
+              '<p style="margin: 0; font-size: 14px; color: #4c1d95; font-weight: 800;">XP Creditado em sua Conta: +' +
+              XP_REFERRER +
+              ' XP</p>' +
+              '<p style="margin: 6px 0 0; font-size: 12px; color: #6b5d84;">Agora vocês podem estudar juntos, trocar resumos e disputar o Duelo Semanal de XP no ranking!</p>' +
+              '</div>' +
+              '<p>Continue compartilhando seu link para conquistar novos crachás e subir de nível mais rápido:</p>' +
+              '<div style="text-align: center;">' +
+              '<a href="' +
+              baseUrl +
+              '/comunidade/indicacoes" class="btn">Ver Minhas Indicações</a>' +
+              '</div>' +
+              '</div>' +
+              '<div class="footer">' +
+              'Comunidade MudarCurso · Foco, Rotina e Resultados · <a href="' +
+              baseUrl +
+              '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
+              '</div>' +
+              '</div></body></html>'
+
+            const mailMsg = new MailerMessage()
+            mailMsg.from = { address: senderAddr, name: senderName }
+            mailMsg.to = [{ address: referrerEmail, name: referrerUser.getString('name') }]
+            mailMsg.subject =
+              '🎉 Seu amigo entrou na Comunidade MudarCurso! (+' + XP_REFERRER + ' XP para você)'
+            mailMsg.html = htmlEmail
+            $app.newMailClient().send(mailMsg)
+          }
+        } catch (mailErr) {
+          console.warn('Aviso: falha ao enviar e-mail de indicação:', mailErr)
+        }
+
+        result = {
+          success: true,
+          referral_id: referralRecord.id,
+          referrer_name: referrerUser.getString('name'),
+          xp_referrer: XP_REFERRER,
+          xp_referred: XP_REFERRED,
+        }
+      })
+    } catch (err) {
+      console.error('Erro ao reivindicar indicação:', err)
+      return e.json(400, { error: err.message || 'Falha ao processar código de indicação' })
+    }
+
+    return e.json(200, result)
+  },
+  $apis.requireAuth(),
+)

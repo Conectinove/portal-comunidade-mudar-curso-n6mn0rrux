@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Compass,
   FileCheck2,
+  FileDown,
   Gift,
   GraduationCap,
   Home,
@@ -17,6 +18,7 @@ import {
   MessageSquareText,
   Moon,
   Plus,
+  UserPlus,
   Settings,
   Share2,
   ShieldAlert,
@@ -68,6 +70,9 @@ const navItems: NavItem[] = [
   { label: 'Metas', path: '/comunidade/metas', icon: Target },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
   { label: 'Certificados', path: '/comunidade/certificados', icon: Award },
+  { label: 'Materiais', path: '/comunidade/materiais', icon: FileDown },
+  { label: 'Calendário', path: '/comunidade/calendario', icon: CalendarDays },
+  { label: 'Indicações', path: '/comunidade/indicacoes', icon: UserPlus },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
   { label: 'Grupos', path: '/comunidade/grupos', icon: UsersRound },
   { label: 'Ranking & Recordes', path: '/comunidade/ranking', icon: Trophy },
@@ -247,10 +252,12 @@ export default function Layout() {
   const quickActions = [
     { label: 'Ir para Sala de Aula', icon: GraduationCap, path: '/comunidade/sala-de-aula' },
     { label: 'Fazer Simulado & Ganhar XP', icon: Zap, path: '/comunidade/simulado' },
+    { label: 'Materiais de Apoio (PDFs)', icon: FileDown, path: '/comunidade/materiais' },
+    { label: 'Calendário Unificado', icon: CalendarDays, path: '/comunidade/calendario' },
+    { label: 'Convidar Amigo (+30 XP)', icon: UserPlus, path: '/comunidade/indicacoes' },
     { label: 'Meus Certificados', icon: Award, path: '/comunidade/certificados' },
     { label: 'Metas Mensais', icon: Target, path: '/comunidade/metas' },
     { label: 'Nova publicação', icon: MessageSquareText, path: '/comunidade/feed?criar=1' },
-    { label: 'Novo evento', icon: CalendarDays, path: '/comunidade/eventos' },
     { label: 'Registrar humor', icon: Compass, path: '/comunidade/humor?registrar=1' },
   ]
 
@@ -466,6 +473,18 @@ export default function Layout() {
                     <Award />
                     Certificados Emitidos
                   </Link>
+                  <Link className="sheet-nav-item" to="/comunidade/materiais">
+                    <FileDown />
+                    Materiais para Download
+                  </Link>
+                  <Link className="sheet-nav-item" to="/comunidade/calendario">
+                    <CalendarDays />
+                    Calendário Unificado
+                  </Link>
+                  <Link className="sheet-nav-item" to="/comunidade/indicacoes">
+                    <UserPlus />
+                    Indicações (Ganhe XP)
+                  </Link>
                   <Link className="sheet-nav-item" to="/comunidade/metas">
                     <Target />
                     Metas Mensais (Planner 360)
@@ -605,6 +624,18 @@ export default function Layout() {
               <Link className="sheet-nav-item" to="/comunidade/humor">
                 <Compass />
                 Humor
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/materiais">
+                <FileDown />
+                Materiais para Download
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/calendario">
+                <CalendarDays />
+                Calendário Unificado
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/indicacoes">
+                <UserPlus />
+                Indicações (Ganhe XP)
               </Link>
               <Link className="sheet-nav-item" to="/comunidade/membros">
                 <UsersRound />

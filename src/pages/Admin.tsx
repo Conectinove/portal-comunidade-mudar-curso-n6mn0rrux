@@ -10,6 +10,7 @@ import {
   Clock,
   Copy,
   Eye,
+  FileDown,
   Flame,
   Gift,
   GraduationCap,
@@ -35,6 +36,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
+import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
 import { CommunityHealthTab } from '@/components/admin/CommunityHealthTab'
 import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { Navigate } from 'react-router-dom'
@@ -799,6 +801,10 @@ export default function Admin() {
                 {stats.pendingRedemptionsCount}
               </span>
             )}
+          </TabsTrigger>
+          <TabsTrigger value="materials" className="rounded-xl font-black text-xs gap-1.5">
+            <FileDown className="h-3.5 w-3.5" />
+            Materiais de Apoio
           </TabsTrigger>
           <TabsTrigger value="members" className="rounded-xl font-black text-xs gap-1.5">
             <Users className="h-3.5 w-3.5" />
@@ -1655,6 +1661,11 @@ export default function Admin() {
               </table>
             </div>
           </Surface>
+        </TabsContent>
+
+        {/* TAB 3.5: MATERIAIS DE APOIO (PDFs E RESUMOS) */}
+        <TabsContent value="materials" className="space-y-4">
+          <AdminMaterialsTab />
         </TabsContent>
 
         {/* TAB 4: CONFIGURAÇÕES DO ADMIN */}

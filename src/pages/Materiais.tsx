@@ -1,0 +1,381 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  BookOpen,
+  CalendarDays,
+  Download,
+  ExternalLink,
+  FileDown,
+  FileText,
+  Filter,
+  GraduationCap,
+  Layers,
+  Plus,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { EmptyState, LoadingState, PageHeader, Surface } from '@/components/community/CommunityUI'
+import { useAuth } from '@/contexts/AuthContext'
+import { cn } from '@/lib/utils'
+import { fileUrl, incrementMaterialDownload, listStudyMaterials } from '@/services/community'
+import type { StudyMaterialRecord, StudyMaterialTrack, StudyMaterialType } from '@/types/community'
+
+const TRACK_LIST: { id: string; label: string; emoji: string }[] = [
+  { id: 'todas', label: 'Todas as Trilhas', emoji: '🌟' },
+  { id: 'Português', label: 'Português', emoji: '📚' },
+  { id: 'Matemática', label: 'Matemática', emoji: '📐' },
+  { id: 'Redação', label: 'Redação', emoji: '✍️' },
+  { id: 'Informática', label: 'Informática', emoji: '💻' },
+  { id: 'Metodologia & Rotina', label: 'Metodologia & Rotina', emoji: '🎯' },
+  { id: 'Geral', label: 'Geral', emoji: '🧭' },
+]
+
+const trackColors: Record<string, { bg: string; text: string; badge: string }> = {
+  Português: {
+    bg: 'from-violet-500/10 to-indigo-500/10',
+    text: 'text-violet-700 dark:text-violet-300',
+    badge: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
+  },
+  Matemática: {
+    bg: 'from-pink-500/10 to-rose-500/10',
+    text: 'text-pink-700 dark:text-pink-300',
+    badge: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300',
+  },
+  Redação: {
+    bg: 'from-amber-500/10 to-orange-500/10',
+    text: 'text-amber-700 dark:text-amber-300',
+    badge: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+  },
+  Informática: {
+    bg: 'from-cyan-500/10 to-blue-500/10',
+    text: 'text-cyan-700 dark:text-cyan-300',
+    badge: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300',
+  },
+  'Metodologia & Rotina': {
+    bg: 'from-emerald-500/10 to-teal-500/10',
+    text: 'text-emerald-700 dark:text-emerald-300',
+    badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+  },
+  Geral: {
+    bg: 'from-purple-500/10 to-pink-500/10',
+    text: 'text-purple-700 dark:text-purple-300',
+    badge: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300',
+  },
+}
+
+export default function Materiais() {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+
+  const [materials, setMaterials] = useState<StudyMaterialRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedTrack, setSelectedTrack] = useState<string>('todas')
+  const [selectedType, setSelectedType] = useState<string>('todos')
+  const [searchQuery, setSearchQuery] = useState<string>('')
+
+  const loadMaterials = async () => {
+    try {
+      const data = await listStudyMaterials({
+        track: selectedTrack,
+        type: selectedType,
+        search: searchQuery,
+      })
+      setMaterials(data)
+    } catch {
+      toast.error('Não foi possível carregar os materiais de apoio.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadMaterials()
+  }, [selectedTrack, selectedType, searchQuery])
+
+  const handleDownload = async (item: StudyMaterialRecord) => {
+    void incrementMaterialDownload(item.id)
+    setMaterials((prev) =>
+      prev.map((m) =>
+        m.id === item.id ? { ...m, downloads_count: (m.downloads_count || 0) + 1 } : m,
+      ),
+    )
+
+    if (item.file) {
+      const url = fileUrl(item, item.file)
+      window.open(url, '_blank')
+    } else if (item.external_url) {
+      window.open(item.external_url, '_blank')
+    } else {
+      toast.info('Material disponível para leitura na Sala de Aula.')
+    }
+  }
+
+  const trackStats = useMemo(() => {
+    const stats: Record<string, number> = {}
+    for (const m of materials) {
+      stats[m.track] = (stats[m.track] || 0) + 1
+    }
+    return stats
+  }, [materials])
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        eyebrow="PLANNER 360 · MATERIAIS DE APOIO"
+        title="Materiais para Download & Resumos"
+        description="Acesse PDFs imprimíveis, mapas conceituais, compêndios de fórmulas e resumos estratégicos organizados por cada trilha da Sala de Aula."
+        action={
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <Button asChild className="gradient-button rounded-full text-xs font-black shadow-sm">
+                <Link to="/comunidade/admin">
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Gerenciar Materiais (Admin)
+                </Link>
+              </Button>
+            )}
+            <span className="soft-badge">
+              <Sparkles className="mr-1 h-3.5 w-3.5 text-violet-600" />
+              {materials.length} materiais disponíveis
+            </span>
+          </div>
+        }
+      />
+
+      {/* Barra de Filtros e Busca */}
+      <Surface className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar material por título, tema ou palavra-chave…"
+              className="rounded-2xl pl-10 text-xs h-10 bg-background font-semibold"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Filter className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+            <span className="text-xs font-black text-muted-foreground uppercase">Formato:</span>
+            <div className="flex items-center rounded-2xl bg-violet-50 p-1 dark:bg-white/5">
+              <button
+                onClick={() => setSelectedType('todos')}
+                className={cn(
+                  'rounded-xl px-3 py-1.5 text-xs font-extrabold transition',
+                  selectedType === 'todos'
+                    ? 'bg-white text-violet-700 shadow-sm dark:bg-card dark:text-violet-300'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Todos
+              </button>
+              <button
+                onClick={() => setSelectedType('PDF')}
+                className={cn(
+                  'rounded-xl px-3 py-1.5 text-xs font-extrabold transition',
+                  selectedType === 'PDF'
+                    ? 'bg-white text-violet-700 shadow-sm dark:bg-card dark:text-violet-300'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                📄 PDFs
+              </button>
+              <button
+                onClick={() => setSelectedType('Resumo')}
+                className={cn(
+                  'rounded-xl px-3 py-1.5 text-xs font-extrabold transition',
+                  selectedType === 'Resumo'
+                    ? 'bg-white text-violet-700 shadow-sm dark:bg-card dark:text-violet-300'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                💡 Resumos
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Pílulas de Trilha */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 no-scrollbar">
+          {TRACK_LIST.map((t) => {
+            const isSelected = selectedTrack === t.id
+            const count = t.id === 'todas' ? materials.length : trackStats[t.id] || 0
+            return (
+              <button
+                key={t.id}
+                onClick={() => setSelectedTrack(t.id)}
+                className={cn(
+                  'flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-extrabold transition whitespace-nowrap shrink-0 border',
+                  isSelected
+                    ? 'border-violet-300 bg-gradient-to-r from-violet-600 to-pink-500 text-white shadow-sm dark:border-violet-600'
+                    : 'border-violet-100 bg-white text-foreground hover:bg-violet-50 dark:border-white/10 dark:bg-card dark:hover:bg-white/5',
+                )}
+              >
+                <span>{t.emoji}</span>
+                <span>{t.label}</span>
+                {t.id !== 'todas' && (
+                  <span
+                    className={cn(
+                      'ml-1 rounded-full px-1.5 py-0.2 text-[10px]',
+                      isSelected
+                        ? 'bg-white/20 text-white'
+                        : 'bg-violet-100 text-violet-700 dark:bg-white/10 dark:text-violet-300',
+                    )}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </Surface>
+
+      {/* Grid de Materiais */}
+      {loading ? (
+        <LoadingState label="Carregando biblioteca de materiais…" />
+      ) : materials.length === 0 ? (
+        <EmptyState
+          icon={<BookOpen className="h-6 w-6" />}
+          title={
+            selectedTrack !== 'todas'
+              ? `Nenhum material encontrado para ${selectedTrack}`
+              : 'Nenhum material encontrado'
+          }
+          description="Nenhum arquivo ou resumo corresponde aos filtros selecionados. Explore as videoaulas completas na Sala de Aula ou alterne o filtro de trilha."
+          action={
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedTrack('todas')
+                  setSelectedType('todos')
+                  setSearchQuery('')
+                }}
+                className="rounded-full text-xs font-bold"
+              >
+                Limpar filtros
+              </Button>
+              <Button asChild size="sm" className="gradient-button rounded-full text-xs font-black">
+                <Link to="/comunidade/sala-de-aula">
+                  <GraduationCap className="mr-1.5 h-4 w-4" />
+                  Ir para Sala de Aula
+                </Link>
+              </Button>
+            </div>
+          }
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {materials.map((item) => {
+            const colors = trackColors[item.track] || {
+              bg: 'from-violet-500/10 to-pink-500/10',
+              text: 'text-violet-700 dark:text-violet-300',
+              badge: 'bg-violet-100 text-violet-700',
+            }
+
+            return (
+              <Surface
+                key={item.id}
+                className={cn(
+                  'group flex flex-col justify-between overflow-hidden p-5 transition hover:shadow-md border border-violet-100 dark:border-white/10',
+                  `bg-gradient-to-br ${colors.bg}`,
+                )}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      className={cn(
+                        'rounded-full px-2.5 py-0.5 text-[11px] font-black',
+                        colors.badge,
+                      )}
+                    >
+                      {item.track}
+                    </span>
+                    <span className="flex items-center gap-1 rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground shadow-2xs dark:bg-white/10">
+                      {item.type === 'PDF' ? '📄 PDF' : '💡 Resumo'}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-3 text-base font-black leading-snug text-foreground group-hover:text-violet-600 transition">
+                    {item.title}
+                  </h3>
+
+                  {item.description && (
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground line-clamp-3">
+                      {item.description}
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-5 pt-3 border-t border-violet-100/70 dark:border-white/10 flex items-center justify-between">
+                  <div className="text-[11px] font-bold text-muted-foreground">
+                    <span>{item.file_size_formatted || '1.8 MB'}</span>
+                    <span className="mx-1.5">·</span>
+                    <span>{item.downloads_count || 0} downloads</span>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    onClick={() => handleDownload(item)}
+                    className="gradient-button rounded-full text-xs font-black shadow-xs h-8 px-3"
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    Baixar
+                  </Button>
+                </div>
+              </Surface>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Banner Informativo Planner 360 */}
+      <Surface className="p-6 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 text-white shadow-md">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="space-y-1 text-center sm:text-left">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 text-xs font-black uppercase tracking-wider">
+              <Layers className="h-3.5 w-3.5" />
+              Método Planner 360 Integrado
+            </span>
+            <h3 className="text-lg font-black">Precisa de suporte enquanto estuda o resumo?</h3>
+            <p className="text-xs text-white/90 max-w-xl">
+              Nossa Sala de Aula traz as videoaulas correspondentes a estes materiais, e o
+              Assistente IA pedagógico tira dúvidas a qualquer momento.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              asChild
+              className="rounded-full bg-white text-xs font-black text-violet-700 hover:bg-white/90 shadow-sm"
+            >
+              <Link to="/comunidade/sala-de-aula">Assistir Aulas</Link>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              className="rounded-full border-white/40 text-xs font-black text-white hover:bg-white/10"
+            >
+              <Link to="/comunidade/assistente">Tirar Dúvida com IA</Link>
+            </Button>
+          </div>
+        </div>
+      </Surface>
+    </div>
+  )
+}

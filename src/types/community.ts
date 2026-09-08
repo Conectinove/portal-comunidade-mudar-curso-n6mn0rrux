@@ -11,6 +11,86 @@ export type UserRecord = RecordModel & {
   level: number
   streak: number
   bio?: string
+  referral_code?: string
+}
+
+export type StudyMaterialType = 'PDF' | 'Resumo'
+export type StudyMaterialTrack =
+  | 'Português'
+  | 'Matemática'
+  | 'Redação'
+  | 'Informática'
+  | 'Metodologia & Rotina'
+  | 'Geral'
+
+export type StudyMaterialRecord = RecordModel & {
+  title: string
+  description?: string
+  track: StudyMaterialTrack
+  type: StudyMaterialType
+  file?: string
+  external_url?: string
+  file_size_bytes?: number
+  file_size_formatted?: string
+  downloads_count?: number
+  uploaded_by?: string
+  expand?: {
+    uploaded_by?: UserRecord
+  }
+}
+
+export type ReferralStatus = 'concluido' | 'cancelado'
+
+export type ReferralRecord = RecordModel & {
+  referrer: string
+  referred: string
+  referral_code: string
+  xp_referrer?: number
+  xp_referred?: number
+  status: ReferralStatus
+  expand?: {
+    referrer?: UserRecord
+    referred?: UserRecord
+  }
+}
+
+export type ReferralLookupResult = {
+  valid: boolean
+  code: string
+  referrer_id: string
+  referrer_name: string
+  bonus_xp_referrer: number
+  bonus_xp_referred: number
+}
+
+export type ReferralClaimResult = {
+  success: boolean
+  referral_id: string
+  referrer_name: string
+  xp_referrer: number
+  xp_referred: number
+}
+
+export type CalendarUnifiedItemType = 'event' | 'challenge' | 'goal'
+
+export type CalendarUnifiedItem = {
+  id: string
+  type: CalendarUnifiedItemType
+  title: string
+  description?: string
+  date: string // ISO string or YYYY-MM-DD
+  endDate?: string
+  track?: string
+  category?: string
+  targetUrl: string
+  actionLabel: string
+  highlight?: boolean
+  isConfirmed?: boolean
+  isCompleted?: boolean
+  daysRemaining?: number
+  hoursRemaining?: number
+  badgeText: string
+  badgeColor: string
 }
 
 export type PostStatus = 'publicado' | 'pendente' | 'reprovado'

@@ -29,6 +29,11 @@ import type {
   QuizWeeklyRankingItem,
   UserRecord,
   UserSettingsRecord,
+  StudyMaterialRecord,
+  ReferralRecord,
+  ReferralLookupResult,
+  ReferralClaimResult,
+  CalendarUnifiedItem,
 } from '@/types/community'
 
 const apiBase = (import.meta.env.VITE_POCKETBASE_URL || '').replace(/\/$/, '')
@@ -2596,4 +2601,217 @@ export async function evaluateUserOnboardingProgress(): Promise<{
     allCompleted,
     welcomeVideoWatched,
   }
+}
+
+/* ==========================================================================
+   MATERIAIS DE APOIO PARA DOWNLOAD (PDFs & RESUMOS POR TRILHA)
+   ========================================================================== */
+
+export async function listStudyMaterials(options?: {
+  track?: string
+  type?: string
+  search?: string
+}): Promise<StudyMaterialRecord[]> {
+  const filters: string[] = []
+  if (options?.track && options.track !== 'todas') {
+    filters.push(`track = "${options.track}"`)
+  }
+  if (options?.type && options.type !== 'todos') {
+    filters.push(`type = "${options.type}"`)
+  }
+  if (options?.search?.trim()) {
+    const q = options.search.trim().replace(/"/g, '')
+    filters.push(`(title ~ "${q}" || description ~ "${q}")`)
+  }
+
+  const filter = filters.length > 0 ? filters.join(' && ') : ''
+  const records = await pb.collection<StudyMaterialRecord>('study_materials').getFullList({
+    filter,
+    sort: '-created',
+    expand: 'uploaded_by',
+  })
+  return records
+}
+
+export async function createStudyMaterial(formData: FormData): Promise<StudyMaterialRecord> {
+  const record = await pb.collection<StudyMaterialRecord>('study_materials').create(formData, {
+    expand: 'uploaded_by',
+  })
+  return record
+}
+
+export async function updateStudyMaterial(
+  id: string,
+  formData: FormData | Partial<StudyMaterialRecord>,
+): Promise<StudyMaterialRecord> {
+  const record = await pb.collection<StudyMaterialRecord>('study_materials').update(id, formData, {
+    expand: 'uploaded_by',
+  })
+  return record
+}
+
+export async function deleteStudyMaterial(id: string): Promise<boolean> {
+  await pb.collection('study_materials').delete(id)
+  return true
+}
+
+export async function incrementMaterialDownload(id: string): Promise<void> {
+  try {
+    const current = await pb.collection<StudyMaterialRecord>('study_materials').getOne(id)
+    const newCount = (current.downloads_count || 0) + 1
+    await pb.collection('study_materials').update(id, { downloads_count: newCount })
+  } catch (err) {
+    console.warn('Não foi possível incrementar contador de download:', err)
+  }
+}
+
+/* ==========================================================================
+   PROGRAMA DE INDICAÇÃO ("CONVIDE UM AMIGO E GANHE XP")
+   ========================================================================== */
+
+export async function lookupReferralCode(code: string): Promise<ReferralLookupResult | null> {
+  if (!code?.trim()) return null
+  try {
+    const res = await fetch(
+      `${backendUrl}/backend/v1/referrals/lookup/${encodeURIComponent(code.trim())}`,
+    )
+    if (!res.ok) return null
+    return (await res.json()) as ReferralLookupResult
+  } catch {
+    return null
+  }
+}
+
+export async function claimReferralCode(code: string): Promise<ReferralClaimResult> {
+  const token = pb.authStore.token
+  const res = await fetch(`${backendUrl}/backend/v1/referrals/claim`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ referral_code: code.trim().toUpperCase() }),
+  })
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}))
+    throw new Error(errorData.error || 'Não foi possível validar o código de indicação.')
+  }
+
+  return (await res.json()) as ReferralClaimResult
+}
+
+export async function listUserReferrals(): Promise<ReferralRecord[]> {
+  const user = pb.authStore.record
+  if (!user) return []
+  return await pb.collection<ReferralRecord>('referrals').getFullList({
+    filter: `referrer = "${user.id}"`,
+    sort: '-created',
+    expand: 'referred',
+  })
+}
+
+/* ==========================================================================
+   CALENDÁRIO UNIFICADO DO PLANNER 360 (EVENTOS, DESAFIOS & METAS)
+   ========================================================================== */
+
+export async function listUnifiedCalendarItems(): Promise<CalendarUnifiedItem[]> {
+  const user = pb.authStore.record
+  const [events, weeklyQuizzes, goals] = await Promise.all([
+    listEvents().catch(() => [] as EventRecord[]),
+    pb
+      .collection<QuizRecord>('quizzes')
+      .getFullList({
+        filter: 'published = true && is_weekly_challenge = true',
+        sort: '-challenge_starts_at',
+      })
+      .catch(() => [] as QuizRecord[]),
+    listMonthlyGoals().catch(() => [] as MonthlyGoalRecord[]),
+  ])
+
+  const items: CalendarUnifiedItem[] = []
+
+  // 1. Eventos da comunidade
+  for (const ev of events) {
+    const isAttending = user ? ev.attendees?.includes(user.id) : false
+    items.push({
+      id: `event-${ev.id}`,
+      type: 'event',
+      title: ev.title,
+      description: ev.description,
+      date: ev.date,
+      category: ev.type,
+      targetUrl: '/comunidade/eventos',
+      actionLabel: isAttending ? 'Presença Confirmada' : 'Confirmar Presença',
+      highlight: isAttending,
+      isConfirmed: isAttending,
+      badgeText: ev.type,
+      badgeColor: 'violet',
+    })
+  }
+
+  // 2. Janelas de Desafio Semanal (Início e Fim)
+  for (const quiz of weeklyQuizzes) {
+    if (quiz.challenge_starts_at) {
+      items.push({
+        id: `challenge-start-${quiz.id}`,
+        type: 'challenge',
+        title: `Início do Desafio: ${quiz.title}`,
+        description: `Bônus extra de +${quiz.challenge_bonus_xp || 50} XP para quem concluir durante a janela!`,
+        date: quiz.challenge_starts_at,
+        endDate: quiz.challenge_ends_at,
+        track: quiz.track,
+        category: 'Desafio Semanal',
+        targetUrl: '/comunidade/simulado',
+        actionLabel: 'Abrir Simulado & Fazer Desafio',
+        highlight: true,
+        badgeText: 'Desafio Início',
+        badgeColor: 'amber',
+      })
+    }
+    if (quiz.challenge_ends_at) {
+      items.push({
+        id: `challenge-end-${quiz.id}`,
+        type: 'challenge',
+        title: `Último Dia: ${quiz.title}`,
+        description: 'Encerramento da janela de pontuação extra do Desafio Semanal.',
+        date: quiz.challenge_ends_at,
+        track: quiz.track,
+        category: 'Desafio Semanal',
+        targetUrl: '/comunidade/simulado',
+        actionLabel: 'Completar Desafio Agora',
+        highlight: false,
+        badgeText: 'Prazo Final Desafio',
+        badgeColor: 'pink',
+      })
+    }
+  }
+
+  // 3. Prazos do Mapa de Metas Mensais
+  // Para metas semanais (week 1..4), mapear para datas coerentes do mês vigente
+  for (const goal of goals) {
+    // Ex: "2026-09" e week 1 => dia 07; week 2 => dia 14; week 3 => dia 21; week 4 => dia 28
+    const month = goal.month || new Date().toISOString().slice(0, 7)
+    const week = goal.week || 1
+    const day = Math.min(28, week * 7)
+    const dayStr = String(day).padStart(2, '0')
+    const calculatedDate = `${month}-${dayStr}T23:59:59.000Z`
+
+    items.push({
+      id: `goal-${goal.id}`,
+      type: 'goal',
+      title: `Meta: ${goal.title}`,
+      description: `Progresso: ${goal.current}/${goal.target} ${goal.unit} (${goal.completed ? 'Concluída 🎉' : 'Em andamento'})`,
+      date: calculatedDate,
+      category: goal.category,
+      targetUrl: '/comunidade/metas',
+      actionLabel: goal.completed ? 'Ver no Mapa de Metas' : 'Atualizar Meta',
+      highlight: false,
+      isCompleted: goal.completed,
+      badgeText: `Meta Sem. ${week}`,
+      badgeColor: goal.completed ? 'emerald' : 'sky',
+    })
+  }
+
+  return items
 }
