@@ -3499,3 +3499,161 @@ export async function updateCoupon(
 export async function deleteCoupon(id: string): Promise<boolean> {
   return pb.collection('coupons').delete(id)
 }
+
+// ============================================================================
+// ONBOARDING AUTOMATIZADO
+// ============================================================================
+
+export async function listOnboardingSteps(): Promise<
+  import('@/types/community').OnboardingStepRecord[]
+> {
+  try {
+    return await pb
+      .collection('onboarding_steps')
+      .getFullList<import('@/types/community').OnboardingStepRecord>({
+        filter: 'active = true',
+        sort: 'order',
+      })
+  } catch (err) {
+    console.warn('listOnboardingSteps error:', err)
+    return []
+  }
+}
+
+export async function listOnboardingStepVersions(
+  stepId?: string,
+): Promise<import('@/types/community').OnboardingStepVersionRecord[]> {
+  try {
+    const filter = stepId ? `step = "${stepId}"` : "id != ''"
+    return await pb
+      .collection('onboarding_step_versions')
+      .getFullList<import('@/types/community').OnboardingStepVersionRecord>({
+        filter,
+        sort: '-version_number',
+      })
+  } catch (err) {
+    console.warn('listOnboardingStepVersions error:', err)
+    return []
+  }
+}
+
+export async function saveOnboardingStep(payload: {
+  id: string
+  title?: string
+  description?: string
+  weight?: number
+  weight_percentage?: number
+  message_template?: string
+  channel_whatsapp?: boolean
+  channel_email?: boolean
+  channel_site?: boolean
+  change_note?: string
+}): Promise<{
+  success: boolean
+  step: import('@/types/community').OnboardingStepRecord
+  new_version_created: boolean
+  current_version: number
+}> {
+  return await pb.send('/backend/v1/onboarding/steps/save', {
+    method: 'POST',
+    body: payload,
+  })
+}
+
+export async function listOnboardingAccounts(): Promise<
+  import('@/types/community').OnboardingAccountRecord[]
+> {
+  try {
+    return await pb
+      .collection('onboarding_accounts')
+      .getFullList<import('@/types/community').OnboardingAccountRecord>({
+        sort: '-created',
+        expand: 'enrollment,user',
+      })
+  } catch (err) {
+    console.warn('listOnboardingAccounts error:', err)
+    return []
+  }
+}
+
+export async function createOnboardingAccount(
+  data: Partial<import('@/types/community').OnboardingAccountRecord>,
+): Promise<import('@/types/community').OnboardingAccountRecord> {
+  return pb
+    .collection('onboarding_accounts')
+    .create<import('@/types/community').OnboardingAccountRecord>({
+      ...data,
+      is_active: data.is_active !== false,
+      progress_status: data.progress_status || 'no_prazo',
+      current_step: data.current_step || 1,
+      days_active: data.days_active || 1,
+      failures_count: data.failures_count || 0,
+      last_step_advanced_at: new Date().toISOString(),
+    })
+}
+
+export async function updateOnboardingAccount(
+  id: string,
+  data: Partial<import('@/types/community').OnboardingAccountRecord>,
+): Promise<import('@/types/community').OnboardingAccountRecord> {
+  return pb
+    .collection('onboarding_accounts')
+    .update<import('@/types/community').OnboardingAccountRecord>(id, data)
+}
+
+export async function deleteOnboardingAccount(id: string): Promise<boolean> {
+  return pb.collection('onboarding_accounts').delete(id)
+}
+
+export async function listOnboardingEvents(
+  accountId?: string,
+): Promise<import('@/types/community').OnboardingEventRecord[]> {
+  try {
+    const filter = accountId ? `account = "${accountId}"` : "id != ''"
+    return await pb
+      .collection('onboarding_events')
+      .getFullList<import('@/types/community').OnboardingEventRecord>({
+        filter,
+        sort: '-created',
+        expand: 'account',
+      })
+  } catch (err) {
+    console.warn('listOnboardingEvents error:', err)
+    return []
+  }
+}
+
+export async function dispatchOnboardingAction(payload: {
+  account_id?: string
+  account_ids?: string[]
+  advance?: boolean
+  batch?: boolean
+}): Promise<{
+  success: boolean
+  processed_count: number
+  results: Array<{
+    account_id: string
+    account_name: string
+    step_order?: number
+    step_title?: string
+    step_version?: number
+    status?: string
+    message?: string
+    events?: Array<{ channel: string; status: string }>
+    failures?: number
+    error?: string
+  }>
+}> {
+  return await pb.send('/backend/v1/onboarding/dispatch', {
+    method: 'POST',
+    body: payload,
+  })
+}
+
+export async function getOnboardingPerformance(): Promise<
+  import('@/types/community').OnboardingPerformanceResponse
+> {
+  return await pb.send('/backend/v1/onboarding/performance', {
+    method: 'GET',
+  })
+}

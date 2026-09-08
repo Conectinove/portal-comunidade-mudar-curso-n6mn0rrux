@@ -276,6 +276,57 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (e) => {
                   timeout: 10,
                 })
               }
+
+              // Iniciar conta no Onboarding Automatizado (Etapa 1: Boas-vindas & Acesso)
+              try {
+                const onbAccCol = $app.findCollectionByNameOrId('onboarding_accounts')
+                const onbEventsCol = $app.findCollectionByNameOrId('onboarding_events')
+                const existingOnb = $app.findRecordsByFilter(
+                  'onboarding_accounts',
+                  'enrollment = "' + enrollment.id + '"',
+                  'created',
+                  1,
+                  0,
+                )
+
+                if (existingOnb.length === 0) {
+                  const onbRec = new Record(onbAccCol)
+                  onbRec.set('name', enrollment.getString('student_name') || 'Aluno')
+                  onbRec.set('phone', studentPhone || '')
+                  onbRec.set('email', enrollment.getString('student_email') || '')
+                  onbRec.set('product', 'SERPRÓ')
+                  onbRec.set('enrollment', enrollment.id)
+                  if (studentUserId) onbRec.set('user', studentUserId)
+                  onbRec.set('is_active', true)
+                  onbRec.set('progress_status', 'no_prazo')
+                  onbRec.set('current_step', 1)
+                  onbRec.set('days_active', 1)
+                  onbRec.set('failures_count', 0)
+                  onbRec.set('last_step_advanced_at', new Date().toISOString())
+                  onbRec.set('notes', 'Criado automaticamente via confirmação Asaas')
+                  $app.save(onbRec)
+
+                  const ev = new Record(onbEventsCol)
+                  ev.set('account', onbRec.id)
+                  ev.set('step_order', 1)
+                  ev.set('step_title', 'Boas-vindas & Acesso')
+                  ev.set('channel', 'whatsapp')
+                  ev.set('status', 'enviado')
+                  ev.set('version_used', 1)
+                  ev.set('recipient', studentPhone || 'whatsapp')
+                  ev.set('attempts', 1)
+                  ev.set(
+                    'dispatched_message',
+                    'Boas-vindas disparado automaticamente no pagamento Asaas',
+                  )
+                  $app.save(ev)
+                }
+              } catch (onbErr) {
+                console.warn(
+                  'Aviso: falha ao vincular onboarding automático ao pagamento Asaas:',
+                  onbErr,
+                )
+              }
             }
           }
         } catch (waErr) {

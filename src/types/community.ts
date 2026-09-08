@@ -1061,6 +1061,105 @@ export interface NurtureStatusResponse {
   }>
 }
 
+export interface OnboardingStepRecord {
+  id: string
+  order: number
+  title: string
+  description?: string
+  weight: number
+  weight_percentage: number
+  message_template: string
+  channel_whatsapp: boolean
+  channel_email: boolean
+  channel_site: boolean
+  current_version: number
+  active: boolean
+  created: string
+  updated: string
+}
+
+export interface OnboardingStepVersionRecord {
+  id: string
+  step: string
+  version_number: number
+  title: string
+  description?: string
+  weight: number
+  weight_percentage: number
+  message_template: string
+  channel_whatsapp: boolean
+  channel_email: boolean
+  channel_site: boolean
+  change_note?: string
+  created: string
+  updated: string
+}
+
+export type OnboardingProgressStatus = 'no_prazo' | 'atrasado' | 'em_risco' | 'concluido'
+
+export interface OnboardingAccountRecord {
+  id: string
+  name: string
+  phone?: string
+  email?: string
+  product?: string
+  enrollment?: string
+  user?: string
+  is_active: boolean
+  progress_status: OnboardingProgressStatus
+  current_step: number
+  days_active: number
+  failures_count: number
+  last_step_advanced_at?: string
+  completed_at?: string
+  notes?: string
+  created: string
+  updated: string
+  expand?: {
+    enrollment?: EnrollmentRecord
+    user?: UserRecord
+  }
+}
+
+export interface OnboardingEventRecord {
+  id: string
+  account: string
+  step_order?: number
+  step_title?: string
+  channel: 'whatsapp' | 'email' | 'site'
+  status: 'enviado' | 'falhou' | 'lido' | 'pendente'
+  version_used?: number
+  dispatched_message?: string
+  recipient?: string
+  attempts?: number
+  error_details?: string
+  created: string
+  updated: string
+  expand?: {
+    account?: OnboardingAccountRecord
+  }
+}
+
+export interface OnboardingPerformanceResponse {
+  summary: {
+    total_accounts: number
+    active_accounts: number
+    inactive_accounts: number
+    no_prazo: number
+    atrasado: number
+    em_risco: number
+    concluido: number
+    completion_rate: number
+  }
+  channels: {
+    whatsapp: { total: number; enviado: number; falhou: number }
+    email: { total: number; enviado: number; falhou: number }
+    site: { total: number; enviado: number; falhou: number }
+  }
+  step_distribution: Record<number, number>
+  recent_events_count: number
+}
+
 export const moodMeta: Record<
   MoodValue,
   { emoji: string; label: string; color: string; score: number }

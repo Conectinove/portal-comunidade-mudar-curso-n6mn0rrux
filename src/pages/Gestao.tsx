@@ -23,9 +23,11 @@ import {
   Copy,
   RefreshCw,
   FileDown,
+  MessageSquare,
 } from 'lucide-react'
 import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
+import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -835,7 +837,7 @@ export default function Gestao() {
         <TabsList
           className={cn(
             'grid h-auto p-1.5 rounded-2xl bg-violet-100/60 dark:bg-violet-950/40',
-            isAdmin ? 'grid-cols-2 md:grid-cols-5' : 'grid-cols-2 md:grid-cols-4',
+            isAdmin ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-6' : 'grid-cols-2 md:grid-cols-4',
           )}
         >
           <TabsTrigger value="turmas" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
@@ -861,6 +863,15 @@ export default function Gestao() {
             >
               <DollarSign className="h-4 w-4 text-emerald-500" />
               Financeiro
+            </TabsTrigger>
+          )}
+          {isAdmin && (
+            <TabsTrigger
+              value="onboarding"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5"
+            >
+              <MessageSquare className="h-4 w-4 text-pink-500" />
+              Onboarding
             </TabsTrigger>
           )}
         </TabsList>
@@ -2156,6 +2167,18 @@ export default function Gestao() {
               onUpdated={() => {
                 void loadFinancialData()
               }}
+            />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA 6: ONBOARDING AUTOMATIZADO (ADMIN) */}
+        {/* ============================================================== */}
+        {isAdmin && (
+          <TabsContent value="onboarding" className="space-y-6">
+            <AdminOnboardingTab
+              enrollments={financialEnrollments.length > 0 ? financialEnrollments : enrollments}
+              users={allUsers}
             />
           </TabsContent>
         )}
