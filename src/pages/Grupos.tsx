@@ -13,9 +13,19 @@ import {
   UserPlus,
   UsersRound,
   X,
+  Pin,
+  PinOff,
+  MoreVertical,
+  Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -36,6 +46,7 @@ import { showPushNotification } from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
 import {
   createGroup,
+  deleteGroupMessage,
   listGroupInvites,
   listGroupMessages,
   listGroups,
@@ -44,6 +55,7 @@ import {
   sendGroupInvite,
   sendGroupMessage,
   toggleGroupMembership,
+  togglePinGroupMessage,
 } from '@/services/community'
 import type {
   GroupInviteRecord,
@@ -71,6 +83,7 @@ export default function Grupos() {
   const [chatLoading, setChatLoading] = useState(false)
   const [chatInput, setChatInput] = useState('')
   const [sendingMessage, setSendingMessage] = useState(false)
+  const [togglingPinId, setTogglingPinId] = useState<string | null>(null)
   const [mentionQuery, setMentionQuery] = useState<string | null>(null)
   const [mentionSuggestions, setMentionSuggestions] = useState<UserRecord[]>([])
   const chatScrollRef = useRef<HTMLDivElement>(null)
@@ -154,15 +167,14 @@ export default function Grupos() {
         const newRecord = e.record as GroupMessageRecord
 
         if (newRecord.group === activeChatGroup.id) {
-          if (e.action === 'create') {
-            // Expandir autor com os dados de users caso não venha no evento realtime
-            const authorData =
-              newRecord.expand?.author || users.find((u) => u.id === newRecord.author)
-            const recordWithAuthor: GroupMessageRecord = {
-              ...newRecord,
-              expand: { ...newRecord.expand, author: authorData },
-            }
+          const authorData =
+            newRecord.expand?.author || users.find((u) => u.id === newRecord.author)
+          const recordWithAuthor: GroupMessageRecord = {
+            ...newRecord,
+            expand: { ...newRecord.expand, author: authorData },
+          }
 
+          if (e.action === 'create') {
             setChatMessages((prev) => {
               if (prev.some((m) => m.id === recordWithAuthor.id)) return prev
               return [...prev, recordWithAuthor]
@@ -192,6 +204,10 @@ export default function Grupos() {
                 chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight
               }
             }, 60)
+          } else if (e.action === 'update') {
+            setChatMessages((prev) =>
+              prev.map((m) => (m.id === recordWithAuthor.id ? recordWithAuthor : m)),
+            )
           } else if (e.action === 'delete') {
             setChatMessages((prev) => prev.filter((m) => m.id !== newRecord.id))
           }
@@ -248,6 +264,66 @@ export default function Grupos() {
     setChatInput(updated)
     setMentionQuery(null)
     setMentionSuggestions([])
+  }
+
+  // Ações de Fixar / Desafixar / Apagar mensagem
+  const handleTogglePin = async (message: GroupMessageRecord) => {
+    if (!activeChatGroup || togglingPinId) return
+    const targetState = !message.is_pinned
+    setTogglingPinId(message.id)
+
+    // Otimista
+    setChatMessages((prev) =>
+      prev.map((m) =>
+        m.id === message.id
+          ? {
+              ...m,
+              is_pinned: targetState,
+              pinned_by: targetState ? user?.id : undefined,
+              pinned_at: targetState ? new Date().toISOString() : undefined,
+            }
+          : m,
+      ),
+    )
+
+    try {
+      const res = await togglePinGroupMessage(message.id, targetState)
+      setChatMessages((prev) =>
+        prev.map((m) =>
+          m.id === message.id
+            ? {
+                ...m,
+                is_pinned: res.is_pinned,
+                pinned_by: res.pinned_by,
+                pinned_at: res.pinned_at,
+              }
+            : m,
+        ),
+      )
+      toast.success(
+        res.is_pinned ? 'Mensagem fixada no topo do grupo! 📌' : 'Mensagem desafixada do topo.',
+      )
+    } catch (pinErr: unknown) {
+      // Reverter estado otimista
+      setChatMessages((prev) => prev.map((m) => (m.id === message.id ? message : m)))
+      const errText =
+        pinErr instanceof Error
+          ? pinErr.message
+          : 'Não foi possível fixar/desafixar a mensagem. Apenas dono do grupo ou admin têm permissão.'
+      toast.error(errText)
+    } finally {
+      setTogglingPinId(null)
+    }
+  }
+
+  const handleDeleteMessage = async (messageId: string) => {
+    try {
+      await deleteGroupMessage(messageId)
+      setChatMessages((prev) => prev.filter((m) => m.id !== messageId))
+      toast.info('Mensagem removida.')
+    } catch {
+      toast.error('Não foi possível remover a mensagem.')
+    }
   }
 
   const handleSendMessage = async (e?: FormEvent) => {
@@ -767,6 +843,17 @@ export default function Grupos() {
               {(() => {
                 const isMember =
                   activeChatGroup.members?.includes(user?.id || '') || user?.role === 'admin'
+                const isOwnerOrAdmin = activeChatGroup.owner === user?.id || user?.role === 'admin'
+
+                // Mensagens fixadas ordenadas pelas mais recentes
+                const pinnedMessages = chatMessages
+                  .filter((m) => m.is_pinned)
+                  .sort(
+                    (a, b) =>
+                      new Date(b.pinned_at || b.created).getTime() -
+                      new Date(a.pinned_at || a.created).getTime(),
+                  )
+                const latestPinned = pinnedMessages[0]
 
                 if (!isMember) {
                   return (
@@ -808,6 +895,50 @@ export default function Grupos() {
 
                 return (
                   <div className="flex-1 flex flex-col min-h-0 bg-violet-50/20 dark:bg-background">
+                    {/* Barra de Destaque de Mensagem Fixada no Topo */}
+                    {latestPinned && (
+                      <div className="border-b border-amber-200/80 bg-gradient-to-r from-amber-500/10 via-pink-500/10 to-violet-500/10 px-4 py-2.5 backdrop-blur-xs flex items-center justify-between gap-3 dark:border-amber-900/50">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-500 to-pink-500 text-white shadow-xs shrink-0">
+                            <Pin className="h-3.5 w-3.5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                                Mensagem Fixada
+                              </span>
+                              {pinnedMessages.length > 1 && (
+                                <span className="rounded-full bg-amber-200/80 px-1.5 py-0.2 text-[9px] font-extrabold text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">
+                                  +{pinnedMessages.length - 1} outra
+                                  {pinnedMessages.length > 2 ? 's' : ''}
+                                </span>
+                              )}
+                              <span className="text-[10px] text-muted-foreground font-semibold">
+                                · {latestPinned.expand?.author?.name || 'Membro'}
+                              </span>
+                            </div>
+                            <p className="text-xs font-bold text-foreground truncate max-w-md">
+                              "{latestPinned.content}"
+                            </p>
+                          </div>
+                        </div>
+
+                        {isOwnerOrAdmin && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={togglingPinId === latestPinned.id}
+                            onClick={() => void handleTogglePin(latestPinned)}
+                            className="h-7 px-2 text-[10px] font-black text-muted-foreground hover:text-amber-700 hover:bg-amber-100/50 dark:hover:text-amber-300 rounded-full shrink-0"
+                            title="Desafixar do topo"
+                          >
+                            <PinOff className="h-3.5 w-3.5 mr-1" />
+                            Desafixar
+                          </Button>
+                        )}
+                      </div>
+                    )}
+
                     {/* Lista de mensagens */}
                     <div
                       ref={chatScrollRef}
@@ -885,11 +1016,82 @@ export default function Grupos() {
                                   isOwn
                                     ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white rounded-br-xs'
                                     : 'bg-white dark:bg-card border border-violet-100 dark:border-violet-900/50 text-foreground rounded-bl-xs',
+                                  msg.is_pinned &&
+                                    'ring-2 ring-amber-400/80 shadow-md shadow-amber-500/10',
                                 )}
                               >
-                                <div className="flex items-center justify-between gap-3 text-[10px] opacity-80">
-                                  <span className="font-extrabold">{authorName}</span>
-                                  <span>{timeStr}</span>
+                                <div className="flex items-center justify-between gap-2 text-[10px]">
+                                  <div className="flex items-center gap-1.5 opacity-80">
+                                    <span className="font-extrabold">{authorName}</span>
+                                    <span>{timeStr}</span>
+                                  </div>
+
+                                  <div className="flex items-center gap-1">
+                                    {msg.is_pinned && (
+                                      <span
+                                        className={cn(
+                                          'flex items-center gap-0.5 rounded-full px-1.5 py-0.2 text-[9px] font-black uppercase',
+                                          isOwn
+                                            ? 'bg-amber-400 text-amber-950'
+                                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+                                        )}
+                                        title="Mensagem fixada no topo do grupo"
+                                      >
+                                        <Pin className="h-2.5 w-2.5" /> Fixada
+                                      </span>
+                                    )}
+
+                                    {/* Menu de ações da mensagem (Fixar/Desafixar e Apagar) */}
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <button
+                                          type="button"
+                                          className={cn(
+                                            'p-0.5 rounded-full transition opacity-60 hover:opacity-100',
+                                            isOwn
+                                              ? 'hover:bg-white/20 text-white'
+                                              : 'hover:bg-violet-100 text-muted-foreground',
+                                          )}
+                                          title="Opções da mensagem"
+                                        >
+                                          <MoreVertical className="h-3 w-3" />
+                                        </button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent
+                                        align={isOwn ? 'end' : 'start'}
+                                        className="rounded-xl border-violet-100 dark:border-violet-900 min-w-[150px]"
+                                      >
+                                        {isOwnerOrAdmin && (
+                                          <DropdownMenuItem
+                                            onClick={() => void handleTogglePin(msg)}
+                                            className="text-xs font-bold gap-2 cursor-pointer"
+                                          >
+                                            {msg.is_pinned ? (
+                                              <>
+                                                <PinOff className="h-3.5 w-3.5 text-amber-600" />
+                                                <span>Desafixar mensagem</span>
+                                              </>
+                                            ) : (
+                                              <>
+                                                <Pin className="h-3.5 w-3.5 text-amber-600" />
+                                                <span>Fixar no topo 📌</span>
+                                              </>
+                                            )}
+                                          </DropdownMenuItem>
+                                        )}
+
+                                        {(isOwn || isOwnerOrAdmin) && (
+                                          <DropdownMenuItem
+                                            onClick={() => void handleDeleteMessage(msg.id)}
+                                            className="text-xs font-bold gap-2 text-rose-600 cursor-pointer focus:text-rose-600"
+                                          >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                            <span>Excluir mensagem</span>
+                                          </DropdownMenuItem>
+                                        )}
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
                                 </div>
                                 <p className="leading-relaxed whitespace-pre-wrap break-words">
                                   {renderHighlightedContent(msg.content)}

@@ -106,10 +106,45 @@ export type GroupMessageRecord = RecordModel & {
   group: string
   author: string
   content: string
+  is_pinned?: boolean
+  pinned_by?: string
+  pinned_at?: string
   expand?: {
     author?: UserRecord
     group?: GroupRecord
+    pinned_by?: UserRecord
   }
+}
+
+export type OnboardingStepId =
+  | 'profile'
+  | 'mood'
+  | 'feed_post'
+  | 'like_post'
+  | 'study_group'
+  | 'classroom_lesson'
+  | 'quiz_attempt'
+  | 'event_attendance'
+  | 'friendship'
+  | 'ai_assistant'
+
+export type OnboardingStep = {
+  id: OnboardingStepId
+  title: string
+  description: string
+  actionUrl: string
+  actionLabel: string
+  completed: boolean
+  icon: string
+}
+
+export type UserOnboardingRecord = RecordModel & {
+  user: string
+  completed: boolean
+  completed_at?: string
+  reward_claimed: boolean
+  dismissed: boolean
+  completed_steps?: OnboardingStepId[]
 }
 
 export type RewardRecord = RecordModel & {

@@ -198,11 +198,10 @@ export async function listGroupMessages(
     .getList(1, limit, {
       filter: `group = "${groupId}"`,
       sort: 'created',
-      expand: 'author',
+      expand: 'author,pinned_by',
     })
     .then((r) => r.items)
 }
-
 export async function sendGroupMessage(
   groupId: string,
   content: string,
@@ -221,9 +220,29 @@ export async function sendGroupMessage(
       content: trimmed,
     },
     {
-      expand: 'author',
+      expand: 'author,pinned_by',
     },
   )
+}
+
+export async function togglePinGroupMessage(
+  messageId: string,
+  pin: boolean,
+): Promise<{
+  success: boolean
+  message_id: string
+  is_pinned: boolean
+  pinned_by?: string
+  pinned_at?: string
+}> {
+  return apiPost('/backend/v1/groups/messages/pin', {
+    message_id: messageId,
+    pin,
+  })
+}
+
+export async function deleteGroupMessage(messageId: string): Promise<boolean> {
+  return pb.collection('group_messages').delete(messageId)
 }
 
 export async function respondGroupInvite(
@@ -2236,5 +2255,260 @@ export async function getCommunityHealthStats(): Promise<
     topGroups,
     dailyActivity,
     periodLabel,
+  }
+}
+
+/**
+ * Onboarding Trilha de Primeiros Passos
+ */
+export async function getUserOnboarding(): Promise<
+  import('@/types/community').UserOnboardingRecord | null
+> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return null
+  try {
+    return await pb
+      .collection<import('@/types/community').UserOnboardingRecord>('user_onboarding')
+      .getFirstListItem(`user = "${userId}"`)
+  } catch (err) {
+    if (err instanceof ClientResponseError && err.status === 404) return null
+    return null
+  }
+}
+
+export async function dismissUserOnboarding(): Promise<boolean> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return false
+  try {
+    const existing = await getUserOnboarding()
+    if (existing) {
+      await pb.collection('user_onboarding').update(existing.id, { dismissed: true })
+    } else {
+      await pb.collection('user_onboarding').create({
+        user: userId,
+        completed: false,
+        reward_claimed: false,
+        dismissed: true,
+      })
+    }
+    return true
+  } catch (err) {
+    console.error('Erro ao dispensar onboarding:', err)
+    return false
+  }
+}
+
+export async function completeUserOnboarding(
+  completedSteps: import('@/types/community').OnboardingStepId[],
+): Promise<{
+  success: boolean
+  reward_claimed: boolean
+  xp_awarded: number
+  completed: boolean
+  onboarding_id: string
+}> {
+  return apiPost('/backend/v1/onboarding/complete', {
+    completed_steps: completedSteps,
+  })
+}
+
+/**
+ * Avalia o progresso real do usuário consultando as coleções da comunidade
+ */
+export async function evaluateUserOnboardingProgress(): Promise<{
+  steps: import('@/types/community').OnboardingStep[]
+  completedCount: number
+  totalCount: number
+  percent: number
+  allCompleted: boolean
+}> {
+  const userId = pb.authStore.record?.id
+  if (!userId) {
+    return { steps: [], completedCount: 0, totalCount: 10, percent: 0, allCompleted: false }
+  }
+
+  const currentUser = pb.authStore.record
+
+  // Consultas em paralelo para checagem rápida e segura
+  const [
+    userPosts,
+    userLikes,
+    userGroups,
+    userLessonProgress,
+    userQuizAttempts,
+    userEvents,
+    userFriendships,
+    userMoods,
+    userAssistantMessages,
+  ] = await Promise.all([
+    // 1. Post no feed
+    pb
+      .collection('posts')
+      .getList(1, 1, { filter: `author = "${userId}"`, requestKey: null })
+      .then((r) => r.totalItems)
+      .catch(() => 0),
+    // 2. Curtida
+    pb
+      .collection('post_likes')
+      .getList(1, 1, { filter: `user = "${userId}"`, requestKey: null })
+      .then((r) => r.totalItems)
+      .catch(() => 0),
+    // 3. Grupo de estudo
+    pb
+      .collection('groups')
+      .getList(1, 1, {
+        filter: `members:each ?= "${userId}" || owner = "${userId}"`,
+        requestKey: null,
+      })
+      .then((r) => r.totalItems)
+      .catch(() => 0),
+    // 4. Aula na Sala de Aula (iniciada ou concluída)
+    pb
+      .collection('lesson_progress')
+      .getList(1, 1, { filter: `user = "${userId}"`, requestKey: null })
+      .then((r) => r.totalItems)
+      .catch(() => 0),
+    // 5. Simulado respondido
+    pb
+      .collection('quiz_attempts')
+      .getList(1, 1, { filter: `user = "${userId}"`, requestKey: null })
+      .then((r) => r.totalItems)
+      .catch(() => 0),
+    // 6. Participação em evento
+    pb
+      .collection('events')
+      .getList(1, 1, { filter: `attendees:each ?= "${userId}"`, requestKey: null })
+      .then((r) => r.totalItems)
+      .catch(() => 0),
+    // 7. Amigo adicionado (ou pedido enviado/aceito)
+    pb
+      .collection('friendships')
+      .getList(1, 1, {
+        filter: `requester = "${userId}" || target = "${userId}"`,
+        requestKey: null,
+      })
+      .then((r) => r.totalItems)
+      .catch(() => 0),
+    // 8. Registro de humor
+    pb
+      .collection('moods')
+      .getList(1, 1, { filter: `user = "${userId}"`, requestKey: null })
+      .then((r) => r.totalItems)
+      .catch(() => 0),
+    // 9. Conversa com Assistente IA
+    pb
+      .collection('chat_messages')
+      .getList(1, 1, { filter: `user = "${userId}"`, requestKey: null })
+      .then((r) => r.totalItems)
+      .catch(() => 0),
+  ])
+
+  // Checagem de perfil preenchido (bio preenchida ou avatar customizado)
+  const hasProfileBioOrAvatar = Boolean(currentUser?.bio || currentUser?.avatar)
+
+  const stepsDef: import('@/types/community').OnboardingStep[] = [
+    {
+      id: 'profile',
+      title: 'Completar seu perfil',
+      description: 'Adicione sua biografia ou uma foto para os colegas te conhecerem.',
+      actionUrl: '/comunidade/configuracoes',
+      actionLabel: 'Editar perfil',
+      completed: hasProfileBioOrAvatar,
+      icon: '👤',
+    },
+    {
+      id: 'mood',
+      title: 'Definir seu humor',
+      description: 'Compartilhe como você está se sentindo hoje com a comunidade.',
+      actionUrl: '/comunidade/humor',
+      actionLabel: 'Registrar humor',
+      completed: userMoods > 0,
+      icon: '😊',
+    },
+    {
+      id: 'feed_post',
+      title: 'Fazer sua 1ª publicação',
+      description: 'Compartilhe sua rotina de estudos ou dê um olá no feed.',
+      actionUrl: '/comunidade/feed',
+      actionLabel: 'Publicar no feed',
+      completed: userPosts > 0,
+      icon: '✍️',
+    },
+    {
+      id: 'like_post',
+      title: 'Curtir um post da comunidade',
+      description: 'Apoie o progresso de um colega com uma curtida incentivadora.',
+      actionUrl: '/comunidade/feed',
+      actionLabel: 'Ver feed',
+      completed: userLikes > 0,
+      icon: '❤️',
+    },
+    {
+      id: 'study_group',
+      title: 'Entrar em um grupo de estudo',
+      description: 'Participe de um grupo para estudar junto e trocar mensagens.',
+      actionUrl: '/comunidade/grupos',
+      actionLabel: 'Ver grupos',
+      completed: userGroups > 0,
+      icon: '👥',
+    },
+    {
+      id: 'classroom_lesson',
+      title: 'Iniciar 1ª aula na Sala de Aula',
+      description: 'Dê o primeiro play em qualquer aula das trilhas oficiais.',
+      actionUrl: '/comunidade/sala-de-aula',
+      actionLabel: 'Ir para aulas',
+      completed: userLessonProgress > 0,
+      icon: '🎓',
+    },
+    {
+      id: 'quiz_attempt',
+      title: 'Responder seu 1º simulado',
+      description: 'Teste seus conhecimentos no Simulado & Quiz e ganhe XP.',
+      actionUrl: '/comunidade/simulado',
+      actionLabel: 'Fazer simulado',
+      completed: userQuizAttempts > 0,
+      icon: '⚡',
+    },
+    {
+      id: 'event_attendance',
+      title: 'Confirmar presença em um evento',
+      description: 'Garanta sua vaga em uma live ou workshop da comunidade.',
+      actionUrl: '/comunidade/eventos',
+      actionLabel: 'Ver eventos',
+      completed: userEvents > 0,
+      icon: '📅',
+    },
+    {
+      id: 'friendship',
+      title: 'Adicionar um amigo',
+      description: 'Conecte-se com colegas para duelos de XP e companheirismo.',
+      actionUrl: '/comunidade/membros',
+      actionLabel: 'Buscar colegas',
+      completed: userFriendships > 0,
+      icon: '🤝',
+    },
+    {
+      id: 'ai_assistant',
+      title: 'Conversar com o Assistente IA',
+      description: 'Tire uma dúvida pedagógica ou peça um plano de rotina ao mentor IA.',
+      actionUrl: '/comunidade/assistente',
+      actionLabel: 'Abrir assistente',
+      completed: userAssistantMessages > 0,
+      icon: '🤖',
+    },
+  ]
+
+  const completedCount = stepsDef.filter((s) => s.completed).length
+  const totalCount = stepsDef.length
+  const percent = Math.round((completedCount / totalCount) * 100)
+  const allCompleted = completedCount === totalCount
+
+  return {
+    steps: stepsDef,
+    completedCount,
+    totalCount,
+    percent,
+    allCompleted,
   }
 }

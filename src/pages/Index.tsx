@@ -38,7 +38,11 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
 import {
   claimMission,
+  completeUserOnboarding,
   dashboardStats,
+  dismissUserOnboarding,
+  evaluateUserOnboardingProgress,
+  getUserOnboarding,
   listEvents,
   listImportantDates,
   listMissions,
@@ -54,9 +58,12 @@ import type {
   MissionRecord,
   MoodRecord,
   MoodValue,
+  OnboardingStep,
   RewardRecord,
+  UserOnboardingRecord,
   UserRecord,
 } from '@/types/community'
+import { OnboardingChecklistCard } from '@/components/community/OnboardingChecklistCard'
 import { moodMeta } from '@/types/community'
 import {
   Confetti,
@@ -248,6 +255,32 @@ export default function Index() {
   const [savingMood, setSavingMood] = useState(false)
   const [confetti, setConfetti] = useState(false)
 
+  // Onboarding da comunidade
+  const [onboardingSteps, setOnboardingSteps] = useState<OnboardingStep[]>([])
+  const [onboardingPercent, setOnboardingPercent] = useState(0)
+  const [onboardingCompletedCount, setOnboardingCompletedCount] = useState(0)
+  const [onboardingRecord, setOnboardingRecord] = useState<UserOnboardingRecord | null>(null)
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false)
+  const [claimingOnboardingReward, setClaimingOnboardingReward] = useState(false)
+
+  const loadOnboardingData = async () => {
+    try {
+      const [evalResult, record] = await Promise.all([
+        evaluateUserOnboardingProgress(),
+        getUserOnboarding(),
+      ])
+      setOnboardingSteps(evalResult.steps)
+      setOnboardingCompletedCount(evalResult.completedCount)
+      setOnboardingPercent(evalResult.percent)
+      setOnboardingRecord(record)
+      if (record?.dismissed) {
+        setOnboardingDismissed(true)
+      }
+    } catch (onboardingErr) {
+      console.warn('Erro ao carregar onboarding:', onboardingErr)
+    }
+  }
+
   useEffect(() => {
     Promise.all([
       listUsers(),
@@ -257,6 +290,7 @@ export default function Index() {
       listEvents(),
       listMoods(),
       dashboardStats(),
+      loadOnboardingData(),
     ])
       .then(([userRows, missionRows, rewardRows, dateRows, eventRows, moodRows, statRows]) => {
         setUsers(userRows)
@@ -349,10 +383,35 @@ export default function Index() {
         saved,
       ])
       toast.success('Humor registrado! Obrigado por compartilhar. 💜')
+      void loadOnboardingData()
     } catch {
       toast.error('Não foi possível registrar seu humor.')
     } finally {
       setSavingMood(false)
+    }
+  }
+
+  const handleDismissOnboarding = async () => {
+    setOnboardingDismissed(true)
+    await dismissUserOnboarding()
+    toast.info('Trilha de primeiros passos ocultada. Você pode visualizá-la a qualquer momento.')
+  }
+
+  const handleClaimOnboardingReward = async () => {
+    setClaimingOnboardingReward(true)
+    try {
+      const completedIds = onboardingSteps.filter((s) => s.completed).map((s) => s.id)
+      const res = await completeUserOnboarding(completedIds)
+      setConfetti(true)
+      toast.success(`Parabéns! Trilha de Onboarding concluída: +${res.xp_awarded} XP! 🚀`, {
+        icon: '🎉',
+      })
+      await refreshUser()
+      await loadOnboardingData()
+    } catch {
+      toast.error('Não foi possível resgatar o bônus de onboarding.')
+    } finally {
+      setClaimingOnboardingReward(false)
     }
   }
 
@@ -479,6 +538,23 @@ export default function Index() {
         </aside>
 
         <div className="dashboard-center">
+          {/* Card / Trilha de Onboarding de Boas-Vindas */}
+          {(!onboardingDismissed || !onboardingRecord?.reward_claimed) &&
+            onboardingSteps.length > 0 && (
+              <section className="stagger-item">
+                <OnboardingChecklistCard
+                  steps={onboardingSteps}
+                  percent={onboardingPercent}
+                  completedCount={onboardingCompletedCount}
+                  totalCount={onboardingSteps.length}
+                  onboardingRecord={onboardingRecord}
+                  claimingReward={claimingOnboardingReward}
+                  onDismiss={handleDismissOnboarding}
+                  onClaimReward={handleClaimOnboardingReward}
+                />
+              </section>
+            )}
+
           <Surface className="assistant-hero stagger-item">
             <div className="assistant-icon">
               <Sparkles />
