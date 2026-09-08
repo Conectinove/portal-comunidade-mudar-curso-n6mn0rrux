@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T10:49:31.614Z",
+  "generatedAt": "2026-09-08T10:56:33.348Z",
   "collections": [
     {
       "name": "users",
@@ -151,7 +151,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["regular", "certificate"]
+          "selectValues": ["regular", "certificate", "duel"]
         },
         {
           "name": "certificate",
@@ -169,6 +169,31 @@
         {
           "name": "certificate_track",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duel_friend",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "duel_user_xp",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duel_friend_xp",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duel_data",
+          "type": "json",
           "required": false,
           "system": false
         }
@@ -1795,6 +1820,57 @@
         "CREATE UNIQUE INDEX idx_group_invites_unique ON group_invites (group, invitee)",
         "CREATE INDEX idx_group_invites_invitee ON group_invites (invitee, status)",
         "CREATE INDEX idx_group_invites_group ON group_invites (group)"
+      ]
+    },
+    {
+      "name": "group_messages",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (group.members:each ?= @request.auth.id || @request.auth.role = 'admin')",
+        "view": "@request.auth.id != '' && (group.members:each ?= @request.auth.id || @request.auth.role = 'admin')",
+        "create": "@request.auth.id != '' && author = @request.auth.id && (group.members:each ?= @request.auth.id || @request.auth.role = 'admin')",
+        "update": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin')",
+        "delete": "@request.auth.id != '' && (author = @request.auth.id || group.owner = @request.auth.id || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "group",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "groups"
+        },
+        {
+          "name": "author",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_group_messages_group_created ON group_messages (group, created DESC)",
+        "CREATE INDEX idx_group_messages_author ON group_messages (author)"
       ]
     }
   ]

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  Activity,
   AlertTriangle,
   Award,
   BarChart3,
@@ -34,6 +35,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
+import { CommunityHealthTab } from '@/components/admin/CommunityHealthTab'
 import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -772,6 +774,10 @@ export default function Admin() {
       {/* Tabs Principais */}
       <Tabs defaultValue="posts" className="space-y-4">
         <TabsList className="h-11 rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5">
+          <TabsTrigger value="health" className="rounded-xl font-black text-xs gap-1.5">
+            <Activity className="h-3.5 w-3.5 text-pink-500" />
+            Saúde da Comunidade
+          </TabsTrigger>
           <TabsTrigger value="posts" className="rounded-xl font-black text-xs gap-1.5">
             <MessageSquareText className="h-3.5 w-3.5" />
             Moderar Posts
@@ -803,6 +809,11 @@ export default function Admin() {
             Configurações do Admin
           </TabsTrigger>
         </TabsList>
+
+        {/* TAB: SAÚDE DA COMUNIDADE */}
+        <TabsContent value="health" className="space-y-4">
+          <CommunityHealthTab />
+        </TabsContent>
 
         {/* TAB 1: MODERAÇÃO DE POSTS */}
         <TabsContent value="posts" className="space-y-4">

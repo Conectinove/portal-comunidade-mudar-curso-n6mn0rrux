@@ -1,13 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
+  AtSign,
   Check,
   Globe,
-  Info,
   LoaderCircle,
   Lock,
-  Mail,
+  MessageSquare,
   Plus,
-  Shield,
+  Send,
+  Sparkles,
   UserCheck,
   UserPlus,
   UsersRound,
@@ -29,18 +30,27 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
+import { pb } from '@/lib/pocketbase/client'
 import { extractFieldErrors } from '@/lib/pocketbase/errors'
+import { showPushNotification } from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
 import {
   createGroup,
   listGroupInvites,
+  listGroupMessages,
   listGroups,
   listUsers,
   respondGroupInvite,
   sendGroupInvite,
+  sendGroupMessage,
   toggleGroupMembership,
 } from '@/services/community'
-import type { GroupInviteRecord, GroupRecord, UserRecord } from '@/types/community'
+import type {
+  GroupInviteRecord,
+  GroupMessageRecord,
+  GroupRecord,
+  UserRecord,
+} from '@/types/community'
 
 export default function Grupos() {
   const { user } = useAuth()
@@ -54,6 +64,16 @@ export default function Grupos() {
   const [selectedInviteeId, setSelectedInviteeId] = useState<string | null>(null)
   const [sendingInvite, setSendingInvite] = useState(false)
   const [respondingInviteId, setRespondingInviteId] = useState<string | null>(null)
+
+  // Chat interno do grupo selecionado
+  const [activeChatGroup, setActiveChatGroup] = useState<GroupRecord | null>(null)
+  const [chatMessages, setChatMessages] = useState<GroupMessageRecord[]>([])
+  const [chatLoading, setChatLoading] = useState(false)
+  const [chatInput, setChatInput] = useState('')
+  const [sendingMessage, setSendingMessage] = useState(false)
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+  const [mentionSuggestions, setMentionSuggestions] = useState<UserRecord[]>([])
+  const chatScrollRef = useRef<HTMLDivElement>(null)
 
   // Campos do formulário de criação
   const [name, setName] = useState('')
@@ -73,6 +93,16 @@ export default function Grupos() {
       setGroups(groupRows)
       setUsers(userRows)
       setInvites(inviteRows)
+
+      // Verificar URL para abrir grupo específico (ex: ?grupo=id)
+      const params = new URLSearchParams(window.location.search)
+      const targetGroupId = params.get('grupo')
+      if (targetGroupId) {
+        const found = groupRows.find((g) => g.id === targetGroupId)
+        if (found) {
+          setActiveChatGroup(found)
+        }
+      }
     } catch {
       toast.error('Não foi possível carregar os dados dos grupos.')
     } finally {
@@ -83,6 +113,175 @@ export default function Grupos() {
   useEffect(() => {
     void loadData()
   }, [])
+
+  // Carregar mensagens e assinar realtime quando um grupo é aberto para chat
+  useEffect(() => {
+    if (!activeChatGroup) {
+      setChatMessages([])
+      return
+    }
+
+    let isSubscribed = true
+    setChatLoading(true)
+
+    // Buscar histórico inicial
+    listGroupMessages(activeChatGroup.id, 100)
+      .then((msgs) => {
+        if (isSubscribed) {
+          setChatMessages(msgs)
+          setChatLoading(false)
+          // Rolar para o fim após render
+          setTimeout(() => {
+            if (chatScrollRef.current) {
+              chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight
+            }
+          }, 80)
+        }
+      })
+      .catch((err) => {
+        console.error('Falha ao carregar mensagens do grupo:', err)
+        if (isSubscribed) {
+          setChatLoading(false)
+          toast.error('Não foi possível carregar as mensagens do chat.')
+        }
+      })
+
+    // Subscrição Realtime PocketBase para a coleção 'group_messages'
+    const unsubPromise = pb
+      .collection('group_messages')
+      .subscribe('*', (e) => {
+        if (!isSubscribed) return
+        const newRecord = e.record as GroupMessageRecord
+
+        if (newRecord.group === activeChatGroup.id) {
+          if (e.action === 'create') {
+            // Expandir autor com os dados de users caso não venha no evento realtime
+            const authorData =
+              newRecord.expand?.author || users.find((u) => u.id === newRecord.author)
+            const recordWithAuthor: GroupMessageRecord = {
+              ...newRecord,
+              expand: { ...newRecord.expand, author: authorData },
+            }
+
+            setChatMessages((prev) => {
+              if (prev.some((m) => m.id === recordWithAuthor.id)) return prev
+              return [...prev, recordWithAuthor]
+            })
+
+            // Se for menção ao usuário atual, emitir notificação push no navegador
+            if (user && recordWithAuthor.author !== user.id) {
+              const myName = (user.name || '').toLowerCase()
+              const myFirst = myName.split(' ')[0]
+              const contentLower = (recordWithAuthor.content || '').toLowerCase()
+              if (
+                contentLower.includes(`@${myFirst}`) ||
+                contentLower.includes(`@${myName.replace(/\s+/g, '')}`)
+              ) {
+                showPushNotification(
+                  `${recordWithAuthor.expand?.author?.name || 'Colega'} mencionou você`,
+                  {
+                    body: `[${activeChatGroup.name}] "${recordWithAuthor.content}"`,
+                    tag: `mention-group-${activeChatGroup.id}`,
+                  },
+                )
+              }
+            }
+
+            setTimeout(() => {
+              if (chatScrollRef.current) {
+                chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight
+              }
+            }, 60)
+          } else if (e.action === 'delete') {
+            setChatMessages((prev) => prev.filter((m) => m.id !== newRecord.id))
+          }
+        }
+      })
+      .catch((subErr) => {
+        console.warn('Realtime em group_messages indisponível:', subErr)
+      })
+
+    return () => {
+      isSubscribed = false
+      void unsubPromise.then(() => {
+        pb.collection('group_messages')
+          .unsubscribe('*')
+          .catch(() => {})
+      })
+    }
+  }, [activeChatGroup?.id, users, user])
+
+  // Lógica de menções ao digitar no chat
+  const handleChatInputChange = (value: string) => {
+    setChatInput(value)
+
+    const cursorPosition =
+      (document.activeElement as HTMLInputElement)?.selectionStart || value.length
+    const textBeforeCursor = value.slice(0, cursorPosition)
+    const atMatch = textBeforeCursor.match(/@([a-zA-Z0-9À-ÿ_.-]*)$/)
+
+    if (atMatch && activeChatGroup) {
+      const query = atMatch[1].toLowerCase()
+      setMentionQuery(query)
+
+      // Sugerir membros do grupo ativo
+      const groupMemberIds = activeChatGroup.members || []
+      const candidates = users
+        .filter((u) => groupMemberIds.includes(u.id) && u.id !== user?.id)
+        .filter((u) => {
+          if (!query) return true
+          const normName = u.name.toLowerCase()
+          return normName.includes(query)
+        })
+        .slice(0, 5)
+
+      setMentionSuggestions(candidates)
+    } else {
+      setMentionQuery(null)
+      setMentionSuggestions([])
+    }
+  }
+
+  const applyMention = (targetUser: UserRecord) => {
+    const firstName = targetUser.name.split(' ')[0]
+    const updated = chatInput.replace(/@([a-zA-Z0-9À-ÿ_.-]*)$/, `@${firstName} `)
+    setChatInput(updated)
+    setMentionQuery(null)
+    setMentionSuggestions([])
+  }
+
+  const handleSendMessage = async (e?: FormEvent) => {
+    if (e) e.preventDefault()
+    if (!activeChatGroup || !chatInput.trim() || sendingMessage) return
+
+    const messageText = chatInput.trim()
+    setSendingMessage(true)
+    try {
+      const created = await sendGroupMessage(activeChatGroup.id, messageText)
+      // Enriquecer imediatamente caso o autor local não venha preenchido no expand
+      const enriched: GroupMessageRecord = {
+        ...created,
+        expand: { ...created.expand, author: user || undefined },
+      }
+      setChatMessages((prev) => {
+        if (prev.some((m) => m.id === enriched.id)) return prev
+        return [...prev, enriched]
+      })
+      setChatInput('')
+      setMentionQuery(null)
+      setMentionSuggestions([])
+      setTimeout(() => {
+        if (chatScrollRef.current) {
+          chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight
+        }
+      }, 50)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Não foi possível enviar a mensagem.'
+      toast.error(msg)
+    } finally {
+      setSendingMessage(false)
+    }
+  }
 
   const toggle = async (group: GroupRecord) => {
     setBusy(group.id)
@@ -98,6 +297,11 @@ export default function Grupos() {
         items.map((item) => (item.id === group.id ? { ...item, members: result.members } : item)),
       )
       toast.success(result.joined ? 'Você entrou no grupo! 👋' : 'Você saiu do grupo.')
+
+      // Se saiu do grupo que estava aberto no chat, fechar modal
+      if (!result.joined && activeChatGroup?.id === group.id) {
+        setActiveChatGroup(null)
+      }
     } catch (err: unknown) {
       setGroups((items) =>
         items.map((item) => (item.id === group.id ? { ...item, members: previous } : item)),
@@ -192,7 +396,7 @@ export default function Grupos() {
       <PageHeader
         eyebrow="APRENDA EM CONJUNTO"
         title="Grupos de Estudo"
-        description="Encontre companhia, participe de grupos públicos ou crie grupos privados exclusivos apenas para convidados."
+        description="Encontre companhia, participe de grupos com chat interno em tempo real, tire dúvidas e crie grupos privados exclusivos."
         action={
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
@@ -357,6 +561,7 @@ export default function Grupos() {
             const isAdmin = user?.role === 'admin'
             const isPrivateGroup = Boolean(group.is_private)
             const joined = group.members?.includes(user!.id)
+            const isMemberOrAdmin = joined || isAdmin
             const memberUsers = (group.members || [])
               .map((id) => users.find((item) => item.id === id))
               .filter(Boolean) as UserRecord[]
@@ -367,7 +572,6 @@ export default function Grupos() {
                 inv.group === group.id && inv.invitee === user?.id && inv.status === 'pending',
             )
 
-            // Pode ver conteúdo e interagir se for público, ou se o usuário já for membro/dono/admin ou tiver convite
             const canManageInvites = isOwner || isAdmin
 
             return (
@@ -446,6 +650,19 @@ export default function Grupos() {
                         </Button>
                       )}
 
+                      {/* Botão de abrir Chat do Grupo (para membros ou admin) */}
+                      {isMemberOrAdmin ? (
+                        <Button
+                          size="sm"
+                          onClick={() => setActiveChatGroup(group)}
+                          className="gradient-button rounded-full text-xs font-black h-8 px-3"
+                          title="Abrir chat interno do grupo"
+                        >
+                          <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
+                          Chat
+                        </Button>
+                      ) : null}
+
                       {joined ? (
                         <Button
                           disabled={busy === group.id}
@@ -502,6 +719,274 @@ export default function Grupos() {
           })}
         </div>
       )}
+
+      {/* Modal de Chat Interno do Grupo */}
+      <Dialog
+        open={Boolean(activeChatGroup)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setActiveChatGroup(null)
+            setChatMessages([])
+            setChatInput('')
+            setMentionQuery(null)
+          }
+        }}
+      >
+        <DialogContent className="rounded-[28px] border-violet-100 dark:border-violet-900 max-w-2xl p-0 overflow-hidden flex flex-col h-[600px] max-h-[88vh]">
+          {activeChatGroup && (
+            <>
+              {/* Header do Chat */}
+              <div className="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 p-4 text-white flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md shadow-xs">
+                    {activeChatGroup.is_private ? (
+                      <Lock className="h-5 w-5" />
+                    ) : (
+                      <UsersRound className="h-5 w-5" />
+                    )}
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-black text-base leading-tight">{activeChatGroup.name}</h3>
+                      <span className="rounded-full bg-white/25 px-2 py-0.5 text-[9px] font-black uppercase">
+                        {activeChatGroup.is_private ? '🔒 Privado' : '🌐 Público'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-white/80 line-clamp-1 mt-0.5">
+                      {activeChatGroup.members?.length || 0} membros · Chat em tempo real
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs text-white/90">
+                  <Sparkles className="h-4 w-4 animate-pulse text-pink-200" />
+                  <span className="font-bold text-[11px] hidden sm:inline">Online</span>
+                </div>
+              </div>
+
+              {/* Corpo de Mensagens ou Bloqueio se não for membro */}
+              {(() => {
+                const isMember =
+                  activeChatGroup.members?.includes(user?.id || '') || user?.role === 'admin'
+
+                if (!isMember) {
+                  return (
+                    <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-violet-50/40 dark:bg-white/[0.02]">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-pink-100 dark:bg-pink-950 text-pink-600 mb-4 shadow-sm">
+                        <Lock className="h-8 w-8" />
+                      </div>
+                      <h4 className="text-lg font-black text-foreground mb-1">
+                        Chat Restrito aos Membros
+                      </h4>
+                      <p className="text-xs text-muted-foreground max-w-sm mb-5">
+                        {activeChatGroup.is_private
+                          ? 'Este grupo é privado e seu chat interno é exclusivo para membros convidados.'
+                          : 'Entre no grupo de estudos para ter acesso às mensagens, tirar dúvidas e trocar ideias com os colegas.'}
+                      </p>
+                      {activeChatGroup.is_private ? (
+                        <Button
+                          disabled
+                          variant="ghost"
+                          className="rounded-full text-xs font-black px-4 bg-muted text-muted-foreground cursor-not-allowed"
+                        >
+                          <Lock className="mr-1.5 h-3.5 w-3.5" />
+                          Apenas Convite
+                        </Button>
+                      ) : (
+                        <Button
+                          onClick={() => {
+                            void toggle(activeChatGroup)
+                          }}
+                          className="gradient-button rounded-full text-xs font-black px-5"
+                        >
+                          <UserCheck className="mr-1.5 h-3.5 w-3.5" />
+                          Entrar no Grupo
+                        </Button>
+                      )}
+                    </div>
+                  )
+                }
+
+                return (
+                  <div className="flex-1 flex flex-col min-h-0 bg-violet-50/20 dark:bg-background">
+                    {/* Lista de mensagens */}
+                    <div
+                      ref={chatScrollRef}
+                      className="flex-1 overflow-y-auto p-4 space-y-3 scroll-smooth"
+                    >
+                      {chatLoading ? (
+                        <div className="h-full flex items-center justify-center">
+                          <LoaderCircle className="h-6 w-6 animate-spin text-violet-500" />
+                        </div>
+                      ) : chatMessages.length === 0 ? (
+                        <div className="h-full flex flex-col items-center justify-center text-center p-6 text-muted-foreground">
+                          <MessageSquare className="h-10 w-10 text-violet-300 mb-2 opacity-60" />
+                          <p className="text-xs font-bold text-foreground">
+                            Nenhuma mensagem ainda
+                          </p>
+                          <small className="text-[11px]">
+                            Seja o primeiro a puxar conversa no chat deste grupo!
+                          </small>
+                        </div>
+                      ) : (
+                        chatMessages.map((msg) => {
+                          const isOwn = msg.author === user?.id
+                          const author =
+                            msg.expand?.author || users.find((u) => u.id === msg.author)
+                          const authorName = author?.name || (isOwn ? 'Você' : 'Membro')
+                          const timeStr = new Date(msg.created).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+
+                          // Realçar menções @nome
+                          const renderHighlightedContent = (text: string) => {
+                            const parts = text.split(/(@[a-zA-Z0-9À-ÿ_.-]+)/g)
+                            return parts.map((part, i) => {
+                              if (part.startsWith('@')) {
+                                return (
+                                  <span
+                                    key={i}
+                                    className={cn(
+                                      'font-black px-1 py-0.5 rounded-md inline-block text-[11px]',
+                                      isOwn
+                                        ? 'bg-white/25 text-white'
+                                        : 'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200',
+                                    )}
+                                  >
+                                    {part}
+                                  </span>
+                                )
+                              }
+                              return part
+                            })
+                          }
+
+                          return (
+                            <div
+                              key={msg.id}
+                              className={cn(
+                                'flex items-end gap-2.5 max-w-[85%]',
+                                isOwn ? 'ml-auto flex-row-reverse' : 'mr-auto',
+                              )}
+                            >
+                              <div className="shrink-0 mb-1">
+                                {author ? (
+                                  <MemberAvatar user={author} size="sm" />
+                                ) : (
+                                  <div className="h-7 w-7 rounded-full bg-violet-200 flex items-center justify-center text-[10px] font-bold">
+                                    ?
+                                  </div>
+                                )}
+                              </div>
+
+                              <div
+                                className={cn(
+                                  'rounded-2xl px-3.5 py-2.5 shadow-xs text-xs space-y-1',
+                                  isOwn
+                                    ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white rounded-br-xs'
+                                    : 'bg-white dark:bg-card border border-violet-100 dark:border-violet-900/50 text-foreground rounded-bl-xs',
+                                )}
+                              >
+                                <div className="flex items-center justify-between gap-3 text-[10px] opacity-80">
+                                  <span className="font-extrabold">{authorName}</span>
+                                  <span>{timeStr}</span>
+                                </div>
+                                <p className="leading-relaxed whitespace-pre-wrap break-words">
+                                  {renderHighlightedContent(msg.content)}
+                                </p>
+                              </div>
+                            </div>
+                          )
+                        })
+                      )}
+                    </div>
+
+                    {/* Popover de Sugestões de Menção @ */}
+                    {mentionSuggestions.length > 0 && (
+                      <div className="border-t border-violet-100 bg-white/95 dark:bg-card/95 backdrop-blur-md p-2 shadow-lg dark:border-violet-900">
+                        <div className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-black uppercase text-violet-600 dark:text-violet-400">
+                          <AtSign className="h-3 w-3" />
+                          Mencionar membro do grupo
+                        </div>
+                        <div className="space-y-1 mt-1">
+                          {mentionSuggestions.map((member) => (
+                            <button
+                              key={member.id}
+                              type="button"
+                              onClick={() => applyMention(member)}
+                              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-violet-50 dark:hover:bg-violet-950/40 text-left transition"
+                            >
+                              <MemberAvatar user={member} size="sm" />
+                              <div className="flex-1 min-w-0">
+                                <span className="block text-xs font-black truncate">
+                                  {member.name}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground">
+                                  Nv {member.level || 1}
+                                </span>
+                              </div>
+                              <span className="text-[10px] font-bold text-violet-600">
+                                @{member.name.split(' ')[0]}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Formulário de Envio */}
+                    <form
+                      onSubmit={handleSendMessage}
+                      className="p-3 border-t border-violet-100 dark:border-violet-900/40 bg-white dark:bg-card flex items-center gap-2"
+                    >
+                      <div className="relative flex-1">
+                        <Input
+                          value={chatInput}
+                          maxLength={1000}
+                          onChange={(e) => handleChatInputChange(e.target.value)}
+                          placeholder="Mensagem para o grupo (digite @ para mencionar)…"
+                          className="pr-12 rounded-full h-11 bg-violet-50/50 dark:bg-background border-violet-200/70 text-xs"
+                          disabled={sendingMessage}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setChatInput((prev) => (prev.endsWith(' ') ? `${prev}@` : `${prev} @`))
+                            setMentionQuery('')
+                            const grpMembers = activeChatGroup.members || []
+                            setMentionSuggestions(
+                              users
+                                .filter((u) => grpMembers.includes(u.id) && u.id !== user?.id)
+                                .slice(0, 5),
+                            )
+                          }}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-violet-600 p-1 rounded-full transition"
+                          title="Mencionar alguém (@)"
+                        >
+                          <AtSign className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <Button
+                        type="submit"
+                        disabled={!chatInput.trim() || sendingMessage}
+                        className="gradient-button rounded-full h-11 w-11 p-0 shrink-0 shadow-md"
+                        title="Enviar mensagem"
+                      >
+                        {sendingMessage ? (
+                          <LoaderCircle className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Send className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </form>
+                  </div>
+                )
+              })()}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Modal de Convidar Membro para Grupo Privado */}
       <Dialog

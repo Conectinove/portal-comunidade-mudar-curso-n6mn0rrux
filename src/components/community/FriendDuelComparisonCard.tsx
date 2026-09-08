@@ -4,19 +4,21 @@ import {
   ChevronRight,
   Flame,
   History,
+  Share2,
   Swords,
   Trophy,
   UserMinus,
   Zap,
 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { MemberAvatar, Surface } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
-import { removeFriendship } from '@/services/community'
-import type { FriendDuelComparison, FriendDuelHistory } from '@/types/community'
+import { createPost, removeFriendship } from '@/services/community'
+import type { DuelPostData, FriendDuelComparison, FriendDuelHistory } from '@/types/community'
 
 type FriendDuelComparisonCardProps = {
   duel: FriendDuelComparison
@@ -30,7 +32,9 @@ export function FriendDuelComparisonCard({
   onDuelUpdated,
 }: FriendDuelComparisonCardProps) {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [removing, setRemoving] = useState(false)
+  const [sharingOnFeed, setSharingOnFeed] = useState(false)
   const [selectedWeekIndex, setSelectedWeekIndex] = useState(0) // 0 = semana atual, 1 = 1 semana atrás...
 
   const handleRemove = async () => {
@@ -73,6 +77,55 @@ export function FriendDuelComparisonCard({
 
   const totalHistoryWeeks = history?.weeks?.length || 1
 
+  const handleShareDuelOnFeed = async () => {
+    if (!user) {
+      toast.error('Faça login para compartilhar.')
+      return
+    }
+    setSharingOnFeed(true)
+    try {
+      const diff = Math.abs(activeDifference)
+      let headline = `⚔️ Desafiei meu amigo ${duel.friend.name} no Duelo de XP da Comunidade!`
+      if (activeTied) {
+        headline += ` Estamos empatados com ${activeUserXp} XP cada esta semana! Quem vai levar a melhor? 🔥`
+      } else if (activeUserWon) {
+        headline += ` Estou na liderança com ${activeUserXp} XP contra ${activeFriendXp} XP (+${diff} XP na frente)! Bora manter o ritmo! 🚀`
+      } else {
+        headline += ` Ele está na frente com ${activeFriendXp} XP contra meus ${activeUserXp} XP (${diff} XP de diferença), mas a semana não acabou! 💪`
+      }
+
+      const duelDataPayload: DuelPostData = {
+        duel_friend_id: duel.friend.id,
+        duel_friend_name: duel.friend.name,
+        duel_friend_avatar: duel.friend.avatar,
+        user_name: user.name,
+        user_avatar: user.avatar,
+        user_weekly_xp: activeUserXp,
+        friend_weekly_xp: activeFriendXp,
+        xp_difference: diff,
+        user_leading: Boolean(activeUserWon),
+        is_tied: Boolean(activeTied),
+        friendship_id: duel.friendshipId,
+      }
+
+      await createPost(headline, undefined, false, {
+        post_type: 'duel',
+        duel_friend: duel.friend.id,
+        duel_user_xp: activeUserXp,
+        duel_friend_xp: activeFriendXp,
+        duel_data: duelDataPayload,
+      })
+
+      toast.success('Duelo compartilhado no Feed com sucesso! ⚔️🎉')
+      navigate('/comunidade/feed')
+    } catch (err) {
+      console.error('Falha ao compartilhar duelo no feed:', err)
+      toast.error('Não foi possível compartilhar o duelo no feed.')
+    } finally {
+      setSharingOnFeed(false)
+    }
+  }
+
   return (
     <Surface className="overflow-hidden border-violet-100 dark:border-violet-900/50 p-5 space-y-4">
       {/* Topo do Duelo */}
@@ -105,8 +158,8 @@ export function FriendDuelComparisonCard({
           </div>
         </div>
 
-        {/* Status do Confronto e Botão Desfazer */}
-        <div className="flex items-center gap-2">
+        {/* Status do Confronto, Botão Compartilhar no Feed e Botão Desfazer */}
+        <div className="flex items-center flex-wrap gap-2">
           {activeTied ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
               ⚡ Empate Técnico!
@@ -123,6 +176,18 @@ export function FriendDuelComparisonCard({
               {Math.abs(activeDifference)} XP)
             </span>
           )}
+
+          {/* Botão Compartilhar no Feed */}
+          <Button
+            size="sm"
+            disabled={sharingOnFeed}
+            onClick={handleShareDuelOnFeed}
+            className="gradient-button rounded-full text-xs font-black h-8 px-3.5 shadow-xs"
+            title="Compartilhar este duelo no Feed da Comunidade"
+          >
+            <Share2 className="mr-1.5 h-3.5 w-3.5" />
+            {sharingOnFeed ? 'Publicando…' : 'Compartilhar no Feed'}
+          </Button>
 
           <Button
             size="sm"

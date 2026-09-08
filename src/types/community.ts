@@ -15,17 +15,39 @@ export type UserRecord = RecordModel & {
 
 export type PostStatus = 'publicado' | 'pendente' | 'reprovado'
 
+export type DuelPostData = {
+  duel_friend_id: string
+  duel_friend_name: string
+  duel_friend_avatar?: string
+  user_name: string
+  user_avatar?: string
+  user_weekly_xp: number
+  friend_weekly_xp: number
+  xp_difference: number
+  user_leading: boolean
+  is_tied: boolean
+  friendship_id?: string
+}
+
 export type PostRecord = RecordModel & {
   author: string
   content: string
   image?: string
   likes_count: number
   status?: PostStatus
-  post_type?: 'regular' | 'certificate'
+  post_type?: 'regular' | 'certificate' | 'duel'
   certificate?: string
   certificate_code?: string
   certificate_track?: string
-  expand?: { author?: UserRecord; certificate?: CertificateRecord }
+  duel_friend?: string
+  duel_user_xp?: number
+  duel_friend_xp?: number
+  duel_data?: DuelPostData
+  expand?: {
+    author?: UserRecord
+    certificate?: CertificateRecord
+    duel_friend?: UserRecord
+  }
   liked?: boolean
   comments_count?: number
 }
@@ -77,6 +99,16 @@ export type GroupInviteRecord = RecordModel & {
     group?: GroupRecord
     inviter?: UserRecord
     invitee?: UserRecord
+  }
+}
+
+export type GroupMessageRecord = RecordModel & {
+  group: string
+  author: string
+  content: string
+  expand?: {
+    author?: UserRecord
+    group?: GroupRecord
   }
 }
 
@@ -431,6 +463,47 @@ export type FriendDuelHistory = {
   ties: number
   totalWeeks: number
   weeks: DuelWeekHistoryItem[]
+}
+
+export type CommunityHealthGroupActivity = {
+  groupId: string
+  name: string
+  is_private: boolean
+  membersCount: number
+  messagesCount: number
+  weeklyMessagesCount: number
+  activityScore: number
+}
+
+export type CommunityHealthDailyActivity = {
+  date: string
+  label: string
+  activeUsers: number
+  posts: number
+  comments: number
+  quizAttempts: number
+  lessonProgresses: number
+}
+
+export type CommunityHealthStats = {
+  // Ativos na semana (últimos 7 dias)
+  weeklyActiveMembersCount: number
+  totalMembersCount: number
+  weeklyActivePercent: number
+  // Retenção
+  previousWeekActiveMembersCount: number
+  retentionRatePercent: number // % de ativos da semana passada que continuam ativos nesta semana
+  inactive30DaysMembersCount: number
+  inactive30DaysPercent: number
+  // Atividades na semana
+  newMembersThisWeek: number
+  xpDistributedThisWeek: number
+  weeklyChallengeParticipationPercent: number
+  // Grupos mais movimentados
+  topGroups: CommunityHealthGroupActivity[]
+  // Atividade por dia (últimos 7 dias)
+  dailyActivity: CommunityHealthDailyActivity[]
+  periodLabel: string
 }
 
 export const moodMeta: Record<

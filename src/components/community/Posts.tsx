@@ -10,6 +10,8 @@ import {
   MessageCircle,
   Send,
   Sparkles,
+  Swords,
+  Trophy,
   X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -281,6 +283,11 @@ export function PostCard({
                   <Sparkles className="h-3 w-3" /> Certificado
                 </span>
               )}
+              {post.post_type === 'duel' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-100 to-pink-100 px-2.5 py-0.5 text-[10px] font-black text-purple-800 dark:bg-purple-950/60 dark:text-pink-300">
+                  <Swords className="h-3 w-3 text-pink-600" /> Duelo de XP
+                </span>
+              )}
             </div>
             <span className="text-[11px] font-bold text-muted-foreground">
               {relativeTime(post.created)}
@@ -352,8 +359,151 @@ export function PostCard({
             </div>
           </div>
         </div>
+      ) : post.post_type === 'duel' ? (
+        <div className="mt-4 space-y-3">
+          <p className="whitespace-pre-wrap text-[15px] leading-relaxed font-medium">
+            {post.content.split(/(@[a-zA-Z0-9À-ÿ_.-]+)/g).map((part, index) => {
+              if (part.startsWith('@')) {
+                return (
+                  <span
+                    key={index}
+                    className="font-black text-violet-600 hover:underline dark:text-violet-400"
+                  >
+                    {part}
+                  </span>
+                )
+              }
+              return part
+            })}
+          </p>
+
+          {/* Card Visual Especial de Duelo no Feed */}
+          {(() => {
+            const friend = post.expand?.duel_friend
+            const duelData = post.duel_data
+            const userXp = post.duel_user_xp ?? duelData?.user_weekly_xp ?? 0
+            const friendXp = post.duel_friend_xp ?? duelData?.friend_weekly_xp ?? 0
+            const friendName = friend?.name || duelData?.duel_friend_name || 'Amigo'
+            const authorName = author?.name || duelData?.user_name || 'Desafiante'
+            const diff = Math.abs(userXp - friendXp)
+            const userLeading = userXp > friendXp
+            const isTied = userXp === friendXp
+            const totalXp = userXp + friendXp
+            const userPercent = totalXp > 0 ? Math.round((userXp / totalXp) * 100) : 50
+            const friendPercent = totalXp > 0 ? 100 - userPercent : 50
+
+            return (
+              <div className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-br from-violet-600/10 via-pink-500/10 to-amber-400/10 p-5 shadow-sm dark:border-violet-900/40">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-violet-100/80 pb-3 dark:border-violet-900/40">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+                      <Swords className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-pink-400">
+                          CONFRONTO DIRETO DE XP
+                        </span>
+                      </div>
+                      <h4 className="text-base font-black text-foreground">
+                        ⚔️ Desafiei meu amigo!
+                      </h4>
+                    </div>
+                  </div>
+
+                  <Link
+                    to="/comunidade/membros?aba=duelo"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-3.5 py-1.5 text-xs font-black text-white shadow-xs transition hover:opacity-95"
+                  >
+                    <Trophy className="h-3.5 w-3.5" />
+                    Ver Duelo Completo
+                    <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
+
+                {/* Participantes lado a lado */}
+                <div className="grid grid-cols-2 gap-3 pt-3">
+                  {/* Autor */}
+                  <div className="flex flex-col items-center text-center p-3 rounded-2xl bg-white/70 dark:bg-card/70 border border-violet-100 dark:border-violet-900/40 shadow-2xs">
+                    <div className="relative">
+                      <MemberAvatar user={author} size="md" />
+                      {userLeading && (
+                        <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 to-pink-500 text-[10px] text-white shadow">
+                          👑
+                        </span>
+                      )}
+                    </div>
+                    <strong className="mt-1.5 text-xs font-black text-foreground truncate max-w-[120px]">
+                      {authorName}
+                    </strong>
+                    <span className="text-lg font-black text-violet-600 dark:text-violet-400 mt-1">
+                      +{userXp} XP
+                    </span>
+                    <small className="text-[9px] font-bold text-muted-foreground uppercase">
+                      {userLeading ? 'Liderando 🔥' : isTied ? 'Empatado' : 'Perseguindo'}
+                    </small>
+                  </div>
+
+                  {/* Amigo desafiado */}
+                  <div className="flex flex-col items-center text-center p-3 rounded-2xl bg-white/70 dark:bg-card/70 border border-violet-100 dark:border-violet-900/40 shadow-2xs">
+                    <div className="relative">
+                      <MemberAvatar user={friend} size="md" />
+                      {!userLeading && !isTied && (
+                        <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 to-pink-500 text-[10px] text-white shadow">
+                          👑
+                        </span>
+                      )}
+                    </div>
+                    <strong className="mt-1.5 text-xs font-black text-foreground truncate max-w-[120px]">
+                      {friendName}
+                    </strong>
+                    <span className="text-lg font-black text-pink-600 dark:text-pink-400 mt-1">
+                      +{friendXp} XP
+                    </span>
+                    <small className="text-[9px] font-bold text-muted-foreground uppercase">
+                      {!userLeading && !isTied
+                        ? 'Liderando 🔥'
+                        : isTied
+                          ? 'Empatado'
+                          : 'Perseguindo'}
+                    </small>
+                  </div>
+                </div>
+
+                {/* Barra comparativa de progresso e diferença */}
+                <div className="mt-3 space-y-1.5">
+                  <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-violet-100 dark:bg-violet-950 p-0.5">
+                    <div
+                      className="h-full rounded-l-full bg-gradient-to-r from-violet-600 to-purple-500"
+                      style={{ width: `${userPercent}%` }}
+                    />
+                    <div
+                      className="h-full rounded-r-full bg-gradient-to-r from-pink-400 to-pink-600"
+                      style={{ width: `${friendPercent}%` }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] font-extrabold text-muted-foreground pt-1">
+                    <span>
+                      {authorName.split(' ')[0]}: {userPercent}%
+                    </span>
+                    <span className="text-foreground font-black text-violet-700 dark:text-violet-300">
+                      {isTied
+                        ? 'Empate exato!'
+                        : `Diferença: ${diff} XP (${userLeading ? authorName.split(' ')[0] : friendName.split(' ')[0]} na frente)`}
+                    </span>
+                    <span>
+                      {friendName.split(' ')[0]}: {friendPercent}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )
+          })()}
+        </div>
       ) : (
         <p className="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed">
+          {' '}
           {post.content.split(/(@[a-zA-Z0-9À-ÿ_.-]+)/g).map((part, index) => {
             if (part.startsWith('@')) {
               return (
