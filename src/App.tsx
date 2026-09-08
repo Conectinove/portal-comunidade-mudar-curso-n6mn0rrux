@@ -21,6 +21,9 @@ import Metas from '@/pages/Metas'
 import Ranking from '@/pages/Ranking'
 import Recompensas from '@/pages/Recompensas'
 import SalaDeAula from '@/pages/SalaDeAula'
+import Simulado from '@/pages/Simulado'
+import Certificados from '@/pages/Certificados'
+import ValidarCertificado from '@/pages/ValidarCertificado'
 
 export default function App() {
   return (
@@ -31,11 +34,14 @@ export default function App() {
           <Sonner position="bottom-right" richColors closeButton />
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
             <Route element={<Layout />}>
               <Route path="/comunidade" element={<Index />} />
               <Route path="/comunidade/feed" element={<Feed />} />
               <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
               <Route path="/comunidade/metas" element={<Metas />} />
+              <Route path="/comunidade/simulado" element={<Simulado />} />
+              <Route path="/comunidade/certificados" element={<Certificados />} />
               <Route path="/comunidade/eventos" element={<Eventos />} />
               <Route path="/comunidade/grupos" element={<Grupos />} />
               <Route path="/comunidade/ranking" element={<Ranking />} />

@@ -26,6 +26,7 @@ import {
   Target,
   Trophy,
   UsersRound,
+  Zap,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -74,6 +75,20 @@ const exploreTiles = [
     color: 'violet',
   },
   {
+    title: 'Simulado & Quiz',
+    caption: 'Ganhe XP por disciplina',
+    icon: Zap,
+    path: '/comunidade/simulado',
+    color: 'pink',
+  },
+  {
+    title: 'Certificados',
+    caption: 'Histórico e validação',
+    icon: Award,
+    path: '/comunidade/certificados',
+    color: 'emerald',
+  },
+  {
     title: 'Metas Mensais',
     caption: 'Mapa de metas Planner 360',
     icon: Target,
@@ -82,7 +97,7 @@ const exploreTiles = [
   },
   {
     title: 'Feed',
-    caption: 'Publicações recentes',
+    caption: 'Destaques e conversas',
     icon: MessageSquareText,
     path: '/comunidade/feed',
     color: 'pink',

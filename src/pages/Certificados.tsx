@@ -1,0 +1,267 @@
+import { useEffect, useState } from 'react'
+import {
+  Award,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Download,
+  ExternalLink,
+  GraduationCap,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+
+import { EmptyState, LoadingState, PageHeader, Surface } from '@/components/community/CommunityUI'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useAuth } from '@/contexts/AuthContext'
+import { downloadCertificatePdf } from '@/lib/certificatePdf'
+import { listCertificates } from '@/services/community'
+import type { CertificateRecord } from '@/types/community'
+
+export default function Certificados() {
+  const { user } = useAuth()
+  const [certificates, setCertificates] = useState<CertificateRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    listCertificates()
+      .then(setCertificates)
+      .catch(() => toast.error('Não foi possível carregar os certificados.'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const filtered = certificates.filter(
+    (c) =>
+      c.track.toLowerCase().includes(search.toLowerCase()) ||
+      c.code.toLowerCase().includes(search.toLowerCase()) ||
+      (c.user_name || '').toLowerCase().includes(search.toLowerCase()),
+  )
+
+  const handleDownload = (cert: CertificateRecord) => {
+    try {
+      const issueDate = cert.issued_at
+        ? new Date(cert.issued_at).toLocaleDateString('pt-BR')
+        : new Date().toLocaleDateString('pt-BR')
+
+      downloadCertificatePdf({
+        userName: cert.user_name || user?.name || 'Estudante MudarCurso',
+        track: cert.track,
+        hours: cert.duration_hours || 10,
+        lessonsCount: cert.lessons_count || 5,
+        issueDate,
+        verificationCode: cert.code,
+      })
+      toast.success('Certificado baixado com sucesso em PDF! 🎓')
+    } catch {
+      toast.error('Erro ao gerar arquivo PDF do certificado.')
+    }
+  }
+
+  const handleCopyLink = (code: string) => {
+    const url = `${window.location.origin}/certificado/${code}`
+    void navigator.clipboard.writeText(url)
+    toast.success('Link público de validação copiado!', {
+      description: 'Qualquer pessoa ou instituição pode validar a autenticidade por esse link.',
+    })
+  }
+
+  if (loading) return <LoadingState label="Carregando seus certificados emitidos..." />
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader
+        eyebrow="RECONHECIMENTO & CONQUISTAS"
+        title="Meus Certificados"
+        description="Acompanhe todas as trilhas dominadas na Sala de Aula da Comunidade MudarCurso, baixe seus comprovantes em PDF e compartilhe seu código público de validação."
+        action={
+          <div className="flex items-center gap-2">
+            <Link to="/comunidade/sala-de-aula">
+              <Button
+                variant="outline"
+                className="rounded-full text-xs font-bold border-violet-200"
+              >
+                <GraduationCap className="mr-1.5 h-4 w-4 text-violet-600" />
+                Ir para Sala de Aula
+              </Button>
+            </Link>
+            <span className="soft-badge">
+              <ShieldCheck className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+              Validação Digital Pública
+            </span>
+          </div>
+        }
+      />
+
+      {/* Banner de resumo */}
+      <Surface className="overflow-hidden p-5 sm:p-6 bg-gradient-to-br from-violet-500/10 via-pink-500/5 to-transparent border-violet-100 dark:border-violet-900/50">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+              <Award className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="overline">HISTÓRICO ACADÊMICO</p>
+              <h2 className="text-xl font-black">
+                {certificates.length}{' '}
+                {certificates.length === 1 ? 'Certificado emitido' : 'Certificados emitidos'}
+              </h2>
+            </div>
+          </div>
+          <div className="text-left sm:text-right">
+            <span className="text-xs font-bold text-muted-foreground block">
+              Emitidos para:{' '}
+              <strong className="text-foreground">{user?.name || 'Estudante'}</strong>
+            </span>
+            <span className="text-[11px] text-violet-600 font-extrabold dark:text-violet-400">
+              Autenticidade verificável em tempo real 24/7
+            </span>
+          </div>
+        </div>
+      </Surface>
+
+      {/* Barra de busca */}
+      {certificates.length > 0 && (
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por trilha, código de validação..."
+            className="pl-10 h-10 rounded-full border-violet-200 bg-background text-sm"
+          />
+        </div>
+      )}
+
+      {/* Lista de Certificados */}
+      {certificates.length === 0 ? (
+        <EmptyState
+          icon={<GraduationCap />}
+          title="Você ainda não emitiu nenhum certificado"
+          description="Conclua 100% das aulas de uma trilha na Sala de Aula (Português, Matemática, Redação, Informática ou Metodologia) para liberar e emitir seu certificado oficial."
+          action={
+            <Link to="/comunidade/sala-de-aula">
+              <Button className="gradient-button rounded-full px-6">
+                <Sparkles className="mr-1.5 h-4 w-4" />
+                Explorar Trilhas na Sala de Aula
+              </Button>
+            </Link>
+          }
+        />
+      ) : filtered.length === 0 ? (
+        <Surface className="p-8 text-center space-y-2">
+          <h3 className="font-bold">Nenhum certificado encontrado para "{search}"</h3>
+          <p className="text-xs text-muted-foreground">Tente buscar por outro termo.</p>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setSearch('')}
+            className="rounded-full text-xs"
+          >
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            Limpar busca
+          </Button>
+        </Surface>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {filtered.map((cert) => {
+            const dateStr = cert.issued_at
+              ? new Date(cert.issued_at).toLocaleDateString('pt-BR')
+              : 'Data não informada'
+
+            return (
+              <Surface
+                key={cert.id}
+                className="overflow-hidden p-5 flex flex-col justify-between border-violet-100/80 transition hover:border-violet-300 dark:border-white/5 dark:hover:border-violet-700 shadow-sm"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/40">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300">
+                        <Award className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <span className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-pink-400 block">
+                          TRILHA OFICIAL
+                        </span>
+                        <h3 className="text-base font-black text-foreground">{cert.track}</h3>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <CheckCircle2 className="h-3 w-3" /> Válido
+                    </span>
+                  </div>
+
+                  <div className="mt-3.5 space-y-1.5 text-xs text-muted-foreground">
+                    <p className="flex items-center gap-2">
+                      <Calendar className="h-3.5 w-3.5 text-violet-500" />
+                      <span>
+                        Emitido em: <strong className="text-foreground">{dateStr}</strong>
+                      </span>
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <Clock className="h-3.5 w-3.5 text-violet-500" />
+                      <span>
+                        Carga horária:{' '}
+                        <strong className="text-foreground">
+                          {cert.duration_hours || 10} horas
+                        </strong>{' '}
+                        ({cert.lessons_count || 5} aulas dominadas)
+                      </span>
+                    </p>
+                    <div className="mt-3 rounded-xl bg-violet-50/70 p-2.5 dark:bg-white/5 border border-violet-100 dark:border-white/5">
+                      <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                        Código Único de Validação
+                      </span>
+                      <code className="text-xs font-mono font-black text-violet-700 dark:text-violet-300 select-all">
+                        {cert.code}
+                      </code>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5 pt-3 border-t border-violet-100 dark:border-violet-900/40 flex flex-wrap items-center justify-between gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => handleDownload(cert)}
+                    className="gradient-button rounded-full px-3.5 text-xs font-bold"
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    Baixar PDF
+                  </Button>
+
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleCopyLink(cert.code)}
+                      className="rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
+                    >
+                      <Copy className="mr-1 h-3.5 w-3.5" />
+                      Copiar Link
+                    </Button>
+                    <Link to={`/certificado/${cert.code}`} target="_blank">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="rounded-full text-xs font-bold text-violet-600 hover:bg-violet-50 dark:text-violet-400"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              </Surface>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

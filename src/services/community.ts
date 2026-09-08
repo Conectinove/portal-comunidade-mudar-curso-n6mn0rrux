@@ -19,6 +19,11 @@ import type {
   RedemptionRecord,
   RewardRecord,
   MonthlyGoalRecord,
+  CertificateRecord,
+  QuizRecord,
+  QuizQuestionRecord,
+  QuizAttemptRecord,
+  QuizSubmissionResult,
   UserRecord,
   UserSettingsRecord,
 } from '@/types/community'
@@ -414,13 +419,25 @@ export async function setAppSetting(key: string, value: boolean): Promise<void> 
   }
 }
 
-export async function listCertificates(): Promise<any[]> {
+export async function listCertificates(): Promise<CertificateRecord[]> {
   const userId = pb.authStore.record?.id
   if (!userId) return []
-  return pb.collection('certificates').getFullList({
+  return pb.collection<CertificateRecord>('certificates').getFullList({
     filter: `user = "${userId}"`,
     sort: '-issued_at',
   })
+}
+
+export async function getCertificateByCode(code: string): Promise<CertificateRecord | null> {
+  const sanitized = code.trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  try {
+    return await pb
+      .collection<CertificateRecord>('certificates')
+      .getFirstListItem(`code = "${sanitized}"`)
+  } catch (err) {
+    if (err instanceof ClientResponseError && err.status === 404) return null
+    return null
+  }
 }
 
 export async function createCertificate(data: {
@@ -433,9 +450,72 @@ export async function createCertificate(data: {
 }) {
   const userId = pb.authStore.record?.id
   if (!userId) throw new CommunityApiError('Faça login para emitir certificado.')
-  return pb.collection('certificates').create({
+  return pb.collection<CertificateRecord>('certificates').create({
     user: userId,
     ...data,
+  })
+}
+
+export async function listWeeklyHighlights(): Promise<PostRecord[]> {
+  // Posts publicados com mais curtidas nos últimos 7 dias (fallback para os mais curtidos de sempre se nenhum na semana)
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+  try {
+    const weekly = await pb.collection<PostRecord>('posts').getList(1, 3, {
+      filter: `status = 'publicado' && created >= '${sevenDaysAgo}' && likes_count > 0`,
+      sort: '-likes_count,-created',
+      expand: 'author',
+    })
+    if (weekly.items.length > 0) {
+      return enrichPosts(weekly.items)
+    }
+  } catch {
+    /* fallback */
+  }
+
+  // Se não houver posts com curtidas nos últimos 7 dias, trazer os posts mais curtidos publicados no geral
+  try {
+    const fallback = await pb.collection<PostRecord>('posts').getList(1, 3, {
+      filter: "status = 'publicado' && likes_count > 0",
+      sort: '-likes_count,-created',
+      expand: 'author',
+    })
+    return enrichPosts(fallback.items)
+  } catch {
+    return []
+  }
+}
+
+export async function listQuizzes(): Promise<QuizRecord[]> {
+  return pb.collection<QuizRecord>('quizzes').getFullList({
+    filter: 'published = true',
+    sort: 'track,created',
+  })
+}
+
+export async function listQuizQuestions(quizId: string): Promise<QuizQuestionRecord[]> {
+  return pb.collection<QuizQuestionRecord>('quiz_questions').getFullList({
+    filter: `quiz = "${quizId}"`,
+    sort: 'order,created',
+  })
+}
+
+export async function listUserQuizAttempts(): Promise<QuizAttemptRecord[]> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return []
+  return pb.collection<QuizAttemptRecord>('quiz_attempts').getFullList({
+    filter: `user = "${userId}"`,
+    sort: '-created',
+    expand: 'quiz',
+  })
+}
+
+export async function submitQuizAttempt(
+  quizId: string,
+  answers: Record<string, string>,
+): Promise<QuizSubmissionResult> {
+  return apiPost<QuizSubmissionResult>('/backend/v1/quizzes/submit', {
+    quiz_id: quizId,
+    answers,
   })
 }
 

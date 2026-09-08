@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Award,
   Bell,
   BookOpen,
   BookOpenCheck,
@@ -7,6 +8,7 @@ import {
   CalendarDays,
   ChevronDown,
   Compass,
+  FileCheck2,
   Gift,
   GraduationCap,
   Home,
@@ -25,6 +27,7 @@ import {
   Trophy,
   UsersRound,
   X,
+  Zap,
 } from 'lucide-react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
@@ -43,19 +46,23 @@ import { listNotifications, markNotificationRead } from '@/services/community'
 import type { EventRecord, NotificationRecord, PostRecord } from '@/types/community'
 import { MemberAvatar } from './community/CommunityUI'
 
-const navItems = [
+type NavItem = {
+  label: string
+  path: string
+  icon: React.ComponentType<{ className?: string }>
+  exact?: boolean
+  external?: boolean
+}
+
+const navItems: NavItem[] = [
   { label: 'Dashboard', path: '/comunidade', icon: Home, exact: true },
   { label: 'Sala de Aula', path: '/comunidade/sala-de-aula', icon: GraduationCap },
-  { label: 'Metas Mensais', path: '/comunidade/metas', icon: Target },
-  {
-    label: 'Planner',
-    path: 'https://www.mudarcurso.com.br/planner-360.html?v=0',
-    icon: CalendarDays,
-    external: true,
-  },
+  { label: 'Simulado & Quiz', path: '/comunidade/simulado', icon: Zap },
+  { label: 'Metas', path: '/comunidade/metas', icon: Target },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
+  { label: 'Certificados', path: '/comunidade/certificados', icon: Award },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
-  { label: 'Grupos de Estudo', path: '/comunidade/grupos', icon: UsersRound },
+  { label: 'Grupos', path: '/comunidade/grupos', icon: UsersRound },
   { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
   { label: 'Recompensas', path: '/comunidade/recompensas', icon: Gift },
 ]
@@ -63,7 +70,7 @@ const navItems = [
 const mobileItems = [
   { label: 'Início', path: '/comunidade', icon: Home, exact: true },
   { label: 'Aulas', path: '/comunidade/sala-de-aula', icon: GraduationCap },
-  { label: 'Metas', path: '/comunidade/metas', icon: Target },
+  { label: 'Simulado', path: '/comunidade/simulado', icon: Zap },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
   { label: 'Assistente', path: '/comunidade/assistente', icon: Bot },
 ]
@@ -179,6 +186,8 @@ export default function Layout() {
 
   const quickActions = [
     { label: 'Ir para Sala de Aula', icon: GraduationCap, path: '/comunidade/sala-de-aula' },
+    { label: 'Fazer Simulado & Ganhar XP', icon: Zap, path: '/comunidade/simulado' },
+    { label: 'Meus Certificados', icon: Award, path: '/comunidade/certificados' },
     { label: 'Metas Mensais', icon: Target, path: '/comunidade/metas' },
     { label: 'Nova publicação', icon: MessageSquareText, path: '/comunidade/feed?criar=1' },
     { label: 'Novo evento', icon: CalendarDays, path: '/comunidade/eventos' },
@@ -389,6 +398,14 @@ export default function Layout() {
                     <GraduationCap />
                     Sala de Aula
                   </Link>
+                  <Link className="sheet-nav-item" to="/comunidade/simulado">
+                    <Zap />
+                    Simulado & Quiz (XP)
+                  </Link>
+                  <Link className="sheet-nav-item" to="/comunidade/certificados">
+                    <Award />
+                    Certificados Emitidos
+                  </Link>
                   <Link className="sheet-nav-item" to="/comunidade/metas">
                     <Target />
                     Metas Mensais (Planner 360)
@@ -501,6 +518,14 @@ export default function Layout() {
                     </Link>
                   ),
                 )}
+              <Link className="sheet-nav-item" to="/comunidade/simulado">
+                <Zap />
+                Simulado (XP)
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/certificados">
+                <Award />
+                Certificados
+              </Link>
               <Link className="sheet-nav-item" to="/comunidade/metas">
                 <Target />
                 Metas Mensais

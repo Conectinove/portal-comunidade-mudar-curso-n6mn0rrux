@@ -168,10 +168,12 @@ export function PostCard({
   post,
   onChange,
   isNew = false,
+  id,
 }: {
   post: PostRecord
   onChange: (post: PostRecord) => void
   isNew?: boolean
+  id?: string
 }) {
   const author = post.expand?.author
   const [commentsOpen, setCommentsOpen] = useState(false)
@@ -234,7 +236,14 @@ export function PostCard({
   }
 
   return (
-    <Surface as="article" className={cn('overflow-hidden p-4 sm:p-5', isNew && 'animate-slide-in')}>
+    <Surface
+      id={id || `post-${post.id}`}
+      as="article"
+      className={cn(
+        'overflow-hidden p-4 sm:p-5 transition-all scroll-mt-24',
+        isNew && 'animate-slide-in',
+      )}
+    >
       <header className="flex items-center gap-3">
         <MemberAvatar user={author} />
         <div>

@@ -192,6 +192,64 @@ export type MonthlyGoalRecord = RecordModel & {
   completed_at?: string
 }
 
+export type QuizOption = {
+  id: string
+  text: string
+}
+
+export type QuizRecord = RecordModel & {
+  title: string
+  description: string
+  track: LessonTrack
+  difficulty?: 'Iniciante' | 'Intermediário' | 'Avançado'
+  duration_minutes?: number
+  xp_per_question?: number
+  bonus_perfect_xp?: number
+  published: boolean
+}
+
+export type QuizQuestionRecord = RecordModel & {
+  quiz: string
+  statement: string
+  options: QuizOption[]
+  correct_option: string
+  explanation?: string
+  order: number
+}
+
+export type QuizAttemptRecord = RecordModel & {
+  user: string
+  quiz: string
+  score: number
+  total_questions: number
+  percentage: number
+  xp_earned: number
+  is_first_attempt: boolean
+  answers?: Record<string, string>
+  expand?: {
+    quiz?: QuizRecord
+  }
+}
+
+export type QuizSubmissionResult = {
+  attempt_id: string
+  quiz_id: string
+  track: LessonTrack
+  score: number
+  total_questions: number
+  percentage: number
+  xp_earned: number
+  is_first_attempt: boolean
+  feedback: {
+    question_id: string
+    statement: string
+    chosen_option: string | null
+    correct_option: string
+    is_correct: boolean
+    explanation?: string
+  }[]
+}
+
 export const moodMeta: Record<
   MoodValue,
   { emoji: string; label: string; color: string; score: number }
