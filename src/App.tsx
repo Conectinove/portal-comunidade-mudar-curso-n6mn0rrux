@@ -29,6 +29,7 @@ import Calendario from '@/pages/Calendario'
 import Indicacoes from '@/pages/Indicacoes'
 import Gestao from '@/pages/Gestao'
 import DashboardAluno from '@/pages/DashboardAluno'
+import MinhaConta from '@/pages/MinhaConta'
 import TelaPublicaAluno from '@/pages/TelaPublicaAluno'
 import CheckoutSerpro from '@/pages/CheckoutSerpro'
 import CursoSerpro from '@/pages/CursoSerpro'
@@ -70,6 +71,11 @@ export default function App() {
               <Route path="/comunidade/humor" element={<Humor />} />
               <Route path="/comunidade/membros" element={<Membros />} />
               <Route path="/comunidade/configuracoes" element={<Configuracoes />} />
+              <Route path="/comunidade/minha-conta" element={<MinhaConta />} />
+              <Route
+                path="/minha-conta"
+                element={<Navigate to="/comunidade/minha-conta" replace />}
+              />
               <Route path="/comunidade/admin" element={<Admin />} />
             </Route>
             <Route path="/" element={<Navigate to="/comunidade" replace />} />

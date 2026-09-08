@@ -32,12 +32,17 @@ import {
   Users,
   Video,
   Zap,
+  Radio,
+  Clock,
+  CalendarDays,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { MemberAvatar, Surface } from '@/components/community/CommunityUI'
+import { cn } from '@/lib/utils'
+import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   getPushPermission,
@@ -54,9 +59,11 @@ import {
   listMonthlyGoals,
   listPosts,
   listQuizzes,
+  listUpcomingLiveLessonsForStudent,
   listUserEnrollments,
   listUserLessonProgress,
   listUserQuizAttempts,
+  type UpcomingLiveLessonItem,
 } from '@/services/community'
 import type {
   CertificateRecord,
@@ -83,6 +90,7 @@ export default function DashboardAluno() {
   const [goals, setGoals] = useState<MonthlyGoalRecord[]>([])
   const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([])
   const [communityPosts, setCommunityPosts] = useState<PostRecord[]>([])
+  const [upcomingLiveLessons, setUpcomingLiveLessons] = useState<UpcomingLiveLessonItem[]>([])
   const [events, setEvents] = useState<EventRecord[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -113,6 +121,7 @@ export default function DashboardAluno() {
         fetchedEnrollments,
         fetchedPosts,
         fetchedEvents,
+        fetchedUpcomingLive,
       ] = await Promise.all([
         listClassroomLessons(),
         listUserLessonProgress(),
@@ -123,6 +132,7 @@ export default function DashboardAluno() {
         listUserEnrollments(user?.id),
         listPosts(1, 4, "status = 'publicado'").catch(() => ({ items: [] })),
         listEvents().catch(() => []),
+        listUpcomingLiveLessonsForStudent(user?.id).catch(() => []),
       ])
 
       setLessons(fetchedLessons)
@@ -134,6 +144,7 @@ export default function DashboardAluno() {
       setEnrollments(fetchedEnrollments)
       setCommunityPosts(fetchedPosts.items)
       setEvents(fetchedEvents)
+      setUpcomingLiveLessons(fetchedUpcomingLive)
     } catch (err) {
       console.error('Erro ao carregar central do aluno:', err)
       toast.error('Erro ao carregar algumas informações do seu dashboard.')
@@ -146,6 +157,33 @@ export default function DashboardAluno() {
     void loadDashboardData()
     setPushSupported(isPushSupported())
     setPushEnabled(isPushEnabledByUser())
+
+    // Subscrição Realtime em class_lessons para manter próximas aulas sempre atualizadas
+    let unsubLessons: (() => void) | null = null
+    try {
+      pb.collection('class_lessons')
+        .subscribe('*', () => {
+          void listUpcomingLiveLessonsForStudent(user?.id)
+            .then(setUpcomingLiveLessons)
+            .catch(() => {})
+        })
+        .then((unsub) => {
+          unsubLessons = unsub
+        })
+        .catch(() => {})
+    } catch {
+      /* intentionally ignored */
+    }
+
+    return () => {
+      if (unsubLessons) {
+        try {
+          unsubLessons()
+        } catch {
+          /* intentionally ignored */
+        }
+      }
+    }
   }, [user])
 
   // Mapas e cálculos
@@ -266,8 +304,11 @@ export default function DashboardAluno() {
     toast.success('Notificação de teste disparada!')
   }
 
-  // Tópicos seguidos pelo aluno
+  // Tópicos seguidos pelo aluno (vindos do perfil do usuário ou lista padrão)
   const allStudentTopics = useMemo(() => {
+    if (user?.topics && Array.isArray(user.topics) && user.topics.length > 0) {
+      return user.topics
+    }
     const list = [
       'Português & Interpretação',
       'Matemática & Raciocínio',
@@ -281,9 +322,37 @@ export default function DashboardAluno() {
       'Desenvolvimento Pessoal',
     ]
     return list
-  }, [])
+  }, [user?.topics])
 
   const displayedTopics = showAllTopics ? allStudentTopics : allStudentTopics.slice(0, 5)
+
+  // Formatar contagem regressiva para próximas aulas ao vivo
+  const formatLiveCountdown = (dateStr?: string, status?: string) => {
+    if (status === 'em_andamento') return 'AO VIVO AGORA'
+    if (!dateStr) return 'Em breve'
+    const now = new Date().getTime()
+    const target = new Date(dateStr).getTime()
+    const diffMs = target - now
+    if (diffMs <= 0) return 'AO VIVO AGORA'
+
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
+    const diffDays = Math.floor(diffHours / 24)
+
+    if (diffHours < 1) {
+      const diffMins = Math.max(1, Math.floor(diffMs / (1000 * 60)))
+      return `em ${diffMins} min`
+    }
+    if (diffHours < 24) {
+      return `em ${diffHours}h`
+    }
+    if (diffDays === 1) {
+      return 'amanhã'
+    }
+    if (diffDays <= 7) {
+      return `em ${diffDays} dias`
+    }
+    return new Date(dateStr).toLocaleDateString('pt-BR')
+  }
 
   // Recurso de IA: Recomendações calculadas
   const aiRecommendations = useMemo(() => {
@@ -845,8 +914,126 @@ export default function DashboardAluno() {
           </div>
         </div>
 
-        {/* Coluna direita: Resumo de progresso (4 cols em lg) */}
-        <div className="space-y-3 lg:col-span-4">
+        {/* Coluna direita: Resumo de progresso e Próximas Aulas (4 cols em lg) */}
+        <div className="space-y-6 lg:col-span-4">
+          {/* Card: Próximas Aulas ao Vivo (Grade das turmas do aluno) */}
+          <div className="rounded-[26px] border border-violet-100/90 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="relative flex h-3 w-3">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
+                </span>
+                <h2 className="text-base font-black tracking-tight text-foreground">
+                  Próximas Aulas ao Vivo
+                </h2>
+              </div>
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-[11px] font-bold text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:text-violet-400"
+              >
+                <Link to="/comunidade/calendario">
+                  <CalendarDays className="mr-1 h-3.5 w-3.5" /> Ver agenda completa
+                </Link>
+              </Button>
+            </div>
+
+            {upcomingLiveLessons.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-violet-200 p-5 text-center space-y-2 dark:border-violet-900">
+                <Video className="mx-auto h-6 w-6 text-violet-400" />
+                <p className="text-xs font-bold text-muted-foreground">
+                  Nenhuma aula agendada no momento para suas turmas.
+                </p>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl border-violet-200 text-xs font-bold hover:bg-violet-50 dark:border-violet-800"
+                >
+                  <Link to="/comunidade/sala-de-aula">Ir para Sala de Aula →</Link>
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {upcomingLiveLessons.slice(0, 3).map((item, idx) => {
+                  const isFirst = idx === 0
+                  const isLiveNow = item.status === 'em_andamento'
+                  const countdownText = formatLiveCountdown(item.scheduled_date, item.status)
+
+                  const formattedDate = item.scheduled_date
+                    ? new Date(item.scheduled_date).toLocaleDateString('pt-BR', {
+                        weekday: 'short',
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : 'Data a definir'
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={cn(
+                        'group relative rounded-2xl p-3.5 transition border',
+                        isFirst
+                          ? 'border-violet-300 bg-gradient-to-br from-violet-500/10 via-fuchsia-500/5 to-transparent dark:border-violet-700/60 shadow-sm'
+                          : 'border-violet-100/90 bg-background/50 hover:border-violet-300 dark:border-violet-900/40',
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[10px] font-bold text-violet-600 dark:text-violet-400">
+                              {item.className}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground">·</span>
+                            <span className="text-[10px] font-medium text-muted-foreground">
+                              {item.instructorName || 'Prof. Ronaldo Conectinove'}
+                            </span>
+                          </div>
+                          <strong className="block text-xs font-black text-foreground group-hover:text-violet-600 transition line-clamp-1">
+                            {item.title}
+                          </strong>
+                        </div>
+
+                        {/* Badge de contagem regressiva pulsante se for o mais próximo */}
+                        <div className="shrink-0">
+                          {isLiveNow ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2.5 py-0.5 text-[9px] font-black text-white uppercase animate-pulse shadow-sm">
+                              <Radio className="h-2.5 w-2.5 animate-spin" /> AO VIVO
+                            </span>
+                          ) : isFirst ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-2.5 py-0.5 text-[9px] font-black text-white shadow-sm shadow-violet-500/20">
+                              <Clock className="h-2.5 w-2.5" /> {countdownText}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
+                              {countdownText}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 flex items-center justify-between text-[11px] font-bold text-muted-foreground">
+                        <span className="flex items-center gap-1 capitalize">
+                          <Calendar className="h-3 w-3 text-violet-500" /> {formattedDate}
+                        </span>
+                        <Link
+                          to="/comunidade/sala-de-aula"
+                          className="inline-flex items-center text-[10px] font-black text-violet-600 dark:text-violet-400 hover:underline"
+                        >
+                          Entrar na sala →
+                        </Link>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
           <h2 className="text-base font-black tracking-tight">Resumo de progresso</h2>
 
           {/* Grid de 8 stat-cards (2 colunas) */}
@@ -1139,7 +1326,7 @@ export default function DashboardAluno() {
                   <MemberAvatar user={user} size="lg" />
                 </div>
                 <Link
-                  to="/comunidade/configuracoes"
+                  to="/comunidade/minha-conta?secao=perfil"
                   className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-violet-600"
                 >
                   ✏️ editar
@@ -1148,12 +1335,18 @@ export default function DashboardAluno() {
 
               <h3 className="text-base font-black text-foreground">{user?.name || 'Aluno'}</h3>
               <span className="block text-xs font-bold text-violet-600 dark:text-violet-400">
-                Estudante Conectinove
+                {activeEnrollment ? 'Aluno SERPRÓ Conectinove' : 'Estudante Conectinove'}
               </span>
+
+              {user?.bio && (
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground line-clamp-2">
+                  {user.bio}
+                </p>
+              )}
 
               <div className="mt-4 pt-3 border-t border-violet-100 dark:border-violet-900/40">
                 <Link
-                  to="/comunidade/configuracoes"
+                  to="/comunidade/minha-conta"
                   className="inline-flex items-center text-xs font-bold text-muted-foreground hover:text-violet-600"
                 >
                   minha conta →
@@ -1340,28 +1533,48 @@ export default function DashboardAluno() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <strong className="text-sm font-black text-foreground">
-                  {activeEnrollment ? 'Plano SERPRÓ' : 'Plano Conectinove'}
+                  {activeEnrollment
+                    ? activeEnrollment.expand?.course?.title ||
+                      'Curso SERPRÓ — Tecnologia, Métodos & Carreira Pública'
+                    : 'Plano Conectinove'}
                 </strong>
                 <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 uppercase">
                   EFETIVO
                 </span>
               </div>
+              {activeEnrollment && (
+                <div className="rounded-xl bg-violet-50/70 p-2 text-[11px] font-bold text-violet-800 dark:bg-violet-950/30 dark:text-violet-300">
+                  <span>Código de Acesso: </span>
+                  <code className="font-mono text-xs">{activeEnrollment.access_code}</code>
+                </div>
+              )}
               <span className="block text-[10px] font-bold text-muted-foreground">
-                VIGÊNCIA: 08/09/2026 - 08/09/2027
+                {activeEnrollment?.paid_at
+                  ? `PAGO EM: ${new Date(activeEnrollment.paid_at).toLocaleDateString('pt-BR')} · VIGÊNCIA ATÉ 2027`
+                  : 'VIGÊNCIA: 08/09/2026 - 08/09/2027'}
               </span>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Aproveite todas as ferramentas e recursos exclusivos para membros e acelere sua
-                carreira.
+                {activeEnrollment
+                  ? 'Sua matrícula oficial no curso SERPRÓ está ativa com acesso liberado às aulas ao vivo, materiais em PDF e certificação.'
+                  : 'Aproveite todas as ferramentas e recursos exclusivos para membros e acelere sua carreira.'}
               </p>
             </div>
 
-            <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40">
+            <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 flex items-center justify-between">
               <Link
-                to="/comunidade/recompensas"
+                to="/comunidade/minha-conta?secao=assinatura"
                 className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-400"
               >
-                Visite o Centro de Benefícios →
+                minha assinatura →
               </Link>
+              {activeEnrollment && (
+                <Link
+                  to={`/aluno/${activeEnrollment.access_code}`}
+                  className="text-xs font-bold text-muted-foreground hover:text-violet-600"
+                >
+                  Portal do Aluno →
+                </Link>
+              )}
             </div>
           </div>
 

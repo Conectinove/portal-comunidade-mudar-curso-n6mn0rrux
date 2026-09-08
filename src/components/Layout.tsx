@@ -29,6 +29,7 @@ import {
   Swords,
   Target,
   Trophy,
+  User,
   Users,
   UsersRound,
   X,
@@ -423,6 +424,13 @@ export default function Layout() {
                   <LayoutDashboard className="h-4 w-4" />
                   Central do Aluno
                 </Link>
+                <Link
+                  className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                  to="/comunidade/minha-conta"
+                >
+                  <User className="h-4 w-4" />
+                  Minha Conta
+                </Link>
                 {user.role === 'admin' && (
                   <Link
                     className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
@@ -673,6 +681,10 @@ export default function Layout() {
               <Link className="sheet-nav-item" to="/comunidade/membros">
                 <UsersRound />
                 Membros
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/minha-conta">
+                <User />
+                Minha Conta
               </Link>
               <Link className="sheet-nav-item" to="/comunidade/configuracoes">
                 <Settings />

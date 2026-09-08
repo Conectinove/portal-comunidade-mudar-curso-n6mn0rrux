@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T14:59:22.894Z",
+  "generatedAt": "2026-09-08T15:08:18.464Z",
   "collections": [
     {
       "name": "users",
@@ -96,6 +96,12 @@
         {
           "name": "phone",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "topics",
+          "type": "json",
           "required": false,
           "system": false
         }

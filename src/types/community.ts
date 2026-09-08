@@ -14,6 +14,7 @@ export type UserRecord = RecordModel & {
   bio?: string
   referral_code?: string
   custom_invite_message?: string
+  topics?: string[]
 }
 
 export type StudyMaterialType = 'PDF' | 'Resumo'

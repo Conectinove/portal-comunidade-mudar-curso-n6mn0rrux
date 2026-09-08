@@ -3153,6 +3153,84 @@ export async function listLiveRoomEvents(
   })
 }
 
+export interface UpcomingLiveLessonItem {
+  id: string
+  classId: string
+  className: string
+  courseTitle: string
+  title: string
+  order: number
+  scheduled_date: string
+  status: 'agendada' | 'em_andamento' | 'concluida'
+  summary?: string
+  recording_url?: string
+  material_url?: string
+  instructorName?: string
+}
+
+export async function listUpcomingLiveLessonsForStudent(
+  userId?: string,
+): Promise<UpcomingLiveLessonItem[]> {
+  const uid = userId || pb.authStore.record?.id
+  try {
+    let enrolledClassIds: string[] = []
+
+    if (uid) {
+      const enrollments = await pb.collection('enrollments').getFullList({
+        filter: `student = "${uid}" && payment_status = "paga"`,
+        expand: 'class,course',
+      })
+      enrolledClassIds = enrollments.map((e) => e.class).filter(Boolean)
+    }
+
+    // Se o usuário não tem turmas pagas específicas ou para fallback demo, buscar também a primeira turma ativa
+    if (enrolledClassIds.length === 0) {
+      const defaultClasses = await pb.collection('course_classes').getFullList({
+        sort: '-created',
+        limit: 3,
+      })
+      enrolledClassIds = defaultClasses.map((c) => c.id)
+    }
+
+    if (enrolledClassIds.length === 0) return []
+
+    // Buscar turmas para saber o nome e o professor
+    const classesList = await pb.collection('course_classes').getFullList({
+      expand: 'course',
+    })
+    const classMap = new Map(classesList.map((c) => [c.id, c]))
+
+    // Buscar as aulas dessas turmas com status != 'concluida' ou com data recente/futura
+    const classFilters = enrolledClassIds.map((id) => `class = "${id}"`).join(' || ')
+    const lessons = await pb.collection('class_lessons').getFullList({
+      filter: `(${classFilters}) && status != "concluida"`,
+      sort: 'scheduled_date,order',
+    })
+
+    return lessons.map((l) => {
+      const c = classMap.get(l.class)
+      const courseTitle = (c?.expand?.course as any)?.title || 'Curso SERPRÓ'
+      return {
+        id: l.id,
+        classId: l.class,
+        className: c?.name || 'Turma SERPRÓ',
+        courseTitle,
+        title: l.title,
+        order: l.order,
+        scheduled_date: l.scheduled_date,
+        status: l.status as 'agendada' | 'em_andamento' | 'concluida',
+        summary: l.summary,
+        recording_url: l.recording_url,
+        material_url: l.material_url,
+        instructorName: 'Prof. Ronaldo Conectinove',
+      }
+    })
+  } catch (err) {
+    console.warn('Erro ao buscar próximas aulas ao vivo:', err)
+    return []
+  }
+}
+
 export async function listLiveRoomMessages(
   classId: string,
 ): Promise<import('@/types/community').LiveRoomMessageRecord[]> {
@@ -3262,6 +3340,49 @@ export async function updateUserPhone(
   return pb
     .collection('users')
     .update<import('@/types/community').UserRecord>(currentUserId, { phone })
+}
+
+export async function updateUserProfile(data: {
+  name?: string
+  bio?: string
+  phone?: string
+  topics?: string[]
+  avatar?: File | null
+}): Promise<import('@/types/community').UserRecord> {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Usuário não autenticado.')
+
+  if (data.avatar instanceof File) {
+    const formData = new FormData()
+    if (data.name !== undefined) formData.append('name', data.name)
+    if (data.bio !== undefined) formData.append('bio', data.bio)
+    if (data.phone !== undefined) formData.append('phone', data.phone)
+    if (data.topics !== undefined) formData.append('topics', JSON.stringify(data.topics))
+    formData.append('avatar', data.avatar)
+    return pb
+      .collection('users')
+      .update<import('@/types/community').UserRecord>(currentUserId, formData)
+  }
+
+  const payload: Record<string, any> = {}
+  if (data.name !== undefined) payload.name = data.name
+  if (data.bio !== undefined) payload.bio = data.bio
+  if (data.phone !== undefined) payload.phone = data.phone
+  if (data.topics !== undefined) payload.topics = data.topics
+
+  return pb
+    .collection('users')
+    .update<import('@/types/community').UserRecord>(currentUserId, payload)
+}
+
+export async function updateUserPassword(data: {
+  oldPassword: string
+  password: string
+  passwordConfirm: string
+}): Promise<import('@/types/community').UserRecord> {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Usuário não autenticado.')
+  return pb.collection('users').update<import('@/types/community').UserRecord>(currentUserId, data)
 }
 
 export interface SerproBatchInfo {
