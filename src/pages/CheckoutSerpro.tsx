@@ -1,4 +1,4 @@
-import { useState, useMemo, FormEvent } from 'react'
+import { useState, useMemo, useRef, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Sparkles,
@@ -28,7 +28,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Surface } from '@/components/community/CommunityUI'
-import { submitPublicCheckout } from '@/services/community'
+import { submitPublicCheckout, recordCheckoutLead } from '@/services/community'
 import type { PublicCheckoutResponse } from '@/types/community'
 import { cn } from '@/lib/utils'
 
@@ -72,6 +72,21 @@ export default function CheckoutSerpro() {
   const [copiedBoleto, setCopiedBoleto] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
 
+  // Rastreamento automático de abandono de carrinho / checkout lead
+  const lastRecordedEmail = useRef<string>('')
+
+  const handleBlurEmail = () => {
+    const trimmed = email.trim().toLowerCase()
+    if (trimmed && trimmed.includes('@') && trimmed !== lastRecordedEmail.current) {
+      lastRecordedEmail.current = trimmed
+      recordCheckoutLead({
+        email: trimmed,
+        name: name.trim() || undefined,
+        course_slug: 'serpro-capacitacao',
+      }).catch((e) => console.warn('Aviso: falha ao registrar checkout lead:', e))
+    }
+  }
+
   const isCpfValid = useMemo(() => {
     if (!cpf) return null
     return isValidCpf(cpf)
@@ -97,6 +112,13 @@ export default function CheckoutSerpro() {
 
     setSubmitting(true)
     try {
+      // Registrar/atualizar lead com dados completos
+      recordCheckoutLead({
+        email: email.trim().toLowerCase(),
+        name: name.trim(),
+        course_slug: 'serpro-capacitacao',
+      }).catch(() => {})
+
       const resp = await submitPublicCheckout({
         name: name.trim(),
         email: email.trim(),
@@ -663,6 +685,7 @@ export default function CheckoutSerpro() {
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
+                      onBlur={handleBlurEmail}
                       placeholder="seu.email@exemplo.com"
                       className="rounded-2xl h-11 text-xs"
                       required

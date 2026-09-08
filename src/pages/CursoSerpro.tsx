@@ -30,14 +30,16 @@ import {
   Flame,
   AlertCircle,
   RefreshCw,
+  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Surface } from '@/components/community/CommunityUI'
 import { cn } from '@/lib/utils'
-import { pb } from '@/lib/pocketbase/client'
-import { getSerproBatchInfo, SerproBatchInfo } from '@/services/community'
+import pb from '@/lib/pocketbase/client'
+import { getSerproBatchInfo, SerproBatchInfo, listVideoTestimonials } from '@/services/community'
+import type { VideoTestimonialRecord } from '@/types/community'
 
 interface Testimonial {
   name: string
@@ -159,6 +161,21 @@ export default function CursoSerpro() {
 
   const shareText = `🎓 SERPRÓ — Tecnologia, Métodos & Carreira Pública por R$ 297,00 na MudarCurso! Aulas ao vivo e gravadas, certificado e comunidade. Garanta sua vaga: ${shareUrl}`
 
+  // Depoimentos em Vídeo Reais (com suporte a Realtime)
+  const [videoTestimonials, setVideoTestimonials] = useState<VideoTestimonialRecord[]>([])
+  const [loadingVideos, setLoadingVideos] = useState(true)
+
+  const loadVideos = useCallback(async () => {
+    try {
+      const vids = await listVideoTestimonials(true)
+      setVideoTestimonials(vids)
+    } catch (err) {
+      console.warn('Aviso: falha ao carregar depoimentos em vídeo:', err)
+    } finally {
+      setLoadingVideos(false)
+    }
+  }, [])
+
   // Carregar contagem real de matrículas do lote
   const loadBatchData = useCallback(async () => {
     try {
@@ -175,12 +192,17 @@ export default function CursoSerpro() {
 
   useEffect(() => {
     void loadBatchData()
+    void loadVideos()
 
-    // Escuta PocketBase em tempo real para matrículas (se houver nova matrícula ou mudança de status)
+    // Escuta PocketBase em tempo real para matrículas e depoimentos em vídeo
     let unsubPromise: Promise<() => void> | null = null
+    let unsubVideosPromise: Promise<() => void> | null = null
     try {
       unsubPromise = pb.collection('enrollments').subscribe('*', () => {
         void loadBatchData()
+      })
+      unsubVideosPromise = pb.collection('video_testimonials').subscribe('*', () => {
+        void loadVideos()
       })
     } catch {
       /* intentionally ignored */
@@ -190,8 +212,11 @@ export default function CursoSerpro() {
       if (unsubPromise) {
         unsubPromise.then((unsub) => unsub()).catch(() => {})
       }
+      if (unsubVideosPromise) {
+        unsubVideosPromise.then((unsub) => unsub()).catch(() => {})
+      }
     }
-  }, [loadBatchData])
+  }, [loadBatchData, loadVideos])
 
   // Atualizar contagem regressiva a cada segundo
   useEffect(() => {
@@ -819,6 +844,144 @@ export default function CursoSerpro() {
             </Surface>
           ))}
         </div>
+      </section>
+
+      {/* 5.5 NOVA SEÇÃO: DEPOIMENTOS EM VÍDEO (TURMAS EM ANDAMENTO / CONCLUINDO) */}
+      <section className="py-14 md:py-20 max-w-6xl mx-auto px-4 sm:px-6 border-t border-violet-100/60 dark:border-violet-900/40">
+        <div className="text-center space-y-2 mb-12">
+          <Badge className="bg-gradient-to-r from-violet-600 to-pink-600 text-white text-xs font-black uppercase tracking-wider px-3 py-1">
+            <Video className="h-3.5 w-3.5 mr-1.5" /> DEPOIMENTOS EM VÍDEO
+          </Badge>
+          <h2 className="text-2xl md:text-3xl font-black">Histórias e Experiências em Vídeo</h2>
+          <p className="text-xs md:text-sm text-muted-foreground max-w-xl mx-auto">
+            Acompanhe o relato dos alunos que estão concluindo o treinamento intensivo e sentindo a
+            evolução na prática.
+          </p>
+        </div>
+
+        {loadingVideos ? (
+          <div className="py-12 text-center text-xs text-muted-foreground">
+            <RefreshCw className="h-6 w-6 animate-spin mx-auto text-violet-600 mb-2" />
+            Carregando depoimentos em vídeo…
+          </div>
+        ) : videoTestimonials.length === 0 ? (
+          /* Estado Vazio Elegante quando não houver vídeos publicados */
+          <Surface className="p-8 md:p-12 text-center rounded-[32px] border border-dashed border-violet-200 dark:border-violet-800 bg-gradient-to-b from-violet-50/40 to-transparent dark:from-violet-950/20 max-w-2xl mx-auto space-y-4">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-lg">
+              <Video className="h-7 w-7" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-black text-foreground">
+                Os primeiros alunos estão concluindo — depoimentos em breve!
+              </h3>
+              <p className="text-xs text-muted-foreground leading-relaxed max-w-md mx-auto">
+                A Turma 1 do SERPRÓ está atualmente nas mentorias finais e simulados de fechamento
+                de edital. As gravações em vídeo das experiências reais dos aprovados serão
+                publicadas aqui logo após a conclusão.
+              </p>
+            </div>
+            <div className="pt-2">
+              <Badge
+                variant="outline"
+                className="border-pink-300 text-pink-600 font-bold text-xs py-1 px-3"
+              >
+                ✨ Turma 1 em Andamento · Seja você o próximo relato de sucesso!
+              </Badge>
+            </div>
+          </Surface>
+        ) : (
+          /* Grid de Depoimentos em Vídeo Publicados */
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {videoTestimonials.map((item) => (
+              <Surface
+                key={item.id}
+                className={cn(
+                  'p-5 space-y-4 rounded-3xl border shadow-sm relative flex flex-col justify-between overflow-hidden',
+                  item.destaque &&
+                    'ring-2 ring-pink-500 shadow-lg bg-gradient-to-b from-pink-50/30 to-background dark:from-pink-950/20',
+                )}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    {item.destaque ? (
+                      <Badge className="bg-pink-600 text-white text-[10px] font-black uppercase">
+                        ★ Aluno Destaque
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[10px] font-bold">
+                        Aluno Verificado
+                      </Badge>
+                    )}
+
+                    <div className="flex items-center gap-1 text-amber-500">
+                      {Array.from({ length: item.nota_estrelas || 5 }).map((_, i) => (
+                        <Star key={i} className="h-3.5 w-3.5 fill-amber-400" />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Embed do Vídeo Responsivo */}
+                  {item.video_url && (
+                    <div className="relative aspect-video rounded-2xl overflow-hidden bg-black/10 border shadow-inner">
+                      {item.video_url.includes('youtube.com') ||
+                      item.video_url.includes('youtu.be') ? (
+                        <iframe
+                          src={
+                            item.video_url.includes('watch?v=')
+                              ? item.video_url.replace('watch?v=', 'embed/')
+                              : item.video_url.replace('youtu.be/', 'youtube.com/embed/')
+                          }
+                          title={item.nome_aluno}
+                          className="w-full h-full"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      ) : item.video_url.includes('vimeo.com') ? (
+                        <iframe
+                          src={item.video_url.replace('vimeo.com/', 'player.vimeo.com/video/')}
+                          title={item.nome_aluno}
+                          className="w-full h-full"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center p-4 text-center">
+                          <a
+                            href={item.video_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="gradient-button text-xs font-bold py-2 px-3 rounded-xl inline-flex items-center gap-1"
+                          >
+                            Assistir Vídeo do Aluno <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {item.depoimento_texto && (
+                    <p className="text-xs text-foreground/90 leading-relaxed italic line-clamp-4">
+                      &ldquo;{item.depoimento_texto}&rdquo;
+                    </p>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white font-black text-xs shrink-0">
+                    {item.nome_aluno.charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <strong className="block text-xs font-black text-foreground truncate">
+                      {item.nome_aluno}
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground block truncate">
+                      {item.curso_trilha}
+                    </span>
+                  </div>
+                </div>
+              </Surface>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 6. CTA de Destaque Pré-FAQ */}

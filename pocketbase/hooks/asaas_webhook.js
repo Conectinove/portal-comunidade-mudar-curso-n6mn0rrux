@@ -34,6 +34,27 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (e) => {
       }
       $app.save(enrollment)
 
+      // Marcar lead correspondente em checkout_leads como matriculado=true
+      const studentEmailLower = (enrollment.getString('student_email') || '').trim().toLowerCase()
+      if (studentEmailLower) {
+        try {
+          const leadRecs = $app.findRecordsByFilter(
+            'checkout_leads',
+            'email = "' + studentEmailLower + '"',
+            '-created',
+            1,
+            0,
+          )
+          if (leadRecs.length > 0) {
+            const lrec = leadRecs[0]
+            lrec.set('matriculado', true)
+            $app.save(lrec)
+          }
+        } catch (leadSyncErr) {
+          console.warn('Aviso: falha ao sincronizar checkout_leads no webhook Asaas:', leadSyncErr)
+        }
+      }
+
       // Enviar e-mail de confirmação ao aluno se tiver e-mail
       const studentEmail = enrollment.getString('student_email')
       if (studentEmail) {

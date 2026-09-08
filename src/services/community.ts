@@ -36,8 +36,10 @@ import type {
   AmbassadorMilestoneRecord,
   AmbassadorTierConfig,
   CalendarUnifiedItem,
+  VideoTestimonialRecord,
+  CheckoutLeadRecord,
+  NurtureStatusResponse,
 } from '@/types/community'
-
 const apiBase = (import.meta.env.VITE_POCKETBASE_URL || '').replace(/\/$/, '')
 
 export class CommunityApiError extends Error {
@@ -3278,7 +3280,7 @@ export async function dispatchSerproCampaign(): Promise<{
   return apiPost('/backend/v1/campaigns/serpro-launch/dispatch', {})
 }
 
-export async function sendSerproWhatsAppBroadcast(): Promise<{
+export async function sendSerproWhatsAppBroadcast(customMessage?: string): Promise<{
   success: boolean
   status_code: number
   recipient: string
@@ -3286,5 +3288,55 @@ export async function sendSerproWhatsAppBroadcast(): Promise<{
   wati_response: any
   dispatched_at: string
 }> {
-  return apiPost('/backend/v1/whatsapp/broadcast-serpro', {})
+  return apiPost('/backend/v1/whatsapp/broadcast-serpro', {
+    message: customMessage || undefined,
+  })
+}
+
+export async function recordCheckoutLead(params: {
+  email: string
+  name?: string
+  checkout_token?: string
+  course_slug?: string
+}): Promise<{
+  success: boolean
+  lead_id: string
+  email: string
+  is_new: boolean
+  matriculado: boolean
+  visited_at: string
+}> {
+  return apiPost('/backend/v1/serpro/checkout-lead', params)
+}
+
+export async function getNurtureStatus(): Promise<NurtureStatusResponse> {
+  return apiGet<NurtureStatusResponse>('/backend/v1/serpro/nurture-status')
+}
+
+export async function listVideoTestimonials(
+  onlyPublished = false,
+): Promise<VideoTestimonialRecord[]> {
+  const filter = onlyPublished ? 'publicado = true' : "id != ''"
+  const records = await pb.collection('video_testimonials').getFullList<VideoTestimonialRecord>({
+    filter,
+    sort: 'ordem,created',
+  })
+  return records
+}
+
+export async function createVideoTestimonial(
+  data: Partial<VideoTestimonialRecord> | FormData,
+): Promise<VideoTestimonialRecord> {
+  return pb.collection('video_testimonials').create<VideoTestimonialRecord>(data)
+}
+
+export async function updateVideoTestimonial(
+  id: string,
+  data: Partial<VideoTestimonialRecord> | FormData,
+): Promise<VideoTestimonialRecord> {
+  return pb.collection('video_testimonials').update<VideoTestimonialRecord>(id, data)
+}
+
+export async function deleteVideoTestimonial(id: string): Promise<boolean> {
+  return pb.collection('video_testimonials').delete(id)
 }

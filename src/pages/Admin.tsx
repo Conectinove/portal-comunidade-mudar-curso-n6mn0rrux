@@ -44,6 +44,9 @@ import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
 import { CommunityHealthTab } from '@/components/admin/CommunityHealthTab'
 import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
+import { AdminDivulgacaoKitTab } from '@/components/admin/AdminDivulgacaoKitTab'
+import { getNurtureStatus } from '@/services/community'
+import type { NurtureStatusResponse } from '@/types/community'
 import { Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
@@ -449,6 +452,22 @@ export default function Admin() {
     }
   }
 
+  // Carregar status de Nutrição (Carrinho Abandonado) e Campanha SERPRÓ
+  const [nurtureStatus, setNurtureStatus] = useState<NurtureStatusResponse | null>(null)
+  const [loadingNurture, setLoadingNurture] = useState(false)
+
+  const loadNurtureInfo = async () => {
+    setLoadingNurture(true)
+    try {
+      const data = await getNurtureStatus()
+      setNurtureStatus(data)
+    } catch (err) {
+      console.warn('Falha ao carregar métricas de nutrição:', err)
+    } finally {
+      setLoadingNurture(false)
+    }
+  }
+
   // Carregar status da Campanha SERPRÓ
   const loadCampaignInfo = async () => {
     setLoadingCampaign(true)
@@ -558,6 +577,7 @@ export default function Admin() {
       void loadWhatsAppInfo()
       void loadAsaasInfo()
       void loadCampaignInfo()
+      void loadNurtureInfo()
       const [
         allUsers,
         pendingP,
@@ -973,6 +993,13 @@ export default function Admin() {
             <FileDown className="h-3.5 w-3.5" />
             Materiais de Apoio
           </TabsTrigger>
+          <TabsTrigger
+            value="divulgacao"
+            className="rounded-xl font-black text-xs gap-1.5 text-pink-600 dark:text-pink-400"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Kit de Divulgação
+          </TabsTrigger>
           <TabsTrigger value="members" className="rounded-xl font-black text-xs gap-1.5">
             <Users className="h-3.5 w-3.5" />
             Gerenciar Membros ({members.length})
@@ -982,6 +1009,11 @@ export default function Admin() {
             Configurações do Admin
           </TabsTrigger>
         </TabsList>
+
+        {/* TAB: KIT DE DIVULGAÇÃO SERPRÓ */}
+        <TabsContent value="divulgacao" className="space-y-4">
+          <AdminDivulgacaoKitTab />
+        </TabsContent>
 
         {/* TAB: SAÚDE DA COMUNIDADE */}
         <TabsContent value="health" className="space-y-4">
@@ -2182,6 +2214,176 @@ export default function Admin() {
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* CARD DE NUTRIÇÃO / CARRINHO ABANDONADO */}
+              <div className="rounded-2xl border-2 border-violet-200 bg-gradient-to-br from-violet-50/70 via-purple-50/40 to-white p-5 space-y-4 dark:border-violet-900/50 dark:from-violet-950/20 dark:via-purple-950/20 dark:to-card shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 pb-3.5 dark:border-violet-900/40">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 via-indigo-600 to-pink-600 text-white shadow-md">
+                      <Clock className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <strong className="text-sm sm:text-base font-black text-foreground">
+                          Nutrição / Carrinho Abandonado (Checkout SERPRÓ)
+                        </strong>
+                        <Badge className="bg-violet-600 text-white text-[10px] font-black uppercase">
+                          Cron Diário 10:00 UTC
+                        </Badge>
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        Sequência automática de 3 e-mails (dia 1, 3 e 7) para visitantes que
+                        iniciaram checkout mas não concluíram.
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void loadNurtureInfo()}
+                      disabled={loadingNurture}
+                      className="rounded-full text-xs font-bold"
+                    >
+                      <RotateCw
+                        className={cn('h-3.5 w-3.5 mr-1.5', loadingNurture && 'animate-spin')}
+                      />
+                      Atualizar Leads
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Métricas do Carrinho Abandonado */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  <div className="rounded-2xl bg-white/80 dark:bg-card p-3 border border-violet-100 dark:border-violet-950">
+                    <span className="text-[11px] font-bold text-muted-foreground block">
+                      Total de Leads
+                    </span>
+                    <strong className="text-lg font-black text-violet-700 dark:text-violet-300 mt-0.5 block">
+                      {nurtureStatus?.total_leads ?? 0}
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground block">
+                      Iniciaram checkout
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl bg-white/80 dark:bg-card p-3 border border-violet-100 dark:border-violet-950">
+                    <span className="text-[11px] font-bold text-muted-foreground block">
+                      Matriculados
+                    </span>
+                    <strong className="text-lg font-black text-emerald-600 mt-0.5 block">
+                      {nurtureStatus?.matriculados ?? 0}
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground block">
+                      Pagamento confirmado
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl bg-white/80 dark:bg-card p-3 border border-violet-100 dark:border-violet-950">
+                    <span className="text-[11px] font-bold text-muted-foreground block">
+                      Em Abandono
+                    </span>
+                    <strong className="text-lg font-black text-amber-600 mt-0.5 block">
+                      {nurtureStatus?.abandonados ?? 0}
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground block">
+                      Aguardando nutrição
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl bg-white/80 dark:bg-card p-3 border border-violet-100 dark:border-violet-950">
+                    <span className="text-[11px] font-bold text-muted-foreground block">
+                      Taxa de Conversão
+                    </span>
+                    <strong className="text-lg font-black text-pink-600 mt-0.5 block">
+                      {nurtureStatus?.taxa_conversao ?? 0}%
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground block">
+                      Leads que viraram alunos
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl bg-white/80 dark:bg-card p-3 border border-violet-100 dark:border-violet-950">
+                    <span className="text-[11px] font-bold text-muted-foreground block">
+                      E-mails Enviados
+                    </span>
+                    <strong className="text-lg font-black text-indigo-600 mt-0.5 block">
+                      {nurtureStatus?.total_sent_emails ?? 0}
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground block">
+                      Disparos de nutrição
+                    </span>
+                  </div>
+                </div>
+
+                {/* Tabela dos Últimos 10 Leads */}
+                <div className="pt-2">
+                  <span className="text-[11px] font-black uppercase text-muted-foreground block mb-2">
+                    Últimos 10 leads que visitaram o checkout:
+                  </span>
+                  {nurtureStatus?.recent_leads && nurtureStatus.recent_leads.length > 0 ? (
+                    <div className="rounded-2xl border border-violet-100 bg-white/90 overflow-hidden dark:border-violet-900/40 dark:bg-card/90">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-violet-50/70 dark:bg-violet-950/40 text-[10px] font-black uppercase text-muted-foreground border-b">
+                            <tr>
+                              <th className="py-2.5 px-3">Lead / E-mail</th>
+                              <th className="py-2.5 px-3">Nome</th>
+                              <th className="py-2.5 px-3">Visitou em</th>
+                              <th className="py-2.5 px-3">E-mails Enviados</th>
+                              <th className="py-2.5 px-3">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y text-xs">
+                            {nurtureStatus.recent_leads.map((lead) => (
+                              <tr key={lead.id} className="hover:bg-muted/30">
+                                <td className="py-2.5 px-3 font-mono font-bold text-foreground">
+                                  {lead.email}
+                                </td>
+                                <td className="py-2.5 px-3 text-muted-foreground">
+                                  {lead.nome || '—'}
+                                </td>
+                                <td className="py-2.5 px-3 text-muted-foreground">
+                                  {lead.visited_at
+                                    ? new Date(lead.visited_at).toLocaleDateString('pt-BR', {
+                                        day: '2-digit',
+                                        month: 'short',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })
+                                    : '—'}
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <Badge variant="outline" className="text-[10px] font-black">
+                                    {lead.sent_count} / 3 enviados
+                                  </Badge>
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  {lead.matriculado ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                      <CheckCircle2 className="h-3 w-3" /> Matriculado
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                                      <Clock className="h-3 w-3" /> Em Nutrição
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
+                      Nenhum lead de checkout registrado ainda. Visite /matricula/serpro para
+                      registrar os primeiros acessos.
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* TAREFA 2: CARD DA CAMPANHA SERPRÓ (STATUS, DISPARO E LOGS) */}

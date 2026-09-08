@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T13:26:51.129Z",
+  "generatedAt": "2026-09-08T13:35:32.881Z",
   "collections": [
     {
       "name": "users",
@@ -3065,6 +3065,177 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_campaign_key_recipient ON email_campaigns (campaign_key, recipient_email)",
         "CREATE INDEX idx_campaign_key ON email_campaigns (campaign_key)"
+      ]
+    },
+    {
+      "name": "checkout_leads",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "checkout_token",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visited_at",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "last_reminder_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sent_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "matriculado",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_checkout_leads_email ON checkout_leads (email)",
+        "CREATE INDEX idx_checkout_leads_visited_at ON checkout_leads (visited_at)",
+        "CREATE INDEX idx_checkout_leads_matriculado ON checkout_leads (matriculado)"
+      ]
+    },
+    {
+      "name": "video_testimonials",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "nome_aluno",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "curso_trilha",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "video_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "video_file",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "depoimento_texto",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nota_estrelas",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "destaque",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "publicado",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ordem",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_video_testimonials_pub_ordem ON video_testimonials (publicado, ordem)",
+        "CREATE INDEX idx_video_testimonials_destaque ON video_testimonials (destaque)"
       ]
     }
   ]

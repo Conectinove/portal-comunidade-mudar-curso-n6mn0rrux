@@ -896,6 +896,54 @@ export interface StudentPortalData {
   lessons_unlocked: boolean
 }
 
+export interface VideoTestimonialRecord {
+  id: string
+  nome_aluno: string
+  curso_trilha: string
+  video_url?: string
+  video_file?: string
+  depoimento_texto?: string
+  nota_estrelas?: number
+  destaque?: boolean
+  publicado?: boolean
+  ordem?: number
+  created: string
+  updated: string
+}
+
+export interface CheckoutLeadRecord {
+  id: string
+  email: string
+  nome?: string
+  checkout_token?: string
+  visited_at: string
+  last_reminder_at?: string
+  sent_count: number
+  matriculado: boolean
+  course_slug?: string
+  notes?: string
+  created: string
+  updated: string
+}
+
+export interface NurtureStatusResponse {
+  total_leads: number
+  matriculados: number
+  abandonados: number
+  taxa_conversao: number
+  total_sent_emails: number
+  recent_leads: Array<{
+    id: string
+    email: string
+    nome: string
+    visited_at: string
+    last_reminder_at?: string
+    sent_count: number
+    matriculado: boolean
+    checkout_token?: string
+  }>
+}
+
 export const moodMeta: Record<
   MoodValue,
   { emoji: string; label: string; color: string; score: number }
