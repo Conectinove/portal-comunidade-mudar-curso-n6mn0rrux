@@ -1,0 +1,263 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  LoaderCircle,
+  LockKeyhole,
+  Mail,
+  Moon,
+  Sparkles,
+  Sun,
+  UserRound,
+} from 'lucide-react'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useAuth, translatedFieldErrors } from '@/contexts/AuthContext'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { cn } from '@/lib/utils'
+
+export default function Login() {
+  const { user, loading, login, signUp } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [generalError, setGeneralError] = useState('')
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    localStorage.setItem('comunidade-tema', dark ? 'dark' : 'light')
+  }, [dark])
+
+  if (loading)
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <LoaderCircle className="h-8 w-8 animate-spin text-violet-500" />
+      </div>
+    )
+  if (user)
+    return (
+      <Navigate to={(location.state as { from?: string } | null)?.from || '/comunidade'} replace />
+    )
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    setSubmitting(true)
+    setFieldErrors({})
+    setGeneralError('')
+    try {
+      if (mode === 'login') await login(email, password)
+      else await signUp({ name, email, password })
+      navigate((location.state as { from?: string } | null)?.from || '/comunidade', {
+        replace: true,
+      })
+    } catch (error) {
+      const errors = translatedFieldErrors(error)
+      setFieldErrors(errors)
+      if (Object.keys(errors).length === 0) {
+        const message = getErrorMessage(error)
+        setGeneralError(
+          /auth|identity|password|failed to authenticate/i.test(message)
+            ? 'E-mail ou senha incorretos. Confira os dados e tente novamente.'
+            : 'Não foi possível continuar. Confira seus dados e tente novamente.',
+        )
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const switchMode = (next: 'login' | 'signup') => {
+    setMode(next)
+    setFieldErrors({})
+    setGeneralError('')
+  }
+
+  return (
+    <main className="login-shell">
+      <button
+        className="theme-float"
+        onClick={() => setDark((value) => !value)}
+        aria-label="Alternar Tema"
+      >
+        {dark ? <Sun /> : <Moon />}
+        <span>Alternar Tema</span>
+      </button>
+
+      <section className="login-card">
+        <div className="login-art">
+          <div className="relative z-10 max-w-lg">
+            <div className="brand-lockup text-white">
+              <span className="brand-mark">
+                <Sparkles />
+              </span>
+              <span>
+                <strong>Comunidade</strong>
+                <small>MudarCurso</small>
+              </span>
+            </div>
+            <p className="overline mt-16 !text-white/70">SUA JORNADA, EM COMUNIDADE</p>
+            <h1>
+              Troque experiências.
+              <br />
+              Descubra caminhos.
+              <br />
+              <span>Cresça junto.</span>
+            </h1>
+            <p className="mt-6 max-w-md text-base leading-relaxed text-white/80">
+              Um espaço acolhedor para planejar seus estudos, tirar dúvidas e celebrar cada passo da
+              sua mudança de curso.
+            </p>
+            <div className="mt-10 grid gap-3 sm:grid-cols-3">
+              {[
+                ['🏆', 'Ganhe XP'],
+                ['👥', 'Encontre apoio'],
+                ['✨', 'Planeje melhor'],
+              ].map(([icon, label]) => (
+                <div className="login-benefit" key={label}>
+                  <span>{icon}</span>
+                  {label}
+                </div>
+              ))}
+            </div>
+          </div>
+          <i className="login-orb login-orb-one" />
+          <i className="login-orb login-orb-two" />
+        </div>
+
+        <div className="login-form-panel">
+          <div className="mx-auto w-full max-w-md">
+            <div className="mb-8 flex items-center gap-3 lg:hidden">
+              <span className="brand-mark">
+                <Sparkles />
+              </span>
+              <div>
+                <strong className="block text-xl text-violet-600">Comunidade</strong>
+                <small>MudarCurso</small>
+              </div>
+            </div>
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-900/40">
+              <GraduationCap />
+            </span>
+            <h2 className="mt-5 text-3xl font-black tracking-tight">
+              {mode === 'login' ? 'Que bom ter você aqui!' : 'Comece sua nova jornada'}
+            </h2>
+            <p className="mt-2 text-muted-foreground">
+              {mode === 'login'
+                ? 'Entre para acompanhar seu progresso na comunidade.'
+                : 'Crie sua conta e conheça pessoas na mesma jornada.'}
+            </p>
+
+            <div className="mt-8 grid grid-cols-2 rounded-full bg-violet-50 p-1 dark:bg-white/5">
+              <button
+                className={cn('auth-tab', mode === 'login' && 'active')}
+                onClick={() => switchMode('login')}
+              >
+                Entrar
+              </button>
+              <button
+                className={cn('auth-tab', mode === 'signup' && 'active')}
+                onClick={() => switchMode('signup')}
+              >
+                Criar conta
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="mt-7 space-y-5" noValidate>
+              {mode === 'signup' && (
+                <label className="field-label">
+                  <span>Nome</span>
+                  <div className="field-with-icon">
+                    <UserRound />
+                    <Input
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      placeholder="Como devemos chamar você?"
+                      aria-invalid={Boolean(fieldErrors.name)}
+                    />
+                  </div>
+                  {fieldErrors.name && <small className="field-error">{fieldErrors.name}</small>}
+                </label>
+              )}
+              <label className="field-label">
+                <span>E-mail</span>
+                <div className="field-with-icon">
+                  <Mail />
+                  <Input
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="voce@exemplo.com"
+                    aria-invalid={Boolean(fieldErrors.email || fieldErrors.identity)}
+                  />
+                </div>
+                {(fieldErrors.email || fieldErrors.identity) && (
+                  <small className="field-error">{fieldErrors.email || fieldErrors.identity}</small>
+                )}
+              </label>
+              <label className="field-label">
+                <span>Senha</span>
+                <div className="field-with-icon">
+                  <LockKeyhole />
+                  <Input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder={mode === 'signup' ? 'Pelo menos 8 caracteres' : 'Sua senha'}
+                    aria-invalid={Boolean(fieldErrors.password)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </button>
+                </div>
+                {fieldErrors.password && (
+                  <small className="field-error">{fieldErrors.password}</small>
+                )}
+              </label>
+
+              {generalError && (
+                <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-600 dark:bg-red-950/30">
+                  {generalError}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                disabled={submitting}
+                className="gradient-button h-12 w-full text-base"
+              >
+                {submitting ? <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> : null}
+                {mode === 'login' ? 'Entrar' : 'Criar conta'}
+                {!submitting && <ArrowRight className="ml-2 h-4 w-4" />}
+              </Button>
+            </form>
+
+            <p className="mt-7 text-center text-sm text-muted-foreground">
+              {mode === 'login' ? 'Ainda não faz parte?' : 'Já possui uma conta?'}{' '}
+              <button
+                className="font-extrabold text-violet-600 hover:underline"
+                onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
+              >
+                {mode === 'login' ? 'Criar conta' : 'Entrar'}
+              </button>
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+  )
+}

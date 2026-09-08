@@ -1,0 +1,291 @@
+import { useEffect, useState } from 'react'
+import {
+  BellRing,
+  Check,
+  Clipboard,
+  Cloud,
+  Copy,
+  ExternalLink,
+  LoaderCircle,
+  Palette,
+  PlugZap,
+  Share2,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react'
+import { toast } from 'sonner'
+
+import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
+import { PageHeader, Surface } from '@/components/community/CommunityUI'
+import { useAuth } from '@/contexts/AuthContext'
+import { cn } from '@/lib/utils'
+import { getSettings, saveSettings } from '@/services/community'
+import type { UserSettingsRecord } from '@/types/community'
+
+const accents: Array<{
+  key: UserSettingsRecord['accent']
+  label: string
+  gradient: string
+  from: string
+  to: string
+}> = [
+  {
+    key: 'violeta',
+    label: 'Violeta',
+    gradient: 'linear-gradient(135deg,#a855f7,#ec4899)',
+    from: '#a855f7',
+    to: '#ec4899',
+  },
+  {
+    key: 'rosa',
+    label: 'Rosa',
+    gradient: 'linear-gradient(135deg,#ec4899,#fb7185)',
+    from: '#ec4899',
+    to: '#fb7185',
+  },
+  {
+    key: 'oceano',
+    label: 'Oceano',
+    gradient: 'linear-gradient(135deg,#0ea5e9,#6366f1)',
+    from: '#0ea5e9',
+    to: '#6366f1',
+  },
+]
+const integrations = [
+  {
+    name: 'Google Agenda',
+    description: 'Organize eventos da comunidade no seu calendário.',
+    icon: '📅',
+  },
+  { name: 'Notion', description: 'Leve suas metas e recomendações para seu espaço.', icon: '📝' },
+  { name: 'Spotify', description: 'Encontre playlists para suas sessões de estudo.', icon: '🎧' },
+]
+
+export default function Configuracoes() {
+  const { user } = useAuth()
+  const [settings, setSettings] = useState({
+    notify_feed: true,
+    notify_events: true,
+    accent: 'violeta' as UserSettingsRecord['accent'],
+  })
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    getSettings()
+      .then((value) => {
+        if (value)
+          setSettings({
+            notify_feed: value.notify_feed,
+            notify_events: value.notify_events,
+            accent: value.accent || 'violeta',
+          })
+      })
+      .catch(() => toast.error('Não foi possível carregar suas preferências.'))
+      .finally(() => setLoading(false))
+  }, [])
+  useEffect(() => {
+    const selected = accents.find((item) => item.key === settings.accent)!
+    document.documentElement.style.setProperty('--accent-from', selected.from)
+    document.documentElement.style.setProperty('--accent-to', selected.to)
+    localStorage.setItem('comunidade-accent', settings.accent)
+  }, [settings.accent])
+  useEffect(() => {
+    if (!location.hash) return
+    window.setTimeout(
+      () =>
+        document
+          .querySelector(location.hash)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      150,
+    )
+  }, [])
+
+  const persist = async (next = settings) => {
+    setSaving(true)
+    try {
+      await saveSettings(next)
+      toast.success('Preferências salvas!')
+    } catch {
+      toast.error('Não foi possível salvar suas preferências.')
+    } finally {
+      setSaving(false)
+    }
+  }
+  const update = (key: 'notify_feed' | 'notify_events', value: boolean) => {
+    const next = { ...settings, [key]: value }
+    setSettings(next)
+    void persist(next)
+  }
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/comunidade/membros?perfil=${user?.id}`,
+      )
+      toast.success('Link copiado!')
+    } catch {
+      toast.error('Não foi possível copiar o link.')
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-5">
+      <PageHeader
+        eyebrow="DO SEU JEITO"
+        title="Configurações"
+        description="Ajuste notificações, cores e conexões para deixar a Comunidade MudarCurso com a sua cara."
+      />
+      {loading ? (
+        <div className="grid min-h-52 place-items-center">
+          <LoaderCircle className="animate-spin text-violet-500" />
+        </div>
+      ) : (
+        <div className="settings-grid">
+          <Surface id="preferencias" className="settings-card">
+            <div className="settings-title">
+              <SlidersHorizontal />
+              <div>
+                <h2>Preferências</h2>
+                <p>Escolha quais novidades quer acompanhar.</p>
+              </div>
+            </div>
+            <div className="settings-rows">
+              <label>
+                <span>
+                  <BellRing />
+                  <span>
+                    <strong>Atividades do Feed</strong>
+                    <small>Curtidas, comentários e novas publicações.</small>
+                  </span>
+                </span>
+                <Switch
+                  checked={settings.notify_feed}
+                  onCheckedChange={(value) => update('notify_feed', value)}
+                />
+              </label>
+              <label>
+                <span>
+                  <Cloud />
+                  <span>
+                    <strong>Lembretes de eventos</strong>
+                    <small>Alertas para lives e workshops.</small>
+                  </span>
+                </span>
+                <Switch
+                  checked={settings.notify_events}
+                  onCheckedChange={(value) => update('notify_events', value)}
+                />
+              </label>
+            </div>
+          </Surface>
+          <Surface id="personalizacao" className="settings-card">
+            <div className="settings-title">
+              <Palette />
+              <div>
+                <h2>Personalização</h2>
+                <p>Defina a cor de destaque da sua experiência.</p>
+              </div>
+            </div>
+            <div className="accent-options">
+              {accents.map((accent) => (
+                <button
+                  key={accent.key}
+                  onClick={() => {
+                    const next = { ...settings, accent: accent.key }
+                    setSettings(next)
+                    void persist(next)
+                  }}
+                  className={cn(settings.accent === accent.key && 'active')}
+                >
+                  <i style={{ background: accent.gradient }}>
+                    {settings.accent === accent.key && <Check />}
+                  </i>
+                  <strong>{accent.label}</strong>
+                </button>
+              ))}
+            </div>
+          </Surface>
+          <Surface id="integracoes" className="settings-card settings-wide">
+            <div className="settings-title">
+              <PlugZap />
+              <div>
+                <h2>Integrações</h2>
+                <p>Conecte ferramentas que já fazem parte da sua rotina.</p>
+              </div>
+            </div>
+            <div className="integration-grid">
+              {integrations.map((integration) => (
+                <div key={integration.name}>
+                  <span>{integration.icon}</span>
+                  <div>
+                    <strong>{integration.name}</strong>
+                    <small>{integration.description}</small>
+                  </div>
+                  <Button
+                    variant="outline"
+                    className="rounded-full text-xs font-extrabold"
+                    onClick={() =>
+                      toast.info(
+                        `${integration.name}: integração em preparação. Nenhuma conta foi conectada.`,
+                      )
+                    }
+                  >
+                    Conectar <ExternalLink className="ml-1 h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </Surface>
+          <Surface id="compartilhar" className="settings-card">
+            <div className="settings-title">
+              <Share2 />
+              <div>
+                <h2>Compartilhar</h2>
+                <p>Convide pessoas para acompanhar sua jornada.</p>
+              </div>
+            </div>
+            <div className="profile-link">
+              <Clipboard />
+              <span>
+                <small>Seu link de perfil</small>
+                <strong>
+                  {window.location.origin.replace(/^https?:\/\//, '')}/comunidade/membros
+                </strong>
+              </span>
+            </div>
+            <Button onClick={() => void copyLink()} className="gradient-button mt-4 w-full">
+              <Copy className="mr-2 h-4 w-4" />
+              Copiar link do perfil
+            </Button>
+          </Surface>
+          <Surface id="recomendacoes" className="settings-card">
+            <div className="settings-title">
+              <Sparkles />
+              <div>
+                <h2>Recomendações</h2>
+                <p>Sugestões pensadas para seu momento.</p>
+              </div>
+            </div>
+            <div className="recommendation-list">
+              <span>
+                🎯<strong>Defina três prioridades para esta semana</strong>
+              </span>
+              <span>
+                👥<strong>Conheça o grupo Foco no Enem</strong>
+              </span>
+              <span>
+                😊<strong>Faça seu check-in de humor hoje</strong>
+              </span>
+            </div>
+          </Surface>
+        </div>
+      )}
+      <div className="flex justify-end">
+        <Button disabled={saving} onClick={() => void persist()} className="gradient-button px-6">
+          {saving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}Salvar alterações
+        </Button>
+      </div>
+    </div>
+  )
+}

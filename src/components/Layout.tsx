@@ -1,0 +1,410 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Bell,
+  BookOpenCheck,
+  Bot,
+  CalendarDays,
+  ChevronDown,
+  Compass,
+  Gift,
+  Home,
+  LogOut,
+  Menu,
+  MessageSquareText,
+  Moon,
+  Plus,
+  Settings,
+  Share2,
+  Sparkles,
+  Sun,
+  Trophy,
+  UsersRound,
+  X,
+} from 'lucide-react'
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { useAuth } from '@/contexts/AuthContext'
+import { useRealtime } from '@/hooks/use-realtime'
+import { cn } from '@/lib/utils'
+import { listNotifications, markNotificationRead } from '@/services/community'
+import type { NotificationRecord } from '@/types/community'
+import { MemberAvatar } from './community/CommunityUI'
+
+const navItems = [
+  { label: 'Dashboard', path: '/comunidade', icon: Home, exact: true },
+  {
+    label: 'Planner',
+    path: 'https://www.mudarcurso.com.br/planner-360.html?v=0',
+    icon: CalendarDays,
+    external: true,
+  },
+  { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
+  { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
+  { label: 'Grupos de Estudo', path: '/comunidade/grupos', icon: UsersRound },
+  { label: 'Compartilhar', path: '/comunidade/configuracoes#compartilhar', icon: Share2 },
+  { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
+  { label: 'Recompensas', path: '/comunidade/recompensas', icon: Gift },
+]
+
+const mobileItems = [
+  { label: 'Início', path: '/comunidade', icon: Home, exact: true },
+  { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
+  { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
+  { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
+  { label: 'Assistente', path: '/comunidade/assistente', icon: Bot },
+]
+
+function matchesPath(pathname: string, path: string, exact?: boolean) {
+  return exact ? pathname === path : pathname.startsWith(path)
+}
+
+export default function Layout() {
+  const { user, loading, logout } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [dark, setDark] = useState(() => {
+    const stored = localStorage.getItem('comunidade-tema')
+    return stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+  })
+  const [notifications, setNotifications] = useState<NotificationRecord[]>([])
+  const [fabOpen, setFabOpen] = useState(false)
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    localStorage.setItem('comunidade-tema', dark ? 'dark' : 'light')
+  }, [dark])
+
+  useEffect(() => {
+    if (!user) return
+    void listNotifications()
+      .then(setNotifications)
+      .catch(() => setNotifications([]))
+  }, [user])
+
+  useRealtime<NotificationRecord>(
+    'notifications',
+    (event) => {
+      setNotifications((current) => {
+        if (event.action === 'delete') return current.filter((item) => item.id !== event.record.id)
+        const without = current.filter((item) => item.id !== event.record.id)
+        return [event.record, ...without].slice(0, 8)
+      })
+    },
+    Boolean(user),
+  )
+
+  const unread = useMemo(() => notifications.filter((item) => !item.read).length, [notifications])
+
+  if (loading)
+    return (
+      <div className="grid min-h-screen place-items-center bg-background">
+        <span className="h-9 w-9 animate-spin rounded-full border-4 border-violet-200 border-t-violet-600" />
+      </div>
+    )
+  if (!user)
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+
+  const readNotification = async (item: NotificationRecord) => {
+    if (!item.read) {
+      setNotifications((current) =>
+        current.map((notification) =>
+          notification.id === item.id ? { ...notification, read: true } : notification,
+        ),
+      )
+      await markNotificationRead(item.id).catch(() => {})
+    }
+  }
+
+  const quickActions = [
+    { label: 'Nova publicação', icon: MessageSquareText, path: '/comunidade/feed?criar=1' },
+    { label: 'Novo evento', icon: CalendarDays, path: '/comunidade/eventos' },
+    { label: 'Registrar humor', icon: Compass, path: '/comunidade/humor?registrar=1' },
+  ]
+
+  return (
+    <div className="min-h-screen bg-background text-foreground transition-colors duration-200">
+      <a href="#main-content" className="skip-link">
+        Pular para o conteúdo principal
+      </a>
+      <header className="app-header">
+        <div className="header-inner">
+          <Link to="/comunidade" className="brand-lockup" aria-label="Comunidade MudarCurso">
+            <span className="brand-mark">
+              <Sparkles />
+            </span>
+            <span className="hidden sm:block">
+              <strong>Comunidade</strong>
+              <small>MudarCurso</small>
+            </span>
+          </Link>
+
+          <nav className="desktop-nav" aria-label="Navegação principal">
+            {navItems.map((item) => {
+              const Icon = item.icon
+              const active = !item.external && matchesPath(location.pathname, item.path, item.exact)
+              const className = cn('nav-pill', active && 'active')
+              return item.external ? (
+                <a key={item.label} href={item.path} className={className}>
+                  <Icon />
+                  {item.label}
+                </a>
+              ) : (
+                <Link key={item.label} to={item.path} className={className}>
+                  <Icon />
+                  {item.label}
+                </Link>
+              )
+            })}
+          </nav>
+
+          <div className="header-actions">
+            <button
+              className="theme-button"
+              onClick={() => setDark((value) => !value)}
+              aria-label="Alternar Tema"
+            >
+              <span className="relative h-4 w-4">
+                {dark ? (
+                  <Sun className="absolute h-4 w-4" />
+                ) : (
+                  <Moon className="absolute h-4 w-4" />
+                )}
+              </span>
+              <span className="hidden xl:inline">Alternar Tema</span>
+            </button>
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <button className="icon-button" aria-label={`${unread} notificações não lidas`}>
+                  <Bell />
+                  {unread > 0 && (
+                    <span className="notification-dot">{unread > 9 ? '9+' : unread}</span>
+                  )}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-[340px] overflow-hidden rounded-[22px] border-violet-100 p-0 dark:border-violet-900"
+              >
+                <div className="border-b border-violet-100 px-5 py-4 dark:border-violet-900">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-extrabold">Notificações</h3>
+                    {unread > 0 && (
+                      <span className="soft-badge">
+                        {unread} nova{unread === 1 ? '' : 's'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="max-h-80 overflow-auto p-2">
+                  {notifications.length === 0 ? (
+                    <p className="p-7 text-center text-sm text-muted-foreground">
+                      Tudo tranquilo por aqui ✨
+                    </p>
+                  ) : (
+                    notifications.map((item) => (
+                      <button
+                        key={item.id}
+                        onClick={() => void readNotification(item)}
+                        className={cn('notification-item', !item.read && 'unread')}
+                      >
+                        <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-violet-500" />
+                        <span>
+                          <strong>{item.title}</strong>
+                          <small>{item.body}</small>
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            <Link to="/comunidade/configuracoes" className="icon-button" aria-label="Configurações">
+              <Settings />
+            </Link>
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <button className="profile-button">
+                  <MemberAvatar user={user} size="sm" />
+                  <span className="hidden xl:block">{user.name?.split(' ')[0] || 'Perfil'}</span>
+                  <ChevronDown className="hidden h-3 w-3 xl:block" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-56 rounded-[20px] border-violet-100 p-2 dark:border-violet-900"
+              >
+                <div className="border-b border-violet-100 p-3 dark:border-violet-900">
+                  <strong className="block">{user.name}</strong>
+                  <small className="text-muted-foreground">
+                    Nível {user.level || 1} · {user.xp_total || 0} XP
+                  </small>
+                </div>
+                <Link className="popover-menu-item" to="/comunidade/configuracoes">
+                  <Settings />
+                  Configurações
+                </Link>
+                <button
+                  className="popover-menu-item text-red-500"
+                  onClick={() => {
+                    logout()
+                    navigate('/login')
+                  }}
+                >
+                  <LogOut />
+                  Sair
+                </button>
+              </PopoverContent>
+            </Popover>
+
+            <Sheet>
+              <SheetTrigger asChild>
+                <button className="icon-button desktop-menu-button" aria-label="Abrir menu">
+                  <Menu />
+                </button>
+              </SheetTrigger>
+              <SheetContent className="border-violet-100 dark:border-violet-900">
+                <SheetHeader>
+                  <SheetTitle>Mais opções</SheetTitle>
+                </SheetHeader>
+                <div className="mt-6 grid gap-2">
+                  {navItems.map((item) =>
+                    item.external ? (
+                      <a className="sheet-nav-item" href={item.path} key={item.label}>
+                        <item.icon />
+                        {item.label}
+                      </a>
+                    ) : (
+                      <Link className="sheet-nav-item" to={item.path} key={item.label}>
+                        <item.icon />
+                        {item.label}
+                      </Link>
+                    ),
+                  )}
+                  <Link className="sheet-nav-item" to="/comunidade/conquistas">
+                    <BookOpenCheck />
+                    Conquistas e Crachás
+                  </Link>
+                  <Link className="sheet-nav-item" to="/comunidade/humor">
+                    <Compass />
+                    Humor
+                  </Link>
+                  <Link className="sheet-nav-item" to="/comunidade/membros">
+                    <UsersRound />
+                    Membros
+                  </Link>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" className="app-main">
+        <Outlet />
+      </main>
+
+      <footer className="app-footer">
+        <span>
+          <Sparkles /> Comunidade MudarCurso
+        </span>
+        <span>
+          mudarcurso.com.br ·{' '}
+          <a href="https://www.mudarcurso.com.br/planner-360.html?v=0">Conheça o Planner 360</a>
+        </span>
+      </footer>
+
+      <div className="fab-wrap">
+        {fabOpen && (
+          <div className="fab-menu">
+            {quickActions.map((item) => (
+              <button
+                key={item.label}
+                onClick={() => {
+                  setFabOpen(false)
+                  navigate(item.path)
+                }}
+              >
+                <item.icon />
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          className="fab-button"
+          onClick={() => setFabOpen((value) => !value)}
+          aria-label={fabOpen ? 'Fechar ações rápidas' : 'Abrir ações rápidas'}
+        >
+          {fabOpen ? <X /> : <Plus />}
+        </button>
+      </div>
+
+      <nav className="mobile-nav" aria-label="Navegação móvel">
+        {mobileItems.map((item) => {
+          const active = matchesPath(location.pathname, item.path, item.exact)
+          return (
+            <Link key={item.label} to={item.path} className={cn(active && 'active')}>
+              <item.icon />
+              <span>{item.label}</span>
+            </Link>
+          )
+        })}
+        <Sheet>
+          <SheetTrigger asChild>
+            <button>
+              <Menu />
+              <span>Mais</span>
+            </button>
+          </SheetTrigger>
+          <SheetContent
+            side="bottom"
+            className="rounded-t-[28px] border-violet-100 pb-10 dark:border-violet-900"
+          >
+            <SheetHeader>
+              <SheetTitle>Explore a Comunidade</SheetTitle>
+            </SheetHeader>
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              {navItems
+                .filter((item) => !mobileItems.some((mobile) => mobile.path === item.path))
+                .map((item) =>
+                  item.external ? (
+                    <a className="sheet-nav-item" href={item.path} key={item.label}>
+                      <item.icon />
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link className="sheet-nav-item" to={item.path} key={item.label}>
+                      <item.icon />
+                      {item.label}
+                    </Link>
+                  ),
+                )}
+              <Link className="sheet-nav-item" to="/comunidade/conquistas">
+                <BookOpenCheck />
+                Conquistas
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/humor">
+                <Compass />
+                Humor
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/membros">
+                <UsersRound />
+                Membros
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/configuracoes">
+                <Settings />
+                Configurações
+              </Link>
+            </div>
+          </SheetContent>
+        </Sheet>
+      </nav>
+    </div>
+  )
+}

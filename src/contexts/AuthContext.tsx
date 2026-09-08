@@ -1,0 +1,118 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { ClientResponseError } from 'pocketbase'
+
+import pb from '@/lib/pocketbase/client'
+import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
+import type { UserRecord } from '@/types/community'
+
+interface SignUpData {
+  name: string
+  email: string
+  password: string
+}
+
+interface AuthContextValue {
+  user: UserRecord | null
+  loading: boolean
+  login: (email: string, password: string) => Promise<void>
+  signUp: (data: SignUpData) => Promise<void>
+  logout: () => void
+  refreshUser: () => Promise<void>
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+export function translatedFieldErrors(error: unknown): FieldErrors {
+  const raw = extractFieldErrors(error)
+  const translated: FieldErrors = {}
+  for (const [field, message] of Object.entries(raw)) {
+    const lower = message.toLowerCase()
+    if (lower.includes('blank') || lower.includes('required'))
+      translated[field] = 'Este campo é obrigatório.'
+    else if (lower.includes('valid email') || lower.includes('invalid email'))
+      translated[field] = 'Informe um e-mail válido.'
+    else if (lower.includes('already exists') || lower.includes('unique'))
+      translated[field] = 'Este e-mail já está em uso.'
+    else if (lower.includes('length') || lower.includes('characters'))
+      translated[field] = 'Use pelo menos 8 caracteres.'
+    else translated[field] = message
+  }
+  return translated
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<UserRecord | null>(
+    () => pb.authStore.record as UserRecord | null,
+  )
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const unsubscribe = pb.authStore.onChange((_token, record) => {
+      setUser(record as UserRecord | null)
+    }, true)
+
+    const validate = async () => {
+      if (pb.authStore.isValid) {
+        try {
+          const result = await pb.collection<UserRecord>('users').authRefresh()
+          setUser(result.record)
+        } catch {
+          pb.authStore.clear()
+          setUser(null)
+        }
+      }
+      setLoading(false)
+    }
+    void validate()
+    return unsubscribe
+  }, [])
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      loading,
+      login: async (email, password) => {
+        await pb.collection<UserRecord>('users').authWithPassword(email.trim(), password)
+      },
+      signUp: async ({ name, email, password }) => {
+        try {
+          await pb.collection<UserRecord>('users').create({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            passwordConfirm: password,
+            level: 1,
+            xp_month: 0,
+            xp_total: 0,
+            streak: 0,
+          })
+          await pb.collection<UserRecord>('users').authWithPassword(email.trim(), password)
+        } catch (error) {
+          const responseError = error as ClientResponseError
+          if (
+            responseError?.response?.data?.passwordConfirm &&
+            !responseError.response.data.password
+          ) {
+            responseError.response.data.password = responseError.response.data.passwordConfirm
+          }
+          throw error
+        }
+      },
+      logout: () => pb.authStore.clear(),
+      refreshUser: async () => {
+        if (!pb.authStore.isValid) return
+        const result = await pb.collection<UserRecord>('users').authRefresh()
+        setUser(result.record)
+      },
+    }),
+    [user, loading],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth() {
+  const value = useContext(AuthContext)
+  if (!value) throw new Error('useAuth precisa estar dentro de AuthProvider')
+  return value
+}

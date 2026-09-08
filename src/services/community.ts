@@ -1,0 +1,323 @@
+import { ClientResponseError, type ListResult } from 'pocketbase'
+
+import pb from '@/lib/pocketbase/client'
+import type {
+  AchievementRecord,
+  BadgeRecord,
+  ChatMessageRecord,
+  CommentRecord,
+  EventRecord,
+  GroupRecord,
+  ImportantDateRecord,
+  MissionRecord,
+  MoodRecord,
+  MoodValue,
+  NotificationRecord,
+  PostRecord,
+  RedemptionRecord,
+  RewardRecord,
+  UserRecord,
+  UserSettingsRecord,
+} from '@/types/community'
+
+const apiBase = (import.meta.env.VITE_POCKETBASE_URL || '').replace(/\/$/, '')
+
+export class CommunityApiError extends Error {
+  fields: Record<string, string>
+
+  constructor(message: string, fields: Record<string, string> = {}) {
+    super(message)
+    this.name = 'CommunityApiError'
+    this.fields = fields
+  }
+}
+
+async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(`${apiBase}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(body),
+  })
+  const payload = (await response.json().catch(() => ({}))) as {
+    message?: string
+    error?: string
+    data?: Record<string, { message?: string }>
+  }
+  if (!response.ok) {
+    const fields: Record<string, string> = {}
+    for (const [field, detail] of Object.entries(payload.data || {})) {
+      if (detail?.message) fields[field] = detail.message
+    }
+    throw new CommunityApiError(
+      payload.error || payload.message || 'Não foi possível concluir a ação.',
+      fields,
+    )
+  }
+  return payload as T
+}
+
+export function backendUrl(path: string) {
+  return `${apiBase}${path}`
+}
+
+export function fileUrl(record: PostRecord | EventRecord, filename?: string) {
+  return filename ? pb.files.getURL(record, filename) : ''
+}
+
+export async function listUsers(sort = '-xp_month'): Promise<UserRecord[]> {
+  return pb.collection<UserRecord>('users').getFullList({ sort })
+}
+
+export async function listMembers(page = 1, search = ''): Promise<ListResult<UserRecord>> {
+  const filter = search.trim()
+    ? `name ~ "${search.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+    : ''
+  return pb.collection<UserRecord>('users').getList(page, 12, { filter, sort: '-xp_total,name' })
+}
+
+export async function listMissions(): Promise<MissionRecord[]> {
+  return pb.collection<MissionRecord>('missions').getFullList({ sort: 'created' })
+}
+
+export async function claimMission(missionId: string) {
+  return apiPost<{ done: boolean; progress: number; xp_reward: number }>(
+    '/backend/v1/missions/claim',
+    { mission_id: missionId },
+  )
+}
+
+export async function listEvents(): Promise<EventRecord[]> {
+  return pb.collection<EventRecord>('events').getFullList({ sort: 'date' })
+}
+
+export async function toggleAttendance(eventId: string) {
+  return apiPost<{ attending: boolean; attendees: string[] }>('/backend/v1/events/attendance', {
+    event_id: eventId,
+  })
+}
+
+export async function listGroups(): Promise<GroupRecord[]> {
+  return pb.collection<GroupRecord>('groups').getFullList({ sort: '-created' })
+}
+
+export async function createGroup(name: string, description: string): Promise<GroupRecord> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para criar um grupo.')
+  return pb.collection<GroupRecord>('groups').create({
+    name,
+    description,
+    owner: userId,
+    members: [userId],
+  })
+}
+
+export async function toggleGroupMembership(groupId: string) {
+  return apiPost<{ joined: boolean; members: string[] }>('/backend/v1/groups/membership', {
+    group_id: groupId,
+  })
+}
+
+export async function listRewards(): Promise<RewardRecord[]> {
+  return pb.collection<RewardRecord>('rewards').getFullList({ sort: 'xp_cost' })
+}
+
+export async function redeemReward(rewardId: string) {
+  return apiPost<{ redemption_id: string; xp_total: number; reward: string }>(
+    '/backend/v1/rewards/redeem',
+    { reward_id: rewardId },
+  )
+}
+
+export async function listRedemptions(): Promise<RedemptionRecord[]> {
+  return pb.collection<RedemptionRecord>('redemptions').getFullList({
+    sort: '-created',
+    expand: 'reward',
+  })
+}
+
+export async function listImportantDates(): Promise<ImportantDateRecord[]> {
+  return pb.collection<ImportantDateRecord>('important_dates').getFullList({ sort: 'date' })
+}
+
+export async function listAchievements(): Promise<AchievementRecord[]> {
+  return pb.collection<AchievementRecord>('achievements').getFullList({ sort: 'created' })
+}
+
+export async function listBadges(userId?: string): Promise<BadgeRecord[]> {
+  const filter = userId ? `user = "${userId}"` : ''
+  return pb.collection<BadgeRecord>('badges').getFullList({ filter, sort: 'created' })
+}
+
+export async function listMoods(): Promise<MoodRecord[]> {
+  return pb.collection<MoodRecord>('moods').getFullList({ sort: 'date' })
+}
+
+export function localDateKey(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export async function saveMood(
+  mood: MoodValue,
+  note: string,
+  dateKey = localDateKey(),
+): Promise<MoodRecord> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para registrar seu humor.')
+  const filter = `user = "${userId}" && date >= "${dateKey} 00:00:00.000Z" && date <= "${dateKey} 23:59:59.999Z"`
+  try {
+    const existing = await pb.collection<MoodRecord>('moods').getFirstListItem(filter)
+    return pb.collection<MoodRecord>('moods').update(existing.id, { mood, note })
+  } catch (error) {
+    if (!(error instanceof ClientResponseError) || error.status !== 404) throw error
+    return pb.collection<MoodRecord>('moods').create({
+      user: userId,
+      mood,
+      note,
+      date: `${dateKey} 12:00:00.000Z`,
+    })
+  }
+}
+
+async function enrichPosts(posts: PostRecord[]): Promise<PostRecord[]> {
+  const userId = pb.authStore.record?.id
+  return Promise.all(
+    posts.map(async (post) => {
+      const [comments, likes] = await Promise.all([
+        pb.collection<CommentRecord>('comments').getList(1, 1, { filter: `post = "${post.id}"` }),
+        userId
+          ? pb
+              .collection('post_likes')
+              .getList(1, 1, { filter: `post = "${post.id}" && user = "${userId}"` })
+          : Promise.resolve({ totalItems: 0 }),
+      ])
+      return { ...post, comments_count: comments.totalItems, liked: likes.totalItems > 0 }
+    }),
+  )
+}
+
+export async function listPosts(page = 1, perPage = 10): Promise<ListResult<PostRecord>> {
+  const result = await pb.collection<PostRecord>('posts').getList(page, perPage, {
+    sort: '-created',
+    expand: 'author',
+  })
+  return { ...result, items: await enrichPosts(result.items) }
+}
+
+export async function listMemberPosts(userId: string): Promise<PostRecord[]> {
+  return pb.collection<PostRecord>('posts').getFullList({
+    filter: `author = "${userId}"`,
+    sort: '-created',
+    expand: 'author',
+    requestKey: null,
+  })
+}
+
+export async function createPost(content: string, image?: File): Promise<PostRecord> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para publicar.')
+  const data = new FormData()
+  data.append('author', userId)
+  data.append('content', content)
+  data.append('likes_count', '0')
+  if (image) data.append('image', image)
+  return pb.collection<PostRecord>('posts').create(data, { expand: 'author' })
+}
+
+export async function togglePostLike(postId: string, liked: boolean): Promise<boolean> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para curtir.')
+  if (liked) {
+    const existing = await pb
+      .collection('post_likes')
+      .getFirstListItem(`post = "${postId}" && user = "${userId}"`)
+    await pb.collection('post_likes').delete(existing.id)
+    return false
+  }
+  await pb.collection('post_likes').create({ post: postId, user: userId })
+  return true
+}
+
+export async function listComments(postId: string): Promise<CommentRecord[]> {
+  return pb.collection<CommentRecord>('comments').getFullList({
+    filter: `post = "${postId}"`,
+    sort: 'created',
+    expand: 'author',
+  })
+}
+
+export async function addComment(postId: string, content: string): Promise<CommentRecord> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para comentar.')
+  return pb
+    .collection<CommentRecord>('comments')
+    .create({ post: postId, author: userId, content }, { expand: 'author' })
+}
+
+export async function listNotifications(): Promise<NotificationRecord[]> {
+  return pb
+    .collection<NotificationRecord>('notifications')
+    .getList(1, 8, { sort: '-created' })
+    .then((r) => r.items)
+}
+
+export async function markNotificationRead(id: string) {
+  return pb.collection<NotificationRecord>('notifications').update(id, { read: true })
+}
+
+export async function listChatMessages(): Promise<ChatMessageRecord[]> {
+  return pb.collection<ChatMessageRecord>('chat_messages').getFullList({ sort: 'created' })
+}
+
+export async function saveAssistantMessage(content: string): Promise<ChatMessageRecord> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para conversar.')
+  return pb
+    .collection<ChatMessageRecord>('chat_messages')
+    .create({ user: userId, role: 'assistant', content })
+}
+
+export async function getSettings(): Promise<UserSettingsRecord | null> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return null
+  try {
+    return await pb
+      .collection<UserSettingsRecord>('user_settings')
+      .getFirstListItem(`user = "${userId}"`)
+  } catch (error) {
+    if (error instanceof ClientResponseError && error.status === 404) return null
+    throw error
+  }
+}
+
+export async function saveSettings(
+  data: Pick<UserSettingsRecord, 'notify_feed' | 'notify_events' | 'accent'>,
+) {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para salvar suas preferências.')
+  const existing = await getSettings()
+  if (existing) return pb.collection<UserSettingsRecord>('user_settings').update(existing.id, data)
+  return pb.collection<UserSettingsRecord>('user_settings').create({ ...data, user: userId })
+}
+
+export async function dashboardStats() {
+  const userId = pb.authStore.record?.id || ''
+  const [ownPosts, comments, events, moods] = await Promise.all([
+    pb.collection<PostRecord>('posts').getFullList({ filter: `author = "${userId}"` }),
+    pb.collection<CommentRecord>('comments').getList(1, 1),
+    listEvents(),
+    listMoods(),
+  ])
+  return {
+    posts: ownPosts.length,
+    likes: ownPosts.reduce((sum, post) => sum + Number(post.likes_count || 0), 0),
+    comments: comments.totalItems,
+    events: events.filter((event) => (event.attendees || []).includes(userId)).length,
+    activeDays: new Set(moods.map((mood) => mood.date.slice(0, 10))).size,
+  }
+}

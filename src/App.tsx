@@ -1,0 +1,51 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+
+import { Toaster } from '@/components/ui/toaster'
+import { Toaster as Sonner } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import Layout from '@/components/Layout'
+import { AuthProvider } from '@/contexts/AuthContext'
+import Assistente from '@/pages/Assistente'
+import Configuracoes from '@/pages/Configuracoes'
+import Conquistas from '@/pages/Conquistas'
+import Eventos from '@/pages/Eventos'
+import Feed from '@/pages/Feed'
+import Grupos from '@/pages/Grupos'
+import Humor from '@/pages/Humor'
+import Index from '@/pages/Index'
+import Login from '@/pages/Login'
+import Membros from '@/pages/Membros'
+import NotFound from '@/pages/NotFound'
+import Ranking from '@/pages/Ranking'
+import Recompensas from '@/pages/Recompensas'
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <TooltipProvider>
+        <AuthProvider>
+          <Toaster />
+          <Sonner position="bottom-right" richColors closeButton />
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route element={<Layout />}>
+              <Route path="/comunidade" element={<Index />} />
+              <Route path="/comunidade/feed" element={<Feed />} />
+              <Route path="/comunidade/eventos" element={<Eventos />} />
+              <Route path="/comunidade/grupos" element={<Grupos />} />
+              <Route path="/comunidade/ranking" element={<Ranking />} />
+              <Route path="/comunidade/recompensas" element={<Recompensas />} />
+              <Route path="/comunidade/conquistas" element={<Conquistas />} />
+              <Route path="/comunidade/assistente" element={<Assistente />} />
+              <Route path="/comunidade/humor" element={<Humor />} />
+              <Route path="/comunidade/membros" element={<Membros />} />
+              <Route path="/comunidade/configuracoes" element={<Configuracoes />} />
+            </Route>
+            <Route path="/" element={<Navigate to="/comunidade" replace />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </AuthProvider>
+      </TooltipProvider>
+    </BrowserRouter>
+  )
+}
