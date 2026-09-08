@@ -31,6 +31,7 @@ import { FriendDuelComparisonCard } from '@/components/community/FriendDuelCompa
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import {
+  getFriendDuelHistories,
   listBadges,
   listFriendDuels,
   listFriendships,
@@ -42,6 +43,7 @@ import {
 import type {
   BadgeRecord,
   FriendDuelComparison,
+  FriendDuelHistory,
   FriendshipRecord,
   PostRecord,
   UserRecord,
@@ -59,6 +61,7 @@ export default function Membros() {
   const [members, setMembers] = useState<UserRecord[]>([])
   const [friendships, setFriendships] = useState<FriendshipRecord[]>([])
   const [duels, setDuels] = useState<FriendDuelComparison[]>([])
+  const [duelHistories, setDuelHistories] = useState<Record<string, FriendDuelHistory>>({})
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
   const [page, setPage] = useState(1)
@@ -80,9 +83,14 @@ export default function Membros() {
   }, [search])
   const loadFriendData = async () => {
     try {
-      const [fList, dList] = await Promise.all([listFriendships(), listFriendDuels()])
+      const [fList, dList, hMap] = await Promise.all([
+        listFriendships(),
+        listFriendDuels(),
+        getFriendDuelHistories(),
+      ])
       setFriendships(fList)
       setDuels(dList)
+      setDuelHistories(hMap)
     } catch {
       // Ignora erro suave
     }
@@ -90,12 +98,18 @@ export default function Membros() {
 
   useEffect(() => {
     setLoading(true)
-    Promise.all([listMembers(page, debounced), listFriendships(), listFriendDuels()])
-      .then(([result, fList, dList]) => {
+    Promise.all([
+      listMembers(page, debounced),
+      listFriendships(),
+      listFriendDuels(),
+      getFriendDuelHistories(),
+    ])
+      .then(([result, fList, dList, hMap]) => {
         setMembers(result.items)
         setTotalPages(result.totalPages)
         setFriendships(fList)
         setDuels(dList)
+        setDuelHistories(hMap)
       })
       .catch(() => toast.error('Não foi possível carregar os membros.'))
       .finally(() => setLoading(false))
@@ -261,6 +275,7 @@ export default function Membros() {
                 <FriendDuelComparisonCard
                   key={duel.friendshipId}
                   duel={duel}
+                  history={duelHistories[duel.friendshipId]}
                   onDuelUpdated={loadFriendData}
                 />
               ))}

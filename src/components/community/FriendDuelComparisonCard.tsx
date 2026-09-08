@@ -1,5 +1,14 @@
 import { useState } from 'react'
-import { Flame, Swords, Trophy, UserCheck, UserMinus, Zap } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  History,
+  Swords,
+  Trophy,
+  UserMinus,
+  Zap,
+} from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -7,16 +16,22 @@ import { MemberAvatar, Surface } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import { removeFriendship } from '@/services/community'
-import type { FriendDuelComparison } from '@/types/community'
+import type { FriendDuelComparison, FriendDuelHistory } from '@/types/community'
 
 type FriendDuelComparisonCardProps = {
   duel: FriendDuelComparison
+  history?: FriendDuelHistory
   onDuelUpdated?: () => void
 }
 
-export function FriendDuelComparisonCard({ duel, onDuelUpdated }: FriendDuelComparisonCardProps) {
+export function FriendDuelComparisonCard({
+  duel,
+  history,
+  onDuelUpdated,
+}: FriendDuelComparisonCardProps) {
   const { user } = useAuth()
   const [removing, setRemoving] = useState(false)
+  const [selectedWeekIndex, setSelectedWeekIndex] = useState(0) // 0 = semana atual, 1 = 1 semana atrás...
 
   const handleRemove = async () => {
     if (
@@ -39,9 +54,24 @@ export function FriendDuelComparisonCard({ duel, onDuelUpdated }: FriendDuelComp
     }
   }
 
-  const userWon = duel.userLeading
-  const friendWon = !duel.userLeading && !duel.isTied
-  const tied = duel.isTied
+  // Dados da semana selecionada no histórico (se disponível)
+  const currentWeekHistory = history?.weeks?.[selectedWeekIndex]
+  const isCurrentWeek = selectedWeekIndex === 0
+
+  // Valores de XP para a semana ativa
+  const activeUserXp = isCurrentWeek ? duel.userWeeklyXp : (currentWeekHistory?.userXp ?? 0)
+  const activeFriendXp = isCurrentWeek ? duel.friendWeeklyXp : (currentWeekHistory?.friendXp ?? 0)
+
+  const activeDifference = activeUserXp - activeFriendXp
+  const activeUserWon = activeDifference > 0
+  const activeFriendWon = activeDifference < 0
+  const activeTied = activeDifference === 0
+
+  const totalWeekXp = activeUserXp + activeFriendXp
+  const activeUserPercentage = totalWeekXp > 0 ? Math.round((activeUserXp / totalWeekXp) * 100) : 50
+  const activeFriendPercentage = totalWeekXp > 0 ? 100 - activeUserPercentage : 50
+
+  const totalHistoryWeeks = history?.weeks?.length || 1
 
   return (
     <Surface className="overflow-hidden border-violet-100 dark:border-violet-900/50 p-5 space-y-4">
@@ -53,10 +83,21 @@ export function FriendDuelComparisonCard({ duel, onDuelUpdated }: FriendDuelComp
           </span>
           <div>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black uppercase text-pink-700 dark:bg-pink-950 dark:text-pink-300">
-                Semana Corrente
+              <span
+                className={cn(
+                  'rounded-full px-2 py-0.5 text-[9px] font-black uppercase',
+                  isCurrentWeek
+                    ? 'bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300'
+                    : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+                )}
+              >
+                {isCurrentWeek
+                  ? 'Semana Atual'
+                  : currentWeekHistory?.weekLabel || 'Semana Anterior'}
               </span>
-              <span className="text-[11px] font-bold text-muted-foreground">Segunda a Domingo</span>
+              <span className="text-[11px] font-bold text-muted-foreground">
+                {isCurrentWeek ? 'Segunda a Domingo' : 'Confronto Anterior'}
+              </span>
             </div>
             <h4 className="text-sm font-black text-foreground mt-0.5">
               Duelo com {duel.friend.name}
@@ -64,21 +105,22 @@ export function FriendDuelComparisonCard({ duel, onDuelUpdated }: FriendDuelComp
           </div>
         </div>
 
-        {/* Status do Confronto */}
+        {/* Status do Confronto e Botão Desfazer */}
         <div className="flex items-center gap-2">
-          {tied ? (
+          {activeTied ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
               ⚡ Empate Técnico!
             </span>
-          ) : userWon ? (
+          ) : activeUserWon ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
               <Trophy className="h-3.5 w-3.5" />
-              Você está na frente (+{Math.abs(duel.xpDifference)} XP)
+              Você {isCurrentWeek ? 'está na frente' : 'venceu'} (+{Math.abs(activeDifference)} XP)
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-3 py-1 text-xs font-black text-violet-800 dark:bg-violet-950 dark:text-violet-300">
               <Flame className="h-3.5 w-3.5 text-pink-500" />
-              {duel.friend.name} na frente (+{Math.abs(duel.xpDifference)} XP)
+              {duel.friend.name} {isCurrentWeek ? 'na frente' : 'venceu'} (+
+              {Math.abs(activeDifference)} XP)
             </span>
           )}
 
@@ -95,20 +137,67 @@ export function FriendDuelComparisonCard({ duel, onDuelUpdated }: FriendDuelComp
         </div>
       </div>
 
+      {/* Barra de Navegação entre Semanas (Histórico de Confrontos) */}
+      {history && history.weeks.length > 1 && (
+        <div className="flex items-center justify-between rounded-2xl bg-violet-50/70 p-2.5 dark:bg-white/[0.03]">
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-200/70 text-violet-700 dark:bg-violet-900/60 dark:text-violet-300">
+              <History className="h-3.5 w-3.5" />
+            </span>
+            <div className="text-left">
+              <span className="block text-[10px] font-black uppercase text-muted-foreground">
+                Histórico de Confrontos
+              </span>
+              <span className="text-xs font-extrabold text-foreground">
+                {currentWeekHistory?.weekLabel}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <Button
+              size="icon"
+              variant="outline"
+              disabled={selectedWeekIndex >= totalHistoryWeeks - 1}
+              onClick={() =>
+                setSelectedWeekIndex((prev) => Math.min(totalHistoryWeeks - 1, prev + 1))
+              }
+              className="h-7 w-7 rounded-full"
+              title="Semana mais antiga"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+            <span className="text-[11px] font-black px-1.5 text-muted-foreground">
+              {selectedWeekIndex === 0 ? 'Atual' : `-${selectedWeekIndex} sem`}
+            </span>
+            <Button
+              size="icon"
+              variant="outline"
+              disabled={selectedWeekIndex <= 0}
+              onClick={() => setSelectedWeekIndex((prev) => Math.max(0, prev - 1))}
+              className="h-7 w-7 rounded-full"
+              title="Semana mais recente"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Grid com os 2 concorrentes frente a frente */}
       <div className="grid grid-cols-2 gap-3 pt-1">
         {/* Lado do Usuário */}
         <div
           className={cn(
             'flex flex-col items-center text-center p-3.5 rounded-2xl transition border',
-            userWon
+            activeUserWon
               ? 'bg-gradient-to-b from-violet-50/70 to-pink-50/40 border-violet-200 dark:from-violet-950/30 dark:to-pink-950/20 dark:border-violet-800'
               : 'bg-violet-50/20 border-transparent dark:bg-white/[0.02]',
           )}
         >
           <div className="relative">
             <MemberAvatar user={user} size="lg" />
-            {userWon && (
+            {activeUserWon && (
               <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 to-pink-500 text-[10px] text-white shadow">
                 👑
               </span>
@@ -121,10 +210,10 @@ export function FriendDuelComparisonCard({ duel, onDuelUpdated }: FriendDuelComp
 
           <div className="mt-2.5">
             <span className="text-xl font-black text-violet-600 dark:text-violet-400">
-              +{duel.userWeeklyXp}
+              +{activeUserXp}
             </span>
             <small className="block text-[10px] font-black uppercase text-muted-foreground">
-              XP na semana
+              {isCurrentWeek ? 'XP na semana' : 'XP conquistado'}
             </small>
           </div>
         </div>
@@ -133,14 +222,14 @@ export function FriendDuelComparisonCard({ duel, onDuelUpdated }: FriendDuelComp
         <div
           className={cn(
             'flex flex-col items-center text-center p-3.5 rounded-2xl transition border',
-            friendWon
+            activeFriendWon
               ? 'bg-gradient-to-b from-pink-50/70 to-violet-50/40 border-pink-200 dark:from-pink-950/30 dark:to-violet-950/20 dark:border-pink-800'
               : 'bg-violet-50/20 border-transparent dark:bg-white/[0.02]',
           )}
         >
           <div className="relative">
             <MemberAvatar user={duel.friend} size="lg" />
-            {friendWon && (
+            {activeFriendWon && (
               <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 to-pink-500 text-[10px] text-white shadow">
                 👑
               </span>
@@ -153,10 +242,10 @@ export function FriendDuelComparisonCard({ duel, onDuelUpdated }: FriendDuelComp
 
           <div className="mt-2.5">
             <span className="text-xl font-black text-pink-600 dark:text-pink-400">
-              +{duel.friendWeeklyXp}
+              +{activeFriendXp}
             </span>
             <small className="block text-[10px] font-black uppercase text-muted-foreground">
-              XP na semana
+              {isCurrentWeek ? 'XP na semana' : 'XP conquistado'}
             </small>
           </div>
         </div>
@@ -166,25 +255,47 @@ export function FriendDuelComparisonCard({ duel, onDuelUpdated }: FriendDuelComp
       <div className="space-y-1.5 pt-1">
         <div className="flex items-center justify-between text-xs font-extrabold text-muted-foreground">
           <span className="text-violet-600 dark:text-violet-400">
-            Você ({duel.userPercentageOfTotal}%)
+            Você ({activeUserPercentage}%)
           </span>
           <span className="text-pink-600 dark:text-pink-400">
-            {duel.friend.name} ({duel.friendPercentageOfTotal}%)
+            {duel.friend.name} ({activeFriendPercentage}%)
           </span>
         </div>
 
         <div className="flex h-3 w-full overflow-hidden rounded-full bg-violet-100 dark:bg-violet-950/50 p-0.5">
           <div
             className="h-full rounded-l-full bg-gradient-to-r from-violet-600 to-violet-400 transition-all duration-700"
-            style={{ width: `${Math.max(5, Math.min(95, duel.userPercentageOfTotal))}%` }}
+            style={{ width: `${Math.max(5, Math.min(95, activeUserPercentage))}%` }}
           />
           <div
             className="h-full rounded-r-full bg-gradient-to-r from-pink-400 to-pink-600 transition-all duration-700"
             style={{
-              width: `${Math.max(5, Math.min(95, duel.friendPercentageOfTotal))}%`,
+              width: `${Math.max(5, Math.min(95, activeFriendPercentage))}%`,
             }}
           />
         </div>
+
+        {/* Placar Acumulado de Vitórias no Histórico */}
+        {history && (
+          <div className="mt-2 flex items-center justify-between rounded-xl bg-gradient-to-r from-violet-50/60 via-purple-50/40 to-pink-50/60 p-2 text-[11px] font-extrabold text-foreground dark:from-violet-950/20 dark:via-purple-950/20 dark:to-pink-950/20 border border-violet-100/60 dark:border-violet-900/30">
+            <div className="flex items-center gap-1.5 text-violet-700 dark:text-violet-300">
+              <Trophy className="h-3.5 w-3.5" />
+              <span>Placar Geral:</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-md bg-violet-100 px-2 py-0.5 text-violet-800 dark:bg-violet-900 dark:text-violet-200">
+                Você: <strong>{history.userWins}</strong> vitórias
+              </span>
+              <span className="text-muted-foreground font-black">×</span>
+              <span className="rounded-md bg-pink-100 px-2 py-0.5 text-pink-800 dark:bg-pink-950 dark:text-pink-200">
+                {duel.friend.name.split(' ')[0]}: <strong>{history.friendWins}</strong> vitórias
+              </span>
+              {history.ties > 0 && (
+                <span className="text-[10px] text-muted-foreground">({history.ties} empates)</span>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-0.5">
           <span>XP Total Acumulado: {user?.xp_total || 0} XP</span>

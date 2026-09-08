@@ -266,8 +266,8 @@ export default function Configuracoes() {
                   <span>
                     <strong>Notificações no Navegador (Web Push)</strong>
                     <small>
-                      Receba alertas em tempo real quando for mencionado ou quando novos eventos
-                      forem criados.
+                      Receba alertas em tempo real para convites de amizade, duelos de XP, convites
+                      de grupos privados, menções e novos eventos.
                     </small>
                   </span>
                 </span>
@@ -287,7 +287,7 @@ export default function Configuracoes() {
                     onCheckedChange={(value) => void handleTogglePush(value)}
                   />
                 </div>
-              </label>
+              </label>{' '}
             </div>
           </Surface>
           <Surface id="personalizacao" className="settings-card">

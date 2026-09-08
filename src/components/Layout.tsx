@@ -45,7 +45,12 @@ import {
 } from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
 import { listNotifications, markNotificationRead } from '@/services/community'
-import type { EventRecord, NotificationRecord, PostRecord } from '@/types/community'
+import type {
+  EventRecord,
+  FriendshipRecord,
+  NotificationRecord,
+  PostRecord,
+} from '@/types/community'
 import { MemberAvatar } from './community/CommunityUI'
 
 type NavItem = {
@@ -114,12 +119,34 @@ export default function Layout() {
         return [event.record, ...without].slice(0, 8)
       })
 
-      // Se for uma nova notificação in-app para o usuário logado, disparar Web Push
+      // Se for uma nova notificação in-app para o usuário logado, disparar Web Push com rota inteligente
       if (event.action === 'create' && event.record.user === user?.id) {
+        const title = event.record.title || ''
+        const body = event.record.body || ''
+        let targetUrl = '/comunidade'
+
+        if (title.includes('Pedido de Conexão') || title.includes('Amizade')) {
+          targetUrl = '/comunidade/membros?aba=solicitacoes'
+        } else if (title.includes('Duelo') || body.includes('Duelo')) {
+          targetUrl = '/comunidade/membros?aba=duelos'
+        } else if (title.includes('Grupo') || body.includes('grupo')) {
+          targetUrl = '/comunidade/grupos'
+        } else if (title.includes('Simulado') || title.includes('Desafio')) {
+          targetUrl = '/comunidade/simulado'
+        } else if (
+          title.includes('publicação') ||
+          title.includes('comentário') ||
+          title.includes('Feed')
+        ) {
+          targetUrl = '/comunidade/feed'
+        } else if (title.includes('Evento') || title.includes('evento')) {
+          targetUrl = '/comunidade/eventos'
+        }
+
         showPushNotification(event.record.title, {
           body: event.record.body || 'Você tem uma nova notificação na Comunidade MudarCurso.',
           icon: '/og-image.png',
-          onClickUrl: '/comunidade',
+          onClickUrl: targetUrl,
         })
       }
     },
@@ -135,6 +162,36 @@ export default function Layout() {
           body: `Um novo encontro foi agendado para ${event.record.date}. Garanta sua vaga!`,
           icon: '/og-image.png',
           onClickUrl: '/comunidade/eventos',
+        })
+      }
+    },
+    Boolean(user),
+  )
+
+  // Realtime para novas solicitações de amizade diretamente na coleção friendships
+  useRealtime<FriendshipRecord>(
+    'friendships',
+    (event) => {
+      if (!user) return
+      if (
+        event.action === 'create' &&
+        event.record.target === user.id &&
+        event.record.status === 'pending'
+      ) {
+        showPushNotification('🤝 Novo Pedido de Conexão!', {
+          body: 'Um colega enviou uma solicitação de amizade para você disputar o Duelo de XP!',
+          icon: '/og-image.png',
+          onClickUrl: '/comunidade/membros?aba=solicitacoes',
+        })
+      } else if (
+        event.action === 'update' &&
+        event.record.requester === user.id &&
+        event.record.status === 'accepted'
+      ) {
+        showPushNotification('🎉 Amizade Aceita no Duelo!', {
+          body: 'Sua solicitação foi aceita! O Duelo de XP semanal já está valendo.',
+          icon: '/og-image.png',
+          onClickUrl: '/comunidade/membros?aba=duelos',
         })
       }
     },

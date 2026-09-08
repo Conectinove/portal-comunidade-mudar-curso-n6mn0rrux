@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T10:42:37.126Z",
+  "generatedAt": "2026-09-08T10:49:31.614Z",
   "collections": [
     {
       "name": "users",
@@ -343,8 +343,8 @@
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
         "create": "@request.auth.id != '' && owner = @request.auth.id",
-        "update": "@request.auth.id != '' && owner = @request.auth.id",
-        "delete": "@request.auth.id != '' && owner = @request.auth.id"
+        "update": "@request.auth.id != '' && (owner = @request.auth.id || @request.auth.role = 'admin')",
+        "delete": "@request.auth.id != '' && (owner = @request.auth.id || @request.auth.role = 'admin')"
       },
       "fields": [
         {
@@ -386,6 +386,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "is_private",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_groups_owner ON groups (owner)"]
@@ -1729,6 +1735,66 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_friendships_pair ON friendships (requester, target)",
         "CREATE INDEX idx_friendships_status ON friendships (status)"
+      ]
+    },
+    {
+      "name": "group_invites",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (invitee = @request.auth.id || inviter = @request.auth.id || group.owner = @request.auth.id)",
+        "view": "@request.auth.id != '' && (invitee = @request.auth.id || inviter = @request.auth.id || group.owner = @request.auth.id)",
+        "create": "@request.auth.id != '' && inviter = @request.auth.id && invitee != @request.auth.id",
+        "update": "@request.auth.id != '' && (invitee = @request.auth.id || inviter = @request.auth.id || group.owner = @request.auth.id)",
+        "delete": "@request.auth.id != '' && (inviter = @request.auth.id || group.owner = @request.auth.id)"
+      },
+      "fields": [
+        {
+          "name": "group",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "groups"
+        },
+        {
+          "name": "inviter",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "invitee",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pending", "accepted", "rejected"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_group_invites_unique ON group_invites (group, invitee)",
+        "CREATE INDEX idx_group_invites_invitee ON group_invites (invitee, status)",
+        "CREATE INDEX idx_group_invites_group ON group_invites (group)"
       ]
     }
   ]

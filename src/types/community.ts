@@ -60,6 +60,24 @@ export type GroupRecord = RecordModel & {
   description: string
   members: string[]
   owner: string
+  is_private?: boolean
+  expand?: {
+    owner?: UserRecord
+  }
+}
+
+export type GroupInviteStatus = 'pending' | 'accepted' | 'rejected'
+
+export type GroupInviteRecord = RecordModel & {
+  group: string
+  inviter: string
+  invitee: string
+  status: GroupInviteStatus
+  expand?: {
+    group?: GroupRecord
+    inviter?: UserRecord
+    invitee?: UserRecord
+  }
 }
 
 export type RewardRecord = RecordModel & {
@@ -389,6 +407,30 @@ export type FriendDuelComparison = {
   isTied: boolean
   userPercentageOfTotal: number
   friendPercentageOfTotal: number
+}
+
+export type DuelWeekHistoryItem = {
+  weekKey: string // ex: "2026-W37"
+  weekLabel: string // ex: "01/09 a 07/09"
+  startDate: string
+  endDate: string
+  isCurrentWeek: boolean
+  userXp: number
+  friendXp: number
+  xpDifference: number
+  userWon: boolean
+  friendWon: boolean
+  isTied: boolean
+}
+
+export type FriendDuelHistory = {
+  friendshipId: string
+  friend: UserRecord
+  userWins: number
+  friendWins: number
+  ties: number
+  totalWeeks: number
+  weeks: DuelWeekHistoryItem[]
 }
 
 export const moodMeta: Record<
