@@ -33,6 +33,8 @@ import type {
   ReferralRecord,
   ReferralLookupResult,
   ReferralClaimResult,
+  AmbassadorMilestoneRecord,
+  AmbassadorTierConfig,
   CalendarUnifiedItem,
 } from '@/types/community'
 
@@ -2709,6 +2711,20 @@ export async function listUserReferrals(): Promise<ReferralRecord[]> {
     sort: '-created',
     expand: 'referred',
   })
+}
+
+export async function listUserAmbassadorMilestones(): Promise<AmbassadorMilestoneRecord[]> {
+  const user = pb.authStore.record
+  if (!user) return []
+  try {
+    return await pb.collection<AmbassadorMilestoneRecord>('ambassador_milestones').getFullList({
+      filter: `user = "${user.id}"`,
+      sort: 'friends_threshold',
+    })
+  } catch (err) {
+    console.warn('Erro ao carregar marcos de embaixador:', err)
+    return []
+  }
 }
 
 /* ==========================================================================

@@ -1,13 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
+  Award,
   CheckCircle2,
+  ChevronRight,
   Copy,
+  Crown,
   Gift,
   HelpCircle,
+  Medal,
   PartyPopper,
   Share2,
+  ShieldAlert,
   Sparkles,
+  Star,
   TrendingUp,
+  Trophy,
   UserCheck,
   UserPlus,
   Users,
@@ -26,12 +33,85 @@ import {
 } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
-import { listUserReferrals } from '@/services/community'
-import type { ReferralRecord } from '@/types/community'
+import { listUserAmbassadorMilestones, listUserReferrals } from '@/services/community'
+import type {
+  AmbassadorMilestoneRecord,
+  AmbassadorTierConfig,
+  ReferralRecord,
+} from '@/types/community'
+
+export const AMBASSADOR_TIERS: AmbassadorTierConfig[] = [
+  {
+    key: 'aspirante',
+    title: 'Aspirante',
+    minFriends: 0,
+    maxFriends: 4,
+    bonusXp: 0,
+    badgeColor:
+      'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700',
+    bgGradient: 'from-slate-500/10 to-violet-500/10',
+    textColor: 'text-slate-700 dark:text-slate-300',
+    borderColor: 'border-slate-200 dark:border-slate-700',
+    iconName: 'Sparkles',
+  },
+  {
+    key: 'bronze',
+    title: 'Embaixador de Bronze',
+    minFriends: 5,
+    maxFriends: 9,
+    bonusXp: 50,
+    badgeColor:
+      'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300 dark:border-amber-800',
+    bgGradient: 'from-amber-500/15 to-orange-500/15',
+    textColor: 'text-amber-800 dark:text-amber-400',
+    borderColor: 'border-amber-300 dark:border-amber-800',
+    iconName: 'Medal',
+  },
+  {
+    key: 'prata',
+    title: 'Embaixador de Prata',
+    minFriends: 10,
+    maxFriends: 14,
+    bonusXp: 100,
+    badgeColor:
+      'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-600',
+    bgGradient: 'from-slate-400/15 to-zinc-400/15',
+    textColor: 'text-slate-700 dark:text-slate-300',
+    borderColor: 'border-slate-300 dark:border-slate-600',
+    iconName: 'Award',
+  },
+  {
+    key: 'ouro',
+    title: 'Embaixador de Ouro',
+    minFriends: 15,
+    maxFriends: 19,
+    bonusXp: 150,
+    badgeColor:
+      'bg-yellow-100 text-yellow-900 dark:bg-yellow-950/60 dark:text-yellow-300 border-yellow-400 dark:border-yellow-700',
+    bgGradient: 'from-yellow-500/15 to-amber-500/15',
+    textColor: 'text-yellow-800 dark:text-yellow-400',
+    borderColor: 'border-yellow-300 dark:border-yellow-700',
+    iconName: 'Trophy',
+  },
+  {
+    key: 'diamante',
+    title: 'Embaixador de Diamante',
+    minFriends: 20,
+    maxFriends: null,
+    bonusXp: 200,
+    badgeColor:
+      'bg-cyan-100 text-cyan-900 dark:bg-cyan-950/60 dark:text-cyan-300 border-cyan-400 dark:border-cyan-700',
+    bgGradient: 'from-cyan-500/20 via-sky-500/15 to-pink-500/15',
+    textColor: 'text-cyan-800 dark:text-cyan-300',
+    borderColor: 'border-cyan-300 dark:border-cyan-700',
+    iconName: 'Crown',
+  },
+]
 
 export default function Indicacoes() {
   const { user } = useAuth()
   const [referrals, setReferrals] = useState<ReferralRecord[]>([])
+  const [milestones, setMilestones] = useState<AmbassadorMilestoneRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
 
@@ -52,10 +132,14 @@ export default function Indicacoes() {
 
   const loadData = async () => {
     try {
-      const data = await listUserReferrals()
-      setReferrals(data)
+      const [refsData, milestonesData] = await Promise.all([
+        listUserReferrals(),
+        listUserAmbassadorMilestones(),
+      ])
+      setReferrals(refsData)
+      setMilestones(milestonesData)
     } catch {
-      toast.error('Erro ao carregar sua lista de amigos convidados.')
+      toast.error('Erro ao carregar sua lista de amigos convidados e marcos de embaixador.')
     } finally {
       setLoading(false)
     }
@@ -64,6 +148,52 @@ export default function Indicacoes() {
   useEffect(() => {
     void loadData()
   }, [])
+
+  const totalFriendsInvited = referrals.length
+  const totalReferralXp = referrals.reduce((acc, curr) => acc + (curr.xp_referrer || 30), 0)
+  const totalMilestoneXp = milestones.reduce((acc, curr) => acc + (curr.bonus_xp || 0), 0)
+  const totalXpEarned = totalReferralXp + totalMilestoneXp
+
+  // Identificação do nível atual do usuário
+  const currentTier = useMemo(() => {
+    if (totalFriendsInvited >= 20) return AMBASSADOR_TIERS[4]
+    if (totalFriendsInvited >= 15) return AMBASSADOR_TIERS[3]
+    if (totalFriendsInvited >= 10) return AMBASSADOR_TIERS[2]
+    if (totalFriendsInvited >= 5) return AMBASSADOR_TIERS[1]
+    return AMBASSADOR_TIERS[0]
+  }, [totalFriendsInvited])
+
+  // Próximo nível a ser alcançado
+  const nextTier = useMemo(() => {
+    const currentIndex = AMBASSADOR_TIERS.findIndex((t) => t.key === currentTier.key)
+    if (currentIndex < AMBASSADOR_TIERS.length - 1) {
+      return AMBASSADOR_TIERS[currentIndex + 1]
+    }
+    return null
+  }, [currentTier])
+
+  // Progresso para o próximo nível
+  const progressInfo = useMemo(() => {
+    if (!nextTier) {
+      return {
+        percent: 100,
+        friendsRemaining: 0,
+        text: 'Nível Máximo Atingido! Você é Embaixador de Diamante.',
+      }
+    }
+    const currentBase = currentTier.minFriends
+    const target = nextTier.minFriends
+    const needed = target - totalFriendsInvited
+    const range = target - currentBase
+    const currentOverBase = totalFriendsInvited - currentBase
+    const percent = Math.min(100, Math.max(0, Math.round((currentOverBase / range) * 100)))
+
+    return {
+      percent,
+      friendsRemaining: needed,
+      text: `Faltam ${needed} ${needed === 1 ? 'amigo' : 'amigos'} para ${nextTier.title} (+${nextTier.bonusXp} XP)`,
+    }
+  }, [currentTier, nextTier, totalFriendsInvited])
 
   const handleCopyLink = async () => {
     try {
@@ -94,9 +224,6 @@ export default function Indicacoes() {
       void handleCopyLink()
     }
   }
-
-  const totalFriendsInvited = referrals.length
-  const totalXpEarned = referrals.reduce((acc, curr) => acc + (curr.xp_referrer || 30), 0)
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -174,6 +301,149 @@ export default function Indicacoes() {
         </div>
       </Surface>
 
+      {/* Card Painel de Embaixador: Nível Atual, Progresso e Próximos Bônus */}
+      <Surface
+        className={cn(
+          'overflow-hidden p-6 sm:p-7 border transition space-y-6',
+          `bg-gradient-to-br ${currentTier.bgGradient} ${currentTier.borderColor}`,
+        )}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+                Seu Nível de Embaixador
+              </span>
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-black uppercase tracking-wider border shadow-xs',
+                  currentTier.badgeColor,
+                )}
+              >
+                {currentTier.key === 'diamante' && <Crown className="h-3.5 w-3.5 text-cyan-500" />}
+                {currentTier.key === 'ouro' && <Trophy className="h-3.5 w-3.5 text-yellow-500" />}
+                {currentTier.key === 'prata' && <Award className="h-3.5 w-3.5 text-slate-500" />}
+                {currentTier.key === 'bronze' && <Medal className="h-3.5 w-3.5 text-amber-600" />}
+                {currentTier.key === 'aspirante' && (
+                  <Sparkles className="h-3.5 w-3.5 text-slate-500" />
+                )}
+                {currentTier.title}
+              </span>
+            </div>
+
+            <h3 className="text-2xl sm:text-3xl font-black text-foreground">
+              {currentTier.title} ({totalFriendsInvited}{' '}
+              {totalFriendsInvited === 1 ? 'amigo convidado' : 'amigos convidados'})
+            </h3>
+
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
+              Suba de nível a cada 5 amigos convidados com sucesso e desbloqueie bônus crescentes de
+              XP (+50, +100, +150 e +200 XP) creditados automaticamente na sua conta!
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="rounded-2xl bg-white/90 p-4 dark:bg-card border border-violet-100 dark:border-white/10 text-center shadow-xs">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                Bônus de Embaixador
+              </span>
+              <span className="text-xl font-black text-violet-700 dark:text-violet-300 block mt-0.5">
+                +{totalMilestoneXp} XP
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-white/90 p-4 dark:bg-card border border-violet-100 dark:border-white/10 text-center shadow-xs">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                Total Acumulado
+              </span>
+              <span className="text-xl font-black text-pink-600 dark:text-pink-400 block mt-0.5">
+                +{totalXpEarned} XP
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Barra de Progresso até o Próximo Nível */}
+        <div className="space-y-2 pt-2">
+          <div className="flex items-center justify-between text-xs font-bold text-foreground">
+            <span className="flex items-center gap-1.5">
+              <TrendingUp className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              {progressInfo.text}
+            </span>
+            <span className="font-mono text-xs font-black text-violet-700 dark:text-violet-300">
+              {totalFriendsInvited} / {nextTier ? nextTier.minFriends : 20} amigos (
+              {progressInfo.percent}%)
+            </span>
+          </div>
+
+          <div className="h-3 w-full overflow-hidden rounded-full bg-violet-100 dark:bg-white/10 p-0.5">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 transition-all duration-500 shadow-xs"
+              style={{ width: `${progressInfo.percent}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Escada Visual dos Níveis de Embaixador */}
+        <div className="grid gap-2.5 sm:grid-cols-5 pt-2">
+          {AMBASSADOR_TIERS.map((tier) => {
+            const isUnlocked = totalFriendsInvited >= tier.minFriends
+            const isCurrent = currentTier.key === tier.key
+
+            return (
+              <div
+                key={tier.key}
+                className={cn(
+                  'rounded-2xl p-3 border transition flex flex-col justify-between text-left relative overflow-hidden',
+                  isCurrent
+                    ? 'border-violet-600 bg-white/95 shadow-sm dark:bg-card dark:border-violet-500'
+                    : isUnlocked
+                      ? 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-900 dark:bg-emerald-950/20'
+                      : 'border-violet-100 bg-white/60 dark:border-white/5 dark:bg-card/40 opacity-70',
+                )}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[10px] font-bold text-muted-foreground uppercase">
+                      {tier.minFriends === 0
+                        ? '0 a 4 amigos'
+                        : tier.maxFriends
+                          ? `${tier.minFriends} a ${tier.maxFriends} amigos`
+                          : '20+ amigos'}
+                    </span>
+                    {isUnlocked && (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    )}
+                  </div>
+                  <strong
+                    className={cn(
+                      'block text-xs font-black leading-tight',
+                      isCurrent ? 'text-violet-700 dark:text-violet-300' : 'text-foreground',
+                    )}
+                  >
+                    {tier.title}
+                  </strong>
+                </div>
+
+                <div className="mt-2.5 pt-2 border-t border-violet-100/70 dark:border-white/5 flex items-center justify-between text-[11px]">
+                  <span className="font-bold text-muted-foreground">Bônus:</span>
+                  <span
+                    className={cn(
+                      'font-black',
+                      tier.bonusXp > 0
+                        ? 'text-pink-600 dark:text-pink-400'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {tier.bonusXp > 0 ? `+${tier.bonusXp} XP` : 'Padrão'}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </Surface>
+
       {/* Métricas e Estatísticas do Usuário */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Surface className="p-5 flex items-center gap-4 border border-violet-100 dark:border-white/10">
@@ -197,7 +467,7 @@ export default function Indicacoes() {
           </div>
           <div>
             <span className="text-[11px] font-bold text-muted-foreground uppercase">
-              XP Total Ganho
+              XP Total Acumulado
             </span>
             <div className="text-2xl font-black text-foreground mt-0.5">
               +{totalXpEarned} <small className="text-xs font-bold text-muted-foreground">XP</small>
@@ -207,18 +477,87 @@ export default function Indicacoes() {
 
         <Surface className="p-5 flex items-center gap-4 border border-violet-100 dark:border-white/10">
           <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs">
-            <Gift className="h-6 w-6" />
+            <Crown className="h-6 w-6" />
           </div>
           <div>
             <span className="text-[11px] font-bold text-muted-foreground uppercase">
-              Bônus por Convite
+              Nível Atual
             </span>
-            <div className="text-2xl font-black text-foreground mt-0.5">
-              +30 XP <small className="text-xs font-bold text-muted-foreground">/ amigo</small>
+            <div className="text-lg font-black text-foreground mt-0.5 truncate">
+              {currentTier.title}
             </div>
           </div>
         </Surface>
       </div>
+
+      {/* Histórico de Bônus de Níveis Conquistados */}
+      <Surface className="p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-violet-100 pb-3.5 dark:border-white/10">
+          <div>
+            <h3 className="text-base font-black text-foreground flex items-center gap-2">
+              <Trophy className="h-4 w-4 text-amber-500" />
+              Histórico de Bônus de Embaixador
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Premiações exclusivas liberadas pelo servidor a cada marca de 5 amigos convidados.
+            </p>
+          </div>
+          <span className="soft-badge">
+            <Crown className="mr-1 h-3.5 w-3.5 text-amber-500" />
+            {milestones.length} conquistados
+          </span>
+        </div>
+
+        {milestones.length === 0 ? (
+          <div className="py-6 text-center text-xs text-muted-foreground space-y-1.5">
+            <Medal className="mx-auto h-8 w-8 text-muted-foreground/40" />
+            <p className="font-bold">Nenhum marco de embaixador atingido ainda.</p>
+            <p className="text-[11px]">
+              Ao atingir 5 amigos convidados, você receberá seu primeiro bônus de Embaixador de
+              Bronze (+50 XP)!
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {milestones.map((m) => {
+              const awardedDate = m.awarded_at
+                ? new Intl.DateTimeFormat('pt-BR', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }).format(new Date(m.awarded_at))
+                : 'Concedido'
+
+              return (
+                <div
+                  key={m.id}
+                  className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50/50 to-orange-50/50 p-3.5 flex items-center justify-between gap-3 dark:border-amber-900/50 dark:bg-amber-950/20"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-500 text-white shadow-xs">
+                      <Crown className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <strong className="block text-xs font-black text-foreground">
+                        {m.level_title}
+                      </strong>
+                      <span className="text-[11px] text-muted-foreground">
+                        {m.friends_threshold} amigos atingidos · {awardedDate}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 shrink-0">
+                    +{m.bonus_xp} XP
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </Surface>
 
       {/* Lista de Amigos Convidados */}
       <Surface className="p-5 sm:p-6 space-y-4">

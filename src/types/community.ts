@@ -54,6 +54,30 @@ export type ReferralRecord = RecordModel & {
   }
 }
 
+export type AmbassadorLevelKey = 'aspirante' | 'bronze' | 'prata' | 'ouro' | 'diamante'
+
+export type AmbassadorMilestoneRecord = RecordModel & {
+  user: string
+  level_key: 'bronze' | 'prata' | 'ouro' | 'diamante'
+  level_title: string
+  friends_threshold: number
+  bonus_xp: number
+  awarded_at?: string
+}
+
+export type AmbassadorTierConfig = {
+  key: AmbassadorLevelKey
+  title: string
+  minFriends: number
+  maxFriends: number | null
+  bonusXp: number
+  badgeColor: string
+  bgGradient: string
+  textColor: string
+  borderColor: string
+  iconName: string
+}
+
 export type ReferralLookupResult = {
   valid: boolean
   code: string

@@ -7,9 +7,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   ExternalLink,
   Flame,
   GraduationCap,
+  Share2,
   Sparkles,
   Target,
   Zap,
@@ -20,6 +22,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { EmptyState, LoadingState, PageHeader, Surface } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
+import { buildGoogleCalendarUrl, downloadIcsFile, generateIcsContent } from '@/lib/calendarExport'
 import { cn } from '@/lib/utils'
 import { listUnifiedCalendarItems, toggleAttendance } from '@/services/community'
 import type { CalendarUnifiedItem } from '@/types/community'
@@ -218,6 +221,45 @@ export default function Calendario() {
     return days
   }, [year, month, itemsByDay, selectedDayKey])
 
+  // Itens do mês visível para exportação (.ics)
+  const visibleMonthItems = useMemo(() => {
+    return items.filter((item) => {
+      const itemDate = new Date(item.date)
+      if (isNaN(itemDate.getTime())) return false
+      return itemDate.getFullYear() === year && itemDate.getMonth() === month
+    })
+  }, [items, year, month])
+
+  const handleExportMonthIcs = () => {
+    if (visibleMonthItems.length === 0) {
+      toast.info(`Nenhum evento agendado para ${MONTH_NAMES[month]} de ${year} para exportar.`)
+      return
+    }
+
+    const monthSlug = MONTH_NAMES[month].toLowerCase()
+    const filename = `mudarcurso-agenda-${monthSlug}-${year}.ics`
+    const icsContent = generateIcsContent(
+      visibleMonthItems,
+      `Agenda Comunidade MudarCurso - ${MONTH_NAMES[month]} ${year}`,
+    )
+
+    downloadIcsFile(filename, icsContent)
+    toast.success(
+      `Arquivo .ics gerado com sucesso! (${visibleMonthItems.length} eventos de ${MONTH_NAMES[month]})`,
+    )
+  }
+
+  const handleExportSingleItemIcs = (item: CalendarUnifiedItem) => {
+    const slug = item.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '-')
+      .slice(0, 25)
+    const filename = `evento-${slug}.ics`
+    const icsContent = generateIcsContent([item], item.title)
+    downloadIcsFile(filename, icsContent)
+    toast.success('Evento exportado em .ics!')
+  }
+
   const selectedDayItems = useMemo(() => {
     return itemsByDay.get(selectedDayKey) || []
   }, [itemsByDay, selectedDayKey])
@@ -275,7 +317,18 @@ export default function Calendario() {
         title="Calendário de Eventos, Desafios & Prazos"
         description="Sua visão 360° com encontros ao vivo, janelas de Desafio Semanal de XP e metas mensais sincronizadas em uma só linha do tempo."
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportMonthIcs}
+              className="rounded-full text-xs font-black border-violet-200 hover:bg-violet-50 text-violet-700 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5"
+              title="Baixar arquivo .ics com todos os eventos do mês visível"
+            >
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              Exportar .ics ({MONTH_NAMES[month]})
+            </Button>
+
             <Button
               variant="outline"
               size="sm"
@@ -286,7 +339,7 @@ export default function Calendario() {
             </Button>
             <span className="soft-badge">
               <CalendarCheck className="mr-1 h-3.5 w-3.5 text-violet-600" />
-              {items.length} marcos agendados
+              {items.length} marcos
             </span>
           </div>
         }
@@ -555,7 +608,34 @@ export default function Calendario() {
                       </p>
                     )}
 
-                    <div className="pt-2 border-t border-violet-100/60 dark:border-white/10 flex items-center justify-end">
+                    <div className="pt-2 border-t border-violet-100/60 dark:border-white/10 flex flex-wrap items-center justify-between gap-1.5">
+                      {/* Ações de sincronização de calendário */}
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          asChild
+                          className="h-7 px-2 rounded-xl text-[11px] font-bold text-violet-700 hover:bg-violet-100/60 dark:text-violet-300 dark:hover:bg-white/5"
+                          title="Adicionar evento diretamente no seu Google Calendar"
+                        >
+                          <a href={buildGoogleCalendarUrl(item)} target="_blank" rel="noreferrer">
+                            <ExternalLink className="mr-1 h-3 w-3" />
+                            Google Calendar
+                          </a>
+                        </Button>
+
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleExportSingleItemIcs(item)}
+                          className="h-7 px-2 rounded-xl text-[11px] font-bold text-muted-foreground hover:text-foreground"
+                          title="Baixar arquivo .ics individual"
+                        >
+                          <Download className="mr-1 h-3 w-3" />
+                          .ics
+                        </Button>
+                      </div>
+
                       <Button
                         size="sm"
                         disabled={busyActionId === item.id}

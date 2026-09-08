@@ -1,4 +1,5 @@
-// Endpoint autenticado para processar e vincular uma indicação após cadastro
+// Endpoint autenticado para processar e vincular uma indicação após cadastro,
+// e conceder automaticamente bônus progressivos de Níveis de Embaixador a cada 5 amigos.
 routerAdd(
   'POST',
   '/backend/v1/referrals/claim',
@@ -19,6 +20,32 @@ routerAdd(
     const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
     const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
     const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
+
+    // Definição dos patamares de embaixador (a cada 5 amigos convidados com sucesso)
+    const AMBASSADOR_TIERS = [
+      {
+        key: 'bronze',
+        title: 'Embaixador de Bronze',
+        count: 5,
+        bonusXp: 50,
+        badgeColor: '#b45309',
+      },
+      {
+        key: 'prata',
+        title: 'Embaixador de Prata',
+        count: 10,
+        bonusXp: 100,
+        badgeColor: '#64748b',
+      },
+      { key: 'ouro', title: 'Embaixador de Ouro', count: 15, bonusXp: 150, badgeColor: '#eab308' },
+      {
+        key: 'diamante',
+        title: 'Embaixador de Diamante',
+        count: 20,
+        bonusXp: 200,
+        badgeColor: '#06b6d4',
+      },
+    ]
 
     let result = null
 
@@ -72,16 +99,11 @@ routerAdd(
         referralRecord.set('status', 'concluido')
         txApp.save(referralRecord)
 
-        // 6. Conceder XP ao usuário que indicou (+30 XP)
-        const refMonthXp = referrerUser.getInt('xp_month') || 0
-        const refTotalXp = referrerUser.getInt('xp_total') || 0
-        referrerUser.set('xp_month', refMonthXp + XP_REFERRER)
-        referrerUser.set('xp_total', refTotalXp + XP_REFERRER)
-        const newRefLevel = Math.max(1, Math.floor((refTotalXp + XP_REFERRER) / 350) + 1)
-        if (newRefLevel > referrerUser.getInt('level')) {
-          referrerUser.set('level', newRefLevel)
-        }
-        txApp.save(referrerUser)
+        // 6. Conceder XP padrão ao usuário que indicou (+30 XP)
+        let refMonthXp = referrerUser.getInt('xp_month') || 0
+        let refTotalXp = referrerUser.getInt('xp_total') || 0
+        refMonthXp += XP_REFERRER
+        refTotalXp += XP_REFERRER
 
         // 7. Conceder XP bônus de boas-vindas ao indicado (+20 XP)
         const targetMonthXp = referredUser.getInt('xp_month') || 0
@@ -94,7 +116,7 @@ routerAdd(
         }
         txApp.save(referredUser)
 
-        // 8. In-App Notification para quem indicou
+        // 8. In-App Notification para quem indicou (bônus básico)
         const notifCol = txApp.findCollectionByNameOrId('notifications')
         const notifReferrer = new Record(notifCol)
         notifReferrer.set('user', referrerUser.id)
@@ -124,10 +146,88 @@ routerAdd(
         notifReferred.set('read', false)
         txApp.save(notifReferred)
 
-        // 9. Disparar e-mail oficial para quem indicou com remetente oficial
+        // 9. Verificar Níveis de Embaixador para quem indicou
+        // Total de indicações concluídas pelo referrer agora
+        const allCompletedReferrals = txApp.findRecordsByFilter(
+          'referrals',
+          'referrer = "' + referrerUser.id + '" && status = "concluido"',
+          'created',
+          500,
+          0,
+        )
+        const totalSuccessfulCount = allCompletedReferrals.length
+
+        // Obter marcos de embaixador já resgatados por este usuário
+        const existingMilestones = txApp.findRecordsByFilter(
+          'ambassador_milestones',
+          'user = "' + referrerUser.id + '"',
+          'created',
+          100,
+          0,
+        )
+        const redeemedKeys = {}
+        for (let i = 0; i < existingMilestones.length; i++) {
+          redeemedKeys[existingMilestones[i].getString('level_key')] = true
+        }
+
+        const newlyAwardedMilestones = []
+        const milestonesCol = txApp.findCollectionByNameOrId('ambassador_milestones')
+
+        for (let i = 0; i < AMBASSADOR_TIERS.length; i++) {
+          const tier = AMBASSADOR_TIERS[i]
+          if (totalSuccessfulCount >= tier.count && !redeemedKeys[tier.key]) {
+            // Conceder marco de embaixador
+            const milestoneRec = new Record(milestonesCol)
+            milestoneRec.set('user', referrerUser.id)
+            milestoneRec.set('level_key', tier.key)
+            milestoneRec.set('level_title', tier.title)
+            milestoneRec.set('friends_threshold', tier.count)
+            milestoneRec.set('bonus_xp', tier.bonusXp)
+            milestoneRec.set('awarded_at', new Date().toISOString())
+            txApp.save(milestoneRec)
+
+            // Somar bônus de XP do nível
+            refMonthXp += tier.bonusXp
+            refTotalXp += tier.bonusXp
+
+            // Notificação in-app comemorativa do marco
+            const milestoneNotif = new Record(notifCol)
+            milestoneNotif.set('user', referrerUser.id)
+            milestoneNotif.set(
+              'title',
+              '👑 Nível ' + tier.title + ' Alcançado! +' + tier.bonusXp + ' XP',
+            )
+            milestoneNotif.set(
+              'body',
+              'Parabéns! Você atingiu a incrível marca de ' +
+                tier.count +
+                ' amigos convidados para a Comunidade MudarCurso e desbloqueou o título de ' +
+                tier.title +
+                ' com bônus especial de +' +
+                tier.bonusXp +
+                ' XP!',
+            )
+            milestoneNotif.set('read', false)
+            txApp.save(milestoneNotif)
+
+            newlyAwardedMilestones.push(tier)
+          }
+        }
+
+        // Atualizar XP e nível do referrer com bônus padrão + bônus de embaixador
+        referrerUser.set('xp_month', refMonthXp)
+        referrerUser.set('xp_total', refTotalXp)
+        const newRefLevel = Math.max(1, Math.floor(refTotalXp / 350) + 1)
+        if (newRefLevel > referrerUser.getInt('level')) {
+          referrerUser.set('level', newRefLevel)
+        }
+        txApp.save(referrerUser)
+
+        // 10. Disparar e-mail(s)
         try {
           const referrerEmail = referrerUser.getString('email')
           if (referrerEmail && !referrerUser.getBool('disabled')) {
+            // E-mail padrão de indicação
             const htmlEmail =
               '<!DOCTYPE html><html><head><meta charset="utf-8">' +
               '<style>' +
@@ -183,9 +283,73 @@ routerAdd(
               '🎉 Seu amigo entrou na Comunidade MudarCurso! (+' + XP_REFERRER + ' XP para você)'
             mailMsg.html = htmlEmail
             $app.newMailClient().send(mailMsg)
+
+            // Se subiu de nível de embaixador, envia e-mail oficial comemorativo do marco
+            for (let j = 0; j < newlyAwardedMilestones.length; j++) {
+              const awarded = newlyAwardedMilestones[j]
+              const ambassadorEmailHtml =
+                '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+                '<style>' +
+                'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f6f3fb; margin: 0; padding: 24px; color: #2d264b; }' +
+                '.card { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 24px; overflow: hidden; box-shadow: 0 10px 34px rgba(139, 92, 246, 0.15); }' +
+                '.header { background: linear-gradient(135deg, #7c3aed, #ec4899); padding: 40px 24px; text-align: center; color: #ffffff; }' +
+                '.header h1 { margin: 0; font-size: 26px; font-weight: 900; }' +
+                '.header p { margin: 8px 0 0; opacity: 0.95; font-size: 14px; font-weight: 600; }' +
+                '.content { padding: 32px 24px; font-size: 14px; line-height: 1.6; }' +
+                '.badge { display: inline-block; background: ' +
+                awarded.badgeColor +
+                '; color: #ffffff; padding: 8px 22px; border-radius: 99px; font-size: 14px; font-weight: 900; margin-bottom: 18px; text-transform: uppercase; letter-spacing: 0.5px; }' +
+                '.info-box { background: linear-gradient(135deg, #faf5ff, #fdf2f8); border: 2px solid #ede9fe; border-radius: 20px; padding: 24px; margin: 24px 0; text-align: center; }' +
+                '.btn { display: inline-block; background: linear-gradient(135deg, #7c3aed, #ec4899); color: #ffffff !important; text-decoration: none; padding: 14px 34px; border-radius: 99px; font-weight: 800; font-size: 14px; margin-top: 12px; }' +
+                '.footer { text-align: center; font-size: 11px; color: #8c829e; padding: 22px 24px; border-top: 1px solid #f1edfb; }' +
+                '</style></head><body>' +
+                '<div class="card">' +
+                '<div class="header">' +
+                '<h1>👑 Novo Nível de Embaixador!</h1>' +
+                '<p>Programa de Indicação · Comunidade MudarCurso</p>' +
+                '</div>' +
+                '<div class="content">' +
+                '<div style="text-align:center;"><span class="badge">' +
+                awarded.title +
+                '</span></div>' +
+                '<p style="font-size: 16px; font-weight: 800; text-align: center; color: #4c1d95;">Parabéns, ' +
+                (referrerUser.getString('name') || 'Embaixador') +
+                '!</p>' +
+                '<p>Você atingiu a marca de <strong>' +
+                awarded.count +
+                ' amigos</strong> cadastrados na Comunidade MudarCurso e acaba de ser promovido a <strong>' +
+                awarded.title +
+                '</strong>!</p>' +
+                '<div class="info-box">' +
+                '<p style="margin: 0; font-size: 20px; color: #7c3aed; font-weight: 900;">+' +
+                awarded.bonusXp +
+                ' XP de Bônus Concedido</p>' +
+                '<p style="margin: 8px 0 0; font-size: 13px; color: #6b5d84;">Sua dedicação fortalece nossa comunidade de estudantes e concurseiros. Seu novo selo já está ativo no seu perfil!</p>' +
+                '</div>' +
+                '<div style="text-align: center;">' +
+                '<a href="' +
+                baseUrl +
+                '/comunidade/indicacoes" class="btn">Acessar Painel de Embaixador</a>' +
+                '</div>' +
+                '</div>' +
+                '<div class="footer">' +
+                'Comunidade MudarCurso · Foco, Rotina e Resultados · <a href="' +
+                baseUrl +
+                '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
+                '</div>' +
+                '</div></body></html>'
+
+              const ambMsg = new MailerMessage()
+              ambMsg.from = { address: senderAddr, name: senderName }
+              ambMsg.to = [{ address: referrerEmail, name: referrerUser.getString('name') }]
+              ambMsg.subject =
+                '👑 Você se tornou ' + awarded.title + '! (+' + awarded.bonusXp + ' XP Bônus)'
+              ambMsg.html = ambassadorEmailHtml
+              $app.newMailClient().send(ambMsg)
+            }
           }
         } catch (mailErr) {
-          console.warn('Aviso: falha ao enviar e-mail de indicação:', mailErr)
+          console.warn('Aviso: falha ao enviar e-mail de indicação/embaixador:', mailErr)
         }
 
         result = {
@@ -194,6 +358,7 @@ routerAdd(
           referrer_name: referrerUser.getString('name'),
           xp_referrer: XP_REFERRER,
           xp_referred: XP_REFERRED,
+          new_ambassador_tiers: newlyAwardedMilestones,
         }
       })
     } catch (err) {

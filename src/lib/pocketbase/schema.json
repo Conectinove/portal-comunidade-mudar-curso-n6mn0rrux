@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T11:28:59.408Z",
+  "generatedAt": "2026-09-08T11:41:04.627Z",
   "collections": [
     {
       "name": "users",
@@ -2159,6 +2159,75 @@
       "indexes": [
         "CREATE INDEX idx_referrals_referrer ON referrals (referrer)",
         "CREATE UNIQUE INDEX idx_referrals_referred ON referrals (referred)"
+      ]
+    },
+    {
+      "name": "ambassador_milestones",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
+        "view": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "level_key",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["bronze", "prata", "ouro", "diamante"]
+        },
+        {
+          "name": "level_title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "friends_threshold",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "bonus_xp",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "awarded_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_ambassador_user_level ON ambassador_milestones (user, level_key)",
+        "CREATE INDEX idx_ambassador_user ON ambassador_milestones (user)"
       ]
     }
   ]

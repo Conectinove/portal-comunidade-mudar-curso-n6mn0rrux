@@ -3,12 +3,14 @@ import {
   BookOpen,
   CalendarDays,
   Download,
+  Eye,
   ExternalLink,
   FileDown,
   FileText,
   Filter,
   GraduationCap,
   Layers,
+  Maximize2,
   Plus,
   Search,
   Sparkles,
@@ -18,6 +20,14 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { EmptyState, LoadingState, PageHeader, Surface } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
@@ -77,6 +87,7 @@ export default function Materiais() {
   const [selectedTrack, setSelectedTrack] = useState<string>('todas')
   const [selectedType, setSelectedType] = useState<string>('todos')
   const [searchQuery, setSearchQuery] = useState<string>('')
+  const [previewMaterial, setPreviewMaterial] = useState<StudyMaterialRecord | null>(null)
 
   const loadMaterials = async () => {
     try {
@@ -113,6 +124,11 @@ export default function Materiais() {
     } else {
       toast.info('Material disponível para leitura na Sala de Aula.')
     }
+  }
+
+  const handleOpenPreview = (item: StudyMaterialRecord) => {
+    // A pré-visualização abre o modal para leitura do PDF sem baixar e sem incrementar contador
+    setPreviewMaterial(item)
   }
 
   const trackStats = useMemo(() => {
@@ -330,19 +346,190 @@ export default function Materiais() {
                     <span>{item.downloads_count || 0} downloads</span>
                   </div>
 
-                  <Button
-                    size="sm"
-                    onClick={() => handleDownload(item)}
-                    className="gradient-button rounded-full text-xs font-black shadow-xs h-8 px-3"
-                  >
-                    <Download className="mr-1.5 h-3.5 w-3.5" />
-                    Baixar
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    {/* Botão de Visualização para PDF ou Resumo */}
+                    {item.type === 'PDF' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleOpenPreview(item)}
+                        className="rounded-full text-xs font-bold border-violet-200 bg-white/80 hover:bg-violet-50 text-violet-700 dark:border-white/10 dark:bg-white/5 dark:text-violet-300 dark:hover:bg-white/10 h-8 px-2.5 transition"
+                        title="Ler PDF dentro do portal sem baixar"
+                      >
+                        <Eye className="mr-1 h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+                        Visualizar
+                      </Button>
+                    )}
+
+                    <Button
+                      size="sm"
+                      onClick={() => handleDownload(item)}
+                      className="gradient-button rounded-full text-xs font-black shadow-xs h-8 px-3"
+                    >
+                      <Download className="mr-1.5 h-3.5 w-3.5" />
+                      Baixar
+                    </Button>
+                  </div>
                 </div>
               </Surface>
             )
           })}
         </div>
+      )}
+
+      {/* Modal / Leitor de Pré-Visualização de PDF dentro do Portal */}
+      {previewMaterial && (
+        <Dialog
+          open={Boolean(previewMaterial)}
+          onOpenChange={(open) => !open && setPreviewMaterial(null)}
+        >
+          <DialogContent className="max-w-5xl w-[95vw] sm:w-[92vw] h-[90vh] max-h-[92vh] flex flex-col p-0 overflow-hidden rounded-3xl border-violet-200 shadow-2xl dark:border-violet-900">
+            {/* Cabeçalho estilizado com gradiente roxo-rosa */}
+            <div className="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 text-white p-5 sm:p-6 shrink-0 relative">
+              <div className="flex items-start justify-between gap-4 pr-8">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-black uppercase tracking-wider text-white">
+                      {previewMaterial.track}
+                    </span>
+                    <span className="rounded-full bg-pink-500/80 px-2.5 py-0.5 text-[10px] font-black text-white">
+                      📄 Leitor de PDF Planner 360
+                    </span>
+                  </div>
+                  <DialogTitle className="text-lg sm:text-xl font-black text-white leading-tight">
+                    {previewMaterial.title}
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-white/85 line-clamp-2 leading-relaxed">
+                    {previewMaterial.description ||
+                      'Visualização direta do documento oficial para estudo contínuo sem ocupar armazenamento local.'}
+                  </DialogDescription>
+                </div>
+              </div>
+            </div>
+
+            {/* Corpo do Leitor de PDF (quase tela cheia com embed/iframe e fallback) */}
+            <div className="flex-1 bg-slate-900/95 dark:bg-black/95 relative overflow-hidden flex flex-col items-center justify-center">
+              {previewMaterial.file ? (
+                <div className="w-full h-full flex flex-col">
+                  {/* Object com iframe / embed nativo do navegador */}
+                  <object
+                    data={`${fileUrl(previewMaterial, previewMaterial.file)}#toolbar=1&navpanes=0`}
+                    type="application/pdf"
+                    className="w-full h-full border-0"
+                  >
+                    {/* Fallback caso o navegador não renderize o PDF nativo dentro do object */}
+                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-white space-y-4">
+                      <div className="grid h-16 w-16 place-items-center rounded-3xl bg-white/10 text-pink-400">
+                        <FileText className="h-8 w-8" />
+                      </div>
+                      <div className="max-w-md space-y-1">
+                        <h4 className="text-base font-black">Visualização de PDF</h4>
+                        <p className="text-xs text-slate-300">
+                          Seu navegador não conseguiu incorporar a pré-visualização inline
+                          diretamente. Você pode abrir o arquivo em tela cheia em uma nova guia ou
+                          fazer o download.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Button
+                          asChild
+                          variant="outline"
+                          className="rounded-full border-white/30 text-white hover:bg-white/10 text-xs font-bold"
+                        >
+                          <a
+                            href={fileUrl(previewMaterial, previewMaterial.file)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                            Abrir em Nova Aba
+                          </a>
+                        </Button>
+                      </div>
+                    </div>
+                  </object>
+                </div>
+              ) : previewMaterial.external_url ? (
+                <div className="w-full h-full flex flex-col">
+                  <iframe
+                    src={previewMaterial.external_url}
+                    title={previewMaterial.title}
+                    className="w-full h-full border-0 bg-white"
+                  />
+                </div>
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-white space-y-4">
+                  <div className="grid h-16 w-16 place-items-center rounded-3xl bg-white/10 text-violet-400">
+                    <FileText className="h-8 w-8" />
+                  </div>
+                  <div className="max-w-md space-y-1">
+                    <h4 className="text-base font-black">Material em Processamento</h4>
+                    <p className="text-xs text-slate-300">
+                      O arquivo binário em PDF deste material está em fase de diagramação pelo corpo
+                      docente. Consulte os tópicos equivalentes na Sala de Aula.
+                    </p>
+                  </div>
+                  <Button
+                    asChild
+                    size="sm"
+                    className="gradient-button rounded-full text-xs font-black"
+                  >
+                    <Link to="/comunidade/sala-de-aula">Ir para Sala de Aula</Link>
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Rodapé do Modal no estilo do portal com botão de download */}
+            <div className="p-4 sm:p-5 border-t border-violet-100 bg-background/95 backdrop-blur-xs flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 dark:border-white/10">
+              <div className="text-xs text-muted-foreground flex items-center gap-2">
+                <span className="font-bold">
+                  {previewMaterial.file_size_formatted || 'PDF Imprimível'}
+                </span>
+                <span>·</span>
+                <span>{previewMaterial.downloads_count || 0} downloads realizados</span>
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                {previewMaterial.file && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    asChild
+                    className="rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 text-violet-700 dark:border-white/10 dark:text-violet-300"
+                  >
+                    <a
+                      href={fileUrl(previewMaterial, previewMaterial.file)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Maximize2 className="mr-1.5 h-3.5 w-3.5" />
+                      Tela Cheia (Nova Aba)
+                    </a>
+                  </Button>
+                )}
+
+                <Button
+                  size="sm"
+                  onClick={() => handleDownload(previewMaterial)}
+                  className="gradient-button rounded-full text-xs font-black shadow-sm px-4"
+                >
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  Baixar Material
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPreviewMaterial(null)}
+                  className="rounded-full text-xs font-bold"
+                >
+                  Fechar
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Banner Informativo Planner 360 */}
