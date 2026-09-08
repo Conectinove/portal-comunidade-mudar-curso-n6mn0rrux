@@ -118,10 +118,21 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   }
 
   // 5. Integração com Asaas
-  const asaasApiKey = ($os.getenv('ASAAS_API_KEY') || $os.getenv('ASAAS_TOKEN') || '').trim()
-  const asaasEnv = ($os.getenv('ASAAS_ENV') || 'production').trim()
-  const asaasBaseUrl =
+  let asaasApiKey = ($os.getenv('ASAAS_API_KEY') || $os.getenv('ASAAS_TOKEN') || '').trim()
+  let asaasEnv = ($os.getenv('ASAAS_ENV') || 'production').trim()
+  let asaasBaseUrl =
     asaasEnv === 'sandbox' ? 'https://sandbox.asaas.com/api/v3' : 'https://api.asaas.com/v3'
+
+  try {
+    const records = $app.findRecordsByFilter('asaas_config', "id != ''", 'key', 10, 0)
+    for (const rec of records) {
+      const k = rec.getString('key')
+      const v = rec.getString('value')
+      if (k === 'api_key' && (!asaasApiKey || asaasApiKey.length < 10)) asaasApiKey = v.trim()
+      if (k === 'environment') asaasEnv = v.trim()
+      if (k === 'api_base_url') asaasBaseUrl = v.trim()
+    }
+  } catch (_) {}
 
   let asaasCustomerId = enrollment.getString('asaas_customer_id') || ''
   let asaasPaymentId = enrollment.getString('asaas_payment_id') || ''

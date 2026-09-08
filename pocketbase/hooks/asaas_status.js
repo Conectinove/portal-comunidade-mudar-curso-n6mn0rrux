@@ -1,0 +1,103 @@
+// Endpoint para obter o status da integração com a API do Asaas (somente para usuários autenticados)
+// Retorna se a chave está configurada, se a conexão com o Asaas responde com sucesso e o ambiente,
+// NUNCA expondo a chave secreta.
+routerAdd(
+  'GET',
+  '/backend/v1/asaas/status',
+  (e) => {
+    const authId = e.auth?.id
+    if (!authId) return e.unauthorizedError('Autenticação necessária')
+
+    let asaasApiKey = ($os.getenv('ASAAS_API_KEY') || $os.getenv('ASAAS_TOKEN') || '').trim()
+    let asaasEnv = ($os.getenv('ASAAS_ENV') || 'production').trim()
+    let asaasBaseUrl =
+      asaasEnv === 'sandbox' ? 'https://sandbox.asaas.com/api/v3' : 'https://api.asaas.com/v3'
+
+    try {
+      const records = $app.findRecordsByFilter('asaas_config', "id != ''", 'key', 10, 0)
+      for (const rec of records) {
+        const k = rec.getString('key')
+        const v = rec.getString('value')
+        if (k === 'api_key' && (!asaasApiKey || asaasApiKey.length < 10)) asaasApiKey = v.trim()
+        if (k === 'environment') asaasEnv = v.trim()
+        if (k === 'api_base_url') asaasBaseUrl = v.trim()
+      }
+    } catch (_) {}
+
+    const hasKey = asaasApiKey.length > 10
+    let connected = false
+    let accountName = ''
+    let accountEmail = ''
+    let accountCpfCnpj = ''
+    let errorMessage = ''
+    let httpStatus = 0
+
+    if (hasKey) {
+      try {
+        // GET /v3/myself retorna os dados cadastrais da própria conta vinculada à chave de API
+        const res = $http.send({
+          url: asaasBaseUrl + '/myself',
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            access_token: asaasApiKey,
+          },
+          timeout: 15,
+        })
+
+        httpStatus = res.statusCode
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          connected = true
+          accountName = res.json?.name || res.json?.companyName || ''
+          accountEmail = res.json?.email || ''
+          accountCpfCnpj = res.json?.cpfCnpj
+            ? res.json.cpfCnpj.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
+            : ''
+        } else {
+          // Tentar ler a lista de clientes com limite 1 caso /myself não seja suportado em alguma versão
+          const custRes = $http.send({
+            url: asaasBaseUrl + '/customers?limit=1',
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+              access_token: asaasApiKey,
+            },
+            timeout: 15,
+          })
+          if (custRes.statusCode >= 200 && custRes.statusCode < 300) {
+            connected = true
+            accountName = 'Conta Asaas Homologada'
+          } else {
+            errorMessage =
+              custRes.json?.errors?.[0]?.description ||
+              res.json?.errors?.[0]?.description ||
+              'HTTP ' + res.statusCode
+          }
+        }
+      } catch (err) {
+        console.warn('Erro ao consultar status Asaas:', err)
+        errorMessage = 'Falha ao conectar com API Asaas: ' + (err?.message || 'timeout/rede')
+      }
+    } else {
+      errorMessage = 'ASAAS_API_KEY não configurada no servidor'
+    }
+
+    const maskedKey = hasKey
+      ? asaasApiKey.slice(0, 10) + '...' + asaasApiKey.slice(-4)
+      : 'Não configurada'
+
+    return e.json(200, {
+      configured: hasKey,
+      connected: connected,
+      environment: asaasEnv,
+      api_base: asaasBaseUrl,
+      masked_key: maskedKey,
+      account_name: accountName,
+      account_email: accountEmail,
+      account_document: accountCpfCnpj,
+      error: errorMessage || undefined,
+      http_status: httpStatus || undefined,
+    })
+  },
+  $apis.requireAuth(),
+)
