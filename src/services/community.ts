@@ -4336,3 +4336,95 @@ export async function updateCashFlowRecord(
 export async function deleteCashFlowRecord(id: string): Promise<boolean> {
   return pb.collection('cash_flow').delete(id)
 }
+
+// ============================================================================
+// COURSE MODULES & CUSTOM HEADER / CONECTINOVE
+// ============================================================================
+
+export async function listCourseModules(
+  courseId?: string,
+): Promise<import('@/types/community').CourseModuleRecord[]> {
+  try {
+    const filter = courseId ? `course = "${courseId}"` : "id != ''"
+    return await pb
+      .collection('course_modules')
+      .getFullList<import('@/types/community').CourseModuleRecord>({
+        filter,
+        sort: 'order',
+        requestKey: null,
+      })
+  } catch (err) {
+    console.warn('listCourseModules fallback error:', err)
+    return []
+  }
+}
+
+export async function updateCourseModule(
+  id: string,
+  data: Partial<import('@/types/community').CourseModuleRecord>,
+): Promise<import('@/types/community').CourseModuleRecord> {
+  return pb
+    .collection('course_modules')
+    .update<import('@/types/community').CourseModuleRecord>(id, data)
+}
+
+export async function getCourseHeaderSettings(
+  key = 'course_informatica_header',
+): Promise<import('@/types/community').CourseHeaderSettings> {
+  try {
+    const rec = await pb
+      .collection('app_settings')
+      .getFirstListItem<import('@/types/community').AppSettingRecord>(`key = "${key}"`, {
+        requestKey: null,
+      })
+    if (rec?.value_text) {
+      return JSON.parse(rec.value_text)
+    }
+  } catch {
+    /* intentionally ignored */
+  }
+  return {
+    title: 'Informática Essencial',
+    tagline: 'Portfólio + rotinas digitais. Domine o computador do zero!',
+    highlightQuote: 'Domine o computador do zero! 💻',
+    badgeProgram: '🎓 Programa Completo',
+    badgeTrack: '⭐ Freelancer Digital',
+    turboBadge: 'DEMO',
+    totalHours: '6h',
+    modulesCount: 6,
+    lessonsCount: 24,
+    bonusInfo: 'Acesso vitalício aos modelos em PDF e tutoriais de apoio',
+    customMessage: 'Certificação inclusa reconhecida pelo mercado de trabalho',
+  }
+}
+
+export async function saveCourseHeaderSettings(
+  settings: Partial<import('@/types/community').CourseHeaderSettings>,
+  key = 'course_informatica_header',
+): Promise<void> {
+  const current = await getCourseHeaderSettings(key)
+  const merged = { ...current, ...settings }
+  const jsonStr = JSON.stringify(merged)
+  try {
+    const existing = await pb
+      .collection('app_settings')
+      .getFirstListItem<import('@/types/community').AppSettingRecord>(`key = "${key}"`, {
+        requestKey: null,
+      })
+    if (existing?.id) {
+      await pb.collection('app_settings').update(existing.id, {
+        value_text: jsonStr,
+        value_bool: true,
+      })
+      return
+    }
+  } catch {
+    /* fallback to create */
+  }
+  await pb.collection('app_settings').create({
+    key,
+    value_text: jsonStr,
+    value_bool: true,
+    description: 'Configurações visuais do cabeçalho do curso',
+  })
+}

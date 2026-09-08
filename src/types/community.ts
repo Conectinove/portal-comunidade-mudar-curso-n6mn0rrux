@@ -1480,6 +1480,36 @@ export type CashFlowPaymentMethod =
   | 'TRANSFERENCIA'
   | 'OUTRO'
 
+export interface CourseModuleRecord {
+  id: string
+  course: string
+  title: string
+  slug?: string
+  description?: string
+  order: number
+  icon?: string
+  badge_label?: string
+  tecnica_text?: string
+  mercado_text?: string
+  portfolio_text?: string
+  created?: string
+  updated?: string
+}
+
+export interface CourseHeaderSettings {
+  title: string
+  tagline: string
+  highlightQuote: string
+  badgeProgram: string
+  badgeTrack: string
+  turboBadge: string
+  totalHours: string
+  modulesCount: number
+  lessonsCount: number
+  bonusInfo?: string
+  customMessage?: string
+}
+
 export interface CashFlowRecord {
   id: string
   type: CashFlowType

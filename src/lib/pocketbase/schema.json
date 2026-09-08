@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T20:20:24.245Z",
+  "generatedAt": "2026-09-08T20:43:49.901Z",
   "collections": [
     {
       "name": "users",
@@ -5229,6 +5229,95 @@
         "CREATE INDEX idx_class_schedules_day ON class_schedules (day_of_week)",
         "CREATE INDEX idx_class_schedules_modality ON class_schedules (modality)"
       ]
+    },
+    {
+      "name": "course_modules",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "course",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "courses"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "icon",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "badge_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tecnica_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "mercado_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "portfolio_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
     }
   ]
 }

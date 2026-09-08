@@ -198,7 +198,7 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
             </div>
           )}
 
-          {/* Seção Dashboard das Matrículas (Captura 2) */}
+          {/* Seção Dashboard das Matrículas (Captura 1) */}
           {currentSection === 'dashboard' && (
             <MatriculasPresenciaisDashboard
               enrollments={enrollments}
@@ -206,12 +206,17 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
                 setCurrentSection('nova-matricula')
                 setWizardStep(1)
               }}
-              onVerMatriculas={() => setCurrentSection('matriculas-todas')}
+              onVerMatriculas={(filter) => {
+                if (filter === 'ativas') setCurrentSection('matriculas-ativas')
+                else if (filter === 'pendentes') setCurrentSection('matriculas-pendentes')
+                else if (filter === 'canceladas') setCurrentSection('matriculas-canceladas')
+                else setCurrentSection('matriculas-todas')
+              }}
               onContratos={() => setCurrentSection('contratos')}
               onFinanceiro={() => setCurrentSection('financeiro-parcelas')}
-              onTurmas={() => setCurrentSection('turmas-todas')}
+              onTurmas={() => setCurrentSection('horarios-todos')}
               onExportar={() => {
-                toast.success('Relatório executivo gerado com sucesso!')
+                // exportação gerenciada pelo componente
               }}
             />
           )}
