@@ -3214,3 +3214,77 @@ export async function updateUserPhone(
     .collection('users')
     .update<import('@/types/community').UserRecord>(currentUserId, { phone })
 }
+
+export interface SerproBatchInfo {
+  batch_name: string
+  total_slots: number
+  occupied_slots: number
+  pending_slots: number
+  remaining_slots: number
+  is_sold_out: boolean
+  is_expired: boolean
+  deadline: string
+  promo_price: number
+  original_price: number
+  updated_at: string
+}
+
+export async function getSerproBatchInfo(): Promise<SerproBatchInfo> {
+  return apiGet<SerproBatchInfo>('/backend/v1/courses/serpro/batch-info')
+}
+
+export interface SerproCampaignStatus {
+  campaign_key: string
+  campaign_name: string
+  dispatched: boolean
+  total_sent: number
+  total_failures: number
+  total_skipped: number
+  last_dispatched_at: string | null
+  target_community_active_members: number
+  current_enrolled_count: number
+  recent_logs: Array<{
+    id: string
+    recipient: string
+    status: string
+    sent_at: string
+    error_message: string | null
+  }>
+}
+
+export async function getSerproCampaignStatus(): Promise<SerproCampaignStatus> {
+  return apiGet<SerproCampaignStatus>('/backend/v1/campaigns/serpro-launch/status')
+}
+
+export async function dispatchSerproCampaign(): Promise<{
+  success: boolean
+  campaign_key: string
+  results: {
+    total_evaluated: number
+    sent: number
+    skipped_disabled: number
+    skipped_enrolled: number
+    skipped_optout: number
+    skipped_already_sent: number
+    failed: number
+    details: Array<{
+      email: string
+      name: string
+      status: string
+      error?: string
+    }>
+  }
+}> {
+  return apiPost('/backend/v1/campaigns/serpro-launch/dispatch', {})
+}
+
+export async function sendSerproWhatsAppBroadcast(): Promise<{
+  success: boolean
+  status_code: number
+  recipient: string
+  profile: string
+  wati_response: any
+  dispatched_at: string
+}> {
+  return apiPost('/backend/v1/whatsapp/broadcast-serpro', {})
+}

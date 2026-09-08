@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Sparkles,
@@ -23,11 +23,21 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Share2,
+  Copy,
+  CheckCheck,
+  Send,
+  Flame,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
 import { Surface } from '@/components/community/CommunityUI'
 import { cn } from '@/lib/utils'
+import { pb } from '@/lib/pocketbase/client'
+import { getSerproBatchInfo, SerproBatchInfo } from '@/services/community'
 
 interface Testimonial {
   name: string
@@ -108,10 +118,153 @@ const FAQS = [
 
 export default function CursoSerpro() {
   const [openFaq, setOpenFaq] = useState<number | null>(null)
+  const [copiedLink, setCopiedLink] = useState(false)
+
+  // Estado do Lote Promocional
+  const [batchInfo, setBatchInfo] = useState<SerproBatchInfo>({
+    batch_name: 'Lote 1 — Lançamento Oficial',
+    total_slots: 50,
+    occupied_slots: 3,
+    pending_slots: 0,
+    remaining_slots: 47,
+    is_sold_out: false,
+    is_expired: false,
+    deadline: '2026-09-30T23:59:59.000Z',
+    promo_price: 297,
+    original_price: 597,
+    updated_at: new Date().toISOString(),
+  })
+  const [loadingBatch, setLoadingBatch] = useState(true)
+
+  // Contador regressivo do prazo do lote
+  const [timeLeft, setTimeLeft] = useState<{
+    days: number
+    hours: number
+    minutes: number
+    seconds: number
+    isEnded: boolean
+  }>({
+    days: 0,
+    hours: 0,
+    minutes: 0,
+    seconds: 0,
+    isEnded: false,
+  })
+
+  // URL pública canônica para compartilhamento
+  const shareUrl =
+    typeof window !== 'undefined' && window.location.origin
+      ? `${window.location.origin}/curso/serpro`
+      : 'https://portal-comunidade-mudar-curso-93990.goskip.app/curso/serpro'
+
+  const shareText = `🎓 SERPRÓ — Tecnologia, Métodos & Carreira Pública por R$ 297,00 na MudarCurso! Aulas ao vivo e gravadas, certificado e comunidade. Garanta sua vaga: ${shareUrl}`
+
+  // Carregar contagem real de matrículas do lote
+  const loadBatchData = useCallback(async () => {
+    try {
+      const data = await getSerproBatchInfo()
+      if (data && typeof data.total_slots === 'number') {
+        setBatchInfo(data)
+      }
+    } catch (err) {
+      console.warn('Aviso: usando fallback local para lote SERPRÓ:', err)
+    } finally {
+      setLoadingBatch(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadBatchData()
+
+    // Escuta PocketBase em tempo real para matrículas (se houver nova matrícula ou mudança de status)
+    let unsubPromise: Promise<() => void> | null = null
+    try {
+      unsubPromise = pb.collection('enrollments').subscribe('*', () => {
+        void loadBatchData()
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+
+    return () => {
+      if (unsubPromise) {
+        unsubPromise.then((unsub) => unsub()).catch(() => {})
+      }
+    }
+  }, [loadBatchData])
+
+  // Atualizar contagem regressiva a cada segundo
+  useEffect(() => {
+    const targetMs = new Date(batchInfo.deadline).getTime()
+
+    const updateTimer = () => {
+      const nowMs = new Date().getTime()
+      const diffMs = targetMs - nowMs
+
+      if (diffMs <= 0 || isNaN(diffMs)) {
+        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0, isEnded: true })
+        return
+      }
+
+      const days = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+      const hours = Math.floor((diffMs / (1000 * 60 * 60)) % 24)
+      const minutes = Math.floor((diffMs / (1000 * 60)) % 60)
+      const seconds = Math.floor((diffMs / 1000) % 60)
+
+      setTimeLeft({ days, hours, minutes, seconds, isEnded: false })
+    }
+
+    updateTimer()
+    const interval = setInterval(updateTimer, 1000)
+    return () => clearInterval(interval)
+  }, [batchInfo.deadline])
+
+  const handleCopyLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl)
+      } else {
+        const input = document.createElement('input')
+        input.value = shareUrl
+        document.body.appendChild(input)
+        input.select()
+        document.execCommand('copy')
+        document.body.removeChild(input)
+      }
+      setCopiedLink(true)
+      setTimeout(() => setCopiedLink(false), 3000)
+    } catch (_) {
+      setCopiedLink(true)
+      setTimeout(() => setCopiedLink(false), 3000)
+    }
+  }
+
+  const handleNativeShare = async () => {
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: 'SERPRÓ — Tecnologia, Métodos & Carreira Pública',
+          text: shareText,
+          url: shareUrl,
+        })
+      } catch {
+        /* intentionally ignored */
+      }
+    } else {
+      void handleCopyLink()
+    }
+  }
 
   const toggleFaq = (idx: number) => {
     setOpenFaq((prev) => (prev === idx ? null : idx))
   }
+
+  const progressPercent = Math.min(
+    100,
+    Math.round((batchInfo.occupied_slots / (batchInfo.total_slots || 50)) * 100),
+  )
+
+  const isCriticalStock = batchInfo.remaining_slots <= 10 && batchInfo.remaining_slots > 0
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-violet-50/70 via-background to-background dark:from-violet-950/20 text-foreground transition-colors duration-200">
@@ -204,6 +357,253 @@ export default function CursoSerpro() {
             <span className="flex items-center gap-1.5 font-bold text-foreground">
               <Lock className="h-4 w-4 text-emerald-500" /> Garantia Incondicional de 7 Dias
             </span>
+          </div>
+
+          {/* TAREFA 3: BLOCO DE LOTE PROMOCIONAL COM ESCASSEZ REAL E COUNTDOWN AO VIVO */}
+          <div className="pt-6 max-w-3xl mx-auto text-left">
+            <Surface className="overflow-hidden rounded-3xl border-2 border-violet-200/90 dark:border-violet-800/80 bg-gradient-to-br from-violet-50/90 via-purple-50/50 to-pink-50/90 dark:from-violet-950/40 dark:via-purple-950/20 dark:to-pink-950/40 shadow-xl p-5 sm:p-7">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-200/70 pb-4 dark:border-violet-800/60">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 via-rose-500 to-violet-600 text-white shadow-md">
+                    <Flame className="h-6 w-6 animate-pulse" />
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge className="bg-pink-600 hover:bg-pink-600 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5">
+                        {batchInfo.batch_name}
+                      </Badge>
+                      <span className="text-[11px] font-extrabold text-violet-700 dark:text-violet-300">
+                        {batchInfo.is_sold_out || timeLeft.isEnded ? (
+                          <span className="text-amber-600 font-black">Lote Encerrado</span>
+                        ) : (
+                          'Escassez Real · Vagas Auditadas'
+                        )}
+                      </span>
+                    </div>
+                    <h3 className="text-base sm:text-lg font-black text-foreground mt-0.5">
+                      {batchInfo.is_sold_out
+                        ? 'Todas as 50 vagas do Lote Promocional foram preenchidas!'
+                        : timeLeft.isEnded
+                          ? 'Prazo do Lote Promocional encerrado'
+                          : 'Condição Especial de Lançamento — Vagas Limitadas'}
+                    </h3>
+                  </div>
+                </div>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void loadBatchData()}
+                  disabled={loadingBatch}
+                  className="rounded-full text-xs font-bold text-muted-foreground hover:text-foreground self-start sm:self-center"
+                  title="Atualizar contagem de vagas em tempo real"
+                >
+                  <RefreshCw className={cn('h-3.5 w-3.5 mr-1.5', loadingBatch && 'animate-spin')} />
+                  Atualizar vagas
+                </Button>
+              </div>
+
+              {/* Informações de Vagas e Barra de Progresso */}
+              <div className="py-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-bold">
+                  <div className="flex items-center gap-2">
+                    <span className="text-foreground">Progresso das Matrículas:</span>
+                    <strong className="text-violet-700 dark:text-violet-300 font-black text-sm">
+                      {batchInfo.occupied_slots} de {batchInfo.total_slots} vagas preenchidas
+                    </strong>
+                    <span className="text-[11px] text-muted-foreground font-semibold">
+                      ({progressPercent}%)
+                    </span>
+                  </div>
+
+                  {/* Destaque quando restam poucas vagas */}
+                  <div>
+                    {batchInfo.is_sold_out ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-xs font-black text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                        <AlertCircle className="h-3.5 w-3.5" /> Vagas do lote esgotadas!
+                      </span>
+                    ) : isCriticalStock ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-xs font-black text-rose-700 animate-pulse dark:bg-rose-950/60 dark:text-rose-300">
+                        <Flame className="h-3.5 w-3.5 text-rose-600" /> Restam apenas{' '}
+                        {batchInfo.remaining_slots} vagas!
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 text-xs font-black text-violet-800 dark:bg-violet-950/60 dark:text-violet-200">
+                        Restam {batchInfo.remaining_slots} vagas disponíveis
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Barra de Progresso Roxo-Rosa com Gradiente Planner 360 */}
+                <div className="relative h-4 w-full overflow-hidden rounded-full bg-violet-100/80 dark:bg-violet-950/80 border border-violet-200 dark:border-violet-800">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-violet-600 via-pink-500 to-rose-500 transition-all duration-700 ease-out shadow-sm"
+                    style={{ width: `${Math.max(6, progressPercent)}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Prazo Real e Cronômetro Regressivo ao Vivo */}
+              <div className="pt-3 border-t border-violet-200/70 dark:border-violet-800/60 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <span className="text-[11px] font-black uppercase text-muted-foreground block mb-0.5">
+                    Prazo Final do Lote Promocional
+                  </span>
+                  <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <Calendar className="h-3.5 w-3.5 text-violet-600" />
+                    Até{' '}
+                    {new Date(batchInfo.deadline).toLocaleDateString('pt-BR', {
+                      day: '2-digit',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </div>
+
+                {/* Caixa do Cronômetro */}
+                {timeLeft.isEnded ? (
+                  <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                    ⏰ Lote promocional encerrado. Novas matrículas entram no valor regular (R$
+                    597).
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-black uppercase text-muted-foreground mr-1 hidden sm:inline">
+                      Encerra em:
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <div className="flex flex-col items-center justify-center rounded-xl bg-white dark:bg-card px-2.5 py-1.5 shadow-sm border border-violet-100 dark:border-violet-900 min-w-[46px]">
+                        <span className="text-sm sm:text-base font-black text-violet-700 dark:text-violet-300 font-mono">
+                          {String(timeLeft.days).padStart(2, '0')}
+                        </span>
+                        <span className="text-[9px] font-bold text-muted-foreground uppercase">
+                          dias
+                        </span>
+                      </div>
+                      <span className="text-xs font-black text-violet-400">:</span>
+                      <div className="flex flex-col items-center justify-center rounded-xl bg-white dark:bg-card px-2.5 py-1.5 shadow-sm border border-violet-100 dark:border-violet-900 min-w-[46px]">
+                        <span className="text-sm sm:text-base font-black text-violet-700 dark:text-violet-300 font-mono">
+                          {String(timeLeft.hours).padStart(2, '0')}
+                        </span>
+                        <span className="text-[9px] font-bold text-muted-foreground uppercase">
+                          horas
+                        </span>
+                      </div>
+                      <span className="text-xs font-black text-violet-400">:</span>
+                      <div className="flex flex-col items-center justify-center rounded-xl bg-white dark:bg-card px-2.5 py-1.5 shadow-sm border border-violet-100 dark:border-violet-900 min-w-[46px]">
+                        <span className="text-sm sm:text-base font-black text-violet-700 dark:text-violet-300 font-mono">
+                          {String(timeLeft.minutes).padStart(2, '0')}
+                        </span>
+                        <span className="text-[9px] font-bold text-muted-foreground uppercase">
+                          min
+                        </span>
+                      </div>
+                      <span className="text-xs font-black text-violet-400">:</span>
+                      <div className="flex flex-col items-center justify-center rounded-xl bg-white dark:bg-card px-2.5 py-1.5 shadow-sm border border-violet-100 dark:border-violet-900 min-w-[46px]">
+                        <span className="text-sm sm:text-base font-black text-pink-600 dark:text-pink-400 font-mono">
+                          {String(timeLeft.seconds).padStart(2, '0')}
+                        </span>
+                        <span className="text-[9px] font-bold text-muted-foreground uppercase">
+                          seg
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Surface>
+          </div>
+
+          {/* TAREFA 1: SEÇÃO COMPLETA DE COMPARTILHAMENTO NAS REDES E WHATSAPP */}
+          <div className="pt-8 max-w-3xl mx-auto text-center space-y-3">
+            <div className="flex items-center justify-center gap-2">
+              <Share2 className="h-4 w-4 text-pink-500" />
+              <h3 className="text-sm font-black text-foreground uppercase tracking-wider">
+                Compartilhe com Amigos e Concursandos
+              </h3>
+            </div>
+            <p className="text-xs text-muted-foreground max-w-lg mx-auto">
+              Ajude outros estudantes a garantirem o preço promocional do Lote 1 e construírem sua
+              aprovação no SERPRÓ.
+            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+              {/* WhatsApp Share */}
+              <a
+                href={`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-2.5 px-4 shadow-sm transition-all hover:scale-[1.02]"
+              >
+                <MessageCircle className="h-4 w-4" />
+                WhatsApp
+              </a>
+
+              {/* Telegram Share */}
+              <a
+                href={`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-black text-xs py-2.5 px-4 shadow-sm transition-all hover:scale-[1.02]"
+              >
+                <Send className="h-4 w-4" />
+                Telegram
+              </a>
+
+              {/* X / Twitter Share */}
+              <a
+                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 hover:bg-black text-white font-black text-xs py-2.5 px-4 shadow-sm transition-all hover:scale-[1.02] dark:bg-white dark:text-black"
+              >
+                <span className="font-mono font-black text-sm">𝕏</span>
+                X / Twitter
+              </a>
+
+              {/* Facebook Share */}
+              <a
+                href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs py-2.5 px-4 shadow-sm transition-all hover:scale-[1.02]"
+              >
+                <span className="font-extrabold text-sm">f</span>
+                Facebook
+              </a>
+
+              {/* Botão Copiar Link */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCopyLink}
+                className="rounded-2xl text-xs font-black py-2.5 px-4 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+              >
+                {copiedLink ? (
+                  <>
+                    <CheckCheck className="h-4 w-4 text-emerald-600 mr-1.5" />
+                    Link copiado!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4 mr-1.5" />
+                    Copiar Link
+                  </>
+                )}
+              </Button>
+
+              {/* Compartilhamento Nativo */}
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleNativeShare}
+                className="rounded-2xl text-xs font-black py-2.5 px-4 bg-violet-100 hover:bg-violet-200 text-violet-900 dark:bg-violet-950 dark:text-violet-200"
+              >
+                <Share2 className="h-4 w-4 mr-1.5" />
+                Compartilhar Mais
+              </Button>
+            </div>
           </div>
         </div>
       </section>

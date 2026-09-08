@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T13:17:01.942Z",
+  "generatedAt": "2026-09-08T13:26:51.129Z",
   "collections": [
     {
       "name": "users",
@@ -2996,6 +2996,75 @@
       "indexes": [
         "CREATE INDEX idx_overdue_reminders_enrollment ON overdue_reminders (enrollment)",
         "CREATE INDEX idx_overdue_reminders_sent_at ON overdue_reminders (sent_at)"
+      ]
+    },
+    {
+      "name": "email_campaigns",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "campaign_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "recipient_email",
+          "type": "email",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "sent_at",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["enviado", "falha", "ignorado"]
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_campaign_key_recipient ON email_campaigns (campaign_key, recipient_email)",
+        "CREATE INDEX idx_campaign_key ON email_campaigns (campaign_key)"
       ]
     }
   ]

@@ -20,6 +20,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -35,6 +36,9 @@ import {
   Users,
   XCircle,
   Zap,
+  Mail,
+  MessageCircle,
+  Send,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
@@ -198,6 +202,14 @@ export default function Admin() {
     success: boolean
     message: string
   } | null>(null)
+
+  // Campanha SERPRÓ
+  const [campaignStatus, setCampaignStatus] = useState<
+    import('@/services/community').SerproCampaignStatus | null
+  >(null)
+  const [loadingCampaign, setLoadingCampaign] = useState(false)
+  const [dispatchingCampaign, setDispatchingCampaign] = useState(false)
+  const [sendingWaBroadcast, setSendingWaBroadcast] = useState(false)
 
   // Asaas (Cobranças e Pagamentos)
   const [asaasStatus, setAsaasStatus] = useState<AsaasStatusResponse | null>(null)
@@ -437,6 +449,69 @@ export default function Admin() {
     }
   }
 
+  // Carregar status da Campanha SERPRÓ
+  const loadCampaignInfo = async () => {
+    setLoadingCampaign(true)
+    try {
+      const { getSerproCampaignStatus } = await import('@/services/community')
+      const status = await getSerproCampaignStatus()
+      setCampaignStatus(status)
+    } catch {
+      // Falha resiliente
+    } finally {
+      setLoadingCampaign(false)
+    }
+  }
+
+  const handleDispatchCampaign = async () => {
+    if (
+      !confirm(
+        'Deseja disparar agora a campanha de e-mail do SERPRÓ para toda a base ativa de membros que ainda não se matricularam?',
+      )
+    ) {
+      return
+    }
+
+    setDispatchingCampaign(true)
+    try {
+      const { dispatchSerproCampaign } = await import('@/services/community')
+      const res = await dispatchSerproCampaign()
+      toast.success(
+        `Campanha disparada! ${res.results.sent} e-mails enviados com sucesso (${res.results.failed} falhas, ${res.results.skipped_already_sent} já haviam recebido).`,
+      )
+      void loadCampaignInfo()
+    } catch {
+      toast.error('Erro ao disparar campanha de e-mail.')
+    } finally {
+      setDispatchingCampaign(false)
+    }
+  }
+
+  const handleSendDonnaWaBroadcast = async () => {
+    if (
+      !confirm(
+        'Deseja disparar agora a mensagem de divulgação oficial da Donna Simpática para o WhatsApp do Ronaldo (+556992686170)?',
+      )
+    ) {
+      return
+    }
+
+    setSendingWaBroadcast(true)
+    try {
+      const { sendSerproWhatsAppBroadcast } = await import('@/services/community')
+      const res = await sendSerproWhatsAppBroadcast()
+      if (res.success) {
+        toast.success(`WhatsApp de divulgação entregue à WATI com sucesso para ${res.recipient}!`)
+      } else {
+        toast.error('A API WATI retornou recusa no envio da mensagem.')
+      }
+    } catch {
+      toast.error('Falha de conexão ao disparar WhatsApp de divulgação.')
+    } finally {
+      setSendingWaBroadcast(false)
+    }
+  }
+
   const handleSendWaTest = async () => {
     const rawDigits = testPhone.replace(/\D/g, '')
     if (!rawDigits || rawDigits.length < 10) {
@@ -482,6 +557,7 @@ export default function Admin() {
     try {
       void loadWhatsAppInfo()
       void loadAsaasInfo()
+      void loadCampaignInfo()
       const [
         allUsers,
         pendingP,
@@ -2103,6 +2179,191 @@ export default function Admin() {
                         {asaasStatus.webhook.events?.join(', ') ||
                           'PAYMENT_RECEIVED, PAYMENT_CONFIRMED, PAYMENT_OVERDUE'}
                       </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* TAREFA 2: CARD DA CAMPANHA SERPRÓ (STATUS, DISPARO E LOGS) */}
+              <div className="rounded-2xl border-2 border-pink-200 bg-gradient-to-br from-pink-50/70 via-violet-50/50 to-white p-5 space-y-4 dark:border-pink-900/50 dark:from-pink-950/20 dark:via-violet-950/20 dark:to-card shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-pink-100 pb-3.5 dark:border-pink-900/40">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 via-pink-600 to-rose-500 text-white shadow-md">
+                      <Mail className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <strong className="text-sm sm:text-base font-black text-foreground">
+                          Campanha SERPRÓ — Lançamento & Divulgação
+                        </strong>
+                        <Badge className="bg-gradient-to-r from-violet-600 to-pink-600 text-white text-[10px] font-black uppercase">
+                          Lote 1 (R$ 297)
+                        </Badge>
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        Disparo de e-mails em massa para a base com anti-spam e integração WhatsApp
+                        da Donna
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void loadCampaignInfo()}
+                      disabled={loadingCampaign}
+                      className="rounded-full text-xs font-bold"
+                    >
+                      <RotateCw
+                        className={cn('h-3.5 w-3.5 mr-1.5', loadingCampaign && 'animate-spin')}
+                      />
+                      Atualizar Status
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Métricas da Campanha */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-2xl bg-white/80 dark:bg-card p-3 border border-pink-100 dark:border-pink-950">
+                    <span className="text-[11px] font-bold text-muted-foreground block">
+                      Status da Campanha
+                    </span>
+                    <strong className="text-sm font-black flex items-center gap-1.5 mt-0.5">
+                      {campaignStatus?.dispatched ? (
+                        <>
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Disparada
+                        </>
+                      ) : (
+                        <>
+                          <Clock className="h-4 w-4 text-amber-500" /> Pendente
+                        </>
+                      )}
+                    </strong>
+                    {campaignStatus?.last_dispatched_at && (
+                      <span className="text-[10px] text-muted-foreground block mt-0.5">
+                        Último:{' '}
+                        {new Date(campaignStatus.last_dispatched_at).toLocaleString('pt-BR')}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl bg-white/80 dark:bg-card p-3 border border-pink-100 dark:border-pink-950">
+                    <span className="text-[11px] font-bold text-muted-foreground block">
+                      E-mails Enviados
+                    </span>
+                    <strong className="text-lg font-black text-emerald-600 mt-0.5 block">
+                      {campaignStatus?.total_sent ?? 0}
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground block">
+                      {campaignStatus?.total_failures ?? 0} falhas registradas
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl bg-white/80 dark:bg-card p-3 border border-pink-100 dark:border-pink-950">
+                    <span className="text-[11px] font-bold text-muted-foreground block">
+                      Membros Elegíveis
+                    </span>
+                    <strong className="text-lg font-black text-violet-700 dark:text-violet-300 mt-0.5 block">
+                      {campaignStatus?.target_community_active_members ?? 0}
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground block">
+                      Usuários ativos da base
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl bg-white/80 dark:bg-card p-3 border border-pink-100 dark:border-pink-950">
+                    <span className="text-[11px] font-bold text-muted-foreground block">
+                      Matrículas SERPRÓ
+                    </span>
+                    <strong className="text-lg font-black text-pink-600 mt-0.5 block">
+                      {campaignStatus?.current_enrolled_count ?? 0} / 50
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground block">
+                      Preenchidas no Lote 1
+                    </span>
+                  </div>
+                </div>
+
+                {/* Ações Administrativas */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-pink-100 dark:border-pink-900/40">
+                  <div className="text-xs text-muted-foreground">
+                    Link oficial de divulgação:{' '}
+                    <a
+                      href="https://portal-comunidade-mudar-curso-93990.goskip.app/curso/serpro"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-bold text-violet-700 hover:underline dark:text-violet-300"
+                    >
+                      /curso/serpro
+                    </a>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleSendDonnaWaBroadcast}
+                      disabled={sendingWaBroadcast}
+                      className="rounded-full text-xs font-bold border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                      {sendingWaBroadcast
+                        ? 'Enviando WhatsApp...'
+                        : 'Reenviar WhatsApp Donna (+556992686170)'}
+                    </Button>
+
+                    <Button
+                      size="sm"
+                      onClick={handleDispatchCampaign}
+                      disabled={dispatchingCampaign}
+                      className="gradient-button rounded-full text-xs font-black shadow-sm"
+                    >
+                      <Send className="h-3.5 w-3.5 mr-1" />
+                      {dispatchingCampaign ? 'Processando envio...' : 'Disparar Campanha de E-mail'}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Logs Recentes de Envio */}
+                {campaignStatus?.recent_logs && campaignStatus.recent_logs.length > 0 && (
+                  <div className="pt-2">
+                    <span className="text-[11px] font-black uppercase text-muted-foreground block mb-1.5">
+                      Últimos envios registrados no banco ({campaignStatus.recent_logs.length}):
+                    </span>
+                    <div className="max-h-44 overflow-y-auto rounded-xl border border-pink-100 bg-white/70 p-2.5 text-xs dark:border-pink-900/30 dark:bg-card/70 space-y-1.5">
+                      {campaignStatus.recent_logs.map((log) => (
+                        <div
+                          key={log.id}
+                          className="flex items-center justify-between gap-2 py-1 px-2 rounded-lg bg-pink-50/50 dark:bg-pink-950/20"
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <span
+                              className={cn(
+                                'h-2 w-2 rounded-full shrink-0',
+                                log.status === 'enviado'
+                                  ? 'bg-emerald-500'
+                                  : log.status === 'falha'
+                                    ? 'bg-rose-500'
+                                    : 'bg-amber-400',
+                              )}
+                            />
+                            <span className="font-bold text-foreground truncate">
+                              {log.recipient}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-[10px] text-muted-foreground shrink-0">
+                            <span className="capitalize font-semibold">{log.status}</span>
+                            <span>•</span>
+                            <span>
+                              {new Date(log.sent_at).toLocaleTimeString('pt-BR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
