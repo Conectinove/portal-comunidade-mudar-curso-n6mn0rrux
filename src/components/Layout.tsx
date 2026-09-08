@@ -532,7 +532,13 @@ export default function Layout() {
           <Sparkles /> Comunidade MudarCurso
         </span>
         <span>
-          mudarcurso.com.br ·{' '}
+          <Link
+            to="/curso/serpro"
+            className="font-bold text-violet-600 dark:text-violet-400 hover:underline mr-2"
+          >
+            Curso SERPRÓ (R$ 297)
+          </Link>
+          · mudarcurso.com.br ·{' '}
           <a href="https://www.mudarcurso.com.br/planner-360.html?v=0">Conheça o Planner 360</a>
         </span>
       </footer>

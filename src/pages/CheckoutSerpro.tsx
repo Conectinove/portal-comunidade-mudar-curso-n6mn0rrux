@@ -147,16 +147,22 @@ export default function CheckoutSerpro() {
             </div>
           </Link>
 
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-3 text-xs">
+            <Link
+              to="/curso/serpro"
+              className="font-bold text-violet-600 dark:text-violet-400 hover:text-pink-600 transition-colors flex items-center gap-1"
+            >
+              Conheça o curso <ArrowRight className="h-3 w-3" />
+            </Link>
             <Badge
               variant="outline"
-              className="border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 font-bold hidden sm:inline-flex"
+              className="border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 font-bold hidden md:inline-flex"
             >
               <ShieldCheck className="h-3.5 w-3.5 mr-1 text-emerald-500" /> Ambiente Seguro
             </Badge>
             <Link
               to="/login"
-              className="font-bold text-violet-600 hover:text-pink-600 transition-colors"
+              className="font-bold text-muted-foreground hover:text-foreground transition-colors hidden sm:inline"
             >
               Já é membro? Entrar
             </Link>
@@ -512,7 +518,13 @@ export default function CheckoutSerpro() {
                   Prepare-se para o concurso do SERPRÓ com o método exclusivo{' '}
                   <strong>Planner 360</strong>. Aulas imersivas, resolução de provas de TI,
                   fundamentos de infraestrutura em nuvem, segurança da informação e mentoria ao vivo
-                  com cronômetro.
+                  com cronômetro.{' '}
+                  <Link
+                    to="/curso/serpro"
+                    className="font-bold text-violet-600 dark:text-violet-400 underline hover:text-pink-600 inline-flex items-center gap-1"
+                  >
+                    Conheça a página completa do curso <ArrowRight className="h-3 w-3" />
+                  </Link>
                 </p>
               </div>
 

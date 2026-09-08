@@ -141,13 +141,20 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (e) => {
               const accessCode = enrollment.getString('access_code')
               const studentName = enrollment.getString('student_name') || 'Aluno'
 
+              const studentUrl = siteUrl + '/aluno/' + accessCode
               const waText =
-                '🎉 *Pagamento Confirmado!* Olá, ' +
+                'Bem-vindo ao SERPRÓ! 🎉\n\n' +
+                'Olá, ' +
                 studentName +
-                '! Sua matrícula na Comunidade MudarCurso foi aprovada com sucesso. Acesse suas aulas e acompanhe seu progresso pelo link: ' +
-                siteUrl +
-                '/aluno/' +
-                accessCode
+                '! Parabéns pela sua matrícula no *SERPRÓ — Tecnologia, Métodos & Carreira Pública*!\n\n' +
+                'Seu pagamento foi confirmado com sucesso e suas aulas já estão 100% liberadas.\n\n' +
+                '🔑 *Seu código de acesso único:* ' +
+                accessCode +
+                '\n' +
+                '🔗 *Acesse sua área de estudos:* ' +
+                studentUrl +
+                '\n\n' +
+                'Qualquer dúvida, conte sempre com a Donna Simpática e a equipe MudarCurso!'
 
               $http.send({
                 url:

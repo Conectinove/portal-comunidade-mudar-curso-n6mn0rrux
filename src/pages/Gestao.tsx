@@ -22,7 +22,9 @@ import {
   AlertCircle,
   Copy,
   RefreshCw,
+  FileDown,
 } from 'lucide-react'
+import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -153,6 +155,8 @@ export default function Gestao() {
   const [financialEnrollments, setFinancialEnrollments] = useState<EnrollmentRecord[]>([])
   const [financialLoading, setFinancialLoading] = useState(false)
   const [financialSearch, setFinancialSearch] = useState('')
+  const [financialMonth, setFinancialMonth] = useState<number>(new Date().getMonth() + 1)
+  const [financialYear, setFinancialYear] = useState<number>(new Date().getFullYear())
   const [financialStatusFilter, setFinancialStatusFilter] = useState<
     'todos' | 'paga' | 'pendente' | 'inadimplente'
   >('todos')
@@ -581,7 +585,23 @@ export default function Gestao() {
     return liveEvents.filter((ev) => ev.active)
   }, [liveEvents])
 
-  // Cálculos Financeiros
+  // Matrículas filtradas pelo mês e ano de referência selecionados
+  const monthFinancialEnrollments = useMemo(() => {
+    return financialEnrollments.filter((enr) => {
+      const refDateStr = enr.paid_at || enr.created || enr.due_date
+      if (!refDateStr) return false
+      const d = new Date(refDateStr)
+      if (isNaN(d.getTime())) return false
+      return d.getMonth() + 1 === financialMonth && d.getFullYear() === financialYear
+    })
+  }, [financialEnrollments, financialMonth, financialYear])
+
+  // Cálculos Financeiros (com base no mês selecionado se houver registros nele, ou em todo o período se o mês não tiver matrículas específicas)
+  const reportEnrollments = useMemo(() => {
+    // Se o mês filtrado tem dados, usa o mês; caso contrário, se o usuário está visualizando a lista completa com busca, mantém flexível
+    return monthFinancialEnrollments.length > 0 ? monthFinancialEnrollments : financialEnrollments
+  }, [monthFinancialEnrollments, financialEnrollments])
+
   const financialMetrics = useMemo(() => {
     const now = new Date()
     let receitaTotal = 0
@@ -590,7 +610,7 @@ export default function Gestao() {
     let totalPendentes = 0
     let totalInadimplentes = 0
 
-    financialEnrollments.forEach((enr) => {
+    reportEnrollments.forEach((enr) => {
       const amt = enr.amount || 297.0
       if (enr.payment_status === 'paga') {
         receitaTotal += amt
@@ -608,7 +628,7 @@ export default function Gestao() {
       }
     })
 
-    const totalMatriculas = financialEnrollments.length
+    const totalMatriculas = reportEnrollments.length
     const taxaConversao =
       totalMatriculas > 0 ? ((totalPagas / totalMatriculas) * 100).toFixed(1) : '0.0'
 
@@ -621,12 +641,12 @@ export default function Gestao() {
       totalMatriculas,
       taxaConversao,
     }
-  }, [financialEnrollments])
+  }, [reportEnrollments])
 
-  // Filtragem da lista financeira
+  // Filtragem da lista financeira para a tabela na tela
   const filteredFinancialEnrollments = useMemo(() => {
     const now = new Date()
-    return financialEnrollments.filter((enr) => {
+    return reportEnrollments.filter((enr) => {
       const studentName = enr.student_name || enr.expand?.student?.name || ''
       const studentEmail = enr.student_email || enr.expand?.student?.email || ''
       const code = enr.access_code || ''
@@ -652,7 +672,23 @@ export default function Gestao() {
 
       return true
     })
-  }, [financialEnrollments, financialSearch, financialStatusFilter])
+  }, [reportEnrollments, financialSearch, financialStatusFilter])
+
+  const handleDownloadPdfReport = () => {
+    try {
+      downloadFinancialReportPdf({
+        month: financialMonth,
+        year: financialYear,
+        generatedAt: new Date(),
+        enrollments: reportEnrollments,
+        metrics: financialMetrics,
+      })
+      toast.success('Relatório financeiro em PDF gerado com sucesso!')
+    } catch (err) {
+      console.error('Erro ao gerar relatório em PDF:', err)
+      toast.error('Erro ao gerar relatório financeiro em PDF.')
+    }
+  }
 
   if (loading) return <LoadingState />
 
@@ -1780,20 +1816,61 @@ export default function Gestao() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Seletor Mês e Ano */}
+                  <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-2xl border">
+                    <select
+                      value={financialMonth}
+                      onChange={(e) => setFinancialMonth(Number(e.target.value))}
+                      aria-label="Mês de referência"
+                      className="h-8 rounded-xl bg-background border border-input text-xs font-bold px-2 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                    >
+                      <option value={1}>Janeiro</option>
+                      <option value={2}>Fevereiro</option>
+                      <option value={3}>Março</option>
+                      <option value={4}>Abril</option>
+                      <option value={5}>Maio</option>
+                      <option value={6}>Junho</option>
+                      <option value={7}>Julho</option>
+                      <option value={8}>Agosto</option>
+                      <option value={9}>Setembro</option>
+                      <option value={10}>Outubro</option>
+                      <option value={11}>Novembro</option>
+                      <option value={12}>Dezembro</option>
+                    </select>
+
+                    <select
+                      value={financialYear}
+                      onChange={(e) => setFinancialYear(Number(e.target.value))}
+                      aria-label="Ano de referência"
+                      className="h-8 rounded-xl bg-background border border-input text-xs font-bold px-2 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                    >
+                      <option value={2025}>2025</option>
+                      <option value={2026}>2026</option>
+                      <option value={2027}>2027</option>
+                    </select>
+                  </div>
+
+                  <Button
+                    onClick={handleDownloadPdfReport}
+                    className="gradient-button text-xs font-bold py-2 px-3 rounded-xl inline-flex items-center gap-1.5 shadow-md"
+                  >
+                    <FileDown className="h-3.5 w-3.5" /> Baixar Relatório (PDF)
+                  </Button>
+
                   <Link
                     to="/matricula/serpro"
                     target="_blank"
-                    className="gradient-button text-xs font-bold py-2 px-3 rounded-xl inline-flex items-center gap-1.5"
+                    className="border border-input hover:bg-muted text-xs font-bold py-2 px-3 rounded-xl inline-flex items-center gap-1.5"
                   >
-                    Abrir Checkout Público <ExternalLink className="h-3.5 w-3.5" />
+                    Checkout <ExternalLink className="h-3 w-3" />
                   </Link>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => void loadFinancialData()}
                     disabled={financialLoading}
-                    className="rounded-xl text-xs font-bold gap-1.5"
+                    className="rounded-xl text-xs font-bold gap-1.5 h-9"
                   >
                     <RefreshCw className={cn('h-3.5 w-3.5', financialLoading && 'animate-spin')} />
                     Atualizar
