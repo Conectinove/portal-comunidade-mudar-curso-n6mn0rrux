@@ -13,6 +13,7 @@ import {
   Gift,
   GraduationCap,
   Home,
+  LayoutDashboard,
   LogOut,
   Menu,
   MessageSquareText,
@@ -64,7 +65,8 @@ type NavItem = {
 }
 
 const navItems: NavItem[] = [
-  { label: 'Dashboard', path: '/comunidade', icon: Home, exact: true },
+  { label: 'Central do Aluno', path: '/dashboard', icon: LayoutDashboard },
+  { label: 'Comunidade', path: '/comunidade', icon: Home, exact: true },
   { label: 'Gestão', path: '/gestao', icon: Sparkles },
   { label: 'Sala de Aula', path: '/comunidade/sala-de-aula', icon: GraduationCap },
   { label: 'Simulado & Quiz', path: '/comunidade/simulado', icon: Zap },
@@ -82,11 +84,11 @@ const navItems: NavItem[] = [
 ]
 
 const mobileItems = [
+  { label: 'Central', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Início', path: '/comunidade', icon: Home, exact: true },
   { label: 'Aulas', path: '/comunidade/sala-de-aula', icon: GraduationCap },
   { label: 'Simulado', path: '/comunidade/simulado', icon: Zap },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
-  { label: 'Assistente', path: '/comunidade/assistente', icon: Bot },
 ]
 
 function matchesPath(pathname: string, path: string, exact?: boolean) {
@@ -251,6 +253,7 @@ export default function Layout() {
   }
 
   const quickActions = [
+    { label: 'Central do Aluno', icon: LayoutDashboard, path: '/dashboard' },
     { label: 'Gestão de Turmas & Ao Vivo', icon: Sparkles, path: '/gestao' },
     { label: 'Ir para Sala de Aula', icon: GraduationCap, path: '/comunidade/sala-de-aula' },
     { label: 'Fazer Simulado & Ganhar XP', icon: Zap, path: '/comunidade/simulado' },
@@ -413,6 +416,13 @@ export default function Layout() {
                     Nível {user.level || 1} · {user.xp_total || 0} XP
                   </small>
                 </div>
+                <Link
+                  className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                  to="/dashboard"
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  Central do Aluno
+                </Link>
                 {user.role === 'admin' && (
                   <Link
                     className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
@@ -463,6 +473,13 @@ export default function Layout() {
                       </Link>
                     ),
                   )}
+                  <Link
+                    className="sheet-nav-item font-bold text-violet-600 dark:text-violet-400"
+                    to="/dashboard"
+                  >
+                    <LayoutDashboard />
+                    Central do Aluno
+                  </Link>
                   <Link className="sheet-nav-item" to="/gestao">
                     <Sparkles />
                     Gestão de Turmas & Ao Vivo

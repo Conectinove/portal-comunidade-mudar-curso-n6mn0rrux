@@ -28,6 +28,7 @@ import Materiais from '@/pages/Materiais'
 import Calendario from '@/pages/Calendario'
 import Indicacoes from '@/pages/Indicacoes'
 import Gestao from '@/pages/Gestao'
+import DashboardAluno from '@/pages/DashboardAluno'
 import TelaPublicaAluno from '@/pages/TelaPublicaAluno'
 import CheckoutSerpro from '@/pages/CheckoutSerpro'
 import CursoSerpro from '@/pages/CursoSerpro'
@@ -47,6 +48,8 @@ export default function App() {
             <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
             <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
             <Route element={<Layout />}>
+              <Route path="/dashboard" element={<DashboardAluno />} />
+              <Route path="/comunidade/dashboard" element={<DashboardAluno />} />
               <Route path="/comunidade" element={<Index />} />
               <Route path="/gestao" element={<Gestao />} />
               <Route path="/comunidade/gestao" element={<Gestao />} />

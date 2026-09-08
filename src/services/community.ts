@@ -3017,6 +3017,23 @@ export async function listEnrollments(
   })
 }
 
+export async function listUserEnrollments(
+  userId?: string,
+): Promise<import('@/types/community').EnrollmentRecord[]> {
+  const uid = userId || pb.authStore.record?.id
+  if (!uid) return []
+  try {
+    return await pb.collection('enrollments').getFullList({
+      filter: `student = "${uid}"`,
+      sort: '-created',
+      expand: 'student,class,course',
+    })
+  } catch (err) {
+    console.warn('listUserEnrollments error:', err)
+    return []
+  }
+}
+
 export async function updateEnrollmentPaymentStatus(
   enrollmentId: string,
   status: 'pendente' | 'paga' | 'cancelada',
