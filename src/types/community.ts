@@ -782,6 +782,21 @@ export interface EnrollmentRecord {
   attendance_time?: string
   enrollment_origin?: string
   full_address?: string
+  responsavel_nome?: string
+  responsavel_rg?: string
+  responsavel_cpf?: string
+  student_sexo?: string
+  polo?: string
+  status_aluno?: string
+  liberar_apostila?: string
+  data_fim_curso?: string
+  vendedor?: string
+  liberacao_certificado?: string
+  aluno_bolsista?: string
+  tipo_acesso?: string
+  student_login?: string
+  student_password?: string
+  student_photo?: string
   asaas_payment_id?: string
   asaas_installment_id?: string
   installment_count?: number
@@ -884,6 +899,12 @@ export interface StudentContractRecord {
   signed_ip?: string
   signed_user_agent?: string
   signed_content_hash?: string
+  funcionario_emissor?: string
+  polo?: string
+  responsavel_nome?: string
+  responsavel_rg?: string
+  responsavel_cpf?: string
+  aluno_bolsista?: string
   custom_fields?: Record<string, any>
   audit_log?: ContractAuditLogEntry[]
   contract_html?: string
@@ -1017,6 +1038,21 @@ export interface PresencialEnrollmentPayload {
   include_order_bump?: boolean
   coupon_code?: string
   checkout_slug?: string
+  responsavel_nome?: string
+  responsavel_rg?: string
+  responsavel_cpf?: string
+  student_sexo?: string
+  polo?: string
+  status_aluno?: string
+  liberar_apostila?: string
+  data_fim_curso?: string
+  vendedor?: string
+  liberacao_certificado?: string
+  aluno_bolsista?: string
+  tipo_acesso?: string
+  student_login?: string
+  student_password?: string
+  student_photo?: File | string
 }
 
 export interface PresencialEnrollmentResponse {

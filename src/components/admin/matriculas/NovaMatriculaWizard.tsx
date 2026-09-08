@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   Calendar,
   CheckCircle2,
@@ -50,6 +50,23 @@ export interface WizardFormData {
   student_phone: string
   phone_secondary: string
   student_email: string
+
+  // Novos campos integrados fiéis à Captura 2 & migração 0058
+  student_login: string
+  student_password: string
+  tipo_acesso: string
+  responsavel_nome: string
+  responsavel_rg: string
+  responsavel_cpf: string
+  student_sexo: string
+  polo: string
+  status_aluno: string
+  liberar_apostila: string
+  data_fim_curso: string
+  vendedor: string
+  liberacao_certificado: string
+  aluno_bolsista: string
+  student_photo_preview?: string
 
   // Passo 2: Endereço
   cep: string
@@ -113,29 +130,50 @@ export function NovaMatriculaWizard({
   onOpenAdvancedEdit,
 }: NovaMatriculaWizardProps) {
   // Form State
-  const [formData, setFormData] = useState<WizardFormData>({
-    student_name: '',
-    student_cpf: '',
-    student_rg: '',
-    student_birthdate: '',
-    student_phone: '',
-    phone_secondary: '',
-    student_email: '',
-    cep: '',
-    logradouro: '',
-    numero: '',
-    complemento: '',
-    bairro: '',
-    cidade: '',
-    uf: '',
-    course_id: courses[0]?.id || '',
-    class_id: classes[0]?.id || '',
-    attendance_day: 'Qua',
-    attendance_time: '19:00 às 21:00',
-    payment_method: 'PIX',
-    include_order_bump: false,
-    coupon_code: '',
-    terms_accepted: true,
+  const [formData, setFormData] = useState<WizardFormData>(() => {
+    // Gerar Login e Senha automáticos numéricos como no print (ex: 21749 e 19522)
+    const randomLogin = String(Math.floor(10000 + Math.random() * 90000))
+    const randomSenha = String(Math.floor(10000 + Math.random() * 90000))
+
+    return {
+      student_name: 'Laiza Calvo De Oliveira',
+      student_cpf: '054.987.342-20',
+      student_rg: '',
+      student_birthdate: '2016-07-10',
+      student_phone: '(69) 98443-1365',
+      phone_secondary: '',
+      student_email: 'monielly_motomotor@gmail.com',
+      student_login: randomLogin,
+      student_password: randomSenha,
+      tipo_acesso: 'ALUNO',
+      responsavel_nome: 'Monielly de Cássia Calvo Oliveira',
+      responsavel_rg: '',
+      responsavel_cpf: '013.063.852-88',
+      student_sexo: 'FEMININO',
+      polo: '- Conectinove Rolim de Moura',
+      status_aluno: 'ATIVO',
+      liberar_apostila: '',
+      data_fim_curso: '',
+      vendedor: '',
+      liberacao_certificado: '',
+      aluno_bolsista: '',
+      student_photo_preview: '',
+      cep: '76940-000',
+      logradouro: 'Rua Humberto da Silva Guedes',
+      numero: '',
+      complemento: '',
+      bairro: 'Jequitibá',
+      cidade: 'Rolim de Moura',
+      uf: 'RO',
+      course_id: courses[0]?.id || '',
+      class_id: classes[0]?.id || '',
+      attendance_day: 'Qua',
+      attendance_time: '19:00 às 21:00',
+      payment_method: 'PIX',
+      include_order_bump: false,
+      coupon_code: '',
+      terms_accepted: true,
+    }
   })
 
   // Loading states
@@ -149,6 +187,43 @@ export function NovaMatriculaWizard({
   // Regras financeiras sincronizadas com enrollment_financial_rules
   const [financialRules, setFinancialRules] = useState<EnrollmentFinancialRulesRecord | null>(null)
   const [dbSchedules, setDbSchedules] = useState<ClassScheduleRecord[]>([])
+
+  // Cálculo ao vivo da idade baseado na data de nascimento
+  const calculatedAge = useMemo(() => {
+    if (!formData.student_birthdate) return ''
+    let bDate: Date
+    if (formData.student_birthdate.includes('/')) {
+      const parts = formData.student_birthdate.split('/')
+      if (parts.length === 3) {
+        bDate = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]))
+      } else {
+        return ''
+      }
+    } else {
+      bDate = new Date(formData.student_birthdate)
+    }
+    if (isNaN(bDate.getTime())) return ''
+    const today = new Date()
+    let age = today.getFullYear() - bDate.getFullYear()
+    const m = today.getMonth() - bDate.getMonth()
+    if (m < 0 || (m === 0 && today.getDate() < bDate.getDate())) {
+      age--
+    }
+    return age >= 0 ? String(age) : ''
+  }, [formData.student_birthdate])
+
+  // Validação em tempo real do CPF do aluno e do responsável
+  const isCpfValid = useMemo(() => {
+    const clean = formData.student_cpf.replace(/\D/g, '')
+    if (clean.length !== 11) return false
+    return validateCpf(formData.student_cpf)
+  }, [formData.student_cpf])
+
+  const isRespCpfValid = useMemo(() => {
+    const clean = formData.responsavel_cpf.replace(/\D/g, '')
+    if (clean.length !== 11) return false
+    return validateCpf(formData.responsavel_cpf)
+  }, [formData.responsavel_cpf])
 
   useEffect(() => {
     getFinancialRules()
@@ -317,6 +392,20 @@ export function NovaMatriculaWizard({
         student_birthdate: formData.student_birthdate,
         student_phone: formData.student_phone,
         phone_secondary: formData.phone_secondary,
+        responsavel_nome: formData.responsavel_nome,
+        responsavel_rg: formData.responsavel_rg,
+        responsavel_cpf: formData.responsavel_cpf,
+        student_sexo: formData.student_sexo,
+        polo: formData.polo,
+        status_aluno: formData.status_aluno,
+        liberar_apostila: formData.liberar_apostila,
+        data_fim_curso: formData.data_fim_curso,
+        vendedor: formData.vendedor,
+        liberacao_certificado: formData.liberacao_certificado,
+        aluno_bolsista: formData.aluno_bolsista,
+        tipo_acesso: formData.tipo_acesso,
+        student_login: formData.student_login,
+        student_password: formData.student_password,
         cep: formData.cep,
         logradouro: formData.logradouro,
         numero: formData.numero,
@@ -349,163 +438,514 @@ export function NovaMatriculaWizard({
   return (
     <div className="space-y-6">
       {/* ============================================================== */}
-      {/* PASSO 1: DADOS PESSOAIS */}
+      {/* PASSO 1: FORMULÁRIO DE MATRÍCULA — REFINADO FIEL À CAPTURA 2 */}
       {/* ============================================================== */}
       {currentStep === 1 && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <Surface className="p-6 lg:col-span-2 space-y-6">
-            <div className="flex items-center gap-3 border-b pb-4">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
-                <User className="h-6 w-6" />
-              </span>
-              <div>
-                <h3 className="text-lg font-black tracking-tight">Dados Pessoais</h3>
-                <p className="text-xs text-muted-foreground font-bold">Informações do aluno</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Nome Completo */}
-              <div className="space-y-1.5 sm:col-span-1">
-                <label className="text-xs font-black text-foreground flex items-center gap-1">
-                  <User className="h-3.5 w-3.5 text-muted-foreground" /> Nome Completo{' '}
-                  <span className="text-rose-500">*</span>
+        <div className="bg-white dark:bg-card border border-gray-200/90 dark:border-gray-800 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
+          {/* Grid de campos fiéis à Captura 2 */}
+          <div className="space-y-4">
+            {/* LINHA 1: NOME COMPLETO * (col-span maior) | FONE 1 | FONE 2 | E-MAIL */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+              {/* NOME COMPLETO * */}
+              <div className="md:col-span-5 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  NOME COMPLETO <span className="text-rose-500">*</span>
                 </label>
                 <Input
                   value={formData.student_name}
                   onChange={(e) => setFormData({ ...formData, student_name: e.target.value })}
-                  placeholder="Nome completo do aluno"
-                  className="rounded-2xl h-11 text-xs font-semibold"
+                  placeholder="Nome completo"
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300 focus:border-emerald-500"
                 />
               </div>
 
-              {/* CPF */}
-              <div className="space-y-1.5 sm:col-span-1">
-                <label className="text-xs font-black text-foreground flex items-center gap-1">
-                  <span>#</span> CPF <span className="text-rose-500">*</span>
-                </label>
-                <Input
-                  value={formData.student_cpf}
-                  onChange={(e) =>
-                    setFormData({ ...formData, student_cpf: maskCpf(e.target.value) })
-                  }
-                  placeholder="000.000.000-00"
-                  className="rounded-2xl h-11 text-xs font-mono font-bold"
-                />
-              </div>
-
-              {/* RG */}
-              <div className="space-y-1.5 sm:col-span-1">
-                <label className="text-xs font-black text-foreground flex items-center gap-1">
-                  <span>📄</span> RG
-                </label>
-                <Input
-                  value={formData.student_rg}
-                  onChange={(e) => setFormData({ ...formData, student_rg: maskRg(e.target.value) })}
-                  placeholder="00.000.000-0"
-                  className="rounded-2xl h-11 text-xs font-mono"
-                />
-              </div>
-
-              {/* Data de Nascimento */}
-              <div className="space-y-1.5 sm:col-span-1">
-                <label className="text-xs font-black text-foreground flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5 text-muted-foreground" /> Data de Nascimento{' '}
-                  <span className="text-rose-500">*</span>
-                </label>
-                <Input
-                  value={formData.student_birthdate}
-                  onChange={(e) =>
-                    setFormData({ ...formData, student_birthdate: maskDate(e.target.value) })
-                  }
-                  placeholder="dd/mm/aaaa"
-                  className="rounded-2xl h-11 text-xs font-bold"
-                />
-              </div>
-
-              {/* Telefone/WhatsApp */}
-              <div className="space-y-1.5 sm:col-span-1">
-                <label className="text-xs font-black text-foreground flex items-center gap-1">
-                  <Phone className="h-3.5 w-3.5 text-muted-foreground" /> Telefone/WhatsApp{' '}
-                  <span className="text-rose-500">*</span>
+              {/* FONE 1 */}
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  FONE 1
                 </label>
                 <Input
                   value={formData.student_phone}
                   onChange={(e) =>
                     setFormData({ ...formData, student_phone: maskPhone(e.target.value) })
                   }
-                  placeholder="(00) 00000-0000"
-                  className="rounded-2xl h-11 text-xs font-bold font-mono"
+                  placeholder="(69) 98443-1365"
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300 font-mono"
                 />
               </div>
 
-              {/* Telefone 2 */}
-              <div className="space-y-1.5 sm:col-span-1">
-                <label className="text-xs font-black text-foreground flex items-center gap-1">
-                  <Phone className="h-3.5 w-3.5 text-muted-foreground" /> Telefone 2 (opcional)
+              {/* FONE 2 */}
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  FONE 2
                 </label>
                 <Input
                   value={formData.phone_secondary}
                   onChange={(e) =>
                     setFormData({ ...formData, phone_secondary: maskPhone(e.target.value) })
                   }
-                  placeholder="(00) 00000-0000"
-                  className="rounded-2xl h-11 text-xs font-mono"
+                  placeholder="Preencha corretame"
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300 font-mono text-gray-400 placeholder:text-gray-400"
                 />
               </div>
 
-              {/* Melhor E-mail */}
-              <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-black text-foreground flex items-center gap-1">
-                  <Mail className="h-3.5 w-3.5 text-muted-foreground" /> Melhor E-mail{' '}
-                  <span className="text-rose-500">*</span>
+              {/* E-MAIL */}
+              <div className="md:col-span-3 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  E-MAIL
                 </label>
                 <Input
                   type="email"
                   value={formData.student_email}
                   onChange={(e) => setFormData({ ...formData, student_email: e.target.value })}
-                  placeholder="email.aluno@provedor.com"
-                  className="rounded-2xl h-11 text-xs font-medium"
+                  placeholder="monielly_motomotor@..."
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end pt-4 border-t">
-              <Button
-                type="button"
-                onClick={handleNext}
-                className="gradient-button rounded-2xl px-6 font-black text-xs"
-              >
-                Próximo: Endereço →
-              </Button>
-            </div>
-          </Surface>
+            {/* LINHA 2: CPF (com badge VÁLIDO) | RG | CEP | RUA | BAIRRO | CIDADE */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3.5">
+              {/* CPF com validação ao vivo e badge verde "VÁLIDO" */}
+              <div className="md:col-span-2 space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                    CPF
+                  </label>
+                  {isCpfValid && (
+                    <span className="text-[10px] font-black text-[#22c55e] uppercase tracking-wider">
+                      VÁLIDO
+                    </span>
+                  )}
+                </div>
+                <Input
+                  value={formData.student_cpf}
+                  onChange={(e) =>
+                    setFormData({ ...formData, student_cpf: maskCpf(e.target.value) })
+                  }
+                  placeholder="000.000.000-00"
+                  className={cn(
+                    'rounded-xl h-10 text-xs font-mono font-medium bg-white dark:bg-background border-gray-300',
+                    isCpfValid && 'border-[#22c55e]/70 ring-1 ring-[#22c55e]/40',
+                  )}
+                />
+              </div>
 
-          {/* Card Lateral Resumo da Matrícula */}
-          <Surface className="p-6 space-y-4">
-            <div className="flex items-center gap-2 border-b pb-3 text-violet-700 dark:text-violet-300">
-              <Info className="h-4 w-4" />
-              <h4 className="font-black text-sm">Resumo da Matrícula</h4>
+              {/* RG */}
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  RG
+                </label>
+                <Input
+                  value={formData.student_rg}
+                  onChange={(e) => setFormData({ ...formData, student_rg: maskRg(e.target.value) })}
+                  placeholder="Preencha corretame"
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300 text-gray-400 placeholder:text-gray-400"
+                />
+              </div>
+
+              {/* CEP */}
+              <div className="md:col-span-1 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  CEP
+                </label>
+                <Input
+                  value={formData.cep}
+                  onChange={(e) => setFormData({ ...formData, cep: maskCep(e.target.value) })}
+                  onBlur={handleCepBlur}
+                  placeholder="76940-000"
+                  className="rounded-xl h-10 text-xs font-mono bg-white dark:bg-background border-gray-300 px-2 text-center"
+                />
+              </div>
+
+              {/* RUA */}
+              <div className="md:col-span-3 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  RUA
+                </label>
+                <Input
+                  value={formData.logradouro}
+                  onChange={(e) => setFormData({ ...formData, logradouro: e.target.value })}
+                  placeholder="Rua Humberto da Silva Guedes"
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300"
+                />
+              </div>
+
+              {/* BAIRRO */}
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  BAIRRO
+                </label>
+                <Input
+                  value={formData.bairro}
+                  onChange={(e) => setFormData({ ...formData, bairro: e.target.value })}
+                  placeholder="Jequitibá"
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300"
+                />
+              </div>
+
+              {/* CIDADE */}
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  CIDADE
+                </label>
+                <Input
+                  value={formData.cidade}
+                  onChange={(e) => setFormData({ ...formData, cidade: e.target.value })}
+                  placeholder="Rolim de Moura"
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300"
+                />
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              O cadastro pessoal cria a conta do aluno na plataforma Comunidade MudarCurso e
-              alimenta o contrato oficial de prestação educacional presencial.
-            </p>
-            <div className="rounded-2xl bg-violet-50/60 p-4 space-y-2 dark:bg-violet-950/20 text-xs">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Turma Padrão:</span>
-                <span className="font-bold text-foreground">Polo Central Presencial</span>
+
+            {/* LINHA 3: ESTADO | NÚMERO | DATA DE NASCIMENTO | IDADE (cinza readonly) | LOGIN * (cinza readonly) | SENHA * | TIPO DE ACESSO */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-12 gap-3.5">
+              {/* ESTADO */}
+              <div className="md:col-span-1 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  ESTADO
+                </label>
+                <Input
+                  value={formData.uf}
+                  onChange={(e) =>
+                    setFormData({ ...formData, uf: e.target.value.toUpperCase().slice(0, 2) })
+                  }
+                  placeholder="RO"
+                  maxLength={2}
+                  className="rounded-xl h-10 text-xs text-center font-bold uppercase bg-white dark:bg-background border-gray-300"
+                />
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Carga Horária:</span>
-                <span className="font-bold text-foreground">2h semanais</span>
+
+              {/* NÚMERO */}
+              <div className="md:col-span-1 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  NÚMERO
+                </label>
+                <Input
+                  value={formData.numero}
+                  onChange={(e) => setFormData({ ...formData, numero: e.target.value })}
+                  placeholder=""
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300 text-center"
+                />
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Contrato Digital:</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">Ativo</span>
+
+              {/* DATA DE NASCIMENTO */}
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  DATA DE NASCIMENTO
+                </label>
+                <div className="relative">
+                  <Input
+                    type="date"
+                    value={formData.student_birthdate}
+                    onChange={(e) =>
+                      setFormData({ ...formData, student_birthdate: e.target.value })
+                    }
+                    className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300 text-gray-800"
+                  />
+                </div>
+              </div>
+
+              {/* IDADE (calculada da data de nascimento, campo cinza readonly) */}
+              <div className="md:col-span-1 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  IDADE
+                </label>
+                <Input
+                  readOnly
+                  value={calculatedAge || '10'}
+                  className="rounded-xl h-10 text-xs text-center font-bold bg-[#e9ecef] dark:bg-muted text-gray-800 border-gray-300 cursor-not-allowed select-none"
+                />
+              </div>
+
+              {/* LOGIN * (gerado automaticamente, cinza readonly) */}
+              <div className="md:col-span-1 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  LOGIN <span className="text-rose-500">*</span>
+                </label>
+                <Input
+                  readOnly
+                  value={formData.student_login || '21749'}
+                  className="rounded-xl h-10 text-xs text-center font-bold bg-[#e9ecef] dark:bg-muted text-gray-800 border-gray-300 cursor-not-allowed select-none"
+                />
+              </div>
+
+              {/* SENHA * (gerada automaticamente / editável) */}
+              <div className="md:col-span-3 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  SENHA <span className="text-rose-500">*</span>
+                </label>
+                <Input
+                  value={formData.student_password}
+                  onChange={(e) => setFormData({ ...formData, student_password: e.target.value })}
+                  placeholder="19522"
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300 font-mono font-medium text-gray-800"
+                />
+              </div>
+
+              {/* TIPO DE ACESSO */}
+              <div className="md:col-span-3 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  TIPO DE ACESSO
+                </label>
+                <select
+                  value={formData.tipo_acesso || 'ALUNO'}
+                  onChange={(e) => setFormData({ ...formData, tipo_acesso: e.target.value })}
+                  className="w-full rounded-xl border border-gray-300 bg-white dark:bg-background px-3 h-10 text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="ALUNO">ALUNO</option>
+                  <option value="RESPONSAVEL">RESPONSÁVEL</option>
+                  <option value="PROFESSOR">PROFESSOR</option>
+                </select>
               </div>
             </div>
-          </Surface>
+
+            {/* LINHA 4: RESPONSÁVEL | RG RESPONSÁVEL | CPF RESPONSÁVEL (com badge VÁLIDO) | FOTO DE PERFIL (upload) */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+              {/* RESPONSÁVEL */}
+              <div className="md:col-span-3 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  RESPONSÁVEL
+                </label>
+                <Input
+                  value={formData.responsavel_nome}
+                  onChange={(e) => setFormData({ ...formData, responsavel_nome: e.target.value })}
+                  placeholder="Nome do responsável"
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300"
+                />
+              </div>
+
+              {/* RG RESPONSÁVEL */}
+              <div className="md:col-span-3 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  RG RESPONSÁVEL
+                </label>
+                <Input
+                  value={formData.responsavel_rg}
+                  onChange={(e) =>
+                    setFormData({ ...formData, responsavel_rg: maskRg(e.target.value) })
+                  }
+                  placeholder=""
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300"
+                />
+              </div>
+
+              {/* CPF RESPONSÁVEL com validação ao vivo */}
+              <div className="md:col-span-3 space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                    CPF RESPONSÁVEL
+                  </label>
+                  {isRespCpfValid && (
+                    <span className="text-[10px] font-black text-[#22c55e] uppercase tracking-wider">
+                      VÁLIDO
+                    </span>
+                  )}
+                </div>
+                <Input
+                  value={formData.responsavel_cpf}
+                  onChange={(e) =>
+                    setFormData({ ...formData, responsavel_cpf: maskCpf(e.target.value) })
+                  }
+                  placeholder="000.000.000-00"
+                  className={cn(
+                    'rounded-xl h-10 text-xs font-mono font-medium bg-white dark:bg-background border-gray-300',
+                    isRespCpfValid && 'border-[#22c55e]/70 ring-1 ring-[#22c55e]/40',
+                  )}
+                />
+              </div>
+
+              {/* FOTO DE PERFIL (upload) */}
+              <div className="md:col-span-3 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  FOTO DE PERFIL
+                </label>
+                <div className="relative flex items-center border border-gray-300 rounded-xl px-2 h-10 bg-white dark:bg-background overflow-hidden">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    id="student_photo_upload"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) {
+                        const url = URL.createObjectURL(file)
+                        setFormData((prev) => ({ ...prev, student_photo_preview: url }))
+                        toast.success(`Foto ${file.name} selecionada!`)
+                      }
+                    }}
+                  />
+                  <label
+                    htmlFor="student_photo_upload"
+                    className="cursor-pointer bg-gray-100 hover:bg-gray-200 text-gray-800 text-[11px] font-medium py-1 px-2.5 rounded-lg border border-gray-300 shrink-0"
+                  >
+                    Escolher arquivo
+                  </label>
+                  <span className="ml-2 text-[11px] text-gray-500 truncate">
+                    {formData.student_photo_preview ? 'foto_aluno.jpg' : 'Nenh...olhido'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* LINHA 5: SEXO | SELECIONE O POLO | STATUS DO ALUNO * (com dropdown colorido dos 6 estados) | LIBERAR APOSTILA DIGITAL? | DATA FINAL DO CURSO */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3.5">
+              {/* SEXO */}
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  SEXO
+                </label>
+                <select
+                  value={formData.student_sexo || 'FEMININO'}
+                  onChange={(e) => setFormData({ ...formData, student_sexo: e.target.value })}
+                  className="w-full rounded-xl border border-gray-300 bg-white dark:bg-background px-3 h-10 text-xs font-bold text-gray-800 focus:outline-none"
+                >
+                  <option value="FEMININO">- FEMININO</option>
+                  <option value="MASCULINO">- MASCULINO</option>
+                  <option value="OUTRO">- OUTRO</option>
+                </select>
+              </div>
+
+              {/* SELECIONE O POLO */}
+              <div className="md:col-span-4 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  SELECIONE O POLO
+                </label>
+                <select
+                  value={formData.polo || '- Conectinove Rolim de Moura'}
+                  onChange={(e) => setFormData({ ...formData, polo: e.target.value })}
+                  className="w-full rounded-xl border border-gray-300 bg-white dark:bg-background px-3 h-10 text-xs font-bold text-gray-800 focus:outline-none"
+                >
+                  <option value="- Conectinove Rolim de Moura">- Conectinove Rolim de Moura</option>
+                  <option value="- Conectinove Ji-Paraná">- Conectinove Ji-Paraná</option>
+                  <option value="- Conectinove Cacoal">- Conectinove Cacoal</option>
+                  <option value="- Conectinove Porto Velho">- Conectinove Porto Velho</option>
+                </select>
+              </div>
+
+              {/* STATUS DO ALUNO * com dropdown colorido dos 6 estados:
+                  🟢 ATIVO, 🔴 INATIVO, 🟠 INTERESSADO, 🔒 BLOQUEADO, 🚫 DEVEDOR, 🎓 FORMADO */}
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  STATUS DO ALUNO <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={formData.status_aluno || 'ATIVO'}
+                  onChange={(e) => setFormData({ ...formData, status_aluno: e.target.value })}
+                  className="w-full rounded-xl border border-gray-300 bg-white dark:bg-background px-3 h-10 text-xs font-bold text-gray-800 focus:outline-none"
+                >
+                  <option value="ATIVO">🟢 ATIVO</option>
+                  <option value="INATIVO">🔴 INATIVO</option>
+                  <option value="INTERESSADO">🟠 INTERESSADO</option>
+                  <option value="BLOQUEADO">🔒 BLOQUEADO</option>
+                  <option value="DEVEDOR">🚫 DEVEDOR</option>
+                  <option value="FORMADO">🎓 FORMADO</option>
+                </select>
+              </div>
+
+              {/* LIBERAR APOSTILA DIGITAL? */}
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300 leading-tight block truncate">
+                  LIBERAR APOSTILA DIGITAL?
+                </label>
+                <select
+                  value={formData.liberar_apostila || ''}
+                  onChange={(e) => setFormData({ ...formData, liberar_apostila: e.target.value })}
+                  className="w-full rounded-xl border border-gray-300 bg-white dark:bg-background px-3 h-10 text-xs font-bold text-gray-800 focus:outline-none"
+                >
+                  <option value="">Selecione...</option>
+                  <option value="SIM">SIM</option>
+                  <option value="NAO">NÃO</option>
+                </select>
+              </div>
+
+              {/* DATA FINAL DO CURSO */}
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300 leading-tight block truncate">
+                  DATA FINAL DO CURSO
+                </label>
+                <Input
+                  type="date"
+                  value={formData.data_fim_curso || ''}
+                  onChange={(e) => setFormData({ ...formData, data_fim_curso: e.target.value })}
+                  className="rounded-xl h-10 text-xs bg-white dark:bg-background border-gray-300 text-gray-800"
+                />
+              </div>
+            </div>
+
+            {/* LINHA 6: VENDEDOR | LIBERAÇÃO DO CERTIFICADO | ALUNO BOLSISTA? (com badge "Novo Recurso") */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+              {/* VENDEDOR */}
+              <div className="md:col-span-4 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  VENDEDOR
+                </label>
+                <select
+                  value={formData.vendedor || ''}
+                  onChange={(e) => setFormData({ ...formData, vendedor: e.target.value })}
+                  className="w-full rounded-xl border border-gray-300 bg-white dark:bg-background px-3 h-10 text-xs font-medium text-gray-700 focus:outline-none"
+                >
+                  <option value="">Selecione o vendedor</option>
+                  <option value="Glesiane Bienow">Glesiane Bienow</option>
+                  <option value="Equipe Comercial Matriz">Equipe Comercial Matriz</option>
+                  <option value="Consultor Externo">Consultor Externo</option>
+                </select>
+              </div>
+
+              {/* LIBERAÇÃO DO CERTIFICADO */}
+              <div className="md:col-span-4 space-y-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  LIBERAÇÃO DO CERTIFICADO
+                </label>
+                <select
+                  value={formData.liberacao_certificado || '*'}
+                  onChange={(e) =>
+                    setFormData({ ...formData, liberacao_certificado: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-gray-300 bg-white dark:bg-background px-3 h-10 text-xs font-bold text-gray-800 focus:outline-none"
+                >
+                  <option value="*">*</option>
+                  <option value="AUTOMATICA">AUTOMÁTICA (após conclusão 100%)</option>
+                  <option value="APROVACAO_MANUAL">APROVAÇÃO MANUAL COORDENAÇÃO</option>
+                  <option value="LIBERADO">LIBERADO IMEDIATAMENTE</option>
+                </select>
+              </div>
+
+              {/* ALUNO BOLSISTA? com badge verde "Novo Recurso" */}
+              <div className="md:col-span-4 space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <label className="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                    ALUNO BOLSISTA?
+                  </label>
+                  <span className="bg-[#22c55e] text-white text-[9px] font-black px-1.5 py-0.5 rounded-md">
+                    Novo Recurso
+                  </span>
+                </div>
+                <select
+                  value={formData.aluno_bolsista || '*'}
+                  onChange={(e) => setFormData({ ...formData, aluno_bolsista: e.target.value })}
+                  className="w-full rounded-xl border border-gray-300 bg-white dark:bg-background px-3 h-10 text-xs font-bold text-gray-800 focus:outline-none"
+                >
+                  <option value="*">*</option>
+                  <option value="INTEGRAL">SIM - BOLSA INTEGRAL (100%)</option>
+                  <option value="PARCIAL_50">SIM - BOLSA PARCIAL (50%)</option>
+                  <option value="PARCIAL_25">SIM - BOLSA PARCIAL (25%)</option>
+                  <option value="NAO">NÃO - ALUNO PAGANTE REGULAR</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Botão de Avanço do Passo */}
+          <div className="flex items-center justify-end gap-3 pt-6 border-t border-gray-200">
+            <Button
+              type="button"
+              onClick={handleNext}
+              className="bg-[#22c55e] hover:bg-[#16a34a] text-white rounded-xl px-7 py-2.5 font-black text-xs shadow-xs transition-all"
+            >
+              Próximo: Endereço e Turma →
+            </Button>
+          </div>
         </div>
       )}
 

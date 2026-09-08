@@ -268,7 +268,9 @@ export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculas
           )}
 
           {/* Módulo de Contratos (4 abas: Modelos, Editor, Configurações, Assinatura + Lista + Modal Detalhes) */}
-          {currentSection === 'contratos' && <ContratosTab />}
+          {currentSection === 'contratos' && (
+            <ContratosTab onBack={() => setCurrentSection('matriculas-todas')} />
+          )}
 
           {/* Seção Horários (Grade completa e Modal Novo Horário - Screenshot 3) */}
           {currentSection.startsWith('horarios-') && (

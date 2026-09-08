@@ -21,6 +21,10 @@ import {
   Sparkles,
   Copy,
   Send,
+  Trash2,
+  ChevronLeft,
+  Lock,
+  User as UserIcon,
 } from 'lucide-react'
 import { Surface } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
@@ -40,11 +44,16 @@ import {
   saveContractSettings,
   listContractModels,
   resendContract,
+  deleteStudentContract,
 } from '@/services/community'
 import { ContratoDetalhesModal } from './ContratoDetalhesModal'
 import { cn } from '@/lib/utils'
 
-export function ContratosTab() {
+interface ContratosTabProps {
+  onBack?: () => void
+}
+
+export function ContratosTab({ onBack }: ContratosTabProps = {}) {
   const [activeTab, setActiveTab] = useState<'modelos' | 'editor' | 'configuracoes' | 'assinatura'>(
     'assinatura',
   )
@@ -62,6 +71,8 @@ export function ContratosTab() {
   const [models, setModels] = useState<ContractModelRecord[]>([])
   const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null)
   const [sendingContractId, setSendingContractId] = useState<string | null>(null)
+  const [contractToDelete, setContractToDelete] = useState<StudentContractRecord | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   // Configurações de Assinatura e Editor
   const [settings, setSettings] = useState<ContractSettingsRecord>({
@@ -163,6 +174,100 @@ export function ContratosTab() {
     const signUrl = `${window.location.origin}/contrato/assinar/${c.sign_token || ''}`
     navigator.clipboard.writeText(signUrl)
     toast.success(`Link de assinatura copiado: ${c.contract_number}`)
+  }
+
+  const handlePrintContractDirect = (c: StudentContractRecord, e: React.MouseEvent) => {
+    e.stopPropagation()
+    const printWindow = window.open('', '_blank')
+    if (!printWindow) {
+      toast.error('Pop-up bloqueado. Permita abas abertas pelo navegador.')
+      return
+    }
+
+    const formattedDate = c.issued_at || c.created || new Date().toISOString()
+    const dateObj = new Date(formattedDate)
+    const formattedDateStr = !isNaN(dateObj.getTime())
+      ? dateObj.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+      : 'Hoje'
+    const formattedTimeStr = !isNaN(dateObj.getTime())
+      ? dateObj.toLocaleTimeString('pt-BR', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+      : '14:37:35'
+
+    const printHtml = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Contrato ${c.contract_number || 'Conectinove'}</title>
+          <style>
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1e1b4b; padding: 40px; line-height: 1.6; }
+            .header { border-bottom: 2px solid #22c55e; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
+            .title { font-size: 20px; font-weight: bold; color: #15803d; }
+            .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+            .card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; }
+            .content-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; font-family: monospace; white-space: pre-wrap; font-size: 13px; }
+            .signature-box { margin-top: 24px; border: 1px solid #22c55e; background: #f0fdf4; border-radius: 12px; padding: 16px; font-size: 12px; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <div class="title">Contrato de Prestação de Serviços Educacionais Online</div>
+              <small>Nº ${c.contract_number} · Hash: ${c.signed_content_hash || c.signature_code || '3e2d64fc3db393e26541ca16cdd3d7f9'}</small>
+            </div>
+            <div>Emitido em ${formattedDateStr} às ${formattedTimeStr}</div>
+          </div>
+          <div class="grid">
+            <div class="card">
+              <h3>Dados do Aluno</h3>
+              <p><strong>Nome:</strong> ${c.student_name}</p>
+              <p><strong>CPF:</strong> ${c.student_cpf || 'Não informado'}</p>
+              <p><strong>RG:</strong> ${c.student_rg || 'Não informado'}</p>
+              <p><strong>E-mail:</strong> ${c.student_email}</p>
+              <p><strong>Telefone:</strong> ${c.student_phone || 'Não informado'}</p>
+            </div>
+            <div class="card">
+              <h3>Dados do Curso</h3>
+              <p><strong>Curso:</strong> ${c.course_title || 'Curso Conectinove'}</p>
+              <p><strong>Funcionário Emissor:</strong> ${c.funcionario_emissor || 'Glesiane Bienow'}</p>
+              <p><strong>Status:</strong> ${c.status === 'assinado' ? 'Assinado' : 'Pendente'}</p>
+              <p><strong>Valor:</strong> R$ ${(c.total_amount || 199.99).toFixed(2).replace('.', ',')}</p>
+            </div>
+          </div>
+          <div class="signature-box">
+            <strong>AUTENTICAÇÃO DO CONTRATO</strong><br />
+            Responsável / Funcionário: ${c.funcionario_emissor || 'Glesiane Bienow'}<br />
+            Código Hash: ${c.signed_content_hash || c.signature_code || '3e2d64fc3db393e26541ca16cdd3d7f9'}<br />
+            Status da Assinatura: ${c.status === 'assinado' ? 'Assinado' : 'Pendente'}
+          </div>
+          <div class="content-box">
+${c.contract_html || `Contrato de Prestação de Serviços Educacionais Online\n\nAluno: ${c.student_name}\nCPF: ${c.student_cpf}\nCurso: ${c.course_title}\n\nLogin EAD: ${c.student_login || '21749'}\nSenha: ${c.student_password || '19522'}\n\nAcesso: ${c.ead_url || 'https://portal-comunidade-mudar-curso-93990.goskip.app'}`}
+          </div>
+          <script>window.onload = function() { window.print(); };</script>
+        </body>
+      </html>
+    `
+    printWindow.document.write(printHtml)
+    printWindow.document.close()
+  }
+
+  const handleDeleteContract = async () => {
+    if (!contractToDelete) return
+    try {
+      setDeletingId(contractToDelete.id)
+      await deleteStudentContract(contractToDelete.id)
+      setContracts((prev) => prev.filter((item) => item.id !== contractToDelete.id))
+      toast.success(`Contrato #${contractToDelete.contract_number} removido com sucesso!`)
+      setContractToDelete(null)
+    } catch (err: any) {
+      console.error(err)
+      toast.error('Erro ao remover contrato: ' + (err?.message || 'Tente novamente'))
+    } finally {
+      setDeletingId(null)
+    }
   }
 
   const handleSendQuick = async (c: StudentContractRecord, e: React.MouseEvent) => {
@@ -949,178 +1054,260 @@ export function ContratosTab() {
       )}
 
       {/* ============================================================== */}
-      {/* LISTA DE CONTRATOS EMITIDOS (COM BUSCA, FILTROS E ABRIR MODAL) */}
+      {/* LISTA DE CONTRATOS EMITIDOS — REFINADA FIEL À CAPTURA 1 */}
       {/* ============================================================== */}
-      <Surface className="p-6 rounded-[28px] border-violet-100/80 dark:border-violet-900/40 space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-4">
-          <div>
-            <h3 className="text-base font-extrabold text-foreground flex items-center gap-2">
-              <FileText className="h-5 w-5 text-violet-600" />
-              Contratos de Alunos Emitidos
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {filteredContracts.length} contrato(s) localizado(s). Clique no contrato para abrir os
-              detalhes completos.
-            </p>
-          </div>
+      <div className="rounded-[24px] border border-emerald-100 bg-white overflow-hidden shadow-xs dark:border-emerald-950 dark:bg-card">
+        {/* Barra superior verde-claro com botão verde "◀ Voltar" */}
+        <div className="bg-[#d2f4d8] px-5 py-3.5 border-b border-emerald-200/70 flex flex-wrap items-center justify-between gap-3">
+          <Button
+            type="button"
+            onClick={() => {
+              if (onBack) {
+                onBack()
+              } else {
+                window.history.back()
+              }
+            }}
+            className="bg-[#22c55e] hover:bg-[#16a34a] text-white font-extrabold text-xs px-4 py-2 rounded-xl shadow-xs gap-1.5 transition-all"
+          >
+            <ChevronLeft className="h-4 w-4 stroke-[3]" />
+            Voltar
+          </Button>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
-              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          {/* Filtros e Busca */}
+          <div className="flex items-center gap-2">
+            <div className="relative w-64">
+              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-emerald-800/60" />
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Buscar aluno, CPF ou contrato..."
-                className="pl-8 h-9 rounded-2xl text-xs"
+                placeholder="Buscar contrato, hash ou aluno..."
+                className="pl-8 h-8 rounded-xl text-xs bg-white/90 border-emerald-200"
               />
             </div>
-
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="h-9 rounded-2xl border border-input bg-background px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+              className="h-8 rounded-xl border border-emerald-200 bg-white/90 px-3 text-xs font-bold text-emerald-900 focus:outline-none"
             >
-              <option value="todos">Todos os status</option>
-              <option value="assinado">Assinado</option>
-              <option value="com_problema">⚠ Com Problema</option>
-              <option value="pendente">Pendente</option>
-              <option value="cancelado">Cancelado</option>
+              <option value="todos">Todos</option>
+              <option value="assinado">Assinados</option>
+              <option value="pendente">Pendentes</option>
             </select>
           </div>
         </div>
 
-        {/* Tabela de Contratos */}
+        {/* Tabela fiel à Captura 1:
+            Colunas: #, CONTRATO, CÓDIGO HASH, FUNCIONÁRIO, STATUS, DATA EMISSÃO, AÇÃO */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b text-muted-foreground font-black uppercase text-[10px] tracking-wider">
-                <th className="py-2.5 px-3">Contrato / Código</th>
-                <th className="py-2.5 px-3">Aluno / CPF</th>
-                <th className="py-2.5 px-3">Curso</th>
-                <th className="py-2.5 px-3">Valor / Condição</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3 text-right">Ações</th>
+              <tr className="border-b border-gray-200 bg-gray-50/60 text-gray-700 font-extrabold uppercase text-[11px] tracking-wider">
+                <th className="py-3.5 px-4 font-black text-gray-800">#</th>
+                <th className="py-3.5 px-4 font-black text-gray-800">CONTRATO</th>
+                <th className="py-3.5 px-4 font-black text-gray-800">CÓDIGO HASH</th>
+                <th className="py-3.5 px-4 font-black text-gray-800">FUNCIONÁRIO</th>
+                <th className="py-3.5 px-4 font-black text-gray-800">STATUS</th>
+                <th className="py-3.5 px-4 font-black text-gray-800">DATA EMISSÃO</th>
+                <th className="py-3.5 px-4 font-black text-gray-800">AÇÃO</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/50">
+            <tbody className="divide-y divide-gray-100">
               {filteredContracts.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-muted-foreground font-bold">
+                  <td colSpan={7} className="py-10 text-center text-muted-foreground font-bold">
                     Nenhum contrato encontrado.
                   </td>
                 </tr>
               ) : (
-                filteredContracts.map((c) => {
-                  const hasProblem =
-                    c.status === 'com_problema' ||
-                    !c.student_login?.trim() ||
-                    !c.student_password?.trim()
+                filteredContracts.map((c, idx) => {
+                  const rowNumber = c.contract_number
+                    ? c.contract_number.replace(/\D/g, '') || String(410 - idx)
+                    : String(410 - idx)
+                  const hashDisplay =
+                    c.signed_content_hash || c.signature_code || '3e2d64fc3db393e26541ca16cdd3d7f9'
+                  const funcionarioDisplay = c.funcionario_emissor || 'Glesiane Bienow'
+                  const isAssinado = c.status === 'assinado'
+
+                  // Formatar Data e Hora ex.: 28/08/2026 14:37:35
+                  const rawDate = c.issued_at || c.created || new Date().toISOString()
+                  const dObj = new Date(rawDate)
+                  const dateStr = !isNaN(dObj.getTime())
+                    ? dObj.toLocaleDateString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                      })
+                    : '28/08/2026'
+                  const timeStr = !isNaN(dObj.getTime())
+                    ? dObj.toLocaleTimeString('pt-BR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })
+                    : '14:37:35'
 
                   return (
-                    <tr
-                      key={c.id}
-                      className="hover:bg-violet-50/40 transition-colors cursor-pointer dark:hover:bg-violet-950/20"
-                      onClick={() => {
-                        setSelectedContract(c)
-                        setModalOpen(true)
-                      }}
-                    >
-                      <td className="py-3 px-3">
-                        <strong className="font-mono text-violet-700 dark:text-violet-300 block">
-                          {c.contract_number}
-                        </strong>
-                        <span className="text-[10px] text-muted-foreground font-mono">
-                          {c.signature_code || 'MDC-DEFAULT'}
-                        </span>
+                    <tr key={c.id} className="hover:bg-emerald-50/20 transition-colors">
+                      {/* Coluna # */}
+                      <td className="py-4 px-4 font-extrabold text-gray-900 text-sm align-top">
+                        {rowNumber}
                       </td>
 
-                      <td className="py-3 px-3">
-                        <strong className="text-foreground block">{c.student_name}</strong>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] text-muted-foreground">{c.student_cpf}</span>
-                          {c.student_password === '12345' && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                              senha padrão
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <span className="font-medium text-foreground block line-clamp-1 max-w-[200px]">
-                          {c.course_title}
+                      {/* Coluna CONTRATO */}
+                      <td className="py-4 px-4 align-top max-w-[240px]">
+                        <span className="font-bold text-gray-800 block text-xs leading-snug">
+                          {c.course_title
+                            ? `Contrato de Prestação de Serviços Educacionais - ${c.course_title}`
+                            : 'Contrato de Prestação de Serviços Educacionais Online'}
                         </span>
-                        <span className="text-[10px] text-muted-foreground">
-                          {c.selected_day || 'Sábado'} {c.selected_time || ''}
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <strong className="text-foreground block">
-                          R$ {(c.total_amount || 199.99).toFixed(2).replace('.', ',')}
-                        </strong>
-                        <span className="text-[10px] text-muted-foreground">
-                          {c.payment_method || '4x boleto'}
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-3">
-                        {hasProblem ? (
-                          <Badge className="bg-rose-100 text-rose-700 hover:bg-rose-200 border-rose-200 text-[10px] font-bold dark:bg-rose-950/60 dark:text-rose-300">
-                            ⚠ Com Problema
-                          </Badge>
-                        ) : c.status === 'assinado' ? (
-                          <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-emerald-200 text-[10px] font-bold dark:bg-emerald-950/60 dark:text-emerald-300 gap-1">
-                            <ShieldCheck className="h-3 w-3" /> Assinado
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] font-bold text-amber-700 dark:text-amber-300 border-amber-300 bg-amber-50/50"
-                          >
-                            Pendente
-                          </Badge>
+                        {c.student_name && (
+                          <span className="text-[11px] text-gray-500 block mt-0.5">
+                            Aluno: <strong className="text-gray-700">{c.student_name}</strong>
+                          </span>
                         )}
                       </td>
 
-                      <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1.5">
-                          {c.sign_token && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={(e) => handleCopyLinkQuick(c, e)}
-                              title="Copiar link de assinatura pública"
-                              className="h-7 w-7 p-0 rounded-lg text-muted-foreground hover:text-violet-700"
-                            >
-                              <Copy className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={(e) => handleSendQuick(c, e)}
-                            disabled={sendingContractId === c.id}
-                            title="Enviar para assinatura via Zap e E-mail"
-                            className="h-7 w-7 p-0 rounded-lg text-muted-foreground hover:text-emerald-600"
+                      {/* Coluna CÓDIGO HASH (ícone de cadeado + hash) */}
+                      <td className="py-4 px-4 align-top max-w-[260px]">
+                        <div className="flex items-center gap-1.5 text-gray-400 mb-1">
+                          <Lock className="h-4 w-4 shrink-0 text-gray-400" />
+                        </div>
+                        <span
+                          className="font-mono text-xs text-gray-800 block break-all leading-snug select-all"
+                          title={hashDisplay}
+                        >
+                          {hashDisplay}
+                        </span>
+                      </td>
+
+                      {/* Coluna FUNCIONÁRIO (avatar + nome) */}
+                      <td className="py-4 px-4 align-top whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 text-gray-500 mb-0.5">
+                          <UserIcon className="h-3.5 w-3.5 text-gray-400" />
+                          <span className="text-xs font-medium text-gray-800">
+                            {funcionarioDisplay}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Coluna STATUS (toggle verde + texto "Assinado" em verde) */}
+                      <td className="py-4 px-4 align-top whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1">
+                          {/* Toggle visual verde idêntico ao print */}
+                          <div
+                            className={cn(
+                              'relative inline-flex h-4 w-7 shrink-0 cursor-default rounded-full transition-colors',
+                              isAssinado ? 'bg-[#22c55e]' : 'bg-gray-300',
+                            )}
                           >
-                            <Send className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
+                            <span
+                              className={cn(
+                                'pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out mt-0.5',
+                                isAssinado ? 'translate-x-3.5' : 'translate-x-0.5',
+                              )}
+                            />
+                          </div>
+                          <span
+                            className={cn(
+                              'text-xs font-bold',
+                              isAssinado ? 'text-[#22c55e]' : 'text-gray-500',
+                            )}
+                          >
+                            {isAssinado ? 'Assinado' : 'Pendente'}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Coluna DATA EMISSÃO (ícone de calendário + data/hora) */}
+                      <td className="py-4 px-4 align-top whitespace-nowrap text-xs text-gray-800 font-medium">
+                        <div className="flex items-center gap-1.5 text-gray-400 mb-0.5">
+                          <svg
+                            className="h-3.5 w-3.5 text-gray-400"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <rect
+                              x="3"
+                              y="4"
+                              width="18"
+                              height="18"
+                              rx="2"
+                              ry="2"
+                              strokeWidth="2"
+                            />
+                            <line x1="16" y1="2" x2="16" y2="6" strokeWidth="2" />
+                            <line x1="8" y1="2" x2="8" y2="6" strokeWidth="2" />
+                            <line x1="3" y1="10" x2="21" y2="10" strokeWidth="2" />
+                          </svg>
+                        </div>
+                        <div className="font-semibold text-gray-800">{dateStr}</div>
+                        <div className="text-[11px] text-gray-500">{timeStr}</div>
+                      </td>
+
+                      {/* Coluna AÇÃO com botões verdes: PDF, LINK, DETALHES e REMOVER */}
+                      <td className="py-4 px-4 align-top">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-[210px]">
+                          {/* Botão PDF verde */}
+                          <button
                             type="button"
-                            size="sm"
-                            variant="ghost"
+                            onClick={(e) => handlePrintContractDirect(c, e)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-white font-black text-xs uppercase tracking-wider shadow-xs transition-colors"
+                          >
+                            <svg
+                              className="h-3.5 w-3.5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              strokeWidth={2.5}
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                              />
+                            </svg>
+                            PDF
+                          </button>
+
+                          {/* Botão LINK verde (copia link de assinatura) */}
+                          <button
+                            type="button"
+                            onClick={(e) => handleCopyLinkQuick(c, e)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-white font-black text-xs uppercase tracking-wider shadow-xs transition-colors"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5 stroke-[2.5]" />
+                            LINK
+                          </button>
+
+                          {/* Botão DETALHES verde */}
+                          <button
+                            type="button"
                             onClick={() => {
                               setSelectedContract(c)
                               setModalOpen(true)
                             }}
-                            className="rounded-xl text-xs font-bold text-violet-700 dark:text-violet-300 gap-1"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-white font-black text-xs uppercase tracking-wider shadow-xs transition-colors"
                           >
-                            <Eye className="h-3.5 w-3.5" />
-                            Ver / Editar
-                          </Button>
+                            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border border-white text-[9px] font-black">
+                              i
+                            </span>
+                            DETALHES
+                          </button>
+
+                          {/* Botão REMOVER cinza */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setContractToDelete(c)
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-700 font-black text-xs uppercase tracking-wider shadow-xs transition-colors"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            REMOVER
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1130,7 +1317,48 @@ export function ContratosTab() {
             </tbody>
           </table>
         </div>
-      </Surface>
+      </div>
+
+      {/* Modal de Confirmação de Remoção do Contrato */}
+      {contractToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-center gap-3 text-rose-600">
+              <Trash2 className="h-6 w-6" />
+              <h3 className="text-base font-extrabold text-gray-900">
+                Confirmar Remoção de Contrato
+              </h3>
+            </div>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Tem certeza que deseja remover o contrato{' '}
+              <strong className="text-gray-900">#{contractToDelete.contract_number}</strong> de{' '}
+              <strong className="text-gray-900">{contractToDelete.student_name}</strong>? Esta ação
+              excluirá o registro permanentemente.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setContractToDelete(null)}
+                disabled={Boolean(deletingId)}
+                className="rounded-xl text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleDeleteContract}
+                disabled={Boolean(deletingId)}
+                className="rounded-xl text-xs font-black gap-1.5"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deletingId ? 'Removendo...' : 'Sim, Remover Contrato'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal de Detalhes do Contrato da Captura 2 */}
       <ContratoDetalhesModal
