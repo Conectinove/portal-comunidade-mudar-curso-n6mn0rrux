@@ -744,6 +744,23 @@ export interface ClassLessonRecord {
   updated: string
 }
 
+export interface AsaasInstallmentItem {
+  id: string
+  installment_number: number
+  installment_count?: number
+  value: number
+  net_value?: number
+  due_date: string
+  status: string
+  payment_date?: string | null
+  paid_value?: number
+  invoice_url?: string
+  bank_slip_url?: string
+  identification_field?: string
+  nosso_numero?: string
+  description?: string
+}
+
 export interface EnrollmentRecord {
   id: string
   student: string
@@ -757,6 +774,10 @@ export interface EnrollmentRecord {
   student_email?: string
   student_cpf?: string
   asaas_payment_id?: string
+  asaas_installment_id?: string
+  installment_count?: number
+  installment_value?: number
+  installment_data?: string
   asaas_customer_id?: string
   asaas_invoice_url?: string
   due_date?: string
@@ -764,6 +785,9 @@ export interface EnrollmentRecord {
   bank_slip_code?: string
   pix_qr_code?: string
   pix_copy_paste?: string
+  coupon_code?: string
+  discount_amount?: number
+  product_slug?: string
   created: string
   updated: string
   expand?: {
@@ -852,6 +876,9 @@ export interface PublicCheckoutPayload {
   include_order_bump?: boolean
   bump_price?: number
   coupon_code?: string
+  installment_count?: number
+  installment_value?: number
+  payment_method?: string
 }
 
 export interface PublicCheckoutResponse {
@@ -867,6 +894,10 @@ export interface PublicCheckoutResponse {
   coupon_code?: string | null
   included_bump?: boolean
   due_date?: string
+  installment_count?: number
+  installment_value?: number
+  asaas_installment_id?: string | null
+  installments?: AsaasInstallmentItem[]
   product?: {
     slug: string
     title: string
@@ -889,10 +920,12 @@ export interface PublicCheckoutResponse {
     is_available: boolean
     notice: string
     payment_id?: string
+    installment_id?: string
     invoice_url?: string
     bank_slip_code?: string
     pix_qr_code?: string
     pix_copy_paste?: string
+    installments?: AsaasInstallmentItem[]
   }
 }
 

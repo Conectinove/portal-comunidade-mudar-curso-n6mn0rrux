@@ -25,6 +25,7 @@ import {
   FileDown,
 } from 'lucide-react'
 import { downloadFinancialReportPdf } from '@/lib/financialPdf'
+import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -160,6 +161,12 @@ export default function Gestao() {
   const [financialStatusFilter, setFinancialStatusFilter] = useState<
     'todos' | 'paga' | 'pendente' | 'inadimplente'
   >('todos')
+
+  // Modal de Carnê Asaas
+  const [selectedCarneEnrollment, setSelectedCarneEnrollment] = useState<EnrollmentRecord | null>(
+    null,
+  )
+  const [carneModalOpen, setCarneModalOpen] = useState(false)
 
   const loadFinancialData = async () => {
     if (!isAdmin) return
@@ -2041,24 +2048,50 @@ export default function Gestao() {
                             </td>
 
                             <td className="py-3.5 px-3">
-                              {enr.asaas_payment_id ? (
+                              {enr.asaas_payment_id || enr.asaas_installment_id ? (
                                 <div className="space-y-1">
-                                  <span
-                                    className="text-[10px] font-mono font-bold text-muted-foreground block truncate max-w-[140px]"
-                                    title={enr.asaas_payment_id}
-                                  >
-                                    ID: {enr.asaas_payment_id}
-                                  </span>
-                                  {enr.asaas_invoice_url && (
-                                    <a
-                                      href={enr.asaas_invoice_url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 underline inline-flex items-center gap-1"
+                                  {enr.asaas_installment_id ? (
+                                    <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider">
+                                      Carnê {enr.installment_count || ''}x
+                                    </Badge>
+                                  ) : (
+                                    <span
+                                      className="text-[10px] font-mono font-bold text-muted-foreground block truncate max-w-[140px]"
+                                      title={enr.asaas_payment_id}
                                     >
-                                      Abrir Fatura <ExternalLink className="h-3 w-3" />
-                                    </a>
+                                      ID: {enr.asaas_payment_id}
+                                    </span>
                                   )}
+
+                                  <div className="flex items-center gap-2">
+                                    {/* Botão de Ver Carnê Completo se for carnê ou tiver parcelas */}
+                                    {enr.asaas_installment_id ||
+                                    (enr.installment_count && enr.installment_count > 1) ? (
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => {
+                                          setSelectedCarneEnrollment(enr)
+                                          setCarneModalOpen(true)
+                                        }}
+                                        className="h-6 px-2 text-[10px] font-black rounded-lg border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                      >
+                                        Gerenciar Carnê
+                                      </Button>
+                                    ) : null}
+
+                                    {enr.asaas_invoice_url && (
+                                      <a
+                                        href={enr.asaas_invoice_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 underline inline-flex items-center gap-1"
+                                      >
+                                        Fatura <ExternalLink className="h-3 w-3" />
+                                      </a>
+                                    )}
+                                  </div>
                                 </div>
                               ) : (
                                 <span className="text-[10px] text-muted-foreground italic">
@@ -2069,6 +2102,21 @@ export default function Gestao() {
 
                             <td className="py-3.5 px-3 text-right whitespace-nowrap">
                               <div className="inline-flex items-center gap-1">
+                                {(enr.asaas_installment_id ||
+                                  (enr.installment_count && enr.installment_count > 1)) && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setSelectedCarneEnrollment(enr)
+                                      setCarneModalOpen(true)
+                                    }}
+                                    title="Abrir painel de gestão das parcelas do carnê"
+                                    className="h-8 text-xs rounded-xl border-emerald-500 text-emerald-600 font-bold"
+                                  >
+                                    Ver Carnê
+                                  </Button>
+                                )}
                                 <Button
                                   size="sm"
                                   variant="ghost"
@@ -2096,6 +2144,19 @@ export default function Gestao() {
                 )}
               </div>
             </Surface>
+
+            {/* Modal de Gestão do Carnê de Boletos */}
+            <CarneManagementModal
+              open={carneModalOpen}
+              enrollment={selectedCarneEnrollment}
+              onClose={() => {
+                setCarneModalOpen(false)
+                setSelectedCarneEnrollment(null)
+              }}
+              onUpdated={() => {
+                void loadFinancialData()
+              }}
+            />
           </TabsContent>
         )}
       </Tabs>

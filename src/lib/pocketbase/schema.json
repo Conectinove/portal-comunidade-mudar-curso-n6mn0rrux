@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T13:57:44.933Z",
+  "generatedAt": "2026-09-08T14:17:31.966Z",
   "collections": [
     {
       "name": "users",
@@ -2722,12 +2722,37 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "asaas_installment_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "installment_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "installment_value",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "installment_data",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_enrollments_access_code ON enrollments (access_code)",
         "CREATE UNIQUE INDEX idx_enrollments_student_class ON enrollments (student, class)",
-        "CREATE INDEX idx_enrollments_payment_status ON enrollments (payment_status)"
+        "CREATE INDEX idx_enrollments_payment_status ON enrollments (payment_status)",
+        "CREATE INDEX `idx_enrollments_installment_id` ON `enrollments` (asaas_installment_id)"
       ]
     },
     {

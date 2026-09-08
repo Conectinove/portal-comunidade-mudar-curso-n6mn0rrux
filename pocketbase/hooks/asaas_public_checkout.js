@@ -10,6 +10,15 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   const requestedBumpPrice = Number(body.bump_price) || 0
   const couponCode = (body.coupon_code || body.coupon || '').toString().trim().toUpperCase()
 
+  // Parcelamento & Carnê de Boleto
+  const paymentMethod = (body.payment_method || body.billing_type || 'BOLETO')
+    .toString()
+    .toUpperCase()
+  let installmentCount = parseInt(body.installment_count || body.installments || 1, 10)
+  if (isNaN(installmentCount) || installmentCount < 1) installmentCount = 1
+  if (installmentCount > 24) installmentCount = 24
+  const requestedInstallmentValue = Number(body.installment_value) || 0
+
   if (!studentName || studentName.length < 3) {
     return e.badRequestError('Nome completo é obrigatório (mínimo de 3 caracteres).')
   }
@@ -42,7 +51,6 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   // Verificar se o checkout existe e está publicado
   if (checkoutSettings) {
     const isPublished = checkoutSettings.getBool('published')
-    // Se explicitamente published === false (e não for superuser/admin)
     if (isPublished === false) {
       return e.badRequestError('Este checkout está em modo rascunho e ainda não aceita inscrições.')
     }
@@ -53,13 +61,11 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   try {
     course = $app.findFirstRecordByData('courses', 'slug', courseSlug)
   } catch (_) {
-    // Tenta pelo checkout_slug
     if (checkoutSlug) {
       try {
         course = $app.findFirstRecordByData('courses', 'slug', checkoutSlug)
       } catch (_) {}
     }
-    // Se ainda não encontrou, tenta o curso ativo padrão (ex: serpro-capacitacao)
     if (!course) {
       try {
         const courses = $app.findRecordsByFilter('courses', 'active = true', 'created', 1, 0)
@@ -186,10 +192,46 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
     }
   }
 
-  // Preço final calculado: base + bump - desconto (mínimo de R$ 1,00 para gateways)
-  let rawFinal = basePrice + bumpPrice - discountAmount
-  if (rawFinal < 1.0) rawFinal = 1.0
-  const finalAmount = Math.round(rawFinal * 100) / 100
+  // Preço base financiado com desconto aplicado
+  let rawBaseFinal = basePrice + bumpPrice - discountAmount
+  if (rawBaseFinal < 1.0) rawBaseFinal = 1.0
+  const financedBaseAmount = Math.round(rawBaseFinal * 100) / 100
+
+  // 6.1 Cálculo das parcelas com regra de juros do checkout_settings
+  let interestFreeInstallments = 6
+  let monthlyInterestRatePercent = 1.99
+  if (checkoutSettings) {
+    interestFreeInstallments = checkoutSettings.getInt('interest_free_installments') || 6
+    const rate = checkoutSettings.getInt('monthly_interest_rate')
+    if (rate > 0) monthlyInterestRatePercent = rate
+  }
+
+  let finalInstallmentValue = financedBaseAmount
+  let finalTotalAmount = financedBaseAmount
+
+  if (installmentCount > 1) {
+    if (installmentCount <= interestFreeInstallments) {
+      // Sem juros: divisão exata
+      finalInstallmentValue = Math.round((financedBaseAmount / installmentCount) * 100) / 100
+      finalTotalAmount = Math.round(finalInstallmentValue * installmentCount * 100) / 100
+    } else {
+      // Com juros (Amortização Price)
+      const r = monthlyInterestRatePercent / 100
+      const factor = Math.pow(1 + r, installmentCount)
+      const pmt = (financedBaseAmount * (r * factor)) / (factor - 1)
+      finalInstallmentValue = Math.round(pmt * 100) / 100
+      finalTotalAmount = Math.round(finalInstallmentValue * installmentCount * 100) / 100
+    }
+  }
+
+  // Se o frontend tiver enviado installment_value explícito e for muito próximo, mantemos coerência
+  if (
+    requestedInstallmentValue > 0 &&
+    Math.abs(requestedInstallmentValue - finalInstallmentValue) < 1.0
+  ) {
+    finalInstallmentValue = requestedInstallmentValue
+    finalTotalAmount = Math.round(finalInstallmentValue * installmentCount * 100) / 100
+  }
 
   // 7. Localizar matrícula existente ou preparar nova
   const enrollmentsCol = $app.findCollectionByNameOrId('enrollments')
@@ -197,7 +239,6 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   let accessCode = ''
   const effectiveProductSlug = checkoutSlug || courseSlug || 'serpro'
 
-  // Procura matrícula existente por aluno e classe (ou pelo aluno e access_code com esse slug)
   if (courseClass) {
     try {
       const existing = $app.findRecordsByFilter(
@@ -248,14 +289,16 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
 
   let asaasCustomerId = enrollment.getString('asaas_customer_id') || ''
   let asaasPaymentId = enrollment.getString('asaas_payment_id') || ''
+  let asaasInstallmentId = enrollment.getString('asaas_installment_id') || ''
   let asaasInvoiceUrl = enrollment.getString('asaas_invoice_url') || ''
   let bankSlipCode = enrollment.getString('bank_slip_code') || ''
   let pixQrCode = enrollment.getString('pix_qr_code') || ''
   let pixCopyPaste = enrollment.getString('pix_copy_paste') || ''
   let dueDate =
     enrollment.getString('due_date') ||
-    new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
+  let installmentPayments = []
   let isRealAsaasConfigured = false
   let asaasAvailable = false
   let asaasNotice = ''
@@ -306,8 +349,14 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
         }
       }
 
-      // B. Se tem customerId e ainda não gerou cobrança Asaas ou valor mudou
-      if (asaasCustomerId && !asaasPaymentId) {
+      // Se o aluno escolheu um número de parcelas diferente da cobrança existente,
+      // devemos forçar nova emissão no Asaas (para gerar carnê com N boletos).
+      const currentStoredInstallmentCount = enrollment.getInt('installment_count') || 1
+      const countChanged =
+        installmentCount > 1 && currentStoredInstallmentCount !== installmentCount
+
+      // B. Se tem customerId e ainda não gerou cobrança Asaas ou a contagem de parcelas mudou
+      if (asaasCustomerId && (!asaasPaymentId || countChanged)) {
         const itemTitle = checkoutSettings
           ? checkoutSettings.getString('product_title')
           : course
@@ -315,11 +364,33 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
             : 'Inscrição ' + effectiveProductSlug
 
         let chargeDescription = 'Matrícula: ' + itemTitle
+        if (installmentCount > 1) {
+          chargeDescription += ' (Carnê em ' + installmentCount + 'x)'
+        }
         if (includeOrderBump && bumpPrice > 0) {
           chargeDescription += ' + ' + (bumpDescription || 'Extra Especial')
         }
         if (appliedCoupon && discountAmount > 0) {
           chargeDescription += ' (Cupom ' + appliedCoupon.getString('code') + ')'
+        }
+
+        // Se installmentCount > 1, emitir carnê de boletos no Asaas
+        // O Asaas exige billingType BOLETO (ou CREDIT_CARD) quando usa installmentCount
+        const billingTypeToSend = installmentCount > 1 ? 'BOLETO' : 'UNDEFINED'
+
+        const payPayload = {
+          customer: asaasCustomerId,
+          billingType: billingTypeToSend,
+          dueDate: dueDate,
+          description: chargeDescription,
+          postalService: false,
+        }
+
+        if (installmentCount > 1) {
+          payPayload.installmentCount = installmentCount
+          payPayload.installmentValue = finalInstallmentValue
+        } else {
+          payPayload.value = finalTotalAmount
         }
 
         const payRes = $http.send({
@@ -329,30 +400,88 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
             'Content-Type': 'application/json',
             access_token: asaasApiKey,
           },
-          body: JSON.stringify({
-            customer: asaasCustomerId,
-            billingType: 'UNDEFINED',
-            value: finalAmount,
-            dueDate: dueDate,
-            description: chargeDescription,
-            postalService: false,
-          }),
-          timeout: 20,
+          body: JSON.stringify(payPayload),
+          timeout: 25,
         })
 
         if (payRes.statusCode >= 200 && payRes.statusCode < 300) {
           asaasPaymentId = payRes.json?.id || ''
+          asaasInstallmentId = payRes.json?.installment || ''
           asaasInvoiceUrl = payRes.json?.invoiceUrl || payRes.json?.bankSlipUrl || ''
           bankSlipCode = payRes.json?.identificationField || payRes.json?.nossoNumero || ''
           asaasAvailable = true
         } else {
           console.log('Erro retorno Asaas payments:', payRes.body)
+          // Se falhou por conflito de installmentValue vs totalValue ou formato, tentar fallback com totalValue
+          if (installmentCount > 1) {
+            delete payPayload.installmentValue
+            payPayload.totalValue = finalTotalAmount
+            const retryRes = $http.send({
+              url: asaasBaseUrl + '/payments',
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                access_token: asaasApiKey,
+              },
+              body: JSON.stringify(payPayload),
+              timeout: 25,
+            })
+            if (retryRes.statusCode >= 200 && retryRes.statusCode < 300) {
+              asaasPaymentId = retryRes.json?.id || ''
+              asaasInstallmentId = retryRes.json?.installment || ''
+              asaasInvoiceUrl = retryRes.json?.invoiceUrl || retryRes.json?.bankSlipUrl || ''
+              bankSlipCode = retryRes.json?.identificationField || retryRes.json?.nossoNumero || ''
+              asaasAvailable = true
+            }
+          }
         }
       } else if (asaasPaymentId) {
         asaasAvailable = true
       }
 
-      // C. Buscar QR Code Pix se tiver paymentId e ainda não tiver pixQrCode
+      // C. Buscar lista de todas as parcelas se for carnê (installment)
+      if (asaasInstallmentId) {
+        try {
+          const instRes = $http.send({
+            url: asaasBaseUrl + '/installments/' + asaasInstallmentId + '/payments',
+            method: 'GET',
+            headers: { access_token: asaasApiKey },
+            timeout: 20,
+          })
+          if (instRes.statusCode >= 200 && instRes.statusCode < 300 && instRes.json?.data) {
+            const rawList = instRes.json.data
+            // Ordenar por installmentNumber
+            rawList.sort((a, b) => (a.installmentNumber || 0) - (b.installmentNumber || 0))
+            installmentPayments = rawList.map((p) => ({
+              id: p.id,
+              installment_number: p.installmentNumber,
+              installment_count: installmentCount,
+              value: p.value,
+              net_value: p.netValue,
+              due_date: p.dueDate,
+              status: p.status, // PENDING, RECEIVED, CONFIRMED, OVERDUE, etc.
+              payment_date: p.paymentDate || p.clientPaymentDate || null,
+              invoice_url: p.invoiceUrl || '',
+              bank_slip_url: p.bankSlipUrl || '',
+              identification_field: p.identificationField || p.nossoNumero || '',
+              nosso_numero: p.nossoNumero || '',
+              description: p.description || '',
+            }))
+
+            // Atualizar referências da 1ª parcela
+            if (installmentPayments.length > 0) {
+              const first = installmentPayments[0]
+              if (!asaasPaymentId) asaasPaymentId = first.id
+              if (!asaasInvoiceUrl) asaasInvoiceUrl = first.invoice_url || first.bank_slip_url
+              if (!bankSlipCode) bankSlipCode = first.identification_field
+            }
+          }
+        } catch (instErr) {
+          console.log('Aviso: falha ao buscar parcelas do carnê no Asaas:', instErr)
+        }
+      }
+
+      // D. Buscar QR Code Pix se tiver paymentId e ainda não tiver pixQrCode
       if (asaasPaymentId && (!pixQrCode || !pixCopyPaste)) {
         try {
           const pixRes = $http.send({
@@ -370,7 +499,7 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
         }
       }
 
-      // D. Buscar linha digitável do boleto se ainda não tiver
+      // E. Buscar linha digitável do boleto se ainda não tiver
       if (asaasPaymentId && !bankSlipCode) {
         try {
           const slipRes = $http.send({
@@ -398,28 +527,39 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   } else if (!asaasAvailable) {
     asaasNotice =
       'Cobrança online temporariamente indisponível no gateway. Entre em contato com o suporte.'
+  } else if (installmentCount > 1) {
+    asaasNotice = 'Carnê com ' + installmentCount + ' boletos gerado com sucesso via Asaas.'
   } else {
     asaasNotice = 'Cobrança gerada com sucesso via Asaas.'
   }
 
-  // 9. Atualizar e salvar matrícula com dados do cupom e do produto
+  // 9. Atualizar e salvar matrícula com dados do cupom, parcelamento e do produto
   enrollment.set('student_name', studentName)
   enrollment.set('student_email', studentEmail)
   enrollment.set('student_cpf', rawCpf)
-  enrollment.set('amount', finalAmount)
+  enrollment.set('amount', finalTotalAmount)
   enrollment.set('due_date', dueDate)
-  enrollment.set('billing_type', 'UNDEFINED')
+  enrollment.set('billing_type', installmentCount > 1 ? 'BOLETO' : 'UNDEFINED')
   enrollment.set('product_slug', effectiveProductSlug)
+  enrollment.set('installment_count', installmentCount)
+  enrollment.set('installment_value', finalInstallmentValue)
+
   if (appliedCoupon) {
     enrollment.set('coupon_code', appliedCoupon.getString('code'))
     enrollment.set('discount_amount', discountAmount)
   }
   if (asaasPaymentId) enrollment.set('asaas_payment_id', asaasPaymentId)
+  if (asaasInstallmentId) enrollment.set('asaas_installment_id', asaasInstallmentId)
   if (asaasCustomerId) enrollment.set('asaas_customer_id', asaasCustomerId)
   if (asaasInvoiceUrl) enrollment.set('asaas_invoice_url', asaasInvoiceUrl)
   if (bankSlipCode) enrollment.set('bank_slip_code', bankSlipCode)
   if (pixQrCode) enrollment.set('pix_qr_code', pixQrCode)
   if (pixCopyPaste) enrollment.set('pix_copy_paste', pixCopyPaste)
+
+  if (installmentPayments.length > 0) {
+    enrollment.set('installment_data', JSON.stringify(installmentPayments))
+  }
+
   $app.save(enrollment)
 
   const siteUrl = ($os.getenv('SITE_URL') || '').trim() || 'https://comunidade.mudarcurso.com.br'
@@ -431,13 +571,17 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
     access_code: accessCode,
     student_portal_url: studentPortalUrl,
     payment_status: enrollment.getString('payment_status'),
-    amount: finalAmount,
+    amount: finalTotalAmount,
     base_price: basePrice,
     bump_price: bumpPrice,
     discount_amount: discountAmount,
     coupon_code: appliedCoupon ? appliedCoupon.getString('code') : null,
     included_bump: includeOrderBump,
     due_date: dueDate,
+    installment_count: installmentCount,
+    installment_value: finalInstallmentValue,
+    asaas_installment_id: asaasInstallmentId || null,
+    installments: installmentPayments,
     product: {
       slug: effectiveProductSlug,
       title: checkoutSettings
@@ -468,10 +612,12 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
       is_available: asaasAvailable,
       notice: asaasNotice,
       payment_id: asaasPaymentId,
+      installment_id: asaasInstallmentId,
       invoice_url: asaasInvoiceUrl,
       bank_slip_code: bankSlipCode,
       pix_qr_code: pixQrCode,
       pix_copy_paste: pixCopyPaste,
+      installments: installmentPayments,
     },
   })
 })

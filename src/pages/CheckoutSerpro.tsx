@@ -9,6 +9,7 @@ import {
   CreditCard,
   QrCode,
   FileText,
+  Printer,
   Copy,
   ExternalLink,
   Lock,
@@ -41,6 +42,7 @@ import {
   recordCheckoutLead,
   getCheckoutSettings,
   validateCoupon,
+  backendUrl,
 } from '@/services/community'
 import { DEFAULT_CHECKOUT_CONFIG } from '@/components/admin/AdminCheckoutTab'
 import type {
@@ -323,6 +325,9 @@ export default function CheckoutSerpro() {
         include_order_bump: includeBump,
         bump_price: bumpPrice,
         coupon_code: appliedCoupon?.code || undefined,
+        installment_count: selectedInstallment.times,
+        installment_value: selectedInstallment.value,
+        payment_method: selectedInstallment.times > 1 ? 'BOLETO' : 'UNDEFINED',
       })
       setResult(resp)
       toast.success('Inscrição registrada com sucesso!')
@@ -597,58 +602,203 @@ export default function CheckoutSerpro() {
                     </div>
                   </TabsContent>
 
-                  {/* Boleto */}
+                  {/* Boleto & Carnê */}
                   <TabsContent value="boleto" className="space-y-4">
                     <div className="rounded-2xl border p-5 space-y-4 bg-muted/20">
                       <div className="space-y-1">
-                        <h4 className="font-black text-sm">Boleto Bancário Asaas</h4>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="font-black text-sm">
+                            {result.installments && result.installments.length > 1
+                              ? `Carnê Asaas (${result.installments.length} boletos gerados)`
+                              : result.installment_count && result.installment_count > 1
+                                ? `Carnê Asaas (${result.installment_count} boletos)`
+                                : 'Boleto Bancário Asaas'}
+                          </h4>
+                          {result.installments && result.installments.length > 1 && (
+                            <Badge className="bg-emerald-600 text-white text-[10px] font-black uppercase">
+                              {result.installments.length}x de R${' '}
+                              {Number(
+                                result.installment_value || result.installments[0]?.value || 0,
+                              )
+                                .toFixed(2)
+                                .replace('.', ',')}
+                            </Badge>
+                          )}
+                        </div>
                         <p className="text-xs text-muted-foreground">
-                          {config.bank_slip_note ||
-                            '1 boleto à vista, vencimento em 3 dias úteis. Acesso após compensação.'}
+                          {result.installments && result.installments.length > 1
+                            ? `Carnê completo com ${result.installments.length} parcelas mensais emitidas pelo Asaas. Você pode imprimir cada boleto ou abrir o carnê completo.`
+                            : config.bank_slip_note ||
+                              'Boleto à vista com vencimento em até 5 dias úteis. Acesso liberado após a compensação.'}
                         </p>
                       </div>
 
-                      {result.asaas.bank_slip_code && (
-                        <div className="space-y-1.5">
-                          <label className="text-[10px] font-bold uppercase text-muted-foreground block">
-                            Linha digitável do boleto:
-                          </label>
-                          <div className="flex items-center gap-2">
-                            <Input
-                              readOnly
-                              value={result.asaas.bank_slip_code}
-                              className="font-mono text-xs rounded-xl bg-background"
-                            />
-                            <Button
-                              type="button"
-                              onClick={() =>
-                                copyToClipboard(result.asaas.bank_slip_code || '', 'boleto')
-                              }
-                              className="gradient-button shrink-0 text-xs font-bold rounded-xl"
-                            >
-                              {copiedBoleto ? (
-                                <Check className="h-3.5 w-3.5 mr-1" />
-                              ) : (
-                                <Copy className="h-3.5 w-3.5 mr-1" />
-                              )}
-                              {copiedBoleto ? 'Copiado!' : 'Copiar'}
-                            </Button>
+                      {/* Lista de Parcelas do Carnê (se parcelado > 1) */}
+                      {result.installments && result.installments.length > 1 ? (
+                        <div className="space-y-3 pt-2">
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <span className="text-xs font-bold text-foreground">
+                              Boletos do Carnê ({result.installments.length} parcelas):
+                            </span>
+                            {result.asaas.installment_id && (
+                              <a
+                                href={backendUrl(
+                                  `/backend/v1/asaas/installments/${result.asaas.installment_id}/payment-book`,
+                                )}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/60 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-200 transition-colors"
+                              >
+                                <Printer className="h-3.5 w-3.5" />
+                                Imprimir Todos os Boletos (Carnê)
+                              </a>
+                            )}
+                          </div>
+
+                          <div className="divide-y divide-border/60 border rounded-2xl bg-card overflow-hidden">
+                            {result.installments.map((inst, idx) => {
+                              const num = inst.installment_number || idx + 1
+                              const total =
+                                inst.installment_count || result.installments?.length || 1
+                              const valFormatted = Number(inst.value || 0)
+                                .toFixed(2)
+                                .replace('.', ',')
+                              const dueFormatted = inst.due_date
+                                ? new Date(inst.due_date).toLocaleDateString('pt-BR')
+                                : 'A definir'
+                              const openUrl =
+                                inst.invoice_url || inst.bank_slip_url || result.asaas.invoice_url
+
+                              return (
+                                <div
+                                  key={inst.id || idx}
+                                  className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/30 transition-colors"
+                                >
+                                  <div className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-black text-xs text-foreground">
+                                        Parcela {num} de {total}
+                                      </span>
+                                      <Badge
+                                        variant="outline"
+                                        className={cn(
+                                          'text-[10px] font-bold',
+                                          inst.status === 'RECEIVED' || inst.status === 'CONFIRMED'
+                                            ? 'border-emerald-500 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
+                                            : 'border-amber-400 text-amber-600 bg-amber-50 dark:bg-amber-950/40',
+                                        )}
+                                      >
+                                        {inst.status === 'RECEIVED' || inst.status === 'CONFIRMED'
+                                          ? 'Recebida ✓'
+                                          : 'Pendente'}
+                                      </Badge>
+                                      {inst.nosso_numero && (
+                                        <span className="text-[10px] font-mono text-muted-foreground hidden md:inline">
+                                          Nº {inst.nosso_numero}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                                      <span>
+                                        Valor:{' '}
+                                        <strong className="text-foreground">
+                                          R$ {valFormatted}
+                                        </strong>
+                                      </span>
+                                      <span>•</span>
+                                      <span>
+                                        Vencimento:{' '}
+                                        <strong className="text-foreground">{dueFormatted}</strong>
+                                      </span>
+                                    </div>
+
+                                    {inst.identification_field && (
+                                      <div className="pt-1 flex items-center gap-2">
+                                        <span className="text-[10px] font-mono text-muted-foreground truncate max-w-[240px] sm:max-w-xs">
+                                          {inst.identification_field}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            copyToClipboard(
+                                              inst.identification_field || '',
+                                              'boleto',
+                                            )
+                                          }
+                                          className="text-[10px] text-violet-600 dark:text-violet-400 hover:underline font-bold"
+                                        >
+                                          Copiar linha
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    {openUrl && (
+                                      <a
+                                        href={openUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-violet-600 text-white hover:bg-violet-700 shadow-xs transition-colors"
+                                      >
+                                        <Printer className="h-3.5 w-3.5" />
+                                        <span>Boleto / Pagar</span>
+                                        <ExternalLink className="h-3 w-3" />
+                                      </a>
+                                    )}
+                                  </div>
+                                </div>
+                              )
+                            })}
                           </div>
                         </div>
-                      )}
+                      ) : (
+                        /* Boleto Único (1x) */
+                        <>
+                          {result.asaas.bank_slip_code && (
+                            <div className="space-y-1.5">
+                              <label className="text-[10px] font-bold uppercase text-muted-foreground block">
+                                Linha digitável do boleto:
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  readOnly
+                                  value={result.asaas.bank_slip_code}
+                                  className="font-mono text-xs rounded-xl bg-background"
+                                />
+                                <Button
+                                  type="button"
+                                  onClick={() =>
+                                    copyToClipboard(result.asaas.bank_slip_code || '', 'boleto')
+                                  }
+                                  className="gradient-button shrink-0 text-xs font-bold rounded-xl"
+                                >
+                                  {copiedBoleto ? (
+                                    <Check className="h-3.5 w-3.5 mr-1" />
+                                  ) : (
+                                    <Copy className="h-3.5 w-3.5 mr-1" />
+                                  )}
+                                  {copiedBoleto ? 'Copiado!' : 'Copiar'}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
 
-                      {result.asaas.invoice_url && (
-                        <div className="pt-2">
-                          <a
-                            href={result.asaas.invoice_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="gradient-button inline-flex items-center gap-2 text-xs font-bold py-2.5 px-4 rounded-xl"
-                          >
-                            <FileText className="h-4 w-4" /> Visualizar & Imprimir Boleto em PDF{' '}
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        </div>
+                          {result.asaas.invoice_url && (
+                            <div className="pt-2">
+                              <a
+                                href={result.asaas.invoice_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="gradient-button inline-flex items-center gap-2 text-xs font-bold py-2.5 px-4 rounded-xl"
+                              >
+                                <FileText className="h-4 w-4" /> Visualizar & Imprimir Boleto em PDF{' '}
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   </TabsContent>

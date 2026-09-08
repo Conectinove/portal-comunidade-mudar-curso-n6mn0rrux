@@ -3197,6 +3197,36 @@ export async function syncAsaasWebhook(): Promise<{
   return apiPost('/backend/v1/asaas/sync-webhook', {})
 }
 
+export async function getEnrollmentInstallments(enrollmentId: string): Promise<{
+  enrollment_id: string
+  access_code: string
+  student_name: string
+  student_email: string
+  student_cpf?: string
+  amount: number
+  installment_count: number
+  installment_value: number
+  asaas_installment_id?: string | null
+  asaas_payment_id?: string | null
+  book_pdf_url?: string | null
+  payments: import('@/types/community').AsaasInstallmentItem[]
+}> {
+  return apiGet(`/backend/v1/asaas/installments/${encodeURIComponent(enrollmentId)}`)
+}
+
+export async function receiveAsaasPaymentInCash(data: {
+  payment_id: string
+  enrollment_id?: string
+  value?: number
+  payment_date?: string
+}): Promise<{
+  success: boolean
+  message: string
+  data?: any
+}> {
+  return apiPost('/backend/v1/asaas/receive-in-cash', data)
+}
+
 export async function sendWhatsAppTest(data: {
   phone: string
   message?: string
