@@ -50,7 +50,10 @@ import {
   listOnboardingEvents,
   dispatchOnboardingAction,
   getOnboardingPerformance,
+  getOnboardingAutoSettings,
+  saveOnboardingAutoSettings,
 } from '@/services/community'
+import type { OnboardingAutoAdvanceSettings } from '@/types/community'
 import { OnboardingStepEditModal } from './OnboardingStepEditModal'
 import { OnboardingAccountModal } from './OnboardingAccountModal'
 import { OnboardingImportModal } from './OnboardingImportModal'
@@ -92,22 +95,38 @@ export function AdminOnboardingTab({ enrollments = [], users = [] }: AdminOnboar
   const [dispatchingId, setDispatchingId] = useState<string | null>(null)
   const [dispatchingBatch, setDispatchingBatch] = useState(false)
 
+  // Automação de Tempo
+  const [autoSettings, setAutoSettings] = useState<OnboardingAutoAdvanceSettings>({
+    days: 3,
+    enabled: true,
+    total_automated_events: 0,
+    automated_accounts_count: 0,
+    cron_schedule: '0 11 * * * (08:00 Horário de Brasília)',
+  })
+  const [savingSettings, setSavingSettings] = useState(false)
+  const [inputDays, setInputDays] = useState('3')
+
   // Carregar dados
   const loadAll = async () => {
     try {
       setLoading(true)
-      const [sData, aData, eData, vData, perfData] = await Promise.all([
+      const [sData, aData, eData, vData, perfData, autoData] = await Promise.all([
         listOnboardingSteps(),
         listOnboardingAccounts(),
         listOnboardingEvents(),
         listOnboardingStepVersions(),
         getOnboardingPerformance().catch(() => null),
+        getOnboardingAutoSettings().catch(() => null),
       ])
       setSteps(sData)
       setAccounts(aData)
       setEvents(eData)
       setVersions(vData)
       if (perfData) setPerformance(perfData)
+      if (autoData) {
+        setAutoSettings(autoData)
+        setInputDays(String(autoData.days || 3))
+      }
 
       // Autoexpandir a primeira conta demo se existir
       if (aData.length > 0) {
@@ -296,6 +315,49 @@ export function AdminOnboardingTab({ enrollments = [], users = [] }: AdminOnboar
     a.click()
     URL.revokeObjectURL(url)
     toast.success('Histórico e auditoria exportados com sucesso!')
+  }
+
+  const handleSaveAutoSettings = async () => {
+    const d = parseInt(inputDays, 10)
+    if (isNaN(d) || d < 1) {
+      toast.error('Informe um valor de dias válido (mínimo 1).')
+      return
+    }
+
+    try {
+      setSavingSettings(true)
+      const res = await saveOnboardingAutoSettings({
+        days: d,
+        enabled: autoSettings.enabled,
+      })
+      setAutoSettings((prev) => ({
+        ...prev,
+        days: res.days,
+        enabled: res.enabled,
+      }))
+      toast.success('Configuração de Automação de Tempo atualizada!')
+    } catch (err) {
+      console.error(err)
+      toast.error('Erro ao salvar configuração da automação.')
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
+  const handleTogglePauseAutomation = async (acc: OnboardingAccountRecord) => {
+    const newPaused = !acc.pause_automation
+    try {
+      await updateOnboardingAccount(acc.id, { pause_automation: newPaused })
+      setAccounts((prev) =>
+        prev.map((a) => (a.id === acc.id ? { ...a, pause_automation: newPaused } : a)),
+      )
+      toast.info(
+        newPaused ? `Automação pausada para ${acc.name}.` : `Automação reativada para ${acc.name}.`,
+      )
+    } catch (err) {
+      console.error(err)
+      toast.error('Erro ao atualizar pausa de automação.')
+    }
   }
 
   const handleSaveStep = async (payload: {
@@ -502,6 +564,70 @@ export function AdminOnboardingTab({ enrollments = [], users = [] }: AdminOnboar
         {/* ABA INTERNA 1: CONTAS ATIVAS */}
         {/* ============================================================== */}
         <TabsContent value="contas" className="space-y-4">
+          {/* Card de Configuração: Automação de Tempo */}
+          <Surface className="p-4 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-r from-violet-50/70 via-purple-50/40 to-pink-50/50 dark:from-violet-950/20 dark:via-purple-950/10 dark:to-pink-950/20">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600 text-white text-xs font-black">
+                    <Clock className="h-4 w-4" />
+                  </span>
+                  <h4 className="text-sm font-black text-foreground">
+                    Automação de Tempo (Avanço Automático de Etapas)
+                  </h4>
+                  <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-none text-[10px] font-bold">
+                    Cron Ativo (08h BSB)
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Avança automaticamente contas sem interação há mais de X dias, respeitando a pausa
+                  individual e anti-duplicação diária.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 flex-wrap">
+                {/* Contador de contas avançadas automaticamente */}
+                <div className="text-right pr-2 border-r border-border/60">
+                  <span className="text-[11px] text-muted-foreground block font-bold">
+                    Auto-avançadas
+                  </span>
+                  <span className="text-base font-black text-violet-700 dark:text-violet-300">
+                    {autoSettings.automated_accounts_count}{' '}
+                    <span className="text-[11px] font-normal text-muted-foreground">
+                      ({autoSettings.total_automated_events} disparos)
+                    </span>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-foreground whitespace-nowrap">
+                      Avançar após:
+                    </span>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={inputDays}
+                      onChange={(e) => setInputDays(e.target.value)}
+                      className="w-16 h-8 text-center text-xs font-black rounded-xl bg-background"
+                    />
+                    <span className="text-xs font-bold text-muted-foreground">dias</span>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    onClick={handleSaveAutoSettings}
+                    disabled={savingSettings}
+                    className="gradient-button h-8 rounded-xl text-xs font-black px-3"
+                  >
+                    {savingSettings ? 'Salvando...' : 'Salvar'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Surface>
+
           {/* Barra de Filtros e Busca */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
@@ -626,6 +752,12 @@ export function AdminOnboardingTab({ enrollments = [], users = [] }: AdminOnboar
                               {acc.product}
                             </Badge>
                           )}
+
+                          {acc.pause_automation && (
+                            <Badge className="bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-none font-bold text-[10px] rounded-lg">
+                              Automação Pausada
+                            </Badge>
+                          )}
                         </div>
 
                         {/* Linha de detalhes: dias ativos e telefone */}
@@ -649,44 +781,56 @@ export function AdminOnboardingTab({ enrollments = [], users = [] }: AdminOnboar
                         </div>
                       </div>
 
-                      {/* Ícones de ação no card: exportar/baixar, editar, excluir */}
-                      <div className="flex items-center gap-1">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => handleExportAccountAudit(acc)}
-                          title="Exportar auditoria JSON"
-                          className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground"
-                        >
-                          <Download className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => {
-                            const newStatus = acc.is_active ? false : true
-                            void updateOnboardingAccount(acc.id, { is_active: newStatus })
-                            setAccounts((prev) =>
-                              prev.map((a) =>
-                                a.id === acc.id ? { ...a, is_active: newStatus } : a,
-                              ),
-                            )
-                            toast.info(`Conta marcada como ${newStatus ? 'ativa' : 'inativa'}.`)
-                          }}
-                          title={acc.is_active ? 'Desativar conta' : 'Reativar conta'}
-                          className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => void handleDeleteAccount(acc.id)}
-                          title="Excluir conta"
-                          className="h-8 w-8 rounded-xl text-muted-foreground hover:text-rose-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                      {/* Checkbox Pausar automação e Ações rápidas */}
+                      <div className="flex items-center gap-2">
+                        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-muted-foreground hover:text-foreground bg-muted/40 px-2.5 py-1 rounded-xl transition border border-border/40">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(acc.pause_automation)}
+                            onChange={() => void handleTogglePauseAutomation(acc)}
+                            className="rounded border-violet-400 text-violet-600 focus:ring-violet-500 h-3.5 w-3.5"
+                          />
+                          <span>Pausar automação</span>
+                        </label>
+
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleExportAccountAudit(acc)}
+                            title="Exportar auditoria JSON"
+                            className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground"
+                          >
+                            <Download className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => {
+                              const newStatus = acc.is_active ? false : true
+                              void updateOnboardingAccount(acc.id, { is_active: newStatus })
+                              setAccounts((prev) =>
+                                prev.map((a) =>
+                                  a.id === acc.id ? { ...a, is_active: newStatus } : a,
+                                ),
+                              )
+                              toast.info(`Conta marcada como ${newStatus ? 'ativa' : 'inativa'}.`)
+                            }}
+                            title={acc.is_active ? 'Desativar conta' : 'Reativar conta'}
+                            className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => void handleDeleteAccount(acc.id)}
+                            title="Excluir conta"
+                            className="h-8 w-8 rounded-xl text-muted-foreground hover:text-rose-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
 
@@ -816,6 +960,11 @@ export function AdminOnboardingTab({ enrollments = [], users = [] }: AdminOnboar
                                     <Badge variant="outline" className="text-[10px] font-mono">
                                       v{ev.version_used || 1}
                                     </Badge>
+                                    {ev.is_automated && (
+                                      <Badge className="bg-violet-600 text-white text-[9px] font-black rounded-md py-0 px-1.5">
+                                        AUTOMÁTICO
+                                      </Badge>
+                                    )}
                                   </div>
 
                                   <div className="flex items-center gap-2 text-muted-foreground text-[11px]">

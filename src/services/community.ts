@@ -3657,3 +3657,26 @@ export async function getOnboardingPerformance(): Promise<
     method: 'GET',
   })
 }
+
+export async function getOnboardingAutoSettings(): Promise<
+  import('@/types/community').OnboardingAutoAdvanceSettings
+> {
+  return await pb.send('/backend/v1/onboarding/auto-advance/settings', {
+    method: 'GET',
+  })
+}
+
+export async function saveOnboardingAutoSettings(payload: {
+  days: number
+  enabled?: boolean
+}): Promise<{
+  success: boolean
+  days: number
+  enabled: boolean
+  message: string
+}> {
+  return await pb.send('/backend/v1/onboarding/auto-advance/settings', {
+    method: 'POST',
+    body: payload,
+  })
+}

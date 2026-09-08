@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T14:29:38.667Z",
+  "generatedAt": "2026-09-08T14:40:30.572Z",
   "collections": [
     {
       "name": "users",
@@ -3920,6 +3920,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "pause_automation",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -4014,6 +4020,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "is_automated",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

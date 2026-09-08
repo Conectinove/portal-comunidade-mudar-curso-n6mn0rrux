@@ -1106,6 +1106,7 @@ export interface OnboardingAccountRecord {
   enrollment?: string
   user?: string
   is_active: boolean
+  pause_automation?: boolean
   progress_status: OnboardingProgressStatus
   current_step: number
   days_active: number
@@ -1133,11 +1134,20 @@ export interface OnboardingEventRecord {
   recipient?: string
   attempts?: number
   error_details?: string
+  is_automated?: boolean
   created: string
   updated: string
   expand?: {
     account?: OnboardingAccountRecord
   }
+}
+
+export interface OnboardingAutoAdvanceSettings {
+  days: number
+  enabled: boolean
+  total_automated_events: number
+  automated_accounts_count: number
+  cron_schedule?: string
 }
 
 export interface OnboardingPerformanceResponse {

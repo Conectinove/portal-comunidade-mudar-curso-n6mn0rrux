@@ -3,7 +3,7 @@
 // - Avançar etapa da conta (advance=true)
 // - Reenviar etapa atual / lembrete (advance=false)
 // - Disparo nos 3 canais habilitados: WhatsApp (WATI com retry/backoff), E-mail (HTML) e Site (notificações in-app)
-// - Registro auditável em onboarding_events com a versão exata do template usada
+// - Registro auditável em onboarding_events com a versão exata do template usada e flag is_automated
 routerAdd(
   'POST',
   '/backend/v1/onboarding/dispatch',
@@ -17,6 +17,7 @@ routerAdd(
     const accountId = (body.account_id || '').toString().trim()
     const isAdvance = Boolean(body.advance)
     const isBatch = Boolean(body.batch)
+    const isAutomated = Boolean(body.is_automated)
 
     if (!accountId && !isBatch) {
       return e.badRequestError('ID da conta é obrigatório.')
@@ -35,7 +36,6 @@ routerAdd(
           } catch (_) {}
         }
       } else {
-        // Reenviar para todas as ativas não concluídas
         try {
           accountsToProcess = $app.findRecordsByFilter(
             'onboarding_accounts',
@@ -156,6 +156,7 @@ routerAdd(
         evWhatsapp.set('version_used', stepVersion)
         evWhatsapp.set('dispatched_message', customizedMessage)
         evWhatsapp.set('recipient', phone ? '+' + phone : 'telefone_indefinido')
+        evWhatsapp.set('is_automated', isAutomated)
 
         if (!phone || phone.length < 10) {
           evWhatsapp.set('status', 'falhou')
@@ -233,6 +234,7 @@ routerAdd(
         evEmail.set('version_used', stepVersion)
         evEmail.set('dispatched_message', customizedMessage)
         evEmail.set('recipient', email || 'email_indefinido')
+        evEmail.set('is_automated', isAutomated)
 
         if (!email || !email.includes('@')) {
           evEmail.set('status', 'falhou')
@@ -247,7 +249,7 @@ routerAdd(
               name: 'Donna Simpática — MudarCurso',
             }
             mail.to = [{ address: email }]
-            mail.subject = '🚀 Onboarding MudarCurso: ' + stepTitle
+            mail.subject = '🚀 Onboarding SERPRÓ: ' + stepTitle
             mail.html =
               '<div style="font-family: \'Nunito\', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #ede9fe; border-radius: 20px; background: #ffffff;">' +
               '<div style="text-align: center; margin-bottom: 24px;">' +
@@ -298,11 +300,11 @@ routerAdd(
         evSite.set('channel', 'site')
         evSite.set('version_used', stepVersion)
         evSite.set('dispatched_message', customizedMessage)
+        evSite.set('is_automated', isAutomated)
 
         let targetUserId = account.getString('user')
         if (!targetUserId) {
-          // Se a conta for avulsa, notifica o próprio admin que acionou ou procura pelo e-mail
-          targetUserId = authRecord.id
+          targetUserId = authRecord ? authRecord.id : ''
           const userEmail = (account.getString('email') || '').trim()
           if (userEmail) {
             try {
@@ -315,13 +317,15 @@ routerAdd(
         evSite.set('recipient', targetUserId || 'sistema')
 
         try {
-          const notifCol = $app.findCollectionByNameOrId('notifications')
-          const nRec = new Record(notifCol)
-          nRec.set('user', targetUserId)
-          nRec.set('title', 'Onboarding: ' + stepTitle)
-          nRec.set('body', customizedMessage)
-          nRec.set('read', false)
-          $app.save(nRec)
+          if (targetUserId) {
+            const notifCol = $app.findCollectionByNameOrId('notifications')
+            const nRec = new Record(notifCol)
+            nRec.set('user', targetUserId)
+            nRec.set('title', 'Onboarding: ' + stepTitle)
+            nRec.set('body', customizedMessage)
+            nRec.set('read', false)
+            $app.save(nRec)
+          }
 
           evSite.set('status', 'enviado')
           evSite.set('attempts', 1)
