@@ -83,8 +83,12 @@ export type GroupRecord = RecordModel & {
   members: string[]
   owner: string
   is_private?: boolean
+  pinned_announcement?: string
+  pinned_announcement_author?: string
+  pinned_announcement_at?: string
   expand?: {
     owner?: UserRecord
+    pinned_announcement_author?: UserRecord
   }
 }
 
@@ -117,6 +121,7 @@ export type GroupMessageRecord = RecordModel & {
 }
 
 export type OnboardingStepId =
+  | 'welcome_video'
   | 'profile'
   | 'mood'
   | 'feed_post'
@@ -264,6 +269,7 @@ export type UserSettingsRecord = RecordModel & {
   notify_events: boolean
   notify_weekly_report?: boolean
   notify_event_broadcast?: boolean
+  last_reengagement_email_at?: string
   accent: 'violeta' | 'rosa' | 'oceano'
 }
 

@@ -2315,16 +2315,81 @@ export async function completeUserOnboarding(
 /**
  * Avalia o progresso real do usuário consultando as coleções da comunidade
  */
+export async function markWelcomeVideoWatched(): Promise<boolean> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return false
+  try {
+    const existing = await getUserOnboarding()
+    const currentSteps: import('@/types/community').OnboardingStepId[] = Array.isArray(
+      existing?.completed_steps,
+    )
+      ? [...(existing?.completed_steps || [])]
+      : []
+
+    if (!currentSteps.includes('welcome_video')) {
+      currentSteps.push('welcome_video')
+    }
+
+    if (existing) {
+      await pb.collection('user_onboarding').update(existing.id, {
+        completed_steps: currentSteps,
+      })
+    } else {
+      await pb.collection('user_onboarding').create({
+        user: userId,
+        completed: false,
+        reward_claimed: false,
+        dismissed: false,
+        completed_steps: currentSteps,
+      })
+    }
+    return true
+  } catch (err) {
+    console.error('Erro ao marcar vídeo de boas-vindas como assistido:', err)
+    return false
+  }
+}
+
+/**
+ * Atualiza o anúncio permanente de um grupo (ou remove se vazio)
+ */
+export async function updateGroupAnnouncement(
+  groupId: string,
+  announcement: string,
+): Promise<{
+  success: boolean
+  group_id: string
+  pinned_announcement: string
+  pinned_announcement_author: string | null
+  pinned_announcement_at: string | null
+}> {
+  return apiPost('/backend/v1/groups/announcement', {
+    group_id: groupId,
+    announcement,
+  })
+}
+
+/**
+ * Avalia o progresso real do usuário consultando as coleções da comunidade
+ */
 export async function evaluateUserOnboardingProgress(): Promise<{
   steps: import('@/types/community').OnboardingStep[]
   completedCount: number
   totalCount: number
   percent: number
   allCompleted: boolean
+  welcomeVideoWatched: boolean
 }> {
   const userId = pb.authStore.record?.id
   if (!userId) {
-    return { steps: [], completedCount: 0, totalCount: 10, percent: 0, allCompleted: false }
+    return {
+      steps: [],
+      completedCount: 0,
+      totalCount: 11,
+      percent: 0,
+      allCompleted: false,
+      welcomeVideoWatched: false,
+    }
   }
 
   const currentUser = pb.authStore.record
@@ -2340,6 +2405,7 @@ export async function evaluateUserOnboardingProgress(): Promise<{
     userFriendships,
     userMoods,
     userAssistantMessages,
+    userOnboardingDoc,
   ] = await Promise.all([
     // 1. Post no feed
     pb
@@ -2401,12 +2467,30 @@ export async function evaluateUserOnboardingProgress(): Promise<{
       .getList(1, 1, { filter: `user = "${userId}"`, requestKey: null })
       .then((r) => r.totalItems)
       .catch(() => 0),
+    // 10. Registro de onboarding para checar passos manuais (ex.: vídeo assistido)
+    getUserOnboarding(),
   ])
+
+  // Checagem de vídeo de boas-vindas assistido
+  const welcomeVideoWatched = Boolean(
+    userOnboardingDoc?.completed_steps &&
+    Array.isArray(userOnboardingDoc.completed_steps) &&
+    userOnboardingDoc.completed_steps.includes('welcome_video'),
+  )
 
   // Checagem de perfil preenchido (bio preenchida ou avatar customizado)
   const hasProfileBioOrAvatar = Boolean(currentUser?.bio || currentUser?.avatar)
 
   const stepsDef: import('@/types/community').OnboardingStep[] = [
+    {
+      id: 'welcome_video',
+      title: 'Assistir ao Guia de Boas-Vindas',
+      description: 'Conheça em 2 minutos como funciona a Comunidade e a metodologia Planner 360.',
+      actionUrl: '#video-boas-vindas',
+      actionLabel: 'Assistir vídeo',
+      completed: welcomeVideoWatched,
+      icon: '▶️',
+    },
     {
       id: 'profile',
       title: 'Completar seu perfil',
@@ -2510,5 +2594,6 @@ export async function evaluateUserOnboardingProgress(): Promise<{
     totalCount,
     percent,
     allCompleted,
+    welcomeVideoWatched,
   }
 }

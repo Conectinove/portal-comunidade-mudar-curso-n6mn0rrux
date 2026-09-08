@@ -551,6 +551,7 @@ export default function Index() {
                   claimingReward={claimingOnboardingReward}
                   onDismiss={handleDismissOnboarding}
                   onClaimReward={handleClaimOnboardingReward}
+                  onStepCompleted={() => void loadOnboardingData()}
                 />
               </section>
             )}

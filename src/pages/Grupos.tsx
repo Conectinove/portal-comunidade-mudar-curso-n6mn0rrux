@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   AtSign,
   Check,
+  Edit2,
   Globe,
   LoaderCircle,
   Lock,
+  Megaphone,
   MessageSquare,
   Plus,
   Send,
@@ -40,7 +42,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { extractFieldErrors } from '@/lib/pocketbase/errors'
 import { showPushNotification } from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
@@ -56,6 +58,7 @@ import {
   sendGroupMessage,
   toggleGroupMembership,
   togglePinGroupMessage,
+  updateGroupAnnouncement,
 } from '@/services/community'
 import type {
   GroupInviteRecord,
@@ -76,6 +79,11 @@ export default function Grupos() {
   const [selectedInviteeId, setSelectedInviteeId] = useState<string | null>(null)
   const [sendingInvite, setSendingInvite] = useState(false)
   const [respondingInviteId, setRespondingInviteId] = useState<string | null>(null)
+
+  // Anúncio permanente: modal de edição
+  const [editingAnnouncementGroup, setEditingAnnouncementGroup] = useState<GroupRecord | null>(null)
+  const [announcementText, setAnnouncementText] = useState('')
+  const [savingAnnouncement, setSavingAnnouncement] = useState(false)
 
   // Chat interno do grupo selecionado
   const [activeChatGroup, setActiveChatGroup] = useState<GroupRecord | null>(null)
@@ -126,6 +134,126 @@ export default function Grupos() {
   useEffect(() => {
     void loadData()
   }, [])
+
+  // Subscrição em tempo real da coleção 'groups' para atualizar anúncios e membros instantaneamente
+  useEffect(() => {
+    const unsubPromise = pb
+      .collection('groups')
+      .subscribe('*', (e) => {
+        const updatedRecord = e.record as GroupRecord
+        if (e.action === 'update' || e.action === 'create') {
+          setGroups((prev) => {
+            const exists = prev.some((g) => g.id === updatedRecord.id)
+            if (exists) {
+              return prev.map((g) => (g.id === updatedRecord.id ? { ...g, ...updatedRecord } : g))
+            }
+            return [updatedRecord, ...prev]
+          })
+          setActiveChatGroup((prev) =>
+            prev && prev.id === updatedRecord.id ? { ...prev, ...updatedRecord } : prev,
+          )
+        } else if (e.action === 'delete') {
+          setGroups((prev) => prev.filter((g) => g.id !== updatedRecord.id))
+          setActiveChatGroup((prev) => (prev && prev.id === updatedRecord.id ? null : prev))
+        }
+      })
+      .catch((err) => {
+        console.warn('Realtime de grupos indisponível:', err)
+      })
+
+    return () => {
+      void unsubPromise.then(() => {
+        pb.collection('groups')
+          .unsubscribe('*')
+          .catch(() => {})
+      })
+    }
+  }, [])
+
+  // Funções de manipulação do anúncio permanente do grupo
+  const handleOpenAnnouncementEditor = (group: GroupRecord) => {
+    setEditingAnnouncementGroup(group)
+    setAnnouncementText(group.pinned_announcement || '')
+  }
+
+  const handleSaveAnnouncement = async () => {
+    if (!editingAnnouncementGroup) return
+    setSavingAnnouncement(true)
+    const textToSave = announcementText.trim()
+    try {
+      const res = await updateGroupAnnouncement(editingAnnouncementGroup.id, textToSave)
+      setGroups((prev) =>
+        prev.map((g) =>
+          g.id === editingAnnouncementGroup.id
+            ? {
+                ...g,
+                pinned_announcement: res.pinned_announcement,
+                pinned_announcement_author: res.pinned_announcement_author || undefined,
+                pinned_announcement_at: res.pinned_announcement_at || undefined,
+              }
+            : g,
+        ),
+      )
+      if (activeChatGroup?.id === editingAnnouncementGroup.id) {
+        setActiveChatGroup((prev) =>
+          prev
+            ? {
+                ...prev,
+                pinned_announcement: res.pinned_announcement,
+                pinned_announcement_author: res.pinned_announcement_author || undefined,
+                pinned_announcement_at: res.pinned_announcement_at || undefined,
+              }
+            : null,
+        )
+      }
+      toast.success(
+        textToSave
+          ? 'Anúncio permanente do grupo atualizado! 📢'
+          : 'Anúncio permanente removido do grupo.',
+      )
+      setEditingAnnouncementGroup(null)
+    } catch (err: unknown) {
+      const errorMsg =
+        err instanceof Error ? err.message : 'Não foi possível salvar o anúncio do grupo.'
+      toast.error(errorMsg)
+    } finally {
+      setSavingAnnouncement(false)
+    }
+  }
+
+  const handleRemoveAnnouncement = async (group: GroupRecord) => {
+    try {
+      await updateGroupAnnouncement(group.id, '')
+      setGroups((prev) =>
+        prev.map((g) =>
+          g.id === group.id
+            ? {
+                ...g,
+                pinned_announcement: '',
+                pinned_announcement_author: undefined,
+                pinned_announcement_at: undefined,
+              }
+            : g,
+        ),
+      )
+      if (activeChatGroup?.id === group.id) {
+        setActiveChatGroup((prev) =>
+          prev
+            ? {
+                ...prev,
+                pinned_announcement: '',
+                pinned_announcement_author: undefined,
+                pinned_announcement_at: undefined,
+              }
+            : null,
+        )
+      }
+      toast.info('Anúncio permanente removido do grupo.')
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Não foi possível remover o anúncio.'
+      toast.error(errorMsg)
+    }
+  }
 
   // Carregar mensagens e assinar realtime quando um grupo é aberto para chat
   useEffect(() => {
@@ -695,6 +823,72 @@ export default function Grupos() {
                   <p className="mt-1 text-xs text-muted-foreground line-clamp-3">
                     {group.description}
                   </p>
+
+                  {/* Banner de Anúncio Permanente do Grupo (se houver) */}
+                  {group.pinned_announcement ? (
+                    <div className="mt-3.5 relative overflow-hidden rounded-2xl border border-pink-200/80 bg-gradient-to-r from-pink-500/10 via-purple-500/10 to-violet-500/10 p-3 shadow-xs dark:border-pink-900/50 dark:from-pink-950/30 dark:via-purple-950/20">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2 min-w-0">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-tr from-pink-500 to-rose-500 text-white shadow-xs text-xs mt-0.5">
+                            📢
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-[10px] font-black uppercase tracking-wider text-pink-700 dark:text-pink-300">
+                              Anúncio do Grupo
+                            </span>
+                            <p className="text-xs font-semibold text-foreground leading-relaxed whitespace-pre-wrap break-words line-clamp-4">
+                              {group.pinned_announcement}
+                            </p>
+                            {group.pinned_announcement_at && (
+                              <span className="block text-[9px] text-muted-foreground font-medium mt-1">
+                                Atualizado em{' '}
+                                {new Date(group.pinned_announcement_at).toLocaleDateString([], {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                })}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Ações apenas para dono ou admin */}
+                        {(isOwner || isAdmin) && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAnnouncementEditor(group)}
+                              className="rounded-full p-1 text-muted-foreground hover:bg-pink-100/60 hover:text-pink-700 dark:hover:bg-pink-950 transition"
+                              title="Editar anúncio permanente"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveAnnouncement(group)}
+                              className="rounded-full p-1 text-muted-foreground hover:bg-rose-100/60 hover:text-rose-700 dark:hover:bg-rose-950 transition"
+                              title="Remover anúncio permanente"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    // Botão para o dono ou admin adicionar um anúncio permanente se ainda não existir
+                    (isOwner || isAdmin) && (
+                      <div className="mt-3">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAnnouncementEditor(group)}
+                          className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-violet-200/90 py-1.5 px-2 text-[10px] font-bold text-violet-600 hover:border-pink-300 hover:bg-pink-50/40 dark:border-violet-800 dark:text-violet-400 dark:hover:bg-white/5 transition"
+                        >
+                          <Megaphone className="h-3 w-3 text-pink-500" />
+                          Fixar anúncio permanente do grupo
+                        </button>
+                      </div>
+                    )
+                  )}
                 </div>
 
                 <div className="mt-5 space-y-3 pt-3 border-t border-violet-100 dark:border-violet-900/40">
@@ -895,6 +1089,62 @@ export default function Grupos() {
 
                 return (
                   <div className="flex-1 flex flex-col min-h-0 bg-violet-50/20 dark:bg-background">
+                    {/* Banner de Anúncio Permanente do Grupo (visível para todos os membros no topo do chat) */}
+                    {activeChatGroup.pinned_announcement && (
+                      <div className="border-b border-pink-200/90 bg-gradient-to-r from-pink-500/15 via-purple-500/10 to-violet-500/10 px-4 py-2.5 backdrop-blur-xs flex items-center justify-between gap-3 dark:border-pink-900/60 dark:from-pink-950/40">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-tr from-pink-500 to-rose-500 text-white shadow-xs shrink-0 text-sm">
+                            📢
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-pink-700 dark:text-pink-300">
+                                Anúncio Permanente do Grupo
+                              </span>
+                              {activeChatGroup.pinned_announcement_at && (
+                                <span className="text-[10px] text-muted-foreground font-semibold">
+                                  ·{' '}
+                                  {new Date(
+                                    activeChatGroup.pinned_announcement_at,
+                                  ).toLocaleDateString([], {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                  })}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs font-semibold text-foreground leading-relaxed whitespace-pre-wrap break-words max-w-xl">
+                              {activeChatGroup.pinned_announcement}
+                            </p>
+                          </div>
+                        </div>
+
+                        {isOwnerOrAdmin && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleOpenAnnouncementEditor(activeChatGroup)}
+                              className="h-7 px-2 text-[10px] font-black text-muted-foreground hover:text-pink-700 hover:bg-pink-100/50 dark:hover:text-pink-300 rounded-full"
+                              title="Editar anúncio"
+                            >
+                              <Edit2 className="h-3.5 w-3.5 mr-1" />
+                              Editar
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void handleRemoveAnnouncement(activeChatGroup)}
+                              className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-600 hover:bg-rose-100/50 dark:hover:text-rose-400 rounded-full"
+                              title="Remover anúncio"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {/* Barra de Destaque de Mensagem Fixada no Topo */}
                     {latestPinned && (
                       <div className="border-b border-amber-200/80 bg-gradient-to-r from-amber-500/10 via-pink-500/10 to-violet-500/10 px-4 py-2.5 backdrop-blur-xs flex items-center justify-between gap-3 dark:border-amber-900/50">
@@ -1294,6 +1544,107 @@ export default function Grupos() {
                 {sendingInvite && <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
                 Enviar Convite ✉️
               </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Editar/Criar Anúncio Permanente do Grupo */}
+      <Dialog
+        open={Boolean(editingAnnouncementGroup)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingAnnouncementGroup(null)
+            setAnnouncementText('')
+          }
+        }}
+      >
+        <DialogContent className="rounded-[28px] border-violet-100 dark:border-violet-900 max-w-lg">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-pink-500 to-rose-500 text-white shadow-xs text-sm">
+                📢
+              </span>
+              <div>
+                <span className="soft-badge text-[10px] font-black uppercase">
+                  Gestão do Grupo · Dono / Admin
+                </span>
+                <DialogTitle className="text-lg font-black text-foreground">
+                  Anúncio Permanente do Grupo
+                </DialogTitle>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground pt-1">
+              O anúncio permanente fica fixado em destaque no card do grupo e no topo do chat,
+              visível para todos os membros mesmo fora da conversa.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 mt-2">
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-black text-foreground">
+                  Texto do Anúncio (destaque roxo-rosa)
+                </label>
+                <span className="text-[10px] text-muted-foreground">
+                  {announcementText.length}/500 caracteres
+                </span>
+              </div>
+              <Textarea
+                value={announcementText}
+                onChange={(e) => setAnnouncementText(e.target.value)}
+                maxLength={500}
+                rows={4}
+                placeholder="Ex.: 📢 Sejam bem-vindos! Encontros ao vivo todo sábado às 10h. Dúvidas sobre o cronograma postem aqui no chat!"
+                className="rounded-2xl border-violet-200/80 bg-violet-50/30 text-xs leading-relaxed focus-visible:ring-violet-500 dark:border-violet-900 dark:bg-background"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Deixe em branco e clique em salvar caso deseje apenas remover o anúncio atual.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-violet-100 dark:border-violet-900/40">
+              {editingAnnouncementGroup?.pinned_announcement ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={savingAnnouncement}
+                  onClick={() => {
+                    setAnnouncementText('')
+                  }}
+                  className="rounded-full text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-1" />
+                  Limpar Texto
+                </Button>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditingAnnouncementGroup(null)}
+                  className="rounded-full text-xs font-extrabold"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={savingAnnouncement}
+                  onClick={() => void handleSaveAnnouncement()}
+                  className="gradient-button rounded-full text-xs font-black px-5 shadow-sm"
+                >
+                  {savingAnnouncement && (
+                    <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {announcementText.trim() ? 'Salvar Anúncio 📢' : 'Remover Anúncio'}
+                </Button>
+              </div>
             </div>
           </div>
         </DialogContent>

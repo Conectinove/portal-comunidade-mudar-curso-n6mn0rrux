@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CheckCircle2,
@@ -6,18 +6,30 @@ import {
   ChevronRight,
   ChevronUp,
   ExternalLink,
-  Flame,
   Gift,
   LoaderCircle,
   PartyPopper,
+  Play,
+  RotateCcw,
   Sparkles,
   Trophy,
+  Video,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Progress } from '@/components/ui/progress'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Surface, Confetti } from '@/components/community/CommunityUI'
 import type { OnboardingStep, UserOnboardingRecord } from '@/types/community'
+import { markWelcomeVideoWatched } from '@/services/community'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
 interface OnboardingChecklistCardProps {
@@ -29,7 +41,12 @@ interface OnboardingChecklistCardProps {
   claimingReward: boolean
   onDismiss: () => void
   onClaimReward?: () => void
+  onStepCompleted?: () => void
 }
+
+// URL oficial do vídeo institucional/guia interativo de boas-vindas
+const WELCOME_VIDEO_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' // fallback embeddable ou demo
+const WELCOME_EMBED_URL = 'https://www.youtube.com/embed/ScMzIvxBSi4?autoplay=1&rel=0' // vídeo explicativo institucional
 
 export function OnboardingChecklistCard({
   steps,
@@ -40,15 +57,52 @@ export function OnboardingChecklistCard({
   claimingReward,
   onDismiss,
   onClaimReward,
+  onStepCompleted,
 }: OnboardingChecklistCardProps) {
   const [expanded, setExpanded] = useState(true)
   const [showConfetti, setShowConfetti] = useState(false)
+  const [videoModalOpen, setVideoModalOpen] = useState(false)
+  const [markingVideo, setMarkingVideo] = useState(false)
 
   const isAllDone = completedCount === totalCount
   const isRewardClaimed = Boolean(onboardingRecord?.reward_claimed)
 
+  // Verifica se o vídeo de boas-vindas já foi assistido
+  const welcomeStep = steps.find((s) => s.id === 'welcome_video')
+  const isVideoWatched = Boolean(
+    welcomeStep?.completed ||
+    (onboardingRecord?.completed_steps &&
+      Array.isArray(onboardingRecord.completed_steps) &&
+      onboardingRecord.completed_steps.includes('welcome_video')),
+  )
+
   // Próximo passo pendente
   const nextPendingStep = steps.find((s) => !s.completed)
+
+  const handleOpenVideo = () => {
+    setVideoModalOpen(true)
+  }
+
+  const handleMarkVideoWatched = async () => {
+    if (isVideoWatched) return
+    setMarkingVideo(true)
+    try {
+      const ok = await markWelcomeVideoWatched()
+      if (ok) {
+        setShowConfetti(true)
+        toast.success('Guia de boas-vindas assistido! Passo concluído na trilha. 🎉', {
+          icon: '✨',
+        })
+        onStepCompleted?.()
+      } else {
+        toast.error('Não foi possível registrar o progresso do vídeo.')
+      }
+    } catch {
+      toast.error('Erro ao registrar a conclusão do vídeo.')
+    } finally {
+      setMarkingVideo(false)
+    }
+  }
 
   return (
     <>
@@ -105,6 +159,69 @@ export function OnboardingChecklistCard({
           </div>
         </div>
 
+        {/* Banner Interativo de Vídeo de Boas-Vindas em Destaque */}
+        <div
+          id="video-boas-vindas"
+          className={cn(
+            'mt-4 relative overflow-hidden rounded-2xl border transition-all p-4',
+            isVideoWatched
+              ? 'border-emerald-200/80 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-violet-500/5 dark:border-emerald-900/40 dark:bg-emerald-950/20'
+              : 'border-pink-200/80 bg-gradient-to-r from-pink-500/15 via-purple-500/15 to-violet-600/15 shadow-md shadow-pink-500/10 dark:border-pink-900/60 dark:from-pink-950/40 dark:via-purple-950/30',
+          )}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleOpenVideo}
+                className="relative group flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 via-rose-500 to-violet-600 text-white shadow-md shadow-pink-500/30 hover:scale-105 active:scale-95 transition"
+                title="Assistir ao vídeo de boas-vindas"
+              >
+                <Play className="h-5 w-5 fill-current ml-0.5 group-hover:scale-110 transition" />
+                <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-pink-500" />
+                </span>
+              </button>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-pink-700 dark:text-pink-300">
+                    🎬 Guia Interativo em Vídeo
+                  </span>
+                  {isVideoWatched ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.2 text-[9px] font-black uppercase text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                      <CheckCircle2 className="h-3 w-3" /> Assistido
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-pink-100 px-2 py-0.2 text-[9px] font-black uppercase text-pink-800 dark:bg-pink-950 dark:text-pink-300">
+                      Recomendado
+                    </span>
+                  )}
+                </div>
+                <h4 className="text-sm font-black text-foreground">
+                  Boas-vindas à Comunidade MudarCurso & Metodologia 360
+                </h4>
+                <p className="text-xs text-muted-foreground line-clamp-1">
+                  Aprenda como acumular XP, manter sua ofensiva, participar de grupos e aproveitar
+                  as aulas.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <Button
+                onClick={handleOpenVideo}
+                size="sm"
+                className="gradient-button rounded-full text-xs font-black h-8 px-4 shadow-sm"
+              >
+                <Play className="mr-1.5 h-3.5 w-3.5 fill-current" />
+                {isVideoWatched ? 'Reassistir Guia' : 'Dar o Play Agora'}
+              </Button>
+            </div>
+          </div>
+        </div>
+
         {/* Barra de Progresso em Gradiente */}
         <div className="mt-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-black">
@@ -141,15 +258,26 @@ export function OnboardingChecklistCard({
                 </span>
               </div>
             </div>
-            <Link to={nextPendingStep.actionUrl}>
+            {nextPendingStep.id === 'welcome_video' ? (
               <Button
                 size="sm"
+                onClick={handleOpenVideo}
                 className="gradient-button rounded-full h-7 px-3 text-[11px] font-black shrink-0"
               >
                 {nextPendingStep.actionLabel}
-                <ExternalLink className="ml-1 h-3 w-3" />
+                <Play className="ml-1 h-3 w-3 fill-current" />
               </Button>
-            </Link>
+            ) : (
+              <Link to={nextPendingStep.actionUrl}>
+                <Button
+                  size="sm"
+                  className="gradient-button rounded-full h-7 px-3 text-[11px] font-black shrink-0"
+                >
+                  {nextPendingStep.actionLabel}
+                  <ExternalLink className="ml-1 h-3 w-3" />
+                </Button>
+              </Link>
+            )}
           </div>
         )}
 
@@ -231,18 +359,29 @@ export function OnboardingChecklistCard({
                       </div>
                     </div>
 
-                    {!step.completed && (
-                      <Link to={step.actionUrl} className="shrink-0">
+                    {!step.completed &&
+                      (step.id === 'welcome_video' ? (
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-7 px-2 text-[10px] font-extrabold text-violet-600 hover:text-violet-700 hover:bg-violet-100/50 dark:text-violet-400 rounded-full"
-                          title={step.actionLabel}
+                          onClick={handleOpenVideo}
+                          className="h-7 px-2 text-[10px] font-extrabold text-violet-600 hover:text-violet-700 hover:bg-violet-100/50 dark:text-violet-400 rounded-full shrink-0"
+                          title="Assistir vídeo de boas-vindas"
                         >
-                          Ir <ChevronRight className="ml-0.5 h-3 w-3" />
+                          Ver <Play className="ml-0.5 h-3 w-3 fill-current" />
                         </Button>
-                      </Link>
-                    )}
+                      ) : (
+                        <Link to={step.actionUrl} className="shrink-0">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-[10px] font-extrabold text-violet-600 hover:text-violet-700 hover:bg-violet-100/50 dark:text-violet-400 rounded-full"
+                            title={step.actionLabel}
+                          >
+                            Ir <ChevronRight className="ml-0.5 h-3 w-3" />
+                          </Button>
+                        </Link>
+                      ))}
                   </div>
                 )
               })}
@@ -250,6 +389,128 @@ export function OnboardingChecklistCard({
           </div>
         )}
       </Surface>
+
+      {/* Modal Interativo do Player de Vídeo de Boas-Vindas */}
+      <Dialog open={videoModalOpen} onOpenChange={setVideoModalOpen}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl rounded-[28px] border-violet-200 dark:border-violet-900">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <span className="soft-badge text-[10px] font-black uppercase">
+                Trilha de Boas-Vindas · Planner 360
+              </span>
+              <span className="text-xs text-muted-foreground font-semibold">3 min de duração</span>
+            </div>
+            <DialogTitle className="text-xl font-black text-foreground">
+              Guia de Boas-Vindas à Comunidade MudarCurso 🎓
+            </DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
+              Descubra os principais recursos da plataforma: ranking de XP, Sala de Aula, grupos de
+              estudos com chat em tempo real, duelos de amigos e simulados semanais.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Player de Vídeo Responsivo com visual e controles modernos */}
+            <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-xl ring-1 ring-violet-500/20">
+              <iframe
+                src={WELCOME_EMBED_URL}
+                title="Guia Interativo de Boas-Vindas da Comunidade MudarCurso"
+                className="h-full w-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+
+            {/* Dicas dos Primeiros Passos Destacados */}
+            <div className="grid gap-2.5 sm:grid-cols-3 pt-1">
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3 dark:border-violet-900/40 dark:bg-card/50">
+                <span className="text-base mb-1 block">🔥</span>
+                <strong className="block text-xs font-black text-foreground">
+                  Ofensiva Diária
+                </strong>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Estude todos os dias para manter sua chama acesa e subir de nível.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-pink-100 bg-pink-50/50 p-3 dark:border-pink-900/40 dark:bg-card/50">
+                <span className="text-base mb-1 block">🏆</span>
+                <strong className="block text-xs font-black text-foreground">Ranking & XP</strong>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Cada aula concluída, simulado ou interação no feed rende XP valioso.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-amber-100 bg-amber-50/50 p-3 dark:border-amber-900/40 dark:bg-card/50">
+                <span className="text-base mb-1 block">👥</span>
+                <strong className="block text-xs font-black text-foreground">
+                  Grupos de Estudo
+                </strong>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Tire dúvidas em tempo real com colegas e fique atento aos anúncios fixados.
+                </p>
+              </div>
+            </div>
+
+            {/* Ações de Conclusão */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-violet-100 dark:border-violet-900/40">
+              <div className="text-xs text-muted-foreground">
+                {isVideoWatched ? (
+                  <span className="inline-flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="h-4 w-4" /> Passo concluído! Você já assistiu a este
+                    guia.
+                  </span>
+                ) : (
+                  <span>Clique abaixo para marcar como assistido e avançar na sua trilha.</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setVideoModalOpen(false)}
+                  className="rounded-full text-xs font-extrabold h-9 px-4"
+                >
+                  Fechar
+                </Button>
+
+                {!isVideoWatched ? (
+                  <Button
+                    size="sm"
+                    disabled={markingVideo}
+                    onClick={() => {
+                      void handleMarkVideoWatched().then(() => {
+                        setVideoModalOpen(false)
+                      })
+                    }}
+                    className="gradient-button rounded-full text-xs font-black h-9 px-5 shadow-md"
+                  >
+                    {markingVideo ? (
+                      <LoaderCircle className="mr-1.5 h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="mr-1.5 h-4 w-4" />
+                    )}
+                    Marcar como Assistido (+Avançar)
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setShowConfetti(true)
+                      setVideoModalOpen(false)
+                    }}
+                    className="rounded-full text-xs font-black h-9 px-4 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                  >
+                    Concluído ✓
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
