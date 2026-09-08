@@ -1,0 +1,1056 @@
+import { useEffect, useState } from 'react'
+import {
+  AlertTriangle,
+  Award,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Eye,
+  Gift,
+  GraduationCap,
+  MessageSquareText,
+  Package,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Sliders,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  UserX,
+  Users,
+  XCircle,
+} from 'lucide-react'
+import { Navigate } from 'react-router-dom'
+import { toast } from 'sonner'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
+import { useAuth } from '@/contexts/AuthContext'
+import { cn } from '@/lib/utils'
+import {
+  createReward,
+  deleteReward,
+  getAppSetting,
+  listClassroomLessons,
+  listEvents,
+  listMembers,
+  listPendingPosts,
+  listRedemptions,
+  listRewards,
+  listUsers,
+  moderatePost,
+  setAppSetting,
+  updateRedemptionStatus,
+  updateReward,
+  updateUserRoleAndStatus,
+} from '@/services/community'
+import type { PostRecord, RedemptionRecord, RewardRecord, UserRecord } from '@/types/community'
+
+export default function Admin() {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+
+  // Métricas
+  const [loadingStats, setLoadingStats] = useState(true)
+  const [stats, setStats] = useState({
+    membersCount: 0,
+    postsCount: 0,
+    eventsCount: 0,
+    lessonsCount: 0,
+    pendingRedemptionsCount: 0,
+    pendingPostsCount: 0,
+  })
+
+  // Moderação de Posts
+  const [pendingPosts, setPendingPosts] = useState<PostRecord[]>([])
+  const [loadingPosts, setLoadingPosts] = useState(false)
+  const [moderatingId, setModeratingId] = useState<string | null>(null)
+  const [moderateBeforePublish, setModerateBeforePublish] = useState(false)
+  const [savingSetting, setSavingSetting] = useState(false)
+
+  // Recompensas
+  const [rewards, setRewards] = useState<RewardRecord[]>([])
+  const [redemptions, setRedemptions] = useState<RedemptionRecord[]>([])
+  const [loadingRewards, setLoadingRewards] = useState(false)
+  const [rewardModalOpen, setRewardModalOpen] = useState(false)
+  const [editingReward, setEditingReward] = useState<RewardRecord | null>(null)
+  const [rewardForm, setRewardForm] = useState({
+    name: '',
+    description: '',
+    xp_cost: 300,
+    icon: '🎁',
+    stock: 50,
+    active: true,
+  })
+  const [savingReward, setSavingReward] = useState(false)
+
+  // Membros
+  const [members, setMembers] = useState<UserRecord[]>([])
+  const [memberSearch, setMemberSearch] = useState('')
+  const [loadingMembers, setLoadingMembers] = useState(false)
+  const [busyMemberId, setBusyMemberId] = useState<string | null>(null)
+
+  // Carregar visão geral
+  const loadOverview = async () => {
+    setLoadingStats(true)
+    try {
+      const [allUsers, pendingP, evs, lessons, redemps, modSetting] = await Promise.all([
+        listUsers(),
+        listPendingPosts(),
+        listEvents(),
+        listClassroomLessons(true),
+        listRedemptions(),
+        getAppSetting('moderate_posts'),
+      ])
+      const pendingRedemptions = redemps.filter((r) => r.status !== 'concluido')
+      setStats({
+        membersCount: allUsers.length,
+        postsCount: 50, // placeholder referencial
+        eventsCount: evs.length,
+        lessonsCount: lessons.filter((l) => l.published).length,
+        pendingRedemptionsCount: pendingRedemptions.length,
+        pendingPostsCount: pendingP.length,
+      })
+      setPendingPosts(pendingP)
+      setModerateBeforePublish(modSetting)
+      setRewards(await listRewards(true))
+      setRedemptions(redemps)
+      setMembers(allUsers)
+    } catch {
+      toast.error('Erro ao carregar dados do painel administrativo.')
+    } finally {
+      setLoadingStats(false)
+    }
+  }
+
+  useEffect(() => {
+    if (isAdmin) {
+      void loadOverview()
+    }
+  }, [isAdmin])
+
+  // Se não for admin, redireciona
+  if (!isAdmin) {
+    return <Navigate to="/comunidade" replace />
+  }
+
+  // Alterar toggle de moderação
+  const handleToggleModeration = async (checked: boolean) => {
+    setSavingSetting(true)
+    try {
+      await setAppSetting('moderate_posts', checked)
+      setModerateBeforePublish(checked)
+      toast.success(
+        checked
+          ? 'Moderação ativada: novos posts precisarão de aprovação antes de aparecer no feed.'
+          : 'Moderação flexibilizada: novos posts serão publicados diretamente.',
+      )
+    } catch {
+      toast.error('Falha ao atualizar configuração de moderação.')
+    } finally {
+      setSavingSetting(false)
+    }
+  }
+
+  // Aprovar ou reprovar post
+  const handleModeratePost = async (postId: string, status: 'publicado' | 'reprovado') => {
+    setModeratingId(postId)
+    try {
+      await moderatePost(postId, status)
+      setPendingPosts((prev) => prev.filter((p) => p.id !== postId))
+      setStats((prev) => ({
+        ...prev,
+        pendingPostsCount: Math.max(0, prev.pendingPostsCount - 1),
+      }))
+      toast.success(
+        status === 'publicado'
+          ? 'Publicação aprovada e visível no feed! 🚀'
+          : 'Publicação reprovada.',
+      )
+    } catch {
+      toast.error('Não foi possível moderar este post.')
+    } finally {
+      setModeratingId(null)
+    }
+  }
+
+  // Abrir modal de criação/edição de recompensa
+  const openNewRewardModal = () => {
+    setEditingReward(null)
+    setRewardForm({
+      name: '',
+      description: '',
+      xp_cost: 300,
+      icon: '🎁',
+      stock: 50,
+      active: true,
+    })
+    setRewardModalOpen(true)
+  }
+
+  const openEditRewardModal = (reward: RewardRecord) => {
+    setEditingReward(reward)
+    setRewardForm({
+      name: reward.name,
+      description: reward.description || '',
+      xp_cost: reward.xp_cost,
+      icon: reward.icon || '🎁',
+      stock: reward.stock ?? 100,
+      active: reward.active ?? true,
+    })
+    setRewardModalOpen(true)
+  }
+
+  const handleSaveReward = async () => {
+    if (!rewardForm.name.trim()) {
+      toast.error('Nome da recompensa é obrigatório.')
+      return
+    }
+    setSavingReward(true)
+    try {
+      if (editingReward) {
+        const updated = await updateReward(editingReward.id, rewardForm)
+        setRewards((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+        toast.success('Recompensa atualizada com sucesso!')
+      } else {
+        const created = await createReward(rewardForm)
+        setRewards((prev) => [...prev, created])
+        toast.success('Nova recompensa cadastrada!')
+      }
+      setRewardModalOpen(false)
+    } catch {
+      toast.error('Não foi possível salvar a recompensa.')
+    } finally {
+      setSavingReward(false)
+    }
+  }
+
+  const handleDeleteReward = async (id: string) => {
+    if (!confirm('Tem certeza que deseja excluir esta recompensa?')) return
+    try {
+      await deleteReward(id)
+      setRewards((prev) => prev.filter((r) => r.id !== id))
+      toast.success('Recompensa excluída.')
+    } catch {
+      toast.error('Não foi possível excluir a recompensa.')
+    }
+  }
+
+  const handleToggleRedemption = async (
+    redemption: RedemptionRecord,
+    newStatus: 'pendente' | 'concluido',
+  ) => {
+    try {
+      const updated = await updateRedemptionStatus(redemption.id, newStatus)
+      setRedemptions((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+      setStats((prev) => ({
+        ...prev,
+        pendingRedemptionsCount:
+          newStatus === 'concluido'
+            ? Math.max(0, prev.pendingRedemptionsCount - 1)
+            : prev.pendingRedemptionsCount + 1,
+      }))
+      toast.success(
+        newStatus === 'concluido'
+          ? 'Resgate marcado como concluído/entregue! 📦'
+          : 'Resgate revertido para pendente.',
+      )
+    } catch {
+      toast.error('Não foi possível alterar status do resgate.')
+    }
+  }
+
+  // Gerenciamento de Membros
+  const handleToggleRole = async (targetUser: UserRecord) => {
+    const nextRole = targetUser.role === 'admin' ? 'member' : 'admin'
+    if (targetUser.id === user?.id && nextRole === 'member') {
+      if (
+        !confirm('Atenção: você está removendo seu próprio papel de administrador. Tem certeza?')
+      ) {
+        return
+      }
+    }
+    setBusyMemberId(targetUser.id)
+    try {
+      const updated = await updateUserRoleAndStatus(targetUser.id, { role: nextRole })
+      setMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
+      toast.success(
+        `Papel de ${targetUser.name} alterado para ${nextRole === 'admin' ? 'Administrador' : 'Membro standard'}.`,
+      )
+    } catch {
+      toast.error('Não foi possível atualizar o papel do usuário.')
+    } finally {
+      setBusyMemberId(null)
+    }
+  }
+
+  const handleToggleDisable = async (targetUser: UserRecord) => {
+    if (targetUser.id === user?.id) {
+      toast.error('Você não pode desativar sua própria conta de administrador.')
+      return
+    }
+    const nextDisabled = !targetUser.disabled
+    setBusyMemberId(targetUser.id)
+    try {
+      const updated = await updateUserRoleAndStatus(targetUser.id, { disabled: nextDisabled })
+      setMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
+      toast.success(
+        nextDisabled
+          ? `Conta de ${targetUser.name} foi desativada.`
+          : `Conta de ${targetUser.name} foi reativada.`,
+      )
+    } catch {
+      toast.error('Não foi possível alterar status da conta.')
+    } finally {
+      setBusyMemberId(null)
+    }
+  }
+
+  const filteredMembers = members.filter((m) => {
+    if (!memberSearch.trim()) return true
+    const term = memberSearch.toLowerCase()
+    return (
+      (m.name || '').toLowerCase().includes(term) || (m.email || '').toLowerCase().includes(term)
+    )
+  })
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        eyebrow="PAINEL EXCLUSIVO ADMIN"
+        title="Administração da Comunidade"
+        description="Gestão de moderação de publicações, catálogo de recompensas e resgates, permissões de membros e configurações operacionais."
+        action={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadOverview()}
+              disabled={loadingStats}
+              className="rounded-full text-xs font-bold"
+            >
+              <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', loadingStats && 'animate-spin')} />
+              Atualizar dados
+            </Button>
+            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-3 py-1 text-xs font-black text-violet-800 dark:bg-violet-900/60 dark:text-violet-200">
+              <ShieldCheck className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              Admin: {user.name}
+            </span>
+          </div>
+        }
+      />
+
+      {/* Grid de Métricas Principais */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <Surface className="p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span className="text-xs font-extrabold uppercase tracking-wider">Membros</span>
+            <Users className="h-4 w-4 text-violet-500" />
+          </div>
+          <div className="mt-2">
+            <span className="text-2xl font-black">{stats.membersCount}</span>
+            <span className="block text-[11px] font-bold text-muted-foreground">
+              Cadastrados no portal
+            </span>
+          </div>
+        </Surface>
+
+        <Surface className="p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span className="text-xs font-extrabold uppercase tracking-wider">
+              Aulas Publicadas
+            </span>
+            <GraduationCap className="h-4 w-4 text-pink-500" />
+          </div>
+          <div className="mt-2">
+            <span className="text-2xl font-black text-pink-600 dark:text-pink-400">
+              {stats.lessonsCount}
+            </span>
+            <span className="block text-[11px] font-bold text-muted-foreground">
+              Na Sala de Aula
+            </span>
+          </div>
+        </Surface>
+
+        <Surface className="p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span className="text-xs font-extrabold uppercase tracking-wider">Eventos</span>
+            <CalendarDays className="h-4 w-4 text-amber-500" />
+          </div>
+          <div className="mt-2">
+            <span className="text-2xl font-black text-amber-600 dark:text-amber-400">
+              {stats.eventsCount}
+            </span>
+            <span className="block text-[11px] font-bold text-muted-foreground">
+              Lives e workshops
+            </span>
+          </div>
+        </Surface>
+
+        <Surface
+          className={cn(
+            'p-4 flex flex-col justify-between',
+            stats.pendingPostsCount > 0 &&
+              'border-amber-300 bg-amber-50/40 dark:border-amber-800 dark:bg-amber-950/20',
+          )}
+        >
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span className="text-xs font-extrabold uppercase tracking-wider">Posts Pendentes</span>
+            <MessageSquareText className="h-4 w-4 text-amber-500" />
+          </div>
+          <div className="mt-2">
+            <span className="text-2xl font-black text-amber-600 dark:text-amber-400">
+              {stats.pendingPostsCount}
+            </span>
+            <span className="block text-[11px] font-bold text-muted-foreground">
+              Aguardando aprovação
+            </span>
+          </div>
+        </Surface>
+
+        <Surface
+          className={cn(
+            'p-4 flex flex-col justify-between',
+            stats.pendingRedemptionsCount > 0 &&
+              'border-violet-300 bg-violet-50/40 dark:border-violet-800 dark:bg-violet-950/20',
+          )}
+        >
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span className="text-xs font-extrabold uppercase tracking-wider">
+              Resgates Pendentes
+            </span>
+            <Gift className="h-4 w-4 text-violet-500" />
+          </div>
+          <div className="mt-2">
+            <span className="text-2xl font-black text-violet-600 dark:text-violet-400">
+              {stats.pendingRedemptionsCount}
+            </span>
+            <span className="block text-[11px] font-bold text-muted-foreground">
+              Recompensas para entregar
+            </span>
+          </div>
+        </Surface>
+      </div>
+
+      {/* Tabs Principais */}
+      <Tabs defaultValue="posts" className="space-y-4">
+        <TabsList className="h-11 rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5">
+          <TabsTrigger value="posts" className="rounded-xl font-black text-xs gap-1.5">
+            <MessageSquareText className="h-3.5 w-3.5" />
+            Moderar Posts
+            {pendingPosts.length > 0 && (
+              <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.2 text-[10px] text-white">
+                {pendingPosts.length}
+              </span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="rewards" className="rounded-xl font-black text-xs gap-1.5">
+            <Gift className="h-3.5 w-3.5" />
+            Recompensas & Resgates
+            {stats.pendingRedemptionsCount > 0 && (
+              <span className="ml-1 rounded-full bg-violet-500 px-1.5 py-0.2 text-[10px] text-white">
+                {stats.pendingRedemptionsCount}
+              </span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="members" className="rounded-xl font-black text-xs gap-1.5">
+            <Users className="h-3.5 w-3.5" />
+            Gerenciar Membros ({members.length})
+          </TabsTrigger>
+          <TabsTrigger value="settings" className="rounded-xl font-black text-xs gap-1.5">
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Configurações do Admin
+          </TabsTrigger>
+        </TabsList>
+
+        {/* TAB 1: MODERAÇÃO DE POSTS */}
+        <TabsContent value="posts" className="space-y-4">
+          <Surface className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-gradient-to-r from-violet-50/50 to-pink-50/40 dark:from-violet-950/20 dark:to-pink-950/10">
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-500 text-white">
+                <Sliders className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="font-black text-sm">Moderar posts antes de publicar</h4>
+                <p className="text-xs text-muted-foreground">
+                  Quando ligado, publicações de membros comuns entram como "pendente" e só aparecem
+                  no Feed após aprovação.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-bold text-muted-foreground">
+                {moderateBeforePublish ? 'Ativada' : 'Desativada'}
+              </span>
+              <Switch
+                checked={moderateBeforePublish}
+                disabled={savingSetting}
+                onCheckedChange={handleToggleModeration}
+              />
+            </div>
+          </Surface>
+
+          {pendingPosts.length === 0 ? (
+            <Surface className="p-10 text-center">
+              <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <h3 className="mt-3 text-base font-black">Nenhum post pendente de moderação!</h3>
+              <p className="mt-1 text-xs text-muted-foreground max-w-sm mx-auto">
+                Todas as publicações estão aprovadas e em conformidade. Quando surgirem novas
+                publicações pendentes, elas aparecerão listadas aqui para análise.
+              </p>
+            </Surface>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">
+                  Fila de moderação ({pendingPosts.length})
+                </span>
+              </div>
+              {pendingPosts.map((post) => (
+                <Surface key={post.id} className="p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <MemberAvatar user={post.expand?.author} size="sm" />
+                      <div>
+                        <strong className="block text-xs font-black">
+                          {post.expand?.author?.name || 'Membro'}
+                        </strong>
+                        <span className="text-[11px] text-muted-foreground">
+                          {new Date(post.created).toLocaleString('pt-BR')}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                      Pendente de Aprovação
+                    </span>
+                  </div>
+
+                  <p className="mt-3 text-xs leading-relaxed text-foreground whitespace-pre-wrap rounded-xl bg-violet-50/40 p-3 dark:bg-white/[0.02]">
+                    {post.content}
+                  </p>
+
+                  <div className="mt-4 flex items-center justify-end gap-2 border-t border-violet-100 pt-3 dark:border-violet-900/50">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={moderatingId === post.id}
+                      onClick={() => handleModeratePost(post.id, 'reprovado')}
+                      className="rounded-full text-xs font-bold text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400"
+                    >
+                      <XCircle className="mr-1.5 h-3.5 w-3.5" />
+                      Reprovar
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={moderatingId === post.id}
+                      onClick={() => handleModeratePost(post.id, 'publicado')}
+                      className="gradient-button rounded-full text-xs font-black px-4 shadow-sm"
+                    >
+                      <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                      Aprovar Publicação
+                    </Button>
+                  </div>
+                </Surface>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* TAB 2: RECOMPENSAS E RESGATES */}
+        <TabsContent value="rewards" className="space-y-6">
+          {/* Seção Catálogo */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black">Catálogo de Recompensas</h3>
+                <p className="text-xs text-muted-foreground">
+                  Crie, edite e pause itens resgatáveis por XP na loja da comunidade.
+                </p>
+              </div>
+              <Button
+                onClick={openNewRewardModal}
+                className="gradient-button rounded-full text-xs font-black shadow-sm"
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                Nova Recompensa
+              </Button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {rewards.map((r) => (
+                <Surface
+                  key={r.id}
+                  className={cn(
+                    'p-4 flex flex-col justify-between',
+                    !r.active && 'opacity-60 border-dashed',
+                  )}
+                >
+                  <div>
+                    <div className="flex items-start justify-between">
+                      <span className="text-2xl">{r.icon}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={cn(
+                            'rounded-full px-2 py-0.5 text-[10px] font-black',
+                            r.active
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
+                          )}
+                        >
+                          {r.active ? 'Ativo' : 'Inativo'}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditRewardModal(r)}
+                          className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-violet-600"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteReward(r.id)}
+                          className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <h4 className="mt-2 text-sm font-black">{r.name}</h4>
+                    <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+                      {r.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-violet-100 pt-3 text-xs dark:border-violet-900/50">
+                    <span className="font-extrabold text-violet-600 dark:text-violet-400">
+                      {r.xp_cost} XP
+                    </span>
+                    <span className="text-muted-foreground font-bold">
+                      Estoque: {r.stock ?? 'Ilimitado'}
+                    </span>
+                  </div>
+                </Surface>
+              ))}
+            </div>
+          </div>
+
+          {/* Seção Resgates */}
+          <div className="space-y-3 pt-4 border-t border-violet-100 dark:border-violet-900">
+            <div>
+              <h3 className="text-base font-black">Histórico e Gestão de Resgates</h3>
+              <p className="text-xs text-muted-foreground">
+                Acompanhe os pedidos de resgate feitos pelos alunos e marque como concluídos após
+                entrega.
+              </p>
+            </div>
+
+            {redemptions.length === 0 ? (
+              <Surface className="p-8 text-center">
+                <Package className="mx-auto h-8 w-8 text-muted-foreground" />
+                <p className="mt-2 text-xs font-bold text-muted-foreground">
+                  Nenhum resgate registrado ainda.
+                </p>
+              </Surface>
+            ) : (
+              <Surface className="overflow-hidden p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-violet-100 bg-violet-50/50 font-black text-muted-foreground dark:border-violet-900 dark:bg-white/[0.02]">
+                      <tr>
+                        <th className="p-3">Membro</th>
+                        <th className="p-3">Recompensa</th>
+                        <th className="p-3">Data</th>
+                        <th className="p-3">Status</th>
+                        <th className="p-3 text-right">Ação</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-violet-100 dark:divide-violet-900/40">
+                      {redemptions.map((red) => {
+                        const isDone = red.status === 'concluido'
+                        return (
+                          <tr
+                            key={red.id}
+                            className="hover:bg-violet-50/30 dark:hover:bg-white/[0.01]"
+                          >
+                            <td className="p-3">
+                              <div className="flex items-center gap-2">
+                                <MemberAvatar user={red.expand?.user} size="sm" />
+                                <div>
+                                  <strong className="block">
+                                    {red.expand?.user?.name || 'Membro'}
+                                  </strong>
+                                  <span className="text-[10px] text-muted-foreground">
+                                    {red.expand?.user?.email || ''}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="p-3">
+                              <span className="font-extrabold flex items-center gap-1.5">
+                                <span>{red.expand?.reward?.icon || '🎁'}</span>
+                                {red.expand?.reward?.name || 'Item'}
+                              </span>
+                            </td>
+                            <td className="p-3 text-muted-foreground">
+                              {new Date(red.created).toLocaleDateString('pt-BR')}
+                            </td>
+                            <td className="p-3">
+                              <span
+                                className={cn(
+                                  'rounded-full px-2.5 py-0.5 text-[10px] font-black',
+                                  isDone
+                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+                                )}
+                              >
+                                {isDone ? 'Entregue / Concluído' : 'Pendente de Entrega'}
+                              </span>
+                            </td>
+                            <td className="p-3 text-right">
+                              <Button
+                                size="sm"
+                                variant={isDone ? 'ghost' : 'outline'}
+                                onClick={() =>
+                                  handleToggleRedemption(red, isDone ? 'pendente' : 'concluido')
+                                }
+                                className="h-7 rounded-full text-xs font-bold"
+                              >
+                                {isDone ? 'Marcar Pendente' : 'Marcar Entregue'}
+                              </Button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Surface>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* TAB 3: GERENCIAR MEMBROS */}
+        <TabsContent value="members" className="space-y-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-black">Diretório de Membros</h3>
+              <p className="text-xs text-muted-foreground">
+                Pesquise alunos, gerencie permissões de administrador e status de contas.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={memberSearch}
+                onChange={(e) => setMemberSearch(e.target.value)}
+                placeholder="Buscar por nome ou e-mail…"
+                className="pl-9 rounded-full text-xs h-9"
+              />
+            </div>
+          </div>
+
+          <Surface className="overflow-hidden p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-violet-100 bg-violet-50/50 font-black text-muted-foreground dark:border-violet-900 dark:bg-white/[0.02]">
+                  <tr>
+                    <th className="p-3">Membro</th>
+                    <th className="p-3">Papel</th>
+                    <th className="p-3">Nível / XP</th>
+                    <th className="p-3">Ofensiva</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-violet-100 dark:divide-violet-900/40">
+                  {filteredMembers.map((m) => {
+                    const isMAdmin = m.role === 'admin'
+                    const isMDisabled = Boolean(m.disabled)
+                    const isBusy = busyMemberId === m.id
+
+                    return (
+                      <tr
+                        key={m.id}
+                        className={cn(
+                          'hover:bg-violet-50/30 dark:hover:bg-white/[0.01]',
+                          isMDisabled && 'opacity-50 bg-rose-50/20',
+                        )}
+                      >
+                        <td className="p-3">
+                          <div className="flex items-center gap-2.5">
+                            <MemberAvatar user={m} size="sm" />
+                            <div>
+                              <strong className="block font-black">{m.name}</strong>
+                              <span className="text-[10px] text-muted-foreground">
+                                {m.email || 'Sem e-mail'}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <span
+                            className={cn(
+                              'rounded-full px-2.5 py-0.5 text-[10px] font-black',
+                              isMAdmin
+                                ? 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200'
+                                : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
+                            )}
+                          >
+                            {isMAdmin ? 'Admin' : 'Membro'}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <span className="font-extrabold text-violet-600 dark:text-violet-400">
+                            Nv {m.level || 1} · {m.xp_total || 0} XP
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <span className="font-bold text-amber-600 dark:text-amber-400">
+                            🔥 {m.streak || 1}d
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <span
+                            className={cn(
+                              'rounded-full px-2 py-0.5 text-[10px] font-bold',
+                              isMDisabled
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+                            )}
+                          >
+                            {isMDisabled ? 'Desativado' : 'Ativo'}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={isBusy}
+                              onClick={() => handleToggleRole(m)}
+                              className="h-7 rounded-full text-[11px] font-bold"
+                              title={
+                                isMAdmin
+                                  ? 'Rebaixar para membro standard'
+                                  : 'Promover a administrador'
+                              }
+                            >
+                              {isMAdmin ? (
+                                <>
+                                  <UserX className="mr-1 h-3 w-3" />
+                                  Tornar Membro
+                                </>
+                              ) : (
+                                <>
+                                  <UserCheck className="mr-1 h-3 w-3" />
+                                  Tornar Admin
+                                </>
+                              )}
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={isBusy || m.id === user.id}
+                              onClick={() => handleToggleDisable(m)}
+                              className={cn(
+                                'h-7 rounded-full text-[11px] font-bold',
+                                isMDisabled
+                                  ? 'text-emerald-600 hover:bg-emerald-50'
+                                  : 'text-rose-600 hover:bg-rose-50',
+                              )}
+                              title={isMDisabled ? 'Reativar conta' : 'Desativar conta'}
+                            >
+                              {isMDisabled ? 'Reativar' : 'Desativar'}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Surface>
+        </TabsContent>
+
+        {/* TAB 4: CONFIGURAÇÕES DO ADMIN */}
+        <TabsContent value="settings" className="space-y-4">
+          <Surface className="p-5 space-y-4">
+            <h3 className="text-base font-black">Regras e Políticas Operacionais</h3>
+            <p className="text-xs text-muted-foreground">
+              Ajustes globais do ambiente que afetam todos os usuários da Comunidade MudarCurso.
+            </p>
+
+            <div className="divide-y divide-violet-100 dark:divide-violet-900/50">
+              <div className="flex items-center justify-between py-3">
+                <div>
+                  <strong className="block text-sm font-black">Moderação Prévia de Posts</strong>
+                  <span className="text-xs text-muted-foreground">
+                    Exigir que novos posts criados por membros passem por validação nesta tela antes
+                    de aparecerem no feed público.
+                  </span>
+                </div>
+                <Switch
+                  checked={moderateBeforePublish}
+                  disabled={savingSetting}
+                  onCheckedChange={handleToggleModeration}
+                />
+              </div>
+
+              <div className="flex items-center justify-between py-3">
+                <div>
+                  <strong className="block text-sm font-black">
+                    Emissão de Certificados Automática
+                  </strong>
+                  <span className="text-xs text-muted-foreground">
+                    Permitir que os estudantes emitam certificados em PDF autenticados ao concluir
+                    100% das aulas publicadas da trilha.
+                  </span>
+                </div>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-black text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  Sempre Ativo
+                </span>
+              </div>
+            </div>
+          </Surface>
+        </TabsContent>
+      </Tabs>
+
+      {/* MODAL DE CRIAÇÃO / EDIÇÃO DE RECOMPENSA */}
+      <Dialog open={rewardModalOpen} onOpenChange={setRewardModalOpen}>
+        <DialogContent className="rounded-3xl border-violet-100 sm:max-w-md dark:border-violet-900">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black">
+              {editingReward ? 'Editar Recompensa' : 'Nova Recompensa'}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Cadastre um item resgatável com os pontos de experiência dos alunos.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="text-xs font-bold text-muted-foreground block mb-1">
+                Nome do Item
+              </label>
+              <Input
+                value={rewardForm.name}
+                onChange={(e) => setRewardForm({ ...rewardForm, name: e.target.value })}
+                placeholder="Ex.: E-book Planner 360 de Redação"
+                className="rounded-xl text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-muted-foreground block mb-1">
+                Descrição
+              </label>
+              <Input
+                value={rewardForm.description}
+                onChange={(e) => setRewardForm({ ...rewardForm, description: e.target.value })}
+                placeholder="Ex.: Guia completo em PDF com 10 modelos nota 1000."
+                className="rounded-xl text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="text-xs font-bold text-muted-foreground block mb-1">
+                  Emoji / Ícone
+                </label>
+                <Input
+                  value={rewardForm.icon}
+                  onChange={(e) => setRewardForm({ ...rewardForm, icon: e.target.value })}
+                  placeholder="🎁"
+                  maxLength={4}
+                  className="rounded-xl text-center text-base"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground block mb-1">
+                  Custo em XP
+                </label>
+                <Input
+                  type="number"
+                  value={rewardForm.xp_cost}
+                  onChange={(e) =>
+                    setRewardForm({ ...rewardForm, xp_cost: Number(e.target.value) || 0 })
+                  }
+                  className="rounded-xl text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground block mb-1">
+                  Estoque
+                </label>
+                <Input
+                  type="number"
+                  value={rewardForm.stock}
+                  onChange={(e) =>
+                    setRewardForm({ ...rewardForm, stock: Number(e.target.value) || 0 })
+                  }
+                  className="rounded-xl text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl bg-violet-50/50 p-3 dark:bg-white/5">
+              <div>
+                <strong className="block text-xs font-black">Disponível para Resgate</strong>
+                <span className="text-[11px] text-muted-foreground">
+                  Alunos verão este item ativo no catálogo.
+                </span>
+              </div>
+              <Switch
+                checked={rewardForm.active}
+                onCheckedChange={(val) => setRewardForm({ ...rewardForm, active: val })}
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setRewardModalOpen(false)}
+              className="rounded-full text-xs font-bold"
+            >
+              Cancelar
+            </Button>
+            <Button
+              size="sm"
+              disabled={savingReward}
+              onClick={handleSaveReward}
+              className="gradient-button rounded-full text-xs font-black px-5 shadow-sm"
+            >
+              {savingReward ? 'Salvando…' : 'Salvar Recompensa'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

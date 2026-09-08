@@ -73,6 +73,13 @@ export async function listUsers(sort = '-xp_month'): Promise<UserRecord[]> {
   return pb.collection<UserRecord>('users').getFullList({ sort })
 }
 
+export async function updateUserRoleAndStatus(
+  userId: string,
+  data: { role?: 'admin' | 'member'; disabled?: boolean },
+): Promise<UserRecord> {
+  return pb.collection<UserRecord>('users').update(userId, data)
+}
+
 export async function listMembers(page = 1, search = ''): Promise<ListResult<UserRecord>> {
   const filter = search.trim()
     ? `name ~ "${search.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
@@ -122,8 +129,28 @@ export async function toggleGroupMembership(groupId: string) {
   })
 }
 
-export async function listRewards(): Promise<RewardRecord[]> {
-  return pb.collection<RewardRecord>('rewards').getFullList({ sort: 'xp_cost' })
+export async function listRewards(includeInactive = false): Promise<RewardRecord[]> {
+  const filter = includeInactive ? '' : 'active = true'
+  return pb.collection<RewardRecord>('rewards').getFullList({ filter, sort: 'xp_cost' })
+}
+
+export async function createReward(data: {
+  name: string
+  description: string
+  xp_cost: number
+  icon: string
+  stock: number
+  active: boolean
+}): Promise<RewardRecord> {
+  return pb.collection<RewardRecord>('rewards').create(data)
+}
+
+export async function updateReward(id: string, data: Partial<RewardRecord>): Promise<RewardRecord> {
+  return pb.collection<RewardRecord>('rewards').update(id, data)
+}
+
+export async function deleteReward(id: string): Promise<boolean> {
+  return pb.collection<RewardRecord>('rewards').delete(id)
 }
 
 export async function redeemReward(rewardId: string) {
@@ -136,8 +163,15 @@ export async function redeemReward(rewardId: string) {
 export async function listRedemptions(): Promise<RedemptionRecord[]> {
   return pb.collection<RedemptionRecord>('redemptions').getFullList({
     sort: '-created',
-    expand: 'reward',
+    expand: 'reward,user',
   })
+}
+
+export async function updateRedemptionStatus(
+  id: string,
+  status: 'pendente' | 'concluido',
+): Promise<RedemptionRecord> {
+  return pb.collection<RedemptionRecord>('redemptions').update(id, { status })
 }
 
 export async function listImportantDates(): Promise<ImportantDateRecord[]> {
@@ -203,12 +237,33 @@ async function enrichPosts(posts: PostRecord[]): Promise<PostRecord[]> {
   )
 }
 
-export async function listPosts(page = 1, perPage = 10): Promise<ListResult<PostRecord>> {
+export async function listPosts(
+  page = 1,
+  perPage = 10,
+  filter = "status = 'publicado'",
+): Promise<ListResult<PostRecord>> {
   const result = await pb.collection<PostRecord>('posts').getList(page, perPage, {
+    filter,
     sort: '-created',
     expand: 'author',
   })
   return { ...result, items: await enrichPosts(result.items) }
+}
+
+export async function listPendingPosts(): Promise<PostRecord[]> {
+  const items = await pb.collection<PostRecord>('posts').getFullList({
+    filter: "status = 'pendente'",
+    sort: '-created',
+    expand: 'author',
+  })
+  return enrichPosts(items)
+}
+
+export async function moderatePost(
+  postId: string,
+  status: 'publicado' | 'reprovado',
+): Promise<PostRecord> {
+  return pb.collection<PostRecord>('posts').update(postId, { status })
 }
 
 export async function listMemberPosts(userId: string): Promise<PostRecord[]> {
@@ -220,13 +275,20 @@ export async function listMemberPosts(userId: string): Promise<PostRecord[]> {
   })
 }
 
-export async function createPost(content: string, image?: File): Promise<PostRecord> {
+export async function createPost(
+  content: string,
+  image?: File,
+  requireApproval?: boolean,
+): Promise<PostRecord> {
   const userId = pb.authStore.record?.id
   if (!userId) throw new CommunityApiError('Faça login para publicar.')
   const data = new FormData()
   data.append('author', userId)
   data.append('content', content)
   data.append('likes_count', '0')
+  if (requireApproval !== undefined) {
+    data.append('status', requireApproval ? 'pendente' : 'publicado')
+  }
   if (image) data.append('image', image)
   return pb.collection<PostRecord>('posts').create(data, { expand: 'author' })
 }
@@ -330,6 +392,49 @@ export async function updateLessonProgress(
   }>('/backend/v1/classroom/progress', {
     lesson_id: lessonId,
     status,
+  })
+}
+
+export async function getAppSetting(key: string): Promise<boolean> {
+  try {
+    const record = await pb.collection('app_settings').getFirstListItem(`key = "${key}"`)
+    return Boolean(record.value_bool)
+  } catch {
+    return false
+  }
+}
+
+export async function setAppSetting(key: string, value: boolean): Promise<void> {
+  try {
+    const record = await pb.collection('app_settings').getFirstListItem(`key = "${key}"`)
+    await pb.collection('app_settings').update(record.id, { value_bool: value })
+  } catch {
+    await pb.collection('app_settings').create({ key, value_bool: value })
+  }
+}
+
+export async function listCertificates(): Promise<any[]> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return []
+  return pb.collection('certificates').getFullList({
+    filter: `user = "${userId}"`,
+    sort: '-issued_at',
+  })
+}
+
+export async function createCertificate(data: {
+  track: string
+  user_name: string
+  duration_hours: number
+  issued_at: string
+  code: string
+  lessons_count: number
+}) {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para emitir certificado.')
+  return pb.collection('certificates').create({
+    user: userId,
+    ...data,
   })
 }
 

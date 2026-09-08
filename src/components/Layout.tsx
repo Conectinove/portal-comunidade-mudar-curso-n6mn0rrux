@@ -17,6 +17,8 @@ import {
   Plus,
   Settings,
   Share2,
+  ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trophy,
@@ -30,9 +32,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
+import {
+  getPushPermission,
+  requestPushPermission,
+  showPushNotification,
+} from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
 import { listNotifications, markNotificationRead } from '@/services/community'
-import type { NotificationRecord } from '@/types/community'
+import type { EventRecord, NotificationRecord, PostRecord } from '@/types/community'
 import { MemberAvatar } from './community/CommunityUI'
 
 const navItems = [
@@ -94,6 +101,54 @@ export default function Layout() {
         const without = current.filter((item) => item.id !== event.record.id)
         return [event.record, ...without].slice(0, 8)
       })
+
+      // Se for uma nova notificação in-app para o usuário logado, disparar Web Push
+      if (event.action === 'create' && event.record.user === user?.id) {
+        showPushNotification(event.record.title, {
+          body: event.record.body || 'Você tem uma nova notificação na Comunidade MudarCurso.',
+          icon: '/og-image.png',
+          onClickUrl: '/comunidade',
+        })
+      }
+    },
+    Boolean(user),
+  )
+
+  // Realtime para novos eventos criados na comunidade -> disparar push
+  useRealtime<EventRecord>(
+    'events',
+    (event) => {
+      if (event.action === 'create') {
+        showPushNotification(`📅 Novo evento: ${event.record.title}`, {
+          body: `Um novo encontro foi agendado para ${event.record.date}. Garanta sua vaga!`,
+          icon: '/og-image.png',
+          onClickUrl: '/comunidade/eventos',
+        })
+      }
+    },
+    Boolean(user),
+  )
+
+  // Realtime para posts onde o usuário é mencionado -> disparar push
+  useRealtime<PostRecord>(
+    'posts',
+    (event) => {
+      if (event.action === 'create' && user) {
+        const content = event.record.content || ''
+        const userNameClean = (user.name || '').toLowerCase().replace(/\s+/g, '')
+        const userFirstName = (user.name || '').toLowerCase().split(' ')[0]
+        const hasMention =
+          content.toLowerCase().includes(`@${userFirstName}`) ||
+          content.toLowerCase().includes(`@${userNameClean}`)
+
+        if (hasMention && event.record.author !== user.id) {
+          showPushNotification('Você foi mencionado em um post! 💬', {
+            body: content.length > 90 ? `${content.slice(0, 87)}...` : content,
+            icon: '/og-image.png',
+            onClickUrl: '/comunidade/feed',
+          })
+        }
+      }
     },
     Boolean(user),
   )
@@ -201,6 +256,28 @@ export default function Layout() {
                       </span>
                     )}
                   </div>
+                  {/* Convite discreto para ativar notificações push caso ainda default */}
+                  {getPushPermission() === 'default' && (
+                    <div className="mt-2.5 rounded-xl bg-violet-50/80 p-2.5 text-xs dark:bg-white/5">
+                      <p className="text-[11px] font-bold leading-tight text-violet-700 dark:text-violet-300">
+                        🔔 Ative alertas no navegador para saber de menções e novos eventos em tempo
+                        real.
+                      </p>
+                      <button
+                        onClick={async () => {
+                          const ok = await requestPushPermission()
+                          if (ok) {
+                            showPushNotification('Notificações ativadas! 🎉', {
+                              body: 'Você receberá avisos da Comunidade MudarCurso em tempo real.',
+                            })
+                          }
+                        }}
+                        className="mt-1.5 inline-block text-[10px] font-black text-violet-600 underline hover:text-violet-800 dark:text-violet-400"
+                      >
+                        Ativar notificações agora
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div className="max-h-80 overflow-auto p-2">
                   {notifications.length === 0 ? (
@@ -243,11 +320,27 @@ export default function Layout() {
                 className="w-56 rounded-[20px] border-violet-100 p-2 dark:border-violet-900"
               >
                 <div className="border-b border-violet-100 p-3 dark:border-violet-900">
-                  <strong className="block">{user.name}</strong>
+                  <div className="flex items-center justify-between">
+                    <strong className="block truncate">{user.name}</strong>
+                    {user.role === 'admin' && (
+                      <span className="rounded-full bg-violet-100 px-1.5 py-0.2 text-[9px] font-black text-violet-700 dark:bg-violet-900/60 dark:text-violet-200">
+                        ADMIN
+                      </span>
+                    )}
+                  </div>
                   <small className="text-muted-foreground">
                     Nível {user.level || 1} · {user.xp_total || 0} XP
                   </small>
                 </div>
+                {user.role === 'admin' && (
+                  <Link
+                    className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                    to="/comunidade/admin"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    Painel Admin
+                  </Link>
+                )}
                 <Link className="popover-menu-item" to="/comunidade/configuracoes">
                   <Settings />
                   Configurações
@@ -305,6 +398,15 @@ export default function Layout() {
                     <UsersRound />
                     Membros
                   </Link>
+                  {user.role === 'admin' && (
+                    <Link
+                      className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
+                      to="/comunidade/admin"
+                    >
+                      <ShieldCheck />
+                      Painel Admin
+                    </Link>
+                  )}
                 </div>
               </SheetContent>
             </Sheet>
@@ -416,6 +518,15 @@ export default function Layout() {
                 <Settings />
                 Configurações
               </Link>
+              {user.role === 'admin' && (
+                <Link
+                  className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
+                  to="/comunidade/admin"
+                >
+                  <ShieldCheck />
+                  Painel Admin
+                </Link>
+              )}
             </div>
           </SheetContent>
         </Sheet>

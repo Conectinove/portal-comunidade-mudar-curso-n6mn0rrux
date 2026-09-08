@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Award,
   BookOpen,
   CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
   EyeOff,
   FileText,
@@ -29,11 +31,14 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import {
+  createCertificate,
   fileUrl,
+  listCertificates,
   listClassroomLessons,
   listUserLessonProgress,
   updateLessonProgress,
 } from '@/services/community'
+import { downloadCertificatePdf } from '@/lib/certificatePdf'
 import type { ClassroomLessonRecord, LessonProgressRecord, LessonTrack } from '@/types/community'
 import { LessonEditorModal } from '@/components/classroom/LessonEditorModal'
 import { LessonPlayerModal } from '@/components/classroom/LessonPlayerModal'
@@ -90,15 +95,19 @@ export default function SalaDeAula() {
   const [lessonToEdit, setLessonToEdit] = useState<ClassroomLessonRecord | null>(null)
   const [playerOpen, setPlayerOpen] = useState(false)
   const [lessonToPlay, setLessonToPlay] = useState<ClassroomLessonRecord | null>(null)
+  const [certificates, setCertificates] = useState<any[]>([])
+  const [issuingTrack, setIssuingTrack] = useState<string | null>(null)
 
   const loadData = async () => {
     try {
-      const [fetchedLessons, fetchedProgress] = await Promise.all([
+      const [fetchedLessons, fetchedProgress, fetchedCerts] = await Promise.all([
         listClassroomLessons(isAdmin),
         listUserLessonProgress(),
+        listCertificates(),
       ])
       setLessons(fetchedLessons)
       setProgressList(fetchedProgress)
+      setCertificates(fetchedCerts)
     } catch {
       toast.error('Não foi possível carregar as aulas da Sala de Aula.')
     } finally {
@@ -202,6 +211,55 @@ export default function SalaDeAula() {
   const openPlayer = (lesson: ClassroomLessonRecord) => {
     setLessonToPlay(lesson)
     setPlayerOpen(true)
+  }
+
+  // Emissão de Certificado
+  const handleIssueCertificate = async (
+    trackName: string,
+    trackLessons: ClassroomLessonRecord[],
+  ) => {
+    if (!user) return
+    setIssuingTrack(trackName)
+    try {
+      // Calcular minutos totais
+      const totalMinutes = trackLessons.reduce((sum, l) => sum + (l.duration_minutes || 0), 0)
+      const hours = Math.max(1, Math.round(totalMinutes / 60))
+      const code = `MC-${trackName.slice(0, 3).toUpperCase()}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`
+      const dateStr = new Date().toLocaleDateString('pt-BR')
+
+      // 1. Salvar no backend PocketBase se ainda não existir
+      let existingCert = certificates.find((c) => c.track === trackName)
+      if (!existingCert) {
+        existingCert = await createCertificate({
+          track: trackName,
+          user_name: user.name || 'Estudante MudarCurso',
+          duration_hours: hours,
+          issued_at: new Date().toISOString(),
+          code,
+          lessons_count: trackLessons.length,
+        })
+        setCertificates((prev) => [...prev, existingCert])
+      }
+
+      // 2. Gerar e baixar PDF
+      downloadCertificatePdf({
+        userName: user.name || 'Estudante MudarCurso',
+        track: trackName,
+        hours: existingCert.duration_hours || hours,
+        lessonsCount: trackLessons.length,
+        issueDate: dateStr,
+        verificationCode: existingCert.code || code,
+      })
+
+      setConfetti(true)
+      toast.success(`Certificado de ${trackName} emitido com sucesso! 🎓`, {
+        description: 'O arquivo PDF foi baixado para o seu dispositivo.',
+      })
+    } catch (err) {
+      toast.error('Não foi possível emitir o certificado no momento.')
+    } finally {
+      setIssuingTrack(null)
+    }
   }
 
   return (
@@ -378,11 +436,29 @@ export default function SalaDeAula() {
                       </p>
                     </div>
                   </div>
-                  <span
-                    className={cn('rounded-full px-3 py-1 text-xs font-extrabold', meta.badgeClass)}
-                  >
-                    Trilha Oficial
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {trackPct === 100 && (
+                      <Button
+                        size="sm"
+                        disabled={issuingTrack === trackName}
+                        onClick={() => void handleIssueCertificate(trackName, trackLessons)}
+                        className="gradient-button rounded-full text-xs font-black shadow-sm"
+                      >
+                        <Award className="mr-1.5 h-3.5 w-3.5" />
+                        {certificates.some((c) => c.track === trackName)
+                          ? 'Baixar Certificado (PDF)'
+                          : 'Emitir Certificado (PDF)'}
+                      </Button>
+                    )}
+                    <span
+                      className={cn(
+                        'rounded-full px-3 py-1 text-xs font-extrabold',
+                        meta.badgeClass,
+                      )}
+                    >
+                      Trilha Oficial
+                    </span>
+                  </div>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">

@@ -13,6 +13,7 @@ import Feed from '@/pages/Feed'
 import Grupos from '@/pages/Grupos'
 import Humor from '@/pages/Humor'
 import Index from '@/pages/Index'
+import Admin from '@/pages/Admin'
 import Login from '@/pages/Login'
 import Membros from '@/pages/Membros'
 import NotFound from '@/pages/NotFound'
@@ -42,6 +43,7 @@ export default function App() {
               <Route path="/comunidade/humor" element={<Humor />} />
               <Route path="/comunidade/membros" element={<Membros />} />
               <Route path="/comunidade/configuracoes" element={<Configuracoes />} />
+              <Route path="/comunidade/admin" element={<Admin />} />
             </Route>
             <Route path="/" element={<Navigate to="/comunidade" replace />} />
             <Route path="*" element={<NotFound />} />

@@ -6,6 +6,7 @@ import {
   Cloud,
   Copy,
   ExternalLink,
+  Laptop,
   LoaderCircle,
   Palette,
   PlugZap,
@@ -19,6 +20,14 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { PageHeader, Surface } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
+import {
+  getPushPermission,
+  isPushEnabledByUser,
+  isPushSupported,
+  requestPushPermission,
+  setPushEnabledByUser,
+  showPushNotification,
+} from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
 import { getSettings, saveSettings } from '@/services/community'
 import type { UserSettingsRecord } from '@/types/community'
@@ -70,8 +79,13 @@ export default function Configuracoes() {
     notify_weekly_report: true,
     accent: 'violeta' as UserSettingsRecord['accent'],
   })
+  const [pushEnabled, setPushEnabled] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    setPushEnabled(isPushEnabledByUser())
+  }, [])
 
   useEffect(() => {
     getSettings()
@@ -122,6 +136,37 @@ export default function Configuracoes() {
     const next = { ...settings, [key]: value }
     setSettings(next)
     void persist(next)
+  }
+
+  const handleTogglePush = async (checked: boolean) => {
+    if (!isPushSupported()) {
+      toast.error('Seu navegador não suporta a Notifications API.')
+      return
+    }
+
+    if (checked) {
+      if (Notification.permission === 'denied') {
+        toast.error(
+          'Permissão de notificação bloqueada no navegador. Habilite nas configurações do site no seu navegador.',
+        )
+        return
+      }
+      const granted = await requestPushPermission()
+      if (granted) {
+        setPushEnabled(true)
+        showPushNotification('Notificações no navegador ativadas! 🚀', {
+          body: 'Você receberá avisos sobre menções e novos eventos em tempo real.',
+        })
+        toast.success('Notificações push ativadas com sucesso!')
+      } else {
+        toast.info('Permissão para notificações não foi concedida.')
+        setPushEnabled(false)
+      }
+    } else {
+      setPushEnabledByUser(false)
+      setPushEnabled(false)
+      toast.info('Notificações push no navegador desativadas.')
+    }
   }
   const copyLink = async () => {
     try {
@@ -196,6 +241,34 @@ export default function Configuracoes() {
                   checked={settings.notify_weekly_report}
                   onCheckedChange={(value) => update('notify_weekly_report', value)}
                 />
+              </label>
+              <label>
+                <span>
+                  <Laptop className="text-pink-500" />
+                  <span>
+                    <strong>Notificações no Navegador (Web Push)</strong>
+                    <small>
+                      Receba alertas em tempo real quando for mencionado ou quando novos eventos
+                      forem criados.
+                    </small>
+                  </span>
+                </span>
+                <div className="flex items-center gap-2">
+                  {!pushEnabled && isPushSupported() && getPushPermission() !== 'granted' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleTogglePush(true)}
+                      className="rounded-full text-[11px] font-bold h-7 px-3"
+                    >
+                      Ativar notificações
+                    </Button>
+                  )}
+                  <Switch
+                    checked={pushEnabled}
+                    onCheckedChange={(value) => void handleTogglePush(value)}
+                  />
+                </div>
               </label>
             </div>
           </Surface>

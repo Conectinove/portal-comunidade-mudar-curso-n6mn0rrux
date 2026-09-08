@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T09:36:13.629Z",
+  "generatedAt": "2026-09-08T09:41:48.864Z",
   "collections": [
     {
       "name": "users",
@@ -8,7 +8,7 @@
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
         "create": "",
-        "update": "@request.auth.id != '' && id = @request.auth.id",
+        "update": "@request.auth.id != '' && (id = @request.auth.id || @request.auth.role = 'admin')",
         "delete": "@request.auth.id != '' && id = @request.auth.id"
       },
       "fields": [
@@ -74,6 +74,12 @@
           "required": false,
           "system": false,
           "selectValues": ["admin", "member"]
+        },
+        {
+          "name": "disabled",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -87,11 +93,11 @@
       "name": "posts",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
+        "list": "@request.auth.id != '' && (status = 'publicado' || author = @request.auth.id || @request.auth.role = 'admin')",
+        "view": "@request.auth.id != '' && (status = 'publicado' || author = @request.auth.id || @request.auth.role = 'admin')",
         "create": "@request.auth.id != '' && author = @request.auth.id",
-        "update": "@request.auth.id != '' && author = @request.auth.id",
-        "delete": "@request.auth.id != '' && author = @request.auth.id"
+        "update": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin')",
+        "delete": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin')"
       },
       "fields": [
         {
@@ -132,11 +138,19 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["publicado", "pendente", "reprovado"]
         }
       ],
       "indexes": [
         "CREATE INDEX idx_posts_author ON posts (author)",
-        "CREATE INDEX idx_posts_created ON posts (created DESC)"
+        "CREATE INDEX idx_posts_created ON posts (created DESC)",
+        "CREATE INDEX `idx_posts_status` ON `posts` (status)"
       ]
     },
     {
@@ -420,9 +434,9 @@
       "apiRules": {
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
-        "create": null,
-        "update": null,
-        "delete": null
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
       },
       "fields": [
         {
@@ -462,6 +476,18 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "stock",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": []
@@ -470,10 +496,10 @@
       "name": "redemptions",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != '' && user = @request.auth.id",
-        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "list": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
+        "view": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
         "create": "@request.auth.id != '' && user = @request.auth.id",
-        "update": null,
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
         "delete": null
       },
       "fields": [
@@ -504,6 +530,13 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["pendente", "concluido"]
         }
       ],
       "indexes": ["CREATE INDEX idx_redemptions_user ON redemptions (user, created DESC)"]
@@ -1043,6 +1076,139 @@
         "CREATE UNIQUE INDEX idx_lesson_progress_user_lesson ON lesson_progress (user, lesson)",
         "CREATE INDEX idx_lesson_progress_user_status ON lesson_progress (user, status)"
       ]
+    },
+    {
+      "name": "certificates",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
+        "view": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
+        "create": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin')",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "track",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Português",
+            "Matemática",
+            "Redação",
+            "Informática",
+            "Metodologia & Rotina"
+          ]
+        },
+        {
+          "name": "user_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "duration_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "issued_at",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "lessons_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_certificates_user_track ON certificates (user, track)",
+        "CREATE UNIQUE INDEX idx_certificates_code ON certificates (code)"
+      ]
+    },
+    {
+      "name": "app_settings",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "value_bool",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "value_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_app_settings_key ON app_settings (key)"]
     }
   ]
 }

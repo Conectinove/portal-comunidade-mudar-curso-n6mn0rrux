@@ -73,12 +73,23 @@ export function PostComposer({
     setErrors({})
     try {
       const post = await createPost(content.trim(), image)
-      onCreated({ ...post, expand: { author: user || undefined }, liked: false, comments_count: 0 })
+      if (post.status === 'pendente') {
+        toast.info('Publicação enviada para análise da moderação! ✨', {
+          description: 'Ela será exibida no Feed assim que for aprovada.',
+        })
+      } else {
+        onCreated({
+          ...post,
+          expand: { author: user || undefined },
+          liked: false,
+          comments_count: 0,
+        })
+        toast.success('Publicação compartilhada! ✨')
+      }
       setContent('')
       setImage(undefined)
       if (preview) URL.revokeObjectURL(preview)
       setPreview('')
-      toast.success('Publicação compartilhada! ✨')
     } catch (error) {
       const fields = extractFieldErrors(error)
       setErrors(fields)

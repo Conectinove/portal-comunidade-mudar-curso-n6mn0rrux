@@ -32,6 +32,8 @@ export default function Feed() {
 
   useRealtime<PostRecord>('posts', (event) => {
     if (event.action === 'create') {
+      // Feed público só exibe publicado
+      if (event.record.status && event.record.status !== 'publicado') return
       setPosts((current) =>
         current.some((item) => item.id === event.record.id)
           ? current

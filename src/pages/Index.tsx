@@ -19,6 +19,7 @@ import {
   PartyPopper,
   Settings2,
   Share2,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Star,
@@ -169,6 +170,14 @@ const exploreTiles = [
     icon: SlidersHorizontal,
     path: '/comunidade/configuracoes#preferencias',
     color: 'indigo',
+  },
+  {
+    title: 'Painel Admin',
+    caption: 'Gestão exclusiva',
+    icon: ShieldCheck,
+    path: '/comunidade/admin',
+    color: 'violet',
+    adminOnly: true,
   },
 ]
 
@@ -482,23 +491,25 @@ export default function Index() {
               Explorar Comunidade
             </h2>
             <div className="explore-grid">
-              {exploreTiles.map((tile, index) => (
-                <Link
-                  to={tile.path}
-                  key={tile.title}
-                  className={cn('explore-tile card-lift icon-wiggle', `tile-${tile.color}`)}
-                  style={{ animationDelay: `${index * 45}ms` }}
-                >
-                  <span className="tile-icon">
-                    <tile.icon />
-                  </span>
-                  <span>
-                    <strong>{tile.title}</strong>
-                    <small>{tile.caption}</small>
-                  </span>
-                  <ChevronRight />
-                </Link>
-              ))}
+              {exploreTiles
+                .filter((tile) => !tile.adminOnly || user?.role === 'admin')
+                .map((tile, index) => (
+                  <Link
+                    to={tile.path}
+                    key={tile.title}
+                    className={cn('explore-tile card-lift icon-wiggle', `tile-${tile.color}`)}
+                    style={{ animationDelay: `${index * 45}ms` }}
+                  >
+                    <span className="tile-icon">
+                      <tile.icon />
+                    </span>
+                    <span>
+                      <strong>{tile.title}</strong>
+                      <small>{tile.caption}</small>
+                    </span>
+                    <ChevronRight />
+                  </Link>
+                ))}
             </div>
           </section>
 

@@ -5,6 +5,7 @@ export type UserRecord = RecordModel & {
   email?: string
   avatar?: string
   role?: 'admin' | 'member'
+  disabled?: boolean
   xp_month: number
   xp_total: number
   level: number
@@ -12,11 +13,14 @@ export type UserRecord = RecordModel & {
   bio?: string
 }
 
+export type PostStatus = 'publicado' | 'pendente' | 'reprovado'
+
 export type PostRecord = RecordModel & {
   author: string
   content: string
   image?: string
   likes_count: number
+  status?: PostStatus
   expand?: { author?: UserRecord }
   liked?: boolean
   comments_count?: number
@@ -59,12 +63,34 @@ export type RewardRecord = RecordModel & {
   description: string
   xp_cost: number
   icon: string
+  stock?: number
+  active?: boolean
 }
+
+export type RedemptionStatus = 'pendente' | 'concluido'
 
 export type RedemptionRecord = RecordModel & {
   user: string
   reward: string
-  expand?: { reward?: RewardRecord }
+  status?: RedemptionStatus
+  expand?: { reward?: RewardRecord; user?: UserRecord }
+}
+
+export type CertificateRecord = RecordModel & {
+  user: string
+  track: LessonTrack
+  user_name: string
+  duration_hours: number
+  issued_at: string
+  code: string
+  lessons_count: number
+}
+
+export type AppSettingRecord = RecordModel & {
+  key: string
+  value_bool?: boolean
+  value_text?: string
+  description?: string
 }
 
 export type AchievementRecord = RecordModel & {
