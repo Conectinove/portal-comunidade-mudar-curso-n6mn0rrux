@@ -376,15 +376,18 @@ export function ModuloFinanceiroTab({
   // Enviar Lembretes em Lote
   const handleSendBatchReminders = async () => {
     const selectedRows = installments.filter((i) => selectedItems.includes(i.id))
-    if (selectedRows.length === 0) {
-      toast.error('Selecione pelo menos uma parcela para enviar lembretes.')
+    const rowsToSend =
+      selectedRows.length > 0 ? selectedRows : installments.filter((i) => i.status !== 'pago')
+
+    if (rowsToSend.length === 0) {
+      toast.error('Nenhuma parcela pendente ou atrasada selecionada para cobrança.')
       return
     }
 
     try {
       setSendingBatch(true)
       const res = await sendFinancialReminder({
-        items: selectedRows.map((r) => ({
+        items: rowsToSend.map((r) => ({
           id: r.id,
           student_name: r.student_name,
           phone: r.phone,
@@ -397,7 +400,7 @@ export function ModuloFinanceiroTab({
 
       if (res.success) {
         toast.success(
-          `Envio em lote concluído! ${res.sent || selectedRows.length} lembrete(s) disparado(s) via WATI.`,
+          `Envio em lote processado! ${res.sent ?? 0} aceito(s) e ${res.failed ?? 0} falha(s) no WATI (Total: ${rowsToSend.length}).`,
         )
         setSelectedItems([])
       } else {

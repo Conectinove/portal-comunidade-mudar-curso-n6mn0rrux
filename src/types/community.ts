@@ -875,6 +875,20 @@ export interface ContractSettingsRecord {
   updated?: string
 }
 
+export interface ContractModelRecord {
+  id: string
+  title: string
+  slug: string
+  category?: string
+  description?: string
+  badge_tag?: string
+  content: string
+  active?: boolean
+  order?: number
+  created?: string
+  updated?: string
+}
+
 export interface PresencialEnrollmentPayload {
   student_name: string
   student_email: string

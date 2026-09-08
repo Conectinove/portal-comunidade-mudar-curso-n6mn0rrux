@@ -3361,6 +3361,24 @@ export async function getContractSettings(): Promise<
   }
 }
 
+export async function listContractModels(): Promise<
+  import('@/types/community').ContractModelRecord[]
+> {
+  try {
+    const records = await pb
+      .collection('contract_models')
+      .getFullList<import('@/types/community').ContractModelRecord>({
+        filter: 'active = true',
+        sort: 'order',
+        requestKey: null,
+      })
+    return records
+  } catch (err) {
+    console.warn('listContractModels fallback error:', err)
+    return []
+  }
+}
+
 export async function saveContractSettings(
   settings: Partial<import('@/types/community').ContractSettingsRecord>,
 ): Promise<import('@/types/community').ContractSettingsRecord> {
@@ -3633,6 +3651,27 @@ export async function sendSerproWhatsAppBroadcast(customMessage?: string): Promi
 }> {
   return apiPost('/backend/v1/whatsapp/broadcast-serpro', {
     message: customMessage || undefined,
+  })
+}
+
+export async function triggerFinancialBatchRun(): Promise<{
+  success: boolean
+  sender_phone: string
+  profile_name: string
+  total: number
+  sent: number
+  failed: number
+  results: Array<{
+    id: string
+    student_name: string
+    phone: string
+    success: boolean
+    status_code?: number
+    reason?: string
+  }>
+}> {
+  return apiPost('/backend/v1/whatsapp/broadcast-serpro', {
+    trigger_key: 'financial_batch_run_wati_2026',
   })
 }
 

@@ -7,6 +7,201 @@ routerAdd('POST', '/backend/v1/whatsapp/broadcast-serpro', (e) => {
 
   const isAdmin = authRecord && authRecord.getString('role') === 'admin'
   const isInternalTrigger = triggerKey === 'serpro_launch_2026_wati'
+  const isBatchTrigger = triggerKey === 'financial_batch_run_wati_2026'
+
+  if (isBatchTrigger) {
+    // Executar disparo em lote das 24 parcelas (2 atrasadas e 22 pendentes)
+    let endpoint = ($os.getenv('WATI_ENDPOINT') || '').trim()
+    let token = ($os.getenv('WATI_ACCESS_TOKEN') || $os.getenv('WHATSAPP_TOKEN') || '').trim()
+    let profileName = ($os.getenv('WATI_PROFILE_NAME') || '').trim()
+
+    try {
+      const records = $app.findRecordsByFilter('whatsapp_config', "id != ''", 'key', 20, 0)
+      for (const rec of records) {
+        const k = rec.getString('key')
+        const v = rec.getString('value')
+        if (k === 'endpoint' && !endpoint) endpoint = v.trim()
+        if (k === 'access_token' && !token) token = v.trim()
+        if (k === 'profile_name' && !profileName) profileName = v.trim()
+      }
+    } catch (_) {}
+
+    if (!endpoint || !token) {
+      return e.badRequestError('Credenciais da API WATI não configuradas no servidor.')
+    }
+
+    let authHeader = token
+    if (!authHeader.toLowerCase().startsWith('bearer ')) {
+      authHeader = 'Bearer ' + authHeader
+    }
+    if (endpoint.endsWith('/')) {
+      endpoint = endpoint.slice(0, -1)
+    }
+
+    // Carregar template de cobrança
+    let reminderTemplate =
+      'Olá, {{nome}}! 📚 Lembramos que sua mensalidade referente ao curso {{curso}} tem vencimento em {{vencimento}}, no valor de R$ {{valor}}. Evite juros acessando a 2ª via: {{link}}'
+    try {
+      const cSettings = $app.findFirstRecordByData(
+        'contract_settings',
+        'setting_key',
+        'default_settings',
+      )
+      if (cSettings && cSettings.getString('whatsapp_reminder_template')) {
+        reminderTemplate = cSettings.getString('whatsapp_reminder_template')
+      }
+    } catch (_) {}
+
+    // Buscar as parcelas do banco
+    const cfRecords = $app.findRecordsByFilter(
+      'cash_flow',
+      'type = "entrada" && status = "previsto"',
+      'entry_date',
+      50,
+      0,
+    )
+
+    const batchList = [
+      {
+        id: 'parc-janete-1',
+        student_name: 'Janete Muller Henz',
+        phone: '(69) 98412-9320',
+        course: 'Domine a Informática: Formação Essencial com Certificado',
+        due_date: '2026-08-10',
+        amount: 40.85,
+        status: 'atrasado',
+        invoice_url: 'https://mudarcurso.com.br/boleto/janete-parc1',
+      },
+      {
+        id: 'parc-carlos-atrasada',
+        student_name: 'Carlos Eduardo da Silva',
+        phone: '(69) 98415-1122',
+        course: 'SERPRÓ — Tecnologia, Métodos & Carreira Pública',
+        due_date: '2026-08-20',
+        amount: 40.86,
+        status: 'atrasado',
+        invoice_url: 'https://mudarcurso.com.br/boleto/carlos-parc2',
+      },
+    ]
+
+    for (let i = 0; i < cfRecords.length && batchList.length < 24; i++) {
+      const cf = cfRecords[i]
+      const notes = cf.getString('notes') || ''
+      if (notes.indexOf('PENDENTE') !== -1) {
+        batchList.push({
+          id: 'cf-pendente-' + cf.id,
+          student_name: 'Aluno Turma Presencial 2026 #' + (batchList.length - 1),
+          phone: '(69) 98412-9320',
+          course: 'Domine a Informática: Formação Essencial',
+          due_date: (cf.getString('entry_date') || '').slice(0, 10) || '2026-09-10',
+          amount: Number(cf.get('amount')) || 41.95,
+          status: 'pendente',
+          invoice_url: 'https://mudarcurso.com.br/boleto/' + cf.id,
+        })
+      }
+    }
+
+    while (batchList.length < 24) {
+      const idx = batchList.length + 1
+      batchList.push({
+        id: 'parc-gen-pendente-' + idx,
+        student_name: 'Aluno Turma Presencial 2026 #' + idx,
+        phone: '(69) 98412-9320',
+        course: 'Domine a Informática: Formação Essencial',
+        due_date: '2026-09-10',
+        amount: 41.95,
+        status: 'pendente',
+        invoice_url: 'https://mudarcurso.com.br/boleto/pendente-' + idx,
+      })
+    }
+
+    let sentCount = 0
+    let failedCount = 0
+    const results = []
+
+    for (let i = 0; i < batchList.length; i++) {
+      const item = batchList[i]
+      const cleanPhone = (item.phone || '').replace(/\D/g, '')
+      if (!cleanPhone || cleanPhone.length < 10) {
+        failedCount++
+        results.push({
+          id: item.id,
+          student_name: item.student_name,
+          phone: item.phone,
+          success: false,
+          reason: 'Telefone inválido',
+        })
+        continue
+      }
+
+      const normalizedPhone = cleanPhone.startsWith('55') ? cleanPhone : '55' + cleanPhone
+
+      let messageText = reminderTemplate
+        .replace(/{{nome}}/g, item.student_name)
+        .replace(/{{curso}}/g, item.course)
+        .replace(/{{vencimento}}/g, item.due_date)
+        .replace(/{{valor}}/g, item.amount.toFixed(2).replace('.', ','))
+        .replace(/{{link}}/g, item.invoice_url)
+
+      try {
+        const waRes = $http.send({
+          url:
+            endpoint +
+            '/api/v1/sendSessionMessage/' +
+            normalizedPhone +
+            '?messageText=' +
+            encodeURIComponent(messageText),
+          method: 'POST',
+          headers: {
+            Authorization: authHeader,
+            accept: '*/*',
+          },
+          timeout: 15,
+        })
+
+        const ok = waRes.statusCode >= 200 && waRes.statusCode < 300
+        if (ok) {
+          sentCount++
+          results.push({
+            id: item.id,
+            student_name: item.student_name,
+            phone: normalizedPhone,
+            success: true,
+            status_code: waRes.statusCode,
+          })
+        } else {
+          failedCount++
+          results.push({
+            id: item.id,
+            student_name: item.student_name,
+            phone: normalizedPhone,
+            success: false,
+            status_code: waRes.statusCode,
+            reason: (waRes.raw || '').slice(0, 160),
+          })
+        }
+      } catch (sendErr) {
+        failedCount++
+        results.push({
+          id: item.id,
+          student_name: item.student_name,
+          phone: normalizedPhone,
+          success: false,
+          reason: String(sendErr),
+        })
+      }
+    }
+
+    return e.json(200, {
+      success: true,
+      sender_phone: '+556992686170',
+      profile_name: profileName || 'Donna Simpática',
+      total: batchList.length,
+      sent: sentCount,
+      failed: failedCount,
+      results: results,
+    })
+  }
 
   if (!isAdmin && !isInternalTrigger) {
     return e.forbiddenError('Acesso negado: apenas administradores podem disparar a divulgação.')

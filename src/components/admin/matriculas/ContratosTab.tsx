@@ -27,11 +27,16 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import type { StudentContractRecord, ContractSettingsRecord } from '@/types/community'
+import type {
+  StudentContractRecord,
+  ContractSettingsRecord,
+  ContractModelRecord,
+} from '@/types/community'
 import {
   listStudentContracts,
   getContractSettings,
   saveContractSettings,
+  listContractModels,
 } from '@/services/community'
 import { ContratoDetalhesModal } from './ContratoDetalhesModal'
 import { cn } from '@/lib/utils'
@@ -51,6 +56,7 @@ export function ContratosTab() {
   >('todos')
   const [selectedContract, setSelectedContract] = useState<StudentContractRecord | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
+  const [models, setModels] = useState<ContractModelRecord[]>([])
 
   // Configurações de Assinatura e Editor
   const [settings, setSettings] = useState<ContractSettingsRecord>({
@@ -75,11 +81,15 @@ export function ContratosTab() {
   const loadData = async () => {
     try {
       setLoading(true)
-      const [cList, cSett] = await Promise.all([
+      const [cList, cSett, mList] = await Promise.all([
         listStudentContracts().catch(() => []),
         getContractSettings().catch(() => null),
+        listContractModels().catch(() => []),
       ])
       setContracts(cList)
+      if (mList && mList.length > 0) {
+        setModels(mList)
+      }
       if (cSett) {
         setSettings(cSett)
         setEditorTemplate(cSett.contract_template || '')
@@ -495,54 +505,114 @@ export function ContratosTab() {
       )}
 
       {/* ============================================================== */}
-      {/* ABA 1: MODELOS DE CONTRATO */}
+      {/* ABA 1: MODELOS DE CONTRATO REAIS CONECTINOVE */}
       {/* ============================================================== */}
       {activeTab === 'modelos' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[
-            {
-              title: 'Modelo Padrão Presencial',
-              desc: 'Utilizado para cursos presenciais regulares com aulas teóricas e práticas em polo.',
-              tag: 'Ativo',
-            },
-            {
-              title: 'Modelo Formação Informática Essencial',
-              desc: 'Com regras de certificação prática e acesso a laboratórios informatizados.',
-              tag: 'Pronto',
-            },
-            {
-              title: 'Modelo Preparatório SERPRÓ',
-              desc: 'Para turmas com imersão e cronograma intensivo de simulados.',
-              tag: 'Pronto',
-            },
-          ].map((m, i) => (
-            <Surface key={i} className="p-5 rounded-2xl space-y-3 flex flex-col justify-between">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] font-black uppercase text-violet-600"
-                  >
-                    {m.tag}
-                  </Badge>
-                  <FileText className="h-4 w-4 text-violet-600" />
-                </div>
-                <h4 className="font-extrabold text-sm">{m.title}</h4>
-                <p className="text-xs text-muted-foreground leading-relaxed">{m.desc}</p>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setActiveTab('editor')
-                  toast.info(`Modelo "${m.title}" carregado no editor.`)
-                }}
-                className="w-full rounded-xl text-xs font-bold"
+        <div className="space-y-4">
+          <div className="p-4 rounded-2xl bg-violet-50/70 border border-violet-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 dark:bg-violet-950/30 dark:border-violet-900/40">
+            <div className="space-y-0.5">
+              <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+                <FileText className="h-4 w-4 text-violet-600" />
+                Modelos de Contratos Educacionais Oficiais — Conectinove
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Modelos completos prontos para uso. O texto é totalmente editável no Editor de
+                Contratos antes do uso oficial e pode ser revisado pelo departamento jurídico.
+              </p>
+            </div>
+            <Badge className="bg-violet-600 text-white shrink-0 text-xs px-3 py-1 font-bold">
+              {models.length || 3} Modelos Oficiais
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {(models.length > 0
+              ? models
+              : [
+                  {
+                    id: 'fallback-presencial',
+                    title: 'Contrato de Matrícula — Curso Presencial',
+                    slug: 'presencial-regular',
+                    category: 'Presencial',
+                    badge_tag: 'Ativo',
+                    description:
+                      'Instrumento completo de prestação de serviços educacionais presenciais em polo da Conectinove. Contempla frequência de 75%, conduta, faltas, reposição e rescisão.',
+                    content: `<h2>CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS — ENSINO PRESENCIAL</h2>\n<p><strong>Nº:</strong> {{numero_contrato}} | {{codigo_assinatura}}</p>\n<p><strong>CONTRATADA:</strong> CONECTINOVE EDUCAÇÃO E TECNOLOGIA LTDA, Polo Rolim de Moura/RO, mudarcurso.com.br</p>\n<p><strong>ALUNO:</strong> {{nome_aluno}} - CPF: {{cpf_aluno}} - E-mail: {{email_aluno}} - WhatsApp: {{telefone_aluno}}</p>`,
+                  },
+                  {
+                    id: 'fallback-ead',
+                    title: 'Contrato — Curso EAD / Semipresencial',
+                    slug: 'ead-semipresencial',
+                    category: 'EAD / Híbrido',
+                    badge_tag: 'Pronto',
+                    description:
+                      'Regulamenta acesso à plataforma virtual da Conectinove, prazos de validade do login ({{login_aluno}}), emissão de credenciais, tutoria remota e simulados.',
+                    content: `<h2>CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS — ENSINO EAD / SEMIPRESENCIAL</h2>\n<p><strong>Nº:</strong> {{numero_contrato}} | {{codigo_assinatura}}</p>\n<p><strong>CONTRATADA:</strong> CONECTINOVE EDUCAÇÃO E TECNOLOGIA LTDA, Rolim de Moura/RO, mudarcurso.com.br</p>\n<p><strong>ALUNO:</strong> {{nome_aluno}} - CPF: {{cpf_aluno}} - Plataforma: {{ead_url}} (Login: {{login_aluno}})</p>`,
+                  },
+                  {
+                    id: 'fallback-livre',
+                    title: 'Contrato — Curso Livre / Certificação Profissional',
+                    slug: 'curso-livre-certificacao',
+                    category: 'Certificação Rápida',
+                    badge_tag: 'Pronto',
+                    description:
+                      'Modelo para cursos livres e qualificações rápidas. Foco em conteúdo programático, certificado com validação pública no mudarcurso.com.br e chancela MDC-AAAAM-XXXXXX.',
+                    content: `<h2>CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS — CURSO LIVRE & CERTIFICAÇÃO</h2>\n<p><strong>Nº:</strong> {{numero_contrato}} | {{codigo_assinatura}}</p>\n<p><strong>CONTRATADA:</strong> CONECTINOVE EDUCAÇÃO E TECNOLOGIA LTDA, Rolim de Moura - RO</p>\n<p><strong>ALUNO:</strong> {{nome_aluno}} - CPF: {{cpf_aluno}} - Curso: {{nome_curso}}</p>`,
+                  },
+                ]
+            ).map((m) => (
+              <Surface
+                key={m.id || m.slug}
+                className="p-5 rounded-[24px] border-violet-100/90 dark:border-violet-900/50 space-y-4 flex flex-col justify-between hover:shadow-md hover:border-violet-300 transition-all"
               >
-                Abrir no Editor
-              </Button>
-            </Surface>
-          ))}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] font-black uppercase tracking-wider text-violet-600 border-violet-200 dark:border-violet-800 dark:text-violet-300"
+                    >
+                      {m.badge_tag || 'Ativo'}
+                    </Badge>
+                    <span className="text-[11px] font-bold text-muted-foreground">
+                      {m.category || 'Contrato'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h4 className="font-black text-sm text-foreground flex items-center gap-1.5">
+                      <FileText className="h-4 w-4 text-violet-600 shrink-0" />
+                      {m.title}
+                    </h4>
+                    <p className="text-xs text-muted-foreground leading-relaxed mt-1.5 line-clamp-3">
+                      {m.description}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-violet-50/50 p-2.5 text-[11px] text-violet-900/80 dark:bg-violet-950/20 dark:text-violet-300/80 font-medium">
+                    ✓ Cláusulas LGPD, Inadimplência, Desistência, Foro de Rolim de Moura/RO e
+                    Assinatura Digital MDC.
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setEditorTemplate(m.content)
+                      setActiveTab('editor')
+                      toast.success(
+                        `Modelo "${m.title}" carregado no Editor! Personalize e clique em "Salvar Configurações".`,
+                      )
+                    }}
+                    className="w-full gradient-button rounded-xl text-xs font-black gap-2 shadow-xs"
+                  >
+                    <Edit className="h-3.5 w-3.5" />
+                    Usar este Modelo no Editor
+                  </Button>
+                </div>
+              </Surface>
+            ))}
+          </div>
         </div>
       )}
 
