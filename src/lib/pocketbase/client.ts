@@ -40,17 +40,17 @@ function patchRealtimeService(realtime: any) {
         if (isInvalidClient) {
           console.warn('[RealtimeService] Detected invalid realtime client session:', errMsg)
 
+          // Disconnect stale session immediately so subsequent calls don't reuse stale clientId
+          if (typeof this.disconnect === 'function') {
+            this.disconnect(true)
+          } else {
+            this.clientId = ''
+          }
+
           if (!isRetrying && retryCount < MAX_RETRIES) {
             isRetrying = true
             retryCount++
             try {
-              // Disconnect stale session and trigger fresh reconnect
-              if (typeof this.disconnect === 'function') {
-                this.disconnect(true)
-              } else {
-                this.clientId = ''
-              }
-
               // Re-init connection and submit subscriptions
               if (typeof this.connect === 'function') {
                 await this.connect()
@@ -146,10 +146,11 @@ pb.send = async function (path: string, options: any) {
       console.warn('[pb.send] Caught 400 Invalid realtime client on', path)
       // Disconnect stale realtime client
       try {
-        if (typeof pb.realtime?.disconnect === 'function') {
-          pb.realtime.disconnect(true)
-        } else if (pb.realtime) {
-          pb.realtime.clientId = ''
+        const rt = pb.realtime as any
+        if (typeof rt?.disconnect === 'function') {
+          rt.disconnect(true)
+        } else if (rt) {
+          rt.clientId = ''
         }
       } catch {
         /* intentionally ignored */
