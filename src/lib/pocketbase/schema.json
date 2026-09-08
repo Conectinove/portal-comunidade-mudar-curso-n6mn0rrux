@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-08T21:52:47.808Z",
+  "generatedAt": "2026-09-08T22:38:18.806Z",
   "collections": [
     {
       "name": "users",
@@ -2405,7 +2405,7 @@
       "name": "courses",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
+        "list": "",
         "view": "",
         "create": "@request.auth.id != ''",
         "update": "@request.auth.id != ''",

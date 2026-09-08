@@ -63,6 +63,7 @@ import {
   listUserEnrollments,
   listUserLessonProgress,
   listUserQuizAttempts,
+  listMemberPosts,
   type UpcomingLiveLessonItem,
 } from '@/services/community'
 import type {
@@ -90,6 +91,7 @@ export default function DashboardAluno() {
   const [goals, setGoals] = useState<MonthlyGoalRecord[]>([])
   const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([])
   const [communityPosts, setCommunityPosts] = useState<PostRecord[]>([])
+  const [memberPosts, setMemberPosts] = useState<PostRecord[]>([])
   const [upcomingLiveLessons, setUpcomingLiveLessons] = useState<UpcomingLiveLessonItem[]>([])
   const [events, setEvents] = useState<EventRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -122,6 +124,7 @@ export default function DashboardAluno() {
         fetchedPosts,
         fetchedEvents,
         fetchedUpcomingLive,
+        fetchedUserPosts,
       ] = await Promise.all([
         listClassroomLessons(),
         listUserLessonProgress(),
@@ -133,6 +136,7 @@ export default function DashboardAluno() {
         listPosts(1, 4, "status = 'publicado'").catch(() => ({ items: [] })),
         listEvents().catch(() => []),
         listUpcomingLiveLessonsForStudent(user?.id).catch(() => []),
+        user?.id ? listMemberPosts(user.id).catch(() => []) : Promise.resolve([]),
       ])
 
       setLessons(fetchedLessons)
@@ -143,6 +147,7 @@ export default function DashboardAluno() {
       setGoals(fetchedGoals)
       setEnrollments(fetchedEnrollments)
       setCommunityPosts(fetchedPosts.items)
+      setMemberPosts(fetchedUserPosts)
       setEvents(fetchedEvents)
       setUpcomingLiveLessons(fetchedUpcomingLive)
     } catch (err) {
