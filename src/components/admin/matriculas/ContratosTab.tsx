@@ -60,6 +60,7 @@ export function ContratosTab() {
   const [selectedContract, setSelectedContract] = useState<StudentContractRecord | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [models, setModels] = useState<ContractModelRecord[]>([])
+  const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null)
   const [sendingContractId, setSendingContractId] = useState<string | null>(null)
 
   // Configurações de Assinatura e Editor
@@ -84,7 +85,7 @@ export function ContratosTab() {
     email_subject: 'Seu contrato de matrícula - Conectinove',
     send_whatsapp_enabled: true,
     whatsapp_contract_message:
-      'Olá {{nome}}! 📋 Seu contrato de matrícula está pronto. Acesse o link para visualizar e assinar: {{contract_url}}',
+      'Olá $nome$! 📋 Seu contrato de matrícula está pronto. Acesse o link para visualizar e assinar: {{contract_url}}',
   })
 
   // Template do Editor
@@ -105,6 +106,11 @@ export function ContratosTab() {
       if (cSett) {
         setSettings(cSett)
         setEditorTemplate(cSett.contract_template || '')
+        // Se houver modelo padrão configurado mas o editor estiver vazio, carregar o modelo padrão
+        if (cSett.default_model_id && mList && mList.length > 0 && !cSett.contract_template) {
+          const defM = mList.find((m) => m.id === cSett.default_model_id)
+          if (defM) setEditorTemplate(defM.content)
+        }
       }
     } catch (err) {
       console.error(err)
@@ -131,6 +137,24 @@ export function ContratosTab() {
       toast.error('Erro ao salvar configurações.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleSetModelAsDefault = async (model: ContractModelRecord) => {
+    try {
+      setSettingDefaultId(model.id)
+      const updated = await saveContractSettings({
+        ...settings,
+        default_model_id: model.id,
+        contract_template: model.content,
+      })
+      setSettings(updated)
+      setEditorTemplate(model.content)
+      toast.success(`Modelo "${model.title}" definido como Modelo Padrão do portal!`)
+    } catch {
+      toast.error('Erro ao definir modelo como padrão.')
+    } finally {
+      setSettingDefaultId(null)
     }
   }
 
@@ -511,30 +535,66 @@ export function ContratosTab() {
                 Personalize as cláusulas e use as variáveis automáticas para preenchimento.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                '{{nome_aluno}}',
-                '{{cpf_aluno}}',
-                '{{nome_curso}}',
-                '{{turma}}',
-                '{{valor_total}}',
-                '{{desconto}}',
-                '{{valor_final}}',
-                '{{login_aluno}}',
-                '{{senha_aluno}}',
-                '{{numero_contrato}}',
-                '{{codigo_assinatura}}',
-                '{{ead_url}}',
-              ].map((token) => (
-                <button
-                  key={token}
-                  type="button"
-                  onClick={() => setEditorTemplate((prev) => prev + ' ' + token)}
-                  className="rounded-lg bg-violet-100 text-violet-700 px-2 py-1 text-[11px] font-mono font-bold hover:bg-violet-200 dark:bg-violet-950/60 dark:text-violet-300"
-                >
-                  {token}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-black text-muted-foreground uppercase tracking-wider block">
+                Variáveis Oficiais Conectinove ($...$) e Legadas ({'{{...}}'}):
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5 max-w-2xl">
+                {[
+                  '$numerodocontrato$',
+                  '$login$',
+                  '$senha$',
+                  '$nome$',
+                  '$cpf$',
+                  '$rg$',
+                  '$nascimento$',
+                  '$rua$',
+                  '$numero$',
+                  '$bairro$',
+                  '$cidade$',
+                  '$estado$',
+                  '$cep$',
+                  '$email$',
+                  '$fone$',
+                  '$fone2$',
+                  '$responsavel$',
+                  '$rg_responsavel$',
+                  '$cpf_responsavel$',
+                  '$nomep$',
+                  '$nomecurso$',
+                  '$precopacote$',
+                  '$quant_parcelas$',
+                  '$dataprimeira_parcela$',
+                  '$entrada$',
+                  '$valor_parcela_normal$',
+                  '$precopromo_pacote$',
+                  '$cargapacote$',
+                  '$todasasparcelas$',
+                  '$datahoje$',
+                  '$nomeempresa$',
+                  '$cnpj$',
+                  '{{nome_aluno}}',
+                  '{{cpf_aluno}}',
+                  '{{nome_curso}}',
+                  '{{turma}}',
+                  '{{valor_total}}',
+                  '{{desconto}}',
+                  '{{valor_final}}',
+                  '{{login_aluno}}',
+                  '{{senha_aluno}}',
+                  '{{ead_url}}',
+                ].map((token) => (
+                  <button
+                    key={token}
+                    type="button"
+                    onClick={() => setEditorTemplate((prev) => prev + ' ' + token)}
+                    className="rounded-lg bg-violet-100 text-violet-700 px-2 py-1 text-[11px] font-mono font-bold hover:bg-violet-200 dark:bg-violet-950/60 dark:text-violet-300"
+                    title={`Inserir ${token}`}
+                  >
+                    {token}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -569,93 +629,100 @@ export function ContratosTab() {
             </Badge>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {(models.length > 0
-              ? models
-              : [
-                  {
-                    id: 'fallback-presencial',
-                    title: 'Contrato de Matrícula — Curso Presencial',
-                    slug: 'presencial-regular',
-                    category: 'Presencial',
-                    badge_tag: 'Ativo',
-                    description:
-                      'Instrumento completo de prestação de serviços educacionais presenciais em polo da Conectinove. Contempla frequência de 75%, conduta, faltas, reposição e rescisão.',
-                    content: `<h2>CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS — ENSINO PRESENCIAL</h2>\n<p><strong>Nº:</strong> {{numero_contrato}} | {{codigo_assinatura}}</p>\n<p><strong>CONTRATADA:</strong> CONECTINOVE EDUCAÇÃO E TECNOLOGIA LTDA, Polo Rolim de Moura/RO, mudarcurso.com.br</p>\n<p><strong>ALUNO:</strong> {{nome_aluno}} - CPF: {{cpf_aluno}} - E-mail: {{email_aluno}} - WhatsApp: {{telefone_aluno}}</p>`,
-                  },
-                  {
-                    id: 'fallback-ead',
-                    title: 'Contrato — Curso EAD / Semipresencial',
-                    slug: 'ead-semipresencial',
-                    category: 'EAD / Híbrido',
-                    badge_tag: 'Pronto',
-                    description:
-                      'Regulamenta acesso à plataforma virtual da Conectinove, prazos de validade do login ({{login_aluno}}), emissão de credenciais, tutoria remota e simulados.',
-                    content: `<h2>CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS — ENSINO EAD / SEMIPRESENCIAL</h2>\n<p><strong>Nº:</strong> {{numero_contrato}} | {{codigo_assinatura}}</p>\n<p><strong>CONTRATADA:</strong> CONECTINOVE EDUCAÇÃO E TECNOLOGIA LTDA, Rolim de Moura/RO, mudarcurso.com.br</p>\n<p><strong>ALUNO:</strong> {{nome_aluno}} - CPF: {{cpf_aluno}} - Plataforma: {{ead_url}} (Login: {{login_aluno}})</p>`,
-                  },
-                  {
-                    id: 'fallback-livre',
-                    title: 'Contrato — Curso Livre / Certificação Profissional',
-                    slug: 'curso-livre-certificacao',
-                    category: 'Certificação Rápida',
-                    badge_tag: 'Pronto',
-                    description:
-                      'Modelo para cursos livres e qualificações rápidas. Foco em conteúdo programático, certificado com validação pública no mudarcurso.com.br e chancela MDC-AAAAM-XXXXXX.',
-                    content: `<h2>CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS — CURSO LIVRE & CERTIFICAÇÃO</h2>\n<p><strong>Nº:</strong> {{numero_contrato}} | {{codigo_assinatura}}</p>\n<p><strong>CONTRATADA:</strong> CONECTINOVE EDUCAÇÃO E TECNOLOGIA LTDA, Rolim de Moura - RO</p>\n<p><strong>ALUNO:</strong> {{nome_aluno}} - CPF: {{cpf_aluno}} - Curso: {{nome_curso}}</p>`,
-                  },
-                ]
-            ).map((m) => (
-              <Surface
-                key={m.id || m.slug}
-                className="p-5 rounded-[24px] border-violet-100/90 dark:border-violet-900/50 space-y-4 flex flex-col justify-between hover:shadow-md hover:border-violet-300 transition-all"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] font-black uppercase tracking-wider text-violet-600 border-violet-200 dark:border-violet-800 dark:text-violet-300"
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-5">
+            {models.map((m) => {
+              const isDefault =
+                settings.default_model_id === m.id ||
+                (!settings.default_model_id && m.slug === 'conectinove-ead-oficial')
+              return (
+                <Surface
+                  key={m.id || m.slug}
+                  className={cn(
+                    'p-5 rounded-[24px] border space-y-4 flex flex-col justify-between transition-all',
+                    isDefault
+                      ? 'border-violet-500 bg-violet-50/30 dark:bg-violet-950/20 shadow-md ring-2 ring-violet-500/20'
+                      : 'border-violet-100/90 dark:border-violet-900/50 hover:shadow-md hover:border-violet-300',
+                  )}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        {isDefault && (
+                          <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider px-2 py-0.5">
+                            ★ MODELO PADRÃO ATIVO
+                          </Badge>
+                        )}
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[10px] font-black uppercase tracking-wider',
+                            isDefault
+                              ? 'text-violet-700 border-violet-400 bg-white dark:bg-card dark:text-violet-300'
+                              : 'text-violet-600 border-violet-200 dark:border-violet-800 dark:text-violet-300',
+                          )}
+                        >
+                          {m.badge_tag || 'Ativo'}
+                        </Badge>
+                      </div>
+                      <span className="text-[11px] font-bold text-muted-foreground">
+                        {m.category || 'Contrato'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h4 className="font-black text-sm text-foreground flex items-center gap-1.5">
+                        <FileText className="h-4 w-4 text-violet-600 shrink-0" />
+                        {m.title}
+                      </h4>
+                      <p className="text-xs text-muted-foreground leading-relaxed mt-1.5 line-clamp-3">
+                        {m.description}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl bg-violet-50/50 p-2.5 text-[11px] text-violet-900/80 dark:bg-violet-950/20 dark:text-violet-300/80 font-medium">
+                      ✓ Suporta variáveis $numerodocontrato$, $login$, $senha$, $todasasparcelas$,
+                      dados do aluno e {{ variavel }}.
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex flex-col sm:flex-row items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant={isDefault ? 'secondary' : 'default'}
+                      onClick={() => handleSetModelAsDefault(m)}
+                      disabled={settingDefaultId === m.id || isDefault}
+                      className={cn(
+                        'w-full sm:w-1/2 rounded-xl text-xs font-black gap-1.5',
+                        !isDefault && 'bg-violet-600 hover:bg-violet-700 text-white',
+                      )}
                     >
-                      {m.badge_tag || 'Ativo'}
-                    </Badge>
-                    <span className="text-[11px] font-bold text-muted-foreground">
-                      {m.category || 'Contrato'}
-                    </span>
-                  </div>
+                      {settingDefaultId === m.id ? (
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      )}
+                      {isDefault ? 'Já é o Padrão' : 'Definir como Padrão'}
+                    </Button>
 
-                  <div>
-                    <h4 className="font-black text-sm text-foreground flex items-center gap-1.5">
-                      <FileText className="h-4 w-4 text-violet-600 shrink-0" />
-                      {m.title}
-                    </h4>
-                    <p className="text-xs text-muted-foreground leading-relaxed mt-1.5 line-clamp-3">
-                      {m.description}
-                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditorTemplate(m.content)
+                        setActiveTab('editor')
+                        toast.success(
+                          `Modelo "${m.title}" carregado no Editor! Personalize e clique em "Salvar Configurações".`,
+                        )
+                      }}
+                      className="w-full sm:w-1/2 rounded-xl text-xs font-black gap-1.5 border-violet-200"
+                    >
+                      <Edit className="h-3.5 w-3.5" />
+                      Editar no Editor
+                    </Button>
                   </div>
-
-                  <div className="rounded-xl bg-violet-50/50 p-2.5 text-[11px] text-violet-900/80 dark:bg-violet-950/20 dark:text-violet-300/80 font-medium">
-                    ✓ Cláusulas LGPD, Inadimplência, Desistência, Foro de Rolim de Moura/RO e
-                    Assinatura Digital MDC.
-                  </div>
-                </div>
-
-                <div className="pt-2">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setEditorTemplate(m.content)
-                      setActiveTab('editor')
-                      toast.success(
-                        `Modelo "${m.title}" carregado no Editor! Personalize e clique em "Salvar Configurações".`,
-                      )
-                    }}
-                    className="w-full gradient-button rounded-xl text-xs font-black gap-2 shadow-xs"
-                  >
-                    <Edit className="h-3.5 w-3.5" />
-                    Usar este Modelo no Editor
-                  </Button>
-                </div>
-              </Surface>
-            ))}
+                </Surface>
+              )
+            })}
           </div>
         </div>
       )}
@@ -680,26 +747,34 @@ export function ContratosTab() {
                   <select
                     value={
                       settings.default_model_id ||
-                      models.find((m) => m.slug === 'ead-semipresencial')?.id ||
+                      models.find((m) => m.slug === 'conectinove-ead-oficial')?.id ||
                       models[0]?.id ||
                       ''
                     }
-                    onChange={(e) => setSettings({ ...settings, default_model_id: e.target.value })}
+                    onChange={(e) => {
+                      const selId = e.target.value
+                      const selModel = models.find((m) => m.id === selId)
+                      setSettings({
+                        ...settings,
+                        default_model_id: selId,
+                        contract_template: selModel?.content || settings.contract_template,
+                      })
+                      if (selModel?.content) {
+                        setEditorTemplate(selModel.content)
+                      }
+                    }}
                     className="w-full h-11 rounded-2xl border border-input bg-background px-3.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
                   >
                     {models.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.title}
+                        {m.title}{' '}
+                        {m.slug === 'conectinove-ead-oficial' ? '⭐ (OFICIAL CONECTINOVE)' : ''}
                       </option>
                     ))}
                     {models.length === 0 && (
-                      <>
-                        <option value="ead">Contrato Conectinove EAD</option>
-                        <option value="presencial">Contrato de Matrícula — Curso Presencial</option>
-                        <option value="livre">
-                          Contrato — Curso Livre / Certificação Profissional
-                        </option>
-                      </>
+                      <option value="ead">
+                        Contrato Conectinove EAD — Prestação de Serviços Educacionais Online
+                      </option>
                     )}
                   </select>
                 </div>

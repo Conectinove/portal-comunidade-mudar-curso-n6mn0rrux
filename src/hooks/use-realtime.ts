@@ -29,27 +29,20 @@ export function useRealtime<TRecord extends RecordModel = RecordModel>(
 
     pb.collection<TRecord>(collectionName)
       .subscribe('*', (e) => {
-        if (!cancelled) {
-          callbackRef.current(e)
-        }
+        callbackRef.current(e)
       })
       .then((fn) => {
         if (cancelled) {
-          if (typeof fn === 'function') {
-            fn().catch(() => {})
-          }
+          fn().catch(() => {})
         } else {
           unsubscribeFn = fn
         }
       })
-      .catch((err) => {
-        // Silently log warning, prevent unhandled promise rejection
-        console.warn(`[useRealtime] Error subscribing to ${collectionName}:`, err)
-      })
+      .catch(() => {})
 
     return () => {
       cancelled = true
-      if (unsubscribeFn && typeof unsubscribeFn === 'function') {
+      if (unsubscribeFn) {
         unsubscribeFn().catch(() => {})
       }
     }

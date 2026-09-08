@@ -462,14 +462,13 @@ export function ContratoDetalhesModal({
               : ''
           }
           <div class="content-box">
-Número do contrato: ${contract.contract_number}
-
-Login do aluno: ${studentLogin}
-Senha do aluno: ${studentPassword}
-
-${eadUrl}
-          </div>
-          <script>window.onload = function() { window.print(); };</script>
+${
+  contract.contract_html && !contract.contract_html.includes('<div')
+    ? contract.contract_html
+    : contract.contract_html ||
+      `Número do contrato: ${contract.contract_number}\n\nLogin do aluno: ${studentLogin}\nSenha do aluno: ${studentPassword}\n\n${eadUrl}`
+}
+          </div>          <script>window.onload = function() { window.print(); };</script>
         </body>
       </html>
     `
@@ -1150,26 +1149,44 @@ ${eadUrl}
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-border/80 bg-background/60 p-4 font-mono text-xs text-foreground space-y-2 whitespace-pre-wrap leading-relaxed shadow-xs">
-                  <p>Número do contrato: {contract.contract_number}</p>
-                  <p>
-                    Login do aluno:{' '}
-                    <span className={cn('font-bold', !studentLogin && 'text-rose-500 italic')}>
-                      {studentLogin || '(vazio - clique em Editar Todos os Campos)'}
-                    </span>
-                  </p>
-                  <p className="flex items-center gap-2">
-                    Senha do aluno:{' '}
-                    <span className={cn('font-bold', !studentPassword && 'text-rose-500 italic')}>
-                      {studentPassword || '(vazio - clique em Editar Todos os Campos)'}
-                    </span>
-                    {isDefaultPassword && (
-                      <span className="text-[10px] font-sans font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200">
-                        padrão
-                      </span>
-                    )}
-                  </p>
-                  <p className="pt-2 text-violet-600 dark:text-violet-400 font-bold">{eadUrl}</p>
+                <div className="rounded-2xl border border-border/80 bg-background/60 p-4 text-xs text-foreground space-y-3 leading-relaxed shadow-xs max-h-96 overflow-y-auto">
+                  {/* Se tem contract_html com as cláusulas completas */}
+                  {contract.contract_html ? (
+                    <div
+                      className="font-sans text-xs space-y-2 text-muted-foreground leading-relaxed whitespace-pre-wrap"
+                      dangerouslySetInnerHTML={{
+                        __html: contract.contract_html.startsWith('<')
+                          ? contract.contract_html
+                          : `<div class="font-mono text-xs whitespace-pre-wrap">${contract.contract_html}</div>`,
+                      }}
+                    />
+                  ) : (
+                    <div className="font-mono text-xs space-y-2 whitespace-pre-wrap">
+                      <p>Número do contrato: {contract.contract_number}</p>
+                      <p>
+                        Login do aluno:{' '}
+                        <span className={cn('font-bold', !studentLogin && 'text-rose-500 italic')}>
+                          {studentLogin || '(vazio - clique em Editar Todos os Campos)'}
+                        </span>
+                      </p>
+                      <p className="flex items-center gap-2">
+                        Senha do aluno:{' '}
+                        <span
+                          className={cn('font-bold', !studentPassword && 'text-rose-500 italic')}
+                        >
+                          {studentPassword || '(vazio - clique em Editar Todos os Campos)'}
+                        </span>
+                        {isDefaultPassword && (
+                          <span className="text-[10px] font-sans font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200">
+                            padrão
+                          </span>
+                        )}
+                      </p>
+                      <p className="pt-2 text-violet-600 dark:text-violet-400 font-bold">
+                        {eadUrl}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

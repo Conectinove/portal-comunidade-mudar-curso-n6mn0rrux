@@ -387,10 +387,11 @@ routerAdd(
     const contractsCol = $app.findCollectionByNameOrId('student_contracts')
     const contract = new Record(contractsCol)
 
-    // Obter prefixo do contrato configurado nas configurações de contrato
+    // Obter prefixo do contrato configurado nas configurações de contrato e modelo padrão
     let contractPrefix = 'CTR'
     let signaturePrefix = 'MDC'
     let eadUrlVal = 'http://ead.conectinove.com.br'
+    let templateContent = ''
     try {
       const cSett = $app.findFirstRecordByData(
         'contract_settings',
@@ -401,14 +402,43 @@ routerAdd(
         if (cSett.getString('code_prefix')) signaturePrefix = cSett.getString('code_prefix').trim()
         if (cSett.getString('ead_default_url'))
           eadUrlVal = cSett.getString('ead_default_url').trim()
+
+        const defaultModelId = cSett.getString('default_model_id')
+        if (defaultModelId) {
+          try {
+            const mRec = $app.findFirstRecordByData('contract_models', 'id', defaultModelId)
+            if (mRec && mRec.getString('content')) {
+              templateContent = mRec.getString('content')
+            }
+          } catch (_) {}
+        }
+
+        if (!templateContent && cSett.getString('contract_template')) {
+          templateContent = cSett.getString('contract_template')
+        }
       }
     } catch (_) {}
+
+    // Fallback se não encontrou o template padrão
+    if (!templateContent) {
+      try {
+        const fallbackModel = $app.findFirstRecordByData(
+          'contract_models',
+          'slug',
+          'conectinove-ead-oficial',
+        )
+        if (fallbackModel && fallbackModel.getString('content')) {
+          templateContent = fallbackModel.getString('content')
+        }
+      } catch (_) {}
+    }
 
     const nowDt = new Date()
     const yearMonth =
       nowDt.getFullYear().toString() + (nowDt.getMonth() + 1).toString().padStart(2, '0')
     const randPart = $security.randomString(6).toUpperCase()
-    const contractNumber = contractPrefix + '-' + yearMonth + '-' + randPart
+    // Formato padrão oficial MDC-AAAAM-XXXXXX conforme especificado
+    const contractNumber = signaturePrefix + '-' + yearMonth + '-' + randPart
     const signatureCode = signaturePrefix + '-' + yearMonth + '-' + randPart
     const courseTitle = course
       ? course.getString('title')
@@ -452,30 +482,154 @@ routerAdd(
     const signToken = $security.randomString(32)
     const signTokenExpires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
-    const contractHtml = `
-    <div style="font-family: sans-serif; line-height: 1.6; color: #1e1b4b; padding: 20px;">
-      <h2 style="color: #6d28d9; border-bottom: 2px solid #ddd; padding-bottom: 8px;">CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS E MATRÍCULA PRESENCIAL</h2>
-      <p><strong>NÚMERO DO CONTRATO:</strong> ${contractNumber} | <strong>CÓDIGO DE ASSINATURA:</strong> ${signatureCode}</p>
-      <p><strong>CONTRATADA:</strong> COMUNIDADE MUDARCURSO LTDA · Polo Presencial Planner 360</p>
-      <p><strong>CONTRATANTE (ALUNO):</strong> ${studentName}</p>
-      <p><strong>CPF:</strong> ${cleanCpf} | <strong>RG:</strong> ${studentRg || 'Não informado'}</p>
-      <p><strong>E-MAIL:</strong> ${studentEmail} | <strong>WHATSAPP:</strong> ${studentPhone}</p>
-      <p><strong>ENDEREÇO:</strong> ${fullAddress || 'Conforme cadastro escolar'}</p>
-      <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:12px;margin:16px 0;">
-        <strong style="color:#6d28d9;">Credenciais de Acesso ao Ambiente Virtual (EAD):</strong><br />
-        Portal: <a href="${eadUrlVal}">${eadUrlVal}</a><br />
-        Login: <strong>${finalLogin}</strong> | Senha Padrão: <strong>${defaultPassword}</strong>
-      </div>
-      <hr style="border: 0; border-top: 1px solid #eee; margin: 16px 0;" />
-      <h3>CLÁUSULA 1ª — DO OBJETO E LOCAL</h3>
-      <p>O presente contrato tem como objeto a prestação de serviços educacionais no curso presencial <strong>${courseTitle}</strong>, ministrado na turma <strong>${classNameStr}</strong>, no dia da semana <strong>${attendanceDay}</strong> no horário <strong>${attendanceTime}</strong>, totalizando 2 horas semanais de aulas práticas e teóricas.</p>
-      <h3>CLÁUSULA 2ª — DO VALOR E FORMA DE PAGAMENTO</h3>
-      <p>Pela prestação dos serviços contratados, o Contratante pagará o valor total de <strong>R$ ${totalAmount.toFixed(2).replace('.', ',')}</strong> através da modalidade <strong>${paymentMethod}</strong>.</p>
-      <h3>CLÁUSULA 3ª — DAS GARANTIAS E CERTIFICAÇÃO</h3>
-      <p>O aluno terá direito ao certificado de conclusão mediante frequência mínima de 75% e acesso à plataforma de apoio e materiais complementares.</p>
-      <p style="margin-top: 24px; font-size: 12px; color: #6b7280;">Documento gerado e autenticado digitalmente em ${new Date().toLocaleString('pt-BR')}. Código de Acesso: ${accessCode}</p>
-    </div>
-  `
+    // Preparação dos dados para interpolação das variáveis do contrato
+    const dayStr = nowDt.getDate().toString().padStart(2, '0')
+    const monthStr = (nowDt.getMonth() + 1).toString().padStart(2, '0')
+    const yearStr = nowDt.getFullYear().toString()
+    const dataHojeStr = `${dayStr}/${monthStr}/${yearStr}`
+
+    // Formatação de parcelas
+    let todasAsParcelasStr = '—'
+    let primeiraParcelaDataStr = dataHojeStr
+    if (installmentData && installmentData.length > 0) {
+      const lines = []
+      for (let i = 0; i < installmentData.length; i++) {
+        const item = installmentData[i]
+        const num = item.installment_number || i + 1
+        const val = Number(item.value || totalAmount / installmentData.length)
+          .toFixed(2)
+          .replace('.', ',')
+        let due = 'a definir'
+        if (item.due_date) {
+          const raw = String(item.due_date).split('T')[0]
+          const p = raw.split('-')
+          if (p.length === 3) due = `${p[2]}/${p[1]}/${p[0]}`
+          else due = String(item.due_date)
+        }
+        if (i === 0) primeiraParcelaDataStr = due
+        lines.push(`${num}ª parcela — R$ ${val} — venc. ${due}`)
+      }
+      todasasParcelasStr = lines.join('\n')
+    } else if (installmentCount > 1) {
+      const val = Number(installmentValue || totalAmount / installmentCount)
+        .toFixed(2)
+        .replace('.', ',')
+      const lines = []
+      for (let i = 1; i <= installmentCount; i++) {
+        lines.push(`${i}ª parcela — R$ ${val}${i === 1 ? ' — venc. ' + dataHojeStr : ''}`)
+      }
+      todasasParcelasStr = lines.join('\n')
+    } else if (totalAmount > 0) {
+      todasasParcelasStr = `1ª parcela — R$ ${totalAmount.toFixed(2).replace('.', ',')} — venc. ${dataHojeStr}`
+    }
+
+    // Variáveis detalhadas do aluno e endereço
+    let ruaStr = '—'
+    let numeroStr = 'S/N'
+    let bairroStr = '—'
+    let cidadeStr = 'Rolim de Moura'
+    let estadoStr = 'RO'
+    let cepStr = '76940-000'
+
+    if (fullAddress) {
+      ruaStr = fullAddress
+    }
+    try {
+      const addrRecs = $app.findRecordsByFilter(
+        'student_addresses',
+        'student_cpf = "' + cleanCpf + '"',
+        '-created',
+        1,
+        0,
+      )
+      if (addrRecs && addrRecs.length > 0) {
+        const a = addrRecs[0]
+        if (a.getString('logradouro')) ruaStr = a.getString('logradouro')
+        if (a.getString('numero')) numeroStr = a.getString('numero')
+        if (a.getString('bairro')) bairroStr = a.getString('bairro')
+        if (a.getString('cidade')) cidadeStr = a.getString('cidade')
+        if (a.getString('uf')) estadoStr = a.getString('uf')
+        if (a.getString('cep')) cepStr = a.getString('cep')
+      }
+    } catch (_) {}
+
+    const valorNormalParcela = installmentCount > 0 ? totalAmount / installmentCount : totalAmount
+
+    // Mapa de substituição compatível com $variavel$ e {{variavel}}
+    const varsMap = {
+      numerodocontrato: contractNumber,
+      login: finalLogin,
+      senha: defaultPassword,
+      nome: studentName,
+      nascimento: studentBirthdate || '—',
+      sexo: 'solteiro(a)',
+      cpf: cleanCpf,
+      rg: studentRg || '—',
+      rua: ruaStr,
+      numero: numeroStr,
+      bairro: bairroStr,
+      cidade: cidadeStr,
+      estado: estadoStr,
+      cep: cepStr,
+      email: studentEmail,
+      fone: studentPhone || '—',
+      fone2: phoneSecondary || '—',
+      responsavel: '—',
+      rg_responsavel: '—',
+      cpf_responsavel: '—',
+      nomep: courseTitle,
+      precopacote: 'R$ ' + originalPrice.toFixed(2).replace('.', ','),
+      quant_parcelas: String(installmentCount || 1),
+      dataprimeira_parcela: primeiraParcelaDataStr,
+      entrada: 'R$ 0,00',
+      valor_parcela_normal: 'R$ ' + valorNormalParcela.toFixed(2).replace('.', ','),
+      precopromo_pacote: 'R$ ' + totalAmount.toFixed(2).replace('.', ','),
+      cargapacote: '120h',
+      nomecurso: courseTitle,
+      todasasparcelas: todasAsParcelasStr,
+      datahoje: dataHojeStr,
+      nomeempresa: 'Conectinove Escola de Profissões Lucrativas Ltda',
+      cnpj: '61.638.611/0001-54',
+
+      // Legadas {{...}}
+      numero_contrato: contractNumber,
+      codigo_assinatura: signatureCode,
+      login_aluno: finalLogin,
+      senha_aluno: defaultPassword,
+      nome_aluno: studentName,
+      cpf_aluno: cleanCpf,
+      rg_aluno: studentRg || '—',
+      email_aluno: studentEmail,
+      telefone_aluno: studentPhone || '—',
+      nome_curso: courseTitle,
+      turma: classNameStr,
+      valor_total: 'R$ ' + originalPrice.toFixed(2).replace('.', ','),
+      desconto: 'R$ ' + (discountAmount + pixDiscount).toFixed(2).replace('.', ','),
+      valor_final: 'R$ ' + totalAmount.toFixed(2).replace('.', ','),
+      parcelamento: installmentCount > 1 ? `${installmentCount}x` : 'À vista',
+      forma_pagamento: paymentMethod,
+      ead_url: eadUrlVal,
+      data_hoje: dataHojeStr,
+    }
+
+    let contractRendered = templateContent || ''
+    if (contractRendered) {
+      // 1. Substituir $variavel$
+      for (const k in varsMap) {
+        const reDollar = new RegExp('\\$' + k + '\\$', 'gi')
+        contractRendered = contractRendered.replace(reDollar, varsMap[k])
+        const reMustache = new RegExp('\\{\\{\\s*' + k + '\\s*\\}\\}', 'gi')
+        contractRendered = contractRendered.replace(reMustache, varsMap[k])
+      }
+    } else {
+      contractRendered = `Número do contrato: ${contractNumber}\nLogin: ${finalLogin}\nSenha: ${defaultPassword}\nAluno: ${studentName}\nCurso: ${courseTitle}`
+    }
+
+    // Gerar HTML formatado para armazenamento e exibição
+    const contractHtml =
+      contractRendered.indexOf('<p>') !== -1 || contractRendered.indexOf('<div>') !== -1
+        ? contractRendered
+        : `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e1b4b; padding: 24px; white-space: pre-wrap;">${contractRendered}</div>`
 
     contract.set('enrollment', enrollment.id)
     contract.set('user', studentUser.id)

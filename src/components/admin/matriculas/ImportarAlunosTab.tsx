@@ -23,6 +23,11 @@ import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import { validateCpf, maskCpf, maskPhone } from '@/lib/masks'
+import {
+  renderContractTemplate,
+  formatInstallmentsList,
+  formatCurrentDatePtBr,
+} from '@/lib/contractTemplateEngine'
 
 interface ParsedStudentRow {
   rowNumber: number
@@ -289,20 +294,99 @@ export function ImportarAlunosTab() {
             is_active: true,
           })
 
-          // 3. Gerar contrato se selecionado
+          // 3. Gerar contrato se selecionado usando o modelo padrão configurado
           if (createContract && enrRecord?.id) {
             try {
-              const contractNumber = `CTR-IMP-${Date.now().toString(36).toUpperCase()}`
+              let templateContent = ''
+              try {
+                const cSett = await pb
+                  .collection('contract_settings')
+                  .getFirstListItem('setting_key = "default_settings"')
+                if (cSett?.default_model_id) {
+                  const mRec = await pb.collection('contract_models').getOne(cSett.default_model_id)
+                  if (mRec?.content) templateContent = mRec.content
+                }
+                if (!templateContent && cSett?.contract_template) {
+                  templateContent = cSett.contract_template
+                }
+              } catch {
+                /* intentionally ignored */
+              }
+
+              if (!templateContent) {
+                try {
+                  const fallbackModel = await pb
+                    .collection('contract_models')
+                    .getFirstListItem('slug = "conectinove-ead-oficial"')
+                  if (fallbackModel?.content) templateContent = fallbackModel.content
+                } catch {
+                  /* intentionally ignored */
+                }
+              }
+
+              const yearMonth = new Date().toISOString().slice(0, 7).replace('-', '')
+              const randSuffix = Math.random().toString(36).substring(2, 8).toUpperCase()
+              const contractNumber = `MDC-${yearMonth}-${randSuffix}`
+              const signatureCode = contractNumber
+
+              const rawLoginParts = row.nome
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9\s]/g, '')
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean)
+              const studentLogin =
+                rawLoginParts.length >= 2
+                  ? `${rawLoginParts[0]}.${rawLoginParts[rawLoginParts.length - 1]}`
+                  : rawLoginParts[0] || 'aluno'
+              const studentPassword = '12345'
+
+              const renderedContract = templateContent
+                ? renderContractTemplate(templateContent, {
+                    numerodocontrato: contractNumber,
+                    numero_contrato: contractNumber,
+                    codigo_assinatura: signatureCode,
+                    login: studentLogin,
+                    senha: studentPassword,
+                    nome: row.nome,
+                    nome_aluno: row.nome,
+                    cpf: row.cpf,
+                    cpf_aluno: row.cpf,
+                    email: row.email,
+                    email_aluno: row.email,
+                    fone: row.telefone,
+                    telefone_aluno: row.telefone,
+                    cidade: row.cidade || 'Rolim de Moura',
+                    estado: 'RO',
+                    nomecurso: `Curso Presencial - ${row.turma}`,
+                    nomep: `Curso Presencial - ${row.turma}`,
+                    precopacote: 197.0,
+                    precopromo_pacote: 197.0,
+                    quant_parcelas: 1,
+                    todasasparcelas: `1ª parcela — R$ 197,00 — venc. ${formatCurrentDatePtBr()}`,
+                    dataprimeira_parcela: formatCurrentDatePtBr(),
+                    forma_pagamento: row.forma_pagamento,
+                  })
+                : `<div style="font-family:sans-serif;padding:24px;"><h1>Contrato de Prestação de Serviços Educacionais - Comunidade MudarCurso</h1><p>Contrato nº <strong>${contractNumber}</strong></p><p>Aluno: <strong>${row.nome}</strong> | CPF: ${row.cpf}</p><p>Turma: ${row.turma}</p><p>Status da Matrícula: Paga via Importação em Lote.</p></div>`
+
               await pb.collection('student_contracts').create({
                 enrollment: enrRecord.id,
                 student_user: studentUserId,
                 contract_number: contractNumber,
+                signature_code: signatureCode,
                 student_name: row.nome,
                 student_cpf: row.cpf,
                 student_email: row.email,
                 student_phone: row.telefone,
+                student_login: studentLogin,
+                student_password: studentPassword,
+                course_title: `Curso Presencial - ${row.turma}`,
+                class_name: row.turma,
+                total_amount: 197.0,
                 status: 'ativo',
-                contract_html: `<div style="font-family:sans-serif;padding:24px;"><h1>Contrato de Prestação de Serviços Educacionais - Comunidade MudarCurso</h1><p>Contrato nº <strong>${contractNumber}</strong></p><p>Aluno: <strong>${row.nome}</strong> | CPF: ${row.cpf}</p><p>Turma: ${row.turma}</p><p>Status da Matrícula: Paga via Importação em Lote.</p></div>`,
+                contract_html: renderedContract,
                 email_sent: sendWelcomeEmail,
                 whatsapp_sent: false,
               })
