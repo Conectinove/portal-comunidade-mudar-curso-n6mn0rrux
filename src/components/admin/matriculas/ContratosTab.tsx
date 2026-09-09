@@ -282,11 +282,29 @@ ${c.contract_html || `Contrato de Prestação de Serviços Educacionais Online\n
         is_signature_request: true,
       })
       if (res.whatsapp_sent || res.email_sent) {
-        toast.success(`Link de assinatura enviado com sucesso para ${c.student_name}!`)
+        const parts: string[] = []
+        if (res.whatsapp_sent) parts.push('WhatsApp ✅')
+        if (res.email_sent) parts.push('E-mail ✅')
+        toast.success(`Link enviado para ${c.student_name}! (${parts.join(', ')})`)
+        if (res.email_sent && !res.whatsapp_sent && res.whatsapp_error) {
+          const werr = res.whatsapp_error.toLowerCase()
+          if (werr.includes('401') || werr.includes('unauthorized')) {
+            toast.warning(
+              'Aviso: Token da WATI expirado ou inválido nas configurações da Donna Simpática.',
+            )
+          }
+        }
       } else {
-        toast.error(
-          'Falha ao enviar: ' + (res.whatsapp_error || res.email_error || 'Erro no envio'),
-        )
+        const rawErr = (res.whatsapp_error || res.email_error || 'Erro no envio').toLowerCase()
+        if (rawErr.includes('401') || rawErr.includes('unauthorized')) {
+          toast.error(
+            'Token da WATI expirado ou inválido. Atualize o token nas configurações da Donna Simpática.',
+          )
+        } else {
+          toast.error(
+            'Falha ao enviar: ' + (res.whatsapp_error || res.email_error || 'Erro no canal'),
+          )
+        }
       }
     } catch {
       toast.error('Falha ao enviar link de assinatura.')

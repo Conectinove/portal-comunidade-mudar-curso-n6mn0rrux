@@ -24,10 +24,11 @@ routerAdd(
     }
 
     if (!watiUrl.endsWith('/')) watiUrl += '/'
-    let authHeader = watiToken
-    if (!authHeader.toLowerCase().startsWith('bearer ')) {
-      authHeader = 'Bearer ' + authHeader
+    let rawToken = String(watiToken).trim()
+    if (rawToken.toLowerCase().startsWith('bearer ')) {
+      rawToken = rawToken.slice(7).trim()
     }
+    let authHeader = 'Bearer ' + rawToken
 
     // Carregar template
     let reminderTemplate =

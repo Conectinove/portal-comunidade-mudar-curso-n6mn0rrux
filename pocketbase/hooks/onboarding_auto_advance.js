@@ -75,10 +75,11 @@ cronAdd('onboarding-auto-advance', '0 11 * * *', () => {
   } catch (_) {}
 
   if (watiEndpoint.endsWith('/')) watiEndpoint = watiEndpoint.slice(0, -1)
-  let authHdr = watiToken
-  if (authHdr && !authHdr.toLowerCase().startsWith('bearer ')) {
-    authHdr = 'Bearer ' + authHdr
+  let rawToken = String(watiToken).trim()
+  if (rawToken.toLowerCase().startsWith('bearer ')) {
+    rawToken = rawToken.slice(7).trim()
   }
+  let authHdr = 'Bearer ' + rawToken
 
   const eventsCol = $app.findCollectionByNameOrId('onboarding_events')
   let autoAdvancedCount = 0

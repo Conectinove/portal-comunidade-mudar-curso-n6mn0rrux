@@ -286,10 +286,12 @@ export function ContratoDetalhesModal({
         if (res.sign_token && res.sign_token !== contract.sign_token) {
           onContractUpdated?.({ ...contract, sign_token: res.sign_token })
         }
+        if (channel === 'all' && res.email_sent && !res.whatsapp_sent && res.whatsapp_error) {
+          toast.warning('Aviso WhatsApp: ' + formatFriendlyErrorMessage(res.whatsapp_error))
+        }
       } else {
-        toast.error(
-          'Não foi possível enviar: ' + (res.whatsapp_error || res.email_error || 'Erro no canal'),
-        )
+        const rawErr = res.whatsapp_error || res.email_error || 'Erro no canal'
+        toast.error('Não foi possível enviar: ' + formatFriendlyErrorMessage(rawErr))
       }
     } catch (err: any) {
       console.error(err)
@@ -298,7 +300,7 @@ export function ContratoDetalhesModal({
         err?.data?.message ||
         err?.message ||
         'Falha ao enviar link de assinatura.'
-      toast.error(msg)
+      toast.error('Não foi possível enviar: ' + formatFriendlyErrorMessage(msg))
     } finally {
       setSendingSignLink(false)
     }
@@ -330,6 +332,41 @@ export function ContratoDetalhesModal({
     }
   }
 
+  // Formatar mensagem de erro WATI / canais para o usuário de forma amigável
+  const formatFriendlyErrorMessage = (rawError?: string | null): string => {
+    if (!rawError) return 'Erro na entrega da mensagem.'
+    const errLower = rawError.toLowerCase()
+
+    if (
+      errLower.includes('401') ||
+      errLower.includes('unauthorized') ||
+      errLower.includes('invalid access token')
+    ) {
+      return 'Token da WATI expirado ou inválido. Atualize o token nas configurações da Donna Simpática.'
+    }
+    if (errLower.includes('403') || errLower.includes('forbidden')) {
+      return 'Permissão negada na WATI. Verifique o plano ou perfil do número.'
+    }
+    if (errLower.includes('404')) {
+      return 'Endpoint ou rota da WATI não encontrada. Revise o endereço da API WATI.'
+    }
+    if (errLower.includes('429')) {
+      return 'Limite de requisições excedido na WATI. Aguarde alguns instantes e tente novamente.'
+    }
+    if (
+      errLower.includes('24h') ||
+      errLower.includes('session') ||
+      errLower.includes('window') ||
+      errLower.includes('outside the allowed window')
+    ) {
+      return 'Janela de 24h do WhatsApp Meta fechada para este aluno. Aguarde contato do aluno ou use template oficial aprovado.'
+    }
+    if (errLower.includes('configuração') && errLower.includes('não encontrada')) {
+      return 'Credenciais da WATI não configuradas. Acesse as configurações da Donna Simpática.'
+    }
+    return rawError
+  }
+
   // Reenviar por WhatsApp simples
   const handleResendWhatsApp = async () => {
     const phone = studentPhone || contract.student_phone
@@ -347,7 +384,8 @@ export function ContratoDetalhesModal({
       if (res.whatsapp_sent) {
         toast.success(`Via do contrato enviada por WhatsApp para ${phone}!`)
       } else {
-        toast.error('Não foi possível enviar WhatsApp: ' + (res.whatsapp_error || 'Erro de envio'))
+        const friendlyMsg = formatFriendlyErrorMessage(res.whatsapp_error)
+        toast.error('Não foi possível enviar WhatsApp: ' + friendlyMsg)
       }
     } catch (err: any) {
       const msg =
@@ -355,18 +393,20 @@ export function ContratoDetalhesModal({
         err?.data?.message ||
         err?.message ||
         'Falha ao reenviar WhatsApp.'
-      toast.error(msg)
+      toast.error('Não foi possível enviar WhatsApp: ' + formatFriendlyErrorMessage(msg))
     } finally {
       setSendingWhatsApp(false)
     }
   }
 
-  // Disparo manual das credenciais no formato do Screenshot 1
+  // Disparo manual das credenciais (WhatsApp e E-mail simultâneos)
   const handleSendCredentials = async () => {
     if (!contract?.id) return
     const phone = studentPhone || contract.student_phone
-    if (!phone) {
-      toast.error('Aluno não possui telefone cadastrado para receber credenciais.')
+    const email = studentEmail || contract.student_email
+
+    if (!phone && !email) {
+      toast.error('Aluno não possui telefone nem e-mail cadastrado para receber credenciais.')
       return
     }
 
@@ -382,13 +422,20 @@ export function ContratoDetalhesModal({
       if (res.ead_url) setEadUrl(res.ead_url)
 
       if (res.success) {
-        toast.success(`Credenciais enviadas com sucesso para ${phone}!`)
+        const parts: string[] = []
+        if (res.whatsapp_sent) parts.push('WhatsApp ✅')
+        if (res.email_sent) parts.push('E-mail ✅')
+        const channelSummary = parts.length > 0 ? ` (${parts.join(', ')})` : ''
+        toast.success(`Credenciais entregues com sucesso${channelSummary}!`)
+
+        // Se WhatsApp falhou mas e-mail foi entregue, avisar amigavelmente sobre o WhatsApp
+        if (res.email_sent && !res.whatsapp_sent && res.whatsapp_error) {
+          toast.warning('Aviso WhatsApp: ' + formatFriendlyErrorMessage(res.whatsapp_error))
+        }
       } else {
-        // Respeitar a limitação real já conhecida da WATI (janela 24h/template):
-        // falha registra no histórico sem quebrar o fluxo.
-        toast.info(
-          res.error || 'Envio registrado no histórico do contrato (status/janela 24h WATI).',
-        )
+        const errDetail = res.whatsapp_error || res.error || res.email_error
+        const friendly = formatFriendlyErrorMessage(errDetail)
+        toast.error('Não foi possível entregar credenciais: ' + friendly)
       }
 
       onContractUpdated?.({
@@ -403,7 +450,7 @@ export function ContratoDetalhesModal({
         err?.data?.message ||
         err?.message ||
         'Falha ao processar credenciais'
-      toast.error(msg)
+      toast.error('Não foi possível enviar credenciais: ' + formatFriendlyErrorMessage(msg))
     } finally {
       setSendingCredentials(false)
     }

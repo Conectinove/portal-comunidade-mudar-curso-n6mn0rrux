@@ -734,6 +734,12 @@ routerAdd(
 
           const waText = `Olá, *${studentName}*! 🎉\n\nSua matrícula presencial no curso *${courseTitle}* está confirmada!\n\n📅 *Dia:* ${attendanceDay}\n⏰ *Horário:* ${attendanceTime}\n🔑 *Código do Aluno:* ${accessCode}\n📄 *Contrato:* ${contractNumber}\n\nO contrato completo e as orientações da aula inaugural foram enviados também para seu e-mail (${studentEmail}).\n\nQualquer dúvida, conte com a Donna Simpática na Comunidade MudarCurso!`
 
+          let rawToken = String(watiToken).trim()
+          if (rawToken.toLowerCase().startsWith('bearer ')) {
+            rawToken = rawToken.slice(7).trim()
+          }
+          const authHdr = 'Bearer ' + rawToken
+
           const waRes = $http.send({
             url:
               watiUrl +
@@ -743,7 +749,8 @@ routerAdd(
               encodeURIComponent(waText),
             method: 'POST',
             headers: {
-              Authorization: 'Bearer ' + watiToken,
+              Authorization: authHdr,
+              accept: '*/*',
             },
             timeout: 15,
           })

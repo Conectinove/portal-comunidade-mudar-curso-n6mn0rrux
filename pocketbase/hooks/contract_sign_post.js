@@ -147,6 +147,12 @@ routerAdd('POST', '/backend/v1/contract/sign/:token', (e) => {
           `ℹ️ Esta mensagem contém apenas informações do seu curso. Não é necessário responder.\n\n` +
           `Desejamos uma excelente experiência de aprendizado! 🚀📚`
 
+        let rawToken = String(watiToken).trim()
+        if (rawToken.toLowerCase().startsWith('bearer ')) {
+          rawToken = rawToken.slice(7).trim()
+        }
+        const authHdr = 'Bearer ' + rawToken
+
         const waRes = $http.send({
           url:
             watiUrl +
@@ -156,7 +162,8 @@ routerAdd('POST', '/backend/v1/contract/sign/:token', (e) => {
             encodeURIComponent(credentialsMsg),
           method: 'POST',
           headers: {
-            Authorization: 'Bearer ' + watiToken,
+            Authorization: authHdr,
+            accept: '*/*',
           },
           timeout: 15,
         })

@@ -64,10 +64,11 @@ routerAdd(
         .replace(/{{link}}/g, link)
 
       // Garantir formato Bearer no token de autorização
-      let authHeader = watiToken
-      if (!authHeader.toLowerCase().startsWith('bearer ')) {
-        authHeader = 'Bearer ' + authHeader
+      let rawToken = String(watiToken).trim()
+      if (rawToken.toLowerCase().startsWith('bearer ')) {
+        rawToken = rawToken.slice(7).trim()
       }
+      let authHeader = 'Bearer ' + rawToken
 
       try {
         const waRes = $http.send({

@@ -26,6 +26,8 @@ routerAdd(
 
     const studentName = contract.getString('student_name')
     const studentPhone = customPhone || contract.getString('student_phone')
+    const studentEmail = contract.getString('student_email')
+    const courseTitle = contract.getString('course_title') || 'Curso Profissionalizante'
     let studentLogin = contract.getString('student_login')
     let studentPassword = contract.getString('student_password')
 
@@ -85,10 +87,13 @@ routerAdd(
       `ℹ️ Esta mensagem contém apenas informações do seu curso. Não é necessário responder.\n\n` +
       `Desejamos uma excelente experiência de aprendizado! 🚀📚`
 
-    let sent = false
+    let whatsappSent = false
+    let emailSent = false
     let sendError = ''
+    let emailError = ''
     let watiFound = false
 
+    // 1. Enviar WhatsApp via Donna Simpática / WATI
     if (studentPhone) {
       try {
         let watiUrl = (
@@ -118,6 +123,12 @@ routerAdd(
           const cleanPhone = studentPhone.replace(/\D/g, '')
           const normalizedPhone = cleanPhone.startsWith('55') ? cleanPhone : '55' + cleanPhone
 
+          let rawToken = String(watiToken).trim()
+          if (rawToken.toLowerCase().startsWith('bearer ')) {
+            rawToken = rawToken.slice(7).trim()
+          }
+          const authHdr = 'Bearer ' + rawToken
+
           const waRes = $http.send({
             url:
               watiUrl +
@@ -127,13 +138,14 @@ routerAdd(
               encodeURIComponent(messageText),
             method: 'POST',
             headers: {
-              Authorization: 'Bearer ' + watiToken,
+              Authorization: authHdr,
+              accept: '*/*',
             },
             timeout: 15,
           })
 
           if (waRes.statusCode >= 200 && waRes.statusCode < 300) {
-            sent = true
+            whatsappSent = true
           } else {
             sendError = `WATI retornou status ${waRes.statusCode}: ${waRes.raw || 'Erro na entrega'}`
           }
@@ -146,6 +158,56 @@ routerAdd(
     } else {
       sendError = 'Aluno não possui telefone cadastrado.'
     }
+
+    // 2. Enviar E-mail transacional simultaneamente (Fallback resiliente)
+    if (studentEmail && studentEmail.includes('@')) {
+      try {
+        const mailer = $app.newMailClient()
+        const mailSubject = `🎓 Suas Credenciais de Acesso ao EAD — ${courseTitle}`
+        const mailText =
+          `Olá, ${studentName}!\n\n` +
+          `Aqui estão suas informações e credenciais para acesso às aulas:\n\n` +
+          `👤 Login: ${studentLogin}\n` +
+          `🔒 Senha: ${studentPassword}\n` +
+          `🌐 Portal / EAD: ${eadUrl}\n\n` +
+          `Curso: ${courseTitle}\n\n` +
+          `Desejamos uma excelente experiência de aprendizado!\n\n` +
+          `Atenciosamente,\nDireção de Ensino Conectinove / Comunidade MudarCurso`
+
+        const mailHtml =
+          `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;">` +
+          `<h2 style="color: #6d28d9; margin-top: 0;">🎓 Suas Credenciais de Acesso</h2>` +
+          `<p style="font-size: 15px; color: #334155;">Olá, <strong>${studentName}</strong>!</p>` +
+          `<p style="font-size: 14px; color: #475569;">Aqui estão suas informações de acesso para iniciar os estudos no curso <strong>${courseTitle}</strong>:</p>` +
+          `<div style="background-color: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 12px; padding: 18px; margin: 20px 0; font-size: 15px;">` +
+          `<p style="margin: 6px 0;">👤 <strong>Login:</strong> <span style="font-family: monospace; background: #fff; padding: 2px 8px; border-radius: 6px; border: 1px solid #c4b5fd;">${studentLogin}</span></p>` +
+          `<p style="margin: 6px 0;">🔒 <strong>Senha:</strong> <span style="font-family: monospace; background: #fff; padding: 2px 8px; border-radius: 6px; border: 1px solid #c4b5fd;">${studentPassword}</span></p>` +
+          `<p style="margin: 12px 0 6px 0;">🌐 <strong>Portal do Aluno:</strong> <a href="${eadUrl}" target="_blank" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">${eadUrl}</a></p>` +
+          `</div>` +
+          `<p style="font-size: 13px; color: #64748b; margin-top: 20px;">Esta mensagem contém informações oficiais do seu curso. Guarde seus dados em local seguro.</p>` +
+          `<hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />` +
+          `<p style="font-size: 12px; color: #94a3b8; text-align: center;">Comunidade MudarCurso &bull; Direção de Ensino Conectinove</p>` +
+          `</div>`
+
+        const mailMsg = new MailerMessage()
+        mailMsg.from = {
+          address: 'nao-responda@mudarcurso.com.br',
+          name: 'Comunidade MudarCurso',
+        }
+        mailMsg.to = [{ address: studentEmail, name: studentName }]
+        mailMsg.subject = mailSubject
+        mailMsg.text = mailText
+        mailMsg.html = mailHtml
+
+        mailer.send(mailMsg)
+        emailSent = true
+      } catch (err) {
+        emailError = String(err)
+        console.log('Erro ao enviar e-mail com credenciais:', err)
+      }
+    }
+
+    const overallSuccess = whatsappSent || emailSent
 
     // Registrar no histórico de auditoria do contrato sem quebrar fluxo
     try {
@@ -160,14 +222,17 @@ routerAdd(
       } catch (_) {}
 
       auditLogs.push({
-        action: 'DISPARO_CREDENCIAIS_WHATSAPP',
+        action: 'DISPARO_CREDENCIAIS_DUAL',
         performed_by: 'Administrador / Donna Simpática',
         timestamp: new Date().toISOString(),
-        recipient: studentPhone,
-        success: sent,
-        details: sent
-          ? 'Credenciais EAD enviadas com sucesso no formato padrão.'
-          : `Tentativa de envio de credenciais registrada (WATI janela/status): ${sendError}`,
+        recipient_phone: studentPhone,
+        recipient_email: studentEmail,
+        whatsapp_sent: whatsappSent,
+        email_sent: emailSent,
+        success: overallSuccess,
+        details: overallSuccess
+          ? `Credenciais entregues com sucesso (${whatsappSent ? 'WhatsApp ✅ ' : ''}${emailSent ? 'E-mail ✅' : ''}).`
+          : `Falha no envio de credenciais — WhatsApp: ${sendError} | E-mail: ${emailError || 'Não enviado'}`,
         login: studentLogin,
         ead_url: eadUrl,
       })
@@ -184,14 +249,19 @@ routerAdd(
     }
 
     return e.json(200, {
-      success: sent,
+      success: overallSuccess,
+      whatsapp_sent: whatsappSent,
+      email_sent: emailSent,
       wati_configured: watiFound,
       phone: studentPhone,
+      email: studentEmail,
       login: studentLogin,
       password: studentPassword,
       ead_url: eadUrl,
       message_preview: messageText,
-      error: sent ? null : sendError,
+      error: overallSuccess ? null : sendError || emailError,
+      whatsapp_error: whatsappSent ? null : sendError,
+      email_error: emailSent ? null : emailError,
       logged_in_audit: true,
     })
   },

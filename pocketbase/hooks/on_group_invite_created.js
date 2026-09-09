@@ -93,9 +93,11 @@ onRecordAfterCreateSuccess((e) => {
 
             if (watiEndpoint && watiToken) {
               if (watiEndpoint.endsWith('/')) watiEndpoint = watiEndpoint.slice(0, -1)
-              let authHdr = watiToken.toLowerCase().startsWith('bearer ')
-                ? watiToken
-                : 'Bearer ' + watiToken
+              let rawToken = String(watiToken).trim()
+              if (rawToken.toLowerCase().startsWith('bearer ')) {
+                rawToken = rawToken.slice(7).trim()
+              }
+              const authHdr = 'Bearer ' + rawToken
               const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
 
               const waText =

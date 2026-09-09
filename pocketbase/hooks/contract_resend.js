@@ -189,6 +189,12 @@ routerAdd(
               waText = `Olá ${studentName}! 📋 Seu contrato de matrícula está pronto. Acesse o link para visualizar e assinar: ${signUrl}`
             }
 
+            let rawToken = String(watiToken).trim()
+            if (rawToken.toLowerCase().startsWith('bearer ')) {
+              rawToken = rawToken.slice(7).trim()
+            }
+            const authHdr = 'Bearer ' + rawToken
+
             const waRes = $http.send({
               url:
                 watiUrl +
@@ -198,7 +204,8 @@ routerAdd(
                 encodeURIComponent(waText),
               method: 'POST',
               headers: {
-                Authorization: 'Bearer ' + watiToken,
+                Authorization: authHdr,
+                accept: '*/*',
               },
               timeout: 15,
             })

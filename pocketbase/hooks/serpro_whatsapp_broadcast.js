@@ -30,10 +30,11 @@ routerAdd('POST', '/backend/v1/whatsapp/broadcast-serpro', (e) => {
       return e.badRequestError('Credenciais da API WATI não configuradas no servidor.')
     }
 
-    let authHeader = token
-    if (!authHeader.toLowerCase().startsWith('bearer ')) {
-      authHeader = 'Bearer ' + authHeader
+    let rawToken = String(token).trim()
+    if (rawToken.toLowerCase().startsWith('bearer ')) {
+      rawToken = rawToken.slice(7).trim()
     }
+    let authHeader = 'Bearer ' + rawToken
     if (endpoint.endsWith('/')) {
       endpoint = endpoint.slice(0, -1)
     }
@@ -248,10 +249,11 @@ routerAdd('POST', '/backend/v1/whatsapp/broadcast-serpro', (e) => {
     return e.badRequestError('Credenciais da API WATI não configuradas no servidor.')
   }
 
-  let authHeader = token
-  if (!authHeader.toLowerCase().startsWith('bearer ')) {
-    authHeader = 'Bearer ' + authHeader
+  let rawToken = String(token).trim()
+  if (rawToken.toLowerCase().startsWith('bearer ')) {
+    rawToken = rawToken.slice(7).trim()
   }
+  let authHeader = 'Bearer ' + rawToken
 
   if (endpoint.endsWith('/')) {
     endpoint = endpoint.slice(0, -1)

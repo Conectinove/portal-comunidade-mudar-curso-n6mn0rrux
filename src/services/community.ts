@@ -3450,13 +3450,18 @@ export async function sendContractCredentials(params: {
   phone?: string
 }): Promise<{
   success: boolean
+  whatsapp_sent?: boolean
+  email_sent?: boolean
   wati_configured: boolean
   phone: string
+  email?: string
   login: string
   password: string
   ead_url: string
   message_preview: string
   error?: string | null
+  whatsapp_error?: string | null
+  email_error?: string | null
 }> {
   return apiPost('/backend/v1/contract/send-credentials', params)
 }

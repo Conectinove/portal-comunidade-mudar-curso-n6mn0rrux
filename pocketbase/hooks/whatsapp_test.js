@@ -43,11 +43,12 @@ routerAdd(
       return e.badRequestError('Credenciais da API WATI não configuradas no servidor.')
     }
 
-    // Garantir prefixo Bearer no token de autorização
-    let authHeader = token
-    if (!authHeader.toLowerCase().startsWith('bearer ')) {
-      authHeader = 'Bearer ' + authHeader
+    // Garantir formato Bearer normalizado no token de autorização
+    let rawToken = String(token).trim()
+    if (rawToken.toLowerCase().startsWith('bearer ')) {
+      rawToken = rawToken.slice(7).trim()
     }
+    let authHeader = 'Bearer ' + rawToken
 
     if (endpoint.endsWith('/')) {
       endpoint = endpoint.slice(0, -1)

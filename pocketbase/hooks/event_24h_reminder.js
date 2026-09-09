@@ -197,9 +197,11 @@ cronAdd('community-event-24h-reminder', '*/30 * * * *', () => {
 
               if (watiEndpoint && watiToken) {
                 if (watiEndpoint.endsWith('/')) watiEndpoint = watiEndpoint.slice(0, -1)
-                let authHdr = watiToken.toLowerCase().startsWith('bearer ')
-                  ? watiToken
-                  : 'Bearer ' + watiToken
+                let rawToken = String(watiToken).trim()
+                if (rawToken.toLowerCase().startsWith('bearer ')) {
+                  rawToken = rawToken.slice(7).trim()
+                }
+                const authHdr = 'Bearer ' + rawToken
 
                 const waText =
                   '⏰ *Lembrete MudarCurso:* Olá, ' +
