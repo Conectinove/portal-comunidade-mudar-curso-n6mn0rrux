@@ -815,3 +815,344 @@ routerAdd(
   },
   $apis.requireAuth(),
 )
+
+routerAdd(
+  'POST',
+  '/backend/v1/turbo-ai/generate-flashcards',
+  (e) => {
+    try {
+      const authUser = e.auth
+      if (!authUser) return e.unauthorizedError('Autenticação necessária')
+
+      const body = e.requestInfo().body || {}
+      const moduleId = typeof body.module_id === 'string' ? body.module_id.trim() : ''
+      let moduleTitle = typeof body.module_title === 'string' ? body.module_title.trim() : ''
+      let moduleDesc = ''
+      let lessonTitles = []
+
+      // Se temos moduleId ou moduleTitle, busca no banco o módulo real e suas informações
+      if (moduleId) {
+        try {
+          const modRec = $app.findCollectionByNameOrId('course_modules')
+          const found = $app.findRecordById('course_modules', moduleId)
+          if (found) {
+            moduleTitle = found.getString('title') || moduleTitle
+            moduleDesc = found.getString('description') || ''
+          }
+        } catch (_) {}
+      }
+
+      if (!moduleTitle) {
+        moduleTitle = 'Fundamentos Práticos'
+      }
+
+      // Tenta buscar aulas relacionadas à trilha/curso ou títulos de aulas
+      try {
+        const lessonsCol = $app.findCollectionByNameOrId('classroom_lessons')
+        const records = $app.findRecordsByFilter(
+          'classroom_lessons',
+          'published = true',
+          'order',
+          12,
+          0,
+        )
+        for (let i = 0; i < records.length; i++) {
+          lessonTitles.push(records[i].getString('title'))
+        }
+      } catch (_) {}
+
+      const userPrompt =
+        'Gere um baralho completo de Flashcards didáticos (mínimo de 8 a 10 cards) para o seguinte módulo de estudo:\n' +
+        '- Módulo: ' +
+        moduleTitle +
+        '\n' +
+        (moduleDesc ? '- Contexto do Módulo: ' + moduleDesc + '\n' : '') +
+        (lessonTitles.length > 0
+          ? '- Tópicos/Aulas de referência: ' + lessonTitles.slice(0, 8).join(', ') + '\n'
+          : '') +
+        '\n' +
+        'Cada flashcard deve conter:\n' +
+        '- front: Pergunta instigante, conceito-chave, atalho ou desafio de fixação rápido.\n' +
+        '- back: Resposta explicativa, direta e prática em português do Brasil (método de repetição espaçada / Anki).\n\n' +
+        'IMPORTANTE: Retorne APENAS um objeto JSON válido (sem markdown, sem cercas ```json nem texto antes/depois), no formato exato:\n' +
+        '{\n' +
+        '  "title": "Flashcards: ' +
+        moduleTitle +
+        '",\n' +
+        '  "cards": [\n' +
+        '    {"id": "card-1", "front": "Pergunta do card 1", "back": "Resposta do card 1"},\n' +
+        '    {"id": "card-2", "front": "Pergunta do card 2", "back": "Resposta do card 2"}\n' +
+        '  ]\n' +
+        '}\n' +
+        'Certifique-se de retornar no mínimo 8 cards de alto valor pedagógico.'
+
+      let resContent = ''
+      try {
+        const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
+          user_id: authUser.id,
+          title: 'Flashcards: ' + moduleTitle.slice(0, 45),
+        })
+
+        const res = $ai.agent('gerador-turbo-conteudo').chat({
+          user_id: authUser.id,
+          conversation_id: conv.id,
+          message: userPrompt,
+        })
+        resContent = res.content || ''
+      } catch (agentErr) {
+        console.log('Agente gerador-turbo-conteudo falhou em generate-flashcards:', agentErr)
+      }
+
+      let parsedData = null
+      try {
+        let raw = resContent.trim()
+        raw = raw
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
+        const jsonMatch = raw.match(/\{[\s\S]*\}/)
+        if (jsonMatch) {
+          parsedData = JSON.parse(jsonMatch[0])
+        }
+      } catch (err) {
+        console.log('Falha ao fazer parse do JSON de flashcards:', err)
+      }
+
+      // Fallback resiliente caso o agente ou o JSON falhe
+      if (!parsedData || !Array.isArray(parsedData.cards) || parsedData.cards.length < 4) {
+        parsedData = {
+          title: 'Flashcards: ' + moduleTitle,
+          cards: [
+            {
+              id: 'card-1',
+              front: 'Qual é o conceito central abordado em ' + moduleTitle + '?',
+              back: 'Dominar os fundamentos práticos e a aplicação da técnica no ambiente de trabalho com agilidade e segurança.',
+            },
+            {
+              id: 'card-2',
+              front: 'Qual o atalho de teclado padrão para desfazer a última ação executada?',
+              back: 'Ctrl + Z no Windows (ou Cmd + Z no Mac).',
+            },
+            {
+              id: 'card-3',
+              front:
+                'Qual a importância de manter backups periódicos e arquivos organizados em pastas?',
+              back: 'Prevenir perda de dados operacionais essenciais e acelerar a localização diária de relatórios e documentos.',
+            },
+            {
+              id: 'card-4',
+              front:
+                'Como o Método Conectinove conecta o conteúdo de ' + moduleTitle + ' ao mercado?',
+              back: 'Através do tripé: Técnica (protocolos), Mercado (captação e demandas reais) e Portfólio (artefato entregável).',
+            },
+            {
+              id: 'card-5',
+              front: 'Qual cuidado essencial devemos ter ao abrir links ou e-mails desconhecidos?',
+              back: 'Verificar o remetente oficial, conferir a URL real do link e nunca fornecer senhas em páginas não autenticadas.',
+            },
+            {
+              id: 'card-6',
+              front: 'Qual atalho é utilizado para copiar e colar itens selecionados?',
+              back: 'Ctrl + C para copiar e Ctrl + V para colar no destino desejado.',
+            },
+            {
+              id: 'card-7',
+              front:
+                'Como formatar um documento ou relatório para garantir apresentação executiva?',
+              back: 'Manter padrão de fontes legíveis, espaçamento consistente, cabeçalhos informativos e salvar em formato PDF para entrega.',
+            },
+            {
+              id: 'card-8',
+              front: 'Qual a melhor estratégia para retenção duradoura deste módulo no Anki?',
+              back: 'Praticar revisões diárias no sistema de repetição espaçada (SRS), avaliando honestamente sua facilidade de resposta.',
+            },
+          ],
+        }
+      }
+
+      // Normalização estrita dos cards
+      const normalizedCards = parsedData.cards.map((c, idx) => ({
+        id: c.id || 'card-' + (idx + 1),
+        front: String(c.front || 'Conceito #' + (idx + 1)).trim(),
+        back: String(c.back || 'Explicação prática detalhada.').trim(),
+      }))
+
+      return e.json(200, {
+        success: true,
+        title: parsedData.title || 'Flashcards: ' + moduleTitle,
+        module_id: moduleId,
+        cards: normalizedCards,
+      })
+    } catch (err) {
+      if (err instanceof SkipAiConfigError) {
+        return e.json(503, { error: 'IA temporariamente indisponível' })
+      }
+      if (err instanceof SkipAiAgentsError) {
+        return e.json(err.status || 500, {
+          error: err.status >= 500 ? 'Falha ao consultar agente' : err.message,
+        })
+      }
+      return e.json(500, { error: err.message || 'Erro ao gerar flashcards' })
+    }
+  },
+  $apis.requireAuth(),
+)
+
+routerAdd(
+  'POST',
+  '/backend/v1/turbo-ai/generate-slides',
+  (e) => {
+    try {
+      const authUser = e.auth
+      if (!authUser) return e.unauthorizedError('Autenticação necessária')
+
+      const body = e.requestInfo().body || {}
+      const moduleId = typeof body.module_id === 'string' ? body.module_id.trim() : ''
+      let moduleTitle = typeof body.module_title === 'string' ? body.module_title.trim() : ''
+      let moduleDesc = ''
+
+      if (moduleId) {
+        try {
+          const found = $app.findRecordById('course_modules', moduleId)
+          if (found) {
+            moduleTitle = found.getString('title') || moduleTitle
+            moduleDesc = found.getString('description') || ''
+          }
+        } catch (_) {}
+      }
+
+      if (!moduleTitle) {
+        moduleTitle = 'Apresentação Executiva'
+      }
+
+      const userPrompt =
+        'Gere uma apresentação de slides estruturada, dinâmica e profissional sobre o módulo:\n' +
+        '- Título do Módulo: ' +
+        moduleTitle +
+        '\n' +
+        (moduleDesc ? '- Descrição: ' + moduleDesc + '\n' : '') +
+        '\n' +
+        'A apresentação deve conter de 5 a 7 slides, cada um com título focado e de 3 a 5 tópicos (bullets) práticos e objetivos.\n\n' +
+        'IMPORTANTE: Retorne APENAS um objeto JSON válido (sem cercas ```json nem texto antes/depois):\n' +
+        '{\n' +
+        '  "title": "' +
+        moduleTitle +
+        '",\n' +
+        '  "subtitle": "Plano de Aula e Apresentação Executiva",\n' +
+        '  "slides": [\n' +
+        '    {\n' +
+        '      "title": "1. Introdução e Objetivos",\n' +
+        '      "bullets": [\n' +
+        '        "Visão geral das competências essenciais",\n' +
+        '        "Alinhamento às expectativas do mercado de trabalho",\n' +
+        '        "Estrutura prática de aprendizado"\n' +
+        '      ]\n' +
+        '    }\n' +
+        '  ]\n' +
+        '}'
+
+      let resContent = ''
+      try {
+        const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
+          user_id: authUser.id,
+          title: 'Slides: ' + moduleTitle.slice(0, 45),
+        })
+
+        const res = $ai.agent('gerador-turbo-conteudo').chat({
+          user_id: authUser.id,
+          conversation_id: conv.id,
+          message: userPrompt,
+        })
+        resContent = res.content || ''
+      } catch (agentErr) {
+        console.log('Agente gerador-turbo-conteudo falhou em generate-slides:', agentErr)
+      }
+
+      let parsedSlides = null
+      try {
+        let raw = resContent.trim()
+        raw = raw
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
+        const jsonMatch = raw.match(/\{[\s\S]*\}/)
+        if (jsonMatch) {
+          parsedSlides = JSON.parse(jsonMatch[0])
+        }
+      } catch (err) {
+        console.log('Falha ao fazer parse do JSON de slides:', err)
+      }
+
+      if (
+        !parsedSlides ||
+        !Array.isArray(parsedSlides.slides) ||
+        parsedSlides.slides.length === 0
+      ) {
+        parsedSlides = {
+          title: moduleTitle,
+          subtitle: 'Apresentação Prática & Guia Executivo',
+          slides: [
+            {
+              title: '1. Boas-vindas & Visão Geral',
+              bullets: [
+                'Apresentação dos objetivos e competências centrais do módulo',
+                'Importância das habilidades para rotinas corporativas reais',
+                'Metodologia ativa focada em execução e portfólio',
+              ],
+            },
+            {
+              title: '2. Fundamentos e Ferramentas Essenciais',
+              bullets: [
+                'Configuração do ambiente de trabalho e interface',
+                'Terminologias indispensáveis e comandos de atalho',
+                'Eliminação de dúvidas frequentes de iniciantes',
+              ],
+            },
+            {
+              title: '3. Aplicação Prática no Dia a Dia',
+              bullets: [
+                'Protocolo de execução passo a passo sem retrabalho',
+                'Casos de uso aplicados ao mercado brasileiro',
+                'Boas práticas de organização, formatação e consistência',
+              ],
+            },
+            {
+              title: '4. Checklist de Qualidade e Segurança',
+              bullets: [
+                'Auditoria de integridade e conferência antes do envio',
+                'Cuidados com links, privacidade e armazenamento em nuvem',
+                'Padrão executivo de entrega com visual polido',
+              ],
+            },
+            {
+              title: '5. Próximos Passos & Portfólio',
+              bullets: [
+                'Produção do artefato prático para demonstrar competência',
+                'Compartilhamento na comunidade e feedback colaborativo',
+                'Preparação para a próxima etapa formativa',
+              ],
+            },
+          ],
+        }
+      }
+
+      return e.json(200, {
+        success: true,
+        title: parsedSlides.title || moduleTitle,
+        subtitle: parsedSlides.subtitle || 'Apresentação do Módulo',
+        slides: parsedSlides.slides,
+      })
+    } catch (err) {
+      if (err instanceof SkipAiConfigError) {
+        return e.json(503, { error: 'IA temporariamente indisponível' })
+      }
+      if (err instanceof SkipAiAgentsError) {
+        return e.json(err.status || 500, {
+          error: err.status >= 500 ? 'Falha ao consultar agente' : err.message,
+        })
+      }
+      return e.json(500, { error: err.message || 'Erro ao gerar slides' })
+    }
+  },
+  $apis.requireAuth(),
+)

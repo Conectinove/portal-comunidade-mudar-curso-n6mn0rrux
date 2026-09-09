@@ -4628,3 +4628,136 @@ export async function createClassroomLessonFull(
     .collection('classroom_lessons')
     .create<import('@/types/community').ClassroomLessonRecord>(data)
 }
+
+// ============================================================================
+// INTEGRAÇÕES AVANÇADAS: FLASHCARDS, SLIDES E DADOS DE INTEGRAÇÃO
+// ============================================================================
+
+export interface FlashcardItem {
+  id: string
+  front: string
+  back: string
+}
+
+export interface UserFlashcardRecord {
+  id: string
+  user: string
+  title: string
+  module_id?: string
+  cards: FlashcardItem[]
+  created: string
+  updated: string
+}
+
+export interface UserIntegrationDataRecord<T = any> {
+  id: string
+  user: string
+  type: string
+  data: T
+  created: string
+  updated: string
+}
+
+export async function generateTurboFlashcards(params: {
+  module_id?: string
+  module_title?: string
+}): Promise<{
+  success: boolean
+  title: string
+  module_id?: string
+  cards: FlashcardItem[]
+}> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-flashcards`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(params),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao gerar flashcards com IA')
+  }
+  return res.json()
+}
+
+export async function generateTurboSlides(params: {
+  module_id?: string
+  module_title?: string
+}): Promise<{
+  success: boolean
+  title: string
+  subtitle: string
+  slides: Array<{ title: string; bullets: string[] }>
+}> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-slides`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(params),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao gerar slides com IA')
+  }
+  return res.json()
+}
+
+export async function listUserFlashcards(): Promise<UserFlashcardRecord[]> {
+  try {
+    return await pb.collection('user_flashcards').getFullList<UserFlashcardRecord>({
+      sort: '-created',
+    })
+  } catch (err) {
+    console.warn('Erro ao listar flashcards:', err)
+    return []
+  }
+}
+
+export async function saveUserFlashcard(data: {
+  title: string
+  module_id?: string
+  cards: FlashcardItem[]
+}): Promise<UserFlashcardRecord> {
+  return pb.collection('user_flashcards').create<UserFlashcardRecord>({
+    ...data,
+    user: pb.authStore.record?.id,
+  })
+}
+
+export async function deleteUserFlashcard(id: string): Promise<boolean> {
+  return pb.collection('user_flashcards').delete(id)
+}
+
+export async function listUserIntegrationData<T = any>(
+  type?: string,
+): Promise<UserIntegrationDataRecord<T>[]> {
+  try {
+    const filter = type ? `type = "${type}"` : undefined
+    return await pb.collection('user_integrations_data').getFullList<UserIntegrationDataRecord<T>>({
+      filter,
+      sort: '-created',
+    })
+  } catch (err) {
+    console.warn('Erro ao carregar dados de integração:', err)
+    return []
+  }
+}
+
+export async function saveUserIntegrationData<T = any>(
+  type: string,
+  data: T,
+): Promise<UserIntegrationDataRecord<T>> {
+  return pb.collection('user_integrations_data').create<UserIntegrationDataRecord<T>>({
+    type,
+    data,
+    user: pb.authStore.record?.id,
+  })
+}
+
+export async function deleteUserIntegrationData(id: string): Promise<boolean> {
+  return pb.collection('user_integrations_data').delete(id)
+}

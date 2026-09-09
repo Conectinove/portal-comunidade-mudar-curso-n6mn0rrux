@@ -19,6 +19,8 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { AdvancedIntegrationsSection } from '@/components/community/AdvancedIntegrationsSection'
+
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -477,31 +479,12 @@ export default function Configuracoes() {
             <div className="settings-title">
               <PlugZap />
               <div>
-                <h2>Integrações</h2>
-                <p>Conecte ferramentas que já fazem parte da sua rotina.</p>
+                <h2>Integrações Avançadas</h2>
+                <p>Conecte ferramentas externas e exporte dados reais de estudo.</p>
               </div>
             </div>
-            <div className="integration-grid">
-              {integrations.map((integration) => (
-                <div key={integration.name}>
-                  <span>{integration.icon}</span>
-                  <div>
-                    <strong>{integration.name}</strong>
-                    <small>{integration.description}</small>
-                  </div>
-                  <Button
-                    variant="outline"
-                    className="rounded-full text-xs font-extrabold"
-                    onClick={() =>
-                      toast.info(
-                        `${integration.name}: integração em preparação. Nenhuma conta foi conectada.`,
-                      )
-                    }
-                  >
-                    Conectar <ExternalLink className="ml-1 h-3 w-3" />
-                  </Button>
-                </div>
-              ))}
+            <div className="pt-2">
+              <AdvancedIntegrationsSection />
             </div>
           </Surface>
           <Surface id="compartilhar" className="settings-card">
