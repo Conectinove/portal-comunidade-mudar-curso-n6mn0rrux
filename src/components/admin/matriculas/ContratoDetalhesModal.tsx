@@ -88,7 +88,7 @@ export function ContratoDetalhesModal({
 
   const [studentLogin, setStudentLogin] = useState('')
   const [studentPassword, setStudentPassword] = useState('')
-  const [eadUrl, setEadUrl] = useState('http://ead.conectinove.com.br')
+  const [eadUrl, setEadUrl] = useState('https://portal-comunidade-mudar-curso-93990.goskip.app')
 
   const [contractHtml, setContractHtml] = useState('')
   const [notes, setNotes] = useState('')
@@ -120,7 +120,11 @@ export function ContratoDetalhesModal({
 
       setStudentLogin(contract.student_login || '')
       setStudentPassword(contract.student_password || '')
-      setEadUrl(contract.ead_url || 'http://ead.conectinove.com.br')
+      setEadUrl(
+        contract.ead_url && !contract.ead_url.includes('ead.conectinove.com.br')
+          ? contract.ead_url
+          : 'https://portal-comunidade-mudar-curso-93990.goskip.app',
+      )
 
       setContractHtml(contract.contract_html || '')
       setNotes(contract.notes || '')
@@ -233,7 +237,12 @@ export function ContratoDetalhesModal({
       }
     } catch (err: any) {
       console.error(err)
-      toast.error(err.message || 'Erro ao salvar alterações no contrato.')
+      const msg =
+        err?.response?.data?.message ||
+        err?.data?.message ||
+        err?.message ||
+        'Erro ao salvar alterações no contrato.'
+      toast.error(msg)
     } finally {
       setSavingFull(false)
     }
@@ -284,7 +293,12 @@ export function ContratoDetalhesModal({
       }
     } catch (err: any) {
       console.error(err)
-      toast.error('Falha ao enviar link de assinatura.')
+      const msg =
+        err?.response?.data?.message ||
+        err?.data?.message ||
+        err?.message ||
+        'Falha ao enviar link de assinatura.'
+      toast.error(msg)
     } finally {
       setSendingSignLink(false)
     }
@@ -304,8 +318,13 @@ export function ContratoDetalhesModal({
       } else {
         toast.error('Falha no envio de e-mail: ' + (res.email_error || 'Erro interno'))
       }
-    } catch {
-      toast.error('Falha ao reenviar e-mail.')
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.data?.message ||
+        err?.message ||
+        'Falha ao reenviar e-mail.'
+      toast.error(msg)
     } finally {
       setSendingEmail(false)
     }
@@ -330,8 +349,13 @@ export function ContratoDetalhesModal({
       } else {
         toast.error('Não foi possível enviar WhatsApp: ' + (res.whatsapp_error || 'Erro de envio'))
       }
-    } catch {
-      toast.error('Falha ao reenviar WhatsApp.')
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.data?.message ||
+        err?.message ||
+        'Falha ao reenviar WhatsApp.'
+      toast.error(msg)
     } finally {
       setSendingWhatsApp(false)
     }
@@ -374,7 +398,12 @@ export function ContratoDetalhesModal({
         ead_url: res.ead_url || eadUrl,
       })
     } catch (err: any) {
-      toast.error(err?.message || 'Falha ao acionar envio de credenciais.')
+      const msg =
+        err?.response?.data?.message ||
+        err?.data?.message ||
+        err?.message ||
+        'Falha ao processar credenciais'
+      toast.error(msg)
     } finally {
       setSendingCredentials(false)
     }

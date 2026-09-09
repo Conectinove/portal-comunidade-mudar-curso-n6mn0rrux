@@ -314,7 +314,7 @@ export default function Login() {
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder={mode === 'signup' ? 'Pelo menos 8 caracteres' : 'Sua senha'}
+                    placeholder={mode === 'signup' ? 'Pelo menos 5 caracteres' : 'Sua senha'}
                     aria-invalid={Boolean(fieldErrors.password)}
                   />
                   <button

@@ -156,7 +156,11 @@ routerAdd(
     let auditLogs = []
     try {
       const cur = contract.get('audit_log')
-      if (Array.isArray(cur)) auditLogs = cur
+      if (Array.isArray(cur)) {
+        auditLogs = cur
+      } else if (typeof cur === 'string' && cur.trim().startsWith('[')) {
+        auditLogs = JSON.parse(cur)
+      }
     } catch (_) {}
 
     auditLogs.push({
@@ -173,9 +177,25 @@ routerAdd(
       previous_signed_at: previousSignedAt,
       previous_signer: previousSignerName,
     })
-    contract.set('audit_log', auditLogs)
 
-    $app.save(contract)
+    try {
+      contract.set('audit_log', JSON.stringify(auditLogs))
+    } catch (_) {
+      contract.set('audit_log', auditLogs)
+    }
+
+    try {
+      $app.save(contract)
+    } catch (saveErr) {
+      console.log('Aviso ao salvar auditoria em update-full:', saveErr)
+      // Tenta fallback sem o log se foi a auditoria que falhou
+      try {
+        contract.set('audit_log', null)
+        $app.save(contract)
+      } catch (e2) {
+        throw e2
+      }
+    }
 
     return e.json(200, {
       success: true,

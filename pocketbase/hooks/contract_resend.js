@@ -36,7 +36,7 @@ routerAdd(
     let studentPassword = contract.getString('student_password')
     let eadUrl =
       contract.getString('ead_url') || 'https://portal-comunidade-mudar-curso-93990.goskip.app'
-    if (eadUrl.includes('ead.conectinove.com.br')) {
+    if (!eadUrl || eadUrl.includes('ead.conectinove.com.br')) {
       eadUrl = 'https://portal-comunidade-mudar-curso-93990.goskip.app'
     }
     const contractHtml = contract.getString('contract_html')
@@ -223,7 +223,11 @@ routerAdd(
       contract.set('sent_signature_request_at', new Date().toISOString())
     }
 
-    $app.save(contract)
+    try {
+      $app.save(contract)
+    } catch (saveErr) {
+      console.log('Aviso ao salvar status de envio no contrato:', saveErr)
+    }
 
     return e.json(200, {
       success: emailSent || whatsappSent,

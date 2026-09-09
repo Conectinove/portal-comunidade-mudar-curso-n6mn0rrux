@@ -1024,9 +1024,12 @@ ${c.contract_html || `Contrato de Prestação de Serviços Educacionais Online\n
                 <div className="space-y-1.5 pt-1">
                   <label className="text-xs font-bold text-foreground block">URL do EAD</label>
                   <Input
-                    value={settings.ead_default_url ?? 'https://ead.conectinove.com.br'}
+                    value={
+                      settings.ead_default_url ??
+                      'https://portal-comunidade-mudar-curso-93990.goskip.app'
+                    }
                     onChange={(e) => setSettings({ ...settings, ead_default_url: e.target.value })}
-                    placeholder="https://ead.conectinove.com.br"
+                    placeholder="https://portal-comunidade-mudar-curso-93990.goskip.app"
                     className="h-11 rounded-2xl text-xs font-medium bg-background"
                   />
                   <span className="text-[10px] text-muted-foreground block">

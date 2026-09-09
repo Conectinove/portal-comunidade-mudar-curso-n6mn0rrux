@@ -217,7 +217,10 @@ export function buildContractVariablesMap(data: ContractTemplateData): Record<st
 
   const studentLogin = data.login || data.login_aluno || 'aluno'
   const studentPassword = data.senha || data.senha_aluno || '12345'
-  const eadUrl = data.ead_url || 'http://ead.conectinove.com.br'
+  const eadUrl =
+    data.ead_url && !data.ead_url.includes('ead.conectinove.com.br')
+      ? data.ead_url
+      : 'https://portal-comunidade-mudar-curso-93990.goskip.app'
 
   const discountFormatted =
     typeof data.desconto === 'string' && data.desconto.startsWith('R$')

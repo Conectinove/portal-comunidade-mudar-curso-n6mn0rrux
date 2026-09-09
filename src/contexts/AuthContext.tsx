@@ -34,7 +34,7 @@ export function translatedFieldErrors(error: unknown): FieldErrors {
     else if (lower.includes('already exists') || lower.includes('unique'))
       translated[field] = 'Este e-mail já está em uso.'
     else if (lower.includes('length') || lower.includes('characters'))
-      translated[field] = 'Use pelo menos 8 caracteres.'
+      translated[field] = 'Use pelo menos 5 caracteres.'
     else translated[field] = message
   }
   return translated

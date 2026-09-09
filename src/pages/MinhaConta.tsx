@@ -327,9 +327,9 @@ export default function MinhaConta() {
       toast.error('Informe sua nova senha.')
       return
     }
-    if (password.length < 8) {
-      setPasswordErrors({ password: 'A nova senha deve ter no mínimo 8 caracteres.' })
-      toast.error('A senha deve ter pelo menos 8 caracteres.')
+    if (password.length < 5) {
+      setPasswordErrors({ password: 'A nova senha deve ter no mínimo 5 caracteres.' })
+      toast.error('A senha deve ter pelo menos 5 caracteres.')
       return
     }
     if (password !== passwordConfirm) {
@@ -1147,7 +1147,7 @@ export default function MinhaConta() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-black text-foreground flex items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5 text-violet-600" /> Nova senha (mínimo 8 caracteres)
+                  <Lock className="h-3.5 w-3.5 text-violet-600" /> Nova senha (mínimo 5 caracteres)
                 </label>
                 <Input
                   type="password"

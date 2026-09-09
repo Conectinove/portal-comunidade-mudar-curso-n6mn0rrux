@@ -148,26 +148,40 @@ routerAdd(
     }
 
     // Registrar no histórico de auditoria do contrato sem quebrar fluxo
-    let auditLogs = []
     try {
-      const cur = contract.get('audit_log')
-      if (Array.isArray(cur)) auditLogs = cur
-    } catch (_) {}
+      let auditLogs = []
+      try {
+        const cur = contract.get('audit_log')
+        if (Array.isArray(cur)) {
+          auditLogs = cur
+        } else if (typeof cur === 'string' && cur.trim().startsWith('[')) {
+          auditLogs = JSON.parse(cur)
+        }
+      } catch (_) {}
 
-    auditLogs.push({
-      action: 'DISPARO_CREDENCIAIS_WHATSAPP',
-      performed_by: 'Administrador / Donna Simpática',
-      timestamp: new Date().toISOString(),
-      recipient: studentPhone,
-      success: sent,
-      details: sent
-        ? 'Credenciais EAD enviadas com sucesso no formato padrão.'
-        : `Tentativa de envio de credenciais registrada (WATI janela/status): ${sendError}`,
-      login: studentLogin,
-      ead_url: eadUrl,
-    })
-    contract.set('audit_log', auditLogs)
-    $app.save(contract)
+      auditLogs.push({
+        action: 'DISPARO_CREDENCIAIS_WHATSAPP',
+        performed_by: 'Administrador / Donna Simpática',
+        timestamp: new Date().toISOString(),
+        recipient: studentPhone,
+        success: sent,
+        details: sent
+          ? 'Credenciais EAD enviadas com sucesso no formato padrão.'
+          : `Tentativa de envio de credenciais registrada (WATI janela/status): ${sendError}`,
+        login: studentLogin,
+        ead_url: eadUrl,
+      })
+
+      // Serializar adequadamente para evitar validação rejeitada no campo JSON
+      try {
+        contract.set('audit_log', JSON.stringify(auditLogs))
+      } catch (_) {
+        contract.set('audit_log', auditLogs)
+      }
+      $app.save(contract)
+    } catch (saveErr) {
+      console.log('Aviso ao salvar auditoria de credenciais:', saveErr)
+    }
 
     return e.json(200, {
       success: sent,

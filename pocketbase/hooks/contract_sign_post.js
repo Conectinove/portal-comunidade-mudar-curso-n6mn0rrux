@@ -173,39 +173,53 @@ routerAdd('POST', '/backend/v1/contract/sign/:token', (e) => {
     }
   }
 
-  // Registrar na trilha de auditoria
-  let auditLogs = []
+  // Registrar na trilha de auditoria protegendo a persistência
   try {
-    const curLogs = contract.get('audit_log')
-    if (Array.isArray(curLogs)) {
-      auditLogs = curLogs
+    let auditLogs = []
+    try {
+      const curLogs = contract.get('audit_log')
+      if (Array.isArray(curLogs)) {
+        auditLogs = curLogs
+      } else if (typeof curLogs === 'string' && curLogs.trim().startsWith('[')) {
+        auditLogs = JSON.parse(curLogs)
+      }
+    } catch (_) {}
+
+    auditLogs.push({
+      action: 'ASSINATURA_ELETRONICA_CONCLUIDA',
+      performed_by: signerName,
+      ip: realIp,
+      user_agent: userAgent,
+      timestamp: nowIso,
+      hash: contentHash,
+      details: 'Contrato assinado eletronicamente via link seguro público.',
+    })
+
+    auditLogs.push({
+      action: 'DISPARO_CREDENCIAIS_WHATSAPP_AUTO',
+      performed_by: 'Sistema / Donna Simpática',
+      timestamp: nowIso,
+      recipient: studentPhone,
+      success: waSent,
+      details: waSent
+        ? 'Credenciais enviadas automaticamente após assinatura eletrônica.'
+        : `Disparo automático de credenciais registrado (janela/status WATI): ${waErr || 'Sem telefone ou resposta fora da janela'}`,
+    })
+
+    try {
+      contract.set('audit_log', JSON.stringify(auditLogs))
+    } catch (_) {
+      contract.set('audit_log', auditLogs)
     }
-  } catch (_) {}
-
-  auditLogs.push({
-    action: 'ASSINATURA_ELETRONICA_CONCLUIDA',
-    performed_by: signerName,
-    ip: realIp,
-    user_agent: userAgent,
-    timestamp: nowIso,
-    hash: contentHash,
-    details: 'Contrato assinado eletronicamente via link seguro público.',
-  })
-
-  auditLogs.push({
-    action: 'DISPARO_CREDENCIAIS_WHATSAPP_AUTO',
-    performed_by: 'Sistema / Donna Simpática',
-    timestamp: nowIso,
-    recipient: studentPhone,
-    success: waSent,
-    details: waSent
-      ? 'Credenciais enviadas automaticamente após assinatura eletrônica.'
-      : `Disparo automático de credenciais registrado (janela/status WATI): ${waErr || 'Sem telefone ou resposta fora da janela'}`,
-  })
-
-  contract.set('audit_log', auditLogs)
-
-  $app.save(contract)
+    $app.save(contract)
+  } catch (auditErr) {
+    console.log('Aviso ao registrar auditoria de assinatura:', auditErr)
+    try {
+      // Salva o contrato mesmo se a auditoria falhar
+      contract.set('audit_log', null)
+      $app.save(contract)
+    } catch (_) {}
+  }
 
   return e.json(200, {
     success: true,
