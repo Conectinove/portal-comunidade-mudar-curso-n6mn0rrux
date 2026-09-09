@@ -495,7 +495,7 @@ routerAdd(
     const dataHojeStr = `${dayStr}/${monthStr}/${yearStr}`
 
     // Formatação de parcelas
-    let todasAsParcelasStr = '—'
+    let todasasParcelasStr = '—'
     let primeiraParcelaDataStr = dataHojeStr
     if (installmentData && installmentData.length > 0) {
       const lines = []
@@ -528,6 +528,7 @@ routerAdd(
     } else if (totalAmount > 0) {
       todasasParcelasStr = `1ª parcela — R$ ${totalAmount.toFixed(2).replace('.', ',')} — venc. ${dataHojeStr}`
     }
+    const todasAsParcelasStr = todasasParcelasStr
 
     // Variáveis detalhadas do aluno e endereço
     let ruaStr = '—'

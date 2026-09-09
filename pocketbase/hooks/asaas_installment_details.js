@@ -1,12 +1,38 @@
 routerAdd('GET', '/backend/v1/asaas/installments/{enrollmentId}', (e) => {
-  const enrollmentId = e.requestInfo().pathParams.enrollmentId
-  if (!enrollmentId) return e.badRequestError('ID da matrícula é obrigatório.')
+  const enrollmentId = (
+    e.request.pathValue('enrollmentId') ||
+    e.requestInfo()?.pathParams?.enrollmentId ||
+    ''
+  ).trim()
+
+  if (!enrollmentId) {
+    return e.badRequestError('ID da matrícula é obrigatório e não pode ser vazio.')
+  }
 
   let enrollment = null
   try {
     enrollment = $app.findRecordById('enrollments', enrollmentId)
   } catch (_) {
-    return e.notFoundError('Matrícula não encontrada.')
+    try {
+      const records = $app.findRecordsByFilter(
+        'enrollments',
+        'id = "' +
+          enrollmentId.replace(/["\\]/g, '') +
+          '" || access_code = "' +
+          enrollmentId.replace(/["\\]/g, '') +
+          '"',
+        '-created',
+        1,
+        0,
+      )
+      if (records && records.length > 0) {
+        enrollment = records[0]
+      }
+    } catch (_) {}
+  }
+
+  if (!enrollment) {
+    return e.notFoundError('Matrícula não encontrada no sistema.')
   }
 
   const asaasInstallmentId = enrollment.getString('asaas_installment_id') || ''

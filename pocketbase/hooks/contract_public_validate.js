@@ -1,15 +1,22 @@
-routerAdd('GET', '/backend/v1/contract/validate/:code', (e) => {
-  const code = (e.request.pathValue('code') || '').trim()
+routerAdd('GET', '/backend/v1/contract/validate/{code}', (e) => {
+  const code = (e.request.pathValue('code') || e.requestInfo()?.pathParams?.code || '').trim()
   if (!code) {
     return e.badRequestError('Código de validação é obrigatório.')
   }
 
+  const safeCode = code.replace(/["\\]/g, '')
   // Buscar por contract_number ou signature_code
   let contract = null
   try {
     const list = $app.findRecordsByFilter(
       'student_contracts',
-      'contract_number = "' + code + '" || signature_code = "' + code + '"',
+      'contract_number = "' +
+        safeCode +
+        '" || signature_code = "' +
+        safeCode +
+        '" || sign_token = "' +
+        safeCode +
+        '"',
       '-created',
       1,
       0,

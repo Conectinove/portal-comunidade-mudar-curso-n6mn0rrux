@@ -1,6 +1,11 @@
 routerAdd('GET', '/backend/v1/asaas/installments/{installmentId}/payment-book', (e) => {
-  const installmentId = e.requestInfo().pathParams.installmentId
-  if (!installmentId) return e.badRequestError('ID do parcelamento é obrigatório.')
+  const installmentId = (
+    e.request.pathValue('installmentId') ||
+    e.requestInfo()?.pathParams?.installmentId ||
+    ''
+  ).trim()
+  if (!installmentId)
+    return e.badRequestError('ID do parcelamento é obrigatório e não pode ser vazio.')
 
   let asaasApiKey = ($os.getenv('ASAAS_API_KEY') || $os.getenv('ASAAS_TOKEN') || '').trim()
   let asaasEnv = ($os.getenv('ASAAS_ENV') || 'production').trim()

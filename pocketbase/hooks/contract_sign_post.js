@@ -1,6 +1,6 @@
-routerAdd('POST', '/backend/v1/contract/sign/:token', (e) => {
-  const token = (e.request.pathValue('token') || '').trim()
-  const body = e.requestInfo().body || {}
+routerAdd('POST', '/backend/v1/contract/sign/{token}', (e) => {
+  const token = (e.request.pathValue('token') || e.requestInfo()?.pathParams?.token || '').trim()
+  const body = e.requestInfo()?.body || {}
   const signerName = (body.signer_name || '').trim()
   const signerCpf = (body.signer_cpf || '').toString().replace(/\D/g, '').trim()
   const agreedTerms = Boolean(body.agreed_terms)
@@ -15,11 +15,18 @@ routerAdd('POST', '/backend/v1/contract/sign/:token', (e) => {
     return e.badRequestError('Nome completo do signatário é obrigatório.')
   }
 
+  const safeToken = token.replace(/["\\]/g, '')
   let contract = null
   try {
     const list = $app.findRecordsByFilter(
       'student_contracts',
-      'sign_token = "' + token + '"',
+      'sign_token = "' +
+        safeToken +
+        '" || id = "' +
+        safeToken +
+        '" || contract_number = "' +
+        safeToken +
+        '"',
       '-created',
       1,
       0,
@@ -29,6 +36,12 @@ routerAdd('POST', '/backend/v1/contract/sign/:token', (e) => {
     }
   } catch (err) {
     console.log('Erro ao buscar contrato por sign_token:', err)
+  }
+
+  if (!contract) {
+    try {
+      contract = $app.findRecordById('student_contracts', safeToken)
+    } catch (_) {}
   }
 
   if (!contract) {
