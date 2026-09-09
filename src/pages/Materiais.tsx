@@ -25,7 +25,9 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { useSearchParams } from 'react-router-dom'
 import { LoginAssistidoConectinove } from '@/components/classroom/LoginAssistidoConectinove'
+import { ExportMateriaisModal } from '@/components/community/ExportMateriaisModal'
 import {
   CONECTINOVE_LOGIN_URL,
   copyToClipboard,
@@ -33,6 +35,11 @@ import {
   getSavedConectinoveCredentials,
   openConectinoveDedicatedWindow,
 } from '@/lib/conectinoveLogin'
+import {
+  downloadHtmlFile,
+  generateEmbedSnippet,
+  generateMateriaisHtml,
+} from '@/lib/materiaisExport'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -110,6 +117,38 @@ export default function Materiais() {
   const [cookieBlockReason, setCookieBlockReason] = useState('')
   const [showInReaderAssistant, setShowInReaderAssistant] = useState(true)
   const [showBannerAssistant, setShowBannerAssistant] = useState(false)
+  const [exportModalOpen, setExportModalOpen] = useState(false)
+
+  const [searchParams] = useSearchParams()
+  const isEmbed = searchParams.get('embed') === '1' || searchParams.get('embed') === 'true'
+
+  // Atalhos diretos de exportação
+  const handleDirectDownloadHtml = () => {
+    try {
+      const html = generateMateriaisHtml({
+        materials,
+        origin: window.location.origin,
+      })
+      const filename = `materiais-mudarcurso-${new Date().toISOString().slice(0, 10)}.html`
+      downloadHtmlFile(html, filename)
+      toast.success('Arquivo HTML baixado com sucesso!')
+    } catch {
+      toast.error('Erro ao gerar HTML para download.')
+    }
+  }
+
+  const handleDirectCopyEmbed = async () => {
+    try {
+      const snippet = generateEmbedSnippet({
+        origin: window.location.origin,
+        path: '/comunidade/materiais?embed=1',
+      })
+      await navigator.clipboard.writeText(snippet)
+      toast.success('Código Embed <iframe> copiado para a área de transferência!')
+    } catch {
+      toast.error('Não foi possível copiar o snippet embed.')
+    }
+  }
 
   // Detecção automática de bloqueio de cookies de terceiros ao carregar a tela
   useEffect(() => {
@@ -218,7 +257,42 @@ export default function Materiais() {
         title="Materiais para Download & Resumos"
         description="Acesse PDFs imprimíveis, mapas conceituais, compêndios de fórmulas e resumos estratégicos organizados por cada trilha da Sala de Aula."
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Bloco de Exportação HTML e Embed */}
+            {!isEmbed && (
+              <div className="flex items-center gap-1.5 rounded-full bg-violet-50/90 dark:bg-white/5 p-1 border border-violet-200 dark:border-white/10">
+                <Button
+                  onClick={handleDirectDownloadHtml}
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full text-xs font-extrabold text-violet-700 dark:text-violet-300 hover:bg-white dark:hover:bg-white/10 h-7 px-2.5 transition"
+                  title="Baixar arquivo .html autocontido com todos os materiais"
+                >
+                  <Download className="mr-1 h-3.5 w-3.5" />
+                  Exportar HTML
+                </Button>
+                <Button
+                  onClick={handleDirectCopyEmbed}
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full text-xs font-extrabold text-pink-600 dark:text-pink-400 hover:bg-white dark:hover:bg-white/10 h-7 px-2.5 transition"
+                  title="Copiar código <iframe src='...'> para incorporar em sites externos"
+                >
+                  <Sparkles className="mr-1 h-3.5 w-3.5" />
+                  Copiar Embed
+                </Button>
+                <Button
+                  onClick={() => setExportModalOpen(true)}
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full text-xs font-extrabold text-muted-foreground hover:text-foreground hover:bg-white dark:hover:bg-white/10 h-7 px-2"
+                  title="Mais opções e detalhes de exportação"
+                >
+                  Opções…
+                </Button>
+              </div>
+            )}
+
             <Button
               onClick={handleOpenConectinovePortal}
               className="gradient-button rounded-full text-xs font-black shadow-md border border-white/20 hover:scale-[1.02] transition-transform"
@@ -226,7 +300,7 @@ export default function Materiais() {
               <GraduationCap className="mr-1.5 h-4 w-4" />
               Portal Método Conectinove
             </Button>
-            {isAdmin && (
+            {isAdmin && !isEmbed && (
               <Button
                 asChild
                 variant="outline"
@@ -927,6 +1001,13 @@ export default function Materiais() {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Modal detalhado de exportação HTML e Embed */}
+      <ExportMateriaisModal
+        open={exportModalOpen}
+        onOpenChange={setExportModalOpen}
+        materials={materials}
+      />
     </div>
   )
 }

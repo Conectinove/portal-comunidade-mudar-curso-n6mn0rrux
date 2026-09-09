@@ -236,14 +236,28 @@ export default function Layout() {
 
   const unread = useMemo(() => notifications.filter((item) => !item.read).length, [notifications])
 
+  const searchParams = new URLSearchParams(location.search)
+  const isEmbed = searchParams.get('embed') === '1' || searchParams.get('embed') === 'true'
+
   if (loading)
     return (
       <div className="grid min-h-screen place-items-center bg-background">
         <span className="h-9 w-9 animate-spin rounded-full border-4 border-violet-200 border-t-violet-600" />
       </div>
     )
-  if (!user)
+
+  // No modo embed, se o usuário não estiver logado, não quebrar e não redirecionar forçadamente para /login em tela cheia se for uma rota com suporte a embed
+  if (!user && !isEmbed)
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+
+  // Se estiver em modo embed (?embed=1), renderiza apenas o conteúdo do Outlet sem navbar, header, footer nem FAB
+  if (isEmbed) {
+    return (
+      <div className="min-h-screen bg-transparent text-foreground p-3 sm:p-5">
+        <Outlet />
+      </div>
+    )
+  }
 
   const readNotification = async (item: NotificationRecord) => {
     if (!item.read) {
