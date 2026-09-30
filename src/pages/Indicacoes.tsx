@@ -138,7 +138,11 @@ export default function Indicacoes() {
 
   // Gerar código único e link oficial solicitado
   const myCode = getUserReferralCode(user)
-  const inviteLink = `${BASE_PRODUCTION_PORTAL_URL}/login?ref=${encodeURIComponent(myCode)}`
+  const baseUrl =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : BASE_PRODUCTION_PORTAL_URL
+  const inviteLink = `${baseUrl}/login?ref=${encodeURIComponent(myCode)}`
   const exactInviteMessage = buildReferralMessage(myCode)
 
   const loadData = async () => {

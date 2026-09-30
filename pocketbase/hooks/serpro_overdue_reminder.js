@@ -109,10 +109,12 @@ cronAdd('serpro-enrollment-overdue-reminder', '0 9 * * *', () => {
         }
 
         const amountNum = enrollment.getInt('amount') || 297.0
-        const amountFormatted = amountNum.toLocaleString('pt-BR', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })
+        let amountFormatted = '297,00'
+        try {
+          amountFormatted = Number(amountNum).toFixed(2).replace('.', ',')
+        } catch (_) {
+          amountFormatted = '' + amountNum
+        }
         const accessCode = enrollment.getString('access_code') || ''
         const invoiceUrl = enrollment.getString('asaas_invoice_url') || ''
         const checkoutUrl = baseUrl + '/matricula/serpro'
@@ -121,7 +123,10 @@ cronAdd('serpro-enrollment-overdue-reminder', '0 9 * * *', () => {
         let dueDateFormatted = dueDateStr
         try {
           const d = new Date(dueDateStr)
-          dueDateFormatted = d.toLocaleDateString('pt-BR')
+          const day = String(d.getDate()).padStart(2, '0')
+          const month = String(d.getMonth() + 1).padStart(2, '0')
+          const year = d.getFullYear()
+          dueDateFormatted = day + '/' + month + '/' + year
         } catch (_) {}
 
         // 5. Template de e-mail com a identidade oficial Planner 360 (gradiente roxo-rosa)

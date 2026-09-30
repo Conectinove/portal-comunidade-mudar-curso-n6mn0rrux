@@ -13,16 +13,23 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import type { UserRecord } from '@/types/community'
 
-export const BASE_PRODUCTION_PORTAL_URL = 'https://portal-comunidade-mudar-curso-93990.goskip.app'
+export const BASE_PRODUCTION_PORTAL_URL =
+  typeof window !== 'undefined' && window.location.origin
+    ? window.location.origin
+    : 'https://portal-comunidade-mudar-curso-93990.goskip.app'
 
 /**
  * Gera o texto EXATO do convite conforme solicitado:
  * "Vem estudar comigo no Planner 360 da Comunidade MudarCurso! Use meu código JMHENZ-Y0ZQ para começar ganhando +20 XP de boas-vindas:
- * https://portal-comunidade-mudar-curso-93990.goskip.app/login?ref=JMHENZ-Y0ZQ"
+ * [link]/login?ref=[codigo]"
  */
 export function buildReferralMessage(code: string): string {
   const cleanCode = (code || 'JMHENZ-Y0ZQ').trim().toUpperCase()
-  const link = `${BASE_PRODUCTION_PORTAL_URL}/login?ref=${cleanCode}`
+  const baseUrl =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : BASE_PRODUCTION_PORTAL_URL
+  const link = `${baseUrl}/login?ref=${cleanCode}`
   return `Vem estudar comigo no Planner 360 da Comunidade MudarCurso! Use meu código ${cleanCode} para começar ganhando +20 XP de boas-vindas:\n${link}`
 }
 
@@ -85,7 +92,11 @@ export function ConvidarAmigosModal({
 
   const referralCode = getUserReferralCode(user)
   const message = buildReferralMessage(referralCode)
-  const link = `${BASE_PRODUCTION_PORTAL_URL}/login?ref=${referralCode}`
+  const baseUrl =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : BASE_PRODUCTION_PORTAL_URL
+  const link = `${baseUrl}/login?ref=${referralCode}`
 
   const handleCopyMessage = async () => {
     try {

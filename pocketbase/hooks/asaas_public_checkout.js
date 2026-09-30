@@ -294,9 +294,12 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   let bankSlipCode = enrollment.getString('bank_slip_code') || ''
   let pixQrCode = enrollment.getString('pix_qr_code') || ''
   let pixCopyPaste = enrollment.getString('pix_copy_paste') || ''
-  let dueDate =
-    enrollment.getString('due_date') ||
-    new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  let dueDate = (enrollment.getString('due_date') || '').trim()
+  const todayIso = new Date().toISOString().slice(0, 10)
+  // Se a data de vencimento armazenada já estiver no passado ou for inválida, calcular +5 dias para a nova cobrança Asaas
+  if (!dueDate || dueDate <= todayIso) {
+    dueDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  }
 
   let installmentPayments = []
   let isRealAsaasConfigured = false
