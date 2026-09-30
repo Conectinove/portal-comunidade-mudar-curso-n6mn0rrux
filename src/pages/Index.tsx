@@ -80,6 +80,7 @@ import {
   MoodPicker,
   Surface,
 } from '@/components/community/CommunityUI'
+import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { cn } from '@/lib/utils'
 
 const exploreTiles = [
@@ -478,520 +479,531 @@ export default function Index() {
   return (
     <>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
-      <div className="dashboard-grid">
-        <aside className="gamification-rail">
-          <Surface className="ranking-card stagger-item">
-            <div className="flex items-center justify-between">
-              <h2>
-                <Trophy />
-                Ranking de Março
-              </h2>
-              <span className="countdown">◷ 18d</span>
-            </div>
-            <div className="ranking-user-stats">
-              <span>
-                <small>Sua posição</small>
-                <strong>#{(current?.xp_month || 0) === 0 ? '800' : position}</strong>
-              </span>
-              <span>
-                <small>XP no mês</small>
-                <strong>
-                  <Star />
-                  {current?.xp_month || 0}
-                </strong>
-              </span>
-            </div>
-            <div className="reward-podium">
-              {[
-                ['🥇', '600'],
-                ['🥈', '300'],
-                ['🥉', '150'],
-              ].map(([medal, value]) => (
-                <span key={value}>
-                  <i>{medal}</i>
-                  <strong>{value}</strong>
-                  <small>créd</small>
+      <div className="space-y-6">
+        {/* Cabeçalho do perfil do aluno compartilhado */}
+        <StudentProfileHeader user={current} rankingPosition={position} />
+
+        <div className="dashboard-grid">
+          <aside className="gamification-rail">
+            <Surface className="ranking-card stagger-item">
+              <div className="flex items-center justify-between">
+                <h2>
+                  <Trophy />
+                  Ranking de Março
+                </h2>
+                <span className="countdown">◷ 18d</span>
+              </div>
+              <div className="ranking-user-stats">
+                <span>
+                  <small>Sua posição</small>
+                  <strong>#{(current?.xp_month || 0) === 0 ? '800' : position}</strong>
                 </span>
-              ))}
-            </div>
-            <Link to="/comunidade/ranking" className="rail-link">
-              Ver Ranking Completo <ChevronRight />
-            </Link>
-          </Surface>
-
-          <Surface className="level-card stagger-item">
-            <span className="soft-badge">ⓘ &nbsp; {levelLabel(current?.level || 1)}</span>
-            <div className="level-trophy">
-              <span>🏆</span>
-              <strong>{current?.level || 1}</strong>
-            </div>
-            <div className="flex items-center justify-between text-xs font-extrabold">
-              <span className="text-muted-foreground">Progresso</span>
-              <span>
-                {(current?.xp_total || 0) % nextXp}/{nextXp} XP
-              </span>
-            </div>
-            <Progress
-              value={progress}
-              className="mt-2 h-2 bg-violet-100 [&>div]:bg-gradient-to-r [&>div]:from-violet-500 [&>div]:to-pink-500"
-            />
-            <small className="mt-2 block text-[10px] font-black uppercase tracking-wider text-violet-400">
-              {100 - progress}% para o próximo nível
-            </small>
-            <Link to="/comunidade/conquistas" className="rail-link">
-              Ver Conquistas <ChevronRight />
-            </Link>
-          </Surface>
-
-          <Surface className="streak-card stagger-item">
-            <p className="overline">
-              <Flame /> OFENSIVA
-            </p>
-            <div>
-              <span className="flame-orb">🔥</span>
-              <strong>{current?.streak || 1}</strong>
-              <p>{(current?.streak || 1) === 1 ? 'dia seguido!' : 'dias seguidos!'}</p>
-            </div>
-          </Surface>
-
-          <Surface className="missions-card stagger-item">
-            <div className="flex items-center justify-between">
-              <p className="overline">
-                <Target /> MISSÕES
-              </p>
-              <strong className="text-xs text-violet-500">
-                {completedMissions}/{missions.length}
-              </strong>
-            </div>
-            <div className="mt-4 space-y-4">
-              {missions.map((mission) => {
-                const pct = Math.min(100, (mission.progress / mission.target) * 100)
-                return (
-                  <button
-                    key={mission.id}
-                    disabled={mission.done}
-                    onClick={() => void handleClaim(mission)}
-                    className={cn('mission-row', mission.done && 'done')}
-                  >
-                    <span className="mission-check">
-                      {mission.done ? <CircleCheck /> : mission.progress}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex justify-between gap-2">
-                        <strong>{mission.title}</strong>
-                        <small>+{mission.xp_reward} XP</small>
-                      </span>
-                      <span className="mission-progress">
-                        <i style={{ width: `${pct}%` }} />
-                      </span>
-                      <small>
-                        {mission.progress}/{mission.target}
-                      </small>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </Surface>
-        </aside>
-
-        <div className="dashboard-center">
-          {/* Card / Trilha de Onboarding de Boas-Vindas */}
-          {(!onboardingDismissed || !onboardingRecord?.reward_claimed) &&
-            onboardingSteps.length > 0 && (
-              <section className="stagger-item">
-                <OnboardingChecklistCard
-                  steps={onboardingSteps}
-                  percent={onboardingPercent}
-                  completedCount={onboardingCompletedCount}
-                  totalCount={onboardingSteps.length}
-                  onboardingRecord={onboardingRecord}
-                  claimingReward={claimingOnboardingReward}
-                  onDismiss={handleDismissOnboarding}
-                  onClaimReward={handleClaimOnboardingReward}
-                  onStepCompleted={() => void loadOnboardingData()}
-                />
-              </section>
-            )}
-
-          <Surface className="assistant-hero stagger-item">
-            <div className="assistant-icon">
-              <Sparkles />
-            </div>
-            <div className="min-w-0 flex-1">
-              <span className="soft-badge">✨ Assistente MudarCurso</span>
-              <h1>Seu Mentor de Estudos e Rotina</h1>
-              <p>
-                Organize sua semana, mantenha sua ofensiva de estudos e mude de vida com constância
-              </p>
-            </div>
-            <Button className="gradient-button" onClick={() => navigate('/comunidade/assistente')}>
-              Conversar <ChevronRight />
-            </Button>
-          </Surface>
-
-          <section className="members-section stagger-item">
-            <div className="section-heading">
-              <h2 className="section-title">
-                <UsersRound />
-                Membros da Comunidade
-              </h2>
-              <Link to="/comunidade/membros">
-                Ver todos <ChevronRight />
+                <span>
+                  <small>XP no mês</small>
+                  <strong>
+                    <Star />
+                    {current?.xp_month || 0}
+                  </strong>
+                </span>
+              </div>
+              <div className="reward-podium">
+                {[
+                  ['🥇', '600'],
+                  ['🥈', '300'],
+                  ['🥉', '150'],
+                ].map(([medal, value]) => (
+                  <span key={value}>
+                    <i>{medal}</i>
+                    <strong>{value}</strong>
+                    <small>créd</small>
+                  </span>
+                ))}
+              </div>
+              <Link to="/comunidade/ranking" className="rail-link">
+                Ver Ranking Completo <ChevronRight />
               </Link>
-            </div>
-            <div className="members-row">
-              {members.map((member, index) => (
-                <Link to="/comunidade/membros" key={member.id} className="member-chip">
-                  <MemberAvatar user={member} size="lg" decoration={avatarDecorations[index]} />
-                  <span>{member.name}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
+            </Surface>
 
-          <section className="explore-section stagger-item">
-            <h2 className="section-title">
-              <Compass />
-              Explorar Comunidade
-            </h2>
-            <div className="explore-grid">
-              {exploreTiles
-                .filter((tile) => !tile.adminOnly || user?.role === 'admin')
-                .map((tile, index) => (
-                  <Link
-                    to={tile.path}
-                    key={tile.title}
-                    className={cn('explore-tile card-lift icon-wiggle', `tile-${tile.color}`)}
-                    style={{ animationDelay: `${index * 45}ms` }}
-                  >
-                    <span className="tile-icon">
-                      <tile.icon />
-                    </span>
-                    <span>
-                      <strong>{tile.title}</strong>
-                      <small>{tile.caption}</small>
-                    </span>
-                    <ChevronRight />
+            <Surface className="level-card stagger-item">
+              <span className="soft-badge">ⓘ &nbsp; {levelLabel(current?.level || 1)}</span>
+              <div className="level-trophy">
+                <span>🏆</span>
+                <strong>{current?.level || 1}</strong>
+              </div>
+              <div className="flex items-center justify-between text-xs font-extrabold">
+                <span className="text-muted-foreground">Progresso</span>
+                <span>
+                  {(current?.xp_total || 0) % nextXp}/{nextXp} XP
+                </span>
+              </div>
+              <Progress
+                value={progress}
+                className="mt-2 h-2 bg-violet-100 [&>div]:bg-gradient-to-r [&>div]:from-violet-500 [&>div]:to-pink-500"
+              />
+              <small className="mt-2 block text-[10px] font-black uppercase tracking-wider text-violet-400">
+                {100 - progress}% para o próximo nível
+              </small>
+              <Link to="/comunidade/conquistas" className="rail-link">
+                Ver Conquistas <ChevronRight />
+              </Link>
+            </Surface>
+
+            <Surface className="streak-card stagger-item">
+              <p className="overline">
+                <Flame /> OFENSIVA
+              </p>
+              <div>
+                <span className="flame-orb">🔥</span>
+                <strong>{current?.streak || 1}</strong>
+                <p>{(current?.streak || 1) === 1 ? 'dia seguido!' : 'dias seguidos!'}</p>
+              </div>
+            </Surface>
+
+            <Surface className="missions-card stagger-item">
+              <div className="flex items-center justify-between">
+                <p className="overline">
+                  <Target /> MISSÕES
+                </p>
+                <strong className="text-xs text-violet-500">
+                  {completedMissions}/{missions.length}
+                </strong>
+              </div>
+              <div className="mt-4 space-y-4">
+                {missions.map((mission) => {
+                  const pct = Math.min(100, (mission.progress / mission.target) * 100)
+                  return (
+                    <button
+                      key={mission.id}
+                      disabled={mission.done}
+                      onClick={() => void handleClaim(mission)}
+                      className={cn('mission-row', mission.done && 'done')}
+                    >
+                      <span className="mission-check">
+                        {mission.done ? <CircleCheck /> : mission.progress}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex justify-between gap-2">
+                          <strong>{mission.title}</strong>
+                          <small>+{mission.xp_reward} XP</small>
+                        </span>
+                        <span className="mission-progress">
+                          <i style={{ width: `${pct}%` }} />
+                        </span>
+                        <small>
+                          {mission.progress}/{mission.target}
+                        </small>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </Surface>
+          </aside>
+
+          <div className="dashboard-center">
+            {/* Card / Trilha de Onboarding de Boas-Vindas */}
+            {(!onboardingDismissed || !onboardingRecord?.reward_claimed) &&
+              onboardingSteps.length > 0 && (
+                <section className="stagger-item">
+                  <OnboardingChecklistCard
+                    steps={onboardingSteps}
+                    percent={onboardingPercent}
+                    completedCount={onboardingCompletedCount}
+                    totalCount={onboardingSteps.length}
+                    onboardingRecord={onboardingRecord}
+                    claimingReward={claimingOnboardingReward}
+                    onDismiss={handleDismissOnboarding}
+                    onClaimReward={handleClaimOnboardingReward}
+                    onStepCompleted={() => void loadOnboardingData()}
+                  />
+                </section>
+              )}
+
+            <Surface className="assistant-hero stagger-item">
+              <div className="assistant-icon">
+                <Sparkles />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="soft-badge">✨ Assistente MudarCurso</span>
+                <h1>Seu Mentor de Estudos e Rotina</h1>
+                <p>
+                  Organize sua semana, mantenha sua ofensiva de estudos e mude de vida com
+                  constância
+                </p>
+              </div>
+              <Button
+                className="gradient-button"
+                onClick={() => navigate('/comunidade/assistente')}
+              >
+                Conversar <ChevronRight />
+              </Button>
+            </Surface>
+
+            <section className="members-section stagger-item">
+              <div className="section-heading">
+                <h2 className="section-title">
+                  <UsersRound />
+                  Membros da Comunidade
+                </h2>
+                <Link to="/comunidade/membros">
+                  Ver todos <ChevronRight />
+                </Link>
+              </div>
+              <div className="members-row">
+                {members.map((member, index) => (
+                  <Link to="/comunidade/membros" key={member.id} className="member-chip">
+                    <MemberAvatar user={member} size="lg" decoration={avatarDecorations[index]} />
+                    <span>{member.name}</span>
                   </Link>
                 ))}
-            </div>
-          </section>
+              </div>
+            </section>
 
-          <section className="statistics-section stagger-item">
-            <h2 className="section-title">
-              <BarChart3 />
-              Estatísticas
-            </h2>
-            <div className="stats-panels">
-              <Surface className="activity-panel">
-                <div className="panel-heading">
-                  <span>
-                    <p className="overline">MOVIMENTO DA SEMANA</p>
-                    <h3>Atividade da Comunidade</h3>
-                  </span>
-                  <span className="soft-badge">+12% ↗</span>
-                </div>
-                <div className="activity-content">
-                  <div className="bar-chart" aria-label="Atividade semanal">
-                    {barValues.map((value, index) => (
-                      <span key={barLabels[index]}>
-                        <i
-                          className="chart-grow"
-                          style={{ height: `${value}%`, animationDelay: `${index * 70}ms` }}
-                        />
-                        <small>{barLabels[index]}</small>
+            <section className="explore-section stagger-item">
+              <h2 className="section-title">
+                <Compass />
+                Explorar Comunidade
+              </h2>
+              <div className="explore-grid">
+                {exploreTiles
+                  .filter((tile) => !tile.adminOnly || user?.role === 'admin')
+                  .map((tile, index) => (
+                    <Link
+                      to={tile.path}
+                      key={tile.title}
+                      className={cn('explore-tile card-lift icon-wiggle', `tile-${tile.color}`)}
+                      style={{ animationDelay: `${index * 45}ms` }}
+                    >
+                      <span className="tile-icon">
+                        <tile.icon />
                       </span>
-                    ))}
-                  </div>
-                  <div className="donut-wrap">
-                    <div className="donut chart-grow" style={{ background: donut }}>
                       <span>
-                        <strong>{stats.posts + events.length + 3 + moods.length}</strong>
-                        <small>ações</small>
+                        <strong>{tile.title}</strong>
+                        <small>{tile.caption}</small>
                       </span>
-                    </div>
-                    <div>
-                      <h4>Distribuição por Tipo</h4>
-                      {distribution.map((item) => (
-                        <p key={item.label}>
-                          <i style={{ background: item.color }} />
-                          {item.label}
-                          <strong>{item.percent}%</strong>
-                        </p>
+                      <ChevronRight />
+                    </Link>
+                  ))}
+              </div>
+            </section>
+
+            <section className="statistics-section stagger-item">
+              <h2 className="section-title">
+                <BarChart3 />
+                Estatísticas
+              </h2>
+              <div className="stats-panels">
+                <Surface className="activity-panel">
+                  <div className="panel-heading">
+                    <span>
+                      <p className="overline">MOVIMENTO DA SEMANA</p>
+                      <h3>Atividade da Comunidade</h3>
+                    </span>
+                    <span className="soft-badge">+12% ↗</span>
+                  </div>
+                  <div className="activity-content">
+                    <div className="bar-chart" aria-label="Atividade semanal">
+                      {barValues.map((value, index) => (
+                        <span key={barLabels[index]}>
+                          <i
+                            className="chart-grow"
+                            style={{ height: `${value}%`, animationDelay: `${index * 70}ms` }}
+                          />
+                          <small>{barLabels[index]}</small>
+                        </span>
                       ))}
                     </div>
+                    <div className="donut-wrap">
+                      <div className="donut chart-grow" style={{ background: donut }}>
+                        <span>
+                          <strong>{stats.posts + events.length + 3 + moods.length}</strong>
+                          <small>ações</small>
+                        </span>
+                      </div>
+                      <div>
+                        <h4>Distribuição por Tipo</h4>
+                        {distribution.map((item) => (
+                          <p key={item.label}>
+                            <i style={{ background: item.color }} />
+                            {item.label}
+                            <strong>{item.percent}%</strong>
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </Surface>
+
+                <Surface className="performance-panel">
+                  <div className="panel-heading">
+                    <span>
+                      <p className="overline">ÚLTIMAS 8 SEMANAS</p>
+                      <h3>Seu Desempenho</h3>
+                    </span>
+                    <ChartNoAxesCombined />
+                  </div>
+                  <svg
+                    viewBox="0 0 520 180"
+                    className="line-chart"
+                    role="img"
+                    aria-label="XP por semana"
+                  >
+                    <defs>
+                      <linearGradient id="areaGradient" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0" stopColor="#8b5cf6" stopOpacity=".35" />
+                        <stop offset="1" stopColor="#8b5cf6" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+                    {[30, 70, 110, 150].map((y) => (
+                      <line
+                        key={y}
+                        x1="18"
+                        x2="510"
+                        y1={y}
+                        y2={y}
+                        stroke="currentColor"
+                        opacity=".08"
+                      />
+                    ))}
+                    <path
+                      d={`M 20 ${170 - lineValues[0] * 1.55} ${lineValues.map((value, index) => `L ${20 + index * 69} ${170 - value * 1.55}`).join(' ')} L 503 170 L 20 170 Z`}
+                      fill="url(#areaGradient)"
+                    />
+                    <path
+                      className="performance-line"
+                      d={`M 20 ${170 - lineValues[0] * 1.55} ${lineValues.map((value, index) => `L ${20 + index * 69} ${170 - value * 1.55}`).join(' ')}`}
+                      fill="none"
+                      stroke="#8b5cf6"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    {lineValues.map((value, index) => (
+                      <circle
+                        key={index}
+                        cx={20 + index * 69}
+                        cy={170 - value * 1.55}
+                        r="5"
+                        fill="white"
+                        stroke="#ec4899"
+                        strokeWidth="3"
+                      />
+                    ))}
+                  </svg>
+                  <div className="stat-chips">
+                    <span>
+                      <strong>{stats.posts}</strong>
+                      <small>Posts publicados</small>
+                    </span>
+                    <span>
+                      <strong>{stats.likes}</strong>
+                      <small>Curtidas recebidas</small>
+                    </span>
+                    <span>
+                      <strong>{stats.events}</strong>
+                      <small>Eventos participados</small>
+                    </span>
+                    <span>
+                      <strong>{stats.activeDays}</strong>
+                      <small>Dias ativos</small>
+                    </span>
+                  </div>
+                </Surface>
+              </div>
+            </section>
+          </div>
+
+          <aside className="dashboard-right">
+            {/* Vitrine de Materiais Mais Baixados da Semana (Top 5) */}
+            <Surface
+              className="stagger-item overflow-hidden p-5 border border-violet-100 dark:border-white/10"
+              as="section"
+            >
+              <Link
+                to="/comunidade/materiais"
+                className="flex items-center justify-between pb-3 border-b border-violet-100/70 dark:border-white/10 group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-xs">
+                    <TrendingUp className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-black text-foreground group-hover:text-violet-600 transition flex items-center gap-1.5">
+                      Mais Baixados da Semana
+                    </h2>
+                    <p className="text-[11px] text-muted-foreground">
+                      Top 5 resumos e PDFs em alta
+                    </p>
                   </div>
                 </div>
-              </Surface>
+                <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-violet-600 group-hover:translate-x-0.5 transition" />
+              </Link>
 
-              <Surface className="performance-panel">
-                <div className="panel-heading">
-                  <span>
-                    <p className="overline">ÚLTIMAS 8 SEMANAS</p>
-                    <h3>Seu Desempenho</h3>
-                  </span>
-                  <ChartNoAxesCombined />
+              {topMaterials.length === 0 ? (
+                <div className="py-6 text-center text-xs text-muted-foreground space-y-2">
+                  <FileDown className="mx-auto h-7 w-7 text-muted-foreground/40" />
+                  <p className="font-bold">Nenhum material baixado recentemente</p>
+                  <Link
+                    to="/comunidade/materiais"
+                    className="inline-block text-[11px] font-black text-violet-600 dark:text-violet-400 hover:underline"
+                  >
+                    Explorar todos os materiais →
+                  </Link>
                 </div>
-                <svg
-                  viewBox="0 0 520 180"
-                  className="line-chart"
-                  role="img"
-                  aria-label="XP por semana"
-                >
-                  <defs>
-                    <linearGradient id="areaGradient" x1="0" x2="0" y1="0" y2="1">
-                      <stop offset="0" stopColor="#8b5cf6" stopOpacity=".35" />
-                      <stop offset="1" stopColor="#8b5cf6" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  {[30, 70, 110, 150].map((y) => (
-                    <line
-                      key={y}
-                      x1="18"
-                      x2="510"
-                      y1={y}
-                      y2={y}
-                      stroke="currentColor"
-                      opacity=".08"
-                    />
-                  ))}
-                  <path
-                    d={`M 20 ${170 - lineValues[0] * 1.55} ${lineValues.map((value, index) => `L ${20 + index * 69} ${170 - value * 1.55}`).join(' ')} L 503 170 L 20 170 Z`}
-                    fill="url(#areaGradient)"
-                  />
-                  <path
-                    className="performance-line"
-                    d={`M 20 ${170 - lineValues[0] * 1.55} ${lineValues.map((value, index) => `L ${20 + index * 69} ${170 - value * 1.55}`).join(' ')}`}
-                    fill="none"
-                    stroke="#8b5cf6"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  {lineValues.map((value, index) => (
-                    <circle
-                      key={index}
-                      cx={20 + index * 69}
-                      cy={170 - value * 1.55}
-                      r="5"
-                      fill="white"
-                      stroke="#ec4899"
-                      strokeWidth="3"
-                    />
-                  ))}
-                </svg>
-                <div className="stat-chips">
-                  <span>
-                    <strong>{stats.posts}</strong>
-                    <small>Posts publicados</small>
-                  </span>
-                  <span>
-                    <strong>{stats.likes}</strong>
-                    <small>Curtidas recebidas</small>
-                  </span>
-                  <span>
-                    <strong>{stats.events}</strong>
-                    <small>Eventos participados</small>
-                  </span>
-                  <span>
-                    <strong>{stats.activeDays}</strong>
-                    <small>Dias ativos</small>
-                  </span>
-                </div>
-              </Surface>
-            </div>
-          </section>
-        </div>
-
-        <aside className="dashboard-right">
-          {/* Vitrine de Materiais Mais Baixados da Semana (Top 5) */}
-          <Surface
-            className="stagger-item overflow-hidden p-5 border border-violet-100 dark:border-white/10"
-            as="section"
-          >
-            <Link
-              to="/comunidade/materiais"
-              className="flex items-center justify-between pb-3 border-b border-violet-100/70 dark:border-white/10 group"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-xs">
-                  <TrendingUp className="h-4 w-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-black text-foreground group-hover:text-violet-600 transition flex items-center gap-1.5">
-                    Mais Baixados da Semana
-                  </h2>
-                  <p className="text-[11px] text-muted-foreground">Top 5 resumos e PDFs em alta</p>
-                </div>
-              </div>
-              <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-violet-600 group-hover:translate-x-0.5 transition" />
-            </Link>
-
-            {topMaterials.length === 0 ? (
-              <div className="py-6 text-center text-xs text-muted-foreground space-y-2">
-                <FileDown className="mx-auto h-7 w-7 text-muted-foreground/40" />
-                <p className="font-bold">Nenhum material baixado recentemente</p>
-                <Link
-                  to="/comunidade/materiais"
-                  className="inline-block text-[11px] font-black text-violet-600 dark:text-violet-400 hover:underline"
-                >
-                  Explorar todos os materiais →
-                </Link>
-              </div>
-            ) : (
-              <div className="mt-3 divide-y divide-violet-100/70 dark:divide-white/5">
-                {topMaterials.map((mat, index) => {
-                  const isPdf = mat.type === 'PDF'
-                  return (
-                    <Link
-                      to="/comunidade/materiais"
-                      key={mat.id}
-                      className="group flex items-center justify-between gap-2.5 py-2.5 hover:bg-violet-50/50 dark:hover:bg-white/5 rounded-xl px-2 -mx-2 transition"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="font-mono text-xs font-black text-violet-400 dark:text-violet-500 shrink-0 w-4 text-center">
-                          #{index + 1}
-                        </span>
-                        <div
-                          className={cn(
-                            'grid h-8 w-8 place-items-center rounded-lg text-xs shrink-0',
-                            isPdf
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-                              : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
-                          )}
-                        >
-                          {isPdf ? (
-                            <FileText className="h-4 w-4" />
-                          ) : (
-                            <BookOpen className="h-4 w-4" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <strong className="block text-xs font-bold text-foreground truncate group-hover:text-violet-600 transition">
-                            {mat.title}
-                          </strong>
-                          <span className="text-[10px] text-muted-foreground flex items-center gap-1.5">
-                            <span className="font-semibold text-violet-600 dark:text-violet-400">
-                              {mat.track}
-                            </span>
-                            <span>•</span>
-                            <span>{mat.downloads_count || 0} downloads</span>
+              ) : (
+                <div className="mt-3 divide-y divide-violet-100/70 dark:divide-white/5">
+                  {topMaterials.map((mat, index) => {
+                    const isPdf = mat.type === 'PDF'
+                    return (
+                      <Link
+                        to="/comunidade/materiais"
+                        key={mat.id}
+                        className="group flex items-center justify-between gap-2.5 py-2.5 hover:bg-violet-50/50 dark:hover:bg-white/5 rounded-xl px-2 -mx-2 transition"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="font-mono text-xs font-black text-violet-400 dark:text-violet-500 shrink-0 w-4 text-center">
+                            #{index + 1}
                           </span>
+                          <div
+                            className={cn(
+                              'grid h-8 w-8 place-items-center rounded-lg text-xs shrink-0',
+                              isPdf
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                                : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+                            )}
+                          >
+                            {isPdf ? (
+                              <FileText className="h-4 w-4" />
+                            ) : (
+                              <BookOpen className="h-4 w-4" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <strong className="block text-xs font-bold text-foreground truncate group-hover:text-violet-600 transition">
+                              {mat.title}
+                            </strong>
+                            <span className="text-[10px] text-muted-foreground flex items-center gap-1.5">
+                              <span className="font-semibold text-violet-600 dark:text-violet-400">
+                                {mat.track}
+                              </span>
+                              <span>•</span>
+                              <span>{mat.downloads_count || 0} downloads</span>
+                            </span>
+                          </div>
                         </div>
-                      </div>
 
-                      <span className="shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 bg-violet-100/80 text-violet-700 dark:bg-white/10 dark:text-violet-300">
-                        {mat.type}
+                        <span className="shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 bg-violet-100/80 text-violet-700 dark:bg-white/10 dark:text-violet-300">
+                          {mat.type}
+                        </span>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
+
+              <Link
+                to="/comunidade/materiais"
+                className="mt-3 flex items-center justify-center gap-1 text-center text-xs font-black text-violet-600 hover:text-violet-700 dark:text-violet-400 pt-2 border-t border-violet-100/70 dark:border-white/5"
+              >
+                Ver Biblioteca Completa <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </Surface>
+
+            <Surface className="rewards-card card-lift stagger-item" as="section">
+              <Link to="/comunidade/recompensas" className="rail-card-heading">
+                <span className="right-icon">
+                  <Gift />
+                </span>
+                <span>
+                  <h2>Recompensas</h2>
+                  <p>Resgate prêmios com XP</p>
+                </span>
+                <ChevronRight />
+              </Link>
+              <div className="mini-rewards">
+                {rewards.slice(0, 2).map((reward) => (
+                  <Link to="/comunidade/recompensas" key={reward.id}>
+                    <span>{reward.icon}</span>
+                    <span>
+                      <strong>{reward.name}</strong>
+                      <small>{reward.xp_cost} XP</small>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </Surface>
+
+            <Surface className="dates-card stagger-item" as="section">
+              <div className="rail-card-heading">
+                <span className="right-icon">
+                  <CalendarDays />
+                </span>
+                <span>
+                  <h2>Próximas Datas</h2>
+                  <p>Não perca nada</p>
+                </span>
+              </div>
+              <div className="dates-list">
+                {dates.map((date, index) => {
+                  const parts = dateParts(date.date)
+                  return (
+                    <Link to="/comunidade/eventos" key={date.id}>
+                      <span className="date-block">
+                        <strong>{parts.day}</strong>
+                        <small>{parts.month}</small>
+                      </span>
+                      <span className="min-w-0">
+                        <strong>{date.title}</strong>
+                        {index === 0 && <small className="tomorrow-pill">Amanhã!</small>}
                       </span>
                     </Link>
                   )
                 })}
               </div>
-            )}
+              <Link to="/comunidade/eventos" className="rail-link">
+                Ver calendário <ChevronRight />
+              </Link>
+            </Surface>
 
-            <Link
-              to="/comunidade/materiais"
-              className="mt-3 flex items-center justify-center gap-1 text-center text-xs font-black text-violet-600 hover:text-violet-700 dark:text-violet-400 pt-2 border-t border-violet-100/70 dark:border-white/5"
-            >
-              Ver Biblioteca Completa <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
-          </Surface>
-
-          <Surface className="rewards-card card-lift stagger-item" as="section">
-            <Link to="/comunidade/recompensas" className="rail-card-heading">
+            <Surface className="tip-card stagger-item" as="section">
               <span className="right-icon">
-                <Gift />
+                <PartyPopper />
               </span>
-              <span>
-                <h2>Recompensas</h2>
-                <p>Resgate prêmios com XP</p>
-              </span>
-              <ChevronRight />
-            </Link>
-            <div className="mini-rewards">
-              {rewards.slice(0, 2).map((reward) => (
-                <Link to="/comunidade/recompensas" key={reward.id}>
-                  <span>{reward.icon}</span>
-                  <span>
-                    <strong>{reward.name}</strong>
-                    <small>{reward.xp_cost} XP</small>
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </Surface>
+              <div>
+                <h2>Dica Rápida</h2>
+                <p>Mostre bastidores: autenticidade gera confiança.</p>
+              </div>
+            </Surface>
 
-          <Surface className="dates-card stagger-item" as="section">
-            <div className="rail-card-heading">
-              <span className="right-icon">
-                <CalendarDays />
-              </span>
-              <span>
-                <h2>Próximas Datas</h2>
-                <p>Não perca nada</p>
-              </span>
-            </div>
-            <div className="dates-list">
-              {dates.map((date, index) => {
-                const parts = dateParts(date.date)
-                return (
-                  <Link to="/comunidade/eventos" key={date.id}>
-                    <span className="date-block">
-                      <strong>{parts.day}</strong>
-                      <small>{parts.month}</small>
-                    </span>
-                    <span className="min-w-0">
-                      <strong>{date.title}</strong>
-                      {index === 0 && <small className="tomorrow-pill">Amanhã!</small>}
-                    </span>
-                  </Link>
-                )
-              })}
-            </div>
-            <Link to="/comunidade/eventos" className="rail-link">
-              Ver calendário <ChevronRight />
-            </Link>
-          </Surface>
-
-          <Surface className="tip-card stagger-item" as="section">
-            <span className="right-icon">
-              <PartyPopper />
-            </span>
-            <div>
-              <h2>Dica Rápida</h2>
-              <p>Mostre bastidores: autenticidade gera confiança.</p>
-            </div>
-          </Surface>
-
-          <Surface className="mood-card stagger-item" as="section">
-            <div className="rail-card-heading">
-              <span className="right-icon">
-                <HeartHandshake />
-              </span>
-              <span>
-                <h2>Como está seu humor?</h2>
-                <p>
-                  {todayMood
-                    ? `Hoje: ${moodMeta[todayMood.mood].label}`
-                    : 'Registre como você está se sentindo hoje'}
-                </p>
-              </span>
-            </div>
-            <MoodPicker
-              initialMood={todayMood?.mood}
-              compact
-              saving={savingMood}
-              onSave={handleMood}
-            />
-            <Link
-              to="/comunidade/humor"
-              className="mt-3 block text-center text-xs font-extrabold text-violet-500"
-            >
-              Ver histórico de humor
-            </Link>
-          </Surface>
-        </aside>
+            <Surface className="mood-card stagger-item" as="section">
+              <div className="rail-card-heading">
+                <span className="right-icon">
+                  <HeartHandshake />
+                </span>
+                <span>
+                  <h2>Como está seu humor?</h2>
+                  <p>
+                    {todayMood
+                      ? `Hoje: ${moodMeta[todayMood.mood].label}`
+                      : 'Registre como você está se sentindo hoje'}
+                  </p>
+                </span>
+              </div>
+              <MoodPicker
+                initialMood={todayMood?.mood}
+                compact
+                saving={savingMood}
+                onSave={handleMood}
+              />
+              <Link
+                to="/comunidade/humor"
+                className="mt-3 block text-center text-xs font-extrabold text-violet-500"
+              >
+                Ver histórico de humor
+              </Link>
+            </Surface>
+          </aside>
+        </div>
       </div>
     </>
   )

@@ -42,6 +42,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { MemberAvatar, Surface } from '@/components/community/CommunityUI'
+import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
@@ -450,119 +451,11 @@ export default function DashboardAluno() {
           círculo gradiente), nome completo, nível, ranking (#), XP total e ofensiva (streak).
           Mobile compacto e em destaque; desktop com dados distribuídos elegantemente.
           ========================================================================= */}
-      <section
-        aria-label="Perfil do Aluno"
-        className="relative overflow-hidden rounded-3xl border border-violet-200/70 bg-gradient-to-br from-white via-white to-violet-50/50 p-5 shadow-sm transition-all dark:border-violet-900/50 dark:from-card dark:via-card dark:to-violet-950/20 sm:p-6"
-      >
-        {/* Detalhes de luz gradiente roxo->rosa */}
-        <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-gradient-to-br from-fuchsia-500/15 via-violet-500/10 to-transparent blur-3xl" />
-        <div className="pointer-events-none absolute -left-12 -bottom-12 h-44 w-44 rounded-full bg-gradient-to-tr from-violet-500/15 via-purple-500/10 to-transparent blur-3xl" />
-
-        <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          {/* Foto + Nome + Cargo / Matrícula */}
-          <div className="flex items-center gap-3.5 sm:gap-4">
-            <div className="relative shrink-0">
-              <div className="rounded-full ring-4 ring-violet-500/20 shadow-md dark:ring-violet-400/30">
-                <MemberAvatar user={user} size="xl" className="h-16 w-16 sm:h-20 sm:w-20" />
-              </div>
-              <span
-                className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-[11px] font-black text-white shadow"
-                title={`Nível ${user?.level || 1}`}
-              >
-                ★
-              </span>
-            </div>
-
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-lg font-black tracking-tight text-foreground sm:text-2xl">
-                  {user?.name || 'Aluno Conectinove'}
-                </h1>
-                <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600/10 to-fuchsia-600/10 px-2.5 py-0.5 text-[11px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border border-violet-200/50 dark:border-violet-800/40">
-                  <GraduationCap className="h-3 w-3" /> Nível {user?.level || 1}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="font-semibold text-violet-600 dark:text-violet-400">
-                  {activeEnrollment ? 'Aluno SERPRÓ Conectinove' : 'Estudante Conectinove'}
-                </span>
-                <span>•</span>
-                <span className="truncate">{user?.email || 'aluno@mudarcurso.com.br'}</span>
-              </div>
-
-              {user?.bio && (
-                <p className="hidden text-xs text-muted-foreground/90 sm:block sm:line-clamp-1 max-w-xl">
-                  {user.bio}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Cards de Métricas em destaque: XP, Ofensiva (Streak) e Ranking */}
-          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-violet-100 dark:border-violet-900/40 md:border-t-0 md:pt-0 md:flex-nowrap">
-            {/* XP Total */}
-            <div className="flex flex-1 md:flex-initial items-center gap-2.5 rounded-2xl border border-violet-100 bg-white/95 px-3.5 py-2.5 shadow-xs dark:border-violet-900/50 dark:bg-card/90">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/70 dark:text-violet-300">
-                <Zap className="h-4 w-4 fill-current" />
-              </div>
-              <div className="text-left">
-                <strong className="block text-xs font-black leading-none text-foreground sm:text-sm">
-                  {(user?.xp_total || 0).toLocaleString('pt-BR')} XP
-                </strong>
-                <span className="text-[10px] font-bold text-muted-foreground uppercase">Total</span>
-              </div>
-            </div>
-
-            {/* Ofensiva (Streak) */}
-            <div className="flex flex-1 md:flex-initial items-center gap-2.5 rounded-2xl border border-amber-100 bg-white/95 px-3.5 py-2.5 shadow-xs dark:border-amber-900/40 dark:bg-card/90">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/70 dark:text-amber-300">
-                <Flame className="h-4 w-4 fill-current" />
-              </div>
-              <div className="text-left">
-                <strong className="block text-xs font-black leading-none text-foreground sm:text-sm">
-                  {user?.streak || 0} dias
-                </strong>
-                <span className="text-[10px] font-bold text-muted-foreground uppercase">
-                  Ofensiva
-                </span>
-              </div>
-            </div>
-
-            {/* Posição no Ranking */}
-            <Link
-              to="/comunidade/ranking"
-              className="flex flex-1 md:flex-initial items-center gap-2.5 rounded-2xl border border-fuchsia-100 bg-white/95 px-3.5 py-2.5 shadow-xs transition hover:border-fuchsia-300 hover:shadow-xs dark:border-fuchsia-900/40 dark:bg-card/90"
-              title="Ver classificação geral no Ranking"
-            >
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-950/70 dark:text-fuchsia-300">
-                <Trophy className="h-4 w-4" />
-              </div>
-              <div className="text-left">
-                <strong className="block text-xs font-black leading-none text-foreground sm:text-sm">
-                  #{studentRank}
-                </strong>
-                <span className="text-[10px] font-bold text-muted-foreground uppercase">
-                  Ranking
-                </span>
-              </div>
-            </Link>
-
-            {/* Botão de Perfil */}
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-10 rounded-2xl border-violet-200 px-3 hover:bg-violet-50 hover:text-violet-600 dark:border-violet-800 dark:hover:bg-violet-950/40 shrink-0"
-            >
-              <Link to="/comunidade/minha-conta?secao=perfil" title="Configurar meu perfil">
-                <Edit3 className="h-3.5 w-3.5 sm:mr-1.5" />
-                <span className="hidden sm:inline text-xs font-bold">Perfil</span>
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </section>
+      <StudentProfileHeader
+        user={user}
+        rankingPosition={studentRank}
+        activeEnrollment={activeEnrollment}
+      />
 
       {/* =========================================================================
           2. AÇÃO IMEDIATA: CONTINUAÇÃO DE ESTUDO

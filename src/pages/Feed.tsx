@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 
 import { EmptyState, MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
 import { PostCard, PostComposer } from '@/components/community/Posts'
+import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { useRealtime } from '@/hooks/use-realtime'
 import { listPosts, listWeeklyHighlights } from '@/services/community'
 import type { PostRecord } from '@/types/community'
@@ -131,6 +132,9 @@ export default function Feed() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
+      {/* Cabeçalho de Perfil do Aluno */}
+      <StudentProfileHeader />
+
       <PageHeader
         eyebrow="CONVERSAS DA COMUNIDADE"
         title="Feed da Comunidade"

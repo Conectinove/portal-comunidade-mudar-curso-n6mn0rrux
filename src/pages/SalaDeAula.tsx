@@ -51,6 +51,7 @@ import { LessonAdvancedEditorModal } from '@/components/classroom/LessonAdvanced
 import { ExcelCourseLessonListView } from '@/components/classroom/ExcelCourseLessonListView'
 import { ModernCourseExperience } from '@/components/classroom/ModernCourseExperience'
 import { CourseTurboGeneratorModal } from '@/components/classroom/CourseTurboGeneratorModal'
+import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import {
   listCourseModules,
   updateCourseModule,
@@ -423,6 +424,9 @@ export default function SalaDeAula() {
       />
 
       <div className="mx-auto max-w-6xl space-y-6">
+        {/* Cabeçalho do Perfil do Aluno */}
+        <StudentProfileHeader />
+
         {/* Toggle superior com as 3 visões da Sala de Aula */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 pb-3 dark:border-violet-900/40">
           <div className="flex items-center gap-2 flex-wrap">
