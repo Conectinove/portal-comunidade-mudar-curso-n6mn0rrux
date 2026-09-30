@@ -150,7 +150,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   // Aba Quiz
   const [quizConfig, setQuizConfig] = useState<LessonQuizConfig>({
     enabled: false,
-    passing_score_percent: 75,
+    passing_score_percent: 80,
     questions: [],
   })
 
@@ -247,12 +247,12 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
 
       const rawQuiz = lesson.quiz_config || {
         enabled: false,
-        passing_score_percent: 75,
+        passing_score_percent: 80,
         questions: [],
       }
       setQuizConfig({
         enabled: Boolean(rawQuiz.enabled),
-        passing_score_percent: rawQuiz.passing_score_percent || 75,
+        passing_score_percent: rawQuiz.passing_score_percent || 80,
         questions: Array.isArray(rawQuiz.questions) ? rawQuiz.questions : [],
       })
 

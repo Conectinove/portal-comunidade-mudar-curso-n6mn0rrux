@@ -148,15 +148,15 @@ export function ModuleExamModal({
     const score = calculateScore()
     const pct = Math.round((score / totalQuestions) * 100)
 
-    if (pct >= 75) {
+    if (pct >= 80) {
       setConfetti(true)
       toast.success(
-        `Parabéns! Você acertou ${score} de ${totalQuestions} questões (${pct}%)! Prova Aprovada! 🎓`,
+        `Parabéns! Você acertou ${score} de ${totalQuestions} questões (${pct}%)! Prova Aprovada pelo Método Conectinove! 🎓`,
       )
       onPassedExam()
     } else {
       toast.error(
-        `Você acertou ${score} de ${totalQuestions} questões (${pct}%). É necessário pelo menos 75% para aprovação. Tente novamente!`,
+        `Você acertou ${score} de ${totalQuestions} questões (${pct}%). Pelo Método Conectinove é necessário pelo menos 80% de aproveitamento para aprovação. Tente novamente!`,
       )
     }
   }
@@ -169,7 +169,7 @@ export function ModuleExamModal({
 
   const correctAnswersCount = calculateScore()
   const scorePct = Math.round((correctAnswersCount / totalQuestions) * 100)
-  const isPassed = scorePct >= 75
+  const isPassed = scorePct >= 80
 
   return (
     <>
@@ -303,8 +303,8 @@ export function ModuleExamModal({
                   </h3>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
                     {isPassed
-                      ? 'Você demonstrou domínio das competências práticas e operacionais deste módulo. O próximo módulo está liberado!'
-                      : 'Revise os conteúdos e as aulas práticas com calma para refazer a prova e atingir pelo menos 75% de acertos.'}
+                      ? 'Você demonstrou domínio das competências práticas e operacionais deste módulo conforme o Método Conectinove (regra dos 80%). O próximo módulo está liberado!'
+                      : 'Revise os conteúdos e as aulas práticas com calma para refazer a prova e atingir pelo menos 80% de acertos (Método Conectinove).'}
                   </p>
                 </div>
 

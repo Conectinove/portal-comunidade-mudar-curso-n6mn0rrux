@@ -27,6 +27,7 @@ import ValidarCertificado from '@/pages/ValidarCertificado'
 import { ValidarContratoPublico } from '@/pages/ValidarContratoPublico'
 import { AssinarContratoPublico } from '@/pages/AssinarContratoPublico'
 import Materiais from '@/pages/Materiais'
+import Carreiras from '@/pages/Carreiras'
 import Calendario from '@/pages/Calendario'
 import Indicacoes from '@/pages/Indicacoes'
 import Gestao from '@/pages/Gestao'
@@ -62,6 +63,7 @@ export default function App() {
               <Route path="/comunidade/gestao" element={<Gestao />} />
               <Route path="/comunidade/feed" element={<Feed />} />
               <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
+              <Route path="/comunidade/carreiras" element={<Carreiras />} />
               <Route path="/comunidade/metas" element={<Metas />} />
               <Route path="/comunidade/simulado" element={<Simulado />} />
               <Route path="/comunidade/certificados" element={<Certificados />} />
