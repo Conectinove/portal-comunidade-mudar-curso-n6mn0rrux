@@ -340,7 +340,7 @@ export function PresencialSidebar({
           )}
         </div>
 
-        {/* 7. Financeiro (com bolinha vermelha no print) */}
+        {/* 7. Financeiro */}
         <div className="space-y-1">
           <button
             type="button"
@@ -360,7 +360,7 @@ export function PresencialSidebar({
               <span>Financeiro</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-red-500 shadow-xs animate-pulse" />
+              <span className="h-2 w-2 rounded-full bg-pink-500 shadow-xs animate-pulse" />
               <ChevronDown
                 className={cn('h-3.5 w-3.5 transition-transform', !openFinanceiro && '-rotate-90')}
               />
@@ -435,14 +435,14 @@ export function PresencialSidebar({
           </div>
         </div>
 
-        {/* 9. Contratos (com bolinha vermelha no print) */}
+        {/* 9. Contratos */}
         <button
           type="button"
           onClick={() => onSelectSection('contratos')}
           className={cn(
             'flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 font-bold transition-all text-left',
             currentSection === 'contratos'
-              ? 'bg-violet-600 text-white shadow-sm'
+              ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-sm'
               : 'text-foreground/80 hover:bg-violet-50 hover:text-violet-900 dark:hover:bg-violet-950/40',
           )}
         >
@@ -450,7 +450,7 @@ export function PresencialSidebar({
             <FileText className="h-4 w-4 shrink-0" />
             <span>Contratos</span>
           </div>
-          <span className="h-2 w-2 rounded-full bg-red-500 shadow-xs" />
+          <span className="h-2 w-2 rounded-full bg-purple-500 shadow-xs animate-pulse" />
         </button>
 
         {/* 10. Configurações / Regras Financeiras */}

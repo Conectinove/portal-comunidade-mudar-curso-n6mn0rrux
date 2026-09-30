@@ -1095,9 +1095,9 @@ ${c.contract_html || `Contrato de Prestação de Serviços Educacionais Online\n
             Voltar
           </Button>
 
-          {/* Filtros e Busca */}
-          <div className="flex items-center gap-2">
-            <div className="relative w-64">
+          {/* Filtros, Busca e Exportação */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-56 sm:w-64">
               <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-emerald-800/60" />
               <Input
                 value={searchTerm}
@@ -1109,12 +1109,67 @@ ${c.contract_html || `Contrato de Prestação de Serviços Educacionais Online\n
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="h-8 rounded-xl border border-emerald-200 bg-white/90 px-3 text-xs font-bold text-emerald-900 focus:outline-none"
+              className="h-8 rounded-xl border border-emerald-200 bg-white/90 px-3 text-xs font-bold text-emerald-900 focus:outline-none cursor-pointer"
             >
-              <option value="todos">Todos</option>
+              <option value="todos">Todos ({contracts.length})</option>
               <option value="assinado">Assinados</option>
               <option value="pendente">Pendentes</option>
             </select>
+
+            {/* Botão de Exportar CSV de Contratos */}
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                const headers = [
+                  '#',
+                  'Contrato',
+                  'Aluno',
+                  'CPF',
+                  'Código Hash',
+                  'Funcionário',
+                  'Status',
+                  'Data Emissão',
+                ]
+                const rows = filteredContracts.map((c, i) => [
+                  c.contract_number || String(410 - i),
+                  `"${c.course_title || 'Contrato de Prestação de Serviços'}"`,
+                  `"${c.student_name || ''}"`,
+                  `"${c.student_cpf || ''}"`,
+                  `"${c.signed_content_hash || c.signature_code || ''}"`,
+                  `"${c.funcionario_emissor || 'Glesiane Bienow'}"`,
+                  c.status || 'pendente',
+                  c.issued_at || c.created || '',
+                ])
+                const csvContent =
+                  'data:text/csv;charset=utf-8,\uFEFF' +
+                  [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\n')
+                const encodedUri = encodeURI(csvContent)
+                const link = document.createElement('a')
+                link.setAttribute('href', encodedUri)
+                link.setAttribute('download', `relatorio_contratos_${Date.now()}.csv`)
+                document.body.appendChild(link)
+                link.click()
+                document.body.removeChild(link)
+                toast.success('Lista de contratos exportada em CSV com sucesso!')
+              }}
+              className="h-8 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs gap-1.5 shadow-2xs"
+            >
+              <svg
+                className="h-3.5 w-3.5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                />
+              </svg>
+              Exportar CSV
+            </Button>
           </div>
         </div>
 

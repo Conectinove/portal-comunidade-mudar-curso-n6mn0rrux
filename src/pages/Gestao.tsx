@@ -34,6 +34,8 @@ import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
 import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
 import { ModuloPedagogicoIntegrado } from '@/components/admin/matriculas/ModuloPedagogicoTab'
+import { GestaoUnifiedNav } from '@/components/admin/GestaoUnifiedNav'
+import { PresencialNavSection } from '@/components/admin/matriculas/PresencialSidebar'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -94,10 +96,22 @@ import type {
 export default function Gestao() {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const initialTab = searchParams.get('tab') || 'turmas'
+  const tabFromUrl = searchParams.get('tab')
+  const sectionFromUrl = searchParams.get('section')
 
-  const [activeTab, setActiveTab] = useState(initialTab)
+  const [activeTab, setActiveTab] = useState(tabFromUrl || 'matriculas')
+  const [activeSubSection, setActiveSubSection] = useState<string>(sectionFromUrl || 'dashboard')
   const [loading, setLoading] = useState(true)
+
+  // Sincronizar quando searchParams mudarem
+  useEffect(() => {
+    if (tabFromUrl && tabFromUrl !== activeTab) {
+      setActiveTab(tabFromUrl)
+    }
+    if (sectionFromUrl && sectionFromUrl !== activeSubSection) {
+      setActiveSubSection(sectionFromUrl)
+    }
+  }, [tabFromUrl, sectionFromUrl])
 
   // Dados centrais
   const [courses, setCourses] = useState<CourseRecord[]>([])
@@ -737,88 +751,85 @@ export default function Gestao() {
     }
   }
 
+  // Gerar breadcrumbs dinâmicos
+  const breadcrumbs = useMemo(() => {
+    const list: Array<{ label: string; onClick?: () => void; active?: boolean }> = []
+    if (activeTab === 'matriculas') {
+      list.push({
+        label: 'Matrículas & Presencial',
+        onClick: () => {
+          setActiveTab('matriculas')
+          setActiveSubSection('dashboard')
+          setSearchParams({ tab: 'matriculas', section: 'dashboard' })
+        },
+      })
+      if (activeSubSection === 'dashboard') {
+        list.push({ label: 'Dashboard Executivo', active: true })
+      } else if (activeSubSection === 'nova-matricula') {
+        list.push({ label: 'Nova Matrícula (Wizard)', active: true })
+      } else if (activeSubSection === 'contratos') {
+        list.push({ label: 'Painel de Contratos', active: true })
+      } else if (
+        activeSubSection === 'matriculas-todas' ||
+        activeSubSection === 'matriculas-busca'
+      ) {
+        list.push({ label: 'Lista de Matrículas', active: true })
+      } else if (activeSubSection === 'matriculas-pendentes') {
+        list.push({ label: 'Matrículas Pendentes', active: true })
+      } else if (activeSubSection === 'regras-financeiras') {
+        list.push({ label: 'Regras Financeiras', active: true })
+      } else {
+        list.push({ label: activeSubSection, active: true })
+      }
+    } else if (activeTab === 'financeiro') {
+      list.push({ label: 'Módulo Financeiro & Carnê', active: true })
+    } else if (activeTab === 'fluxo-caixa') {
+      list.push({ label: 'Fluxo de Caixa', active: true })
+    } else if (activeTab === 'turmas') {
+      list.push({ label: 'Grade de Aulas & Turmas', active: true })
+    } else if (activeTab === 'painel') {
+      list.push({ label: 'Painel do Professor (Ao Vivo)', active: true })
+    } else if (activeTab === 'pedagogico') {
+      list.push({ label: 'Módulo Pedagógico', active: true })
+    } else if (activeTab === 'funil') {
+      list.push({ label: 'Funil de Conversão', active: true })
+    } else if (activeTab === 'onboarding') {
+      list.push({ label: 'Onboarding de Alunos', active: true })
+    } else if (activeTab === 'asaas') {
+      list.push({ label: 'SERPRÓ & Cobrança Asaas', active: true })
+    } else if (activeTab === 'chat') {
+      list.push({ label: 'Chat da Turma', active: true })
+    } else {
+      list.push({ label: activeTab, active: true })
+    }
+    return list
+  }, [activeTab, activeSubSection])
+
+  const handleSelectNavTab = (tab: string, subSection?: string) => {
+    setActiveTab(tab)
+    if (subSection) {
+      setActiveSubSection(subSection)
+      setSearchParams({ tab, section: subSection })
+    } else {
+      setSearchParams({ tab })
+    }
+  }
+
   if (loading) return <LoadingState />
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="PORTAL DE ADMINISTRAÇÃO & DOCÊNCIA"
-        title="Gestão de Turmas & Sala Ao Vivo"
-        description="Crie e gerencie turmas, grade de aulas, matrículas de alunos com cobrança do Asaas e acompanhe aulas ao vivo com cronômetro e chat integrado."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Dialog open={classModalOpen} onOpenChange={setClassModalOpen}>
-              <DialogTrigger asChild>
-                <Button className="gradient-button">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Nova Turma
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="rounded-[24px] border-violet-100 dark:border-violet-900 max-w-md">
-                <DialogHeader>
-                  <DialogTitle className="text-xl font-black">Criar Nova Turma</DialogTitle>
-                  <DialogDescription>
-                    Configure horários, dias da semana e vincule a um curso oficial (ex: SERPRÓ).
-                  </DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleCreateClass} className="mt-3 space-y-4">
-                  <label className="field-label">
-                    <span>Nome da Turma</span>
-                    <Input
-                      value={newClassName}
-                      onChange={(e) => setNewClassName(e.target.value)}
-                      placeholder="Ex: SERPRÓ — Turma 1 (Intensivo)"
-                      className="rounded-2xl"
-                    />
-                  </label>
-                  <label className="field-label">
-                    <span>Curso Relacionado</span>
-                    <select
-                      value={newClassCourse}
-                      onChange={(e) => setNewClassCourse(e.target.value)}
-                      className="h-11 w-full rounded-2xl border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                    >
-                      <option value="">Selecione um curso...</option>
-                      {courses.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.title} (R$ {c.price})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field-label">
-                    <span>Dias da Semana</span>
-                    <Input
-                      value={newClassDays}
-                      onChange={(e) => setNewClassDays(e.target.value)}
-                      placeholder="Ex: Segunda, Quarta e Sexta"
-                      className="rounded-2xl"
-                    />
-                  </label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="field-label">
-                      <span>Hora Início</span>
-                      <Input
-                        value={newClassStart}
-                        onChange={(e) => setNewClassStart(e.target.value)}
-                        className="rounded-2xl"
-                      />
-                    </label>
-                    <label className="field-label">
-                      <span>Hora Fim</span>
-                      <Input
-                        value={newClassEnd}
-                        onChange={(e) => setNewClassEnd(e.target.value)}
-                        className="rounded-2xl"
-                      />
-                    </label>
-                  </div>
-                  <Button className="gradient-button w-full mt-2">Criar Turma</Button>
-                </form>
-              </DialogContent>
-            </Dialog>
-          </div>
-        }
+      {/* Navegação Unificada da Gestão com Categorias, Badges Reais e Busca Global */}
+      <GestaoUnifiedNav
+        currentTab={activeTab}
+        currentSubSection={activeSubSection}
+        onSelectTab={handleSelectNavTab}
+        breadcrumbs={breadcrumbs}
+        onQuickAction={(action) => {
+          if (action === 'nova-matricula') {
+            handleSelectNavTab('matriculas', 'nova-matricula')
+          }
+        }}
       />
 
       {/* Seletor de Turma Ativa */}
@@ -867,91 +878,99 @@ export default function Gestao() {
       <Tabs
         value={activeTab}
         onValueChange={(val) => {
-          setActiveTab(val)
-          setSearchParams({ tab: val })
+          handleSelectNavTab(val)
         }}
         className="space-y-6"
       >
-        <TabsList
-          className={cn(
-            'grid w-full rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 gap-1',
-            isAdmin ? 'grid-cols-2 sm:grid-cols-4 md:grid-cols-7' : 'grid-cols-2 md:grid-cols-4',
-          )}
-        >
+        <TabsList className="flex w-full overflow-x-auto rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 gap-1 scrollbar-none">
           {isAdmin && (
             <TabsTrigger
               value="matriculas"
-              className="rounded-xl font-black text-xs gap-1.5 py-2.5 bg-gradient-to-r from-violet-600 to-purple-600 text-white data-[state=active]:bg-violet-700 data-[state=active]:text-white shadow-xs"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
             >
               <GraduationCap className="h-4 w-4" />
-              Matrículas
-              <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse ml-0.5" />
+              Matrículas & Presencial
             </TabsTrigger>
           )}
           {isAdmin && (
             <TabsTrigger
               value="pedagogico"
-              className="rounded-xl font-black text-xs gap-1.5 py-2.5"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
             >
-              <GraduationCap className="h-4 w-4 text-violet-600" />
+              <GraduationCap className="h-4 w-4 text-violet-600 data-[state=active]:text-white" />
               Pedagógico
             </TabsTrigger>
           )}
-          <TabsTrigger value="turmas" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
+          <TabsTrigger
+            value="turmas"
+            className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+          >
             <BookOpen className="h-4 w-4" />
             Grade & Alunos
-          </TabsTrigger>{' '}
-          <TabsTrigger value="painel" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
-            <Radio className="h-4 w-4 text-pink-500" />
+          </TabsTrigger>
+          <TabsTrigger
+            value="painel"
+            className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+          >
+            <Radio className="h-4 w-4 text-pink-500 data-[state=active]:text-white" />
             Painel do Professor
           </TabsTrigger>
-          <TabsTrigger value="asaas" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
-            <CreditCard className="h-4 w-4 text-emerald-500" />
+          <TabsTrigger
+            value="asaas"
+            className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+          >
+            <CreditCard className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
             SERPRÓ & Asaas
           </TabsTrigger>
-          <TabsTrigger value="chat" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
-            <Users className="h-4 w-4 text-violet-500" />
+          <TabsTrigger
+            value="chat"
+            className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+          >
+            <Users className="h-4 w-4 text-violet-500 data-[state=active]:text-white" />
             Chat ({connectedUsers.length})
           </TabsTrigger>
           {isAdmin && (
             <TabsTrigger
               value="financeiro"
-              className="rounded-xl font-black text-xs gap-1.5 py-2.5"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
             >
-              <DollarSign className="h-4 w-4 text-emerald-500" />
-              Financeiro
+              <DollarSign className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
+              Financeiro & Carnê
             </TabsTrigger>
           )}
           {isAdmin && (
             <TabsTrigger
               value="fluxo-caixa"
-              className="rounded-xl font-black text-xs gap-1.5 py-2.5"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
             >
-              <DollarSign className="h-4 w-4 text-emerald-600" />
+              <DollarSign className="h-4 w-4 text-emerald-600 data-[state=active]:text-white" />
               Fluxo de Caixa
             </TabsTrigger>
           )}
           {isAdmin && (
             <TabsTrigger
               value="importar-alunos"
-              className="rounded-xl font-black text-xs gap-1.5 py-2.5"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
             >
-              <Users className="h-4 w-4 text-indigo-500" />
+              <Users className="h-4 w-4 text-indigo-500 data-[state=active]:text-white" />
               Importar Alunos
             </TabsTrigger>
           )}
           {isAdmin && (
-            <TabsTrigger value="funil" className="rounded-xl font-black text-xs gap-1.5 py-2.5">
-              <TrendingUp className="h-4 w-4 text-purple-600" />
+            <TabsTrigger
+              value="funil"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <TrendingUp className="h-4 w-4 text-purple-600 data-[state=active]:text-white" />
               Funil de Conversão
             </TabsTrigger>
           )}
           {isAdmin && (
             <TabsTrigger
               value="onboarding"
-              className="rounded-xl font-black text-xs gap-1.5 py-2.5"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
             >
-              <MessageSquare className="h-4 w-4 text-pink-500" />
+              <MessageSquare className="h-4 w-4 text-pink-500 data-[state=active]:text-white" />
               Onboarding
             </TabsTrigger>
           )}
@@ -963,8 +982,9 @@ export default function Gestao() {
         {isAdmin && (
           <TabsContent value="matriculas" className="space-y-6">
             <AdminMatriculasTab
+              initialSection={activeSubSection as PresencialNavSection}
               onNavigateToCheckoutEdit={() => {
-                window.location.href = '/comunidade/admin'
+                window.location.href = '/comunidade/admin?tab=checkout'
               }}
             />
           </TabsContent>
@@ -2233,6 +2253,20 @@ export default function Gestao() {
                                     className="h-8 text-xs rounded-xl border-emerald-500 text-emerald-600 font-bold"
                                   >
                                     Ver Carnê
+                                  </Button>
+                                )}
+                                {isAdmin && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setSelectedCarneEnrollment(enr)
+                                      setCarneModalOpen(true)
+                                    }}
+                                    title="Gerenciar cobrança ou carnê interno"
+                                    className="h-8 text-xs rounded-xl border-violet-300 text-violet-700 dark:text-violet-300 font-bold"
+                                  >
+                                    Carnê
                                   </Button>
                                 )}
                                 <Button

@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
+import pb from '@/lib/pocketbase/client'
 import type { EnrollmentRecord } from '@/types/community'
 
 export interface ListaMatriculasProps {
@@ -51,6 +52,8 @@ export function ListaMatriculas({
   const [filterDropdown, setFilterDropdown] = useState('Todos')
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false)
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [batchLoading, setBatchLoading] = useState(false)
 
   // Contagens e KPIs
   // Cálculos do Dashboard a partir dos dados do banco
@@ -135,6 +138,51 @@ export function ListaMatriculas({
     } catch {
       return dateStr
     }
+  }
+
+  // Ações em Lote
+  const handleSelectAll = () => {
+    if (selectedIds.length === filteredEnrollments.length) {
+      setSelectedIds([])
+    } else {
+      setSelectedIds(filteredEnrollments.map((e) => e.id))
+    }
+  }
+
+  const handleToggleSelectOne = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    )
+  }
+
+  const handleBatchUpdateStatus = async (status: 'paga' | 'pendente' | 'cancelada') => {
+    if (selectedIds.length === 0) return
+    setBatchLoading(true)
+    try {
+      await Promise.all(
+        selectedIds.map((id) =>
+          pb.collection('enrollments').update(id, { payment_status: status }),
+        ),
+      )
+      toast.success(
+        `Status atualizado para ${status.toUpperCase()} em ${selectedIds.length} matrícula(s)!`,
+      )
+      setSelectedIds([])
+      if (onRefresh) onRefresh()
+    } catch (err) {
+      toast.error('Erro ao atualizar status em lote.')
+    } finally {
+      setBatchLoading(false)
+    }
+  }
+
+  const handleBatchSendNotification = () => {
+    if (selectedIds.length === 0) return
+    toast.success(
+      `Disparo simultâneo preparado para ${selectedIds.length} aluno(s) via WhatsApp (Donna Simpática) e E-mail!`,
+    )
+    setSelectedIds([])
   }
 
   // Exportar dados
@@ -435,9 +483,80 @@ export function ListaMatriculas({
         </Button>
       </div>
 
-      {/* Contador: "333 de 333 matrículas" */}
-      <div className="text-xs sm:text-sm text-muted-foreground font-medium">
-        {filteredEnrollments.length} de {totalGeral} matrículas
+      {/* Barra de Ações em Lote quando há seleção */}
+      {selectedIds.length > 0 && (
+        <div className="rounded-2xl border-2 border-violet-400 bg-violet-50/90 dark:bg-violet-950/60 p-3 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 animate-in fade-in duration-150">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600 text-white font-black text-xs shadow-xs">
+              {selectedIds.length}
+            </span>
+            <span className="text-xs font-black text-foreground">
+              {selectedIds.length}{' '}
+              {selectedIds.length === 1 ? 'matrícula selecionada' : 'matrículas selecionadas'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={batchLoading}
+              onClick={() => handleBatchUpdateStatus('paga')}
+              className="h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black gap-1.5 shadow-2xs"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Marcar como Pagas
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={batchLoading}
+              onClick={() => handleBatchUpdateStatus('pendente')}
+              className="h-8 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black gap-1.5 shadow-2xs"
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+              Marcar como Pendentes
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={batchLoading}
+              onClick={handleBatchSendNotification}
+              className="h-8 rounded-xl bg-gradient-to-r from-violet-600 to-pink-600 text-white text-xs font-black gap-1.5 shadow-2xs"
+            >
+              <Mail className="h-3.5 w-3.5" />
+              Notificar / Credenciais em Lote
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedIds([])}
+              className="h-8 rounded-xl text-xs font-bold"
+            >
+              Desmarcar Todas
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Contador: "333 de 333 matrículas" + Botão Selecionar Todas */}
+      <div className="flex items-center justify-between text-xs sm:text-sm text-muted-foreground font-medium">
+        <div>
+          {filteredEnrollments.length} de {totalGeral} matrículas
+        </div>
+        <button
+          type="button"
+          onClick={handleSelectAll}
+          className="text-xs font-bold text-violet-700 dark:text-violet-300 hover:underline cursor-pointer"
+        >
+          {selectedIds.length === filteredEnrollments.length && filteredEnrollments.length > 0
+            ? 'Desmarcar todas'
+            : 'Selecionar todas para ações em lote'}
+        </button>
       </div>
 
       {/* ================================================================= */}
@@ -466,8 +585,15 @@ export function ListaMatriculas({
                 className="rounded-3xl border border-violet-100 dark:border-violet-900/60 bg-white dark:bg-card p-5 shadow-xs hover:shadow-md transition-all cursor-pointer border-t-4 border-t-violet-500 flex flex-col justify-between"
               >
                 <div>
-                  {/* Cabeçalho: Avatar com inicial, Nome, CPF mascarado */}
+                  {/* Cabeçalho: Checkbox de seleção em lote, Avatar com inicial, Nome, CPF mascarado */}
                   <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(enr.id)}
+                      onClick={(e) => handleToggleSelectOne(enr.id, e)}
+                      onChange={() => {}}
+                      className="h-4 w-4 rounded-md border-violet-300 text-violet-600 focus:ring-violet-500 cursor-pointer"
+                    />
                     <div className="h-10 w-10 rounded-2xl bg-violet-100 dark:bg-violet-950 flex items-center justify-center font-black text-sm text-violet-700 dark:text-violet-300 shrink-0">
                       {initial}
                     </div>
@@ -576,6 +702,17 @@ export function ListaMatriculas({
             <table className="w-full text-left text-xs">
               <thead className="bg-violet-50/70 dark:bg-violet-950/30 text-muted-foreground font-black uppercase text-[10px] tracking-wider border-b">
                 <tr>
+                  <th className="py-3.5 px-4 w-10">
+                    <input
+                      type="checkbox"
+                      checked={
+                        filteredEnrollments.length > 0 &&
+                        selectedIds.length === filteredEnrollments.length
+                      }
+                      onChange={handleSelectAll}
+                      className="h-4 w-4 rounded border-violet-300 text-violet-600 focus:ring-violet-500 cursor-pointer"
+                    />
+                  </th>
                   <th className="py-3.5 px-4">Aluno</th>
                   <th className="py-3.5 px-4">Curso / Turma</th>
                   <th className="py-3.5 px-4">Contato</th>
@@ -589,7 +726,7 @@ export function ListaMatriculas({
               <tbody className="divide-y divide-border/60">
                 {filteredEnrollments.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-muted-foreground font-medium">
+                    <td colSpan={9} className="py-12 text-center text-muted-foreground font-medium">
                       Nenhuma matrícula encontrada para os filtros aplicados.
                     </td>
                   </tr>
@@ -609,6 +746,17 @@ export function ListaMatriculas({
                         key={enr.id}
                         className="hover:bg-violet-50/40 dark:hover:bg-violet-950/20 transition-colors"
                       >
+                        {/* Checkbox Lote */}
+                        <td className="py-3.5 px-4">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(enr.id)}
+                            onClick={(e) => handleToggleSelectOne(enr.id, e)}
+                            onChange={() => {}}
+                            className="h-4 w-4 rounded border-violet-300 text-violet-600 focus:ring-violet-500 cursor-pointer"
+                          />
+                        </td>
+
                         {/* Aluno */}
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">

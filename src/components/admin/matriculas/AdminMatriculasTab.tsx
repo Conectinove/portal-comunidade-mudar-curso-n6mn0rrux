@@ -43,11 +43,23 @@ import type {
 
 interface AdminMatriculasTabProps {
   onNavigateToCheckoutEdit?: () => void
+  initialSection?: PresencialNavSection
 }
 
-export function AdminMatriculasTab({ onNavigateToCheckoutEdit }: AdminMatriculasTabProps) {
+export function AdminMatriculasTab({
+  onNavigateToCheckoutEdit,
+  initialSection,
+}: AdminMatriculasTabProps) {
   // Navigation State
-  const [currentSection, setCurrentSection] = useState<PresencialNavSection>('nova-matricula')
+  const [currentSection, setCurrentSection] = useState<PresencialNavSection>(
+    initialSection || 'dashboard',
+  )
+
+  useEffect(() => {
+    if (initialSection) {
+      setCurrentSection(initialSection)
+    }
+  }, [initialSection])
   const [wizardStep, setWizardStep] = useState<number>(1)
 
   // Data State
