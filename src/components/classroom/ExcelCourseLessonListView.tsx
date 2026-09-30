@@ -183,24 +183,24 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
           - ⧉ Duplicar (outline)
           - ⟲ Despublicar (outline)
           ==================================================================== */}
-      <div className="bg-white rounded-2xl border border-neutral-200 p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-card rounded-3xl border border-violet-200/80 dark:border-violet-800/60 p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-card-foreground">
         {/* Lado Esquerdo: Ícone + Título + Badges */}
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center flex-shrink-0 shadow-xs">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800/50 flex items-center justify-center flex-shrink-0 shadow-2xs">
             <BookOpen className="w-7 h-7 stroke-[2.2]" />
           </div>
 
           <div className="space-y-1">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
                 {headerSettings?.title || 'Excel Essencial para o Trabalho'}
               </h1>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#8031dc] text-white">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-2xs">
                 {isPublished ? 'Publicado' : 'Rascunho'}
               </span>
             </div>
 
-            <p className="text-xs sm:text-sm text-neutral-500 font-medium">
+            <p className="text-xs sm:text-sm text-muted-foreground font-medium">
               Equipe MudarCurso · {courseLessons.length} aulas · Grátis
             </p>
           </div>
@@ -218,7 +218,7 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                   toast.info('Nenhuma aula encontrada para edição avançada.')
                 }
               }}
-              className="bg-gradient-to-r from-[#7c3aed] to-[#9333ea] hover:opacity-95 text-white font-bold text-xs h-10 px-4 rounded-xl shadow-xs gap-1.5"
+              className="bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white font-black text-xs h-10 px-4 rounded-xl shadow-xs gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Edição avançada</span>
@@ -231,9 +231,9 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
             onClick={() => {
               if (courseLessons[0]) onPlayLesson(courseLessons[0])
             }}
-            className="border-neutral-200 text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900 font-semibold text-xs h-10 px-3.5 rounded-xl gap-1.5"
+            className="border-violet-200 dark:border-violet-800/80 text-foreground hover:bg-violet-50/50 dark:hover:bg-violet-950/30 font-semibold text-xs h-10 px-3.5 rounded-xl gap-1.5"
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
             <span>Ver página</span>
           </Button>
 
@@ -243,9 +243,9 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                 type="button"
                 variant="outline"
                 onClick={handleDuplicateCourse}
-                className="border-neutral-200 text-neutral-700 hover:bg-neutral-50 font-semibold text-xs h-10 px-3.5 rounded-xl gap-1.5"
+                className="border-violet-200 dark:border-violet-800/80 text-foreground hover:bg-violet-50/50 dark:hover:bg-violet-950/30 font-semibold text-xs h-10 px-3.5 rounded-xl gap-1.5"
               >
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                 <span>Duplicar</span>
               </Button>
 
@@ -253,9 +253,9 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                 type="button"
                 variant="outline"
                 onClick={handleTogglePublish}
-                className="border-neutral-200 text-neutral-700 hover:bg-neutral-50 font-semibold text-xs h-10 px-3.5 rounded-xl gap-1.5"
+                className="border-violet-200 dark:border-violet-800/80 text-foreground hover:bg-violet-50/50 dark:hover:bg-violet-950/30 font-semibold text-xs h-10 px-3.5 rounded-xl gap-1.5"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                 <span>{isPublished ? 'Despublicar' : 'Publicar'}</span>
               </Button>
             </>
@@ -270,20 +270,20 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
         <div className="flex items-center gap-2">
           <span className="text-violet-600 font-bold text-base">≡</span>
-          <h2 className="text-base font-bold text-neutral-900">Aulas do Curso</h2>
-          <span className="w-6 h-6 rounded-full bg-[#8031dc] text-white text-xs font-bold flex items-center justify-center">
+          <h2 className="text-base font-bold text-foreground">Aulas do Curso</h2>
+          <span className="w-6 h-6 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs font-black flex items-center justify-center shadow-2xs">
             {courseLessons.length}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar aula..."
-              className="text-xs h-9 pl-9 pr-3 rounded-xl border-neutral-200 bg-white"
+              className="text-xs h-9 pl-9 pr-3 rounded-xl border-violet-200/80 dark:border-violet-800/80 bg-background text-foreground focus-visible:ring-2 focus-visible:ring-violet-500"
             />
           </div>
 
@@ -307,7 +307,7 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                   updated: '',
                 } as ClassroomLessonRecord)
               }}
-              className="bg-[#8031dc] hover:bg-[#6d28d9] text-white text-xs font-bold h-9 px-3.5 rounded-xl gap-1.5 shadow-xs flex-shrink-0"
+              className="bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black h-9 px-3.5 rounded-xl gap-1.5 shadow-xs flex-shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Nova Aula</span>
@@ -331,18 +331,18 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
           return (
             <div
               key={lesson.id}
-              className="bg-white border border-neutral-200 rounded-2xl p-3.5 sm:px-4 sm:py-3 transition-all hover:border-violet-300 shadow-2xs space-y-3"
+              className="bg-card border border-violet-100 dark:border-violet-900/40 rounded-2xl p-3.5 sm:px-4 sm:py-3 transition-all hover:border-violet-400 dark:hover:border-violet-700 shadow-2xs space-y-3 text-card-foreground"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 {/* Lado Esquerdo: Chevrons de Reordenação + Número + Detalhes */}
                 <div className="flex items-center gap-3 min-w-0">
                   {/* Chevrons Cima/Baixo para Reordenação */}
-                  <div className="flex flex-col items-center justify-center -space-y-1 text-neutral-400">
+                  <div className="flex flex-col items-center justify-center -space-y-1 text-muted-foreground">
                     <button
                       type="button"
                       disabled={idx === 0 || isReordering}
                       onClick={() => handleMove(idx, 'up')}
-                      className="p-0.5 hover:text-violet-600 disabled:opacity-30 disabled:hover:text-neutral-400 transition"
+                      className="p-0.5 hover:text-violet-600 dark:hover:text-violet-400 disabled:opacity-30 disabled:hover:text-muted-foreground transition"
                       title="Mover para cima"
                     >
                       <ChevronUp className="w-3.5 h-3.5" />
@@ -351,7 +351,7 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                       type="button"
                       disabled={idx === filteredLessons.length - 1 || isReordering}
                       onClick={() => handleMove(idx, 'down')}
-                      className="p-0.5 hover:text-violet-600 disabled:opacity-30 disabled:hover:text-neutral-400 transition"
+                      className="p-0.5 hover:text-violet-600 dark:hover:text-violet-400 disabled:opacity-30 disabled:hover:text-muted-foreground transition"
                       title="Mover para baixo"
                     >
                       <ChevronDown className="w-3.5 h-3.5" />
@@ -359,7 +359,7 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                   </div>
 
                   {/* Número da Aula */}
-                  <span className="text-xs font-bold text-neutral-500 w-5 text-center flex-shrink-0">
+                  <span className="text-xs font-bold text-muted-foreground w-5 text-center flex-shrink-0">
                     {lesson.order || idx + 1}
                   </span>
 
@@ -368,40 +368,40 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                     <div className="flex items-center gap-2">
                       <h3
                         onClick={() => toggleExpand(lesson.id)}
-                        className="text-xs sm:text-sm font-bold text-neutral-900 truncate hover:text-violet-600 cursor-pointer"
+                        className="text-xs sm:text-sm font-bold text-foreground truncate hover:text-violet-600 dark:hover:text-violet-400 cursor-pointer"
                       >
                         {lesson.title}
                       </h3>
                       {!lesson.published && (
-                        <span className="text-[10px] bg-neutral-100 text-neutral-500 rounded px-1.5 py-0.2">
+                        <span className="text-[10px] bg-muted text-muted-foreground rounded px-1.5 py-0.2">
                           Rascunho
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 text-[11px] text-neutral-500 font-medium">
+                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-medium">
                       <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-neutral-400" />
+                        <Clock className="w-3 h-3 text-muted-foreground" />
                         {lesson.duration_minutes || 12} min
                       </span>
 
                       {!hasVideo && (
                         <Badge
                           variant="outline"
-                          className="border-neutral-300 text-neutral-500 text-[10px] px-2 py-0 font-normal rounded-full"
+                          className="border-violet-200/80 dark:border-violet-800/80 text-muted-foreground text-[10px] px-2 py-0 font-normal rounded-full"
                         >
                           Sem vídeo
                         </Badge>
                       )}
 
                       {lesson.embeds && lesson.embeds.length > 0 && (
-                        <span className="text-violet-600 font-semibold text-[10px]">
+                        <span className="text-violet-600 dark:text-violet-400 font-semibold text-[10px]">
                           • {lesson.embeds.length} mídia(s)
                         </span>
                       )}
 
                       {lesson.lab_config?.enabled && (
-                        <span className="text-purple-600 font-semibold text-[10px]">
+                        <span className="text-fuchsia-600 dark:text-fuchsia-400 font-semibold text-[10px]">
                           • Lab ativo
                         </span>
                       )}
@@ -416,7 +416,7 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                     variant="outline"
                     size="sm"
                     onClick={() => onOpenBasicEditor(lesson)}
-                    className="border-violet-200 text-violet-700 hover:bg-violet-50 text-xs h-8 px-3 rounded-lg font-semibold gap-1"
+                    className="border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs h-8 px-3 rounded-lg font-semibold gap-1"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>Editar</span>
@@ -426,9 +426,9 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                     type="button"
                     size="sm"
                     onClick={() => onOpenAdvancedEditor(lesson)}
-                    className="bg-[#8031dc] hover:bg-[#6d28d9] text-white text-xs h-8 px-3 rounded-lg font-bold gap-1 shadow-xs"
+                    className="bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs h-8 px-3 rounded-lg font-bold gap-1 shadow-xs"
                   >
-                    <Sparkles className="w-3 h-3" />
+                    <Sparkles className="w-3.5 h-3.5" />
                     <span>Avançado</span>
                   </Button>
 
@@ -437,7 +437,7 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                     <DropdownMenuTrigger asChild>
                       <button
                         type="button"
-                        className="text-neutral-400 hover:text-neutral-700 p-1.5 rounded-lg hover:bg-neutral-100 transition"
+                        className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-muted transition"
                       >
                         <MoreVertical className="w-4 h-4" />
                       </button>
@@ -447,21 +447,21 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                         onClick={() => onPlayLesson(lesson)}
                         className="gap-2 cursor-pointer"
                       >
-                        <Eye className="w-3.5 h-3.5 text-neutral-500" />
+                        <Eye className="w-3.5 h-3.5 text-muted-foreground" />
                         <span>Abrir Player</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => handleDuplicateLesson(lesson)}
                         className="gap-2 cursor-pointer"
                       >
-                        <Copy className="w-3.5 h-3.5 text-neutral-500" />
+                        <Copy className="w-3.5 h-3.5 text-muted-foreground" />
                         <span>Duplicar aula</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => handleDeleteLesson(lesson)}
-                        className="gap-2 text-red-600 focus:text-red-600 cursor-pointer"
+                        className="gap-2 text-rose-600 focus:text-rose-600 cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5 text-red-500" />
+                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
                         <span>Excluir aula</span>
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -471,17 +471,17 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
 
               {/* Seção Expansível com Detalhes da Aula */}
               {isExpanded && (
-                <div className="pt-3 border-t border-neutral-100 text-xs space-y-2 text-neutral-600 bg-neutral-50/50 p-3 rounded-xl animate-in fade-in-50">
+                <div className="pt-3 border-t border-violet-100 dark:border-violet-900/40 text-xs space-y-2 text-muted-foreground bg-violet-50/30 dark:bg-violet-950/20 p-3 rounded-xl animate-in fade-in-50">
                   <p>
-                    <strong className="text-neutral-800">Descrição:</strong> {lesson.description}
+                    <strong className="text-foreground">Descrição:</strong> {lesson.description}
                   </p>
                   {lesson.tags && lesson.tags.length > 0 && (
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <strong className="text-neutral-800">Tags:</strong>
+                      <strong className="text-foreground">Tags:</strong>
                       {lesson.tags.map((t) => (
                         <span
                           key={t}
-                          className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 text-[10px] font-semibold"
+                          className="px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300 text-[10px] font-semibold"
                         >
                           #{t}
                         </span>
@@ -489,7 +489,7 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
                     </div>
                   )}
                   {lesson.admin_notes && (
-                    <p className="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-200 dark:border-amber-900/40">
                       <strong>Nota do Admin:</strong> {lesson.admin_notes}
                     </p>
                   )}
@@ -500,8 +500,8 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
         })}
 
         {filteredLessons.length === 0 && (
-          <div className="bg-white border border-neutral-200 rounded-2xl p-8 text-center text-neutral-500 space-y-2">
-            <p className="text-sm font-semibold text-neutral-700">Nenhuma aula encontrada</p>
+          <div className="bg-card border border-violet-200/80 dark:border-violet-900/50 rounded-2xl p-8 text-center text-muted-foreground space-y-2">
+            <p className="text-sm font-semibold text-foreground">Nenhuma aula encontrada</p>
             <p className="text-xs">Tente buscar por outro termo ou limpe o campo de busca.</p>
           </div>
         )}

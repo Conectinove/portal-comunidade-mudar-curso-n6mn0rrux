@@ -175,15 +175,15 @@ export function ModuleExamModal({
     <>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
       <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
-        <DialogContent className="max-w-2xl rounded-3xl border border-violet-100 bg-background/95 backdrop-blur-md p-6 shadow-2xl dark:border-violet-900/40">
+        <DialogContent className="max-w-2xl rounded-3xl border border-violet-200/80 bg-card text-card-foreground p-6 shadow-2xl backdrop-blur-md dark:border-violet-800/60">
           <DialogHeader>
             <DialogTitle className="text-lg font-black tracking-tight flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <HelpCircle className="h-5 w-5 text-violet-600" />
+              <span className="flex items-center gap-2 text-foreground">
+                <HelpCircle className="h-5 w-5 text-violet-600 dark:text-violet-400" />
                 Prova do Módulo — {moduleTitle}
               </span>
               <span className="text-xs font-bold text-muted-foreground">
-                {currentIndex + 1} de {totalQuestions} questões
+                {currentIndex + 1} de {totalQuestions} questões (Mínimo 80%)
               </span>
             </DialogTitle>
           </DialogHeader>
@@ -198,8 +198,8 @@ export function ModuleExamModal({
 
               {/* Enunciado da Questão */}
               <Surface className="p-5 rounded-2xl border border-violet-100 dark:border-violet-900/40 space-y-4">
-                <p className="text-xs font-bold text-violet-600 uppercase tracking-wider">
-                  Questão #{currentIndex + 1}
+                <p className="text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wider">
+                  Questão #{currentIndex + 1} · Método Conectinove
                 </p>
                 <h4 className="text-sm sm:text-base font-extrabold text-foreground leading-snug">
                   {currentQuestion.statement}
@@ -217,15 +217,15 @@ export function ModuleExamModal({
                         className={cn(
                           'w-full text-left p-3.5 rounded-2xl border text-xs font-semibold flex items-center gap-3 transition-all',
                           isSelected
-                            ? 'border-violet-600 bg-violet-50 text-violet-900 font-bold dark:border-violet-400 dark:bg-violet-950/60 dark:text-violet-100 shadow-sm'
-                            : 'border-violet-100 dark:border-violet-900/40 hover:bg-violet-50/50 dark:hover:bg-violet-950/20',
+                            ? 'border-violet-600 bg-gradient-to-r from-violet-500/10 to-fuchsia-500/10 text-foreground font-bold dark:border-violet-400 dark:bg-violet-950/60 shadow-xs'
+                            : 'border-violet-100 dark:border-violet-900/40 hover:bg-violet-50/50 dark:hover:bg-violet-950/20 text-foreground',
                         )}
                       >
                         <span
                           className={cn(
                             'h-6 w-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 uppercase',
                             isSelected
-                              ? 'bg-violet-600 text-white'
+                              ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-2xs'
                               : 'bg-violet-100 dark:bg-violet-900 text-violet-700 dark:text-violet-300',
                           )}
                         >
@@ -245,7 +245,7 @@ export function ModuleExamModal({
                   variant="outline"
                   disabled={currentIndex === 0}
                   onClick={handlePrev}
-                  className="rounded-xl text-xs font-bold"
+                  className="rounded-xl text-xs font-bold border-violet-200 dark:border-violet-800"
                 >
                   Anterior
                 </Button>
@@ -256,7 +256,7 @@ export function ModuleExamModal({
                       type="button"
                       onClick={handleNext}
                       disabled={!selectedAnswers[currentIndex]}
-                      className="gradient-button rounded-xl text-xs font-black px-4"
+                      className="bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white rounded-xl text-xs font-black px-4 shadow-sm"
                     >
                       Próxima
                       <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
@@ -266,7 +266,7 @@ export function ModuleExamModal({
                       type="button"
                       onClick={handleSubmit}
                       disabled={Object.keys(selectedAnswers).length < totalQuestions}
-                      className="gradient-button rounded-xl text-xs font-black px-5 shadow-md"
+                      className="bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white rounded-xl text-xs font-black px-5 shadow-md"
                     >
                       Finalizar Prova
                       <CheckCircle2 className="ml-1.5 h-3.5 w-3.5" />
@@ -356,7 +356,7 @@ export function ModuleExamModal({
                 <Button
                   type="button"
                   onClick={onClose}
-                  className="gradient-button rounded-2xl text-xs font-black px-6 shadow-md"
+                  className="bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white rounded-2xl text-xs font-black px-6 shadow-md"
                 >
                   {isPassed ? 'Continuar Estudos' : 'Fechar'}
                 </Button>

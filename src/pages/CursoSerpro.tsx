@@ -651,7 +651,7 @@ export default function CursoSerpro() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {/* Benefício 1 */}
           <Surface className="p-6 space-y-3 rounded-3xl border hover:border-violet-400 transition-colors">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 text-white shadow-md">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md">
               <Video className="h-6 w-6" />
             </div>
             <h3 className="text-base font-black text-foreground">Aulas Ao Vivo & Gravadas</h3>
@@ -663,7 +663,7 @@ export default function CursoSerpro() {
 
           {/* Benefício 2 */}
           <Surface className="p-6 space-y-3 rounded-3xl border hover:border-pink-400 transition-colors">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 text-white shadow-md">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#9436ea] to-[#d63384] text-white shadow-md">
               <FileCheck className="h-6 w-6" />
             </div>
             <h3 className="text-base font-black text-foreground">Materiais & Resumos em PDF</h3>
@@ -675,7 +675,7 @@ export default function CursoSerpro() {
 
           {/* Benefício 3 */}
           <Surface className="p-6 space-y-3 rounded-3xl border hover:border-emerald-400 transition-colors">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white shadow-md">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#b332dc] to-[#e83e8c] text-white shadow-md">
               <Award className="h-6 w-6" />
             </div>
             <h3 className="text-base font-black text-foreground">
@@ -714,7 +714,7 @@ export default function CursoSerpro() {
 
           {/* Benefício 6 */}
           <Surface className="p-6 space-y-3 rounded-3xl border hover:border-amber-400 transition-colors">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-md">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#d63384] to-[#9436ea] text-white shadow-md">
               <GraduationCap className="h-6 w-6" />
             </div>
             <h3 className="text-base font-black text-foreground">Página Pública do Aluno</h3>

@@ -175,22 +175,22 @@ export function CourseTurboGeneratorModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-3xl border border-violet-100 bg-background/98 p-6 shadow-2xl backdrop-blur-md dark:border-violet-900/60 sm:p-7">
+      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-3xl border border-violet-200/80 bg-card p-6 shadow-2xl backdrop-blur-md dark:border-violet-800/60 sm:p-7 text-card-foreground">
         <DialogHeader className="relative">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-900/50 dark:text-violet-300">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-600 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/50 shadow-2xs">
               <Rocket className="h-4 w-4" />
             </div>
-            <DialogTitle className="text-lg font-black tracking-tight flex items-center gap-2">
+            <DialogTitle className="text-lg font-black tracking-tight flex items-center gap-2 text-foreground">
               <span>Gerador Turbo com IA</span>
-              <span className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-2.5 py-0.5 text-[10px] font-black text-white shadow-xs">
+              <span className="rounded-full bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] px-2.5 py-0.5 text-[10px] font-black text-white shadow-xs">
                 ⚡ Turbo
               </span>
             </DialogTitle>
           </div>
           <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-            Gere um curso completo com estrutura, thumbnails, ilustrações, roteiros de vídeo e
-            visuais — tudo com IA.
+            Gere um curso completo com estrutura pedagógica, thumbnails, ilustrações, roteiros de
+            vídeo e avaliações com Método Conectinove — tudo integrado com o agente nativo de IA.
           </p>
         </DialogHeader>
 
@@ -325,7 +325,7 @@ export function CourseTurboGeneratorModal({
                 value={courseName}
                 onChange={(e) => setCourseName(e.target.value)}
                 placeholder="Ex: Marketing Digital para Pequenos Negócios"
-                className="h-10 rounded-xl border-violet-300 focus-visible:ring-violet-400 dark:border-violet-800"
+                className="h-11 rounded-xl border-violet-300/90 bg-background text-foreground text-xs font-medium placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800/80"
               />
             </div>
 
@@ -335,9 +335,9 @@ export function CourseTurboGeneratorModal({
               <Textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Descreva o objetivo do curso, conteúdo principal..."
+                placeholder="Descreva o objetivo do curso, público e conteúdo principal..."
                 rows={2}
-                className="rounded-xl border-violet-200 focus-visible:ring-violet-400 dark:border-violet-800"
+                className="rounded-xl border-violet-200/80 bg-background text-foreground text-xs font-medium placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800/80"
               />
             </div>
 
@@ -349,7 +349,7 @@ export function CourseTurboGeneratorModal({
                   value={targetAudience}
                   onChange={(e) => setTargetAudience(e.target.value)}
                   placeholder="Ex: Empreendedores iniciantes"
-                  className="h-10 rounded-xl border-violet-200 focus-visible:ring-violet-400 dark:border-violet-800"
+                  className="h-11 rounded-xl border-violet-200/80 bg-background text-foreground text-xs font-medium placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800/80"
                 />
               </div>
 
@@ -359,7 +359,7 @@ export function CourseTurboGeneratorModal({
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   placeholder="Produtividade"
-                  className="h-10 rounded-xl border-violet-200 focus-visible:ring-violet-400 dark:border-violet-800"
+                  className="h-11 rounded-xl border-violet-200/80 bg-background text-foreground text-xs font-medium placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800/80"
                 />
               </div>
             </div>
@@ -390,7 +390,7 @@ export function CourseTurboGeneratorModal({
                       }
                     }}
                     placeholder="Digite qualquer ideia... Ex: culinária vegana, finanças pessoais,"
-                    className="h-10 pl-9 rounded-xl border-violet-200 text-xs focus-visible:ring-violet-400 dark:border-violet-800"
+                    className="h-11 pl-9 rounded-xl border-violet-200/80 bg-background text-foreground text-xs focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800/80"
                   />
                 </div>
                 <Button
@@ -398,12 +398,12 @@ export function CourseTurboGeneratorModal({
                   variant="outline"
                   onClick={handleGenerateSuggestions}
                   disabled={loadingSuggestions}
-                  className="h-10 rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 px-4 shadow-2xs shrink-0"
+                  className="h-11 rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 px-4 shadow-2xs shrink-0"
                 >
                   {loadingSuggestions ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+                    <Sparkles className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
                   )}
                   Gerar
                 </Button>
@@ -415,9 +415,11 @@ export function CourseTurboGeneratorModal({
                   <div
                     key={idx}
                     onClick={() => handleSelectSuggestion(item)}
-                    className="p-3 rounded-2xl border border-violet-200/90 dark:border-violet-900/60 bg-card hover:border-violet-500 hover:shadow-xs transition-all cursor-pointer space-y-1 text-left"
+                    className="p-3.5 rounded-2xl border border-violet-200/80 dark:border-violet-900/60 bg-card hover:border-violet-500 hover:shadow-sm transition-all cursor-pointer space-y-1 text-left group"
                   >
-                    <h5 className="text-xs font-black text-foreground truncate">{item.title}</h5>
+                    <h5 className="text-xs font-black text-foreground truncate group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+                      {item.title}
+                    </h5>
                     <p className="text-[11px] text-muted-foreground line-clamp-1 leading-tight">
                       {item.description}
                     </p>

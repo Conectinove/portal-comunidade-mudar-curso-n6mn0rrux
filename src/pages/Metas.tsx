@@ -97,9 +97,9 @@ const categoryMeta: Record<
   simulado: {
     label: 'Simulados & Exercícios',
     icon: Target,
-    color: 'text-blue-600',
-    bg: 'bg-blue-500',
-    badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
+    color: 'text-violet-600',
+    bg: 'bg-violet-600',
+    badge: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
   },
   geral: {
     label: 'Geral & Rotina',

@@ -3161,8 +3161,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                               : item.type === 'auditoria'
                                 ? 'bg-amber-100 text-amber-800 border-amber-200'
                                 : item.type === 'template'
-                                  ? 'bg-blue-100 text-blue-800 border-blue-200'
-                                  : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                  ? 'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200 dark:bg-fuchsia-950/60 dark:text-fuchsia-300'
+                                  : 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
                           }`}
                         >
                           {item.type === 'geracao_ia'

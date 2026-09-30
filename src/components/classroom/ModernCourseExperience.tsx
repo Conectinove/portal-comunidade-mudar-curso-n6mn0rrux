@@ -626,8 +626,8 @@ export function ModernCourseExperience({
                   className={cn(
                     'flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border transition-all',
                     isDone
-                      ? 'border-emerald-200 bg-emerald-50/20 dark:border-emerald-900/40'
-                      : 'border-violet-100 dark:border-violet-900/40 hover:border-violet-300 bg-card',
+                      ? 'border-emerald-300/80 bg-emerald-500/10 dark:border-emerald-800/50 dark:bg-emerald-950/20'
+                      : 'border-violet-100 dark:border-violet-900/40 hover:border-violet-400 bg-card',
                   )}
                 >
                   <div className="flex items-start gap-3">
@@ -642,18 +642,18 @@ export function ModernCourseExperience({
                       className={cn(
                         'h-9 w-9 rounded-2xl flex items-center justify-center text-xs font-black shrink-0 transition-transform cursor-pointer',
                         isDone
-                          ? 'bg-emerald-500 text-white shadow-xs'
-                          : 'bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300',
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200/50 dark:border-violet-800/50',
                       )}
                     >
-                      {isDone ? <CheckCircle2 className="h-5 w-5" /> : idx + 1}
+                      {isDone ? <CheckCircle2 className="h-5 w-5 stroke-[2.5]" /> : idx + 1}
                     </span>
 
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="text-sm font-black text-foreground">{lesson.title}</h4>
                         {idx === 0 && (
-                          <span className="rounded-md bg-purple-100 dark:bg-purple-950 px-2 py-0.5 text-[9px] font-black text-purple-700 dark:text-purple-300">
+                          <span className="rounded-md bg-gradient-to-r from-violet-500/15 to-fuchsia-500/15 border border-violet-200/60 dark:border-violet-800/50 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:text-violet-300">
                             Mídia
                           </span>
                         )}
@@ -665,8 +665,8 @@ export function ModernCourseExperience({
                   </div>
 
                   <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                    {/* Pill de Duração Colorida (Print 3: 15min, 12min, 18min, 10min com fundo gradiente roxo) */}
-                    <span className="inline-flex items-center gap-1 rounded-full bg-purple-600/90 text-white px-2.5 py-0.5 text-[10px] font-black shadow-xs">
+                    {/* Pill de Duração Colorida */}
+                    <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white px-2.5 py-0.5 text-[10px] font-black shadow-2xs">
                       <Clock className="h-2.5 w-2.5" />
                       {durMinutes}min
                     </span>
@@ -679,9 +679,9 @@ export function ModernCourseExperience({
                       onClick={() => {
                         if (onPlayLesson) onPlayLesson(lesson)
                       }}
-                      className="rounded-xl text-neutral-600 hover:text-violet-700 hover:bg-violet-50 h-8 text-xs font-semibold gap-1 px-2"
+                      className="rounded-xl text-foreground hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950/40 h-8 text-xs font-semibold gap-1 px-2.5"
                     >
-                      <PlayCircle className="h-3.5 w-3.5 text-violet-600" />
+                      <PlayCircle className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
                       Assistir
                     </Button>
 
@@ -730,7 +730,7 @@ export function ModernCourseExperience({
             <Button
               type="button"
               onClick={() => openExam(currentActiveModule)}
-              className="rounded-xl h-10 px-5 text-xs font-black shadow-md self-start sm:self-auto shrink-0 bg-[#7c3aed] hover:bg-[#6d28d9] text-white flex items-center gap-1.5"
+              className="rounded-xl h-10 px-5 text-xs font-black shadow-md self-start sm:self-auto shrink-0 bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white flex items-center gap-1.5"
             >
               💬 Iniciar Prova
             </Button>
@@ -766,8 +766,8 @@ export function ModernCourseExperience({
             {/* 3 Sub-Cards: TÉCNICA, MERCADO, PORTFÓLIO (Print 3) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* 1. TÉCNICA */}
-              <div className="rounded-2xl border border-neutral-200 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5 shadow-2xs">
-                <span className="text-[10px] font-black uppercase tracking-wider text-rose-500 block flex items-center gap-1">
+              <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5 shadow-2xs">
+                <span className="text-[10px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300 block flex items-center gap-1">
                   <span>🥪</span> TÉCNICA
                 </span>
                 <p className="text-xs text-foreground/80 leading-relaxed font-medium">
@@ -776,8 +776,8 @@ export function ModernCourseExperience({
               </div>
 
               {/* 2. MERCADO */}
-              <div className="rounded-2xl border border-neutral-200 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5 shadow-2xs">
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 block flex items-center gap-1">
+              <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5 shadow-2xs">
+                <span className="text-[10px] font-black uppercase tracking-wider text-fuchsia-700 dark:text-fuchsia-300 block flex items-center gap-1">
                   <span>💼</span> MERCADO
                 </span>
                 <p className="text-xs text-foreground/80 leading-relaxed font-medium">
@@ -787,8 +787,8 @@ export function ModernCourseExperience({
               </div>
 
               {/* 3. PORTFÓLIO */}
-              <div className="rounded-2xl border border-neutral-200 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5 shadow-2xs">
-                <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 block flex items-center gap-1">
+              <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5 shadow-2xs">
+                <span className="text-[10px] font-black uppercase tracking-wider text-pink-700 dark:text-pink-300 block flex items-center gap-1">
                   <span>📋</span> PORTFÓLIO
                 </span>
                 <p className="text-xs text-foreground/80 leading-relaxed font-medium">
@@ -848,7 +848,7 @@ export function ModernCourseExperience({
 
           {/* Card 4 */}
           <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 bg-card flex items-start gap-3">
-            <div className="h-8 w-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 flex items-center justify-center shrink-0">
+            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">
               <Briefcase className="h-4 w-4" />
             </div>
             <div>

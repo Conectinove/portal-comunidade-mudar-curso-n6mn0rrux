@@ -83,15 +83,15 @@ const trackMeta: Record<
   },
   Informática: {
     emoji: '💻',
-    colorClass: 'from-cyan-500 to-blue-500',
-    badgeClass: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300',
-    borderClass: 'border-cyan-100 dark:border-cyan-900/50',
+    colorClass: 'from-violet-600 via-purple-600 to-pink-500',
+    badgeClass: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
+    borderClass: 'border-violet-100 dark:border-violet-900/50',
   },
   'Metodologia & Rotina': {
     emoji: '🎯',
-    colorClass: 'from-emerald-500 to-teal-500',
-    badgeClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
-    borderClass: 'border-emerald-100 dark:border-emerald-900/50',
+    colorClass: 'from-purple-600 to-pink-500',
+    badgeClass: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300',
+    borderClass: 'border-pink-100 dark:border-pink-900/50',
   },
 }
 
@@ -429,22 +429,22 @@ export default function SalaDeAula() {
             <button
               onClick={() => setViewMode('excel')}
               className={cn(
-                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5',
+                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
                 viewMode === 'excel'
-                  ? 'bg-[#8031dc] text-white shadow-md'
-                  : 'bg-purple-50 text-purple-700 hover:bg-purple-100',
+                  ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
+                  : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
               )}
             >
               <span>📖</span>
-              <span>Excel Essencial (Captura 3)</span>
+              <span>Excel Essencial (Grade de Aulas)</span>
             </button>
             <button
               onClick={() => setViewMode('modern')}
               className={cn(
-                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5',
+                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
                 viewMode === 'modern'
-                  ? 'bg-violet-600 text-white shadow-md'
-                  : 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300',
+                  ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
+                  : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
               )}
             >
               <span>💻</span>
@@ -453,10 +453,10 @@ export default function SalaDeAula() {
             <button
               onClick={() => setViewMode('all')}
               className={cn(
-                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5',
+                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
                 viewMode === 'all'
-                  ? 'bg-violet-600 text-white shadow-md'
-                  : 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300',
+                  ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
+                  : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
               )}
             >
               <span>📚</span>

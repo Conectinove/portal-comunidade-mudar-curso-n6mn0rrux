@@ -84,14 +84,14 @@ const trackColors: Record<string, { bg: string; text: string; badge: string }> =
     badge: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
   },
   Informática: {
-    bg: 'from-cyan-500/10 to-blue-500/10',
-    text: 'text-cyan-700 dark:text-cyan-300',
-    badge: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300',
+    bg: 'from-violet-500/10 to-fuchsia-500/10',
+    text: 'text-violet-700 dark:text-violet-300',
+    badge: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
   },
   'Metodologia & Rotina': {
-    bg: 'from-emerald-500/10 to-teal-500/10',
-    text: 'text-emerald-700 dark:text-emerald-300',
-    badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+    bg: 'from-fuchsia-500/10 to-pink-500/10',
+    text: 'text-pink-700 dark:text-pink-300',
+    badge: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300',
   },
   Geral: {
     bg: 'from-purple-500/10 to-pink-500/10',
