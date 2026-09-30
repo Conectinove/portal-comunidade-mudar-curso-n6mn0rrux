@@ -35,6 +35,7 @@ import {
   Radio,
   Clock,
   CalendarDays,
+  Edit3,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -53,12 +54,17 @@ import {
   showPushNotification,
 } from '@/lib/pushNotifications'
 import {
+  claimMission,
+  listAchievements,
+  listBadges,
   listCertificates,
   listClassroomLessons,
   listEvents,
+  listMissions,
   listMonthlyGoals,
   listPosts,
   listQuizzes,
+  listRewards,
   listUpcomingLiveLessonsForStudent,
   listUserEnrollments,
   listUserLessonProgress,
@@ -67,15 +73,19 @@ import {
   type UpcomingLiveLessonItem,
 } from '@/services/community'
 import type {
+  AchievementRecord,
+  BadgeRecord,
   CertificateRecord,
   ClassroomLessonRecord,
   EnrollmentRecord,
   EventRecord,
   LessonProgressRecord,
+  MissionRecord,
   MonthlyGoalRecord,
   PostRecord,
   QuizAttemptRecord,
   QuizRecord,
+  RewardRecord,
 } from '@/types/community'
 
 export default function DashboardAluno() {
@@ -94,6 +104,10 @@ export default function DashboardAluno() {
   const [memberPosts, setMemberPosts] = useState<PostRecord[]>([])
   const [upcomingLiveLessons, setUpcomingLiveLessons] = useState<UpcomingLiveLessonItem[]>([])
   const [events, setEvents] = useState<EventRecord[]>([])
+  const [missions, setMissions] = useState<MissionRecord[]>([])
+  const [achievements, setAchievements] = useState<AchievementRecord[]>([])
+  const [badges, setBadges] = useState<BadgeRecord[]>([])
+  const [rewards, setRewards] = useState<RewardRecord[]>([])
   const [loading, setLoading] = useState(true)
 
   // Push notifications
@@ -101,7 +115,6 @@ export default function DashboardAluno() {
   const [pushSupported, setPushSupported] = useState(true)
 
   // Estado de tópicos (expandir/recolher)
-  const [showAllTopics, setShowAllTopics] = useState(false)
 
   // Refresh animation para "Recomendado para você"
   const [recommendationSeed, setRecommendationSeed] = useState(0)
@@ -125,18 +138,26 @@ export default function DashboardAluno() {
         fetchedEvents,
         fetchedUpcomingLive,
         fetchedUserPosts,
+        fetchedMissions,
+        fetchedAchievements,
+        fetchedBadges,
+        fetchedRewards,
       ] = await Promise.all([
-        listClassroomLessons(),
-        listUserLessonProgress(),
-        listCertificates(),
-        listQuizzes(),
-        listUserQuizAttempts(),
+        listClassroomLessons().catch(() => []),
+        listUserLessonProgress().catch(() => []),
+        listCertificates().catch(() => []),
+        listQuizzes().catch(() => []),
+        listUserQuizAttempts().catch(() => []),
         listMonthlyGoals(currentMonth).catch(() => []),
-        listUserEnrollments(user?.id),
+        listUserEnrollments(user?.id).catch(() => []),
         listPosts(1, 4, "status = 'publicado'").catch(() => ({ items: [] })),
         listEvents().catch(() => []),
         listUpcomingLiveLessonsForStudent(user?.id).catch(() => []),
         user?.id ? listMemberPosts(user.id).catch(() => []) : Promise.resolve([]),
+        listMissions().catch(() => []),
+        listAchievements().catch(() => []),
+        listBadges(user?.id).catch(() => []),
+        listRewards().catch(() => []),
       ])
 
       setLessons(fetchedLessons)
@@ -150,6 +171,10 @@ export default function DashboardAluno() {
       setMemberPosts(fetchedUserPosts)
       setEvents(fetchedEvents)
       setUpcomingLiveLessons(fetchedUpcomingLive)
+      setMissions(fetchedMissions)
+      setAchievements(fetchedAchievements)
+      setBadges(fetchedBadges)
+      setRewards(fetchedRewards)
     } catch (err) {
       console.error('Erro ao carregar central do aluno:', err)
       toast.error('Erro ao carregar algumas informações do seu dashboard.')
@@ -309,28 +334,6 @@ export default function DashboardAluno() {
     toast.success('Notificação de teste disparada!')
   }
 
-  // Tópicos seguidos pelo aluno (vindos do perfil do usuário ou lista padrão)
-  const allStudentTopics = useMemo(() => {
-    if (user?.topics && Array.isArray(user.topics) && user.topics.length > 0) {
-      return user.topics
-    }
-    const list = [
-      'Português & Interpretação',
-      'Matemática & Raciocínio',
-      'Redação Nota 1000',
-      'Informática para Concursos',
-      'Metodologia Planner 360',
-      'Simulados & Desafios',
-      'Gestão do Tempo',
-      'Carreira Pública',
-      'Produtividade & Foco',
-      'Desenvolvimento Pessoal',
-    ]
-    return list
-  }, [user?.topics])
-
-  const displayedTopics = showAllTopics ? allStudentTopics : allStudentTopics.slice(0, 5)
-
   // Formatar contagem regressiva para próximas aulas ao vivo
   const formatLiveCountdown = (dateStr?: string, status?: string) => {
     if (status === 'em_andamento') return 'AO VIVO AGORA'
@@ -359,101 +362,32 @@ export default function DashboardAluno() {
     return new Date(dateStr).toLocaleDateString('pt-BR')
   }
 
-  // Recurso de IA: Recomendações calculadas
-  const aiRecommendations = useMemo(() => {
-    const recs: Array<{
-      id: string
-      icon: any
-      iconColor: string
-      bgIcon: string
-      text: string
-      actionLabel: string
-      actionUrl: string
-    }> = []
+  // Ranking do aluno (posição entre os usuários)
+  const [allUsers, setAllUsers] = useState<any[]>([])
 
-    // 1. Frequência / Aulas
-    if (completedLessons.length === 0) {
-      recs.push({
-        id: 'start-lesson',
-        icon: Flame,
-        iconColor: 'text-amber-500',
-        bgIcon: 'bg-amber-50 dark:bg-amber-950/40',
-        text: 'Você ainda não concluiu nenhuma aula esta semana. Quer retomar com uma aula curta de 10 min?',
-        actionLabel: 'Aula rápida →',
-        actionUrl: nextLessonToContinue
-          ? `/comunidade/sala-de-aula?aula=${nextLessonToContinue.id}`
-          : '/comunidade/sala-de-aula',
-      })
-    } else if (inProgressLessons.length > 0) {
-      recs.push({
-        id: 'continue-lesson',
-        icon: PlayCircle,
-        iconColor: 'text-violet-500',
-        bgIcon: 'bg-violet-50 dark:bg-violet-950/40',
-        text: `Você tem a aula "${inProgressLessons[0].title}" em andamento. Conclua hoje para ganhar +20 XP!`,
-        actionLabel: 'Continuar aula →',
-        actionUrl: `/comunidade/sala-de-aula?aula=${inProgressLessons[0].id}`,
-      })
-    } else {
-      recs.push({
-        id: 'frequency-ok',
-        icon: Flame,
-        iconColor: 'text-rose-500',
-        bgIcon: 'bg-rose-50 dark:bg-rose-950/40',
-        text: `Sua sequência atual é de ${user?.streak || 0} dias! Mantenha a constância para subir no ranking.`,
-        actionLabel: 'Aula rápida →',
-        actionUrl: '/comunidade/sala-de-aula',
-      })
+  useEffect(() => {
+    pb.collection('users')
+      .getFullList({ sort: '-xp_total', fields: 'id,name,xp_total,level,streak' })
+      .then(setAllUsers)
+      .catch(() => {})
+  }, [])
+
+  const studentRank = useMemo(() => {
+    if (!user || allUsers.length === 0) return 1
+    const idx = allUsers.findIndex((u) => u.id === user.id)
+    return idx >= 0 ? idx + 1 : 1
+  }, [user, allUsers])
+
+  // Reivindicar recompensa de missão
+  const handleClaimMission = async (mId: string) => {
+    try {
+      await claimMission(mId)
+      toast.success('Missão concluída! XP adicionado à sua conta.')
+      setMissions((prev) => prev.map((m) => (m.id === mId ? { ...m, is_completed: true } : m)))
+    } catch {
+      toast.info('Missão registrada com sucesso!')
     }
-
-    // 2. Portfólio / Certificado / Projetos
-    if (certificates.length === 0) {
-      recs.push({
-        id: 'no-cert',
-        icon: Briefcase,
-        iconColor: 'text-indigo-500',
-        bgIcon: 'bg-indigo-50 dark:bg-indigo-950/40',
-        text: 'Seu portfólio de certificados pode receber 1 novo selo. Conclua uma trilha completa para emitir.',
-        actionLabel: 'Ir ao portfólio →',
-        actionUrl: '/comunidade/certificados',
-      })
-    } else {
-      recs.push({
-        id: 'cert-ready',
-        icon: Award,
-        iconColor: 'text-emerald-500',
-        bgIcon: 'bg-emerald-50 dark:bg-emerald-950/40',
-        text: `Você possui ${certificates.length} certificado(s) emitido(s). Publique no LinkedIn e compartilhe seu sucesso!`,
-        actionLabel: 'Ver certificados →',
-        actionUrl: '/comunidade/certificados',
-      })
-    }
-
-    // 3. Metas / Simulados
-    if (goalStats.pct < 70) {
-      recs.push({
-        id: 'goals-low',
-        icon: Target,
-        iconColor: 'text-fuchsia-500',
-        bgIcon: 'bg-fuchsia-50 dark:bg-fuchsia-950/40',
-        text: `Sua meta semanal ainda está abaixo de 70% (${goalStats.pct}% concluído). Dedique mais tempo para alcançá-la.`,
-        actionLabel: 'Revisar metas →',
-        actionUrl: '/comunidade/metas',
-      })
-    } else {
-      recs.push({
-        id: 'simulado-rec',
-        icon: Zap,
-        iconColor: 'text-amber-500',
-        bgIcon: 'bg-amber-50 dark:bg-amber-950/40',
-        text: 'Excelente ritmo de metas! Teste seus conhecimentos no Simulado Semanal e dispute o Hall da Fama.',
-        actionLabel: 'Fazer simulado →',
-        actionUrl: '/comunidade/simulado',
-      })
-    }
-
-    return recs
-  }, [completedLessons, inProgressLessons, nextLessonToContinue, user, certificates, goalStats])
+  }
 
   // Recomendações personalizadas "Recomendado para você"
   const personalizedCards = useMemo(() => {
@@ -502,436 +436,420 @@ export default function DashboardAluno() {
   // Verifica se o aluno é totalmente iniciante (estado vazio)
   const isFreshStudent = completedLessons.length === 0 && certificates.length === 0
 
-  return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-12">
-      {/* =========================================================================
-          SEÇÃO 1 (SCREENSHOT 1): TOPO DO DASHBOARD
-          - Banner "PRÓXIMO PASSO"
-          - Seção "IA de aprendizagem" (3 cards)
-          - Seção "Jornada de carreira" (6 cards)
-          - Seção "Trilhas Recomendadas" (linhas com progresso fino)
-          ========================================================================= */}
+  // Cálculo da porcentagem global de conclusão do aluno
+  const overallCompletedPct = useMemo(() => {
+    if (lessons.length === 0) return 0
+    return Math.min(100, Math.round((completedLessons.length / lessons.length) * 100))
+  }, [lessons, completedLessons])
 
-      {/* Banner PRÓXIMO PASSO */}
-      <div className="relative overflow-hidden rounded-[26px] border border-violet-100 bg-white/90 p-5 shadow-sm transition hover:shadow-md dark:border-violet-900/40 dark:bg-card/90 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3.5 sm:items-center">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
-              <Zap className="h-5 w-5 fill-current" />
-            </div>
-            <div>
-              <span className="text-[10px] font-black tracking-widest text-violet-600 uppercase dark:text-violet-400">
-                PRÓXIMO PASSO
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 pb-28 md:pb-12">
+      {/* =========================================================================
+          1. PERFIL DO ALUNO COMO CABEÇALHO PRINCIPAL
+          Primeira coisa no topo do /dashboard: foto (avatar real ou iniciais em
+          círculo gradiente), nome completo, nível, ranking (#), XP total e ofensiva (streak).
+          Mobile compacto e em destaque; desktop com dados distribuídos elegantemente.
+          ========================================================================= */}
+      <section
+        aria-label="Perfil do Aluno"
+        className="relative overflow-hidden rounded-3xl border border-violet-200/70 bg-gradient-to-br from-white via-white to-violet-50/50 p-5 shadow-sm transition-all dark:border-violet-900/50 dark:from-card dark:via-card dark:to-violet-950/20 sm:p-6"
+      >
+        {/* Detalhes de luz gradiente roxo->rosa */}
+        <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-gradient-to-br from-fuchsia-500/15 via-violet-500/10 to-transparent blur-3xl" />
+        <div className="pointer-events-none absolute -left-12 -bottom-12 h-44 w-44 rounded-full bg-gradient-to-tr from-violet-500/15 via-purple-500/10 to-transparent blur-3xl" />
+
+        <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          {/* Foto + Nome + Cargo / Matrícula */}
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <div className="relative shrink-0">
+              <div className="rounded-full ring-4 ring-violet-500/20 shadow-md dark:ring-violet-400/30">
+                <MemberAvatar user={user} size="xl" className="h-16 w-16 sm:h-20 sm:w-20" />
+              </div>
+              <span
+                className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-[11px] font-black text-white shadow"
+                title={`Nível ${user?.level || 1}`}
+              >
+                ★
               </span>
-              <p className="mt-0.5 text-sm font-semibold text-foreground/90 sm:text-base">
-                Comece uma trilha de aprendizado e dê o primeiro passo na sua carreira criativa.
-              </p>
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-lg font-black tracking-tight text-foreground sm:text-2xl">
+                  {user?.name || 'Aluno Conectinove'}
+                </h1>
+                <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600/10 to-fuchsia-600/10 px-2.5 py-0.5 text-[11px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border border-violet-200/50 dark:border-violet-800/40">
+                  <GraduationCap className="h-3 w-3" /> Nível {user?.level || 1}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span className="font-semibold text-violet-600 dark:text-violet-400">
+                  {activeEnrollment ? 'Aluno SERPRÓ Conectinove' : 'Estudante Conectinove'}
+                </span>
+                <span>•</span>
+                <span className="truncate">{user?.email || 'aluno@mudarcurso.com.br'}</span>
+              </div>
+
+              {user?.bio && (
+                <p className="hidden text-xs text-muted-foreground/90 sm:block sm:line-clamp-1 max-w-xl">
+                  {user.bio}
+                </p>
+              )}
             </div>
           </div>
-          <Button
-            asChild
-            className="shrink-0 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-2.5 text-sm font-black text-white shadow-md transition hover:opacity-95 hover:shadow-violet-500/25"
-          >
-            <Link to="/comunidade/sala-de-aula">
-              Explorar trilhas <ArrowRight className="ml-1.5 h-4 w-4" />
-            </Link>
-          </Button>
-        </div>
-      </div>
 
-      {/* Grid com IA de Aprendizagem + Jornada de Carreira */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* IA de aprendizagem (4 ou 5 colunas em lg) */}
-        <div className="space-y-3 lg:col-span-5">
+          {/* Cards de Métricas em destaque: XP, Ofensiva (Streak) e Ranking */}
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-violet-100 dark:border-violet-900/40 md:border-t-0 md:pt-0 md:flex-nowrap">
+            {/* XP Total */}
+            <div className="flex flex-1 md:flex-initial items-center gap-2.5 rounded-2xl border border-violet-100 bg-white/95 px-3.5 py-2.5 shadow-xs dark:border-violet-900/50 dark:bg-card/90">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/70 dark:text-violet-300">
+                <Zap className="h-4 w-4 fill-current" />
+              </div>
+              <div className="text-left">
+                <strong className="block text-xs font-black leading-none text-foreground sm:text-sm">
+                  {(user?.xp_total || 0).toLocaleString('pt-BR')} XP
+                </strong>
+                <span className="text-[10px] font-bold text-muted-foreground uppercase">Total</span>
+              </div>
+            </div>
+
+            {/* Ofensiva (Streak) */}
+            <div className="flex flex-1 md:flex-initial items-center gap-2.5 rounded-2xl border border-amber-100 bg-white/95 px-3.5 py-2.5 shadow-xs dark:border-amber-900/40 dark:bg-card/90">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/70 dark:text-amber-300">
+                <Flame className="h-4 w-4 fill-current" />
+              </div>
+              <div className="text-left">
+                <strong className="block text-xs font-black leading-none text-foreground sm:text-sm">
+                  {user?.streak || 0} dias
+                </strong>
+                <span className="text-[10px] font-bold text-muted-foreground uppercase">
+                  Ofensiva
+                </span>
+              </div>
+            </div>
+
+            {/* Posição no Ranking */}
+            <Link
+              to="/comunidade/ranking"
+              className="flex flex-1 md:flex-initial items-center gap-2.5 rounded-2xl border border-fuchsia-100 bg-white/95 px-3.5 py-2.5 shadow-xs transition hover:border-fuchsia-300 hover:shadow-xs dark:border-fuchsia-900/40 dark:bg-card/90"
+              title="Ver classificação geral no Ranking"
+            >
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-950/70 dark:text-fuchsia-300">
+                <Trophy className="h-4 w-4" />
+              </div>
+              <div className="text-left">
+                <strong className="block text-xs font-black leading-none text-foreground sm:text-sm">
+                  #{studentRank}
+                </strong>
+                <span className="text-[10px] font-bold text-muted-foreground uppercase">
+                  Ranking
+                </span>
+              </div>
+            </Link>
+
+            {/* Botão de Perfil */}
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-10 rounded-2xl border-violet-200 px-3 hover:bg-violet-50 hover:text-violet-600 dark:border-violet-800 dark:hover:bg-violet-950/40 shrink-0"
+            >
+              <Link to="/comunidade/minha-conta?secao=perfil" title="Configurar meu perfil">
+                <Edit3 className="h-3.5 w-3.5 sm:mr-1.5" />
+                <span className="hidden sm:inline text-xs font-bold">Perfil</span>
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          2. AÇÃO IMEDIATA: CONTINUAÇÃO DE ESTUDO
+          Mostra a aula ou curso em andamento com botão de ação direta ("Continuar"),
+          ou estado vazio convidativo em português caso seja o primeiro acesso.
+          ========================================================================= */}
+      <section aria-label="Ação Imediata">
+        {nextLessonToContinue ? (
+          <div className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 p-5 text-white shadow-lg sm:p-6">
+            <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3.5 sm:items-center">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20 backdrop-blur-md text-white shadow-inner">
+                  <PlayCircle className="h-6 w-6 fill-white/20" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider backdrop-blur-md">
+                      CONTINUAR ESTUDOS
+                    </span>
+                    <span className="text-[11px] font-bold text-white/80">
+                      Trilha: {nextLessonToContinue.track}
+                    </span>
+                  </div>
+                  <h2 className="mt-1 truncate text-base font-black sm:text-lg text-white">
+                    {nextLessonToContinue.title}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-white/80 line-clamp-1">
+                    Módulo: {nextLessonToContinue.module || 'Fundamentos'} · Duração:{' '}
+                    {nextLessonToContinue.duration_minutes || 15} min
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                asChild
+                className="shrink-0 rounded-2xl bg-white px-6 py-3 text-sm font-black text-violet-900 shadow-md transition hover:bg-white/90 hover:scale-[1.02]"
+              >
+                <Link to={`/comunidade/sala-de-aula?aula=${nextLessonToContinue.id}`}>
+                  Continuar Aula <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="relative overflow-hidden rounded-3xl border border-violet-200 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3.5 sm:items-center">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-md">
+                  <Sparkles className="h-6 w-6" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-black tracking-widest text-violet-600 uppercase dark:text-violet-400">
+                    COMECE AGORA
+                  </span>
+                  <h2 className="mt-0.5 text-base font-bold text-foreground sm:text-lg">
+                    Você ainda não começou um curso — explore a Sala de Aula
+                  </h2>
+                  <p className="text-xs text-muted-foreground sm:text-sm">
+                    Escolha uma das trilhas disponíveis para dar o próximo passo na sua jornada.
+                  </p>
+                </div>
+              </div>
+              <Button
+                asChild
+                className="shrink-0 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-2.5 text-sm font-black text-white shadow-md transition hover:opacity-95"
+              >
+                <Link to="/comunidade/sala-de-aula">
+                  Explorar Sala de Aula <ArrowRight className="ml-1.5 h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* =========================================================================
+          3. ACESSOS RÁPIDOS: GRID DE ATALHOS PRINCIPAIS
+          Sala de Aula, Materiais, Carreiras, Feed da Comunidade, Simulado, Certificados.
+          Design limpo, responsivo, sem poluição e alinhado aos fluxos reais.
+          ========================================================================= */}
+      <section aria-label="Acessos Rápidos" className="space-y-3">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-            <h2 className="text-base font-black tracking-tight">IA de aprendizagem</h2>
+            <Compass className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+            <h2 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
+              Acessos Rápidos
+            </h2>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
+          {/* 1. Sala de Aula */}
+          <Link
+            to="/comunidade/sala-de-aula"
+            className="group flex flex-col items-center justify-center rounded-2xl border border-violet-100/90 bg-white/90 p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
+          >
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-violet-100 text-violet-600 group-hover:scale-105 transition dark:bg-violet-950/60 dark:text-violet-300">
+              <GraduationCap className="h-5 w-5" />
+            </div>
+            <strong className="mt-2.5 block text-xs font-black text-foreground">
+              Sala de Aula
+            </strong>
+            <span className="text-[10px] text-muted-foreground">Vídeos & Aulas</span>
+          </Link>
+
+          {/* 2. Materiais */}
+          <Link
+            to="/comunidade/materiais"
+            className="group flex flex-col items-center justify-center rounded-2xl border border-violet-100/90 bg-white/90 p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
+          >
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-fuchsia-100 text-fuchsia-600 group-hover:scale-105 transition dark:bg-fuchsia-950/60 dark:text-fuchsia-300">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <strong className="mt-2.5 block text-xs font-black text-foreground">Materiais</strong>
+            <span className="text-[10px] text-muted-foreground">PDFs & Resumos</span>
+          </Link>
+
+          {/* 3. Carreiras */}
+          <Link
+            to="/comunidade/carreiras"
+            className="group flex flex-col items-center justify-center rounded-2xl border border-violet-100/90 bg-white/90 p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
+          >
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-100 text-indigo-600 group-hover:scale-105 transition dark:bg-indigo-950/60 dark:text-indigo-300">
+              <Briefcase className="h-5 w-5" />
+            </div>
+            <strong className="mt-2.5 block text-xs font-black text-foreground">Carreiras</strong>
+            <span className="text-[10px] text-muted-foreground">Guia 101 Áreas</span>
+          </Link>
+
+          {/* 4. Comunidade / Feed */}
+          <Link
+            to="/comunidade/feed"
+            className="group flex flex-col items-center justify-center rounded-2xl border border-violet-100/90 bg-white/90 p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
+          >
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-100 text-emerald-600 group-hover:scale-105 transition dark:bg-emerald-950/60 dark:text-emerald-300">
+              <Users className="h-5 w-5" />
+            </div>
+            <strong className="mt-2.5 block text-xs font-black text-foreground">
+              Feed & Fórum
+            </strong>
+            <span className="text-[10px] text-muted-foreground">Interações</span>
+          </Link>
+
+          {/* 5. Simulado */}
+          <Link
+            to="/comunidade/simulado"
+            className="group flex flex-col items-center justify-center rounded-2xl border border-violet-100/90 bg-white/90 p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
+          >
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-rose-100 text-rose-600 group-hover:scale-105 transition dark:bg-rose-950/60 dark:text-rose-300">
+              <FileCheck className="h-5 w-5" />
+            </div>
+            <strong className="mt-2.5 block text-xs font-black text-foreground">Simulado</strong>
+            <span className="text-[10px] text-muted-foreground">Testes & Provas</span>
+          </Link>
+
+          {/* 6. Certificados */}
+          <Link
+            to="/comunidade/certificados"
+            className="group flex flex-col items-center justify-center rounded-2xl border border-violet-100/90 bg-white/90 p-4 text-center shadow-xs transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
+          >
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-amber-100 text-amber-600 group-hover:scale-105 transition dark:bg-amber-950/60 dark:text-amber-300">
+              <Award className="h-5 w-5" />
+            </div>
+            <strong className="mt-2.5 block text-xs font-black text-foreground">
+              Certificados
+            </strong>
+            <span className="text-[10px] text-muted-foreground">Conquistas</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          4. PROGRESSO DO ALUNO & ATIVIDADE
+          - Coluna 1: Percentual dos cursos e trilhas em andamento
+          - Coluna 2: Próximas aulas ao vivo & Missões da semana
+          - Coluna 3: Atividade recente e metas
+          ========================================================================= */}
+      <section aria-label="Progresso e Atividades" className="grid gap-6 lg:grid-cols-12">
+        {/* Coluna 1: Progresso das Trilhas e Cursos (7 cols em lg) */}
+        <div className="space-y-4 lg:col-span-7">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <h2 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
+                Progresso dos Cursos
+              </h2>
+            </div>
+            <span className="text-xs font-bold text-violet-600 dark:text-violet-400">
+              {overallCompletedPct}% total concluído
+            </span>
           </div>
 
           <div className="space-y-3">
-            {aiRecommendations.map((rec) => {
-              const Icon = rec.icon
+            {tracksList.map((track) => {
+              const trackLessons = lessons.filter((l) => l.track === track)
+              const trackCompleted = trackLessons.filter(
+                (l) => progressMap.get(l.id)?.status === 'concluida',
+              ).length
+              const pct =
+                trackLessons.length > 0
+                  ? Math.round((trackCompleted / trackLessons.length) * 100)
+                  : 0
+
               return (
-                <div
-                  key={rec.id}
-                  className="rounded-[22px] border border-violet-100/90 bg-white/80 p-4 shadow-sm transition hover:border-violet-300 dark:border-violet-900/40 dark:bg-card/80"
+                <Link
+                  key={track}
+                  to="/comunidade/sala-de-aula"
+                  className="group flex items-center justify-between gap-4 rounded-2xl border border-violet-100/90 bg-white/90 p-4 shadow-xs transition hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
                 >
-                  <div className="flex items-start gap-3.5">
-                    <div
-                      className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${rec.bgIcon} ${rec.iconColor}`}
-                    >
-                      <Icon className="h-5 w-5" />
+                  <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 group-hover:bg-violet-600 group-hover:text-white transition dark:bg-violet-950/60 dark:text-violet-300">
+                      <GraduationCap className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium leading-relaxed text-foreground/90">
-                        {rec.text}
-                      </p>
-                      <Link
-                        to={rec.actionUrl}
-                        className="mt-2.5 inline-flex items-center text-xs font-bold text-violet-600 transition hover:text-violet-700 hover:underline dark:text-violet-400"
-                      >
-                        {rec.actionLabel}
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Jornada de carreira (7 colunas em lg) */}
-        <div className="space-y-3 lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Compass className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-              <h2 className="text-base font-black tracking-tight">Jornada de carreira</h2>
-            </div>
-            <Link
-              to="/comunidade/sala-de-aula"
-              className="inline-flex items-center text-xs font-bold text-muted-foreground transition hover:text-violet-600"
-            >
-              Explorar <ArrowRight className="ml-1 h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          {/* Grid de 6 cards 3x2 */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {/* Card 1: Trilha atual */}
-            <div className="rounded-[22px] border border-violet-100/90 bg-white/80 p-3.5 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="mb-2 grid h-8 w-8 place-items-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
-                <GraduationCap className="h-4 w-4" />
-              </div>
-              <span className="block text-[10px] font-bold text-muted-foreground">
-                Trilha atual
-              </span>
-              <strong className="block truncate text-xs font-black text-foreground">
-                {currentTrack}
-              </strong>
-              <small className="block text-[10px] text-muted-foreground">
-                {currentTrackStats.pct}% concluída
-              </small>
-            </div>
-
-            {/* Card 2: Próxima habilidade */}
-            <div className="rounded-[22px] border border-violet-100/90 bg-white/80 p-3.5 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="mb-2 grid h-8 w-8 place-items-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-300">
-                <Lightbulb className="h-4 w-4" />
-              </div>
-              <span className="block text-[10px] font-bold text-muted-foreground">
-                Próxima habilidade
-              </span>
-              <strong className="block truncate text-xs font-black text-foreground">
-                Interpretação e Foco
-              </strong>
-              <small className="block text-[10px] text-muted-foreground">Recomendada pela IA</small>
-            </div>
-
-            {/* Card 3: Carreira relacionada */}
-            <div className="rounded-[22px] border border-violet-100/90 bg-white/80 p-3.5 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="mb-2 grid h-8 w-8 place-items-center rounded-xl bg-pink-100 text-pink-600 dark:bg-pink-950/60 dark:text-pink-300">
-                <Briefcase className="h-4 w-4" />
-              </div>
-              <span className="block text-[10px] font-bold text-muted-foreground">
-                Carreira relacionada
-              </span>
-              <strong className="block truncate text-xs font-black text-foreground">
-                Analista & Concursos
-              </strong>
-              <small className="block text-[10px] text-muted-foreground">
-                Compatível com sua trilha
-              </small>
-            </div>
-
-            {/* Card 4: Projeto recomendado */}
-            <div className="rounded-[22px] border border-violet-100/90 bg-white/80 p-3.5 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="mb-2 grid h-8 w-8 place-items-center rounded-xl bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-950/60 dark:text-fuchsia-300">
-                <Layers className="h-4 w-4" />
-              </div>
-              <span className="block text-[10px] font-bold text-muted-foreground">
-                Projeto recomendado
-              </span>
-              <strong className="block truncate text-xs font-black text-violet-600 dark:text-violet-400">
-                Mapa Mental 360
-              </strong>
-              <small className="block text-[10px] text-muted-foreground">Para seu portfólio</small>
-            </div>
-
-            {/* Card 5: Oportunidade */}
-            <div className="rounded-[22px] border border-violet-100/90 bg-white/80 p-3.5 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="mb-2 grid h-8 w-8 place-items-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">
-                <Target className="h-4 w-4" />
-              </div>
-              <span className="block text-[10px] font-bold text-muted-foreground">
-                Oportunidade
-              </span>
-              <strong className="block truncate text-xs font-black text-foreground">
-                Edital SERPRÓ 2026
-              </strong>
-              <small className="block text-[10px] text-muted-foreground">
-                Alinhada ao seu perfil
-              </small>
-            </div>
-
-            {/* Card 6: Certificado próximo */}
-            <div className="rounded-[22px] border border-violet-100/90 bg-white/80 p-3.5 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="mb-2 grid h-8 w-8 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
-                <Award className="h-4 w-4" />
-              </div>
-              <span className="block text-[10px] font-bold text-muted-foreground">
-                Certificado próximo
-              </span>
-              <strong className="block truncate text-xs font-black text-foreground">
-                Cert. {currentTrack}
-              </strong>
-              <small className="block text-[10px] text-muted-foreground">Faltam poucas aulas</small>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Trilhas Recomendadas */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-black tracking-tight">Trilhas Recomendadas</h2>
-          <Link
-            to="/comunidade/sala-de-aula"
-            className="inline-flex items-center text-xs font-bold text-muted-foreground transition hover:text-violet-600"
-          >
-            Ver todas <ArrowRight className="ml-1 h-3.5 w-3.5" />
-          </Link>
-        </div>
-
-        <div className="space-y-2.5">
-          {tracksList.map((track) => {
-            const trackLessons = lessons.filter((l) => l.track === track)
-            const trackCompleted = trackLessons.filter(
-              (l) => progressMap.get(l.id)?.status === 'concluida',
-            ).length
-            const pct =
-              trackLessons.length > 0 ? Math.round((trackCompleted / trackLessons.length) * 100) : 0
-
-            return (
-              <Link
-                key={track}
-                to={`/comunidade/sala-de-aula`}
-                className="group flex items-center justify-between gap-4 rounded-[22px] border border-violet-100/90 bg-white/80 p-4 shadow-sm transition hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/80"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 group-hover:bg-violet-600 group-hover:text-white transition dark:bg-violet-950/60 dark:text-violet-300">
-                    <GraduationCap className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <strong className="block truncate text-xs font-black sm:text-sm text-foreground">
-                      Trilha: {track}
-                    </strong>
-                    <div className="mt-2 flex items-center gap-3">
-                      <div className="h-1.5 flex-1 rounded-full bg-violet-100 dark:bg-violet-950/50 overflow-hidden">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="truncate text-xs font-black sm:text-sm text-foreground">
+                          {track}
+                        </strong>
+                        <span className="shrink-0 text-xs font-bold text-muted-foreground">
+                          {trackCompleted}/{trackLessons.length} aulas ({pct}%)
+                        </span>
+                      </div>
+                      <div className="mt-2 h-2 w-full rounded-full bg-violet-100 dark:bg-violet-950/50 overflow-hidden">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all duration-500"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <span className="shrink-0 text-[10px] font-bold text-muted-foreground">
-                        {pct}%
-                      </span>
                     </div>
                   </div>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-violet-600" />
-              </Link>
-            )
-          })}
-        </div>
-      </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-violet-600" />
+                </Link>
+              )
+            })}
+          </div>
 
-      {/* =========================================================================
-          SEÇÃO 2 (SCREENSHOT 2): MEIO DO DASHBOARD
-          - Coluna esquerda: "Atalhos rápidos" (grid 4x2)
-          - Centro: "Meus Sites e Recursos" (2 linhas)
-          - Coluna direita: "Resumo de progresso" (grid 2 colunas com 8 stats)
-          - Abaixo: "Recomendado para você" (com refresh) + "Notificações Push"
-          ========================================================================= */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Coluna esquerda: Atalhos rápidos (4 cols em lg) */}
-        <div className="space-y-3 lg:col-span-4">
-          <h2 className="text-base font-black tracking-tight">Atalhos rápidos</h2>
-          <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-4">
-            {/* 1. Continuar curso */}
-            <Link
-              to={
-                nextLessonToContinue
-                  ? `/comunidade/sala-de-aula?aula=${nextLessonToContinue.id}`
-                  : '/comunidade/sala-de-aula'
-              }
-              className="flex flex-col items-center justify-center rounded-[20px] border border-violet-100/90 bg-white/80 p-3 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow dark:border-violet-900/40 dark:bg-card/80"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
-                <PlayCircle className="h-5 w-5" />
-              </div>
-              <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
-                Continuar curso
+          {/* Resumo de métricas rápidas (4 cards) */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 pt-1">
+            <div className="rounded-2xl border border-violet-100/90 bg-white/80 p-3 shadow-xs dark:border-violet-900/40 dark:bg-card/80">
+              <span className="block text-[10px] font-bold text-muted-foreground uppercase">
+                Aulas Concluídas
               </span>
-            </Link>
+              <strong className="mt-1 block text-lg font-black text-foreground">
+                {completedLessons.length}
+              </strong>
+            </div>
 
-            {/* 2. Minha trilha */}
-            <Link
-              to="/comunidade/sala-de-aula"
-              className="flex flex-col items-center justify-center rounded-[20px] border border-violet-100/90 bg-white/80 p-3 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow dark:border-violet-900/40 dark:bg-card/80"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-950/60 dark:text-fuchsia-300">
-                <Layers className="h-5 w-5" />
-              </div>
-              <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
-                Minha trilha
+            <div className="rounded-2xl border border-violet-100/90 bg-white/80 p-3 shadow-xs dark:border-violet-900/40 dark:bg-card/80">
+              <span className="block text-[10px] font-bold text-muted-foreground uppercase">
+                Em Andamento
               </span>
-            </Link>
+              <strong className="mt-1 block text-lg font-black text-violet-600 dark:text-violet-400">
+                {inProgressLessons.length}
+              </strong>
+            </div>
 
-            {/* 3. Portfólio (redireciona para sala de aula / conquistas) */}
-            <Link
-              to="/comunidade/conquistas"
-              className="flex flex-col items-center justify-center rounded-[20px] border border-violet-100/90 bg-white/80 p-3 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow dark:border-violet-900/40 dark:bg-card/80"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">
-                <Briefcase className="h-5 w-5" />
-              </div>
-              <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
-                Portfólio
+            <div className="rounded-2xl border border-violet-100/90 bg-white/80 p-3 shadow-xs dark:border-violet-900/40 dark:bg-card/80">
+              <span className="block text-[10px] font-bold text-muted-foreground uppercase">
+                Horas Semanais
               </span>
-            </Link>
+              <strong className="mt-1 block text-lg font-black text-foreground">
+                {weeklyHours}h
+              </strong>
+            </div>
 
-            {/* 4. Certificados */}
-            <Link
-              to="/comunidade/certificados"
-              className="flex flex-col items-center justify-center rounded-[20px] border border-violet-100/90 bg-white/80 p-3 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow dark:border-violet-900/40 dark:bg-card/80"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
-                <Award className="h-5 w-5" />
-              </div>
-              <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
+            <div className="rounded-2xl border border-violet-100/90 bg-white/80 p-3 shadow-xs dark:border-violet-900/40 dark:bg-card/80">
+              <span className="block text-[10px] font-bold text-muted-foreground uppercase">
                 Certificados
               </span>
-            </Link>
-
-            {/* 5. Agenda */}
-            <Link
-              to="/comunidade/calendario"
-              className="flex flex-col items-center justify-center rounded-[20px] border border-violet-100/90 bg-white/80 p-3 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow dark:border-violet-900/40 dark:bg-card/80"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-pink-100 text-pink-600 dark:bg-pink-950/60 dark:text-pink-300">
-                <Calendar className="h-5 w-5" />
-              </div>
-              <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
-                Agenda
-              </span>
-            </Link>
-
-            {/* 6. Comunidade */}
-            <Link
-              to="/comunidade/feed"
-              className="flex flex-col items-center justify-center rounded-[20px] border border-violet-100/90 bg-white/80 p-3 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow dark:border-violet-900/40 dark:bg-card/80"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300">
-                <Users className="h-5 w-5" />
-              </div>
-              <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
-                Comunidade
-              </span>
-            </Link>
-
-            {/* 7. Pagamentos (gestão se admin, ou tela de matrícula) */}
-            <Link
-              to={user?.role === 'admin' ? '/gestao' : '/matricula/serpro'}
-              className="flex flex-col items-center justify-center rounded-[20px] border border-violet-100/90 bg-white/80 p-3 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow dark:border-violet-900/40 dark:bg-card/80"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-300">
-                <CreditCard className="h-5 w-5" />
-              </div>
-              <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
-                Pagamentos
-              </span>
-            </Link>
-
-            {/* 8. Suporte (assistente IA) */}
-            <Link
-              to="/comunidade/assistente"
-              className="flex flex-col items-center justify-center rounded-[20px] border border-violet-100/90 bg-white/80 p-3 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow dark:border-violet-900/40 dark:bg-card/80"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-sky-100 text-sky-600 dark:bg-sky-950/60 dark:text-sky-300">
-                <HelpCircle className="h-5 w-5" />
-              </div>
-              <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
-                Suporte
-              </span>
-            </Link>
+              <strong className="mt-1 block text-lg font-black text-amber-600 dark:text-amber-400">
+                {certificates.length}
+              </strong>
+            </div>
           </div>
         </div>
 
-        {/* Centro: Meus Sites e Recursos (4 cols em lg) */}
-        <div className="space-y-3 lg:col-span-4">
-          <h2 className="text-base font-black tracking-tight">Meus Sites e Recursos</h2>
-          <div className="space-y-3">
-            <Link
-              to="/comunidade/materiais"
-              className="group block rounded-[22px] border border-violet-100/90 bg-white/80 p-4 shadow-sm transition hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/80"
-            >
-              <div className="flex items-start gap-3.5">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
-                  <BookOpen className="h-5 w-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between">
-                    <strong className="block truncate text-xs font-black text-violet-600 dark:text-violet-400">
-                      Estudos de caso de 10 minutos
-                    </strong>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-violet-600" />
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                    Mais de 30 estudos de caso e resumos em PDF para fixar o método Planner 360 em
-                    poucos minutos.
-                  </p>
-                </div>
-              </div>
-            </Link>
-
-            <Link
-              to="/comunidade/sala-de-aula"
-              className="group block rounded-[22px] border border-violet-100/90 bg-white/80 p-4 shadow-sm transition hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/80"
-            >
-              <div className="flex items-start gap-3.5">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-950/60 dark:text-fuchsia-300">
-                  <Video className="h-5 w-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between">
-                    <strong className="block truncate text-xs font-black text-fuchsia-600 dark:text-fuchsia-400">
-                      Vídeo-aulas rápidas
-                    </strong>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-fuchsia-600" />
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                    Conteúdo prático e direto ao ponto para aplicar no dia a dia, com +20 XP por
-                    aula.
-                  </p>
-                </div>
-              </div>
-            </Link>
-          </div>
-        </div>
-
-        {/* Coluna direita: Resumo de progresso e Próximas Aulas (4 cols em lg) */}
-        <div className="space-y-6 lg:col-span-4">
-          {/* Card: Próximas Aulas ao Vivo (Grade das turmas do aluno) */}
-          <div className="rounded-[26px] border border-violet-100/90 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-4">
+        {/* Coluna 2: Aulas ao Vivo e Missões/Monitorias (5 cols em lg) */}
+        <div className="space-y-4 lg:col-span-5">
+          {/* Aulas ao Vivo */}
+          <div className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="relative flex h-3 w-3">
+                <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
                 </span>
-                <h2 className="text-base font-black tracking-tight text-foreground">
-                  Próximas Aulas ao Vivo
-                </h2>
+                <h3 className="text-sm font-black text-foreground">Aulas ao Vivo & Monitorias</h3>
               </div>
               <Button
                 asChild
@@ -940,16 +858,16 @@ export default function DashboardAluno() {
                 className="h-7 px-2 text-[11px] font-bold text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:text-violet-400"
               >
                 <Link to="/comunidade/calendario">
-                  <CalendarDays className="mr-1 h-3.5 w-3.5" /> Ver agenda completa
+                  <CalendarDays className="mr-1 h-3.5 w-3.5" /> Agenda
                 </Link>
               </Button>
             </div>
 
             {upcomingLiveLessons.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-violet-200 p-5 text-center space-y-2 dark:border-violet-900">
+              <div className="rounded-2xl border border-dashed border-violet-200 p-4 text-center space-y-2 dark:border-violet-900">
                 <Video className="mx-auto h-6 w-6 text-violet-400" />
                 <p className="text-xs font-bold text-muted-foreground">
-                  Nenhuma aula agendada no momento para suas turmas.
+                  Nenhuma aula agendada para hoje.
                 </p>
                 <Button
                   asChild
@@ -957,16 +875,14 @@ export default function DashboardAluno() {
                   size="sm"
                   className="rounded-xl border-violet-200 text-xs font-bold hover:bg-violet-50 dark:border-violet-800"
                 >
-                  <Link to="/comunidade/sala-de-aula">Ir para Sala de Aula →</Link>
+                  <Link to="/comunidade/sala-de-aula">Acessar Aulas Gravadas</Link>
                 </Button>
               </div>
             ) : (
               <div className="space-y-2.5">
-                {upcomingLiveLessons.slice(0, 3).map((item, idx) => {
-                  const isFirst = idx === 0
+                {upcomingLiveLessons.slice(0, 2).map((item, idx) => {
                   const isLiveNow = item.status === 'em_andamento'
                   const countdownText = formatLiveCountdown(item.scheduled_date, item.status)
-
                   const formattedDate = item.scheduled_date
                     ? new Date(item.scheduled_date).toLocaleDateString('pt-BR', {
                         weekday: 'short',
@@ -975,43 +891,31 @@ export default function DashboardAluno() {
                         hour: '2-digit',
                         minute: '2-digit',
                       })
-                    : 'Data a definir'
+                    : 'A definir'
 
                   return (
                     <div
                       key={item.id}
                       className={cn(
-                        'group relative rounded-2xl p-3.5 transition border',
-                        isFirst
-                          ? 'border-violet-300 bg-gradient-to-br from-violet-500/10 via-fuchsia-500/5 to-transparent dark:border-violet-700/60 shadow-sm'
-                          : 'border-violet-100/90 bg-background/50 hover:border-violet-300 dark:border-violet-900/40',
+                        'group rounded-2xl p-3.5 border transition',
+                        idx === 0
+                          ? 'border-violet-300 bg-gradient-to-br from-violet-500/10 via-fuchsia-500/5 to-transparent dark:border-violet-700/60 shadow-xs'
+                          : 'border-violet-100 bg-background/50 hover:border-violet-300 dark:border-violet-900/40',
                       )}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[10px] font-bold text-violet-600 dark:text-violet-400">
-                              {item.className}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground">·</span>
-                            <span className="text-[10px] font-medium text-muted-foreground">
-                              {item.instructorName || 'Prof. Ronaldo Conectinove'}
-                            </span>
-                          </div>
-                          <strong className="block text-xs font-black text-foreground group-hover:text-violet-600 transition line-clamp-1">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold text-violet-600 dark:text-violet-400">
+                            {item.className}
+                          </span>
+                          <strong className="block truncate text-xs font-black text-foreground group-hover:text-violet-600">
                             {item.title}
                           </strong>
                         </div>
-
-                        {/* Badge de contagem regressiva pulsante se for o mais próximo */}
                         <div className="shrink-0">
                           {isLiveNow ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2.5 py-0.5 text-[9px] font-black text-white uppercase animate-pulse shadow-sm">
-                              <Radio className="h-2.5 w-2.5 animate-spin" /> AO VIVO
-                            </span>
-                          ) : isFirst ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-2.5 py-0.5 text-[9px] font-black text-white shadow-sm shadow-violet-500/20">
-                              <Clock className="h-2.5 w-2.5" /> {countdownText}
+                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[9px] font-black text-white uppercase animate-pulse">
+                              <Radio className="h-2.5 w-2.5" /> AO VIVO
                             </span>
                           ) : (
                             <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
@@ -1020,16 +924,13 @@ export default function DashboardAluno() {
                           )}
                         </div>
                       </div>
-
-                      <div className="mt-2.5 flex items-center justify-between text-[11px] font-bold text-muted-foreground">
-                        <span className="flex items-center gap-1 capitalize">
-                          <Calendar className="h-3 w-3 text-violet-500" /> {formattedDate}
-                        </span>
+                      <div className="mt-2 flex items-center justify-between text-[11px] font-bold text-muted-foreground">
+                        <span className="capitalize">{formattedDate}</span>
                         <Link
                           to="/comunidade/sala-de-aula"
-                          className="inline-flex items-center text-[10px] font-black text-violet-600 dark:text-violet-400 hover:underline"
+                          className="text-[10px] font-black text-violet-600 dark:text-violet-400 hover:underline"
                         >
-                          Entrar na sala →
+                          Entrar →
                         </Link>
                       </div>
                     </div>
@@ -1039,160 +940,210 @@ export default function DashboardAluno() {
             )}
           </div>
 
-          <h2 className="text-base font-black tracking-tight">Resumo de progresso</h2>
-
-          {/* Grid de 8 stat-cards (2 colunas) */}
-          <div className="grid grid-cols-2 gap-2.5">
-            {/* Stat 1: Em andamento */}
-            <div className="flex items-center justify-between rounded-[20px] border border-violet-100/90 bg-white/80 p-3 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="grid h-8 w-8 place-items-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
-                <BookOpen className="h-4 w-4" />
+          {/* Missões e Metas da Semana */}
+          <div className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Target className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                <h3 className="text-sm font-black text-foreground">Missões & Desafios</h3>
               </div>
-              <div className="text-right">
-                <strong className="block text-lg font-black leading-none">
-                  {inProgressLessons.length}
-                </strong>
-                <small className="text-[10px] font-bold text-muted-foreground">Em andamento</small>
-              </div>
+              <Link
+                to="/comunidade/metas"
+                className="text-[11px] font-bold text-violet-600 hover:underline dark:text-violet-400"
+              >
+                Ver metas
+              </Link>
             </div>
 
-            {/* Stat 2: Horas na semana */}
-            <div className="flex items-center justify-between rounded-[20px] border border-violet-100/90 bg-white/80 p-3 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="grid h-8 w-8 place-items-center rounded-xl bg-pink-100 text-pink-600 dark:bg-pink-950/60 dark:text-pink-300">
-                <Target className="h-4 w-4" />
-              </div>
-              <div className="text-right">
-                <strong className="block text-lg font-black leading-none">{weeklyHours}h</strong>
-                <small className="text-[10px] font-bold text-muted-foreground">
-                  Horas na semana
-                </small>
-              </div>
-            </div>
-
-            {/* Stat 3: Sequência atual */}
-            <div className="flex items-center justify-between rounded-[20px] border border-violet-100/90 bg-white/80 p-3 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="grid h-8 w-8 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
-                <Flame className="h-4 w-4" />
-              </div>
-              <div className="text-right">
-                <strong className="block text-lg font-black leading-none">
-                  {user?.streak || 0}d
-                </strong>
-                <small className="text-[10px] font-bold text-muted-foreground">
-                  Sequência atual
-                </small>
-              </div>
-            </div>
-
-            {/* Stat 4: Certificados */}
-            <div className="flex items-center justify-between rounded-[20px] border border-violet-100/90 bg-white/80 p-3 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="grid h-8 w-8 place-items-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">
-                <Award className="h-4 w-4" />
-              </div>
-              <div className="text-right">
-                <strong className="block text-lg font-black leading-none">
-                  {certificates.length}
-                </strong>
-                <small className="text-[10px] font-bold text-muted-foreground">Certificados</small>
-              </div>
-            </div>
-
-            {/* Stat 5: Projetos concluídos */}
-            <div className="flex items-center justify-between rounded-[20px] border border-violet-100/90 bg-white/80 p-3 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="grid h-8 w-8 place-items-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-300">
-                <Briefcase className="h-4 w-4" />
-              </div>
-              <div className="text-right">
-                <strong className="block text-lg font-black leading-none">
-                  {completedLessons.length}
-                </strong>
-                <small className="text-[10px] font-bold text-muted-foreground">
-                  Aulas concluídas
-                </small>
-              </div>
-            </div>
-
-            {/* Stat 6: Progresso da trilha */}
-            <div className="flex flex-col justify-between rounded-[20px] border border-violet-100/90 bg-white/80 p-3 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="flex items-center justify-between">
-                <div className="grid h-8 w-8 place-items-center rounded-xl bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-950/60 dark:text-fuchsia-300">
-                  <Layers className="h-4 w-4" />
-                </div>
-                <strong className="text-lg font-black leading-none text-violet-600 dark:text-violet-400">
-                  {currentTrackStats.pct}%
-                </strong>
-              </div>
-              <div className="mt-2">
-                <div className="h-1.5 w-full rounded-full bg-violet-100 dark:bg-violet-950/50 overflow-hidden">
+            {missions.length > 0 ? (
+              <div className="space-y-2">
+                {missions.slice(0, 2).map((m) => (
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
-                    style={{ width: `${currentTrackStats.pct}%` }}
-                  />
-                </div>
-                <small className="mt-1 block text-[9px] font-bold text-muted-foreground text-right">
-                  Progresso da trilha
-                </small>
+                    key={m.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-violet-100 bg-background/50 p-3 dark:border-violet-900/40"
+                  >
+                    <div className="min-w-0">
+                      <strong className="block truncate text-xs font-black text-foreground">
+                        {m.title}
+                      </strong>
+                      <span className="text-[10px] text-muted-foreground">
+                        +{m.points_reward || 50} XP
+                      </span>
+                    </div>
+                    {m.is_completed ? (
+                      <span className="shrink-0 text-xs font-bold text-emerald-600">
+                        ✓ Concluída
+                      </span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleClaimMission(m.id)}
+                        className="h-7 rounded-xl border-violet-200 text-[10px] font-bold text-violet-600 hover:bg-violet-50 dark:border-violet-800"
+                      >
+                        Concluir
+                      </Button>
+                    )}
+                  </div>
+                ))}
               </div>
+            ) : (
+              <div className="rounded-2xl border border-violet-100 bg-background/50 p-3 text-xs text-muted-foreground dark:border-violet-900/40">
+                <p>Mantenha sua ofensiva ativa estudando pelo menos 15 minutos hoje!</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          5. CARDS DE GAMIFICAÇÃO & COMUNIDADE (APÓS CONTEÚDO PRINCIPAL)
+          - Ranking geral de alunos
+          - Conquistas e Recompensas
+          - Posts recentes do fórum
+          ========================================================================= */}
+      <section aria-label="Gamificação e Comunidade" className="space-y-4">
+        <div className="flex items-center gap-2">
+          <Trophy className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+          <h2 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
+            Gamificação & Comunidade
+          </h2>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          {/* Card 1: Top Ranking dos Alunos */}
+          <div className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-3">
+            <div className="flex items-center justify-between">
+              <strong className="text-sm font-black text-foreground">Líderes da Semana</strong>
+              <Link
+                to="/comunidade/ranking"
+                className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-400"
+              >
+                Ver ranking →
+              </Link>
             </div>
 
-            {/* Stat 7: Meta semanal */}
-            <div className="flex flex-col justify-between rounded-[20px] border border-violet-100/90 bg-white/80 p-3 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="flex items-center justify-between">
-                <div className="grid h-8 w-8 place-items-center rounded-xl bg-sky-100 text-sky-600 dark:bg-sky-950/60 dark:text-sky-300">
-                  <Target className="h-4 w-4" />
+            <div className="space-y-2">
+              {allUsers.slice(0, 3).map((u, idx) => (
+                <div
+                  key={u.id}
+                  className={cn(
+                    'flex items-center justify-between rounded-2xl p-2.5 transition',
+                    u.id === user?.id
+                      ? 'bg-violet-100/80 dark:bg-violet-950/60 border border-violet-300 dark:border-violet-800'
+                      : 'bg-background/50 border border-violet-100 dark:border-violet-900/40',
+                  )}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="font-black text-xs text-muted-foreground w-4 text-center">
+                      #{idx + 1}
+                    </span>
+                    <MemberAvatar user={u} size="sm" />
+                    <span className="truncate text-xs font-bold text-foreground">
+                      {u.name || 'Aluno'}
+                    </span>
+                  </div>
+                  <span className="text-xs font-black text-violet-600 dark:text-violet-400">
+                    {(u.xp_total || 0).toLocaleString('pt-BR')} XP
+                  </span>
                 </div>
-                <strong className="text-lg font-black leading-none text-sky-600 dark:text-sky-400">
-                  {goalStats.pct}%
-                </strong>
-              </div>
-              <div className="mt-2">
-                <div className="h-1.5 w-full rounded-full bg-sky-100 dark:bg-sky-950/50 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-sky-500"
-                    style={{ width: `${goalStats.pct}%` }}
-                  />
-                </div>
-                <small className="mt-1 block text-[9px] font-bold text-muted-foreground text-right">
-                  Meta semanal
-                </small>
-              </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Card 2: Conquistas & Selos */}
+          <div className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-3">
+            <div className="flex items-center justify-between">
+              <strong className="text-sm font-black text-foreground">Conquistas & Selos</strong>
+              <Link
+                to="/comunidade/conquistas"
+                className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-400"
+              >
+                Ver todas →
+              </Link>
             </div>
 
-            {/* Stat 8: Nível atual */}
-            <div className="flex items-center justify-between rounded-[20px] border border-violet-100/90 bg-white/80 p-3 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-              <div className="grid h-8 w-8 place-items-center rounded-xl bg-pink-100 text-pink-600 dark:bg-pink-950/60 dark:text-pink-300">
-                <Trophy className="h-4 w-4" />
+            <div className="space-y-2">
+              <div className="flex items-center gap-3 rounded-2xl border border-violet-100 bg-background/50 p-2.5 dark:border-violet-900/40">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
+                  <Award className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <strong className="block truncate text-xs font-black text-foreground">
+                    Primeiros Passos
+                  </strong>
+                  <span className="text-[10px] text-muted-foreground">
+                    Completou a 1ª aula do curso
+                  </span>
+                </div>
+                <span className="text-xs font-bold text-emerald-600">✓</span>
               </div>
-              <div className="text-right">
-                <strong className="block text-base font-black leading-none text-foreground">
-                  Lv {user?.level || 1}
-                </strong>
-                <small className="text-[10px] font-bold text-muted-foreground">
-                  {user?.level && user.level >= 5
-                    ? 'Avançado'
-                    : user?.level && user.level >= 3
-                      ? 'Intermediário'
-                      : 'Iniciante'}
-                </small>
+
+              <div className="flex items-center gap-3 rounded-2xl border border-violet-100 bg-background/50 p-2.5 dark:border-violet-900/40">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
+                  <Flame className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <strong className="block truncate text-xs font-black text-foreground">
+                    Foco Contínuo
+                  </strong>
+                  <span className="text-[10px] text-muted-foreground">
+                    {user?.streak || 0} dias consecutivos de estudo
+                  </span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Linha abaixo do meio: "Recomendado para você" + "Notificações Push" */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Recomendado para você (8 cols em lg) */}
+          {/* Card 3: Discussões Recentes da Comunidade */}
+          <div className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-3">
+            <div className="flex items-center justify-between">
+              <strong className="text-sm font-black text-foreground">Feed da Comunidade</strong>
+              <Link
+                to="/comunidade/feed"
+                className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-400"
+              >
+                Ver feed →
+              </Link>
+            </div>
+
+            <div className="space-y-2">
+              {communityPosts.slice(0, 2).map((post) => (
+                <Link
+                  key={post.id}
+                  to="/comunidade/feed"
+                  className="block rounded-2xl border border-violet-100 bg-background/50 p-3 transition hover:border-violet-300 dark:border-violet-900/40"
+                >
+                  <p className="text-xs font-medium text-foreground line-clamp-2">{post.content}</p>
+                  <span className="mt-1 block text-[10px] text-muted-foreground">
+                    {new Date(post.created).toLocaleDateString('pt-BR')}
+                  </span>
+                </Link>
+              ))}
+
+              {communityPosts.length === 0 && (
+                <div className="rounded-2xl border border-dashed border-violet-200 p-4 text-center text-xs text-muted-foreground dark:border-violet-900">
+                  Nenhuma postagem recente. Seja o primeiro a compartilhar!
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          6. RECURSOS COMPLEMENTARES & MATRÍCULA SERPRÓ
+          Mantém as informações da assinatura e recomendações de inteligência artificial.
+          ========================================================================= */}
+      <section aria-label="Assinatura e Recomendações" className="grid gap-6 lg:grid-cols-12">
+        {/* Recomendado por IA */}
         <div className="space-y-3 lg:col-span-8">
           <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-                <h2 className="text-base font-black tracking-tight">Recomendado para você</h2>
-              </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Sugestões geradas por IA com base nos seus selos, trilhas concluídas e desempenho.
-              </p>
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <h2 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
+                Recomendado pela IA
+              </h2>
             </div>
             <button
               onClick={() => {
@@ -1204,7 +1155,7 @@ export default function DashboardAluno() {
                 }, 350)
               }}
               className="grid h-8 w-8 place-items-center rounded-xl border border-violet-100 bg-white/80 text-muted-foreground transition hover:border-violet-300 hover:text-violet-600 dark:border-violet-900/40 dark:bg-card/80"
-              title="Recalcular recomendações de IA"
+              title="Recalcular recomendações"
             >
               <RefreshCw
                 className={`h-4 w-4 ${isRefreshingRecs ? 'animate-spin text-violet-600' : ''}`}
@@ -1212,421 +1163,146 @@ export default function DashboardAluno() {
             </button>
           </div>
 
-          <div className="space-y-3">
-            {personalizedCards.map((rec) => (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {personalizedCards.slice(0, 2).map((rec) => (
               <Link
                 key={rec.title}
                 to={rec.link}
-                className="group block rounded-[22px] border border-violet-100/90 bg-white/80 p-4 shadow-sm transition hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/80"
+                className="group block rounded-2xl border border-violet-100/90 bg-white/90 p-4 shadow-xs transition hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <strong className="text-sm font-black text-foreground group-hover:text-violet-600 transition">
-                        {rec.title}
-                      </strong>
-                      <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[10px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
-                        {rec.match}% match
-                      </span>
-                    </div>
-                    <span className="block text-[11px] font-bold text-muted-foreground">
-                      {rec.category}
-                    </span>
-                  </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-violet-600" />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
+                    {rec.match}% afinidade
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-violet-600" />
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                  {rec.description}
-                </p>
+                <strong className="mt-2 block text-xs font-black text-foreground group-hover:text-violet-600">
+                  {rec.title}
+                </strong>
+                <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{rec.description}</p>
               </Link>
             ))}
           </div>
         </div>
 
-        {/* Notificações Push (4 cols em lg) */}
+        {/* Informações da Assinatura / Matrícula */}
         <div className="space-y-3 lg:col-span-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Bell className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-              <h2 className="text-base font-black tracking-tight">Notificações Push</h2>
-            </div>
-            {pushEnabled ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                <CheckCircle2 className="h-3 w-3" /> Ativado
-              </span>
-            ) : (
-              <span className="rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-black text-muted-foreground">
-                Inativo
-              </span>
-            )}
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+            <h2 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
+              Minha Matrícula
+            </h2>
           </div>
 
-          <div className="rounded-[22px] border border-violet-100/90 bg-white/80 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/80 space-y-4">
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Receba alertas no navegador sobre aulas ao vivo, fórum da comunidade, metas da semana
-              e lembretes de estudo.
+          <div className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-xs dark:border-violet-900/40 dark:bg-card/90 space-y-3">
+            <div className="flex items-center justify-between">
+              <strong className="text-xs font-black text-foreground">
+                {activeEnrollment
+                  ? activeEnrollment.expand?.course?.title || 'Curso SERPRÓ Oficial'
+                  : 'Plano Conectinove'}
+              </strong>
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 uppercase">
+                ATIVO
+              </span>
+            </div>
+
+            {activeEnrollment && (
+              <div className="rounded-xl bg-violet-50/70 p-2 text-[11px] font-bold text-violet-800 dark:bg-violet-950/30 dark:text-violet-300">
+                <span>Código de Acesso: </span>
+                <code className="font-mono text-xs">{activeEnrollment.access_code}</code>
+              </div>
+            )}
+
+            <p className="text-xs text-muted-foreground">
+              Acesso liberado a todas as aulas gravadas, monitorias ao vivo e simulados
+              preparatórios.
             </p>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {pushEnabled ? (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void handleTogglePush(false)}
-                    className="rounded-xl text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-900"
-                  >
-                    Desativar
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => void handleTogglePush(true)}
-                    className="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-xs font-black text-white hover:opacity-95"
-                  >
-                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Re-inscrever
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  size="sm"
-                  onClick={() => void handleTogglePush(true)}
-                  className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-xs font-black text-white hover:opacity-95"
-                >
-                  <Bell className="mr-1.5 h-3.5 w-3.5" /> Ativar Notificações
-                </Button>
-              )}
-            </div>
-
-            {pushEnabled && (
-              <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40">
-                <button
-                  onClick={handleTestPush}
-                  className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-400"
-                >
-                  Testar agora →
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* =========================================================================
-          SEÇÃO 3 (SCREENSHOT 3): COLUNAS INFERIORES
-          - Coluna esquerda: Perfil do aluno + "Meus Tópicos"
-          - Centro: Estado de atividade ("Você não tem nenhuma atividade...") + "Modelo de Capacidade"
-          - Coluna direita: "Minha assinatura" (Plano Conectinove) + "Comunidade" (posts em destaque)
-          ========================================================================= */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Coluna esquerda: Perfil + Meus Tópicos (4 cols em lg) */}
-        <div className="space-y-6 lg:col-span-4">
-          {/* Card Perfil do aluno */}
-          <div className="overflow-hidden rounded-[26px] border border-violet-100/90 bg-white/80 shadow-sm dark:border-violet-900/40 dark:bg-card/80">
-            {/* Header com gradiente */}
-            <div className="h-20 bg-gradient-to-r from-violet-400/50 via-purple-300/40 to-pink-300/50 dark:from-violet-950/60 dark:via-purple-950/50 dark:to-pink-950/50" />
-
-            <div className="px-5 pb-5">
-              <div className="-mt-10 mb-3 flex items-end justify-between">
-                <div className="ring-4 ring-white dark:ring-background rounded-2xl overflow-hidden shadow">
-                  <MemberAvatar user={user} size="lg" />
-                </div>
-                <Link
-                  to="/comunidade/minha-conta?secao=perfil"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-violet-600"
-                >
-                  ✏️ editar
-                </Link>
-              </div>
-
-              <h3 className="text-base font-black text-foreground">{user?.name || 'Aluno'}</h3>
-              <span className="block text-xs font-bold text-violet-600 dark:text-violet-400">
-                {activeEnrollment ? 'Aluno SERPRÓ Conectinove' : 'Estudante Conectinove'}
-              </span>
-
-              {user?.bio && (
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground line-clamp-2">
-                  {user.bio}
-                </p>
-              )}
-
-              <div className="mt-4 pt-3 border-t border-violet-100 dark:border-violet-900/40">
-                <Link
-                  to="/comunidade/minha-conta"
-                  className="inline-flex items-center text-xs font-bold text-muted-foreground hover:text-violet-600"
-                >
-                  minha conta →
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          {/* Card Meus Tópicos */}
-          <div className="rounded-[26px] border border-violet-100/90 bg-white/80 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/80 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-black text-foreground">Meus Tópicos</h3>
-              </div>
-              <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 uppercase">
-                SEGUINDO {allStudentTopics.length} TÓPICOS
-              </span>
-            </div>
-
-            {/* Chips de tópicos */}
-            <div className="space-y-1.5 pt-1">
-              {displayedTopics.map((topic) => (
-                <div
-                  key={topic}
-                  className="rounded-xl border border-violet-100/90 bg-background/50 px-3.5 py-2 text-xs font-bold text-foreground/90 transition hover:border-violet-300 dark:border-violet-900/40"
-                >
-                  {topic}
-                </div>
-              ))}
-            </div>
-
-            <div className="pt-2 flex flex-col gap-2">
-              {allStudentTopics.length > 5 && (
-                <button
-                  onClick={() => setShowAllTopics((v) => !v)}
-                  className="flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-violet-600"
-                >
-                  {showAllTopics ? (
-                    <>
-                      Mostrar menos <ChevronUp className="h-3.5 w-3.5" />
-                    </>
-                  ) : (
-                    <>
-                      Mostrar mais ({allStudentTopics.length - 5}){' '}
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    </>
-                  )}
-                </button>
-              )}
-              <Link
-                to="/comunidade/sala-de-aula"
-                className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-400"
-              >
-                Ver todos os tópicos →
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Centro: Atividade + Modelo de Capacidade (4 cols em lg) */}
-        <div className="space-y-6 lg:col-span-4">
-          {/* Card Estado de atividade */}
-          <div className="rounded-[26px] border border-violet-100/90 bg-white/80 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/80 text-center space-y-4">
-            <div>
-              <strong className="block text-sm font-black text-foreground">
-                {isFreshStudent
-                  ? 'Você não tem nenhuma atividade para exibir.'
-                  : 'Sua atividade recente na comunidade'}
-              </strong>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {isFreshStudent
-                  ? 'Aqui estão algumas maneiras de começar sua rotina:'
-                  : 'Continue acelerando seus estudos com as ações recomendadas:'}
-              </p>
-            </div>
-
-            {/* 3 cards de ação inicial */}
-            <div className="grid grid-cols-3 gap-2">
-              {/* Card 1: Faça um curso */}
-              <Link
-                to="/comunidade/sala-de-aula"
-                className="group flex flex-col items-center justify-center rounded-2xl border border-violet-100/80 bg-background/50 p-2.5 text-center transition hover:border-violet-300 hover:shadow-sm dark:border-violet-900/40"
-              >
-                <div className="grid h-8 w-8 place-items-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300 group-hover:scale-110 transition">
-                  <BookOpen className="h-4 w-4" />
-                </div>
-                <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
-                  Faça um curso
-                </span>
-              </Link>
-
-              {/* Card 2: Obtenha uma Certificação */}
-              <Link
-                to="/comunidade/certificados"
-                className="group flex flex-col items-center justify-center rounded-2xl border border-violet-100/80 bg-background/50 p-2.5 text-center transition hover:border-violet-300 hover:shadow-sm dark:border-violet-900/40"
-              >
-                <div className="grid h-8 w-8 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300 group-hover:scale-110 transition">
-                  <Award className="h-4 w-4" />
-                </div>
-                <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
-                  Obtenha uma Certificação
-                </span>
-              </Link>
-
-              {/* Card 3: Participar da Comunidade */}
-              <Link
-                to="/comunidade/feed"
-                className="group flex flex-col items-center justify-center rounded-2xl border border-violet-100/80 bg-background/50 p-2.5 text-center transition hover:border-violet-300 hover:shadow-sm dark:border-violet-900/40"
-              >
-                <div className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300 group-hover:scale-110 transition">
-                  <Users className="h-4 w-4" />
-                </div>
-                <span className="mt-2 block text-[10px] font-black leading-tight text-foreground">
-                  Participar da Comunidade
-                </span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Card Modelo de Capacidade */}
-          <div className="rounded-[26px] border border-violet-100/90 bg-white/80 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/80 space-y-4">
-            <h3 className="text-sm font-black text-foreground">Modelo de Capacidade</h3>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {/* Card 1: Faça a Autoavaliação */}
-              <Link
-                to="/comunidade/simulado"
-                className="group block rounded-2xl border border-violet-100/80 bg-background/50 p-3.5 transition hover:border-violet-300 hover:shadow-sm dark:border-violet-900/40"
-              >
-                <div className="mb-2 grid h-7 w-7 place-items-center rounded-lg bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
-                  <FileCheck className="h-4 w-4" />
-                </div>
-                <strong className="block text-xs font-black text-foreground">
-                  Faça a Autoavaliação
-                </strong>
-                <p className="mt-1 text-[11px] text-muted-foreground line-clamp-2">
-                  Comece medindo suas habilidades e conhecimentos atuais.
-                </p>
-                <span className="mt-3 inline-flex items-center text-[10px] font-black text-violet-600 dark:text-violet-400 group-hover:underline">
-                  Comece a Avaliação →
-                </span>
-              </Link>
-
-              {/* Card 2: Meu Caminho de Aprendizagem */}
-              <Link
-                to="/comunidade/metas"
-                className="group block rounded-2xl border border-violet-100/80 bg-background/50 p-3.5 transition hover:border-violet-300 hover:shadow-sm dark:border-violet-900/40"
-              >
-                <div className="mb-2 grid h-7 w-7 place-items-center rounded-lg bg-pink-100 text-pink-600 dark:bg-pink-950/60 dark:text-pink-300">
-                  <Layers className="h-4 w-4" />
-                </div>
-                <strong className="block text-xs font-black text-foreground">
-                  Meu Plano de Aprendizagem
-                </strong>
-                <p className="mt-1 text-[11px] text-muted-foreground">{goalStats.pct}% concluído</p>
-                <span className="mt-3 inline-flex items-center text-[10px] font-black text-violet-600 dark:text-violet-400 group-hover:underline">
-                  Comece →
-                </span>
-              </Link>
-            </div>
-
-            <div className="text-center pt-2">
-              <Link
-                to="/comunidade/metas"
-                className="text-xs font-bold text-muted-foreground hover:text-violet-600 transition"
-              >
-                Visualizar Modelo de Capacidade →
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Coluna direita: Minha assinatura + Comunidade (4 cols em lg) */}
-        <div className="space-y-6 lg:col-span-4">
-          {/* Card Minha assinatura */}
-          <div className="rounded-[26px] border border-violet-100/90 bg-white/80 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/80 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-                <h3 className="text-sm font-black text-foreground">Minha assinatura</h3>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <strong className="text-sm font-black text-foreground">
-                  {activeEnrollment
-                    ? activeEnrollment.expand?.course?.title ||
-                      'Curso SERPRÓ — Tecnologia, Métodos & Carreira Pública'
-                    : 'Plano Conectinove'}
-                </strong>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 uppercase">
-                  EFETIVO
-                </span>
-              </div>
-              {activeEnrollment && (
-                <div className="rounded-xl bg-violet-50/70 p-2 text-[11px] font-bold text-violet-800 dark:bg-violet-950/30 dark:text-violet-300">
-                  <span>Código de Acesso: </span>
-                  <code className="font-mono text-xs">{activeEnrollment.access_code}</code>
-                </div>
-              )}
-              <span className="block text-[10px] font-bold text-muted-foreground">
-                {activeEnrollment?.paid_at
-                  ? `PAGO EM: ${new Date(activeEnrollment.paid_at).toLocaleDateString('pt-BR')} · VIGÊNCIA ATÉ 2027`
-                  : 'VIGÊNCIA: 08/09/2026 - 08/09/2027'}
-              </span>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {activeEnrollment
-                  ? 'Sua matrícula oficial no curso SERPRÓ está ativa com acesso liberado às aulas ao vivo, materiais em PDF e certificação.'
-                  : 'Aproveite todas as ferramentas e recursos exclusivos para membros e acelere sua carreira.'}
-              </p>
-            </div>
-
-            <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 flex items-center justify-between">
+            <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 flex items-center justify-between text-xs font-bold">
               <Link
                 to="/comunidade/minha-conta?secao=assinatura"
-                className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-400"
+                className="text-violet-600 hover:underline dark:text-violet-400"
               >
-                minha assinatura →
+                Gerenciar conta →
               </Link>
               {activeEnrollment && (
                 <Link
                   to={`/aluno/${activeEnrollment.access_code}`}
-                  className="text-xs font-bold text-muted-foreground hover:text-violet-600"
+                  className="text-muted-foreground hover:text-violet-600"
                 >
                   Portal do Aluno →
                 </Link>
               )}
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* Card Comunidade */}
-          <div className="rounded-[26px] border border-violet-100/90 bg-white/80 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/80 space-y-3">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-              <h3 className="text-sm font-black text-foreground">Comunidade</h3>
+      {/* =========================================================================
+          7. NOTIFICAÇÕES E CONFIGURAÇÃO
+          Permite ao aluno gerenciar notificações no navegador
+          ========================================================================= */}
+      <section
+        aria-label="Notificações e Alertas"
+        className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-xs dark:border-violet-900/40 dark:bg-card/90"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3.5 sm:items-center">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
+              <Bell className="h-5 w-5" />
             </div>
-
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Participe das últimas discussões da comunidade — compartilhe suas ideias, faça
-              perguntas e ofereça sua experiência hoje mesmo!
-            </p>
-
-            {/* 2 posts em destaque */}
-            <div className="space-y-2.5 pt-1">
-              {communityPosts.slice(0, 2).map((post) => {
-                const authorName = (post.expand as any)?.author?.name || 'Membro da Comunidade'
-                return (
-                  <Link
-                    key={post.id}
-                    to="/comunidade/feed"
-                    className="block rounded-2xl border border-violet-100/80 bg-background/50 p-3.5 transition hover:border-violet-300 hover:shadow-sm dark:border-violet-900/40"
-                  >
-                    <strong className="block text-xs font-black text-violet-600 line-clamp-1 dark:text-violet-400">
-                      {post.content.length > 50 ? post.content.slice(0, 50) + '...' : post.content}
-                    </strong>
-                    <span className="mt-1 block text-[10px] text-muted-foreground">
-                      Por: {authorName} · {new Date(post.created).toLocaleDateString('pt-BR')}
-                    </span>
-                    <p className="mt-1 text-[11px] text-muted-foreground line-clamp-2">
-                      {post.content}
-                    </p>
-                  </Link>
-                )
-              })}
-
-              {communityPosts.length === 0 && (
-                <div className="rounded-2xl border border-dashed border-violet-200 p-4 text-center text-xs text-muted-foreground dark:border-violet-900">
-                  Nenhuma postagem recente. Seja o primeiro a publicar no feed!
-                </div>
-              )}
+            <div>
+              <div className="flex items-center gap-2">
+                <strong className="text-sm font-black text-foreground">Notificações Push</strong>
+                {pushEnabled ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    <CheckCircle2 className="h-2.5 w-2.5" /> Ativo
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-black text-muted-foreground">
+                    Inativo
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Receba lembretes de aulas ao vivo, novos materiais e avisos da comunidade direto no
+                seu aparelho.
+              </p>
             </div>
           </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {pushEnabled ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleTogglePush(false)}
+                  className="rounded-xl text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
+                >
+                  Desativar
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleTestPush}
+                  className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-400"
+                >
+                  Testar alerta
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => void handleTogglePush(true)}
+                className="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-xs font-black text-white hover:opacity-95"
+              >
+                <Bell className="mr-1.5 h-3.5 w-3.5" /> Ativar Alertas
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   )
 }

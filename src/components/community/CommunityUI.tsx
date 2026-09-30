@@ -46,17 +46,37 @@ export function MemberAvatar({
     lg: 'h-14 w-14 text-sm',
     xl: 'h-20 w-20 text-xl',
   }
+
+  // Verifica se o usuário tem avatar real armazenado no PocketBase
+  const [imageError, setImageError] = useState(false)
+  const avatarUrl = useMemo(() => {
+    if (!user || !user.avatar || !user.id || !user.collectionId) return null
+    return `/api/files/${user.collectionId}/${user.id}/${user.avatar}`
+  }, [user])
+
   return (
     <span className={cn('relative inline-flex shrink-0', className)}>
-      <span
-        className={cn(
-          'inline-flex items-center justify-center rounded-full bg-gradient-to-br font-extrabold text-white shadow-md ring-2 ring-white/70 dark:ring-white/10',
-          avatarGradients[index],
-          sizes[size],
-        )}
-      >
-        {initials(name)}
-      </span>
+      {avatarUrl && !imageError ? (
+        <img
+          src={avatarUrl}
+          alt={name}
+          onError={() => setImageError(true)}
+          className={cn(
+            'inline-flex rounded-full object-cover shadow-md ring-2 ring-white/70 dark:ring-white/10',
+            sizes[size],
+          )}
+        />
+      ) : (
+        <span
+          className={cn(
+            'inline-flex items-center justify-center rounded-full bg-gradient-to-br font-extrabold text-white shadow-md ring-2 ring-white/70 dark:ring-white/10',
+            avatarGradients[index],
+            sizes[size],
+          )}
+        >
+          {initials(name)}
+        </span>
+      )}
       {decoration && (
         <span className="absolute -bottom-1 -right-1 text-sm drop-shadow-sm">{decoration}</span>
       )}
