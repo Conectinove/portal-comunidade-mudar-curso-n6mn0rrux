@@ -12,7 +12,11 @@ import {
   Layers,
   ArrowRight,
   Eye,
+  RotateCcw,
+  AlertCircle,
+  LogIn,
 } from 'lucide-react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -87,12 +91,34 @@ export function CourseTurboGeneratorModal({
   const [generateThumbnails, setGenerateThumbnails] = useState(true)
   const [generateScripts, setGenerateScripts] = useState(true)
 
-  // Estados de Geração
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  // Estados de Geração e Erro
   const [generating, setGenerating] = useState(false)
   const [previewCourse, setPreviewCourse] = useState<TurboGeneratedCourse | null>(null)
   const [savingCourse, setSavingCourse] = useState(false)
+  const [errorState, setErrorState] = useState<{
+    message: string
+    isAuthError?: boolean
+    retryAction?: () => void
+  } | null>(null)
+
+  const isAuthErrorMessage = (msg?: string) => {
+    if (!msg) return false
+    const lower = msg.toLowerCase()
+    return (
+      lower.includes('401') ||
+      lower.includes('unauthorized') ||
+      lower.includes('não autorizado') ||
+      lower.includes('expirada') ||
+      lower.includes('sessão expirou') ||
+      lower.includes('autenticação necessária')
+    )
+  }
 
   const handleGenerateSuggestions = async () => {
+    setErrorState(null)
     setLoadingSuggestions(true)
     try {
       const items = await fetchTurboAiSuggestions(searchIdea)
@@ -101,7 +127,16 @@ export function CourseTurboGeneratorModal({
         toast.success('6 ideias de cursos geradas com sucesso!')
       }
     } catch (err: any) {
-      toast.error(err.message || 'Não foi possível buscar sugestões no momento.')
+      const msg = err.message || 'Não foi possível buscar sugestões no momento.'
+      const isAuth = isAuthErrorMessage(msg)
+      setErrorState({
+        message: isAuth
+          ? 'Sessão expirada — faça login novamente'
+          : `Não foi possível gerar sugestões pela IA: ${msg}`,
+        isAuthError: isAuth,
+        retryAction: () => handleGenerateSuggestions(),
+      })
+      toast.error(msg)
     } finally {
       setLoadingSuggestions(false)
     }
@@ -125,25 +160,42 @@ export function CourseTurboGeneratorModal({
     }
 
     setGenerating(true)
+    setErrorState(null)
+    const currentParams = {
+      title: courseName.trim(),
+      description: description.trim(),
+      target_audience: targetAudience.trim(),
+      category: category.trim(),
+      generate_thumbnails: generateThumbnails,
+      generate_scripts: generateScripts,
+      save: false, // Primeiro gera a estrutura para preview
+    }
     try {
-      const result = await generateTurboCourse({
-        title: courseName.trim(),
-        description: description.trim(),
-        target_audience: targetAudience.trim(),
-        category: category.trim(),
-        generate_thumbnails: generateThumbnails,
-        generate_scripts: generateScripts,
-        save: false, // Primeiro gera a estrutura para preview
-      })
+      const result = await generateTurboCourse(currentParams)
 
       if (result.course && Array.isArray(result.course.modules)) {
         setPreviewCourse(result.course)
         toast.success('Estrutura completa do curso gerada com IA Turbo! Veja o preview.')
       } else {
+        setErrorState({
+          message:
+            'O agente não retornou a estrutura completa. Verifique sua conexão ou tente novamente.',
+          isAuthError: false,
+          retryAction: () => handleGenerateCourseStructure(),
+        })
         toast.error('O agente não retornou a estrutura completa. Tente novamente.')
       }
     } catch (err: any) {
-      toast.error(err.message || 'Erro ao gerar curso com IA Turbo. Tente novamente.')
+      const rawMsg = err.message || 'Erro ao gerar curso com IA Turbo.'
+      const isAuth = isAuthErrorMessage(rawMsg)
+      setErrorState({
+        message: isAuth
+          ? 'Sessão expirada — faça login novamente'
+          : `Não foi possível concluir a geração pela IA: ${rawMsg}`,
+        isAuthError: isAuth,
+        retryAction: () => handleGenerateCourseStructure(),
+      })
+      toast.error(rawMsg)
     } finally {
       setGenerating(false)
     }
@@ -152,6 +204,7 @@ export function CourseTurboGeneratorModal({
   const handleSaveRealCourse = async () => {
     if (!previewCourse) return
     setSavingCourse(true)
+    setErrorState(null)
     try {
       await generateTurboCourse({
         title: previewCourse.title || courseName.trim(),
@@ -167,7 +220,16 @@ export function CourseTurboGeneratorModal({
       onCourseCreated?.()
       onClose()
     } catch (err: any) {
-      toast.error(err.message || 'Falha ao salvar curso na coleção.')
+      const rawMsg = err.message || 'Falha ao salvar curso na coleção.'
+      const isAuth = isAuthErrorMessage(rawMsg)
+      setErrorState({
+        message: isAuth
+          ? 'Sessão expirada — faça login novamente'
+          : `Erro ao salvar curso: ${rawMsg}`,
+        isAuthError: isAuth,
+        retryAction: () => handleSaveRealCourse(),
+      })
+      toast.error(rawMsg)
     } finally {
       setSavingCourse(false)
     }
@@ -193,6 +255,67 @@ export function CourseTurboGeneratorModal({
             vídeo e avaliações com Método Conectinove — tudo integrado com o agente nativo de IA.
           </p>
         </DialogHeader>
+
+        {/* BANNER DE ERRO / TENTAR DE NOVO / SESSÃO EXPIRADA */}
+        {errorState && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-xs text-rose-900 shadow-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200 animate-in fade-in duration-150">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold">{errorState.message}</p>
+                  {!errorState.isAuthError && (
+                    <p className="text-[11px] text-rose-700/80 dark:text-rose-300/80">
+                      Verifique sua conexão ou tente novamente mantendo os mesmos parâmetros
+                      preenchidos.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorState(null)}
+                className="text-rose-400 hover:text-rose-700 dark:hover:text-rose-200 text-base leading-none font-bold"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="mt-3 flex items-center gap-2 pt-2 border-t border-rose-200/60 dark:border-rose-900/50">
+              {errorState.isAuthError ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const currentPath = location.pathname + location.search
+                    navigate('/login', { state: { from: currentPath } })
+                  }}
+                  className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-1.5 h-8 px-3 shadow-xs"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  Ir para Login
+                </Button>
+              ) : (
+                errorState.retryAction && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const action = errorState.retryAction
+                      setErrorState(null)
+                      action?.()
+                    }}
+                    disabled={generating || savingCourse || loadingSuggestions}
+                    className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-1.5 h-8 px-3 shadow-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Tentar de novo
+                  </Button>
+                )
+              )}
+            </div>
+          </div>
+        )}
 
         {/* MODO PREVIEW DO CURSO GERADO */}
         {previewCourse ? (

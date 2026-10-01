@@ -20,7 +20,10 @@ import {
   HelpCircle,
   Briefcase,
   AlertCircle,
+  RotateCcw,
+  LogIn,
 } from 'lucide-react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -105,8 +108,29 @@ export function LessonEditorModal({
   const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
+  const navigate = useNavigate()
+  const location = useLocation()
+
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [iaErrorState, setIaErrorState] = useState<{
+    message: string
+    isAuthError?: boolean
+    retryAction?: () => void
+  } | null>(null)
+
+  const isAuthErrorMessage = (msg?: string) => {
+    if (!msg) return false
+    const lower = msg.toLowerCase()
+    return (
+      lower.includes('401') ||
+      lower.includes('unauthorized') ||
+      lower.includes('não autorizado') ||
+      lower.includes('expirada') ||
+      lower.includes('sessão expirou') ||
+      lower.includes('autenticação necessária')
+    )
+  }
 
   useEffect(() => {
     if (lessonToEdit) {
@@ -133,6 +157,7 @@ export function LessonEditorModal({
     setVideoFile(null)
     setPdfFile(null)
     setAdditionalContext('')
+    setIaErrorState(null)
     // Por padrão abre na aba IA Turbo exatamente como no Print 2
     setActiveTab('ia_turbo')
   }, [lessonToEdit, open])
@@ -145,14 +170,19 @@ export function LessonEditorModal({
     }
 
     setGeneratingIa(true)
+    setIaErrorState(null)
+    const currentTitle = title.trim()
+    const currentType = iaContentType
+    const currentContext = additionalContext.trim()
+
     try {
       const result = await generateTurboLessonContent({
-        lesson_title: title.trim(),
-        content_type: iaContentType,
-        additional_context: additionalContext.trim(),
+        lesson_title: currentTitle,
+        content_type: currentType,
+        additional_context: currentContext,
       })
 
-      if (iaContentType === 'quiz' && result.quiz_config) {
+      if (currentType === 'quiz' && result.quiz_config) {
         // Para quiz, além do texto gerado, se a aula possuir quiz_config, ele já é salvo de verdade
         const quizText = JSON.stringify(result.quiz_config, null, 2)
         setContent((prev) =>
@@ -180,14 +210,29 @@ export function LessonEditorModal({
         }
 
         toast.success(
-          `Conteúdo de ${getIaTypeLabel(iaContentType)} gerado com sucesso via IA Turbo!`,
+          `Conteúdo de ${getIaTypeLabel(currentType)} gerado com sucesso via IA Turbo!`,
           { description: 'Revise o conteúdo na aba Conteúdo e clique em Salvar Alterações.' },
         )
       } else {
+        setIaErrorState({
+          message:
+            'Não foi possível gerar o conteúdo da aula. Verifique sua conexão ou tente novamente.',
+          isAuthError: false,
+          retryAction: () => handleGenerateIaContent(),
+        })
         toast.error('Não foi possível gerar o conteúdo da aula. Tente novamente.')
       }
     } catch (err: any) {
-      toast.error(err.message || 'Erro ao gerar conteúdo com IA.')
+      const rawMsg = err.message || 'Erro ao gerar conteúdo com IA.'
+      const isAuth = isAuthErrorMessage(rawMsg)
+      setIaErrorState({
+        message: isAuth
+          ? 'Sessão expirada — faça login novamente'
+          : `Não foi possível concluir a geração pela IA: ${rawMsg}`,
+        isAuthError: isAuth,
+        retryAction: () => handleGenerateIaContent(),
+      })
+      toast.error(rawMsg)
     } finally {
       setGeneratingIa(false)
     }
@@ -489,6 +534,67 @@ export function LessonEditorModal({
           {/* ABA 1: ✨ IA TURBO (PRINT 2) */}
           {activeTab === 'ia_turbo' && (
             <div className="space-y-4 pt-1">
+              {/* Banner de Erro com Tentar de Novo / Sessão Expirada */}
+              {iaErrorState && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-xs text-rose-900 shadow-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200 animate-in fade-in duration-150">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                      <div className="space-y-1">
+                        <p className="font-bold">{iaErrorState.message}</p>
+                        {!iaErrorState.isAuthError && (
+                          <p className="text-[11px] text-rose-700/80 dark:text-rose-300/80">
+                            Verifique sua conexão ou tente novamente mantendo os mesmos parâmetros
+                            preenchidos.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIaErrorState(null)}
+                      className="text-rose-400 hover:text-rose-700 dark:hover:text-rose-200 text-base leading-none font-bold"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <div className="mt-3 flex items-center gap-2 pt-2 border-t border-rose-200/60 dark:border-rose-900/50">
+                    {iaErrorState.isAuthError ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          const currentPath = location.pathname + location.search
+                          navigate('/login', { state: { from: currentPath } })
+                        }}
+                        className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-1.5 h-8 px-3 shadow-xs"
+                      >
+                        <LogIn className="h-3.5 w-3.5" />
+                        Ir para Login
+                      </Button>
+                    ) : (
+                      iaErrorState.retryAction && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            const action = iaErrorState.retryAction
+                            setIaErrorState(null)
+                            action?.()
+                          }}
+                          disabled={generatingIa}
+                          className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-1.5 h-8 px-3 shadow-xs"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Tentar de novo
+                        </Button>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Card Roxo Claro com Ícone de Brilho e Badge PRO (Print 2) */}
               <div className="rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50/90 to-fuchsia-50/60 p-4 dark:border-violet-900/60 dark:bg-violet-950/20 space-y-1">
                 <div className="flex items-center gap-2">
