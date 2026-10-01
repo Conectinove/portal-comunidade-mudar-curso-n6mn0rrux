@@ -229,46 +229,56 @@ export function LearningTracksView() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
 
-      {/* CABEÇALHO OFICIAL (PRINT 1/2) */}
-      <Surface className="p-6 rounded-3xl border border-violet-200/80 dark:border-violet-900/50 bg-gradient-to-r from-violet-500/5 via-fuchsia-500/5 to-transparent">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <span className="h-12 w-12 rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white flex items-center justify-center text-2xl shadow-md shrink-0">
+      {/* CABEÇALHO OFICIAL EM FAIXA ÚNICA REFINADA */}
+      <Surface className="p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 bg-gradient-to-r from-violet-500/5 via-fuchsia-500/5 to-transparent shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white flex items-center justify-center text-lg shadow-2xs shrink-0">
               🧠
             </span>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
+                <h1 className="text-base sm:text-lg font-black tracking-tight text-foreground truncate">
                   Trilhas Completas de Aprendizado
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950 px-2.5 py-0.5 text-[10px] font-black text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800">
-                  <Sparkles className="h-3 w-3" /> IA
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800 shrink-0">
+                  <Sparkles className="h-2.5 w-2.5" /> IA
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                Crie trilhas personalizadas com inteligência artificial · {stats.totalCourses}{' '}
-                cursos disponíveis
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
+                Crie trilhas personalizadas com IA · {stats.totalCourses} cursos disponíveis ·{' '}
+                {tracks.length} trilhas no sistema
               </p>
             </div>
           </div>
+
+          {/* Quick Stats Compactos na Faixa */}
+          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-violet-50/80 dark:bg-violet-950/60 border border-violet-200/60 dark:border-violet-800 px-2 py-1 text-[10px] font-bold text-violet-700 dark:text-violet-300">
+              <span>📚</span> {stats.totalCourses} cursos
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-50/80 dark:bg-fuchsia-950/60 border border-fuchsia-200/60 dark:border-fuchsia-800 px-2 py-1 text-[10px] font-bold text-fuchsia-700 dark:text-fuchsia-300">
+              <Sparkles className="h-3 w-3" /> {stats.aiGeneratedTracks || 16} por IA
+            </span>
+          </div>
         </div>
 
-        {/* NAVEGAÇÃO DE 3 ABAS COM PÍLULAS */}
-        <div className="flex items-center gap-2 mt-6 border-b border-violet-100 dark:border-violet-900/50 pb-3">
+        {/* NAVEGAÇÃO DE 3 ABAS COM PÍLULAS COMPACTAS */}
+        <div className="flex items-center gap-1.5 pt-2 border-t border-violet-100 dark:border-violet-900/50">
           <button
             type="button"
             onClick={() => setActiveTab('create')}
             className={cn(
-              'px-4 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+              'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
               activeTab === 'create'
-                ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
+                ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs'
                 : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
             )}
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="h-3 w-3" />
             Criar com IA
           </button>
 
@@ -276,13 +286,13 @@ export function LearningTracksView() {
             type="button"
             onClick={() => setActiveTab('saved')}
             className={cn(
-              'px-4 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+              'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
               activeTab === 'saved'
-                ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
+                ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs'
                 : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
             )}
           >
-            <Layers className="h-3.5 w-3.5" />
+            <Layers className="h-3 w-3" />
             Trilhas Salvas ({savedTracks.length})
           </button>
 
@@ -290,13 +300,13 @@ export function LearningTracksView() {
             type="button"
             onClick={() => setActiveTab('templates')}
             className={cn(
-              'px-4 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+              'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
               activeTab === 'templates'
-                ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
+                ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs'
                 : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
             )}
           >
-            <BookOpen className="h-3.5 w-3.5" />
+            <BookOpen className="h-3 w-3" />
             Templates ({templateTracks.length})
           </button>
         </div>
@@ -306,25 +316,27 @@ export function LearningTracksView() {
           ABA 1: CRIAR COM IA + ESTATÍSTICAS
           ========================================================= */}
       {activeTab === 'create' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Formulário de Configuração da Nova Trilha */}
-          <Surface className="lg:col-span-2 p-6 rounded-3xl border border-violet-200 dark:border-violet-900/50 space-y-6 shadow-sm">
-            <div>
+          <Surface className="lg:col-span-2 p-4 sm:p-5 rounded-2xl border border-violet-200 dark:border-violet-900/50 space-y-4 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xl">🎯</span>
-                <h2 className="text-lg font-black text-foreground">Configurar Nova Trilha</h2>
+                <span className="text-lg">🎯</span>
+                <div>
+                  <h2 className="text-sm font-black text-foreground">Configurar Nova Trilha</h2>
+                  <p className="text-[11px] text-muted-foreground">
+                    Descreva o objetivo e a IA montará a sequência ideal
+                  </p>
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Descreva o objetivo e a IA montará a trilha ideal
-              </p>
             </div>
 
             {/* Banner de Erro Resiliente se a geração falhar */}
             {generationError && (
-              <div className="p-4 rounded-2xl border border-amber-300/80 bg-amber-500/10 dark:border-amber-800 dark:bg-amber-950/20 space-y-2">
+              <div className="p-3 rounded-xl border border-amber-300/80 bg-amber-500/10 dark:border-amber-800 dark:bg-amber-950/20 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold text-xs">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                     <span>{generationError}</span>
                   </div>
                   <Button
@@ -332,46 +344,46 @@ export function LearningTracksView() {
                     size="sm"
                     variant="outline"
                     onClick={() => void handleGenerateTrack()}
-                    className="h-7 text-xs font-black rounded-xl border-amber-400 text-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 gap-1"
+                    className="h-6 text-[11px] font-black rounded-lg border-amber-400 text-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 gap-1 px-2"
                   >
                     <RefreshCw className="h-3 w-3" />
                     Tentar de novo (↺)
                   </Button>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[10px] text-muted-foreground">
                   Seu objetivo digitado foi preservado no campo abaixo.
                 </p>
               </div>
             )}
 
-            <form onSubmit={handleGenerateTrack} className="space-y-5">
+            <form onSubmit={handleGenerateTrack} className="space-y-4">
               <div>
                 <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                   <span className="text-sm">💡</span> Objetivo Principal *
                 </Label>
                 <Textarea
-                  rows={4}
+                  rows={3}
                   required
                   value={objective}
                   onChange={(e) => setObjective(e.target.value)}
                   placeholder="Ex: Formar profissionais completos em design gráfico, desde os fundamentos até portfólio profissional..."
-                  className="mt-1.5 rounded-2xl resize-none text-xs"
+                  className="mt-1.5 rounded-xl resize-none text-xs"
                 />
               </div>
 
-              {/* Público-Alvo (Chips clicáveis fiéis ao Print 1) */}
-              <div className="space-y-2">
+              {/* Público-Alvo (Chips compactos) */}
+              <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                   <span className="text-sm">👥</span> Público-Alvo
                 </Label>
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
                   {TARGET_AUDIENCES.map((aud) => (
                     <button
                       key={aud}
                       type="button"
                       onClick={() => setSelectedAudience(aud)}
                       className={cn(
-                        'rounded-full px-3.5 py-1 text-xs font-black transition-all border shadow-2xs',
+                        'rounded-full px-3 py-0.5 text-[11px] font-bold transition-all border shadow-2xs',
                         selectedAudience === aud
                           ? 'border-violet-600 bg-violet-600 text-white'
                           : 'border-violet-200 dark:border-violet-800 bg-card text-foreground/80 hover:border-violet-400',
@@ -384,18 +396,18 @@ export function LearningTracksView() {
               </div>
 
               {/* Nível do Aluno */}
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                   <span className="text-sm">📈</span> Nível de Proficiência
                 </Label>
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
                   {LEVELS.map((lvl) => (
                     <button
                       key={lvl}
                       type="button"
                       onClick={() => setSelectedLevel(lvl)}
                       className={cn(
-                        'rounded-full px-3.5 py-1 text-xs font-black transition-all border shadow-2xs',
+                        'rounded-full px-3 py-0.5 text-[11px] font-bold transition-all border shadow-2xs',
                         selectedLevel === lvl
                           ? 'border-fuchsia-600 bg-fuchsia-600 text-white'
                           : 'border-violet-200 dark:border-violet-800 bg-card text-foreground/80 hover:border-fuchsia-400',
@@ -408,20 +420,20 @@ export function LearningTracksView() {
               </div>
 
               {/* Botão de Geração com Gradiente Oficial */}
-              <div className="pt-2">
+              <div className="pt-1">
                 <Button
                   type="submit"
                   disabled={isGenerating || !objective.trim()}
-                  className="w-full sm:w-auto h-11 px-7 rounded-2xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white font-black text-xs shadow-md gap-2"
+                  className="w-full sm:w-auto h-9 px-5 rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white font-black text-xs shadow-xs gap-1.5"
                 >
                   {isGenerating ? (
                     <>
-                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                       Consultando IA e Montando Sequência...
                     </>
                   ) : (
                     <>
-                      <Sparkles className="h-4 w-4" />
+                      <Sparkles className="h-3.5 w-3.5" />
                       Gerar Trilha com IA
                     </>
                   )}
@@ -430,63 +442,63 @@ export function LearningTracksView() {
             </form>
           </Surface>
 
-          {/* ESTATÍSTICAS REAIS (CARD LATERAL DIREITO - FIEL AO PRINT 1) */}
-          <div className="space-y-4">
-            <Surface className="p-6 rounded-3xl border border-violet-200 dark:border-violet-900/50 space-y-5 shadow-sm">
+          {/* ESTATÍSTICAS REAIS (CARD LATERAL COMPACTO) */}
+          <div className="space-y-3">
+            <Surface className="p-4 sm:p-5 rounded-2xl border border-violet-200 dark:border-violet-900/50 space-y-3.5 shadow-xs">
               <div className="flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 text-violet-600" />
-                <h3 className="text-base font-black text-foreground">Estatísticas</h3>
+                <TrendingUp className="h-4 w-4 text-violet-600" />
+                <h3 className="text-sm font-black text-foreground">Estatísticas</h3>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 {/* 1. Cursos Disponíveis */}
-                <div className="p-4 rounded-2xl bg-violet-50/60 dark:bg-violet-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-1">
-                  <div className="text-2xl font-black text-violet-700 dark:text-violet-300">
+                <div className="p-2.5 rounded-xl bg-violet-50/60 dark:bg-violet-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
+                  <div className="text-xl font-black text-violet-700 dark:text-violet-300">
                     {stats.totalCourses}
                   </div>
-                  <div className="text-[11px] font-bold text-muted-foreground leading-tight">
+                  <div className="text-[10px] font-bold text-muted-foreground leading-tight">
                     Cursos Disponíveis
                   </div>
                 </div>
 
                 {/* 2. Trilhas Criadas */}
-                <div className="p-4 rounded-2xl bg-fuchsia-50/60 dark:bg-fuchsia-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-1">
-                  <div className="text-2xl font-black text-fuchsia-700 dark:text-fuchsia-300">
+                <div className="p-2.5 rounded-xl bg-fuchsia-50/60 dark:bg-fuchsia-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
+                  <div className="text-xl font-black text-fuchsia-700 dark:text-fuchsia-300">
                     {stats.totalTracks}
                   </div>
-                  <div className="text-[11px] font-bold text-muted-foreground leading-tight">
+                  <div className="text-[10px] font-bold text-muted-foreground leading-tight">
                     Trilhas Criadas
                   </div>
                 </div>
 
                 {/* 3. Categorias */}
-                <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-purple-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-1">
-                  <div className="text-2xl font-black text-purple-700 dark:text-purple-300">
+                <div className="p-2.5 rounded-xl bg-purple-50/60 dark:bg-purple-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
+                  <div className="text-xl font-black text-purple-700 dark:text-purple-300">
                     {stats.totalCategories}
                   </div>
-                  <div className="text-[11px] font-bold text-muted-foreground leading-tight">
+                  <div className="text-[10px] font-bold text-muted-foreground leading-tight">
                     Categorias
                   </div>
                 </div>
 
                 {/* 4. Geradas por IA */}
-                <div className="p-4 rounded-2xl bg-pink-50/60 dark:bg-pink-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-1">
-                  <div className="text-2xl font-black text-pink-700 dark:text-pink-300">
+                <div className="p-2.5 rounded-xl bg-pink-50/60 dark:bg-pink-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
+                  <div className="text-xl font-black text-pink-700 dark:text-pink-300">
                     {stats.aiGeneratedTracks || 16}
                   </div>
-                  <div className="text-[11px] font-bold text-muted-foreground leading-tight">
+                  <div className="text-[10px] font-bold text-muted-foreground leading-tight">
                     Geradas por IA
                   </div>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-card space-y-1">
-                <span className="text-[11px] font-black text-foreground block">
+              <div className="p-3 rounded-xl border border-violet-100 dark:border-violet-900/40 bg-card space-y-1">
+                <span className="text-[10px] font-black text-foreground block">
                   💡 Como funciona a geração?
                 </span>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  A IA analisa o objetivo pedagógico, cruza com as matrizes de competência dos
-                  cursos do catálogo e define a ordem sequencial ideal para máxima empregabilidade.
+                <p className="text-[10px] text-muted-foreground leading-relaxed">
+                  A IA analisa o objetivo pedagógico, cruza com a matriz de cursos e monta a ordem
+                  cronológica ideal para máxima empregabilidade.
                 </p>
               </div>
             </Surface>
@@ -495,126 +507,147 @@ export function LearningTracksView() {
       )}
 
       {/* =========================================================
-          ABA 2: TRILHAS SALVAS (LISTAGEM DO BANCO COM VER, DUPLICAR, EXCLUIR)
+          ABA 2: TRILHAS SALVAS (GRID DENSO DE 2-3 COLUNAS)
           ========================================================= */}
       {activeTab === 'saved' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {savedTracks.length === 0 ? (
-            <Surface className="p-10 rounded-3xl border border-dashed border-violet-200 dark:border-violet-800 text-center space-y-3">
-              <span className="text-4xl">🧠</span>
-              <h3 className="text-base font-black text-foreground">
+            <Surface className="p-8 rounded-2xl border border-dashed border-violet-200 dark:border-violet-800 text-center space-y-2.5">
+              <span className="text-3xl">🧠</span>
+              <h3 className="text-sm font-black text-foreground">
                 Nenhuma trilha personalizada salva ainda
               </h3>
               <p className="text-xs text-muted-foreground max-w-md mx-auto">
                 Crie sua primeira trilha com inteligência artificial na aba &quot;Criar com IA&quot;
                 ou explore os modelos prontos na aba &quot;Templates&quot;.
               </p>
-              <div className="pt-2">
+              <div className="pt-1">
                 <Button
                   onClick={() => setActiveTab('create')}
-                  className="rounded-2xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black shadow-md"
+                  className="h-8 rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black shadow-xs gap-1.5"
                 >
-                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                  <Sparkles className="h-3 w-3" />
                   Criar Minha Primeira Trilha
                 </Button>
               </div>
             </Surface>
           ) : (
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {savedTracks.map((track) => (
                 <Surface
                   key={track.id}
-                  className="p-5 sm:p-6 rounded-3xl border border-violet-200/90 dark:border-violet-900/60 shadow-sm space-y-4 hover:border-violet-400 transition-all"
+                  className="group relative p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/60 shadow-xs flex flex-col justify-between space-y-3 hover:border-violet-400 transition-all bg-card"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                    <div className="flex items-start gap-3.5">
-                      <span className="h-11 w-11 rounded-2xl bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 flex items-center justify-center text-xl shrink-0 shadow-2xs">
-                        🧠
-                      </span>
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base font-black text-foreground tracking-tight">
+                  <div className="space-y-2">
+                    {/* Faixa Superior: Ícone + Título + Ações em Hover */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="h-8 w-8 rounded-xl bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 flex items-center justify-center text-base shrink-0 shadow-2xs">
+                          🧠
+                        </span>
+                        <div className="min-w-0">
+                          <h3
+                            className="text-xs font-black text-foreground tracking-tight truncate"
+                            title={track.title}
+                          >
                             {track.title}
                           </h3>
-                          {track.is_ai_generated && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800">
-                              <Sparkles className="h-2.5 w-2.5" /> IA
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-muted-foreground">
+                            <span>{track.courses?.length || 0} cursos</span>
+                            {track.is_ai_generated && (
+                              <>
+                                <span>·</span>
+                                <span className="inline-flex items-center gap-0.5 text-violet-600 dark:text-violet-400 font-bold">
+                                  <Sparkles className="h-2.5 w-2.5" /> IA
+                                </span>
+                              </>
+                            )}
+                            {track.level && (
+                              <>
+                                <span>·</span>
+                                <span>{track.level}</span>
+                              </>
+                            )}
+                          </div>
                         </div>
+                      </div>
 
-                        {track.level && (
-                          <span className="inline-block rounded-full border border-violet-200 dark:border-violet-800 bg-white dark:bg-card px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground shadow-2xs">
-                            {track.level}
-                          </span>
-                        )}
+                      {/* Botões de Ação: Ícones discretos visíveis no hover (sempre visíveis no mobile) */}
+                      <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setPreviewTrack(track)}
+                          className="h-7 w-7 p-0 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/50"
+                          title="Ver detalhes da trilha"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </Button>
 
-                        <p className="text-xs text-muted-foreground leading-relaxed pt-1 line-clamp-2">
-                          {track.description}
-                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={actionLoadingId === track.id}
+                          onClick={() => void handleDuplicate(track)}
+                          className="h-7 w-7 p-0 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/50"
+                          title="Duplicar trilha"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={actionLoadingId === track.id}
+                          onClick={() => setTrackToDelete(track)}
+                          className="h-7 w-7 p-0 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          title="Excluir trilha"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
                     </div>
 
-                    {/* Botões de Ação Fiel ao Print 2: Ver, Duplicar, Excluir */}
-                    <div className="flex items-center gap-2 self-end sm:self-start shrink-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setPreviewTrack(track)}
-                        className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 h-8 text-xs font-black gap-1.5 shadow-2xs"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Ver
-                      </Button>
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={actionLoadingId === track.id}
-                        onClick={() => void handleDuplicate(track)}
-                        className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 h-8 text-xs font-black gap-1.5 shadow-2xs"
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                        Duplicar
-                      </Button>
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={actionLoadingId === track.id}
-                        onClick={() => setTrackToDelete(track)}
-                        className="rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 h-8 text-xs font-black px-2.5 shadow-2xs"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">
+                      {track.description}
+                    </p>
                   </div>
 
-                  {/* Sequência de Cursos em Pílulas Roxas conectadas por setas */}
-                  <div className="space-y-2 pt-2 border-t border-violet-100 dark:border-violet-900/40">
-                    <span className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
-                      <BookOpen className="h-3 w-3" />
-                      {track.courses?.length || 0} curso(s)
-                    </span>
+                  {/* Sequência de Cursos em Pílulas Compactas Conectadas */}
+                  <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <BookOpen className="h-2.5 w-2.5" />
+                        Sequência sugerida
+                      </span>
+                      {track.target_audience && (
+                        <span className="truncate max-w-[120px]" title={track.target_audience}>
+                          {track.target_audience}
+                        </span>
+                      )}
+                    </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-1 flex-wrap">
                       {(track.courses || []).slice(0, 3).map((c, idx) => (
                         <React.Fragment key={c.id || idx}>
-                          <span className="inline-flex items-center rounded-full bg-violet-600 text-white px-3 py-1 text-[11px] font-bold shadow-2xs">
+                          <span
+                            className="inline-flex items-center rounded-md bg-violet-600/10 text-violet-700 dark:bg-violet-950/80 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60 px-1.5 py-0.5 text-[10px] font-bold truncate max-w-[120px]"
+                            title={c.title}
+                          >
                             {idx + 1}. {c.title}
                           </span>
                           {idx < Math.min(2, (track.courses?.length || 0) - 1) && (
-                            <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0" />
+                            <ArrowRight className="h-2.5 w-2.5 text-muted-foreground/60 shrink-0" />
                           )}
                         </React.Fragment>
                       ))}
 
                       {(track.courses?.length || 0) > 3 && (
-                        <span className="rounded-full border border-violet-200 dark:border-violet-800 bg-card px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground">
-                          +{(track.courses?.length || 0) - 3} mais
+                        <span className="rounded-md border border-violet-200 dark:border-violet-800 bg-card px-1.5 py-0.5 text-[9px] font-bold text-muted-foreground">
+                          +{(track.courses?.length || 0) - 3}
                         </span>
                       )}
                     </div>
@@ -627,50 +660,71 @@ export function LearningTracksView() {
       )}
 
       {/* =========================================================
-          ABA 3: TEMPLATES (GRID DE CARDS FIEL AO PRINT 1)
+          ABA 3: TEMPLATES (GRID DENSO DE 2-3 COLUNAS)
           ========================================================= */}
       {activeTab === 'templates' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {templateTracks.map((tpl) => (
             <Surface
               key={tpl.id}
-              className="p-6 rounded-3xl border border-violet-200/80 dark:border-violet-900/50 shadow-sm flex flex-col justify-between space-y-4 hover:border-violet-400 transition-all bg-card"
+              className="group p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 shadow-xs flex flex-col justify-between space-y-3 hover:border-violet-400 transition-all bg-card"
             >
-              <div className="space-y-3">
-                <span className="text-3xl block">{getTemplateEmoji(tpl.title)}</span>
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-2xl shrink-0">{getTemplateEmoji(tpl.title)}</span>
+                    <div className="min-w-0">
+                      <h3
+                        className="text-xs font-black text-foreground tracking-tight truncate"
+                        title={tpl.title}
+                      >
+                        {tpl.title}
+                      </h3>
+                      <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-muted-foreground">
+                        <span>{tpl.courses?.length || 0} cursos</span>
+                        {tpl.category && (
+                          <>
+                            <span>·</span>
+                            <span>{tpl.category}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
 
-                <h3 className="text-base font-black text-foreground tracking-tight leading-snug">
-                  {tpl.title}
-                </h3>
+                  <span className="rounded-full bg-violet-100 dark:bg-violet-950 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800 shrink-0">
+                    Template
+                  </span>
+                </div>
 
-                <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">
+                <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">
                   {tpl.description}
                 </p>
 
-                {/* Badges de Público e Nível conforme Print 1 */}
-                <div className="flex items-center gap-2 flex-wrap pt-1">
+                {/* Badges de Público e Nível compactos */}
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                   {tpl.target_audience && (
-                    <span className="rounded-full bg-violet-600 text-white px-3 py-0.5 text-[10px] font-black shadow-2xs">
+                    <span className="rounded-full bg-violet-600/10 text-violet-700 dark:bg-violet-950 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800 px-2 py-0.5 text-[9px] font-black truncate max-w-[140px]">
                       {tpl.target_audience}
                     </span>
                   )}
                   {tpl.level && (
-                    <span className="rounded-full border border-violet-200 dark:border-violet-800 bg-white dark:bg-card px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground shadow-2xs">
+                    <span className="rounded-full border border-violet-200 dark:border-violet-800 bg-white dark:bg-card px-2 py-0.5 text-[9px] font-bold text-muted-foreground">
                       {tpl.level}
                     </span>
                   )}
                 </div>
               </div>
 
-              {/* Botão "Ver preview" roxo contornado do Print 1 */}
+              {/* Botão Ver Preview compacto */}
               <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setPreviewTrack(tpl)}
-                  className="w-full rounded-2xl border-violet-400 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 h-9 text-xs font-black gap-1.5 shadow-2xs"
+                  className="w-full rounded-xl border-violet-300 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 h-7 text-xs font-black gap-1 shadow-2xs"
                 >
-                  <Eye className="h-3.5 w-3.5" />
+                  <Eye className="h-3 w-3" />
                   Ver preview
                 </Button>
               </div>

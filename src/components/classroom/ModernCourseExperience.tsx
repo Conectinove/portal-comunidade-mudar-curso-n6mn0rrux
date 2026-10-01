@@ -878,16 +878,19 @@ export function ModernCourseExperience({
         )}
       </div>
       {/* ========================================================
-          SEÇÃO DE BÔNUS DO CURSO (DISPONÍVEL PARA O ALUNO)
+          SEÇÃO DE BÔNUS DO CURSO (DISPONÍVEL PARA O ALUNO) — LINHAS COMPACTAS E AÇÕES EM HOVER
           ======================================================== */}
       {courseBonuses.length > 0 && (
-        <div className="space-y-3 p-5 rounded-3xl border border-pink-200/80 dark:border-pink-900/50 bg-gradient-to-r from-pink-50/40 via-purple-50/30 to-violet-50/40 dark:from-pink-950/20 dark:to-violet-950/20 shadow-xs">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-base">🎁</span>
-              <h3 className="text-xs sm:text-sm font-black tracking-tight text-foreground">
+        <div className="space-y-2 p-3 sm:p-3.5 rounded-2xl border border-pink-200/80 dark:border-pink-900/50 bg-gradient-to-r from-pink-50/40 via-purple-50/30 to-violet-50/40 dark:from-pink-950/20 dark:to-violet-950/20 shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-base shrink-0">🎁</span>
+              <h3 className="text-xs sm:text-sm font-black tracking-tight text-foreground truncate">
                 Bônus Exclusivos do Curso ({courseBonuses.length})
               </h3>
+              <span className="hidden sm:inline-block text-[11px] text-muted-foreground truncate">
+                · Materiais complementares inclusos para download
+              </span>
             </div>
             {isAdmin && (
               <Button
@@ -895,99 +898,109 @@ export function ModernCourseExperience({
                 variant="ghost"
                 size="sm"
                 onClick={() => setBonusModalOpen(true)}
-                className="text-xs font-bold text-violet-600 dark:text-violet-400 h-7"
+                className="text-[11px] font-bold text-violet-600 dark:text-violet-400 h-6 px-2 hover:bg-violet-100/60 dark:hover:bg-violet-900/40 rounded-lg shrink-0"
               >
                 Gerenciar Bônus
               </Button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-            {courseBonuses.map((bonus) => (
-              <div
-                key={bonus.id}
-                className="p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-card hover:border-pink-300 dark:hover:border-pink-800 transition-all flex flex-col justify-between space-y-2 shadow-2xs"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-sm">
-                      {bonus.type === 'PDF'
-                        ? '📄'
-                        : bonus.type === 'Vídeo'
-                          ? '🎬'
-                          : bonus.type === 'Documento'
-                            ? '📝'
-                            : bonus.type === 'Template'
-                              ? '📋'
-                              : bonus.type === 'Checklist'
-                                ? '✅'
-                                : bonus.type === 'Embed'
-                                  ? '🔗'
-                                  : bonus.type === 'Link Externo'
-                                    ? '🌐'
-                                    : bonus.type === 'Planilha'
-                                      ? '📊'
-                                      : '🎁'}
-                    </span>
-                    <span className="text-[9px] font-black bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300 px-2 py-0.5 rounded-full">
-                      {bonus.badge || bonus.type}
-                    </span>
-                  </div>
-                  <strong className="block text-xs font-bold text-foreground line-clamp-1">
-                    {bonus.title}
-                  </strong>
-                  <p className="text-[11px] text-muted-foreground line-clamp-2 leading-tight">
-                    {bonus.description}
-                  </p>
-                </div>
+          <div className="space-y-1.5 pt-0.5">
+            {courseBonuses.map((bonus) => {
+              const bonusEmoji =
+                bonus.type === 'PDF'
+                  ? '📄'
+                  : bonus.type === 'Vídeo'
+                    ? '🎬'
+                    : bonus.type === 'Documento'
+                      ? '📝'
+                      : bonus.type === 'Template'
+                        ? '📋'
+                        : bonus.type === 'Checklist'
+                          ? '✅'
+                          : bonus.type === 'Embed'
+                            ? '🔗'
+                            : bonus.type === 'Link Externo'
+                              ? '🌐'
+                              : bonus.type === 'Planilha'
+                                ? '📊'
+                                : '🎁'
 
-                <div className="space-y-1.5 pt-1">
-                  {/* Se tem conteúdo textual (PDF, Documento, Template, Checklist, Vídeo) ou Embed */}
-                  {bonus.content || bonus.embed_code ? (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setViewingBonus(bonus)}
-                        className="w-full h-8 rounded-xl text-[11px] font-bold border-violet-200 dark:border-violet-800"
-                      >
-                        Visualizar
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => downloadBonusHtml(bonus)}
-                        className="w-full h-8 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold gap-1"
-                      >
-                        <Download className="h-3 w-3" />
-                        Baixar
-                      </Button>
+              return (
+                <div
+                  key={bonus.id}
+                  className="group relative flex items-center justify-between gap-2.5 min-h-[44px] px-3 py-1.5 rounded-xl border border-violet-100/90 dark:border-violet-900/50 bg-card hover:bg-pink-50/30 dark:hover:bg-pink-950/20 hover:border-pink-300 dark:hover:border-pink-800 transition-all shadow-2xs select-none"
+                >
+                  {/* Lado Esquerdo: Ícone + Título + Descrição em uma linha + Badge discreto */}
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span className="h-7 w-7 rounded-lg bg-pink-100/80 dark:bg-pink-950/70 text-foreground flex items-center justify-center text-sm shrink-0 border border-pink-200/50 dark:border-pink-900/50">
+                      {bonusEmoji}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <strong
+                          className="text-xs font-bold text-foreground truncate tracking-tight"
+                          title={bonus.title}
+                        >
+                          {bonus.title}
+                        </strong>
+                        <span className="rounded bg-pink-100/80 dark:bg-pink-950 text-pink-700 dark:text-pink-300 border border-pink-200/60 dark:border-pink-800 px-1.5 py-0.1 text-[8.5px] font-black shrink-0">
+                          {bonus.badge || bonus.type}
+                        </span>
+                      </div>
+
+                      {bonus.description && (
+                        <p className="text-[10px] text-muted-foreground truncate leading-tight mt-0.5">
+                          {bonus.description}
+                        </p>
+                      )}
                     </div>
-                  ) : bonus.link ? (
-                    <a
-                      href={bonus.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 w-full py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:hover:bg-violet-900/60 dark:text-violet-300 text-xs font-bold transition-all"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      <span>Acessar / Baixar</span>
-                    </a>
-                  ) : (
+                  </div>
+
+                  {/* Lado Direito: Ações compactas e discretas (visíveis no hover no desktop, sempre visíveis no mobile) */}
+                  <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    {(bonus.content || bonus.embed_code) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setViewingBonus(bonus)}
+                        className="h-7 px-2 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/40 text-[11px] font-bold gap-1"
+                        title="Visualizar material"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        <span className="hidden sm:inline">Ver</span>
+                      </Button>
+                    )}
+
+                    {bonus.link && !bonus.content && (
+                      <a
+                        href={bonus.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/40 text-[11px] font-bold transition-all"
+                        title="Acessar link externo"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        <span className="hidden sm:inline">Acessar</span>
+                      </a>
+                    )}
+
                     <Button
                       type="button"
                       size="sm"
                       onClick={() => downloadBonusHtml(bonus)}
-                      className="w-full h-8 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold gap-1"
+                      className="h-7 px-2.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold gap-1 shadow-2xs"
+                      title="Baixar material"
                     >
                       <Download className="h-3 w-3" />
-                      Baixar Material
+                      <span>Baixar</span>
                     </Button>
-                  )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}

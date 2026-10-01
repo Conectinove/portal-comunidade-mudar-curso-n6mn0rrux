@@ -709,55 +709,78 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
                       </Badge>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
                       {materialsList.map((mat) => (
                         <div
                           key={mat.id}
-                          className="p-4 rounded-2xl border border-neutral-200 bg-white hover:border-violet-300 hover:shadow-xs transition space-y-2.5 flex flex-col justify-between"
+                          className="group relative flex items-center justify-between gap-2.5 min-h-[44px] px-3 py-1.5 rounded-xl border border-neutral-200 bg-white hover:border-violet-300 hover:bg-violet-50/30 transition shadow-2xs select-none"
                         >
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <Badge
-                                variant="outline"
-                                className="bg-violet-50 text-violet-700 border-violet-200 text-[10px] font-bold px-2 py-0.5 rounded-full"
-                              >
-                                {mat.badge || mat.type}
-                              </Badge>
-                              {mat.link && (
-                                <a
-                                  href={mat.link}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-neutral-400 hover:text-violet-600 transition"
-                                  title="Abrir link externo"
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span className="h-7 w-7 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center text-xs shrink-0 border border-violet-100 font-bold">
+                              {mat.type === 'PDF'
+                                ? '📄'
+                                : mat.type === 'Vídeo'
+                                  ? '🎬'
+                                  : mat.type === 'Documento'
+                                    ? '📝'
+                                    : mat.type === 'Template'
+                                      ? '📋'
+                                      : mat.type === 'Checklist'
+                                        ? '✅'
+                                        : mat.type === 'Embed'
+                                          ? '🔗'
+                                          : mat.type === 'Planilha'
+                                            ? '📊'
+                                            : '🎁'}
+                            </span>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <h5
+                                  className="text-xs font-bold text-neutral-900 truncate tracking-tight"
+                                  title={mat.title}
                                 >
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                </a>
+                                  {mat.title}
+                                </h5>
+                                <span className="rounded bg-violet-100 text-violet-700 border border-violet-200 px-1.5 py-0.1 text-[8.5px] font-black shrink-0">
+                                  {mat.badge || mat.type}
+                                </span>
+                              </div>
+
+                              {mat.description && (
+                                <p className="text-[10px] text-neutral-500 truncate leading-tight mt-0.5">
+                                  {mat.description}
+                                </p>
                               )}
                             </div>
-
-                            <h5 className="text-xs font-bold text-neutral-900 leading-snug line-clamp-2">
-                              {mat.title}
-                            </h5>
-
-                            {mat.description && (
-                              <p className="text-[11px] text-neutral-600 line-clamp-2 leading-relaxed">
-                                {mat.description}
-                              </p>
-                            )}
                           </div>
 
-                          <div className="flex items-center gap-2 pt-2 border-t border-neutral-100">
+                          <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                            {mat.link && (
+                              <a
+                                href={mat.link}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-neutral-600 hover:text-violet-700 hover:bg-violet-100/60 text-[11px] font-bold transition"
+                                title="Abrir link externo"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span className="hidden sm:inline">Link</span>
+                              </a>
+                            )}
+
                             <Button
                               type="button"
                               size="sm"
-                              variant="outline"
+                              variant="ghost"
                               onClick={() => setViewingMaterial(mat)}
-                              className="flex-1 h-8 rounded-xl text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 gap-1.5"
+                              className="h-7 px-2 rounded-lg text-violet-700 hover:bg-violet-100/60 text-[11px] font-bold gap-1"
+                              title="Visualizar"
                             >
-                              <Eye className="w-3.5 h-3.5" />
-                              Visualizar
+                              <Eye className="w-3 h-3" />
+                              <span className="hidden sm:inline">Ver</span>
                             </Button>
+
                             <Button
                               type="button"
                               size="sm"
@@ -765,10 +788,11 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
                                 downloadBonusHtml(mat)
                                 toast.success(`Download de "${mat.title}" iniciado!`)
                               }}
-                              className="flex-1 h-8 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white gap-1.5 shadow-xs"
+                              className="h-7 px-2.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold gap-1 shadow-2xs"
+                              title="Baixar material"
                             >
-                              <Download className="w-3.5 h-3.5" />
-                              Baixar
+                              <Download className="w-3 h-3" />
+                              <span>Baixar</span>
                             </Button>
                           </div>
                         </div>

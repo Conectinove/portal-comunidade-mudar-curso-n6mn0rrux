@@ -619,72 +619,81 @@ export function CourseBonusModal({
                 </Button>
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+              <div className="space-y-1.5 max-h-80 overflow-y-auto pr-1">
                 {bonuses.map((bonus) => (
                   <div
                     key={bonus.id}
-                    className="p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-card hover:border-violet-300 transition-all flex items-start justify-between gap-3 text-xs"
+                    className="group relative flex items-center justify-between gap-2.5 min-h-[44px] px-3 py-1.5 rounded-xl border border-violet-100 dark:border-violet-900/40 bg-card hover:border-violet-300 dark:hover:border-violet-700 transition-all text-xs select-none shadow-2xs"
                   >
-                    <div className="flex items-start gap-3 truncate">
-                      <div className="h-9 w-9 rounded-xl bg-violet-50 dark:bg-violet-950/60 flex items-center justify-center shrink-0 border border-violet-100 dark:border-violet-900/40">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div className="h-7 w-7 rounded-lg bg-violet-50 dark:bg-violet-950/60 flex items-center justify-center shrink-0 border border-violet-100 dark:border-violet-900/40">
                         {getTypeIcon(bonus.type)}
                       </div>
-                      <div className="space-y-1 truncate">
-                        <div className="flex items-center gap-2">
-                          <strong className="text-foreground truncate font-bold">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <strong
+                            className="text-foreground truncate font-bold text-xs tracking-tight"
+                            title={bonus.title}
+                          >
                             {bonus.title}
                           </strong>
-                          <span className="text-[10px] font-black bg-pink-100 text-pink-700 dark:bg-pink-950/70 dark:text-pink-300 px-2 py-0.5 rounded-full shrink-0">
+                          <span className="text-[8.5px] font-black bg-pink-100 text-pink-700 dark:bg-pink-950/70 dark:text-pink-300 px-1.5 py-0.1 rounded shrink-0 border border-pink-200/50 dark:border-pink-900/50">
                             {bonus.badge || bonus.type}
                           </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground line-clamp-1">
-                          {bonus.description}
-                        </p>
-                        <div className="flex items-center gap-3 pt-0.5">
-                          {bonus.content && (
-                            <button
-                              type="button"
-                              onClick={() => downloadBonusHtml(bonus)}
-                              className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline font-black"
-                            >
-                              <Download className="h-2.5 w-2.5" />
-                              Baixar .HTML / PDF
-                            </button>
-                          )}
-                          {bonus.link && (
-                            <a
-                              href={bonus.link}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[10px] text-violet-600 dark:text-violet-400 hover:underline font-bold"
-                            >
-                              <ExternalLink className="h-2.5 w-2.5" />
-                              Link de acesso
-                            </a>
-                          )}
-                        </div>
+                        {bonus.description && (
+                          <p className="text-[10px] text-muted-foreground truncate leading-tight mt-0.5">
+                            {bonus.description}
+                          </p>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      {bonus.content && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => downloadBonusHtml(bonus)}
+                          className="h-7 px-2 rounded-lg text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[11px] font-bold gap-1"
+                          title="Baixar HTML / PDF"
+                        >
+                          <Download className="h-3 w-3" />
+                          <span className="hidden sm:inline">Baixar</span>
+                        </Button>
+                      )}
+                      {bonus.link && (
+                        <a
+                          href={bonus.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-[11px] font-bold"
+                          title="Abrir link de acesso"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          <span className="hidden sm:inline">Link</span>
+                        </a>
+                      )}
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
                         onClick={() => handleStartEdit(bonus)}
-                        className="h-8 w-8 p-0 rounded-lg text-muted-foreground hover:text-foreground"
+                        className="h-7 w-7 p-0 rounded-lg text-muted-foreground hover:text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/50"
+                        title="Editar bônus"
                       >
-                        <Edit2 className="h-3.5 w-3.5" />
+                        <Edit2 className="h-3 w-3" />
                       </Button>
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
                         onClick={() => handleDeleteItem(bonus.id)}
-                        className="h-8 w-8 p-0 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        className="h-7 w-7 p-0 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        title="Excluir bônus"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3 w-3" />
                       </Button>
                     </div>
                   </div>
