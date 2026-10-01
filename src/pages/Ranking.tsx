@@ -15,7 +15,10 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Button } from '@/components/ui/button'
 import { MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
+import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
+import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
 import { cn } from '@/lib/utils'
@@ -29,6 +32,22 @@ export default function Ranking() {
   const [hallOfFame, setHallOfFame] = useState<ChallengeHallOfFameItem[]>([])
   const [tab, setTab] = useState<'month' | 'all' | 'simulado' | 'records'>('month')
   const [loading, setLoading] = useState(true)
+  const [guestDialogOpen, setGuestDialogOpen] = useState(false)
+  const [guestDialogAction, setGuestDialogAction] = useState<
+    'curtir' | 'comentar' | 'publicar' | 'participar' | 'compartilhar'
+  >('participar')
+  const [guestDialogTitle, setGuestDialogTitle] = useState<string | undefined>()
+  const [guestDialogDescription, setGuestDialogDescription] = useState<string | undefined>()
+
+  const handleGuestAction = (
+    title = 'Participe da Comunidade MudarCurso!',
+    description = 'Crie sua conta gratuita para competir no ranking, responder simulados, ganhar XP e desbloquear recompensas exclusivas.',
+  ) => {
+    setGuestDialogTitle(title)
+    setGuestDialogDescription(description)
+    setGuestDialogAction('participar')
+    setGuestDialogOpen(true)
+  }
 
   useEffect(() => {
     Promise.all([listUsers(), listWeeklyQuizRanking(), listChallengeHallOfFame()])
@@ -57,6 +76,40 @@ export default function Ranking() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
+      {/* Header Convidativo com variante visitante se não-logado */}
+      <StudentProfileHeader user={user} redirectPath="/comunidade/ranking" />
+
+      {/* Banner vitrine caso visitante */}
+      {!user && (
+        <Surface className="p-4 sm:p-5 border-violet-200 dark:border-violet-900/60 bg-gradient-to-r from-violet-500/10 via-pink-500/10 to-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+              <Trophy className="h-5 w-5" />
+            </span>
+            <div>
+              <h3 className="text-sm font-black text-foreground">
+                Vitrine Pública de Alunos e Destaques 🏆
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Você está visualizando a classificação em modo leitura. Crie sua conta para pontuar!
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            onClick={() =>
+              handleGuestAction(
+                'Entre no Ranking da Comunidade!',
+                'Crie sua conta gratuita para competir no ranking, responder simulados e acumular XP.',
+              )
+            }
+            className="rounded-full bg-gradient-to-r from-violet-600 to-pink-600 text-white text-xs font-black shadow-sm shrink-0"
+          >
+            Quero pontuar no ranking
+          </Button>
+        </Surface>
+      )}
+
       <PageHeader
         eyebrow="CLASSIFICAÇÃO DA COMUNIDADE"
         title="Ranking"
@@ -415,6 +468,15 @@ export default function Ranking() {
           </Surface>
         </>
       )}
+      {/* Dialog de convite contextual para visitantes */}
+      <GuestAuthDialog
+        open={guestDialogOpen}
+        onOpenChange={setGuestDialogOpen}
+        action={guestDialogAction}
+        customTitle={guestDialogTitle}
+        customDescription={guestDialogDescription}
+        redirectPath="/comunidade/ranking"
+      />
     </div>
   )
 }

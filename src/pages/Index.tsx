@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  ArrowRight,
   Award,
   BarChart3,
   BookOpen,
@@ -15,9 +16,11 @@ import {
   Flame,
   Gift,
   GraduationCap,
+  Heart,
   HeartHandshake,
   Link2,
   Medal,
+  MessageSquare,
   MessageSquareText,
   Palette,
   PartyPopper,
@@ -54,6 +57,7 @@ import {
   listMissions,
   listMoods,
   listRewards,
+  listPosts,
   listTopDownloadedMaterialsOfWeek,
   listUsers,
   localDateKey,
@@ -66,6 +70,7 @@ import type {
   MoodRecord,
   MoodValue,
   OnboardingStep,
+  PostRecord,
   RewardRecord,
   StudyMaterialRecord,
   UserOnboardingRecord,
@@ -289,6 +294,7 @@ export default function Index() {
   const [moods, setMoods] = useState<MoodRecord[]>([])
   const [stats, setStats] = useState({ posts: 0, likes: 0, comments: 0, events: 0, activeDays: 0 })
   const [topMaterials, setTopMaterials] = useState<StudyMaterialRecord[]>([])
+  const [recentPosts, setRecentPosts] = useState<PostRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [savingMood, setSavingMood] = useState(false)
   const [confetti, setConfetti] = useState(false)
@@ -330,6 +336,7 @@ export default function Index() {
       dashboardStats(),
       loadOnboardingData(),
       listTopDownloadedMaterialsOfWeek(5),
+      listPosts(1, 3).catch(() => ({ items: [] as PostRecord[] })),
     ])
       .then(
         ([
@@ -342,6 +349,7 @@ export default function Index() {
           statRows,
           _onb,
           topMatRows,
+          postsResult,
         ]) => {
           setUsers(userRows)
           setMissions(missionRows)
@@ -351,6 +359,7 @@ export default function Index() {
           setMoods(moodRows)
           setStats(statRows)
           setTopMaterials(topMatRows || [])
+          setRecentPosts((postsResult as any)?.items || [])
         },
       )
       .catch(() => toast.error('Não foi possível carregar todos os dados da comunidade.'))
@@ -482,6 +491,99 @@ export default function Index() {
       <div className="space-y-6">
         {/* Cabeçalho do perfil do aluno compartilhado */}
         <StudentProfileHeader user={current} rankingPosition={position} />
+
+        {/* Card Destaque: Comunidade MudarCurso & Feed Aberto com Preview Real */}
+        <section className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-br from-violet-600 via-purple-600 to-pink-500 p-6 sm:p-7 text-white shadow-xl shadow-violet-500/10">
+          <div className="absolute -right-10 -top-10 h-56 w-56 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+          <div className="absolute -left-10 -bottom-10 h-56 w-56 rounded-full bg-pink-400/20 blur-2xl pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl space-y-2.5">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-black tracking-wide backdrop-blur-md">
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                <span>FEED PÚBLICO ABERTO · SEM CADASTRO</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
+                Conheça a Comunidade MudarCurso 🎓
+              </h2>
+              <p className="text-sm sm:text-base text-violet-100/95 font-medium leading-relaxed">
+                Veja as publicações, resumos compartilhados, conquistas e trocas de experiências dos
+                nossos alunos — grátis, aberto e sem precisar de cadastro prévio.
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Button
+                  asChild
+                  className="rounded-full bg-white text-violet-950 hover:bg-violet-50 font-black text-sm shadow-lg h-11 px-6 group"
+                >
+                  <Link to="/comunidade/feed">
+                    Acessar o Feed Completo
+                    <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="rounded-full border-white/30 bg-white/10 text-white hover:bg-white/20 font-bold text-sm h-11 px-5 backdrop-blur-md"
+                >
+                  <Link to="/comunidade/ranking">
+                    <Trophy className="mr-2 h-4 w-4 text-amber-300" />
+                    Ver Ranking
+                  </Link>
+                </Button>
+              </div>
+            </div>
+
+            {/* Preview real das últimas publicações */}
+            {recentPosts.length > 0 && (
+              <div className="w-full lg:max-w-sm space-y-2.5 shrink-0">
+                <div className="flex items-center justify-between text-xs font-black text-violet-200">
+                  <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+                    <MessageSquareText className="h-3.5 w-3.5 text-pink-300" />
+                    Últimas do feed
+                  </span>
+                  <Link to="/comunidade/feed" className="hover:underline flex items-center gap-1">
+                    Ver mais <ChevronRight className="h-3 w-3" />
+                  </Link>
+                </div>
+                <div className="space-y-2">
+                  {recentPosts.slice(0, 3).map((post) => (
+                    <Link
+                      key={post.id}
+                      to="/comunidade/feed"
+                      className="block rounded-2xl bg-white/10 hover:bg-white/15 p-3 backdrop-blur-md border border-white/10 transition-all hover:-translate-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <MemberAvatar
+                            user={post.expand?.author as UserRecord}
+                            size="sm"
+                            className="ring-1 ring-white/30 shrink-0"
+                          />
+                          <span className="text-xs font-black truncate">
+                            {post.expand?.author?.name || 'Membro'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 text-[11px] text-violet-200 font-bold">
+                          <span className="flex items-center gap-1">
+                            <Heart className="h-3 w-3 fill-pink-400 text-pink-400" />
+                            {post.likes_count || 0}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MessageSquare className="h-3 w-3 text-violet-200" />
+                            {post.comments_count || 0}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-xs text-violet-100 line-clamp-2 leading-snug">
+                        {post.content}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
 
         <div className="dashboard-grid">
           <aside className="gamification-rail">

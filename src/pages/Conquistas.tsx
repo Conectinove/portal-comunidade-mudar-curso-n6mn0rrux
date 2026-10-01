@@ -4,7 +4,11 @@ import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Button } from '@/components/ui/button'
 import { PageHeader, Surface } from '@/components/community/CommunityUI'
+import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
+import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
+import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import { listAchievements, listBadges } from '@/services/community'
 import type { AchievementRecord, BadgeRecord } from '@/types/community'
@@ -55,12 +59,26 @@ const badgeDetails = [
 ]
 
 export default function Conquistas() {
+  const { user } = useAuth()
   const [searchParams] = useSearchParams()
   const [tab, setTab] = useState<'achievements' | 'badges'>(
     searchParams.get('aba') === 'crachas' ? 'badges' : 'achievements',
   )
   const [achievements, setAchievements] = useState<AchievementRecord[]>([])
   const [badges, setBadges] = useState<BadgeRecord[]>([])
+  const [guestDialogOpen, setGuestDialogOpen] = useState(false)
+  const [guestDialogTitle, setGuestDialogTitle] = useState<string | undefined>()
+  const [guestDialogDescription, setGuestDialogDescription] = useState<string | undefined>()
+
+  const handleGuestAction = (
+    title = 'Desbloqueie suas Conquistas!',
+    description = 'Crie sua conta gratuita para cumprir desafios, desbloquear crachás exclusivos e registrar seus marcos no Planner 360.',
+  ) => {
+    setGuestDialogTitle(title)
+    setGuestDialogDescription(description)
+    setGuestDialogOpen(true)
+  }
+
   useEffect(() => {
     Promise.all([listAchievements(), listBadges()])
       .then(([a, b]) => {
@@ -72,6 +90,40 @@ export default function Conquistas() {
 
   return (
     <div className="space-y-5">
+      {/* Header Convidativo com variante visitante se não-logado */}
+      <StudentProfileHeader user={user} redirectPath="/comunidade/conquistas" />
+
+      {/* Banner vitrine caso visitante */}
+      {!user && (
+        <Surface className="p-4 sm:p-5 border-violet-200 dark:border-violet-900/60 bg-gradient-to-r from-violet-500/10 via-pink-500/10 to-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+              <Medal className="h-5 w-5" />
+            </span>
+            <div>
+              <h3 className="text-sm font-black text-foreground">
+                Vitrine Pública de Conquistas & Crachás 🎖️
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Veja as insígnias e marcos disponíveis para alunos da Comunidade MudarCurso.
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            onClick={() =>
+              handleGuestAction(
+                'Comece a Colecionar Insígnias!',
+                'Crie sua conta grátis para desbloquear suas próprias conquistas e exibir seus crachás.',
+              )
+            }
+            className="rounded-full bg-gradient-to-r from-violet-600 to-pink-600 text-white text-xs font-black shadow-sm shrink-0"
+          >
+            Quero colecionar crachás
+          </Button>
+        </Surface>
+      )}
+
       <PageHeader
         eyebrow="CELEBRE CADA PASSO"
         title="Conquistas & Crachás"
@@ -96,7 +148,18 @@ export default function Conquistas() {
             return (
               <Surface
                 key={fallback.key}
-                className={cn('achievement-card card-lift', !unlocked && 'locked')}
+                onClick={() => {
+                  if (!user) {
+                    handleGuestAction(
+                      `Conquista: ${record?.label || fallback.label}`,
+                      `Para desbloquear esta conquista e ganhar +${record?.xp_reward ?? fallback.xp_reward} XP, crie sua conta grátis na comunidade!`,
+                    )
+                  }
+                }}
+                className={cn(
+                  'achievement-card card-lift transition-transform cursor-pointer',
+                  !unlocked && 'locked',
+                )}
               >
                 <span className="achievement-icon">{unlocked ? <Award /> : <Lock />}</span>
                 {!unlocked && <Lock className="lock-overlay h-4 w-4" />}
@@ -104,11 +167,20 @@ export default function Conquistas() {
                 <p>
                   {unlocked
                     ? `Desbloqueada em ${new Date(record!.unlocked_at!).toLocaleDateString('pt-BR')}`
-                    : 'Continue participando para desbloquear.'}
+                    : user
+                      ? 'Continue participando para desbloquear.'
+                      : 'Cadastre-se para desbloquear esta conquista.'}
                 </p>
-                <span className="soft-badge mt-4">
-                  <Star className="mr-1 h-3 w-3" />+{record?.xp_reward ?? fallback.xp_reward} XP
-                </span>
+                <div className="mt-4 flex items-center justify-between">
+                  <span className="soft-badge">
+                    <Star className="mr-1 h-3 w-3" />+{record?.xp_reward ?? fallback.xp_reward} XP
+                  </span>
+                  {!user && (
+                    <span className="text-[10px] font-black text-violet-600 dark:text-violet-400">
+                      Ver detalhes →
+                    </span>
+                  )}
+                </div>
               </Surface>
             )
           })}
@@ -127,9 +199,17 @@ export default function Conquistas() {
                 <Tooltip key={fallback.key}>
                   <TooltipTrigger asChild>
                     <Surface
+                      onClick={() => {
+                        if (!user) {
+                          handleGuestAction(
+                            `Crachá: ${record?.label || fallback.label}`,
+                            fallback.detail + ' Crie sua conta grátis para conquistar!',
+                          )
+                        }
+                      }}
                       className={cn(
-                        'p-5 text-center card-lift',
-                        !unlocked && 'opacity-45 grayscale',
+                        'p-5 text-center card-lift cursor-pointer',
+                        !unlocked && 'opacity-70 dark:opacity-60',
                       )}
                     >
                       <span
@@ -142,7 +222,7 @@ export default function Conquistas() {
                       </span>
                       <h3 className="mt-3 font-black">{record?.label || fallback.label}</h3>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {unlocked ? 'Conquistado' : 'Bloqueado'}
+                        {unlocked ? 'Conquistado' : user ? 'Bloqueado' : 'Exclusivo para membros'}
                       </p>
                     </Surface>
                   </TooltipTrigger>
@@ -155,6 +235,15 @@ export default function Conquistas() {
           </div>
         </>
       )}
+      {/* Dialog de autenticação para visitantes */}
+      <GuestAuthDialog
+        open={guestDialogOpen}
+        onOpenChange={setGuestDialogOpen}
+        action="participar"
+        customTitle={guestDialogTitle}
+        customDescription={guestDialogDescription}
+        redirectPath="/comunidade/conquistas"
+      />
     </div>
   )
 }

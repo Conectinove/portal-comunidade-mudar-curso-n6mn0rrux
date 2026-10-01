@@ -250,7 +250,10 @@ export default function Layout() {
 
   // Rotas públicas que podem ser acessadas por visitantes sem login
   const isPublicRoute =
-    location.pathname === '/comunidade/feed' || location.pathname === '/comunidade/eventos'
+    location.pathname === '/comunidade/feed' ||
+    location.pathname === '/comunidade/eventos' ||
+    location.pathname === '/comunidade/ranking' ||
+    location.pathname === '/comunidade/conquistas'
 
   // Se o usuário não estiver logado e não for embed nem rota pública, redirecionar para /login
   if (!user && !isEmbed && !isPublicRoute)
@@ -301,6 +304,8 @@ export default function Layout() {
         { label: 'Criar conta grátis', icon: UserPlus, path: '/login?mode=signup' },
         { label: 'Entrar na comunidade', icon: User, path: '/login?mode=login' },
         { label: 'Feed da Comunidade', icon: MessageSquareText, path: '/comunidade/feed' },
+        { label: 'Ranking Público', icon: Trophy, path: '/comunidade/ranking' },
+        { label: 'Vitrine de Conquistas', icon: BookOpenCheck, path: '/comunidade/conquistas' },
         { label: 'Eventos da Comunidade', icon: CalendarDays, path: '/comunidade/eventos' },
       ]
 

@@ -4766,3 +4766,55 @@ export async function saveUserIntegrationData<T = any>(
 export async function deleteUserIntegrationData(id: string): Promise<boolean> {
   return pb.collection('user_integrations_data').delete(id)
 }
+
+// ============================================================================
+// RASTREAMENTO LEVE DE ORIGEM DE CADASTRO (SIGNUP TRACKING)
+// ============================================================================
+
+export interface SignupTrackingRecord {
+  id: string
+  user?: string
+  user_email?: string
+  user_name?: string
+  source: string
+  utm_source?: string
+  utm_campaign?: string
+  origin_path?: string
+  referrer?: string
+  created: string
+  updated: string
+}
+
+export async function recordSignupTracking(data: {
+  user?: string
+  user_email?: string
+  user_name?: string
+  source: string
+  utm_source?: string
+  utm_campaign?: string
+  origin_path?: string
+  referrer?: string
+}): Promise<SignupTrackingRecord | null> {
+  try {
+    return await pb.collection<SignupTrackingRecord>('signup_tracking').create(data)
+  } catch (err) {
+    console.warn('Erro ao registrar signup_tracking:', err)
+    return null
+  }
+}
+
+export async function listSignupTracking(days = 30): Promise<SignupTrackingRecord[]> {
+  try {
+    const cutoffDate = new Date()
+    cutoffDate.setDate(cutoffDate.getDate() - days)
+    const cutoffIso = cutoffDate.toISOString()
+
+    return await pb.collection<SignupTrackingRecord>('signup_tracking').getFullList({
+      filter: `created >= "${cutoffIso}"`,
+      sort: '-created',
+    })
+  } catch (err) {
+    console.warn('Erro ao listar signup_tracking:', err)
+    return []
+  }
+}
