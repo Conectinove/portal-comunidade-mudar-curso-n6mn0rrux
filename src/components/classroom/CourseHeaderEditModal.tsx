@@ -32,7 +32,15 @@ export function CourseHeaderEditModal({
   // Sincronizar ao abrir
   React.useEffect(() => {
     if (open) {
-      setFormData({ ...settings })
+      setFormData({
+        ...settings,
+        modulesCount: settings.modulesCount || 11,
+        lessonsCount: settings.lessonsCount || 24,
+        turboBadge:
+          settings.turboBadge && settings.turboBadge !== 'DEMO'
+            ? settings.turboBadge
+            : 'IA OFICIAL',
+      })
     }
   }, [open, settings])
 
@@ -102,11 +110,12 @@ export function CourseHeaderEditModal({
             </div>
             <div>
               <label className="text-xs font-bold text-muted-foreground block mb-1">
-                Selo Turbo / Demo
+                Selo do Gerador Turbo
               </label>
               <Input
                 value={formData.turboBadge}
                 onChange={(e) => setFormData({ ...formData, turboBadge: e.target.value })}
+                placeholder="Ex: IA OFICIAL, PRO, NOVO"
                 className="h-10 rounded-xl"
               />
             </div>

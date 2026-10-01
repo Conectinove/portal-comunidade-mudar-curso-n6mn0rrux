@@ -4375,7 +4375,48 @@ export async function updateCourseModule(
 
 export async function getCourseHeaderSettings(
   key = 'course_informatica_header',
+  courseSlug = 'domine-informatica',
 ): Promise<import('@/types/community').CourseHeaderSettings> {
+  // 1. Tentar ler da coleção dedicada course_customizations
+  try {
+    const custom = await pb
+      .collection('course_customizations')
+      .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+        `course_slug = "${courseSlug}"`,
+        { requestKey: null },
+      )
+    if (custom?.course_settings && Object.keys(custom.course_settings).length > 0) {
+      return {
+        title: custom.course_settings.title || 'Informática Essencial',
+        tagline:
+          custom.course_settings.tagline ||
+          'Portfólio + rotinas digitais. Domine o computador do zero!',
+        highlightQuote: custom.course_settings.highlightQuote || 'Domine o computador do zero! 💻',
+        badgeProgram: custom.course_settings.badgeProgram || '🎓 Programa Completo',
+        badgeTrack: custom.course_settings.badgeTrack || '⭐ Freelancer Digital',
+        turboBadge: custom.course_settings.turboBadge || 'IA OFICIAL',
+        totalHours: custom.course_settings.totalHours || '6h',
+        modulesCount: custom.course_settings.modulesCount || 11,
+        lessonsCount: custom.course_settings.lessonsCount || 24,
+        bonusInfo:
+          custom.course_settings.bonusInfo ||
+          'Acesso vitalício aos modelos em PDF e tutoriais de apoio',
+        customMessage:
+          custom.course_settings.customMessage ||
+          'Certificação inclusa reconhecida pelo mercado de trabalho',
+        colorPreset: custom.course_settings.colorPreset || 'roxo-rosa',
+        welcomeMessage:
+          custom.course_settings.welcomeMessage ||
+          'Boas-vindas à Sala de Aula! Siga os módulos com constância para conquistar seu certificado.',
+        requireSequentialProgress: custom.course_settings.requireSequentialProgress ?? true,
+        sequentialPassingScore: custom.course_settings.sequentialPassingScore ?? 80,
+      }
+    }
+  } catch {
+    /* fallback to app_settings or defaults */
+  }
+
+  // 2. Fallback para app_settings
   try {
     const rec = await pb
       .collection('app_settings')
@@ -4383,32 +4424,70 @@ export async function getCourseHeaderSettings(
         requestKey: null,
       })
     if (rec?.value_text) {
-      return JSON.parse(rec.value_text)
+      const parsed = JSON.parse(rec.value_text)
+      return {
+        ...parsed,
+        modulesCount: parsed.modulesCount || 11,
+        lessonsCount: parsed.lessonsCount || 24,
+        turboBadge:
+          parsed.turboBadge && parsed.turboBadge !== 'DEMO' ? parsed.turboBadge : 'IA OFICIAL',
+      }
     }
   } catch {
-    /* intentionally ignored */
+    /* fallback */
   }
+
   return {
     title: 'Informática Essencial',
     tagline: 'Portfólio + rotinas digitais. Domine o computador do zero!',
     highlightQuote: 'Domine o computador do zero! 💻',
     badgeProgram: '🎓 Programa Completo',
     badgeTrack: '⭐ Freelancer Digital',
-    turboBadge: 'DEMO',
+    turboBadge: 'IA OFICIAL',
     totalHours: '6h',
-    modulesCount: 6,
+    modulesCount: 11,
     lessonsCount: 24,
     bonusInfo: 'Acesso vitalício aos modelos em PDF e tutoriais de apoio',
     customMessage: 'Certificação inclusa reconhecida pelo mercado de trabalho',
+    colorPreset: 'roxo-rosa',
+    welcomeMessage:
+      'Boas-vindas à Sala de Aula! Siga os módulos com constância para conquistar seu certificado.',
+    requireSequentialProgress: true,
+    sequentialPassingScore: 80,
   }
 }
 
 export async function saveCourseHeaderSettings(
   settings: Partial<import('@/types/community').CourseHeaderSettings>,
   key = 'course_informatica_header',
+  courseSlug = 'domine-informatica',
 ): Promise<void> {
-  const current = await getCourseHeaderSettings(key)
+  const current = await getCourseHeaderSettings(key, courseSlug)
   const merged = { ...current, ...settings }
+
+  // 1. Salvar na coleção dedicada course_customizations
+  try {
+    const existingCustom = await pb
+      .collection('course_customizations')
+      .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+        `course_slug = "${courseSlug}"`,
+        { requestKey: null },
+      )
+    if (existingCustom?.id) {
+      await pb.collection('course_customizations').update(existingCustom.id, {
+        course_settings: merged,
+      })
+    } else {
+      await pb.collection('course_customizations').create({
+        course_slug: courseSlug,
+        course_settings: merged,
+      })
+    }
+  } catch (err) {
+    console.warn('Erro ao salvar course_settings em course_customizations:', err)
+  }
+
+  // 2. Sincronizar em app_settings para compatibilidade legada
   const jsonStr = JSON.stringify(merged)
   try {
     const existing = await pb
@@ -4423,15 +4502,218 @@ export async function saveCourseHeaderSettings(
       })
       return
     }
+    await pb.collection('app_settings').create({
+      key,
+      value_text: jsonStr,
+      value_bool: true,
+      description: 'Configurações visuais do cabeçalho do curso',
+    })
   } catch {
-    /* fallback to create */
+    /* ok */
   }
-  await pb.collection('app_settings').create({
-    key,
-    value_text: jsonStr,
-    value_bool: true,
-    description: 'Configurações visuais do cabeçalho do curso',
-  })
+}
+
+// ============================================================================
+// BÔNUS, TEMPLATE DE CERTIFICADO E CARTEIRINHA
+// ============================================================================
+
+export async function getCourseBonuses(
+  courseSlug = 'domine-informatica',
+): Promise<import('@/types/community').CourseBonusItem[]> {
+  try {
+    const custom = await pb
+      .collection('course_customizations')
+      .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+        `course_slug = "${courseSlug}"`,
+        { requestKey: null },
+      )
+    if (Array.isArray(custom?.bonuses) && custom.bonuses.length > 0) {
+      return custom.bonuses
+    }
+  } catch {
+    /* fallback to defaults */
+  }
+
+  return [
+    {
+      id: 'bonus_1',
+      title: 'Apostila Completa em PDF: Guia do Iniciante Digital',
+      description:
+        'Material complementar com passo a passo ilustrado de todas as rotinas e atalhos de teclado essenciais.',
+      type: 'PDF',
+      link: 'https://www.mudarcurso.com.br/planner-360.html?v=0',
+      badge: 'PDF Exclusivo',
+      active: true,
+    },
+    {
+      id: 'bonus_2',
+      title: 'Planilha Inteligente de Controle Financeiro Pessoal & Familiar',
+      description:
+        'Modelo pronto em Excel e Google Planilhas com fórmulas pré-configuradas e gráficos automáticos.',
+      type: 'Planilha',
+      link: 'https://www.mudarcurso.com.br/planner-360.html?v=0',
+      badge: 'Excel / Sheets',
+      active: true,
+    },
+    {
+      id: 'bonus_3',
+      title: 'Pacote de 5 Templates Profissionais de Currículo Moderno',
+      description: 'Modelos testados para aprovação em triagens de RH e recrutamento de empresas.',
+      type: 'Template',
+      link: 'https://www.mudarcurso.com.br/planner-360.html?v=0',
+      badge: 'Word / Docs',
+      active: true,
+    },
+    {
+      id: 'bonus_4',
+      title: 'Acesso VIP à Comunidade de Alunos & Suporte com Tutores',
+      description:
+        'Tire dúvidas em tempo real, participe dos desafios semanais e receba feedback de especialistas.',
+      type: 'Comunidade',
+      link: '/comunidade/feed',
+      badge: 'Grupo VIP',
+      active: true,
+    },
+  ]
+}
+
+export async function saveCourseBonuses(
+  bonuses: import('@/types/community').CourseBonusItem[],
+  courseSlug = 'domine-informatica',
+): Promise<void> {
+  const existingCustom = await pb
+    .collection('course_customizations')
+    .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+      `course_slug = "${courseSlug}"`,
+      { requestKey: null },
+    )
+    .catch(() => null)
+
+  if (existingCustom?.id) {
+    await pb.collection('course_customizations').update(existingCustom.id, {
+      bonuses,
+    })
+  } else {
+    await pb.collection('course_customizations').create({
+      course_slug: courseSlug,
+      bonuses,
+    })
+  }
+}
+
+export async function getCourseCertificateTemplate(
+  courseSlug = 'domine-informatica',
+): Promise<import('@/types/community').CourseCertificateTemplate> {
+  try {
+    const custom = await pb
+      .collection('course_customizations')
+      .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+        `course_slug = "${courseSlug}"`,
+        { requestKey: null },
+      )
+    if (custom?.certificate_template) {
+      return custom.certificate_template
+    }
+  } catch {
+    /* fallback to defaults */
+  }
+
+  return {
+    titleText: 'CERTIFICADO DE CONCLUSÃO',
+    instituteName: 'COMUNIDADE MUDARCURSO · PLANNER 360',
+    programSubtitle: 'Programa Oficial de Capacitação, Foco e Constância nos Estudos',
+    signer1Name: 'Comunidade MudarCurso',
+    signer1Role: 'Coordenação Pedagógica & Metodologia 360',
+    signer2Name: 'Instituto Conectinove Educação',
+    signer2Role: 'Direção Acadêmica & Certificação Oficial',
+    completionText:
+      'concluiu com êxito todas as 24 aulas práticas e teóricas da Formação Oficial de Informática Essencial na Sala de Aula da Comunidade MudarCurso, perfazendo a carga horária de 6 horas de estudos práticos.',
+    durationHours: 6,
+    colorPreset: 'roxo-rosa',
+    layoutStyle: 'gradiente',
+    showScore: true,
+    minPassingScore: 80,
+  }
+}
+
+export async function saveCourseCertificateTemplate(
+  template: import('@/types/community').CourseCertificateTemplate,
+  courseSlug = 'domine-informatica',
+): Promise<void> {
+  const existingCustom = await pb
+    .collection('course_customizations')
+    .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+      `course_slug = "${courseSlug}"`,
+      { requestKey: null },
+    )
+    .catch(() => null)
+
+  if (existingCustom?.id) {
+    await pb.collection('course_customizations').update(existingCustom.id, {
+      certificate_template: template,
+    })
+  } else {
+    await pb.collection('course_customizations').create({
+      course_slug: courseSlug,
+      certificate_template: template,
+    })
+  }
+}
+
+export async function getCourseIdCardTemplate(
+  courseSlug = 'domine-informatica',
+): Promise<import('@/types/community').CourseIdCardTemplate> {
+  try {
+    const custom = await pb
+      .collection('course_customizations')
+      .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+        `course_slug = "${courseSlug}"`,
+        { requestKey: null },
+      )
+    if (custom?.idcard_template) {
+      return custom.idcard_template
+    }
+  } catch {
+    /* fallback to defaults */
+  }
+
+  return {
+    programName: 'Comunidade MudarCurso',
+    instituteSubtitle: 'Planner 360 · Aluno Oficial',
+    validityText: 'Dezembro / 2027',
+    colorPreset: 'roxo-rosa',
+    showQrCode: true,
+    showMatricula: true,
+    showTurma: true,
+    showLevel: true,
+    matriculaPrefix: 'MC-INF',
+    turmaName: 'Turma 2026.2 - Presencial & EAD',
+    layoutStyle: 'vertical-cracha',
+  }
+}
+
+export async function saveCourseIdCardTemplate(
+  template: import('@/types/community').CourseIdCardTemplate,
+  courseSlug = 'domine-informatica',
+): Promise<void> {
+  const existingCustom = await pb
+    .collection('course_customizations')
+    .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+      `course_slug = "${courseSlug}"`,
+      { requestKey: null },
+    )
+    .catch(() => null)
+
+  if (existingCustom?.id) {
+    await pb.collection('course_customizations').update(existingCustom.id, {
+      idcard_template: template,
+    })
+  } else {
+    await pb.collection('course_customizations').create({
+      course_slug: courseSlug,
+      idcard_template: template,
+    })
+  }
 }
 
 export interface TurboSuggestionItem {

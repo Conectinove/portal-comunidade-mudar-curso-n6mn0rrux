@@ -146,7 +146,7 @@ export default function Conquistas() {
             const record = achievements.find((item) => item.key === fallback.key)
             const unlocked = Boolean(record?.unlocked_at)
             return (
-              <Surface
+              <div
                 key={fallback.key}
                 onClick={() => {
                   if (!user) {
@@ -157,7 +157,7 @@ export default function Conquistas() {
                   }
                 }}
                 className={cn(
-                  'achievement-card card-lift transition-transform cursor-pointer',
+                  'achievement-card card-lift transition-transform cursor-pointer surface',
                   !unlocked && 'locked',
                 )}
               >
@@ -181,7 +181,7 @@ export default function Conquistas() {
                     </span>
                   )}
                 </div>
-              </Surface>
+              </div>
             )
           })}
         </div>
@@ -198,7 +198,7 @@ export default function Conquistas() {
               return (
                 <Tooltip key={fallback.key}>
                   <TooltipTrigger asChild>
-                    <Surface
+                    <div
                       onClick={() => {
                         if (!user) {
                           handleGuestAction(
@@ -208,7 +208,7 @@ export default function Conquistas() {
                         }
                       }}
                       className={cn(
-                        'p-5 text-center card-lift cursor-pointer',
+                        'p-5 text-center card-lift cursor-pointer surface rounded-2xl',
                         !unlocked && 'opacity-70 dark:opacity-60',
                       )}
                     >
@@ -224,7 +224,7 @@ export default function Conquistas() {
                       <p className="mt-1 text-xs text-muted-foreground">
                         {unlocked ? 'Conquistado' : user ? 'Bloqueado' : 'Exclusivo para membros'}
                       </p>
-                    </Surface>
+                    </div>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-52 text-center">
                     <p>{fallback.detail}</p>

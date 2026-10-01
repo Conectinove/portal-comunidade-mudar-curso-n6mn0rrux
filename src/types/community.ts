@@ -1627,6 +1627,65 @@ export interface CourseHeaderSettings {
   lessonsCount: number
   bonusInfo?: string
   customMessage?: string
+  // Opções de personalização avançadas
+  colorPreset?: 'roxo-rosa' | 'violeta-deep' | 'rosa-pink' | 'indigo-azul'
+  welcomeMessage?: string
+  requireSequentialProgress?: boolean
+  sequentialPassingScore?: number
+}
+
+export type CourseBonusType = 'PDF' | 'Planilha' | 'Template' | 'Comunidade' | 'Outro'
+
+export interface CourseBonusItem {
+  id: string
+  title: string
+  description: string
+  type: CourseBonusType
+  link: string
+  badge?: string
+  active?: boolean
+}
+
+export interface CourseCertificateTemplate {
+  titleText: string
+  instituteName: string
+  programSubtitle: string
+  signer1Name: string
+  signer1Role: string
+  signer2Name: string
+  signer2Role: string
+  completionText: string
+  durationHours: number
+  colorPreset: 'roxo-rosa' | 'violeta' | 'dourado' | 'azul'
+  layoutStyle: 'gradiente' | 'moderno' | 'classico'
+  showScore: boolean
+  minPassingScore: number
+}
+
+export interface CourseIdCardTemplate {
+  programName: string
+  instituteSubtitle: string
+  validityText: string
+  colorPreset: 'roxo-rosa' | 'violeta' | 'dourado' | 'azul'
+  showQrCode: boolean
+  showMatricula: boolean
+  showTurma: boolean
+  showLevel: boolean
+  matriculaPrefix: string
+  turmaName: string
+  layoutStyle: 'vertical-cracha' | 'cartao-horizontal'
+}
+
+export interface CourseCustomizationRecord {
+  id?: string
+  course_slug: string
+  course_id?: string
+  bonuses?: CourseBonusItem[]
+  course_settings?: Partial<CourseHeaderSettings>
+  certificate_template?: CourseCertificateTemplate
+  idcard_template?: CourseIdCardTemplate
+  created?: string
+  updated?: string
 }
 
 export interface CashFlowRecord {

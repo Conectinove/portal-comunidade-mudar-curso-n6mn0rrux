@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import {
   Lock,
   CheckCircle2,
@@ -35,6 +35,13 @@ import { ConectinoveEditModal } from './ConectinoveEditModal'
 import { ModuleExamModal, type QuizQuestionItem } from './ModuleExamModal'
 import { LessonEditorModal } from './LessonEditorModal'
 import { CourseTurboGeneratorModal } from './CourseTurboGeneratorModal'
+import { CourseCustomizerModal } from './CourseCustomizerModal'
+import { CourseBonusModal } from './CourseBonusModal'
+import { CourseCertificateEditorModal } from './CourseCertificateEditorModal'
+import { CourseIdCardEditorModal } from './CourseIdCardEditorModal'
+import { getCourseBonuses } from '@/services/community'
+import { CourseBonusItem } from '@/types/community'
+import { Gift, ExternalLink, FileSpreadsheet, LayoutTemplate, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -84,11 +91,33 @@ export function ModernCourseExperience({
   // Modal Gerador Turbo com IA (Print 1)
   const [turboGeneratorOpen, setTurboGeneratorOpen] = useState(false)
 
+  // Modais Novos de Personalização, Bônus, Certificado e Carteirinha
+  const [customizerModalOpen, setCustomizerModalOpen] = useState(false)
+  const [bonusModalOpen, setBonusModalOpen] = useState(false)
+  const [certificateEditorOpen, setCertificateEditorOpen] = useState(false)
+  const [carteirinhaEditorOpen, setCarteirinhaEditorOpen] = useState(false)
+
+  // Bônus do curso carregados
+  const [courseBonuses, setCourseBonuses] = useState<CourseBonusItem[]>([])
+
+  useEffect(() => {
+    void loadBonuses()
+  }, [])
+
+  const loadBonuses = async () => {
+    try {
+      const b = await getCourseBonuses('domine-informatica')
+      setCourseBonuses(b)
+    } catch {
+      /* ok */
+    }
+  }
+
   // Editor de Aula Admin
   const [lessonToEdit, setLessonToEdit] = useState<ClassroomLessonRecord | null>(null)
   const [lessonEditorOpen, setLessonEditorOpen] = useState(false)
 
-  // Organizar módulos por ordem (garante 6 módulos)
+  // Organizar módulos por ordem
   const sortedModules = useMemo(() => {
     return [...courseModules].sort((a, b) => (a.order || 0) - (b.order || 0))
   }, [courseModules])
@@ -111,10 +140,23 @@ export function ModernCourseExperience({
       .sort((a, b) => (a.order || 0) - (b.order || 0))
 
     sortedModules.forEach((m, idx) => {
-      // Pega 4 aulas para cada módulo baseado no índice
-      const sliceStart = idx * 4
-      const sliceEnd = sliceStart + 4
-      const modLessons = infLessons.slice(sliceStart, sliceEnd)
+      // Se houver 11 módulos e 24 aulas:
+      // Módulo 1 ao 10 têm 2 aulas cada (10 * 2 = 20 aulas)
+      // Módulo 11 (projeto final) tem 4 aulas (20 + 4 = 24 aulas)
+      let modLessons: ClassroomLessonRecord[] = []
+      if (sortedModules.length >= 11) {
+        if (m.order === 11) {
+          modLessons = infLessons.slice(20, 24)
+        } else {
+          const sliceStart = (m.order - 1) * 2
+          modLessons = infLessons.slice(sliceStart, sliceStart + 2)
+        }
+      } else {
+        // Fallback genérico caso haja outra contagem de módulos
+        const sliceStart = idx * 4
+        const sliceEnd = sliceStart + 4
+        modLessons = infLessons.slice(sliceStart, sliceEnd)
+      }
       map.set(m.order, modLessons)
     })
     return map
@@ -144,9 +186,13 @@ export function ModernCourseExperience({
       ).length
       const percentage = total > 0 ? Math.round((completed / total) * 100) : 0
 
-      const isUnlocked = previousModuleUnlockedNext
-      const neededFor80 = Math.ceil(total * 0.8)
-      const remainingToUnlockNext = Math.max(0, neededFor80 - completed)
+      // Verifica se a trava sequencial está ligada
+      const requireSeq = headerSettings.requireSequentialProgress ?? true
+      const passPct = headerSettings.sequentialPassingScore ?? 80
+
+      const isUnlocked = requireSeq ? previousModuleUnlockedNext : true
+      const neededForUnlock = Math.ceil((total * passPct) / 100)
+      const remainingToUnlockNext = Math.max(0, neededForUnlock - completed)
 
       statusMap.set(m.order, {
         total,
@@ -156,8 +202,8 @@ export function ModernCourseExperience({
         remainingToUnlockNext,
       })
 
-      // Regra dos 80% para liberar o próximo módulo
-      previousModuleUnlockedNext = isUnlocked && percentage >= 80
+      // Regra de pontuação para liberar o próximo módulo
+      previousModuleUnlockedNext = isUnlocked && percentage >= passPct
     })
 
     return statusMap
@@ -171,7 +217,22 @@ export function ModernCourseExperience({
   const completedCourseLessons = useMemo(() => {
     return infLessons.filter((l) => progressMap.get(l.id)?.status === 'concluida').length
   }, [infLessons, progressMap])
-  const overallCoursePct = Math.round((completedCourseLessons / totalCourseLessons) * 100)
+  const overallCoursePct =
+    totalCourseLessons > 0 ? Math.round((completedCourseLessons / totalCourseLessons) * 100) : 0
+
+  // Seletor de gradiente de acordo com preset do cabeçalho
+  const headerGradientClass = useMemo(() => {
+    switch (headerSettings.colorPreset) {
+      case 'violeta-deep':
+        return 'from-[#3b0764] via-[#581c87] to-[#7e22ce]'
+      case 'rosa-pink':
+        return 'from-[#831843] via-[#db2777] to-[#f472b6]'
+      case 'indigo-azul':
+        return 'from-[#1e1b4b] via-[#3730a3] to-[#6366f1]'
+      default:
+        return 'from-[#2c4ecf] via-[#524be3] to-[#8031dc]'
+    }
+  }, [headerSettings.colorPreset])
 
   // Ao clicar em um card de módulo
   const handleSelectModule = (mod: CourseModuleRecord) => {
@@ -239,10 +300,52 @@ export function ModernCourseExperience({
         onSaved={onReloadLessons}
       />
 
+      {/* Modais Novos de Personalização e Bônus */}
+      <CourseCustomizerModal
+        open={customizerModalOpen}
+        onClose={() => setCustomizerModalOpen(false)}
+        currentSettings={headerSettings}
+        modules={courseModules}
+        onSaved={(updated) => {
+          onSaveHeaderSettings(updated)
+        }}
+        onModulesReordered={onReloadLessons}
+      />
+
+      <CourseBonusModal
+        open={bonusModalOpen}
+        onClose={() => setBonusModalOpen(false)}
+        courseSlug="domine-informatica"
+        onBonusesUpdated={(updated) => setCourseBonuses(updated)}
+      />
+
+      <CourseCertificateEditorModal
+        open={certificateEditorOpen}
+        onClose={() => setCertificateEditorOpen(false)}
+        courseSlug="domine-informatica"
+        onTemplateSaved={() => {
+          toast.success('Template de certificado atualizado!')
+        }}
+      />
+
+      <CourseIdCardEditorModal
+        open={carteirinhaEditorOpen}
+        onClose={() => setCarteirinhaEditorOpen(false)}
+        courseSlug="domine-informatica"
+        onTemplateSaved={() => {
+          toast.success('Template da carteirinha atualizado!')
+        }}
+      />
+
       {/* ========================================================
-          CABEÇALHO EM GRADIENTE (ROXO -> AZUL) IDÊNTICO AO PRINT 3
+          CABEÇALHO EM GRADIENTE OFICIAL PLANNER 360
           ======================================================== */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#2c4ecf] via-[#524be3] to-[#8031dc] p-6 sm:p-8 text-white shadow-xl">
+      <div
+        className={cn(
+          'relative overflow-hidden rounded-3xl bg-gradient-to-r p-6 sm:p-8 text-white shadow-xl',
+          headerGradientClass,
+        )}
+      >
         {/* Linha Superior: Badges e Botões de Ação Admin + Percentual de Progresso */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -283,10 +386,8 @@ export function ModernCourseExperience({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() =>
-                    toast.info('Personalização de trilha ativa para o perfil de estudos!')
-                  }
-                  className="h-8 rounded-full bg-white/10 hover:bg-white/20 text-white/90 border border-white/15 text-xs font-bold px-3"
+                  onClick={() => setCustomizerModalOpen(true)}
+                  className="h-8 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold px-3 shadow-xs"
                 >
                   🎯 Personalizar Curso
                 </Button>
@@ -294,13 +395,8 @@ export function ModernCourseExperience({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() =>
-                    toast.info(
-                      headerSettings.bonusInfo ||
-                        'Bônus inclusos: Apostila PDF + Suporte com Tutor',
-                    )
-                  }
-                  className="h-8 rounded-full bg-white/10 hover:bg-white/20 text-white/90 border border-white/15 text-xs font-bold px-3"
+                  onClick={() => setBonusModalOpen(true)}
+                  className="h-8 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold px-3 shadow-xs"
                 >
                   🎁 Definir Bônus
                 </Button>
@@ -329,16 +425,16 @@ export function ModernCourseExperience({
             {headerSettings.tagline || 'Portfólio + rotinas digitais. Domine o computador do zero!'}
           </p>
 
-          {/* Metadados: 6 módulos · 24 aulas · 6h */}
+          {/* Metadados: 11 módulos · 24 aulas · 6h */}
           <div className="flex items-center gap-3 text-xs text-white/80 font-bold pt-1">
             <span className="flex items-center gap-1">
               <BookOpen className="h-3.5 w-3.5" />
-              {headerSettings.modulesCount || 6} módulos
+              {headerSettings.modulesCount || sortedModules.length || 11} módulos
             </span>
             <span>·</span>
             <span className="flex items-center gap-1">
               <PlayCircle className="h-3.5 w-3.5" />
-              {headerSettings.lessonsCount || 24} aulas
+              {headerSettings.lessonsCount || totalCourseLessons || 24} aulas
             </span>
             <span>·</span>
             <span className="flex items-center gap-1">
@@ -346,8 +442,14 @@ export function ModernCourseExperience({
               {headerSettings.totalHours || '6h'}
             </span>
           </div>
-        </div>
 
+          {/* Mensagem de Boas-vindas Personalizada do Curso */}
+          {headerSettings.welcomeMessage && (
+            <div className="pt-2 text-xs text-white/95 bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/15">
+              ✨ {headerSettings.welcomeMessage}
+            </div>
+          )}
+        </div>
         {/* Barra de Progresso Roxo/Azul */}
         <div className="mt-5 space-y-1.5">
           <Progress
@@ -374,7 +476,13 @@ export function ModernCourseExperience({
           <Button
             type="button"
             variant="outline"
-            onClick={onOpenCertificate}
+            onClick={() => {
+              if (isAdmin) {
+                setCertificateEditorOpen(true)
+              } else {
+                onOpenCertificate()
+              }
+            }}
             className="h-9 rounded-2xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 shadow-2xs"
           >
             <Award className="h-4 w-4 text-violet-600 dark:text-violet-400" />
@@ -384,7 +492,13 @@ export function ModernCourseExperience({
           <Button
             type="button"
             variant="outline"
-            onClick={onOpenCarteirinha}
+            onClick={() => {
+              if (isAdmin) {
+                setCarteirinhaEditorOpen(true)
+              } else {
+                onOpenCarteirinha()
+              }
+            }}
             className="h-9 rounded-2xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 shadow-2xs"
           >
             <CreditCard className="h-4 w-4 text-violet-600 dark:text-violet-400" />
@@ -412,14 +526,95 @@ export function ModernCourseExperience({
       {/* ========================================================
           BANNER DE REGRA: PROGRESSÃO POR MÓDULO (80%)
           ======================================================== */}
-      <div className="flex items-center gap-2.5 p-3.5 rounded-2xl border border-violet-200/80 bg-violet-50/50 dark:border-violet-900/60 dark:bg-violet-950/30 text-xs text-foreground font-semibold">
-        <Lock className="h-4 w-4 text-violet-600 shrink-0" />
-        <span>
-          <strong className="text-violet-700 dark:text-violet-300">Progressão por módulo:</strong>{' '}
-          Complete pelo menos <strong className="text-violet-700 dark:text-violet-300">80%</strong>{' '}
-          de cada módulo para desbloquear o próximo.
-        </span>
+      <div className="flex items-center justify-between gap-2.5 p-3.5 rounded-2xl border border-violet-200/80 bg-violet-50/50 dark:border-violet-900/60 dark:bg-violet-950/30 text-xs text-foreground font-semibold">
+        <div className="flex items-center gap-2.5">
+          <Lock className="h-4 w-4 text-violet-600 shrink-0" />
+          <span>
+            <strong className="text-violet-700 dark:text-violet-300">Progressão por módulo:</strong>{' '}
+            Complete pelo menos{' '}
+            <strong className="text-violet-700 dark:text-violet-300">
+              {headerSettings.sequentialPassingScore ?? 80}%
+            </strong>{' '}
+            de cada módulo para desbloquear o próximo.
+          </span>
+        </div>
+        {isAdmin && (
+          <span className="text-[10px] font-black uppercase text-violet-600 dark:text-violet-400 bg-violet-100 dark:bg-violet-950 px-2 py-0.5 rounded-full shrink-0">
+            Acesso Livre (Admin)
+          </span>
+        )}
       </div>
+
+      {/* ========================================================
+          SEÇÃO DE BÔNUS DO CURSO (DISPONÍVEL PARA O ALUNO)
+          ======================================================== */}
+      {courseBonuses.length > 0 && (
+        <div className="space-y-3 p-5 rounded-3xl border border-pink-200/80 dark:border-pink-900/50 bg-gradient-to-r from-pink-50/40 via-purple-50/30 to-violet-50/40 dark:from-pink-950/20 dark:to-violet-950/20 shadow-xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-base">🎁</span>
+              <h3 className="text-xs sm:text-sm font-black tracking-tight text-foreground">
+                Bônus Exclusivos do Curso ({courseBonuses.length})
+              </h3>
+            </div>
+            {isAdmin && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setBonusModalOpen(true)}
+                className="text-xs font-bold text-violet-600 dark:text-violet-400 h-7"
+              >
+                Gerenciar Bônus
+              </Button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            {courseBonuses.map((bonus) => (
+              <div
+                key={bonus.id}
+                className="p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-card hover:border-pink-300 dark:hover:border-pink-800 transition-all flex flex-col justify-between space-y-2 shadow-2xs"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-sm">
+                      {bonus.type === 'PDF'
+                        ? '📄'
+                        : bonus.type === 'Planilha'
+                          ? '📊'
+                          : bonus.type === 'Template'
+                            ? '📑'
+                            : '👥'}
+                    </span>
+                    {bonus.badge && (
+                      <span className="text-[9px] font-black bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300 px-2 py-0.5 rounded-full">
+                        {bonus.badge}
+                      </span>
+                    )}
+                  </div>
+                  <strong className="block text-xs font-bold text-foreground line-clamp-1">
+                    {bonus.title}
+                  </strong>
+                  <p className="text-[11px] text-muted-foreground line-clamp-2 leading-tight">
+                    {bonus.description}
+                  </p>
+                </div>
+
+                <a
+                  href={bonus.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 w-full py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:hover:bg-violet-900/60 dark:text-violet-300 text-xs font-bold transition-all"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  <span>Acessar / Baixar</span>
+                </a>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ========================================================
           SEÇÃO 1: MÓDULOS DO PROGRAMA (GRID DE 3 COLUNAS - PRINT 3)

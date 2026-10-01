@@ -13,8 +13,10 @@ export interface GuestAuthDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   actionLabel?: string
-  feature?: 'curtir' | 'comentar' | 'publicar' | 'compartilhar' | 'evento' | 'geral'
+  action?: string
+  feature?: 'curtir' | 'comentar' | 'publicar' | 'compartilhar' | 'evento' | 'geral' | 'participar'
   redirectPath?: string
+  customTitle?: string
   customDescription?: string
 }
 
@@ -22,8 +24,10 @@ export function GuestAuthDialog({
   open,
   onOpenChange,
   actionLabel,
+  action,
   feature = 'geral',
   redirectPath,
+  customTitle,
   customDescription,
 }: GuestAuthDialogProps) {
   const navigate = useNavigate()
@@ -62,6 +66,7 @@ export function GuestAuthDialog({
   }
 
   const getTitle = () => {
+    if (customTitle) return customTitle
     if (actionLabel) return actionLabel
     switch (feature) {
       case 'curtir':

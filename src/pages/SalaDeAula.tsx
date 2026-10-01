@@ -101,8 +101,8 @@ export default function SalaDeAula() {
   const isAdmin = user?.role === 'admin'
   const navigate = useNavigate()
 
-  // Controle de Visualização: 'excel' (Captura 3 fiel), 'modern' (com módulos e método conectinove) ou 'all' (catálogo com filtros)
-  const [viewMode, setViewMode] = useState<'excel' | 'modern' | 'all'>('excel')
+  // Controle de Visualização: 'modern' (Módulos & Conectinove conforme o pedido do usuário), 'excel' ou 'all'
+  const [viewMode, setViewMode] = useState<'excel' | 'modern' | 'all'>('modern')
   const [advancedEditorOpen, setAdvancedEditorOpen] = useState(false)
   const [advancedEditorLesson, setAdvancedEditorLesson] = useState<ClassroomLessonRecord | null>(
     null,
@@ -128,12 +128,17 @@ export default function SalaDeAula() {
     highlightQuote: 'Domine o computador do zero! 💻',
     badgeProgram: '🎓 Programa Completo',
     badgeTrack: '⭐ Freelancer Digital',
-    turboBadge: 'DEMO',
+    turboBadge: 'IA OFICIAL',
     totalHours: '6h',
-    modulesCount: 6,
+    modulesCount: 11,
     lessonsCount: 24,
     bonusInfo: 'Acesso vitalício aos modelos em PDF e tutoriais de apoio',
     customMessage: 'Certificação inclusa reconhecida pelo mercado de trabalho',
+    colorPreset: 'roxo-rosa',
+    welcomeMessage:
+      'Boas-vindas à Sala de Aula! Siga os módulos com constância para conquistar seu certificado.',
+    requireSequentialProgress: true,
+    sequentialPassingScore: 80,
   })
   const [progressList, setProgressList] = useState<LessonProgressRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -170,7 +175,32 @@ export default function SalaDeAula() {
       setLessons(fetchedLessons)
       setProgressList(fetchedProgress)
       setCertificates(fetchedCerts)
-      setCourseModules(fetchedModules)
+
+      // Filtrar para garantir que o curso exiba EXATAMENTE seus 11 módulos oficiais de Informática Essencial
+      const informaticaCourseId = 'rquat03qlyrt9pz'
+      const onlyInformaticaModules = fetchedModules.filter((m) => {
+        if (m.course && m.course === informaticaCourseId) return true
+        if (m.slug && m.slug.startsWith('m') && m.slug.includes('-')) {
+          // Checa se o título pertence aos 11 módulos de informática
+          const isInfModule = [
+            'Fundamentos do Computador',
+            'Windows & Organização de Arquivos',
+            'Navegador & Internet sem Medo',
+            'E-mail Profissional & Comunicação',
+            'Word & Edição de Textos',
+            'Planilhas Básicas & Cálculos',
+            'Segurança Digital, Senhas & Golpes',
+            'WhatsApp Web & Comunicação Rápida',
+            'Ferramentas na Nuvem (Drive & Docs)',
+            'Redes Sociais & LinkedIn Básico',
+            'Prática, Portfólio & Certificação',
+          ].some((titlePart) => m.title.includes(titlePart))
+          return isInfModule
+        }
+        return false
+      })
+
+      setCourseModules(onlyInformaticaModules.length > 0 ? onlyInformaticaModules : fetchedModules)
       if (fetchedHeader) setHeaderSettings(fetchedHeader)
     } catch {
       toast.error('Não foi possível carregar as aulas da Sala de Aula.')
