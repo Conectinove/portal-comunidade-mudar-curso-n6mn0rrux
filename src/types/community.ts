@@ -1616,6 +1616,28 @@ export interface CourseModuleRecord {
   updated?: string
 }
 
+export interface LearningTrackCourseItem {
+  id: string
+  title: string
+  duration_hours?: number
+  order?: number
+}
+
+export interface LearningTrackRecord {
+  id: string
+  user?: string
+  title: string
+  description: string
+  target_audience?: string
+  level?: string
+  courses: LearningTrackCourseItem[]
+  is_ai_generated?: boolean
+  is_template?: boolean
+  category?: string
+  created?: string
+  updated?: string
+}
+
 export interface CourseHeaderSettings {
   title: string
   tagline: string

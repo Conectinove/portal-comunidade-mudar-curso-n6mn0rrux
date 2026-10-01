@@ -46,7 +46,21 @@ import {
   DialogTitle as BonusViewDialogTitle,
 } from '@/components/ui/dialog'
 import { CourseIdCardEditorModal } from './CourseIdCardEditorModal'
-import { getCourseBonuses } from '@/services/community'
+import {
+  getCourseBonuses,
+  createCourseModule,
+  createClassroomLessonForModule,
+} from '@/services/community'
+import {
+  Dialog as ModalDialog,
+  DialogContent as ModalDialogContent,
+  DialogHeader as ModalDialogHeader,
+  DialogTitle as ModalDialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Plus } from 'lucide-react'
 import { CourseBonusItem } from '@/types/community'
 import { Gift, ExternalLink, FileSpreadsheet, LayoutTemplate, Users, Download } from 'lucide-react'
 import { toast } from 'sonner'
@@ -124,6 +138,21 @@ export function ModernCourseExperience({
   // Editor de Aula Admin
   const [lessonToEdit, setLessonToEdit] = useState<ClassroomLessonRecord | null>(null)
   const [lessonEditorOpen, setLessonEditorOpen] = useState(false)
+
+  // Modais de Criação Rápida de Módulo e Aula
+  const [addModuleModalOpen, setAddModuleModalOpen] = useState(false)
+  const [moduleFormTitle, setModuleFormTitle] = useState('')
+  const [moduleFormIcon, setModuleFormIcon] = useState('📚')
+  const [moduleFormBadge, setModuleFormBadge] = useState('')
+  const [moduleFormDescription, setModuleFormDescription] = useState('')
+  const [savingModule, setSavingModule] = useState(false)
+
+  const [addLessonModalOpen, setAddLessonModalOpen] = useState(false)
+  const [lessonFormTitle, setLessonFormTitle] = useState('')
+  const [lessonFormDuration, setLessonFormDuration] = useState(15)
+  const [lessonFormDescription, setLessonFormDescription] = useState('')
+  const [lessonFormVideoUrl, setLessonFormVideoUrl] = useState('')
+  const [savingLesson, setSavingLesson] = useState(false)
 
   // Organizar módulos por ordem
   const sortedModules = useMemo(() => {
@@ -270,6 +299,68 @@ export function ModernCourseExperience({
     toast.success('Módulo aprovado com honras! Progresso registrado.')
   }
 
+  const handleCreateModuleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!moduleFormTitle.trim()) {
+      toast.error('Informe o título do módulo')
+      return
+    }
+    setSavingModule(true)
+    try {
+      const newMod = await createCourseModule({
+        course: 'rquat03qlyrt9pz',
+        title: moduleFormTitle.trim(),
+        icon: moduleFormIcon.trim() || '📚',
+        badge_label: moduleFormBadge.trim() || undefined,
+        description: moduleFormDescription.trim() || undefined,
+      })
+      toast.success('Módulo adicionado com sucesso!')
+      setModuleFormTitle('')
+      setModuleFormBadge('')
+      setModuleFormDescription('')
+      setModuleFormIcon('📚')
+      setAddModuleModalOpen(false)
+      setActiveModuleId(newMod.id)
+      onReloadLessons()
+    } catch (err) {
+      console.error(err)
+      toast.error('Erro ao salvar módulo no banco de dados.')
+    } finally {
+      setSavingModule(false)
+    }
+  }
+
+  const handleCreateLessonSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!lessonFormTitle.trim()) {
+      toast.error('Informe o título da aula')
+      return
+    }
+    setSavingLesson(true)
+    try {
+      await createClassroomLessonForModule({
+        title: lessonFormTitle.trim(),
+        description: lessonFormDescription.trim() || undefined,
+        duration_minutes: Number(lessonFormDuration) || 15,
+        track: 'Informática',
+        course_id: 'rquat03qlyrt9pz',
+        video_url: lessonFormVideoUrl.trim() || undefined,
+      })
+      toast.success('Aula adicionada com sucesso ao curso!')
+      setLessonFormTitle('')
+      setLessonFormDescription('')
+      setLessonFormVideoUrl('')
+      setLessonFormDuration(15)
+      setAddLessonModalOpen(false)
+      onReloadLessons()
+    } catch (err) {
+      console.error(err)
+      toast.error('Erro ao adicionar aula.')
+    } finally {
+      setSavingLesson(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Modais Administrativos e de Prova */}
@@ -278,21 +369,18 @@ export function ModernCourseExperience({
         onClose={() => setTurboGeneratorOpen(false)}
         onCourseCreated={onReloadLessons}
       />
-
       <CourseHeaderEditModal
         open={headerEditOpen}
         onClose={() => setHeaderEditOpen(false)}
         settings={headerSettings}
         onSave={onSaveHeaderSettings}
       />
-
       <ConectinoveEditModal
         open={conectinoveEditOpen}
         onClose={() => setConectinoveEditOpen(false)}
         module={moduleToEditConectinove}
         onSave={onSaveModuleConectinove}
       />
-
       <ModuleExamModal
         open={examModalOpen}
         onClose={() => setExamModalOpen(false)}
@@ -300,14 +388,12 @@ export function ModernCourseExperience({
         questions={[]}
         onPassedExam={handlePassedExam}
       />
-
       <LessonEditorModal
         open={lessonEditorOpen}
         lessonToEdit={lessonToEdit}
         onClose={() => setLessonEditorOpen(false)}
         onSaved={onReloadLessons}
       />
-
       {/* Modais Novos de Personalização e Bônus */}
       <CourseCustomizerModal
         open={customizerModalOpen}
@@ -319,14 +405,12 @@ export function ModernCourseExperience({
         }}
         onModulesReordered={onReloadLessons}
       />
-
       <CourseBonusModal
         open={bonusModalOpen}
         onClose={() => setBonusModalOpen(false)}
         courseSlug="domine-informatica"
         onBonusesUpdated={(updated) => setCourseBonuses(updated)}
       />
-
       <CourseCertificateEditorModal
         open={certificateEditorOpen}
         onClose={() => setCertificateEditorOpen(false)}
@@ -335,7 +419,6 @@ export function ModernCourseExperience({
           toast.success('Template de certificado atualizado!')
         }}
       />
-
       <CourseIdCardEditorModal
         open={carteirinhaEditorOpen}
         onClose={() => setCarteirinhaEditorOpen(false)}
@@ -344,8 +427,155 @@ export function ModernCourseExperience({
           toast.success('Template da carteirinha atualizado!')
         }}
       />
+      {/* MODAL PARA ADICIONAR MÓDULO */}
+      <ModalDialog open={addModuleModalOpen} onOpenChange={setAddModuleModalOpen}>
+        <ModalDialogContent className="max-w-md rounded-3xl border border-violet-200 bg-card p-6 shadow-2xl dark:border-violet-800">
+          <ModalDialogHeader>
+            <ModalDialogTitle className="text-base font-black text-foreground flex items-center gap-2">
+              <span>📚</span> Novo Módulo do Curso
+            </ModalDialogTitle>
+          </ModalDialogHeader>
+          <form onSubmit={handleCreateModuleSubmit} className="space-y-4 pt-2">
+            <div>
+              <Label className="text-xs font-bold text-foreground">Título do Módulo *</Label>
+              <Input
+                required
+                placeholder="Ex: M12: Automação e Ferramentas Modernas"
+                value={moduleFormTitle}
+                onChange={(e) => setModuleFormTitle(e.target.value)}
+                className="mt-1 rounded-xl"
+              />
+            </div>
 
-      {/* MODAL DE VISUALIZAÇÃO DE BÔNUS (VÍDEO / EMBED / TEXTO / PDF) */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-1">
+                <Label className="text-xs font-bold text-foreground">Ícone / Emoji</Label>
+                <Input
+                  placeholder="📚"
+                  value={moduleFormIcon}
+                  onChange={(e) => setModuleFormIcon(e.target.value)}
+                  className="mt-1 rounded-xl text-center text-lg"
+                />
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs font-bold text-foreground">Badge / Rótulo</Label>
+                <Input
+                  placeholder="Ex: Módulo 12"
+                  value={moduleFormBadge}
+                  onChange={(e) => setModuleFormBadge(e.target.value)}
+                  className="mt-1 rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold text-foreground">Descrição / Objetivo</Label>
+              <Textarea
+                rows={3}
+                placeholder="Descreva o que o aluno vai aprender neste módulo..."
+                value={moduleFormDescription}
+                onChange={(e) => setModuleFormDescription(e.target.value)}
+                className="mt-1 rounded-xl text-xs resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAddModuleModalOpen(false)}
+                className="rounded-xl text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingModule}
+                className="rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black shadow-md"
+              >
+                {savingModule ? 'Salvando...' : 'Salvar Módulo'}
+              </Button>
+            </div>
+          </form>
+        </ModalDialogContent>
+      </ModalDialog>
+      {/* MODAL PARA ADICIONAR AULA */}
+      <ModalDialog open={addLessonModalOpen} onOpenChange={setAddLessonModalOpen}>
+        <ModalDialogContent className="max-w-md rounded-3xl border border-violet-200 bg-card p-6 shadow-2xl dark:border-violet-800">
+          <ModalDialogHeader>
+            <ModalDialogTitle className="text-base font-black text-foreground flex items-center gap-2">
+              <span>🎬</span> Nova Aula no Módulo
+            </ModalDialogTitle>
+          </ModalDialogHeader>
+          <form onSubmit={handleCreateLessonSubmit} className="space-y-4 pt-2">
+            <div>
+              <Label className="text-xs font-bold text-foreground">Título da Aula *</Label>
+              <Input
+                required
+                placeholder="Ex: Introdução Prática aos Conceitos"
+                value={lessonFormTitle}
+                onChange={(e) => setLessonFormTitle(e.target.value)}
+                className="mt-1 rounded-xl"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs font-bold text-foreground">Duração (minutos)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={180}
+                  value={lessonFormDuration}
+                  onChange={(e) => setLessonFormDuration(Number(e.target.value))}
+                  className="mt-1 rounded-xl"
+                />
+              </div>
+              <div>
+                <Label className="text-xs font-bold text-foreground">
+                  Link do Vídeo (opcional)
+                </Label>
+                <Input
+                  placeholder="https://youtube.com/..."
+                  value={lessonFormVideoUrl}
+                  onChange={(e) => setLessonFormVideoUrl(e.target.value)}
+                  className="mt-1 rounded-xl text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold text-foreground">Resumo / Descrição</Label>
+              <Textarea
+                rows={3}
+                placeholder="O que será abordado nesta aula..."
+                value={lessonFormDescription}
+                onChange={(e) => setLessonFormDescription(e.target.value)}
+                className="mt-1 rounded-xl text-xs resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAddLessonModalOpen(false)}
+                className="rounded-xl text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingLesson}
+                className="rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black shadow-md"
+              >
+                {savingLesson ? 'Adicionando...' : 'Adicionar Aula'}
+              </Button>
+            </div>
+          </form>
+        </ModalDialogContent>
+      </ModalDialog>
+      {/* MODAL DE VISUALIZAÇÃO DE BÔNUS (VÍDEO / EMBED / TEXTO / PDF) */}{' '}
       <BonusViewDialog open={!!viewingBonus} onOpenChange={(v) => !v && setViewingBonus(null)}>
         <BonusViewDialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto rounded-3xl border border-violet-200 bg-card p-6 shadow-2xl dark:border-violet-800">
           <BonusViewDialogHeader>
@@ -398,7 +628,6 @@ export function ModernCourseExperience({
           )}
         </BonusViewDialogContent>
       </BonusViewDialog>
-
       {/* ========================================================
           CABEÇALHO EM GRADIENTE OFICIAL PLANNER 360
           ======================================================== */}
@@ -523,7 +752,6 @@ export function ModernCourseExperience({
           </span>
         </div>
       </div>
-
       {/* ========================================================
           LINHA DE DESTAQUE + BOTÕES: CERTIFICADO, CARTEIRINHA, GERADOR LAB
           ======================================================== */}
@@ -584,7 +812,6 @@ export function ModernCourseExperience({
           </Button>
         </div>
       </div>
-
       {/* ========================================================
           BANNER DE REGRA: PROGRESSÃO POR MÓDULO (80%)
           ======================================================== */}
@@ -606,7 +833,6 @@ export function ModernCourseExperience({
           </span>
         )}
       </div>
-
       {/* ========================================================
           SEÇÃO DE BÔNUS DO CURSO (DISPONÍVEL PARA O ALUNO)
           ======================================================== */}
@@ -721,16 +947,27 @@ export function ModernCourseExperience({
           </div>
         </div>
       )}
-
       {/* ========================================================
           SEÇÃO 1: MÓDULOS DO PROGRAMA (GRID DE 3 COLUNAS - PRINT 3)
           ======================================================== */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <span className="text-lg">🎓</span>
-          <h2 className="text-base font-black tracking-tight text-foreground">
-            Módulos do Programa
-          </h2>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-lg">🎓</span>
+            <h2 className="text-base font-black tracking-tight text-foreground">
+              Módulos do Programa
+            </h2>
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setAddModuleModalOpen(true)}
+            className="rounded-full bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black shadow-md gap-1.5 px-3.5 h-8"
+          >
+            <Plus className="h-3.5 w-3.5 stroke-[3]" />
+            Adicionar Módulo
+          </Button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -873,7 +1110,6 @@ export function ModernCourseExperience({
           })}
         </div>
       </div>
-
       {/* ========================================================
           SEÇÃO 2: DETALHE DO MÓDULO EXPANDIDO (PRINT 2)
           ======================================================== */}
@@ -906,6 +1142,16 @@ export function ModernCourseExperience({
               <span>
                 {activeLessons.length} aulas · {activeModuleStatus?.completed || 0} concluídas
               </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setAddLessonModalOpen(true)}
+                className="h-7 rounded-xl border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 text-[11px] font-bold gap-1 px-2.5"
+              >
+                <Plus className="h-3 w-3 stroke-[3]" />
+                Adicionar Aula
+              </Button>
             </div>
 
             {/* Barra roxa de progresso sólida */}
@@ -1101,7 +1347,6 @@ export function ModernCourseExperience({
           </div>
         </Surface>
       )}
-
       {/* ========================================================
           SEÇÃO 3: O QUE ESTÁ INCLUSO (4 CARDS - PRINT 3)
           ======================================================== */}

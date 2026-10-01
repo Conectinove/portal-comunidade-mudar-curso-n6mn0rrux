@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-01T15:31:04.668Z",
+  "generatedAt": "2026-10-01T16:14:50.212Z",
   "collections": [
     {
       "name": "users",
@@ -5717,6 +5717,75 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_course_customizations_slug ON course_customizations (course_slug)"
       ]
+    },
+    {
+      "name": "learning_tracks",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" || is_template = true",
+        "view": "@request.auth.id != \"\" || is_template = true",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\")",
+        "delete": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\")"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_audience",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "level",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_ai_generated",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_template",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "courses",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        }
+      ],
+      "indexes": []
     }
   ]
 }

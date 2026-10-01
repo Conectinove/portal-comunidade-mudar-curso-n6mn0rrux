@@ -51,6 +51,7 @@ import { LessonAdvancedEditorModal } from '@/components/classroom/LessonAdvanced
 import { ExcelCourseLessonListView } from '@/components/classroom/ExcelCourseLessonListView'
 import { ModernCourseExperience } from '@/components/classroom/ModernCourseExperience'
 import { CourseTurboGeneratorModal } from '@/components/classroom/CourseTurboGeneratorModal'
+import { LearningTracksView } from '@/components/classroom/LearningTracksView'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import {
   listCourseModules,
@@ -101,8 +102,8 @@ export default function SalaDeAula() {
   const isAdmin = user?.role === 'admin'
   const navigate = useNavigate()
 
-  // Controle de Visualização: 'modern' (Módulos & Conectinove conforme o pedido do usuário), 'excel' ou 'all'
-  const [viewMode, setViewMode] = useState<'excel' | 'modern' | 'all'>('modern')
+  // Controle de Visualização: 'tracks' (Trilhas de Aprendizagem com IA), 'modern' (Módulos), 'excel' ou 'all'
+  const [viewMode, setViewMode] = useState<'tracks' | 'modern' | 'excel' | 'all'>('modern')
   const [advancedEditorOpen, setAdvancedEditorOpen] = useState(false)
   const [advancedEditorLesson, setAdvancedEditorLesson] = useState<ClassroomLessonRecord | null>(
     null,
@@ -176,27 +177,10 @@ export default function SalaDeAula() {
       setProgressList(fetchedProgress)
       setCertificates(fetchedCerts)
 
-      // Filtrar para garantir que o curso exiba EXATAMENTE seus 11 módulos oficiais de Informática Essencial
+      // Filtrar os módulos vinculados ao curso de Informática Essencial ou com identificador do curso
       const informaticaCourseId = 'rquat03qlyrt9pz'
       const onlyInformaticaModules = fetchedModules.filter((m) => {
-        if (m.course && m.course === informaticaCourseId) return true
-        if (m.slug && m.slug.startsWith('m') && m.slug.includes('-')) {
-          // Checa se o título pertence aos 11 módulos de informática
-          const isInfModule = [
-            'Fundamentos do Computador',
-            'Windows & Organização de Arquivos',
-            'Navegador & Internet sem Medo',
-            'E-mail Profissional & Comunicação',
-            'Word & Edição de Textos',
-            'Planilhas Básicas & Cálculos',
-            'Segurança Digital, Senhas & Golpes',
-            'WhatsApp Web & Comunicação Rápida',
-            'Ferramentas na Nuvem (Drive & Docs)',
-            'Redes Sociais & LinkedIn Básico',
-            'Prática, Portfólio & Certificação',
-          ].some((titlePart) => m.title.includes(titlePart))
-          return isInfModule
-        }
+        if (!m.course || m.course === informaticaCourseId) return true
         return false
       })
 
@@ -457,20 +441,23 @@ export default function SalaDeAula() {
         {/* Cabeçalho do Perfil do Aluno */}
         <StudentProfileHeader />
 
-        {/* Toggle superior com as 3 visões da Sala de Aula */}
+        {/* Toggle superior com as visões da Sala de Aula e Trilhas com IA */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 pb-3 dark:border-violet-900/40">
           <div className="flex items-center gap-2 flex-wrap">
             <button
-              onClick={() => setViewMode('excel')}
+              onClick={() => setViewMode('tracks')}
               className={cn(
                 'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
-                viewMode === 'excel'
+                viewMode === 'tracks'
                   ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
                   : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
               )}
             >
-              <span>📖</span>
-              <span>Excel Essencial (Grade de Aulas)</span>
+              <span>🧠</span>
+              <span>Trilhas com IA</span>
+              <span className="rounded-full bg-white/20 px-1.5 py-0.2 text-[9px] font-black uppercase">
+                Novo
+              </span>
             </button>
             <button
               onClick={() => setViewMode('modern')}
@@ -485,6 +472,18 @@ export default function SalaDeAula() {
               <span>Módulos & Conectinove</span>
             </button>
             <button
+              onClick={() => setViewMode('excel')}
+              className={cn(
+                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+                viewMode === 'excel'
+                  ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
+                  : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
+              )}
+            >
+              <span>📖</span>
+              <span>Excel Essencial (Grade de Aulas)</span>
+            </button>
+            <button
               onClick={() => setViewMode('all')}
               className={cn(
                 'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
@@ -494,7 +493,7 @@ export default function SalaDeAula() {
               )}
             >
               <span>📚</span>
-              <span>Todas as Trilhas ({lessons.length})</span>
+              <span>Catálogo Geral ({lessons.length})</span>
             </button>
           </div>
 
@@ -529,11 +528,14 @@ export default function SalaDeAula() {
 
         {/* =========================================================
             VISÕES DA SALA DE AULA:
-            1. 'excel' (Captura 3 fiel - Cabeçalho do Curso + Lista de Aulas)
+            1. 'tracks' (Trilhas Completas de Aprendizagem com IA - 3 Abas)
             2. 'modern' (Módulos, Método Conectinove e Prova)
-            3. 'all' (Catálogo com filtros e todas as trilhas)
+            3. 'excel' (Captura 3 fiel - Cabeçalho do Curso + Lista de Aulas)
+            4. 'all' (Catálogo com filtros e todas as disciplinas)
             ========================================================= */}
-        {viewMode === 'excel' ? (
+        {viewMode === 'tracks' ? (
+          <LearningTracksView />
+        ) : viewMode === 'excel' ? (
           <ExcelCourseLessonListView
             lessons={lessons}
             headerSettings={headerSettings}

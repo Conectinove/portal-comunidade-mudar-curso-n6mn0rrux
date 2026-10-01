@@ -1490,3 +1490,318 @@ routerAdd(
   },
   $apis.requireAuth(),
 )
+
+// GERAÇÃO DE TRILHAS COMPLETAS DE APRENDIZAGEM COM IA
+routerAdd(
+  'POST',
+  '/backend/v1/turbo-ai/generate-learning-track',
+  (e) => {
+    try {
+      const authUser = e.auth
+      if (!authUser) return e.unauthorizedError('Autenticação necessária')
+
+      const checkAccess = (user) => {
+        if (!user) return false
+        const role = user.getString('role')
+        if (
+          role === 'admin' ||
+          role === 'teacher' ||
+          role === 'professor' ||
+          role === 'instrutor' ||
+          role === 'author'
+        ) {
+          return true
+        }
+        try {
+          const teacherClasses = $app.findRecordsByFilter(
+            'course_classes',
+            `teacher = "${user.id}"`,
+            '-created',
+            1,
+            0,
+          )
+          if (teacherClasses && teacherClasses.length > 0) return true
+        } catch (_) {}
+        return false
+      }
+
+      if (!checkAccess(authUser)) {
+        return e.forbiddenError(
+          'Apenas administradores, professores e autores têm permissão para gerar trilhas',
+        )
+      }
+
+      const extractRobustJson = (rawText) => {
+        if (!rawText || typeof rawText !== 'string') return null
+        let text = rawText.trim()
+        const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)
+        if (fenceMatch && fenceMatch[1]) {
+          try {
+            const parsed = JSON.parse(fenceMatch[1].trim())
+            if (parsed && typeof parsed === 'object') return parsed
+          } catch (_) {}
+        }
+        text = text
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
+        try {
+          const direct = JSON.parse(text)
+          if (direct && typeof direct === 'object') return direct
+        } catch (_) {}
+        const startIdx = text.indexOf('{')
+        if (startIdx !== -1) {
+          let depth = 0
+          let inString = false
+          let escape = false
+          let endIdx = -1
+          for (let i = startIdx; i < text.length; i++) {
+            const char = text[i]
+            if (escape) {
+              escape = false
+              continue
+            }
+            if (char === '\\') {
+              escape = true
+              continue
+            }
+            if (char === '"') {
+              inString = !inString
+              continue
+            }
+            if (!inString) {
+              if (char === '{') depth++
+              else if (char === '}') {
+                depth--
+                if (depth === 0) {
+                  endIdx = i
+                  break
+                }
+              }
+            }
+          }
+          if (endIdx !== -1) {
+            try {
+              const parsed = JSON.parse(text.substring(startIdx, endIdx + 1))
+              if (parsed && typeof parsed === 'object') return parsed
+            } catch (_) {}
+          }
+        }
+        try {
+          const greedy = text.match(/\{[\s\S]*\}/)
+          if (greedy) return JSON.parse(greedy[0])
+        } catch (_) {}
+        return null
+      }
+
+      const body = e.requestInfo().body || {}
+      const objective = typeof body.objective === 'string' ? body.objective.trim() : ''
+      const targetAudience =
+        typeof body.target_audience === 'string' ? body.target_audience.trim() : ''
+      const level = typeof body.level === 'string' ? body.level.trim() : 'Intermediário'
+      const saveDirectly = Boolean(body.save)
+
+      if (!objective) {
+        return e.badRequestError('O objetivo principal da trilha é obrigatório.')
+      }
+
+      // Lê a lista real de cursos cadastrados na plataforma para recomendar apenas cursos existentes
+      let availableCourses = []
+      try {
+        const courseRecords = $app.findRecordsByFilter('courses', 'active = true', 'title', 250, 0)
+        for (let i = 0; i < courseRecords.length; i++) {
+          availableCourses.push({
+            id: courseRecords[i].id,
+            title: courseRecords[i].getString('title'),
+            slug: courseRecords[i].getString('slug'),
+            description: courseRecords[i].getString('description'),
+          })
+        }
+      } catch (cErr) {
+        console.warn('Erro ao ler cursos disponíveis:', cErr)
+      }
+
+      const courseCatalogSnippet = availableCourses
+        .slice(0, 100)
+        .map((c) => `- ID: "${c.id}" | Título: "${c.title}"`)
+        .join('\n')
+
+      const userPrompt =
+        'Você é um designer instrucional sênior e arquiteto pedagógico da plataforma de cursos.\n' +
+        'O usuário quer estruturar uma Trilha Completa de Aprendizagem com o seguinte objetivo:\n' +
+        '- Objetivo: ' +
+        objective +
+        '\n' +
+        '- Público-Alvo: ' +
+        (targetAudience || 'Profissional ou estudante focado em empregabilidade') +
+        '\n' +
+        '- Nível Sugerido: ' +
+        level +
+        '\n\n' +
+        'Catálogo de cursos reais disponíveis no sistema (você DEVE selecionar de 3 a 6 cursos desta lista e colocá-los na ordem pedagógica cronológica ideal):\n' +
+        courseCatalogSnippet +
+        '\n\n' +
+        'Retorne APENAS um objeto JSON válido (sem cercas ```json, sem introdução, sem explicações adicionais) com o seguinte formato:\n' +
+        '{\n' +
+        '  "title": "Nome Impactante e Profissional da Trilha",\n' +
+        '  "description": "Texto descritivo claro em 2 a 3 frases explicando o resultado concreto da trilha",\n' +
+        '  "target_audience": "' +
+        (targetAudience || 'Profissional em Transição') +
+        '",\n' +
+        '  "level": "' +
+        level +
+        '",\n' +
+        '  "category": "Categoria adequada",\n' +
+        '  "courses": [\n' +
+        '    {"id": "id-do-curso-real", "title": "Título exato do curso"},\n' +
+        '    {"id": "id-do-curso-real-2", "title": "Título exato do segundo curso"}\n' +
+        '  ]\n' +
+        '}\n' +
+        'Garanta que os IDs e títulos dos cursos correspondam fielmente aos cursos fornecidos.'
+
+      let resContent = ''
+      try {
+        const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
+          user_id: authUser.id,
+          title: 'Trilha: ' + objective.slice(0, 40),
+        })
+
+        const res = $ai.agent('gerador-turbo-conteudo').chat({
+          user_id: authUser.id,
+          conversation_id: conv.id,
+          message: userPrompt,
+        })
+        resContent = res.content || ''
+      } catch (agentErr) {
+        console.log('Agente gerador-turbo-conteudo falhou em generate-learning-track:', agentErr)
+      }
+
+      let parsedTrack = extractRobustJson(resContent)
+
+      // Fallback robusto se a IA falhar ou retornar cursos inválidos
+      if (!parsedTrack || !Array.isArray(parsedTrack.courses) || parsedTrack.courses.length === 0) {
+        const selectedFallbackCourses = []
+        if (availableCourses.length >= 3) {
+          const lowerObj = objective.toLowerCase()
+          for (const c of availableCourses) {
+            const lowTitle = c.title.toLowerCase()
+            if (
+              lowerObj.includes('web') ||
+              lowerObj.includes('program') ||
+              lowerObj.includes('dev') ||
+              lowerObj.includes('sistemas')
+            ) {
+              if (
+                lowTitle.includes('web') ||
+                lowTitle.includes('sistema') ||
+                lowTitle.includes('dados') ||
+                lowTitle.includes('funil')
+              ) {
+                selectedFallbackCourses.push({ id: c.id, title: c.title })
+              }
+            } else if (
+              lowerObj.includes('design') ||
+              lowerObj.includes('arte') ||
+              lowerObj.includes('foto')
+            ) {
+              if (
+                lowTitle.includes('design') ||
+                lowTitle.includes('ux') ||
+                lowTitle.includes('marcas') ||
+                lowTitle.includes('motion')
+              ) {
+                selectedFallbackCourses.push({ id: c.id, title: c.title })
+              }
+            } else if (
+              lowerObj.includes('vendas') ||
+              lowerObj.includes('marketing') ||
+              lowerObj.includes('negócio')
+            ) {
+              if (
+                lowTitle.includes('closer') ||
+                lowTitle.includes('vendas') ||
+                lowTitle.includes('community') ||
+                lowTitle.includes('bpo')
+              ) {
+                selectedFallbackCourses.push({ id: c.id, title: c.title })
+              }
+            }
+            if (selectedFallbackCourses.length >= 5) break
+          }
+          if (selectedFallbackCourses.length === 0) {
+            for (let i = 0; i < Math.min(4, availableCourses.length); i++) {
+              selectedFallbackCourses.push({
+                id: availableCourses[i].id,
+                title: availableCourses[i].title,
+              })
+            }
+          }
+        }
+
+        parsedTrack = {
+          title: 'Trilha Especializada: ' + objective.slice(0, 50),
+          description:
+            'Jornada completa personalizada focada em ' +
+            objective +
+            ' com sequência lógica e prática do primeiro ao último curso.',
+          target_audience: targetAudience || 'Profissional em Transição',
+          level: level || 'Intermediário',
+          category: 'Tecnologia & Dados',
+          courses: selectedFallbackCourses,
+        }
+      }
+
+      // Validação e garantia de estrutura dos cursos
+      const finalCourses = (parsedTrack.courses || []).map((c, idx) => ({
+        id: String(c.id || 'curso-' + (idx + 1)),
+        title: String(c.title || 'Curso ' + (idx + 1)).trim(),
+      }))
+
+      let savedRecordId = null
+      if (saveDirectly) {
+        const tracksCol = $app.findCollectionByNameOrId('learning_tracks')
+        const trackRec = new Record(tracksCol)
+        trackRec.set('title', parsedTrack.title || 'Nova Trilha de Aprendizagem')
+        trackRec.set('description', parsedTrack.description || objective)
+        trackRec.set('target_audience', parsedTrack.target_audience || targetAudience || '')
+        trackRec.set('level', parsedTrack.level || level || 'Intermediário')
+        trackRec.set('category', parsedTrack.category || 'Geral')
+        trackRec.set('courses', finalCourses)
+        trackRec.set('is_ai_generated', true)
+        trackRec.set('is_template', false)
+        trackRec.set('user', authUser.id)
+        $app.save(trackRec)
+        savedRecordId = trackRec.id
+      }
+
+      return e.json(200, {
+        success: true,
+        saved: Boolean(savedRecordId),
+        track_id: savedRecordId,
+        track: {
+          id: savedRecordId || undefined,
+          title: parsedTrack.title,
+          description: parsedTrack.description,
+          target_audience: parsedTrack.target_audience,
+          level: parsedTrack.level,
+          category: parsedTrack.category,
+          courses: finalCourses,
+          is_ai_generated: true,
+          is_template: false,
+          user: authUser.id,
+        },
+      })
+    } catch (err) {
+      if (err instanceof SkipAiConfigError) {
+        return e.json(503, { error: 'IA temporariamente indisponível' })
+      }
+      if (err instanceof SkipAiAgentsError) {
+        return e.json(err.status || 500, {
+          error: err.status >= 500 ? 'Falha ao consultar agente' : err.message,
+        })
+      }
+      return e.json(500, { error: err.message || 'Erro ao gerar trilha de aprendizagem' })
+    }
+  },
+  $apis.requireAuth(),
+)
