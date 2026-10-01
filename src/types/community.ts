@@ -1743,6 +1743,19 @@ export interface CourseBonusItem {
   embed_code?: string
 }
 
+export type DocumentLayoutMode = 'frente' | 'frente-verso'
+
+export interface CourseCertificateBackTemplate {
+  modulesList: string[]
+  observationsText?: string
+  showSyllabus: boolean
+  showQrCode: boolean
+  showIssueDate: boolean
+  showVerificationCode: boolean
+  showSignaturesSmall?: boolean
+  legalNote?: string
+}
+
 export interface CourseCertificateTemplate {
   titleText: string
   instituteName: string
@@ -1757,6 +1770,18 @@ export interface CourseCertificateTemplate {
   layoutStyle: 'gradiente' | 'moderno' | 'classico'
   showScore: boolean
   minPassingScore: number
+  showQrCode?: boolean
+  layoutMode?: DocumentLayoutMode // 'frente' | 'frente-verso'
+  backTemplate?: CourseCertificateBackTemplate
+}
+
+export interface CourseIdCardBackTemplate {
+  rulesOfUseText?: string
+  institutionContact?: string
+  observationsText?: string
+  showValidity: boolean
+  showQrCode: boolean
+  websiteUrl?: string
 }
 
 export interface CourseIdCardTemplate {
@@ -1771,6 +1796,8 @@ export interface CourseIdCardTemplate {
   matriculaPrefix: string
   turmaName: string
   layoutStyle: 'vertical-cracha' | 'cartao-horizontal'
+  layoutMode?: DocumentLayoutMode // 'frente' | 'frente-verso'
+  backTemplate?: CourseIdCardBackTemplate
 }
 
 export interface CourseCustomizationRecord {

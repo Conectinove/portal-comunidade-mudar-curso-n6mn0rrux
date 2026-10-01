@@ -68,7 +68,7 @@ export default function Certificados() {
   }
 
   const handleCopyLink = (code: string) => {
-    const url = `${window.location.origin}/certificado/${code}`
+    const url = `${window.location.origin}/validar/${code}`
     void navigator.clipboard.writeText(url)
     toast.success('Link público de validação copiado!', {
       description: 'Qualquer pessoa ou instituição pode validar a autenticidade por esse link.',
@@ -290,11 +290,12 @@ export default function Certificados() {
                       <Copy className="mr-1 h-3.5 w-3.5" />
                       Copiar Link
                     </Button>
-                    <Link to={`/certificado/${cert.code}`} target="_blank">
+                    <Link to={`/validar/${cert.code}`} target="_blank">
                       <Button
                         size="sm"
                         variant="ghost"
                         className="rounded-full text-xs font-bold text-violet-600 hover:bg-violet-50 dark:text-violet-400"
+                        title="Verificar autenticidade no Portal de Validação"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </Button>

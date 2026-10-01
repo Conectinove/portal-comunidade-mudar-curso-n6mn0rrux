@@ -1,292 +1,282 @@
-import { useEffect, useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useParams, Link } from 'react-router-dom'
+import { lookupValidationDocument, type ValidationLookupResult } from '@/services/community'
+import { QRCodeRenderer } from '@/components/common/QRCodeRenderer'
 import {
-  Award,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Download,
-  ExternalLink,
-  GraduationCap,
-  Search,
-  Share2,
-  ShieldAlert,
   ShieldCheck,
-  Sparkles,
+  XCircle,
+  Award,
+  CreditCard,
+  Calendar,
+  Clock,
+  BookOpen,
+  Building2,
+  ArrowLeft,
+  CheckCircle2,
+  Search,
 } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { toast } from 'sonner'
-
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { useAuth } from '@/contexts/AuthContext'
-import { downloadCertificatePdf } from '@/lib/certificatePdf'
-import { createPost, getCertificateByCode } from '@/services/community'
-import type { CertificateRecord } from '@/types/community'
 
 export default function ValidarCertificado() {
   const { codigo } = useParams<{ codigo: string }>()
-  const { user } = useAuth()
-  const navigate = useNavigate()
-  const [cert, setCert] = useState<CertificateRecord | null>(null)
+  const [searchCode, setSearchCode] = useState(codigo || '')
+  const [doc, setDoc] = useState<ValidationLookupResult | null>(null)
   const [loading, setLoading] = useState(true)
-  const [checked, setChecked] = useState(false)
-  const [sharing, setSharing] = useState(false)
+  const [searched, setSearched] = useState(false)
+
+  const activeCode = (codigo || searchCode || '').trim()
 
   useEffect(() => {
-    if (!codigo) {
+    if (codigo) {
+      setSearchCode(codigo)
+      void handleValidate(codigo)
+    } else {
       setLoading(false)
-      setChecked(true)
-      return
     }
-
-    getCertificateByCode(codigo)
-      .then((res) => {
-        setCert(res)
-      })
-      .catch(() => {
-        setCert(null)
-      })
-      .finally(() => {
-        setLoading(false)
-        setChecked(true)
-      })
   }, [codigo])
 
-  const handleDownload = () => {
-    if (!cert) return
-    const issueDate = cert.issued_at
-      ? new Date(cert.issued_at).toLocaleDateString('pt-BR')
-      : new Date().toLocaleDateString('pt-BR')
-
-    downloadCertificatePdf({
-      userName: cert.user_name || 'Estudante MudarCurso',
-      track: cert.track,
-      hours: cert.duration_hours || 10,
-      lessonsCount: cert.lessons_count || 5,
-      issueDate,
-      verificationCode: cert.code,
-    })
-  }
-
-  const handleShareOnFeed = async () => {
-    if (!cert) return
-    if (!user) {
-      toast.error('Faça login na plataforma para compartilhar em seu feed.')
-      navigate('/login')
-      return
-    }
-    setSharing(true)
+  const handleValidate = async (targetCode: string) => {
+    const clean = targetCode.trim()
+    if (!clean) return
+    setLoading(true)
+    setSearched(true)
     try {
-      const message = `🏆 Concluí a trilha ${cert.track} e recebi meu certificado oficial! Muito feliz em dar mais esse passo no Planner 360 e compartilhar com a Comunidade MudarCurso. 🎓✨`
-      await createPost(message, undefined, false, {
-        post_type: 'certificate',
-        certificate: cert.id,
-        certificate_code: cert.code,
-        certificate_track: cert.track,
-      })
-      toast.success('Certificado compartilhado no seu Feed com sucesso! 🎉', {
-        action: {
-          label: 'Ir ao Feed',
-          onClick: () => navigate('/comunidade/feed'),
-        },
-      })
+      const res = await lookupValidationDocument(clean)
+      setDoc(res)
     } catch {
-      toast.error('Não foi possível compartilhar no feed agora.')
+      setDoc(null)
     } finally {
-      setSharing(false)
+      setLoading(false)
     }
   }
+
+  const handleManualSearch = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (searchCode.trim()) {
+      void handleValidate(searchCode.trim())
+    }
+  }
+
+  const currentUrl = typeof window !== 'undefined' ? window.location.href : ''
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-violet-50/70 via-background to-pink-50/40 text-foreground flex flex-col justify-between p-4 sm:p-6 dark:from-background dark:via-background dark:to-violet-950/20">
-      {/* Header público */}
-      <header className="mx-auto w-full max-w-4xl py-4 flex items-center justify-between border-b border-violet-100/80 dark:border-white/10">
-        <Link to="/comunidade" className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
-            <Sparkles className="h-5 w-5" />
-          </span>
-          <div>
-            <strong className="block text-sm font-black leading-tight">
-              Comunidade MudarCurso
-            </strong>
-            <small className="text-[11px] text-muted-foreground font-bold">
-              Portal Planner 360 · Validação Pública
-            </small>
-          </div>
-        </Link>
-
-        <Link to="/comunidade">
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-full text-xs font-bold border-violet-200"
+    <div className="min-h-screen bg-gradient-to-b from-background via-violet-950/5 to-pink-950/5 py-10 px-4 sm:px-6">
+      <div className="max-w-2xl mx-auto space-y-6">
+        {/* Cabeçalho Público */}
+        <div className="text-center space-y-2">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors mb-2"
           >
-            Acessar Comunidade
-          </Button>
-        </Link>
-      </header>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Voltar ao Portal Comunidade MudarCurso
+          </Link>
 
-      {/* Conteúdo Central */}
-      <main className="mx-auto w-full max-w-2xl py-8">
+          <div className="flex items-center justify-center gap-2">
+            <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white shadow-md">
+              <ShieldCheck className="h-6 w-6" />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+              Portal Oficial de Validação Digital
+            </h1>
+          </div>
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-lg mx-auto">
+            Verifique a autenticidade de <strong>Certificados de Conclusão</strong> e{' '}
+            <strong>Carteirinhas Estudantis</strong> emitidos pela Comunidade MudarCurso.
+          </p>
+        </div>
+
+        {/* Barra de Pesquisa de Código */}
+        <form
+          onSubmit={handleManualSearch}
+          className="p-2 rounded-2xl bg-card border border-violet-200/80 dark:border-violet-800/80 shadow-lg flex items-center gap-2"
+        >
+          <Search className="h-4 w-4 ml-2 text-muted-foreground shrink-0" />
+          <Input
+            value={searchCode}
+            onChange={(e) => setSearchCode(e.target.value)}
+            placeholder="Digite o código (ex: MC-CERT-7X89K2 ou MC-INF-8924)..."
+            className="border-0 shadow-none focus-visible:ring-0 text-xs sm:text-sm font-mono h-10"
+          />
+          <Button
+            type="submit"
+            className="gradient-button text-xs font-black rounded-xl h-10 px-5 shrink-0"
+          >
+            Validar
+          </Button>
+        </form>
+
+        {/* Resultado da Validação */}
         {loading ? (
-          <div className="grid min-h-64 place-items-center rounded-3xl bg-card p-8 shadow-sm border border-violet-100 dark:border-white/5">
-            <div className="flex flex-col items-center gap-3">
-              <span className="h-9 w-9 animate-spin rounded-full border-4 border-violet-200 border-t-violet-600" />
-              <p className="text-sm font-bold text-muted-foreground">
-                Consultando base pública de certificados...
+          <div className="p-12 text-center rounded-3xl bg-card border border-violet-100 dark:border-violet-900/40 shadow-xl space-y-3">
+            <div className="h-8 w-8 mx-auto border-3 border-violet-600 border-t-transparent rounded-full animate-spin" />
+            <p className="text-xs text-muted-foreground font-bold">
+              Consultando registro oficial no banco de dados...
+            </p>
+          </div>
+        ) : doc ? (
+          /* ================= CASO VÁLIDO: VERDE / ROXO-ROSA ================= */
+          <div className="rounded-3xl bg-card text-card-foreground border-2 border-emerald-500/40 dark:border-emerald-500/30 shadow-2xl overflow-hidden relative">
+            {/* Faixa Superior de Sucesso */}
+            <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-green-600 px-6 py-4 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="h-6 w-6 text-white shrink-0" />
+                <div>
+                  <h2 className="text-base font-black tracking-tight flex items-center gap-2">
+                    <span>Documento Oficial Válido e Autêntico</span>
+                  </h2>
+                  <span className="text-[11px] text-white/90">
+                    Registro verificado na base acadêmica da instituição
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider bg-black/20 px-2.5 py-1 rounded-full">
+                {doc.type}
+              </span>
+            </div>
+
+            <div className="p-6 sm:p-8 space-y-6">
+              {/* Aluno e Programa */}
+              <div className="space-y-1">
+                <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  {doc.type === 'certificado' ? (
+                    <Award className="h-4 w-4 text-violet-600" />
+                  ) : (
+                    <CreditCard className="h-4 w-4 text-violet-600" />
+                  )}
+                  {doc.title}
+                </span>
+                <h3 className="text-2xl font-black text-foreground tracking-tight">
+                  {doc.studentName}
+                </h3>
+                <p className="text-sm font-semibold text-violet-700 dark:text-violet-300">
+                  {doc.courseOrProgram}
+                </p>
+              </div>
+
+              {/* Grid de Metadados Oficiais */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-xs">
+                <div className="space-y-1">
+                  <span className="text-[10px] font-bold text-muted-foreground block flex items-center gap-1">
+                    <Clock className="h-3 w-3" />
+                    {doc.type === 'certificado' ? 'Carga Horária' : 'Validade'}
+                  </span>
+                  <strong className="text-foreground font-black block">
+                    {doc.hoursOrValidity}
+                  </strong>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-[10px] font-bold text-muted-foreground block flex items-center gap-1">
+                    <Calendar className="h-3 w-3" />
+                    {doc.type === 'certificado' ? 'Data de Emissão' : 'Emissão'}
+                  </span>
+                  <strong className="text-foreground font-black block">{doc.issueDate}</strong>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-[10px] font-bold text-muted-foreground block flex items-center gap-1">
+                    <Building2 className="h-3 w-3" />
+                    Instituição Emissora
+                  </span>
+                  <strong className="text-foreground font-semibold block text-[11px] leading-tight">
+                    {doc.institution}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Detalhes específicos de Certificado (Módulos) ou Carteirinha (Turma/Matrícula) */}
+              {doc.details?.modulesList && doc.details.modulesList.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                    <BookOpen className="h-3.5 w-3.5 text-violet-600" />
+                    Grade Curricular e Competências Concluídas
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {doc.details.modulesList.map((m, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2.5 rounded-xl bg-card border text-[11px] flex items-center gap-2"
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                        <span className="truncate">{m}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {doc.details?.matriculaCode && (
+                <div className="p-3 rounded-2xl bg-muted/40 border text-xs flex items-center justify-between">
+                  <span className="text-muted-foreground font-bold">Matrícula do Aluno:</span>
+                  <code className="font-mono font-black text-violet-700 dark:text-violet-300">
+                    {doc.details.matriculaCode}
+                  </code>
+                </div>
+              )}
+
+              {/* Box de Confirmação com QR Code */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-gradient-to-r from-violet-50/70 to-pink-50/70 dark:from-violet-950/40 dark:to-pink-950/30 border border-violet-200 dark:border-violet-800">
+                <div className="space-y-1 text-center sm:text-left">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-violet-700 dark:text-violet-300 block">
+                    Hash Criptográfico de Registro
+                  </span>
+                  <code className="text-sm font-mono font-black text-foreground block">
+                    {doc.code}
+                  </code>
+                  <p className="text-[11px] text-muted-foreground">
+                    URL de validação pública ativa permanentemente.
+                  </p>
+                </div>
+
+                <div className="p-2 rounded-2xl bg-white text-slate-900 shadow-md border border-slate-200 shrink-0">
+                  <QRCodeRenderer
+                    value={currentUrl || `https://www.mudarcurso.com.br/validar/${doc.code}`}
+                    size={72}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : searched || activeCode ? (
+          /* ================= CASO INVÁLIDO OU NÃO ENCONTRADO ================= */
+          <div className="p-8 sm:p-10 rounded-3xl bg-card border-2 border-red-500/40 dark:border-red-500/30 shadow-xl text-center space-y-4">
+            <div className="h-14 w-14 mx-auto rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center">
+              <XCircle className="h-8 w-8" />
+            </div>
+
+            <div className="space-y-1">
+              <h2 className="text-xl font-black text-foreground">
+                Documento Não Encontrado ou Inválido
+              </h2>
+              <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
+                Não localizamos nenhum certificado ou carteirinha correspondente ao código{' '}
+                <strong className="font-mono text-red-600 dark:text-red-400">"{activeCode}"</strong>
+                .
               </p>
             </div>
-          </div>
-        ) : cert ? (
-          <div className="overflow-hidden rounded-3xl border border-emerald-200/80 bg-card p-6 sm:p-8 shadow-lg dark:border-emerald-900/40">
-            {/* Status de Autenticidade */}
-            <div className="flex items-center gap-3 border-b border-emerald-100 pb-5 dark:border-emerald-950">
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-emerald-100 text-emerald-700 shadow-sm dark:bg-emerald-950 dark:text-emerald-300">
-                <ShieldCheck className="h-8 w-8" />
-              </div>
-              <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-black text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> CERTIFICADO AUTÊNTICO E VÁLIDO
-                </span>
-                <h1 className="mt-1 text-xl sm:text-2xl font-black text-foreground">
-                  Comprovante Oficial de Conclusão
-                </h1>
-              </div>
-            </div>
 
-            {/* Dados do Certificado */}
-            <div className="mt-6 space-y-4">
-              <div className="rounded-2xl bg-violet-50/60 p-4 dark:bg-white/[0.03] border border-violet-100 dark:border-white/5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-pink-600 dark:text-pink-400 block">
-                  Estudante Certificado
-                </span>
-                <p className="mt-1 text-lg sm:text-xl font-black text-foreground">
-                  {cert.user_name}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-violet-100 p-4 dark:border-white/5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <Award className="h-3.5 w-3.5 text-violet-500" /> Trilha Dominada
-                  </span>
-                  <p className="mt-1 text-sm font-black text-foreground">{cert.track}</p>
-                </div>
-
-                <div className="rounded-2xl border border-violet-100 p-4 dark:border-white/5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5 text-violet-500" /> Carga Horária Estimada
-                  </span>
-                  <p className="mt-1 text-sm font-black text-foreground">
-                    {cert.duration_hours || 10} horas ({cert.lessons_count || 5} aulas)
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-violet-100 p-4 dark:border-white/5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5 text-violet-500" /> Data de Emissão
-                  </span>
-                  <p className="mt-1 text-sm font-black text-foreground">
-                    {cert.issued_at
-                      ? new Date(cert.issued_at).toLocaleDateString('pt-BR')
-                      : 'Data não informada'}
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-violet-100 p-4 dark:border-white/5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                    Código de Registro
-                  </span>
-                  <p className="mt-1 font-mono text-xs font-black text-violet-700 dark:text-violet-300">
-                    {cert.code}
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-violet-100/70 p-4 text-xs text-muted-foreground space-y-1 dark:border-white/5">
-                <p className="font-bold text-foreground">
-                  Sobre a Comunidade MudarCurso & Planner 360:
-                </p>
-                <p>
-                  Este certificado atesta que o estudante concluiu 100% dos módulos teóricos e
-                  práticos da respectiva trilha de capacitação na plataforma oficial Comunidade
-                  MudarCurso.
-                </p>
-              </div>
-
-              <div className="mt-6 flex flex-col sm:flex-row items-center gap-3 pt-2">
-                <Button
-                  onClick={handleDownload}
-                  className="gradient-button w-full sm:w-auto rounded-full px-5 font-bold text-xs"
-                >
-                  <Download className="mr-1.5 h-4 w-4" /> Baixar via PDF Oficial
-                </Button>
-                {user && (
-                  <Button
-                    variant="outline"
-                    disabled={sharing}
-                    onClick={handleShareOnFeed}
-                    className="w-full sm:w-auto rounded-full text-xs font-bold border-pink-200 text-pink-700 hover:bg-pink-50 dark:border-pink-900 dark:text-pink-300"
-                  >
-                    <Share2 className="mr-1.5 h-4 w-4 text-pink-500" />
-                    {sharing ? 'Compartilhando...' : 'Compartilhar no Feed'}
-                  </Button>
-                )}
-                <Link to="/comunidade/sala-de-aula" className="w-full sm:w-auto">
-                  <Button
-                    variant="outline"
-                    className="w-full rounded-full text-xs font-bold border-violet-200"
-                  >
-                    <GraduationCap className="mr-1.5 h-4 w-4" /> Conhecer as Trilhas
-                  </Button>
-                </Link>
-              </div>
+            <div className="p-4 rounded-2xl bg-muted/40 border max-w-md mx-auto text-left text-xs space-y-2 text-muted-foreground">
+              <strong className="block text-foreground font-bold">Dicas para validação:</strong>
+              <ul className="list-disc pl-4 space-y-1 text-[11px]">
+                <li>
+                  Verifique se digitou todos os caracteres incluindo hífens (ex: MC-CERT-...).
+                </li>
+                <li>Escanear a câmera diretamente sobre o QR Code preenche o link exato.</li>
+                <li>Se você acabou de emitir, recarregue a página ou aguarde 1 minuto.</li>
+              </ul>
             </div>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-3xl border border-red-200 bg-card p-6 sm:p-8 text-center shadow-lg dark:border-red-900/40">
-            <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-300">
-              <ShieldAlert className="h-8 w-8" />
-            </div>
-            <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-red-100 px-3 py-0.5 text-xs font-black text-red-800 dark:bg-red-900/60 dark:text-red-200">
-              CERTIFICADO NÃO LOCALIZADO
-            </span>
-            <h1 className="mt-2 text-xl font-black text-foreground">
-              Código de validação inexistente ou inválido
-            </h1>
-            <p className="mt-2 text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
-              Não encontramos nenhum certificado emitido com o código informado{' '}
-              <strong className="text-foreground font-mono">"{codigo}"</strong>. Verifique se
-              digitou todos os caracteres corretamente (incluindo hifens).
+          <div className="p-10 rounded-3xl bg-card border border-violet-100 dark:border-violet-900/40 text-center space-y-2 shadow-xs">
+            <p className="text-xs text-muted-foreground">
+              Digite o código de verificação impresso no certificado/carteirinha ou posicione a
+              câmera no QR Code.
             </p>
-
-            <div className="mt-6 flex flex-col sm:flex-row justify-center gap-3">
-              <Link to="/comunidade">
-                <Button className="gradient-button rounded-full px-6 text-xs font-bold">
-                  Ir para a Comunidade
-                </Button>
-              </Link>
-              <Link to="/comunidade/certificados">
-                <Button
-                  variant="outline"
-                  className="rounded-full text-xs font-bold border-violet-200"
-                >
-                  Meus Certificados
-                </Button>
-              </Link>
-            </div>
           </div>
         )}
-      </main>
-
-      {/* Footer público */}
-      <footer className="mx-auto w-full max-w-4xl py-6 text-center text-xs text-muted-foreground border-t border-violet-100/80 dark:border-white/10">
-        <p>
-          © {new Date().getFullYear()} Comunidade MudarCurso · Metodologia Planner 360 ·
-          www.mudarcurso.com.br
-        </p>
-      </footer>
+      </div>
     </div>
   )
 }

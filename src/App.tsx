@@ -46,6 +46,8 @@ export default function App() {
           <Sonner position="bottom-right" richColors closeButton />
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/validar/:codigo" element={<ValidarCertificado />} />
+            <Route path="/validar" element={<ValidarCertificado />} />
             <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
             <Route path="/contrato/validar/:codigo" element={<ValidarContratoPublico />} />
             <Route path="/validar-contrato/:codigo" element={<ValidarContratoPublico />} />
