@@ -36,9 +36,11 @@ import type {
   ClassroomLessonRecord,
   LessonEmbedItem,
   LessonExternalLinkItem,
+  LessonPremiumFeaturesConfig,
 } from '@/types/community'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
+import { BarChart2, Gift, ShoppingBag, Rss, ThumbsUp, Rocket, CheckCircle } from 'lucide-react'
 
 interface LessonPlayerModalProps {
   lesson: ClassroomLessonRecord | null
@@ -137,6 +139,62 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
     ? getYouTubeEmbedUrl(lesson.video_url) || getVimeoEmbedUrl(lesson.video_url)
     : null
 
+  // ====================================================================
+  // SUBSTITUIÇÃO DE TAGS DINÂMICAS CONFORME CAPTURA 3
+  // {{nome_aluno}}, {{email_aluno}}, {{progresso}}, {{data_atual}},
+  // {{nome_curso}}, {{instrutor}}, {{proxima_aula}}, {{dias_restantes}},
+  // {{xp_total}}, {{nivel}}
+  // ====================================================================
+  const replaceDynamicTags = (text?: string): string => {
+    if (!text) return ''
+
+    const studentName = user?.name || user?.username || 'Aluno'
+    const studentEmail = user?.email || 'aluno@comunidade.com'
+    const progress = '45%'
+    const currentDate = new Date().toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    })
+    const courseName = lesson.track ? `Curso de ${lesson.track}` : 'Informática Essencial'
+    const instructorName = 'Prof. Ronaldo Pereira'
+    const nextLessonTitle = 'Próxima Aula Prática'
+    const daysRemaining = '180 dias'
+    const totalXp = String(user?.xp_total ?? 0)
+    const currentLevel = `Nível ${user?.level ?? 1}`
+
+    const map: Record<string, string> = {
+      '{{nome_aluno}}': studentName,
+      '{{email_aluno}}': studentEmail,
+      '{{progresso}}': progress,
+      '{{data_atual}}': currentDate,
+      '{{nome_curso}}': courseName,
+      '{{instrutor}}': instructorName,
+      '{{proxima_aula}}': nextLessonTitle,
+      '{{dias_restantes}}': daysRemaining,
+      '{{xp_total}}': totalXp,
+      '{{nivel}}': currentLevel,
+    }
+
+    let parsed = text
+    for (const [tag, val] of Object.entries(map)) {
+      parsed = parsed.split(tag).join(val)
+    }
+    return parsed
+  }
+
+  const renderedContent = replaceDynamicTags(lesson.content || '')
+  const renderedDescription = replaceDynamicTags(lesson.description || '')
+  const renderedTitle = replaceDynamicTags(lesson.title || '')
+
+  const footnotes: string[] = Array.isArray(lesson.footnotes) ? lesson.footnotes : []
+  const premiumFeatures: LessonPremiumFeaturesConfig = lesson.premium_features || {}
+  const activePremiumFeatures = premiumFeatures.active_features || []
+
+  // Estado local para interações de enquete
+  const [selectedPollOption, setSelectedPollOption] = useState<string | null>(null)
+  const [pollVoted, setPollVoted] = useState(false)
+
   const toggleLabTask = (taskId: string) => {
     setCompletedLabTasks((prev) => {
       const updated = { ...prev, [taskId]: !prev[taskId] }
@@ -175,12 +233,12 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
           </div>
 
           <DialogTitle className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
-            {lesson.title}
+            {renderedTitle}
           </DialogTitle>
 
-          {lesson.description && (
+          {renderedDescription && (
             <DialogDescription className="text-xs leading-relaxed text-neutral-600">
-              {lesson.description}
+              {renderedDescription}
             </DialogDescription>
           )}
         </div>
@@ -433,14 +491,189 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
                   </div>
                 )}
 
-                {/* 3. Conteúdo HTML ou Texto da Aula */}
-                {lesson.content && (
+                {/* 3. Conteúdo HTML ou Texto da Aula (com Tags Dinâmicas substituídas) */}
+                {renderedContent && (
                   <div className="pt-2 border-t border-neutral-100 space-y-2">
                     <h3 className="text-sm font-bold text-neutral-900">Apostila / Texto da Aula</h3>
                     <div
                       className="prose prose-sm max-w-none text-xs text-neutral-700 leading-relaxed bg-neutral-50 p-4 rounded-2xl border border-neutral-200"
-                      dangerouslySetInnerHTML={{ __html: lesson.content }}
+                      dangerouslySetInnerHTML={{ __html: renderedContent }}
                     />
+                  </div>
+                )}
+
+                {/* 3.1 RECURSOS PREMIUM ATIVOS NA AULA */}
+                {activePremiumFeatures.length > 0 && (
+                  <div className="pt-4 border-t border-neutral-100 space-y-4">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-violet-600" />
+                      <h3 className="text-sm font-bold text-neutral-900">
+                        Recursos Premium Desta Aula
+                      </h3>
+                    </div>
+
+                    <div className="space-y-4">
+                      {/* Recurso HTML / CSS */}
+                      {activePremiumFeatures.includes('html_css') &&
+                        premiumFeatures.html_css?.code && (
+                          <div className="rounded-2xl border border-violet-200 bg-white p-5 shadow-xs overflow-hidden">
+                            <div className="flex items-center gap-2 text-xs font-bold text-violet-800 pb-3 border-b border-violet-100 mb-3">
+                              <Code className="w-4 h-4" />
+                              <span>Bloco Especial de Conteúdo</span>
+                            </div>
+                            <div
+                              className="text-xs text-neutral-800 leading-relaxed"
+                              dangerouslySetInnerHTML={{
+                                __html: replaceDynamicTags(premiumFeatures.html_css.code),
+                              }}
+                            />
+                          </div>
+                        )}
+
+                      {/* Recurso Enquete */}
+                      {activePremiumFeatures.includes('enquete') &&
+                        premiumFeatures.enquete?.question && (
+                          <div className="rounded-2xl border border-violet-200 bg-violet-50/50 p-5 shadow-xs space-y-3">
+                            <div className="flex items-center gap-2 text-xs font-bold text-violet-800">
+                              <BarChart2 className="w-4 h-4 text-violet-600" />
+                              <span>Enquete da Aula</span>
+                            </div>
+                            <p className="text-sm font-bold text-neutral-900">
+                              {replaceDynamicTags(premiumFeatures.enquete.question)}
+                            </p>
+
+                            <div className="space-y-2">
+                              {(premiumFeatures.enquete.options || []).map((opt, oIdx) => (
+                                <button
+                                  key={oIdx}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedPollOption(opt)
+                                    setPollVoted(true)
+                                    toast.success('Seu voto na enquete foi registrado!')
+                                  }}
+                                  className={`w-full p-3 rounded-xl border text-xs font-medium text-left transition flex items-center justify-between ${
+                                    selectedPollOption === opt
+                                      ? 'bg-violet-600 text-white border-violet-600'
+                                      : 'bg-white border-neutral-200 hover:border-violet-300 text-neutral-800'
+                                  }`}
+                                >
+                                  <span>{replaceDynamicTags(opt)}</span>
+                                  {selectedPollOption === opt && (
+                                    <CheckCircle className="w-4 h-4 text-white" />
+                                  )}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                      {/* Recurso Recomendação */}
+                      {activePremiumFeatures.includes('recomendacao') &&
+                        premiumFeatures.recomendacao?.title && (
+                          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                <ThumbsUp className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <h4 className="text-xs font-bold text-emerald-950">
+                                  Recomendado: {premiumFeatures.recomendacao.title}
+                                </h4>
+                                {premiumFeatures.recomendacao.description && (
+                                  <p className="text-[11px] text-emerald-800 mt-0.5">
+                                    {premiumFeatures.recomendacao.description}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            {premiumFeatures.recomendacao.link && (
+                              <a
+                                href={premiumFeatures.recomendacao.link}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 inline-flex items-center gap-1"
+                              >
+                                <span>Acessar</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        )}
+
+                      {/* Recurso Impulsionar / Bônus XP */}
+                      {activePremiumFeatures.includes('impulsionar') && (
+                        <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <Rocket className="w-5 h-5 text-purple-600" />
+                            <div>
+                              <p className="text-xs font-bold text-purple-950">
+                                Aula Impulsionada com Badge Especial!
+                              </p>
+                              <span className="text-[11px] text-purple-700">
+                                Ganhe +{premiumFeatures.impulsionar?.target_xp || 50} XP e conquiste
+                                o badge "{premiumFeatures.impulsionar?.badge_label || 'Top Aluno'}".
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Recurso Produto Complementar */}
+                      {activePremiumFeatures.includes('produto') &&
+                        premiumFeatures.produto?.title && (
+                          <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                                <ShoppingBag className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <h4 className="text-xs font-bold text-amber-950">
+                                  {premiumFeatures.produto.title}
+                                </h4>
+                                {premiumFeatures.produto.price ? (
+                                  <span className="text-xs font-extrabold text-amber-800">
+                                    R$ {Number(premiumFeatures.produto.price).toFixed(2)}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                            {premiumFeatures.produto.cta_url && (
+                              <a
+                                href={premiumFeatures.produto.cta_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0"
+                              >
+                                {premiumFeatures.produto.cta_label || 'Comprar'}
+                              </a>
+                            )}
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3.2 NOTAS DE RODAPÉ E REFERÊNCIAS AO FINAL DA AULA CONFORME CAPTURA 2 */}
+                {footnotes.length > 0 && (
+                  <div className="pt-4 border-t border-neutral-200 space-y-3 bg-neutral-50/60 p-4 rounded-2xl">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm">📚</span>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-800">
+                        Notas de Rodapé e Referências ({footnotes.length})
+                      </h4>
+                    </div>
+
+                    <ol className="space-y-2 list-decimal list-inside text-xs text-neutral-700 leading-relaxed">
+                      {footnotes.map((fn, fIdx) => (
+                        <li
+                          key={fIdx}
+                          className="p-2 rounded-lg bg-white border border-neutral-100 hover:border-violet-200 transition"
+                        >
+                          <span className="font-normal">{replaceDynamicTags(fn)}</span>
+                        </li>
+                      ))}
+                    </ol>
                   </div>
                 )}
 

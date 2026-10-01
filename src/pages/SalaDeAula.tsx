@@ -420,7 +420,11 @@ export default function SalaDeAula() {
         lessonToEdit={lessonToEdit}
         onClose={() => setEditorOpen(false)}
         onSaved={() => void loadData()}
-      />
+        onOpenAdvancedEditor={(lesson) => {
+          setEditorOpen(false)
+          openAdvancedEditor(lesson, 'basico')
+        }}
+      />{' '}
       <LessonAdvancedEditorModal
         open={advancedEditorOpen}
         lesson={advancedEditorLesson}
@@ -436,7 +440,6 @@ export default function SalaDeAula() {
         lesson={lessonToPlay}
         onClose={() => setPlayerOpen(false)}
       />
-
       <div className="mx-auto max-w-6xl space-y-6">
         {/* Cabeçalho do Perfil do Aluno */}
         <StudentProfileHeader />

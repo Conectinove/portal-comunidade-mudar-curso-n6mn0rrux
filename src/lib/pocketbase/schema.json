@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-01T16:14:50.212Z",
+  "generatedAt": "2026-10-01T16:34:57.735Z",
   "collections": [
     {
       "name": "users",
@@ -1225,6 +1225,18 @@
         },
         {
           "name": "materials",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "footnotes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "premium_features",
           "type": "json",
           "required": false,
           "system": false

@@ -33,6 +33,15 @@ import {
   FileDown,
   AlertCircle,
   LogIn,
+  Image as ImageIcon,
+  ThumbsUp,
+  BarChart2,
+  Rocket,
+  Lock,
+  Gift,
+  ShoppingBag,
+  Rss,
+  Code,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -58,6 +67,8 @@ import {
   LessonScormConfig,
   LessonLabAuditResult,
   LessonLabHistoryRecord,
+  LessonPremiumFeaturesConfig,
+  PremiumFeatureKey,
 } from '@/types/community'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -174,19 +185,44 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   const [newLinkTitle, setNewLinkTitle] = useState('')
   const [newLinkUrl, setNewLinkUrl] = useState('')
 
-  // Aba Tags
+  // Aba Tags (Tags Dinâmicas conforme Captura 3)
   const [tags, setTags] = useState<string[]>([])
+  const [selectedDynamicTag, setSelectedDynamicTag] = useState<string>('')
   const [newTagInput, setNewTagInput] = useState('')
 
-  // Aba Notas
+  // Aba Notas (Notas de Rodapé e Referências conforme Captura 2)
   const [adminNotes, setAdminNotes] = useState('')
+  const [footnotes, setFootnotes] = useState<string[]>([])
+  const [newFootnoteInput, setNewFootnoteInput] = useState('')
 
-  // Aba Premium
+  // Aba Premium (Recursos Premium conforme Captura 1)
   const [isPremium, setIsPremium] = useState(false)
   const [premiumMinPlan, setPremiumMinPlan] = useState('PRO')
   const [premiumMinXp, setPremiumMinXp] = useState(100)
   const [premiumLockMessage, setPremiumLockMessage] = useState(
     'Esta aula é exclusiva para alunos com assinatura ativa ou nível 3+ de engajamento.',
+  )
+  const [premiumFeatures, setPremiumFeatures] = useState<LessonPremiumFeaturesConfig>({
+    active_features: [],
+    html_css: {
+      code: '<!-- Insira seu HTML customizado aqui -->\n<div class="custom-box">\n  <h3>Conteúdo Especial</h3>\n</div>',
+      css: '',
+    },
+    enquete: {
+      question: 'O que achou desta aula?',
+      options: ['Excelente', 'Bom', 'Poderia melhorar'],
+    },
+    paywall: { price: 29.9, plan_required: 'PRO', message: 'Conteúdo exclusivo para assinantes.' },
+    escritor_ia: { prompt: '', output: '' },
+    imagem_ia: { prompt: '', image_url: '' },
+    recomendacao: { title: '', link: '', description: '' },
+    impulsionar: { target_xp: 50, badge_label: 'Top Aluno' },
+    indicacao: { bonus_xp: 50, campaign_name: 'Amigo Indica' },
+    produto: { title: 'Kit Oficial', price: 47, cta_url: '', cta_label: 'Comprar Agora' },
+    rss_feed: { feed_url: '', max_items: 5 },
+  })
+  const [selectedFeatureConfig, setSelectedFeatureConfig] = useState<PremiumFeatureKey | null>(
+    'html_css',
   )
 
   const navigate = useNavigate()
@@ -283,6 +319,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       setExternalLinks(Array.isArray(lesson.external_links) ? lesson.external_links : [])
       setTags(Array.isArray(lesson.tags) ? lesson.tags : [])
       setAdminNotes(lesson.admin_notes || '')
+      setFootnotes(Array.isArray(lesson.footnotes) ? lesson.footnotes : [])
       setIsPremium(Boolean(lesson.is_premium))
       setPremiumMinPlan(lesson.premium_min_plan || 'PRO')
       setPremiumMinXp(lesson.premium_min_xp || 0)
@@ -290,6 +327,36 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         lesson.premium_lock_message ||
           'Esta aula é exclusiva para alunos com assinatura ativa ou nível 3+ de engajamento.',
       )
+
+      const rawPf = lesson.premium_features || {}
+      setPremiumFeatures({
+        active_features: Array.isArray(rawPf.active_features) ? rawPf.active_features : [],
+        html_css: rawPf.html_css || {
+          code: '<!-- Insira seu HTML customizado aqui -->\n<div class="p-4 bg-violet-50 rounded-xl border border-violet-200">\n  <h4 class="font-bold text-violet-900">Bloco Customizado</h4>\n  <p class="text-xs text-neutral-600">Este conteúdo é renderizado dinamicamente.</p>\n</div>',
+          css: '',
+        },
+        enquete: rawPf.enquete || {
+          question: 'O que você achou desta aula?',
+          options: ['Excelente', 'Muito boa', 'Regular'],
+        },
+        paywall: rawPf.paywall || {
+          price: 29.9,
+          plan_required: 'PRO',
+          message: 'Conteúdo exclusivo para assinantes.',
+        },
+        escritor_ia: rawPf.escritor_ia || { prompt: '', output: '' },
+        imagem_ia: rawPf.imagem_ia || { prompt: '', image_url: '' },
+        recomendacao: rawPf.recomendacao || { title: '', link: '', description: '' },
+        impulsionar: rawPf.impulsionar || { target_xp: 50, badge_label: 'Top Aluno' },
+        indicacao: rawPf.indicacao || { bonus_xp: 50, campaign_name: 'Amigo Indica' },
+        produto: rawPf.produto || {
+          title: 'Kit Oficial',
+          price: 47,
+          cta_url: '',
+          cta_label: 'Comprar Agora',
+        },
+        rss_feed: rawPf.rss_feed || { feed_url: '', max_items: 5 },
+      })
 
       setIsDirty(false)
       setErrorMessage(null)
@@ -860,7 +927,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     markDirty()
   }
 
-  // Adicionar Tag
+  // Adicionar Tag manual
   const handleAddTag = () => {
     const t = newTagInput.trim()
     if (!t) return
@@ -871,8 +938,49 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     setNewTagInput('')
   }
 
+  // Inserir Tag Dinâmica do Select (fiel à captura 3)
+  const handleInsertDynamicTag = () => {
+    if (!selectedDynamicTag) return
+    if (!tags.includes(selectedDynamicTag)) {
+      setTags((prev) => [...prev, selectedDynamicTag])
+      markDirty()
+    }
+  }
+
   const handleRemoveTag = (t: string) => {
     setTags((prev) => prev.filter((x) => x !== t))
+    markDirty()
+  }
+
+  // Adicionar Nota de Rodapé (fiel à captura 2)
+  const handleAddFootnote = () => {
+    const val = newFootnoteInput.trim()
+    if (!val) return
+    setFootnotes((prev) => [...prev, val])
+    setNewFootnoteInput('')
+    markDirty()
+  }
+
+  const handleRemoveFootnote = (index: number) => {
+    setFootnotes((prev) => prev.filter((_, idx) => idx !== index))
+    markDirty()
+  }
+
+  // Alternar recurso premium ativo (fiel à captura 1)
+  const handleTogglePremiumFeature = (featureKey: PremiumFeatureKey) => {
+    setSelectedFeatureConfig(featureKey)
+    setPremiumFeatures((prev) => {
+      const activeList = prev.active_features || []
+      const isAlreadyActive = activeList.includes(featureKey)
+      const nextActive = isAlreadyActive
+        ? activeList.filter((k) => k !== featureKey)
+        : [...activeList, featureKey]
+
+      return {
+        ...prev,
+        active_features: nextActive,
+      }
+    })
     markDirty()
   }
 
@@ -1089,7 +1197,15 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       formData.append('external_links', JSON.stringify(externalLinks))
       formData.append('tags', JSON.stringify(tags))
       formData.append('admin_notes', adminNotes)
-      formData.append('is_premium', String(isPremium))
+      formData.append('footnotes', JSON.stringify(footnotes))
+      formData.append('premium_features', JSON.stringify(premiumFeatures))
+      formData.append(
+        'is_premium',
+        String(
+          isPremium ||
+            (premiumFeatures.active_features && premiumFeatures.active_features.length > 0),
+        ),
+      )
       formData.append('premium_min_plan', premiumMinPlan)
       formData.append('premium_min_xp', String(premiumMinXp || 0))
       formData.append('premium_lock_message', premiumLockMessage)
@@ -1209,16 +1325,17 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                 variant="outline"
                 size="sm"
                 onClick={() => handleSave(false)}
-                disabled={isSaving}
-                className="border-violet-300 text-violet-700 hover:bg-violet-50 font-medium rounded-lg h-9 px-3 gap-1.5"
+                disabled={isSaving || !isDirty}
+                className="border-violet-300 text-violet-700 hover:bg-violet-50 font-semibold rounded-lg h-9 px-4 gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Save className="w-4 h-4" />
-                {isSaving ? 'Salvando...' : 'Salvar'}
+                <span>{isSaving ? 'Salvando...' : 'Salvar'}</span>
               </Button>
               <button
                 type="button"
                 onClick={handleCloseAttempt}
                 className="text-neutral-400 hover:text-neutral-700 p-1.5 rounded-lg hover:bg-neutral-100 transition"
+                title="Fechar"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1236,15 +1353,15 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-semibold">
             {[
               { id: 'basico', label: 'Básico', icon: FileText },
-              { id: 'ia_import', label: '✨ IA Turbo', icon: Sparkles },
-              { id: 'lab', label: '🔬 IA Lab', icon: FlaskConical },
+              { id: 'ia_import', label: 'IA & Import', icon: Sparkles },
+              { id: 'lab', label: 'Lab', icon: FlaskConical },
               { id: 'quiz', label: 'Quiz', icon: HelpCircle },
-              { id: 'scorm', label: 'SCORM', icon: FileArchive },
+              { id: 'scorm', label: 'SCORM', icon: Code2 },
               { id: 'links', label: 'Links', icon: Link2 },
               { id: 'incorporar', label: 'Incorporar', icon: Video },
               { id: 'tags', label: 'Tags', icon: Tag },
               { id: 'notas', label: 'Notas', icon: StickyNote },
-              { id: 'premium', label: 'Premium', icon: Crown },
+              { id: 'premium', label: 'Premium', icon: Sparkles },
             ].map((tab) => {
               const Icon = tab.icon
               const isActive = activeTab === tab.id
@@ -1253,13 +1370,13 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as AdvancedEditorTab)}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full transition-all whitespace-nowrap ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all whitespace-nowrap text-xs font-semibold ${
                     isActive
-                      ? 'bg-violet-600 text-white shadow-sm shadow-violet-300 font-bold'
+                      ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-violet-700 text-white shadow-md shadow-violet-200 font-bold'
                       : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{tab.label}</span>
                 </button>
               )
@@ -3138,13 +3255,115 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           )}
 
           {/* ==================================================================
-              ABA 8: TAGS (Chips de Categorização)
+              ABA 8: TAGS (Fiel à captura 3)
               ================================================================== */}
           {activeTab === 'tags' && (
             <div className="space-y-6 animate-in fade-in-50 duration-150">
-              <div className="border border-neutral-200 rounded-2xl p-6 bg-white shadow-sm space-y-4">
-                <h3 className="text-sm font-bold text-neutral-800">Tags da Aula</h3>
-                <div className="flex items-center gap-2 max-w-md">
+              <div className="border border-neutral-200 rounded-2xl p-6 bg-white shadow-sm space-y-6">
+                {/* Cabeçalho do Card */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <Tag className="w-5 h-5 text-violet-600" />
+                    <h3 className="text-base font-bold text-neutral-900 tracking-tight">
+                      Tags Dinâmicas
+                    </h3>
+                  </div>
+                  <span className="px-3 py-1 rounded-full text-xs font-bold text-white bg-gradient-to-r from-violet-600 to-purple-700 shadow-sm">
+                    {tags.length} tag(s)
+                  </span>
+                </div>
+
+                {/* Banner Informativo */}
+                <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-600 leading-relaxed">
+                  Tags dinâmicas são substituídas automaticamente por informações personalizadas do
+                  aluno quando a aula é exibida.
+                </div>
+
+                {/* Linha de Seleção + Inserir */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <div className="flex-1">
+                    <Select
+                      value={selectedDynamicTag}
+                      onValueChange={(val) => setSelectedDynamicTag(val)}
+                    >
+                      <SelectTrigger className="w-full h-11 rounded-xl border-neutral-200 text-xs bg-white text-neutral-700">
+                        <SelectValue placeholder="Selecione uma tag..." />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-72 rounded-xl border border-violet-100 shadow-xl bg-white">
+                        {[
+                          { code: '{{nome_aluno}}', label: 'Nome do aluno' },
+                          { code: '{{email_aluno}}', label: 'Email do aluno' },
+                          { code: '{{progresso}}', label: 'Progresso no curso (%)' },
+                          { code: '{{data_atual}}', label: 'Data atual formatada' },
+                          { code: '{{nome_curso}}', label: 'Nome do curso' },
+                          { code: '{{instrutor}}', label: 'Nome do instrutor' },
+                          { code: '{{proxima_aula}}', label: 'Título da próxima aula' },
+                          { code: '{{dias_restantes}}', label: 'Dias restantes de acesso' },
+                          { code: '{{xp_total}}', label: 'XP total do aluno' },
+                          { code: '{{nivel}}', label: 'Nível atual do aluno' },
+                        ].map((t) => (
+                          <SelectItem
+                            key={t.code}
+                            value={t.code}
+                            className="cursor-pointer py-2.5 px-3 text-xs focus:bg-violet-600 focus:text-white rounded-lg transition"
+                          >
+                            <span className="font-mono font-semibold bg-violet-50 text-violet-700 group-hover:text-white px-2 py-0.5 rounded border border-violet-200 mr-2">
+                              {t.code}
+                            </span>
+                            <span>→ {t.label}</span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={handleInsertDynamicTag}
+                    disabled={!selectedDynamicTag}
+                    className="h-11 px-6 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 hover:opacity-95 text-white font-bold text-xs shadow-sm transition disabled:opacity-50"
+                  >
+                    + Inserir
+                  </Button>
+                </div>
+
+                {/* Tags inseridas com remoção */}
+                <div className="space-y-3 pt-2">
+                  <h4 className="text-xs font-bold text-neutral-700 uppercase tracking-wider">
+                    Tags Ativas Nesta Aula ({tags.length})
+                  </h4>
+
+                  {tags.length === 0 ? (
+                    <div className="p-8 border border-dashed border-neutral-200 rounded-xl text-center">
+                      <p className="text-xs text-neutral-400">
+                        Nenhuma tag inserida ainda. Selecione uma tag dinâmica acima e clique em "+
+                        Inserir".
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {tags.map((t) => (
+                        <span
+                          key={t}
+                          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-violet-50 border border-violet-200 text-violet-800 text-xs font-mono font-semibold shadow-xs"
+                        >
+                          <span>{t}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTag(t)}
+                            className="text-violet-400 hover:text-red-600 font-bold transition ml-1"
+                            title="Remover tag"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Inserção de tag customizada opcional */}
+                <div className="pt-4 border-t border-neutral-100 flex items-center gap-2">
                   <Input
                     value={newTagInput}
                     onChange={(e) => setNewTagInput(e.target.value)}
@@ -3154,148 +3373,685 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                         handleAddTag()
                       }
                     }}
-                    placeholder="Adicionar tag (pressione Enter)"
-                    className="text-xs bg-white"
+                    placeholder="Ou digite uma tag livre e pressione Enter..."
+                    className="text-xs h-9 bg-neutral-50/50 max-w-sm"
                   />
                   <Button
                     type="button"
+                    variant="outline"
                     onClick={handleAddTag}
-                    className="bg-violet-600 hover:bg-violet-700 text-white text-xs h-9 px-3 rounded-lg"
+                    className="text-xs h-9 border-neutral-200"
+                  >
+                    + Adicionar Livre
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ==================================================================
+              ABA 9: NOTAS (Fiel à captura 2 - Notas de Rodapé e Referências)
+              ================================================================== */}
+          {activeTab === 'notas' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="border border-neutral-200 rounded-2xl p-6 bg-white shadow-sm space-y-6">
+                {/* Cabeçalho do Card */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <StickyNote className="w-5 h-5 text-violet-600" />
+                    <h3 className="text-base font-bold text-neutral-900 tracking-tight">
+                      Notas de Rodapé e Referências
+                    </h3>
+                  </div>
+                  <span className="px-3 py-1 rounded-full text-xs font-bold text-white bg-gradient-to-r from-violet-600 to-purple-700 shadow-sm">
+                    {footnotes.length} nota(s)
+                  </span>
+                </div>
+
+                {/* Banner Informativo */}
+                <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-600 leading-relaxed">
+                  Adicione referências, citações e notas de rodapé que serão exibidas ao final da
+                  aula.
+                </div>
+
+                {/* Textarea + Botão Adicionar */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-3">
+                  <div className="flex-1">
+                    <Textarea
+                      value={newFootnoteInput}
+                      onChange={(e) => setNewFootnoteInput(e.target.value)}
+                      placeholder="Digite uma nota de rodapé, referência bibliográfica ou citação..."
+                      rows={3}
+                      className="text-xs border-violet-200 focus:border-violet-500 rounded-xl resize-none"
+                    />
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={handleAddFootnote}
+                    disabled={!newFootnoteInput.trim()}
+                    className="h-12 px-6 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 hover:opacity-95 text-white font-bold text-xs shadow-sm self-stretch sm:self-auto shrink-0 transition disabled:opacity-50"
                   >
                     + Adicionar
                   </Button>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap pt-2">
-                  {tags.map((t) => (
-                    <span
-                      key={t}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-50 border border-violet-200 text-violet-700 text-xs font-semibold"
-                    >
-                      #{t}
+                {/* Templates de Referência com Pílulas Clicáveis */}
+                <div className="space-y-2">
+                  <span className="text-xs font-semibold text-neutral-600 block">
+                    Templates de Referência
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      'SOBRENOME, Nome. Título da Obra. Editora, Ano.',
+                      'Disponível em: <URL>. Acesso em: <data>.',
+                      'Fonte: Nome da Fonte, Ano.',
+                    ].map((tpl) => (
                       <button
+                        key={tpl}
                         type="button"
-                        onClick={() => handleRemoveTag(t)}
-                        className="text-violet-400 hover:text-violet-900 font-bold"
+                        onClick={() => setNewFootnoteInput(tpl)}
+                        className="px-3.5 py-1.5 rounded-full border border-violet-400 text-violet-700 hover:bg-violet-50 text-[11px] font-medium transition cursor-pointer truncate max-w-full"
+                        title="Clique para usar este template"
                       >
-                        ×
+                        {tpl}
                       </button>
-                    </span>
-                  ))}
+                    ))}
+                  </div>
+                </div>
+
+                {/* Lista de Notas Adicionadas */}
+                <div className="space-y-3 pt-2">
+                  <h4 className="text-xs font-bold text-neutral-700 uppercase tracking-wider">
+                    Notas Configuradas ({footnotes.length})
+                  </h4>
+
+                  {footnotes.length === 0 ? (
+                    <div className="p-8 border border-dashed border-neutral-200 rounded-xl text-center">
+                      <p className="text-xs text-neutral-400">
+                        Nenhuma nota de rodapé adicionada ainda. Digite uma nota acima ou selecione
+                        um template.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {footnotes.map((fn, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-neutral-200 bg-neutral-50/50 hover:bg-white hover:border-violet-200 transition"
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <span className="w-5 h-5 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
+                              {idx + 1}
+                            </span>
+                            <p className="text-xs text-neutral-800 leading-relaxed whitespace-pre-wrap">
+                              {fn}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFootnote(idx)}
+                            className="text-neutral-400 hover:text-red-600 p-1 rounded-lg hover:bg-red-50 transition shrink-0"
+                            title="Remover nota"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Bloco opcional para Notas Internas de Coordenação */}
+                <div className="pt-4 border-t border-neutral-100 space-y-2">
+                  <Label className="text-xs font-bold text-neutral-600">
+                    Notas Internas da Coordenação / Professor (confidencial)
+                  </Label>
+                  <Textarea
+                    value={adminNotes}
+                    onChange={(e) => {
+                      setAdminNotes(e.target.value)
+                      markDirty()
+                    }}
+                    placeholder="Anotações internas sobre esta aula..."
+                    rows={2}
+                    className="text-xs border-neutral-200"
+                  />
                 </div>
               </div>
             </div>
           )}
 
           {/* ==================================================================
-              ABA 9: NOTAS (Anotações Internas do Professor/Admin)
-              ================================================================== */}
-          {activeTab === 'notas' && (
-            <div className="space-y-6 animate-in fade-in-50 duration-150">
-              <div className="border border-neutral-200 rounded-2xl p-6 bg-white shadow-sm space-y-4">
-                <div className="flex items-center gap-2">
-                  <StickyNote className="w-5 h-5 text-amber-500" />
-                  <h3 className="text-sm font-bold text-neutral-800">
-                    Notas Internas da Coordenação / Professor
-                  </h3>
-                </div>
-                <p className="text-xs text-neutral-500">
-                  Estas anotações são confidenciais e visíveis exclusivamente para os
-                  administradores do portal.
-                </p>
-                <Textarea
-                  value={adminNotes}
-                  onChange={(e) => {
-                    setAdminNotes(e.target.value)
-                    markDirty()
-                  }}
-                  placeholder="Ex: Aula revisada pelo prof. Ronaldo. O PDF precisa de atualização de marcas em 2027..."
-                  rows={6}
-                  className="text-xs border-neutral-200"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* ==================================================================
-              ABA 10: PREMIUM (Configuração de Bloqueio & Planos)
+              ABA 10: PREMIUM (Fiel à captura 1 - Recursos Premium)
               ================================================================== */}
           {activeTab === 'premium' && (
             <div className="space-y-6 animate-in fade-in-50 duration-150">
-              <div className="border border-amber-200 rounded-2xl p-6 bg-amber-50/40 space-y-4">
+              {/* Card Recursos Premium tracejado / lilás */}
+              <div className="border border-dashed border-violet-300 rounded-2xl p-6 bg-white shadow-sm space-y-6">
+                {/* Cabeçalho do Card */}
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold">
-                      <Crown className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-neutral-900">
-                        Configurações de Aula Premium
-                      </h3>
-                      <p className="text-xs text-neutral-500">
-                        Bloqueie esta aula para membros gratuitos ou exija nível mínimo de XP.
-                      </p>
-                    </div>
+                  <div className="flex items-center gap-2.5">
+                    <Sparkles className="w-5 h-5 text-violet-600" />
+                    <h3 className="text-base font-bold text-neutral-900 tracking-tight">
+                      Recursos Premium
+                    </h3>
                   </div>
+                  <span className="px-3 py-1 rounded-full text-xs font-bold text-white bg-gradient-to-r from-violet-600 to-purple-700 shadow-sm">
+                    {premiumFeatures.active_features?.length || 0} recurso(s)
+                  </span>
+                </div>
 
-                  <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-amber-200">
-                    <Switch
-                      id="premium-toggle"
-                      checked={isPremium}
-                      onCheckedChange={(val) => {
-                        setIsPremium(val)
-                        markDirty()
-                      }}
-                    />
-                    <Label
-                      htmlFor="premium-toggle"
-                      className="text-xs font-semibold cursor-pointer"
-                    >
-                      Aula Premium
-                    </Label>
+                {/* 1. GRUPO: INTELIGÊNCIA ARTIFICIAL */}
+                <div className="space-y-2.5">
+                  <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-violet-600" /> INTELIGÊNCIA ARTIFICIAL
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { key: 'escritor_ia', label: 'Escritor de IA', icon: Sparkles },
+                      { key: 'imagem_ia', label: 'Imagem de IA', icon: ImageIcon },
+                      { key: 'recomendacao', label: 'Recomendação', icon: ThumbsUp },
+                    ].map((item) => {
+                      const Icon = item.icon
+                      const isActive = Boolean(
+                        premiumFeatures.active_features?.includes(item.key as PremiumFeatureKey),
+                      )
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => handleTogglePremiumFeature(item.key as PremiumFeatureKey)}
+                          className={`flex items-center justify-center gap-2.5 py-4 px-4 rounded-2xl border font-semibold text-xs transition cursor-pointer shadow-xs ${
+                            isActive
+                              ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600 shadow-md shadow-violet-200'
+                              : 'bg-white border-violet-300 text-violet-700 hover:bg-violet-50/70'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
-                {isPremium && (
-                  <div className="space-y-4 pt-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Plano Mínimo Requerido</Label>
-                        <Input
-                          value={premiumMinPlan}
-                          onChange={(e) => {
-                            setPremiumMinPlan(e.target.value)
-                            markDirty()
-                          }}
-                          className="text-xs bg-white"
-                        />
+                {/* 2. GRUPO: ENGAJAMENTO */}
+                <div className="space-y-2.5">
+                  <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider flex items-center gap-1.5">
+                    <Rocket className="w-3.5 h-3.5 text-violet-600" /> ENGAJAMENTO
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      { key: 'enquete', label: 'Enquete', icon: BarChart2 },
+                      { key: 'impulsionar', label: 'Impulsionar', icon: Rocket },
+                    ].map((item) => {
+                      const Icon = item.icon
+                      const isActive = Boolean(
+                        premiumFeatures.active_features?.includes(item.key as PremiumFeatureKey),
+                      )
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => handleTogglePremiumFeature(item.key as PremiumFeatureKey)}
+                          className={`flex items-center justify-center gap-2.5 py-4 px-4 rounded-2xl border font-semibold text-xs transition cursor-pointer shadow-xs ${
+                            isActive
+                              ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600 shadow-md shadow-violet-200'
+                              : 'bg-white border-violet-300 text-violet-700 hover:bg-violet-50/70'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. GRUPO: MONETIZAÇÃO */}
+                <div className="space-y-2.5">
+                  <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-violet-600" /> MONETIZAÇÃO
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { key: 'paywall', label: 'Paywall', icon: Lock },
+                      { key: 'indicacao', label: 'Indicação', icon: Gift },
+                      { key: 'produto', label: 'Produto', icon: ShoppingBag },
+                    ].map((item) => {
+                      const Icon = item.icon
+                      const isActive = Boolean(
+                        premiumFeatures.active_features?.includes(item.key as PremiumFeatureKey),
+                      )
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => handleTogglePremiumFeature(item.key as PremiumFeatureKey)}
+                          className={`flex items-center justify-center gap-2.5 py-4 px-4 rounded-2xl border font-semibold text-xs transition cursor-pointer shadow-xs ${
+                            isActive
+                              ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600 shadow-md shadow-violet-200'
+                              : 'bg-white border-violet-300 text-violet-700 hover:bg-violet-50/70'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* 4. GRUPO: CONTEÚDO AVANÇADO */}
+                <div className="space-y-2.5">
+                  <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider flex items-center gap-1.5">
+                    <Code className="w-3.5 h-3.5 text-violet-600" /> CONTEÚDO AVANÇADO
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      { key: 'rss_feed', label: 'RSS Feed', icon: Rss },
+                      { key: 'html_css', label: 'HTML/CSS', icon: Code },
+                    ].map((item) => {
+                      const Icon = item.icon
+                      const isActive = Boolean(
+                        premiumFeatures.active_features?.includes(item.key as PremiumFeatureKey),
+                      )
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => handleTogglePremiumFeature(item.key as PremiumFeatureKey)}
+                          className={`flex items-center justify-center gap-2.5 py-4 px-4 rounded-2xl border font-semibold text-xs transition cursor-pointer shadow-xs ${
+                            isActive
+                              ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600 shadow-md shadow-violet-200'
+                              : 'bg-white border-violet-300 text-violet-700 hover:bg-violet-50/70'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* Painel de Configuração Mínima do Recurso Selecionado */}
+                {selectedFeatureConfig && (
+                  <div className="p-5 rounded-2xl border border-violet-200 bg-violet-50/40 space-y-4 pt-4 animate-in fade-in-50">
+                    <div className="flex items-center justify-between border-b border-violet-200 pb-3">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full bg-violet-600" />
+                        <h4 className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
+                          Configuração: {selectedFeatureConfig.replace('_', ' ').toUpperCase()}
+                        </h4>
                       </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">XP Mínimo para Desbloquear</Label>
-                        <Input
-                          type="number"
-                          value={premiumMinXp}
-                          onChange={(e) => {
-                            setPremiumMinXp(Number(e.target.value))
-                            markDirty()
-                          }}
-                          className="text-xs bg-white"
-                        />
-                      </div>
+                      <span className="text-[11px] font-semibold text-violet-700">
+                        {premiumFeatures.active_features?.includes(selectedFeatureConfig)
+                          ? '✅ Ativado para os alunos'
+                          : '⏸ Desativado (clique no card para ativar)'}
+                      </span>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Mensagem de Bloqueio</Label>
-                      <Textarea
-                        value={premiumLockMessage}
-                        onChange={(e) => {
-                          setPremiumLockMessage(e.target.value)
-                          markDirty()
-                        }}
-                        rows={3}
-                        className="text-xs bg-white"
-                      />
-                    </div>
+                    {/* HTML/CSS Config */}
+                    {selectedFeatureConfig === 'html_css' && (
+                      <div className="space-y-3">
+                        <Label className="text-xs font-semibold text-neutral-700">
+                          Código HTML/CSS Customizado:
+                        </Label>
+                        <Textarea
+                          value={premiumFeatures.html_css?.code || ''}
+                          onChange={(e) => {
+                            setPremiumFeatures((prev) => ({
+                              ...prev,
+                              html_css: { ...prev.html_css, code: e.target.value },
+                            }))
+                            markDirty()
+                          }}
+                          placeholder="<div>...</div>"
+                          rows={6}
+                          className="font-mono text-xs bg-white border-neutral-200"
+                        />
+                      </div>
+                    )}
+
+                    {/* Enquete Config */}
+                    {selectedFeatureConfig === 'enquete' && (
+                      <div className="space-y-3">
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Pergunta da Enquete:
+                          </Label>
+                          <Input
+                            value={premiumFeatures.enquete?.question || ''}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                enquete: { ...prev.enquete, question: e.target.value },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Opções (separadas por vírgula):
+                          </Label>
+                          <Input
+                            value={(premiumFeatures.enquete?.options || []).join(', ')}
+                            onChange={(e) => {
+                              const opts = e.target.value
+                                .split(',')
+                                .map((s) => s.trim())
+                                .filter(Boolean)
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                enquete: { ...prev.enquete, options: opts },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Paywall Config */}
+                    {selectedFeatureConfig === 'paywall' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Preço (R$):
+                          </Label>
+                          <Input
+                            type="number"
+                            value={premiumFeatures.paywall?.price || 0}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                paywall: { ...prev.paywall, price: Number(e.target.value) },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Plano Requerido:
+                          </Label>
+                          <Input
+                            value={premiumFeatures.paywall?.plan_required || 'PRO'}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                paywall: { ...prev.paywall, plan_required: e.target.value },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Escritor IA Config */}
+                    {selectedFeatureConfig === 'escritor_ia' && (
+                      <div className="space-y-3">
+                        <Label className="text-xs font-semibold text-neutral-700">
+                          Prompt ou Roteiro Gerado:
+                        </Label>
+                        <Textarea
+                          value={premiumFeatures.escritor_ia?.prompt || ''}
+                          onChange={(e) => {
+                            setPremiumFeatures((prev) => ({
+                              ...prev,
+                              escritor_ia: { ...prev.escritor_ia, prompt: e.target.value },
+                            }))
+                            markDirty()
+                          }}
+                          placeholder="Instruções para o assistente de redação da aula..."
+                          rows={4}
+                          className="text-xs bg-white"
+                        />
+                      </div>
+                    )}
+
+                    {/* Imagem de IA Config */}
+                    {selectedFeatureConfig === 'imagem_ia' && (
+                      <div className="space-y-3">
+                        <Label className="text-xs font-semibold text-neutral-700">
+                          Prompt da Imagem de IA:
+                        </Label>
+                        <Input
+                          value={premiumFeatures.imagem_ia?.prompt || ''}
+                          onChange={(e) => {
+                            setPremiumFeatures((prev) => ({
+                              ...prev,
+                              imagem_ia: { ...prev.imagem_ia, prompt: e.target.value },
+                            }))
+                            markDirty()
+                          }}
+                          placeholder="Ex: Diagrama corporativo em alta resolução..."
+                          className="bg-white text-xs"
+                        />
+                      </div>
+                    )}
+
+                    {/* Recomendação Config */}
+                    {selectedFeatureConfig === 'recomendacao' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Título do Conteúdo:
+                          </Label>
+                          <Input
+                            value={premiumFeatures.recomendacao?.title || ''}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                recomendacao: { ...prev.recomendacao, title: e.target.value },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Link Externo:
+                          </Label>
+                          <Input
+                            value={premiumFeatures.recomendacao?.link || ''}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                recomendacao: { ...prev.recomendacao, link: e.target.value },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Impulsionar Config */}
+                    {selectedFeatureConfig === 'impulsionar' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            XP de Bônus:
+                          </Label>
+                          <Input
+                            type="number"
+                            value={premiumFeatures.impulsionar?.target_xp || 50}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                impulsionar: {
+                                  ...prev.impulsionar,
+                                  target_xp: Number(e.target.value),
+                                },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Badge/Título:
+                          </Label>
+                          <Input
+                            value={premiumFeatures.impulsionar?.badge_label || 'Top Aluno'}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                impulsionar: { ...prev.impulsionar, badge_label: e.target.value },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Indicação Config */}
+                    {selectedFeatureConfig === 'indicacao' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Bônus por Indicação (XP):
+                          </Label>
+                          <Input
+                            type="number"
+                            value={premiumFeatures.indicacao?.bonus_xp || 50}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                indicacao: { ...prev.indicacao, bonus_xp: Number(e.target.value) },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Nome da Campanha:
+                          </Label>
+                          <Input
+                            value={premiumFeatures.indicacao?.campaign_name || 'Amigo Indica'}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                indicacao: { ...prev.indicacao, campaign_name: e.target.value },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Produto Config */}
+                    {selectedFeatureConfig === 'produto' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Nome do Produto:
+                          </Label>
+                          <Input
+                            value={premiumFeatures.produto?.title || ''}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                produto: { ...prev.produto, title: e.target.value },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Preço (R$):
+                          </Label>
+                          <Input
+                            type="number"
+                            value={premiumFeatures.produto?.price || 0}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                produto: { ...prev.produto, price: Number(e.target.value) },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            URL de Checkout:
+                          </Label>
+                          <Input
+                            value={premiumFeatures.produto?.cta_url || ''}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                produto: { ...prev.produto, cta_url: e.target.value },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* RSS Feed Config */}
+                    {selectedFeatureConfig === 'rss_feed' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            URL do RSS Feed:
+                          </Label>
+                          <Input
+                            value={premiumFeatures.rss_feed?.feed_url || ''}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                rss_feed: { ...prev.rss_feed, feed_url: e.target.value },
+                              }))
+                              markDirty()
+                            }}
+                            placeholder="https://exemplo.com/rss"
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-neutral-700">
+                            Máximo de Itens:
+                          </Label>
+                          <Input
+                            type="number"
+                            value={premiumFeatures.rss_feed?.max_items || 5}
+                            onChange={(e) => {
+                              setPremiumFeatures((prev) => ({
+                                ...prev,
+                                rss_feed: { ...prev.rss_feed, max_items: Number(e.target.value) },
+                              }))
+                              markDirty()
+                            }}
+                            className="bg-white text-xs mt-1"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -3308,9 +4064,9 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
             ==================================================================== */}
         <div className="px-6 py-4 border-t border-neutral-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 flex-shrink-0">
           <div className="flex items-center gap-2 text-xs text-neutral-600 truncate max-w-md">
-            <span>👁</span>
+            <span className="text-sm">👁</span>
             <span className="font-semibold text-neutral-800 truncate">
-              Aula: {title || lesson.title}
+              Aula: {lesson.id || title || lesson.title}
             </span>
           </div>
 
@@ -3319,7 +4075,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               type="button"
               variant="outline"
               onClick={handleCloseAttempt}
-              className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 font-medium text-xs rounded-xl h-10 px-4"
+              className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 font-semibold text-xs rounded-xl h-10 px-5"
             >
               Cancelar
             </Button>
@@ -3327,10 +4083,10 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               type="button"
               onClick={() => handleSave(true)}
               disabled={isSaving}
-              className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl h-10 px-5 shadow-sm shadow-violet-200"
+              className="bg-gradient-to-r from-violet-600 via-purple-600 to-violet-700 hover:opacity-95 text-white font-bold text-xs rounded-xl h-10 px-6 shadow-md shadow-violet-200 flex items-center gap-1.5 transition"
             >
-              <Save className="w-4 h-4 mr-1.5" />
-              {isSaving ? 'Salvando...' : 'Salvar e Fechar'}
+              <Save className="w-4 h-4" />
+              <span>{isSaving ? 'Salvando...' : 'Salvar e Fechar'}</span>
             </Button>
           </div>
         </div>

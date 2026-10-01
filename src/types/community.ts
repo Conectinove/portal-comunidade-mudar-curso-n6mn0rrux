@@ -479,6 +479,68 @@ export type ClassroomLessonRecord = RecordModel & {
   premium_min_xp?: number
   premium_lock_message?: string
   materials?: CourseBonusItem[]
+  footnotes?: string[]
+  premium_features?: LessonPremiumFeaturesConfig
+}
+
+export type PremiumFeatureKey =
+  | 'escritor_ia'
+  | 'imagem_ia'
+  | 'recomendacao'
+  | 'enquete'
+  | 'impulsionar'
+  | 'paywall'
+  | 'indicacao'
+  | 'produto'
+  | 'rss_feed'
+  | 'html_css'
+
+export type LessonPremiumFeaturesConfig = {
+  active_features?: PremiumFeatureKey[]
+  html_css?: {
+    code?: string
+    css?: string
+  }
+  enquete?: {
+    question?: string
+    options?: string[]
+  }
+  paywall?: {
+    price?: number
+    plan_required?: string
+    message?: string
+  }
+  escritor_ia?: {
+    prompt?: string
+    output?: string
+  }
+  imagem_ia?: {
+    prompt?: string
+    image_url?: string
+  }
+  recomendacao?: {
+    title?: string
+    link?: string
+    description?: string
+  }
+  impulsionar?: {
+    target_xp?: number
+    badge_label?: string
+  }
+  indicacao?: {
+    bonus_xp?: number
+    campaign_name?: string
+  }
+  produto?: {
+    title?: string
+    price?: number
+    cta_url?: string
+    cta_label?: string
+  }
+  rss_feed?: {
+    feed_url?: string
+    max_items?: number
+  }
 }
 
 export type LessonProgressRecord = RecordModel & {

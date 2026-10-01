@@ -393,6 +393,12 @@ export function ModernCourseExperience({
         lessonToEdit={lessonToEdit}
         onClose={() => setLessonEditorOpen(false)}
         onSaved={onReloadLessons}
+        onOpenAdvancedEditor={(lesson) => {
+          setLessonEditorOpen(false)
+          if (onOpenAdvancedEditor) {
+            onOpenAdvancedEditor(lesson)
+          }
+        }}
       />
       {/* Modais Novos de Personalização e Bônus */}
       <CourseCustomizerModal

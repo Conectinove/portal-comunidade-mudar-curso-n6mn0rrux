@@ -66,11 +66,12 @@ const TRACK_OPTIONS: LessonTrack[] = [
 type EditorTab = 'video' | 'conteudo' | 'ia_turbo' | 'pdf' | 'embed' | 'importar'
 type IaContentType = 'aula_completa' | 'roteiro' | 'resumo' | 'quiz' | 'material'
 
-interface LessonEditorModalProps {
+export interface LessonEditorModalProps {
   open: boolean
   lessonToEdit: ClassroomLessonRecord | null
   onClose: () => void
   onSaved: () => void
+  onOpenAdvancedEditor?: (lesson: ClassroomLessonRecord) => void
 }
 
 export function LessonEditorModal({
@@ -78,6 +79,7 @@ export function LessonEditorModal({
   lessonToEdit,
   onClose,
   onSaved,
+  onOpenAdvancedEditor,
 }: LessonEditorModalProps) {
   const isEditing = Boolean(lessonToEdit)
 
@@ -373,6 +375,21 @@ export function LessonEditorModal({
             <DialogTitle className="text-base sm:text-lg font-black tracking-tight text-foreground">
               {isEditing ? `Editar: ${title || lessonToEdit?.title}` : 'Nova Aula'}
             </DialogTitle>
+            {isEditing && lessonToEdit && onOpenAdvancedEditor && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onClose()
+                  onOpenAdvancedEditor(lessonToEdit)
+                }}
+                className="ml-auto rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 font-bold text-xs gap-1.5 h-8"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-violet-600" />
+                Editor Avançado
+              </Button>
+            )}
           </div>
         </DialogHeader>
 
