@@ -320,10 +320,10 @@ export default function Layout() {
         <div className="header-inner">
           <Link
             to="/comunidade"
-            className="flex items-center gap-2.5 transition hover:opacity-90"
+            className="group flex items-center gap-2.5 transition focus:outline-hidden"
             aria-label="Portal MudarCurso.com.br"
           >
-            <BrandLogo variant="horizontal" size="md" className="h-9 sm:h-10" />
+            <BrandLogo variant="horizontal" size="md" interactive={true} className="h-9 sm:h-10" />
           </Link>
 
           <nav className="desktop-nav" aria-label="Navegação principal">
@@ -666,7 +666,9 @@ export default function Layout() {
       <footer className="mx-auto w-full max-w-[1500px] border-t border-violet-100 dark:border-[#332943] px-4 sm:px-6 py-6 text-xs text-muted-foreground">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3 text-center md:text-left">
-            <BrandLogo variant="horizontal" size="sm" className="h-7" />
+            <Link to="/comunidade" className="inline-flex items-center focus:outline-hidden">
+              <BrandLogo variant="horizontal" size="sm" interactive={true} className="h-7" />
+            </Link>
             <div className="flex items-center gap-2 pl-1 border-l border-violet-200 dark:border-violet-900/60 font-semibold text-[11px]">
               <span>Portal MudarCurso.com.br</span>
               <span>·</span>

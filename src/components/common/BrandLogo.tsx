@@ -7,8 +7,10 @@ import logoHorizontalAlt from '@/assets/logo-mudarcurso-horizontal-refinado-v3-b
 import logoSquareLilac from '@/assets/logo-mudarcurso-lilas-refinado-v2-bef48.png'
 
 export const BRAND_ASSETS = {
-  horizontal: logoHorizontalPrimary,
-  horizontalAlt: logoHorizontalAlt,
+  horizontal: '/logo-mudarcurso.svg',
+  horizontalAlt: '/logo-mudarcurso.svg',
+  horizontalLegacyPng: logoHorizontalPrimary,
+  horizontalLegacyAltPng: logoHorizontalAlt,
   squareLilac: logoSquareLilac,
   faviconSvg: '/favicon.svg',
   vectorSvg: '/logo-mudarcurso.svg',
@@ -47,6 +49,16 @@ export interface BrandLogoProps extends React.HTMLAttributes<HTMLElement> {
   alt?: string
   /** Classes extras para a imagem interna */
   imgClassName?: string
+  /**
+   * Ativa efeito hover profissional (scale sutil + glow roxo transparente).
+   * Padrão true quando tem href ou se não for explicitamente desativado.
+   * Em documentos (certificados, PDFs, impressos), desative passando interactive={false}.
+   */
+  interactive?: boolean
+  /**
+   * Efeito de entrada suave (fade-in elegante). Padrão true.
+   */
+  animateEntrance?: boolean
 }
 
 const SIZE_MAP: Record<NonNullable<BrandLogoProps['size']>, { h: string; imgH: string }> = {
@@ -65,9 +77,29 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   alt = BRAND_INFO.name,
   className,
   imgClassName,
+  interactive,
+  animateEntrance = true,
   ...rest
 }) => {
   const sizeClasses = SIZE_MAP[size] || SIZE_MAP.md
+
+  // Efeitos visuais profissionais:
+  // - Transição suave de transform/filter/opacity
+  // - Micro-interação de hover: escala sutil 105% + drop-shadow roxo/lilás suave (sem caixa branca)
+  // - Animação de montagem suave (fade-in elegante)
+  const isInteractive = interactive !== undefined ? interactive : Boolean(href)
+
+  const interactiveEffectClasses = isInteractive
+    ? 'cursor-pointer hover:scale-105 hover:drop-shadow-[0_4px_14px_rgba(109,40,217,0.35)] active:scale-95'
+    : ''
+
+  const baseImageClasses = cn(
+    'w-auto object-contain select-none transition-all duration-300 ease-out',
+    animateEntrance && 'animate-brand-logo-fade-in',
+    sizeClasses.imgH,
+    interactiveEffectClasses,
+    imgClassName,
+  )
 
   const content = (() => {
     // 1. SÍMBOLO PURO (ícone SVG vetorial de altíssima fidelidade baseado no logo oficial)
@@ -75,20 +107,25 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       return (
         <div
           className={cn(
-            'relative inline-flex items-center justify-center shrink-0 aspect-square rounded-2xl',
+            'relative inline-flex items-center justify-center shrink-0 aspect-square rounded-2xl transition-all duration-300 ease-out',
             sizeClasses.h,
+            isInteractive && 'hover:scale-105 active:scale-95',
           )}
         >
           <svg
             viewBox="0 0 100 100"
-            className={cn('w-full h-full drop-shadow-xs', imgClassName)}
+            className={cn(
+              'w-full h-full drop-shadow-[0_2px_8px_rgba(109,40,217,0.25)] transition-all duration-300',
+              animateEntrance && 'animate-brand-logo-fade-in',
+              imgClassName,
+            )}
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
               <linearGradient id="mcIconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#6D28D9" />
-                <stop offset="100%" stopColor="#5B21E6" />{' '}
+                <stop offset="100%" stopColor="#5B21E6" />
               </linearGradient>
             </defs>
             {/* Braço angular "7" arredondado */}
@@ -146,41 +183,44 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       return (
         <div
           className={cn(
-            'relative inline-flex items-center justify-center shrink-0 overflow-hidden rounded-2xl shadow-xs border border-violet-200/60 bg-[#EDE6FA]',
+            'relative inline-flex items-center justify-center shrink-0 overflow-hidden rounded-2xl shadow-xs border border-violet-200/60 bg-[#EDE6FA] transition-all duration-300 ease-out',
             sizeClasses.h,
             'aspect-square',
+            isInteractive && 'hover:scale-105 hover:shadow-[0_4px_14px_rgba(109,40,217,0.25)]',
           )}
         >
           <img
             src={BRAND_ASSETS.squareLilac}
             alt={alt}
-            className={cn('w-full h-full object-cover', imgClassName)}
+            className={cn(
+              'w-full h-full object-cover transition-transform duration-300',
+              animateEntrance && 'animate-brand-logo-fade-in',
+              imgClassName,
+            )}
             loading="eager"
           />
         </div>
       )
     }
 
-    // 3. BRANCO/MONO (para uso sobre gradiente roxo→rosa ou temas escuros)
+    // 3. BRANCO/MONO (vetor 100% branco com transparência para fundos escuros / gradiente roxo→rosa)
     if (variant === 'white') {
       return (
         <div className={cn('inline-flex items-center gap-2.5 shrink-0', sizeClasses.h)}>
-          {/* Logo oficial renderizada com filtro de brilho/inversão balanceado para ficar 100% branca e nítida */}
           <div className="relative inline-flex items-center">
             <img
-              src={BRAND_ASSETS.horizontal}
+              src={BRAND_ASSETS.vectorWhiteSvg}
               alt={alt}
               className={cn(
-                'w-auto object-contain brightness-0 invert filter transition-all select-none',
-                sizeClasses.imgH,
-                imgClassName,
+                baseImageClasses,
+                isInteractive && 'hover:drop-shadow-[0_4px_16px_rgba(255,255,255,0.45)]',
               )}
               style={{ maxHeight: '100%' }}
               loading="eager"
             />
           </div>
           {showTagline && (
-            <span className="hidden sm:inline-block text-[11px] font-bold text-white/80 border-l border-white/25 pl-2.5 py-0.5 leading-none">
+            <span className="hidden sm:inline-block text-[11px] font-bold text-white/90 border-l border-white/25 pl-2.5 py-0.5 leading-none tracking-tight">
               Portal MudarCurso.com.br
             </span>
           )}
@@ -196,9 +236,11 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             src={BRAND_ASSETS.squareLilac}
             alt={alt}
             className={cn(
-              'rounded-3xl border border-violet-200/80 shadow-md object-contain',
+              'rounded-3xl border border-violet-200/80 shadow-md object-contain transition-all duration-300 ease-out',
               sizeClasses.imgH,
               'w-auto',
+              isInteractive && 'hover:scale-105 hover:shadow-[0_8px_20px_rgba(109,40,217,0.3)]',
+              animateEntrance && 'animate-brand-logo-fade-in',
               imgClassName,
             )}
             loading="eager"
@@ -213,16 +255,13 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     }
 
     // 5. HORIZONTAL COMPLETO (Padrão para Topbars, cabeçalhos, checkout e landing)
+    // Usa o SVG vetorial transparente oficial (/logo-mudarcurso.svg), flutuando sem caixa branca
     return (
       <div className={cn('inline-flex items-center gap-2.5 shrink-0 select-none', sizeClasses.h)}>
         <img
-          src={BRAND_ASSETS.horizontal}
+          src={BRAND_ASSETS.vectorSvg}
           alt={alt}
-          className={cn(
-            'w-auto object-contain transition-all duration-150',
-            sizeClasses.imgH,
-            imgClassName,
-          )}
+          className={baseImageClasses}
           style={{ maxHeight: '100%' }}
           loading="eager"
         />
@@ -246,7 +285,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
         href={href}
         className={cn(
-          'inline-flex items-center transition hover:opacity-90 focus:outline-hidden',
+          'inline-flex items-center transition-transform focus:outline-hidden',
           className,
         )}
       >

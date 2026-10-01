@@ -408,6 +408,19 @@
       opacity: 0;
     }
   }
+  @keyframes brand-logo-fade-in {
+    0% {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  .animate-brand-logo-fade-in {
+    animation: brand-logo-fade-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
   .animate-fade-in-up {
     animation: fade-in-up 0.55s both;
   }

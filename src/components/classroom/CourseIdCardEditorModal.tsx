@@ -328,7 +328,13 @@ export function CourseIdCardEditorModal({
                   {/* Topo: Nome do Programa e Instituição com Logo Oficial */}
                   <div className="text-center pt-3 space-y-1">
                     <div className="flex justify-center">
-                      <BrandLogo variant="white" size="xs" className="h-5" />
+                      <BrandLogo
+                        variant="white"
+                        size="xs"
+                        className="h-5"
+                        interactive={false}
+                        animateEntrance={false}
+                      />
                     </div>
                     <h3 className="text-[10px] font-black tracking-widest uppercase drop-shadow-xs">
                       {template.programName || BRAND_INFO.name}
@@ -430,7 +436,13 @@ export function CourseIdCardEditorModal({
                   {/* Topo do Verso */}
                   <div className="text-center pt-3 border-b border-border pb-2">
                     <div className="flex justify-center mb-1">
-                      <BrandLogo variant="horizontal" size="xs" className="h-5" />
+                      <BrandLogo
+                        variant="horizontal"
+                        size="xs"
+                        className="h-5"
+                        interactive={false}
+                        animateEntrance={false}
+                      />
                     </div>
                     <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground block">
                       TERMOS & REGRAS DE USO

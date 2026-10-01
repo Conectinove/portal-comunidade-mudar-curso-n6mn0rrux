@@ -404,7 +404,13 @@ export function CourseCertificateEditorModal({
                 {/* Cabeçalho da Instituição com Logo Oficial */}
                 <div className="text-center space-y-1 pt-2">
                   <div className="flex justify-center mb-1">
-                    <BrandLogo variant="horizontal" size="md" className="h-8 sm:h-9" />
+                    <BrandLogo
+                      variant="horizontal"
+                      size="md"
+                      className="h-8 sm:h-9"
+                      interactive={false}
+                      animateEntrance={false}
+                    />
                   </div>
                   <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                     {template.instituteName || BRAND_INFO.name}
@@ -510,7 +516,13 @@ export function CourseCertificateEditorModal({
                 {/* Topo do Verso */}
                 <div className="text-center pt-2 pb-4 border-b border-violet-100 dark:border-violet-900/50">
                   <div className="flex justify-center mb-1.5">
-                    <BrandLogo variant="horizontal" size="sm" className="h-6" />
+                    <BrandLogo
+                      variant="horizontal"
+                      size="sm"
+                      className="h-6"
+                      interactive={false}
+                      animateEntrance={false}
+                    />
                   </div>
                   <h3 className="text-sm font-black tracking-wider uppercase text-foreground">
                     CONTEÚDO PROGRAMÁTICO & REGISTRO ACADÊMICO OFICIAL
