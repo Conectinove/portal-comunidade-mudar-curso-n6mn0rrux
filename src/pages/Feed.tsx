@@ -14,11 +14,13 @@ import { toast } from 'sonner'
 import { EmptyState, MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
 import { PostCard, PostComposer } from '@/components/community/Posts'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
+import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
 import { listPosts, listWeeklyHighlights } from '@/services/community'
 import type { PostRecord } from '@/types/community'
 
 export default function Feed() {
+  const { user } = useAuth()
   const [searchParams] = useSearchParams()
   const [posts, setPosts] = useState<PostRecord[]>([])
   const [highlights, setHighlights] = useState<PostRecord[]>([])
@@ -45,44 +47,49 @@ export default function Feed() {
       })
   }, [])
 
-  useRealtime<PostRecord>('posts', (event) => {
-    if (event.action === 'create') {
-      // Feed público só exibe publicado
-      if (event.record.status && event.record.status !== 'publicado') return
-      setPosts((current) =>
-        current.some((item) => item.id === event.record.id)
-          ? current
-          : [{ ...event.record, liked: false, comments_count: 0 }, ...current],
-      )
-      setNewIds((current) => new Set(current).add(event.record.id))
-      window.setTimeout(
-        () =>
-          setNewIds((current) => {
-            const next = new Set(current)
-            next.delete(event.record.id)
-            return next
-          }),
-        1400,
-      )
-    }
-    if (event.action === 'update') {
-      setPosts((current) =>
-        current.map((item) =>
-          item.id === event.record.id
-            ? {
-                ...item,
-                ...event.record,
-                expand: item.expand,
-                liked: item.liked,
-                comments_count: item.comments_count,
-              }
-            : item,
-        ),
-      )
-    }
-    if (event.action === 'delete')
-      setPosts((current) => current.filter((item) => item.id !== event.record.id))
-  })
+  useRealtime<PostRecord>(
+    'posts',
+    (event) => {
+      if (event.action === 'create') {
+        // Feed público só exibe publicado
+        if (event.record.status && event.record.status !== 'publicado') return
+        setPosts((current) =>
+          current.some((item) => item.id === event.record.id)
+            ? current
+            : [{ ...event.record, liked: false, comments_count: 0 }, ...current],
+        )
+        setNewIds((current) => new Set(current).add(event.record.id))
+        window.setTimeout(
+          () =>
+            setNewIds((current) => {
+              const next = new Set(current)
+              next.delete(event.record.id)
+              return next
+            }),
+          1400,
+        )
+      }
+      if (event.action === 'update') {
+        setPosts((current) =>
+          current.map((item) =>
+            item.id === event.record.id
+              ? {
+                  ...item,
+                  ...event.record,
+                  expand: item.expand,
+                  liked: item.liked,
+                  comments_count: item.comments_count,
+                }
+              : item,
+          ),
+        )
+      }
+      if (event.action === 'delete')
+        setPosts((current) => current.filter((item) => item.id !== event.record.id))
+    },
+    // Subscrição em realtime ativa tanto para usuários autenticados quanto para visitantes
+    true,
+  )
 
   useEffect(() => {
     const node = sentinel.current

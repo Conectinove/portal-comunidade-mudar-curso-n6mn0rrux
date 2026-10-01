@@ -248,8 +248,11 @@ export default function Layout() {
       </div>
     )
 
-  // No modo embed, se o usuário não estiver logado, não quebrar e não redirecionar forçadamente para /login em tela cheia se for uma rota com suporte a embed
-  if (!user && !isEmbed)
+  // Rotas públicas que podem ser acessadas por visitantes sem login
+  const isPublicRoute = location.pathname === '/comunidade/feed'
+
+  // Se o usuário não estiver logado e não for embed nem rota pública, redirecionar para /login
+  if (!user && !isEmbed && !isPublicRoute)
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
 
   // Se estiver em modo embed (?embed=1), renderiza apenas o conteúdo do Outlet sem navbar, header, footer nem FAB
@@ -272,26 +275,32 @@ export default function Layout() {
     }
   }
 
-  const quickActions = [
-    { label: 'Central do Aluno', icon: LayoutDashboard, path: '/dashboard' },
-    { label: 'Matrículas Presenciais', icon: GraduationCap, path: '/gestao?tab=matriculas' },
-    { label: 'Gestão de Turmas & Ao Vivo', icon: Sparkles, path: '/gestao' },
-    { label: 'Ir para Sala de Aula', icon: GraduationCap, path: '/comunidade/sala-de-aula' },
-    { label: 'Fazer Simulado & Ganhar XP', icon: Zap, path: '/comunidade/simulado' },
-    { label: 'Materiais de Apoio (PDFs)', icon: FileDown, path: '/comunidade/materiais' },
-    { label: 'Carreiras (101 Profissões)', icon: Briefcase, path: '/comunidade/carreiras' },
-    { label: 'Calendário Unificado', icon: CalendarDays, path: '/comunidade/calendario' },
-    {
-      label: 'Convidar Amigos (+20 XP bônus)',
-      icon: Gift,
-      onClick: () => setConvidarModalOpen(true),
-    },
-    { label: 'Painel de Indicações', icon: UserPlus, path: '/comunidade/indicacoes' },
-    { label: 'Meus Certificados', icon: Award, path: '/comunidade/certificados' },
-    { label: 'Metas Mensais', icon: Target, path: '/comunidade/metas' },
-    { label: 'Nova publicação', icon: MessageSquareText, path: '/comunidade/feed?criar=1' },
-    { label: 'Registrar humor', icon: Compass, path: '/comunidade/humor?registrar=1' },
-  ]
+  const quickActions = user
+    ? [
+        { label: 'Central do Aluno', icon: LayoutDashboard, path: '/dashboard' },
+        { label: 'Matrículas Presenciais', icon: GraduationCap, path: '/gestao?tab=matriculas' },
+        { label: 'Gestão de Turmas & Ao Vivo', icon: Sparkles, path: '/gestao' },
+        { label: 'Ir para Sala de Aula', icon: GraduationCap, path: '/comunidade/sala-de-aula' },
+        { label: 'Fazer Simulado & Ganhar XP', icon: Zap, path: '/comunidade/simulado' },
+        { label: 'Materiais de Apoio (PDFs)', icon: FileDown, path: '/comunidade/materiais' },
+        { label: 'Carreiras (101 Profissões)', icon: Briefcase, path: '/comunidade/carreiras' },
+        { label: 'Calendário Unificado', icon: CalendarDays, path: '/comunidade/calendario' },
+        {
+          label: 'Convidar Amigos (+20 XP bônus)',
+          icon: Gift,
+          onClick: () => setConvidarModalOpen(true),
+        },
+        { label: 'Painel de Indicações', icon: UserPlus, path: '/comunidade/indicacoes' },
+        { label: 'Meus Certificados', icon: Award, path: '/comunidade/certificados' },
+        { label: 'Metas Mensais', icon: Target, path: '/comunidade/metas' },
+        { label: 'Nova publicação', icon: MessageSquareText, path: '/comunidade/feed?criar=1' },
+        { label: 'Registrar humor', icon: Compass, path: '/comunidade/humor?registrar=1' },
+      ]
+    : [
+        { label: 'Criar conta grátis', icon: UserPlus, path: '/login?mode=signup' },
+        { label: 'Entrar na comunidade', icon: User, path: '/login?mode=login' },
+        { label: 'Feed da Comunidade', icon: MessageSquareText, path: '/comunidade/feed' },
+      ]
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors duration-200">
@@ -345,161 +354,192 @@ export default function Layout() {
               <span className="hidden xl:inline">Alternar Tema</span>
             </button>
 
-            <Popover>
-              <PopoverTrigger asChild>
-                <button className="icon-button" aria-label={`${unread} notificações não lidas`}>
-                  <Bell />
-                  {unread > 0 && (
-                    <span className="notification-dot">{unread > 9 ? '9+' : unread}</span>
-                  )}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="w-[340px] overflow-hidden rounded-[22px] border-violet-100 p-0 dark:border-violet-900"
-              >
-                <div className="border-b border-violet-100 px-5 py-4 dark:border-violet-900">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-extrabold">Notificações</h3>
+            {user && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button className="icon-button" aria-label={`${unread} notificações não lidas`}>
+                    <Bell />
                     {unread > 0 && (
-                      <span className="soft-badge">
-                        {unread} nova{unread === 1 ? '' : 's'}
-                      </span>
+                      <span className="notification-dot">{unread > 9 ? '9+' : unread}</span>
                     )}
-                  </div>
-                  {/* Convite discreto para ativar notificações push caso ainda default */}
-                  {getPushPermission() === 'default' && (
-                    <div className="mt-2.5 rounded-xl bg-violet-50/80 p-2.5 text-xs dark:bg-white/5">
-                      <p className="text-[11px] font-bold leading-tight text-violet-700 dark:text-violet-300">
-                        🔔 Ative alertas no navegador para saber de menções e novos eventos em tempo
-                        real.
-                      </p>
-                      <button
-                        onClick={async () => {
-                          const ok = await requestPushPermission()
-                          if (ok) {
-                            showPushNotification('Notificações ativadas! 🎉', {
-                              body: 'Você receberá avisos da Comunidade MudarCurso em tempo real.',
-                            })
-                          }
-                        }}
-                        className="mt-1.5 inline-block text-[10px] font-black text-violet-600 underline hover:text-violet-800 dark:text-violet-400"
-                      >
-                        Ativar notificações agora
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <div className="max-h-80 overflow-auto p-2">
-                  {notifications.length === 0 ? (
-                    <p className="p-7 text-center text-sm text-muted-foreground">
-                      Tudo tranquilo por aqui ✨
-                    </p>
-                  ) : (
-                    notifications.map((item) => (
-                      <button
-                        key={item.id}
-                        onClick={() => void readNotification(item)}
-                        className={cn('notification-item', !item.read && 'unread')}
-                      >
-                        <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-violet-500" />
-                        <span>
-                          <strong>{item.title}</strong>
-                          <small>{item.body}</small>
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="w-[340px] overflow-hidden rounded-[22px] border-violet-100 p-0 dark:border-violet-900"
+                >
+                  <div className="border-b border-violet-100 px-5 py-4 dark:border-violet-900">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-extrabold">Notificações</h3>
+                      {unread > 0 && (
+                        <span className="soft-badge">
+                          {unread} nova{unread === 1 ? '' : 's'}
                         </span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </PopoverContent>
-            </Popover>
-
-            {/* Botão de Convidar Amigos no Header */}
-            <button
-              onClick={() => setConvidarModalOpen(true)}
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 text-white text-xs font-black shadow-xs hover:opacity-95 transition"
-              title="Convidar amigos e compartilhar seu código"
-            >
-              <Gift className="h-3.5 w-3.5 text-amber-300" />
-              <span>Convidar</span>
-            </button>
-
-            <Link to="/comunidade/configuracoes" className="icon-button" aria-label="Configurações">
-              <Settings />
-            </Link>
-
-            <Popover>
-              <PopoverTrigger asChild>
-                <button className="profile-button">
-                  <MemberAvatar user={user} size="sm" />
-                  <span className="hidden xl:block">{user.name?.split(' ')[0] || 'Perfil'}</span>
-                  <ChevronDown className="hidden h-3 w-3 xl:block" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="w-56 rounded-[20px] border-violet-100 p-2 dark:border-violet-900"
-              >
-                <div className="border-b border-violet-100 p-3 dark:border-violet-900">
-                  <div className="flex items-center justify-between">
-                    <strong className="block truncate">{user.name}</strong>
-                    {user.role === 'admin' && (
-                      <span className="rounded-full bg-violet-100 px-1.5 py-0.2 text-[9px] font-black text-violet-700 dark:bg-violet-900/60 dark:text-violet-200">
-                        ADMIN
-                      </span>
+                      )}
+                    </div>
+                    {/* Convite discreto para ativar notificações push caso ainda default */}
+                    {getPushPermission() === 'default' && (
+                      <div className="mt-2.5 rounded-xl bg-violet-50/80 p-2.5 text-xs dark:bg-white/5">
+                        <p className="text-[11px] font-bold leading-tight text-violet-700 dark:text-violet-300">
+                          🔔 Ative alertas no navegador para saber de menções e novos eventos em
+                          tempo real.
+                        </p>
+                        <button
+                          onClick={async () => {
+                            const ok = await requestPushPermission()
+                            if (ok) {
+                              showPushNotification('Notificações ativadas! 🎉', {
+                                body: 'Você receberá avisos da Comunidade MudarCurso em tempo real.',
+                              })
+                            }
+                          }}
+                          className="mt-1.5 inline-block text-[10px] font-black text-violet-600 underline hover:text-violet-800 dark:text-violet-400"
+                        >
+                          Ativar notificações agora
+                        </button>
+                      </div>
                     )}
                   </div>
-                  <small className="text-muted-foreground">
-                    Nível {user.level || 1} · {user.xp_total || 0} XP
-                  </small>
-                </div>
+                  <div className="max-h-80 overflow-auto p-2">
+                    {notifications.length === 0 ? (
+                      <p className="p-7 text-center text-sm text-muted-foreground">
+                        Tudo tranquilo por aqui ✨
+                      </p>
+                    ) : (
+                      notifications.map((item) => (
+                        <button
+                          key={item.id}
+                          onClick={() => void readNotification(item)}
+                          className={cn('notification-item', !item.read && 'unread')}
+                        >
+                          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-violet-500" />
+                          <span>
+                            <strong>{item.title}</strong>
+                            <small>{item.body}</small>
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
+
+            {/* Botão de Convidar Amigos no Header (apenas para logados) */}
+            {user && (
+              <button
+                onClick={() => setConvidarModalOpen(true)}
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 text-white text-xs font-black shadow-xs hover:opacity-95 transition"
+                title="Convidar amigos e compartilhar seu código"
+              >
+                <Gift className="h-3.5 w-3.5 text-amber-300" />
+                <span>Convidar</span>
+              </button>
+            )}
+
+            {user ? (
+              <>
                 <Link
-                  className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
-                  to="/dashboard"
+                  to="/comunidade/configuracoes"
+                  className="icon-button"
+                  aria-label="Configurações"
                 >
-                  <LayoutDashboard className="h-4 w-4" />
-                  Central do Aluno
-                </Link>
-                <button
-                  type="button"
-                  className="popover-menu-item text-pink-600 dark:text-pink-400 font-extrabold w-full text-left"
-                  onClick={() => setConvidarModalOpen(true)}
-                >
-                  <Gift className="h-4 w-4" />
-                  Convidar Amigos (+20 XP)
-                </button>
-                <Link
-                  className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
-                  to="/comunidade/minha-conta"
-                >
-                  <User className="h-4 w-4" />
-                  Minha Conta
-                </Link>
-                {user.role === 'admin' && (
-                  <Link
-                    className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
-                    to="/comunidade/admin"
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                    Painel Admin
-                  </Link>
-                )}
-                <Link className="popover-menu-item" to="/comunidade/configuracoes">
                   <Settings />
-                  Configurações
                 </Link>
-                <button
-                  className="popover-menu-item text-red-500"
-                  onClick={() => {
-                    logout()
-                    navigate('/login')
-                  }}
+
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button className="profile-button">
+                      <MemberAvatar user={user} size="sm" />
+                      <span className="hidden xl:block">
+                        {user.name?.split(' ')[0] || 'Perfil'}
+                      </span>
+                      <ChevronDown className="hidden h-3 w-3 xl:block" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="end"
+                    className="w-56 rounded-[20px] border-violet-100 p-2 dark:border-violet-900"
+                  >
+                    <div className="border-b border-violet-100 p-3 dark:border-violet-900">
+                      <div className="flex items-center justify-between">
+                        <strong className="block truncate">{user.name}</strong>
+                        {user.role === 'admin' && (
+                          <span className="rounded-full bg-violet-100 px-1.5 py-0.2 text-[9px] font-black text-violet-700 dark:bg-violet-900/60 dark:text-violet-200">
+                            ADMIN
+                          </span>
+                        )}
+                      </div>
+                      <small className="text-muted-foreground">
+                        Nível {user.level || 1} · {user.xp_total || 0} XP
+                      </small>
+                    </div>
+                    <Link
+                      className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                      to="/dashboard"
+                    >
+                      <LayoutDashboard className="h-4 w-4" />
+                      Central do Aluno
+                    </Link>
+                    <button
+                      type="button"
+                      className="popover-menu-item text-pink-600 dark:text-pink-400 font-extrabold w-full text-left"
+                      onClick={() => setConvidarModalOpen(true)}
+                    >
+                      <Gift className="h-4 w-4" />
+                      Convidar Amigos (+20 XP)
+                    </button>
+                    <Link
+                      className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                      to="/comunidade/minha-conta"
+                    >
+                      <User className="h-4 w-4" />
+                      Minha Conta
+                    </Link>
+                    {user.role === 'admin' && (
+                      <Link
+                        className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                        to="/comunidade/admin"
+                      >
+                        <ShieldCheck className="h-4 w-4" />
+                        Painel Admin
+                      </Link>
+                    )}
+                    <Link className="popover-menu-item" to="/comunidade/configuracoes">
+                      <Settings />
+                      Configurações
+                    </Link>
+                    <button
+                      className="popover-menu-item text-red-500"
+                      onClick={() => {
+                        logout()
+                        navigate('/login')
+                      }}
+                    >
+                      <LogOut />
+                      Sair
+                    </button>
+                  </PopoverContent>
+                </Popover>
+              </>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link
+                  to={`/login?mode=login`}
+                  state={{ from: location.pathname + location.search }}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-bold text-foreground hover:bg-violet-50 dark:hover:bg-white/5 transition"
                 >
-                  <LogOut />
-                  Sair
-                </button>
-              </PopoverContent>
-            </Popover>
+                  Entrar
+                </Link>
+                <Link
+                  to={`/login?mode=signup`}
+                  state={{ from: location.pathname + location.search }}
+                  className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 text-white text-xs font-black shadow-xs hover:opacity-95 transition"
+                >
+                  Criar conta
+                </Link>
+              </div>
+            )}
 
             <Sheet>
               <SheetTrigger asChild>
@@ -580,7 +620,7 @@ export default function Layout() {
                     <Users />
                     Membros & Duelo de XP
                   </Link>{' '}
-                  {user.role === 'admin' && (
+                  {user?.role === 'admin' && (
                     <Link
                       className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
                       to="/comunidade/admin"
@@ -588,6 +628,22 @@ export default function Layout() {
                       <ShieldCheck />
                       Painel Admin
                     </Link>
+                  )}
+                  {!user && (
+                    <div className="mt-4 pt-4 border-t border-violet-100 dark:border-violet-900/60 flex flex-col gap-2">
+                      <Link
+                        to="/login?mode=signup"
+                        className="w-full text-center py-2.5 rounded-2xl bg-gradient-to-r from-violet-600 to-pink-600 text-white font-black text-sm shadow-sm"
+                      >
+                        Criar conta grátis
+                      </Link>
+                      <Link
+                        to="/login?mode=login"
+                        className="w-full text-center py-2.5 rounded-2xl border border-violet-200 dark:border-violet-800 font-bold text-sm hover:bg-violet-50 dark:hover:bg-white/5"
+                      >
+                        Entrar na conta
+                      </Link>
+                    </div>
                   )}
                 </div>
               </SheetContent>
@@ -752,7 +808,7 @@ export default function Layout() {
                 <Settings />
                 Configurações
               </Link>
-              {user.role === 'admin' && (
+              {user?.role === 'admin' && (
                 <Link
                   className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
                   to="/comunidade/admin"
@@ -760,6 +816,22 @@ export default function Layout() {
                   <ShieldCheck />
                   Painel Admin
                 </Link>
+              )}
+              {!user && (
+                <div className="col-span-2 mt-3 pt-3 border-t border-violet-100 dark:border-violet-900/60 flex gap-2">
+                  <Link
+                    to="/login?mode=login"
+                    className="flex-1 text-center py-2 rounded-2xl border border-violet-200 dark:border-violet-800 font-bold text-xs"
+                  >
+                    Entrar
+                  </Link>
+                  <Link
+                    to="/login?mode=signup"
+                    className="flex-1 text-center py-2 rounded-2xl bg-gradient-to-r from-violet-600 to-pink-600 text-white font-black text-xs shadow-sm"
+                  >
+                    Criar conta
+                  </Link>
+                </div>
               )}
             </div>
           </SheetContent>

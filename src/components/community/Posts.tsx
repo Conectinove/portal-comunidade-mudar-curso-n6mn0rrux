@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { addComment, createPost, fileUrl, listComments, togglePostLike } from '@/services/community'
 import type { CommentRecord, PostRecord } from '@/types/community'
 import { MemberAvatar, Surface } from './CommunityUI'
+import { GuestAuthDialog } from './GuestAuthDialog'
 
 function relativeTime(value: string) {
   const diff = Math.max(0, Date.now() - new Date(value).getTime())
@@ -50,6 +51,7 @@ export function PostComposer({
   const [preview, setPreview] = useState('')
   const [publishing, setPublishing] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [guestModalOpen, setGuestModalOpen] = useState(false)
 
   useEffect(
     () => () => {
@@ -112,6 +114,44 @@ export function PostComposer({
     } finally {
       setPublishing(false)
     }
+  }
+
+  if (!user) {
+    return (
+      <>
+        <Surface className="p-4 sm:p-5 border-dashed border-violet-200 dark:border-violet-800/60 bg-gradient-to-r from-violet-50/50 via-white to-pink-50/30 dark:from-white/[.02] dark:to-white/[.01]">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-600 text-white shadow-xs">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-foreground">
+                  Quer compartilhar sua jornada ou dúvida?
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Crie sua conta gratuita em poucos segundos para publicar no feed e acumular XP.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              onClick={() => setGuestModalOpen(true)}
+              className="rounded-2xl bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white font-black text-xs px-4 shadow-sm w-full sm:w-auto shrink-0"
+            >
+              Publicar no Feed
+            </Button>
+          </div>
+        </Surface>
+
+        <GuestAuthDialog
+          open={guestModalOpen}
+          onOpenChange={setGuestModalOpen}
+          feature="publicar"
+          actionLabel="Compartilhe com a comunidade"
+        />
+      </>
+    )
   }
 
   return (
@@ -190,6 +230,7 @@ export function PostCard({
   isNew?: boolean
   id?: string
 }) {
+  const { user } = useAuth()
   const author = post.expand?.author
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [comments, setComments] = useState<CommentRecord[]>([])
@@ -197,8 +238,15 @@ export function PostCard({
   const [loadingComments, setLoadingComments] = useState(false)
   const [sendingComment, setSendingComment] = useState(false)
   const [liking, setLiking] = useState(false)
+  const [guestModalOpen, setGuestModalOpen] = useState(false)
+  const [guestFeature, setGuestFeature] = useState<'curtir' | 'comentar'>('curtir')
 
   const handleLike = async () => {
+    if (!user) {
+      setGuestFeature('curtir')
+      setGuestModalOpen(true)
+      return
+    }
     if (liking) return
     setLiking(true)
     const previous = post
@@ -246,6 +294,11 @@ export function PostCard({
 
   const submitComment = async (event: FormEvent) => {
     event.preventDefault()
+    if (!user) {
+      setGuestFeature('comentar')
+      setGuestModalOpen(true)
+      return
+    }
     if (!comment.trim()) return
     setSendingComment(true)
     try {
@@ -576,29 +629,54 @@ export function PostCard({
               Seja a primeira pessoa a comentar.
             </p>
           )}
-          <form onSubmit={submitComment} className="flex gap-2">
-            <input
-              value={comment}
-              onChange={(event) => setComment(event.target.value)}
-              maxLength={1000}
-              placeholder="Escreva um comentário… use @nome para marcar alguém"
-              className="h-10 min-w-0 flex-1 rounded-full border border-violet-100 bg-white px-4 text-xs outline-none focus:ring-2 focus:ring-violet-400 dark:border-violet-900 dark:bg-white/5"
-            />
-            <Button
-              type="submit"
-              size="icon"
-              disabled={sendingComment || !comment.trim()}
-              className="h-10 w-10 rounded-full bg-violet-600 hover:bg-violet-700"
-            >
-              {sendingComment ? (
-                <LoaderCircle className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-            </Button>
-          </form>
+          {user ? (
+            <form onSubmit={submitComment} className="flex gap-2">
+              <input
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+                maxLength={1000}
+                placeholder="Escreva um comentário… use @nome para marcar alguém"
+                className="h-10 min-w-0 flex-1 rounded-full border border-violet-100 bg-white px-4 text-xs outline-none focus:ring-2 focus:ring-violet-400 dark:border-violet-900 dark:bg-white/5"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                disabled={sendingComment || !comment.trim()}
+                className="h-10 w-10 rounded-full bg-violet-600 hover:bg-violet-700"
+              >
+                {sendingComment ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </Button>
+            </form>
+          ) : (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-violet-200/70 bg-white/80 p-3 text-xs dark:bg-card/70 dark:border-violet-800/50">
+              <span className="text-muted-foreground font-medium">
+                Deseja responder a esta conversa?
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setGuestFeature('comentar')
+                  setGuestModalOpen(true)
+                }}
+                className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-8 px-3"
+              >
+                Entrar para comentar
+              </Button>
+            </div>
+          )}
         </div>
       )}
+
+      <GuestAuthDialog
+        open={guestModalOpen}
+        onOpenChange={setGuestModalOpen}
+        feature={guestFeature}
+      />
     </Surface>
   )
 }

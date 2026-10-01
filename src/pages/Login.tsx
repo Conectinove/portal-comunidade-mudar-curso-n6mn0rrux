@@ -55,6 +55,13 @@ export default function Login() {
         }
       })
     }
+
+    const modeParam = params.get('mode')
+    if (modeParam === 'signup' || modeParam === 'cadastro') {
+      setMode('signup')
+    } else if (modeParam === 'login' || modeParam === 'entrar') {
+      setMode('login')
+    }
   }, [location.search])
 
   useEffect(() => {

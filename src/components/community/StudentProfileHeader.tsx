@@ -94,6 +94,76 @@ export function StudentProfileHeader({
 
   const isSerpro = Boolean(resolvedEnrollment)
 
+  // Se não houver usuário autenticado, renderizar variante convidativa para visitante
+  if (!user) {
+    return (
+      <section
+        aria-label="Boas-vindas à Comunidade MudarCurso"
+        className={cn(
+          'relative overflow-hidden rounded-3xl border border-pink-200/80 bg-gradient-to-br from-violet-600/10 via-pink-500/10 to-amber-400/5 p-5 shadow-sm transition-all dark:border-pink-900/40 dark:from-violet-950/40 dark:via-pink-950/20 dark:to-background sm:p-6',
+          className,
+        )}
+      >
+        <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-gradient-to-br from-pink-500/20 via-violet-500/15 to-transparent blur-3xl" />
+        <div className="pointer-events-none absolute -left-12 -bottom-12 h-44 w-44 rounded-full bg-gradient-to-tr from-violet-600/20 via-pink-500/15 to-transparent blur-3xl" />
+
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <div className="relative shrink-0">
+              <div className="flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-3xl bg-gradient-to-tr from-violet-600 to-pink-600 text-white shadow-md ring-4 ring-pink-500/20">
+                <GraduationCap className="h-8 w-8 sm:h-10 sm:w-10" />
+              </div>
+              <span
+                className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-[11px] font-black text-amber-950 shadow"
+                title="Acesso Visitante"
+              >
+                ★
+              </span>
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-black tracking-tight text-foreground sm:text-2xl">
+                  Bem-vindo à comunidade MudarCurso 🎓
+                </h1>
+                <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600/15 to-pink-600/15 px-2.5 py-0.5 text-[11px] font-black text-pink-700 dark:bg-pink-950/60 dark:text-pink-300 border border-pink-200/50 dark:border-pink-800/40">
+                  Modo Visitante
+                </span>
+              </div>
+
+              <p className="text-xs text-muted-foreground sm:text-sm">
+                Acompanhe as publicações em tempo real. Crie sua conta grátis para curtir, comentar
+                e compartilhar seus estudos!
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0 pt-2 sm:pt-0">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-10 rounded-2xl border-violet-200 dark:border-violet-800 px-4 font-bold text-xs"
+            >
+              <Link to="/login?mode=login" state={{ from: '/comunidade/feed' }}>
+                Entrar
+              </Link>
+            </Button>
+            <Button
+              asChild
+              size="sm"
+              className="h-10 rounded-2xl bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white font-black text-xs px-4 shadow-sm"
+            >
+              <Link to="/login?mode=signup" state={{ from: '/comunidade/feed' }}>
+                Criar conta grátis
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section
       aria-label="Perfil do Aluno"

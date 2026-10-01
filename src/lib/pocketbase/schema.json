@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-09-30T18:35:11.676Z",
+  "generatedAt": "2026-10-01T06:41:02.656Z",
   "collections": [
     {
       "name": "users",
       "type": "auth",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
+        "list": "",
+        "view": "",
         "create": "",
         "update": "@request.auth.id != '' && (id = @request.auth.id || @request.auth.role = 'admin')",
         "delete": "@request.auth.id != '' && id = @request.auth.id"
@@ -118,8 +118,8 @@
       "name": "posts",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != '' && (status = 'publicado' || author = @request.auth.id || @request.auth.role = 'admin')",
-        "view": "@request.auth.id != '' && (status = 'publicado' || author = @request.auth.id || @request.auth.role = 'admin')",
+        "list": "status = 'publicado' || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin'))",
+        "view": "status = 'publicado' || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin'))",
         "create": "@request.auth.id != '' && author = @request.auth.id",
         "update": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin')",
         "delete": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin')"
@@ -234,8 +234,8 @@
       "name": "post_likes",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
+        "list": "",
+        "view": "",
         "create": "@request.auth.id != '' && user = @request.auth.id",
         "update": "@request.auth.id != '' && user = @request.auth.id",
         "delete": "@request.auth.id != '' && user = @request.auth.id"
@@ -276,8 +276,8 @@
       "name": "comments",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
+        "list": "",
+        "view": "",
         "create": "@request.auth.id != '' && author = @request.auth.id",
         "update": "@request.auth.id != '' && author = @request.auth.id",
         "delete": "@request.auth.id != '' && author = @request.auth.id"
