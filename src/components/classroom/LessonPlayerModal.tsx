@@ -108,6 +108,10 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
   const [completedLabTasks, setCompletedLabTasks] = useState<Record<string, boolean>>({})
   const [activeTab, setActiveTab] = useState<'video' | 'lab' | 'scorm' | 'links'>('video')
 
+  // Estado local para interações de enquete (declarado incondicionalmente no topo)
+  const [selectedPollOption, setSelectedPollOption] = useState<string | null>(null)
+  const [pollVoted, setPollVoted] = useState(false)
+
   if (!lesson) return null
 
   // ====================================================================
@@ -190,10 +194,6 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
   const footnotes: string[] = Array.isArray(lesson.footnotes) ? lesson.footnotes : []
   const premiumFeatures: LessonPremiumFeaturesConfig = lesson.premium_features || {}
   const activePremiumFeatures = premiumFeatures.active_features || []
-
-  // Estado local para interações de enquete
-  const [selectedPollOption, setSelectedPollOption] = useState<string | null>(null)
-  const [pollVoted, setPollVoted] = useState(false)
 
   const toggleLabTask = (taskId: string) => {
     setCompletedLabTasks((prev) => {
