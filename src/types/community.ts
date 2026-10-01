@@ -478,6 +478,7 @@ export type ClassroomLessonRecord = RecordModel & {
   premium_min_plan?: string
   premium_min_xp?: number
   premium_lock_message?: string
+  materials?: CourseBonusItem[]
 }
 
 export type LessonProgressRecord = RecordModel & {

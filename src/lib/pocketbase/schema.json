@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-01T14:53:11.704Z",
+  "generatedAt": "2026-10-01T15:31:04.668Z",
   "collections": [
     {
       "name": "users",
@@ -1220,6 +1220,12 @@
         {
           "name": "premium_lock_message",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "materials",
+          "type": "json",
           "required": false,
           "system": false
         }
