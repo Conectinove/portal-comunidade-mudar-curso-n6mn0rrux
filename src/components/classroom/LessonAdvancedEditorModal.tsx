@@ -31,6 +31,8 @@ import {
   Info,
   BookOpen,
   FileDown,
+  AlertCircle,
+  LogIn,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -57,6 +59,9 @@ import {
   LessonLabAuditResult,
   LessonLabHistoryRecord,
 } from '@/types/community'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { toast } from 'sonner'
+import pb from '@/lib/pocketbase/client'
 import {
   updateClassroomLessonFull,
   generateTurboLessonContent,
@@ -184,6 +189,9 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     'Esta aula é exclusiva para alunos com assinatura ativa ou nível 3+ de engajamento.',
   )
 
+  const navigate = useNavigate()
+  const location = useLocation()
+
   // Aba IA & Import
   const [aiContentType, setAiContentType] = useState<
     'aula_completa' | 'roteiro' | 'resumo' | 'quiz' | 'material'
@@ -191,6 +199,11 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   const [aiContext, setAiContext] = useState('')
   const [aiGenerating, setAiGenerating] = useState(false)
   const [aiResultText, setAiResultText] = useState('')
+  const [aiErrorState, setAiErrorState] = useState<{
+    message: string
+    isAuthError?: boolean
+    retryAction?: () => void
+  } | null>(null)
 
   const fileInputScormRef = useRef<HTMLInputElement>(null)
   const fileInputVideoRef = useRef<HTMLInputElement>(null)
@@ -863,11 +876,25 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     markDirty()
   }
 
+  const isAuthErrorMessage = (msg?: string) => {
+    if (!msg) return false
+    const lower = msg.toLowerCase()
+    return (
+      lower.includes('401') ||
+      lower.includes('unauthorized') ||
+      lower.includes('não autorizado') ||
+      lower.includes('expirada') ||
+      lower.includes('sessão expirou') ||
+      lower.includes('autenticação necessária')
+    )
+  }
+
   // Geração de Conteúdo IA Turbo para os 5 tipos (aula_completa, roteiro, resumo, quiz, material)
   const handleGenerateAiLessonContent = async () => {
     try {
       setAiGenerating(true)
       setErrorMessage(null)
+      setAiErrorState(null)
       const res = await generateTurboLessonContent({
         lesson_title: title || lesson.title,
         content_type: aiContentType,
@@ -875,11 +902,56 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       })
 
       if (aiContentType === 'quiz' && res.quiz_config) {
-        setQuizConfig(res.quiz_config)
+        const rawQuestions = Array.isArray(res.quiz_config.questions)
+          ? res.quiz_config.questions
+          : []
+        const normalizedQuestions = rawQuestions.map((q: any, idx: number) => {
+          let opts: Array<{ id: string; text: string }> = []
+          if (Array.isArray(q.options)) {
+            opts = q.options.map((opt: any, optIdx: number) => {
+              const defaultOptId = ['a', 'b', 'c', 'd'][optIdx] || 'a'
+              if (typeof opt === 'string') {
+                return { id: defaultOptId, text: opt }
+              }
+              return {
+                id: opt && opt.id ? String(opt.id) : defaultOptId,
+                text: opt && typeof opt.text === 'string' ? opt.text : '',
+              }
+            })
+          }
+          if (opts.length < 2) {
+            opts = [
+              { id: 'a', text: '' },
+              { id: 'b', text: '' },
+              { id: 'c', text: '' },
+              { id: 'd', text: '' },
+            ]
+          }
+          return {
+            id: q.id || `q_${Date.now()}_${idx}`,
+            statement: q.statement || '',
+            options: opts,
+            correct_option: q.correct_option || 'a',
+            explanation: q.explanation || '',
+            points: Number(q.points) > 0 ? Number(q.points) : 25,
+          }
+        })
+
+        const normalizedConfig: LessonQuizConfig = {
+          enabled: true,
+          passing_score_percent: Number(res.quiz_config.passing_score_percent) || 75,
+          questions: normalizedQuestions,
+        }
+
+        setQuizConfig(normalizedConfig)
+        setActiveTab('quiz')
         markDirty()
-        setAiResultText(JSON.stringify(res.quiz_config, null, 2))
+        setAiResultText(JSON.stringify(normalizedConfig, null, 2))
+        toast.success(
+          `✅ ${normalizedQuestions.length} questões geradas pela IA — confira na aba Quiz`,
+        )
         setSuccessNotice(
-          `Quiz com ${res.quiz_config.questions?.length || 0} questões gerado e salvo em quiz_config! Você pode revisá-lo na aba "Quiz".`,
+          `Quiz com ${normalizedQuestions.length} questões gerado e salvo em quiz_config! Você pode revisá-lo na aba "Quiz".`,
         )
       } else if (res?.content) {
         setAiResultText(res.content)
@@ -890,7 +962,19 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         )
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Erro ao gerar conteúdo com IA Turbo.')
+      const rawMsg = err.message || 'Erro ao gerar conteúdo com IA Turbo.'
+      const isAuth = isAuthErrorMessage(rawMsg)
+      const userFriendlyMsg = isAuth
+        ? 'Sessão expirada — faça login novamente'
+        : `Não foi possível concluir a geração pela IA: ${rawMsg}`
+
+      setAiErrorState({
+        message: userFriendlyMsg,
+        isAuthError: isAuth,
+        retryAction: () => handleGenerateAiLessonContent(),
+      })
+      setErrorMessage(userFriendlyMsg)
+      toast.error(userFriendlyMsg)
     } finally {
       setAiGenerating(false)
     }
@@ -901,6 +985,91 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     try {
       setIsSaving(true)
       setErrorMessage(null)
+
+      // Sincronizar quiz nas coleções PocketBase quizzes e quiz_questions se o quiz estiver configurado
+      try {
+        if (quizConfig && quizConfig.questions && quizConfig.questions.length > 0) {
+          const quizTitle = `${title.trim() || lesson.title} - Quiz`
+          let existingQuizId: string | null = null
+
+          try {
+            const foundQuizzes = await pb.collection('quizzes').getFullList({
+              filter: `title ~ "${quizTitle.replace(/"/g, '\\"')}" || title ~ "${(lesson.title || '').replace(/"/g, '\\"')}"`,
+              requestKey: null,
+            })
+            if (foundQuizzes && foundQuizzes.length > 0) {
+              existingQuizId = foundQuizzes[0].id
+            }
+          } catch (findErr) {
+            console.warn('Busca de quiz existente para a aula:', findErr)
+          }
+
+          const quizPayload: Record<string, any> = {
+            title: quizTitle,
+            description: `Quiz avaliativo da aula: ${title.trim() || lesson.title}`,
+            track: track || 'Informática',
+            difficulty: 'Intermediário',
+            duration_minutes: durationMinutes || 15,
+            published: Boolean(quizConfig.enabled),
+            xp_per_question: Math.max(
+              1,
+              Math.round(100 / Math.max(1, quizConfig.questions.length)),
+            ),
+            bonus_perfect_xp: 25,
+          }
+
+          if (existingQuizId) {
+            await pb.collection('quizzes').update(existingQuizId, quizPayload, { requestKey: null })
+          } else {
+            const createdQuiz = await pb
+              .collection('quizzes')
+              .create(quizPayload, { requestKey: null })
+            existingQuizId = createdQuiz.id
+          }
+
+          if (existingQuizId) {
+            try {
+              const oldQuestions = await pb.collection('quiz_questions').getFullList({
+                filter: `quiz = "${existingQuizId}"`,
+                requestKey: null,
+              })
+              for (const oq of oldQuestions) {
+                await pb
+                  .collection('quiz_questions')
+                  .delete(oq.id, { requestKey: null })
+                  .catch(() => {})
+              }
+            } catch (delErr) {
+              console.warn('Erro ao limpar questões antigas do quiz:', delErr)
+            }
+
+            for (let qIdx = 0; qIdx < quizConfig.questions.length; qIdx++) {
+              const q = quizConfig.questions[qIdx]
+              await pb
+                .collection('quiz_questions')
+                .create(
+                  {
+                    quiz: existingQuizId,
+                    statement: q.statement || `Questão #${qIdx + 1}`,
+                    options: Array.isArray(q.options) ? q.options : [],
+                    correct_option: q.correct_option || 'a',
+                    explanation: q.explanation || '',
+                    order: qIdx + 1,
+                  },
+                  { requestKey: null },
+                )
+                .catch((createQErr) => {
+                  console.warn(`Erro ao criar questão #${qIdx + 1}:`, createQErr)
+                })
+            }
+          }
+        }
+      } catch (quizSyncErr) {
+        console.warn(
+          'Aviso: falha não-bloqueante ao sincronizar quizzes/quiz_questions:',
+          quizSyncErr,
+        )
+      }
 
       const formData = new FormData()
       formData.append('title', title.trim())
@@ -2571,6 +2740,67 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                     })}
                   </div>
                 </div>
+
+                {/* Banner de Erro com Tentar de Novo / Sessão Expirada */}
+                {aiErrorState && (
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-xs text-rose-900 shadow-sm animate-in fade-in duration-150">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="font-bold">{aiErrorState.message}</p>
+                          {!aiErrorState.isAuthError && (
+                            <p className="text-[11px] text-rose-700/80">
+                              Verifique sua conexão ou tente novamente mantendo os parâmetros
+                              preenchidos.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setAiErrorState(null)}
+                        className="text-rose-400 hover:text-rose-700 text-base leading-none font-bold"
+                      >
+                        ×
+                      </button>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-2 pt-2 border-t border-rose-200/60">
+                      {aiErrorState.isAuthError ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            const currentPath = location.pathname + location.search
+                            navigate('/login', { state: { from: currentPath } })
+                          }}
+                          className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-1.5 h-8 px-3 shadow-xs"
+                        >
+                          <LogIn className="h-3.5 w-3.5" />
+                          Ir para Login
+                        </Button>
+                      ) : (
+                        aiErrorState.retryAction && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              const action = aiErrorState.retryAction
+                              setAiErrorState(null)
+                              action?.()
+                            }}
+                            disabled={aiGenerating}
+                            className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-1.5 h-8 px-3 shadow-xs"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Tentar de novo
+                          </Button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Campo Contexto adicional */}
                 <div className="space-y-1.5 pt-2">
