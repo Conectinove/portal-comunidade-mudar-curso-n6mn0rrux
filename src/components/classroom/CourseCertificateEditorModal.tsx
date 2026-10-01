@@ -33,6 +33,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
+import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 interface CourseCertificateEditorModalProps {
   open: boolean
@@ -400,13 +401,16 @@ export function CourseCertificateEditorModal({
                   }`}
                 />
 
-                {/* Cabeçalho da Instituição */}
+                {/* Cabeçalho da Instituição com Logo Oficial */}
                 <div className="text-center space-y-1 pt-2">
-                  <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">
-                    {template.instituteName}
+                  <div className="flex justify-center mb-1">
+                    <BrandLogo variant="horizontal" size="md" className="h-8 sm:h-9" />
+                  </div>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    {template.instituteName || BRAND_INFO.name}
                   </span>
-                  <p className="text-[10px] text-muted-foreground">{template.programSubtitle}</p>
-                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground pt-1.5">
+                  <p className="text-[9px] text-muted-foreground">{template.programSubtitle}</p>
+                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground pt-1">
                     {template.titleText}
                   </h2>
                   <div className="w-16 h-0.5 mx-auto bg-gradient-to-r from-purple-500 to-pink-500 rounded-full" />
@@ -505,11 +509,15 @@ export function CourseCertificateEditorModal({
 
                 {/* Topo do Verso */}
                 <div className="text-center pt-2 pb-4 border-b border-violet-100 dark:border-violet-900/50">
+                  <div className="flex justify-center mb-1.5">
+                    <BrandLogo variant="horizontal" size="sm" className="h-6" />
+                  </div>
                   <h3 className="text-sm font-black tracking-wider uppercase text-foreground">
-                    CONTEÚDO PROGRAMÁTICO & REGISTRO ACADÊMICO
+                    CONTEÚDO PROGRAMÁTICO & REGISTRO ACADÊMICO OFICIAL
                   </h3>
                   <p className="text-[11px] text-muted-foreground">
-                    Comunidade MudarCurso · Metodologia Planner 360 · Instituto Conectinove
+                    Portal MudarCurso.com.br · Contato: {BRAND_INFO.contactEmail} · Metodologia
+                    Planner 360
                   </p>
                 </div>
 

@@ -25,6 +25,7 @@ import {
   Phone,
   Calendar,
 } from 'lucide-react'
+import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 interface CourseIdCardEditorModalProps {
   open: boolean
@@ -78,7 +79,7 @@ export function CourseIdCardEditorModal({
   const [demoCode] = useState(() => 'MC-ID-99A12B')
 
   const [template, setTemplate] = useState<CourseIdCardTemplate>({
-    programName: 'Comunidade MudarCurso',
+    programName: 'Portal MudarCurso.com.br',
     instituteSubtitle: 'Planner 360 · Aluno Oficial',
     validityText: 'Dezembro / 2027',
     colorPreset: 'roxo-rosa',
@@ -92,8 +93,8 @@ export function CourseIdCardEditorModal({
     layoutMode: 'frente-verso',
     backTemplate: {
       rulesOfUseText:
-        '1. Esta carteirinha é pessoal e intransferível, válida em todo o território nacional para comprovação de vínculo de estudos ativos na Comunidade MudarCurso.\n2. Dá direito a acesso a benefícios de parceiros, sala de aula e eventos presenciais/online.\n3. Em caso de perda, solicite a 2ª via digital diretamente no suporte.',
-      institutionContact: 'atendimento@mudarcurso.com.br · WhatsApp: (11) 98765-4321',
+        '1. Esta carteirinha é pessoal e intransferível, válida em todo o território nacional para comprovação de vínculo de estudos ativos no Portal MudarCurso.com.br.\n2. Dá direito a acesso a benefícios de parceiros, sala de aula e eventos presenciais/online.\n3. Em caso de perda, solicite a 2ª via digital diretamente no suporte.',
+      institutionContact: `${BRAND_INFO.contactEmail} · WhatsApp: (11) 98765-4321`,
       observationsText: 'Metodologia Planner 360 · Registro Acadêmico Digital Certificado.',
       showValidity: true,
       showQrCode: true,
@@ -324,12 +325,15 @@ export function CourseIdCardEditorModal({
                     Frente
                   </span>
 
-                  {/* Topo: Nome do Programa e Instituição */}
-                  <div className="text-center pt-4 space-y-0.5">
-                    <h3 className="text-xs font-black tracking-widest uppercase drop-shadow-xs">
-                      {template.programName}
+                  {/* Topo: Nome do Programa e Instituição com Logo Oficial */}
+                  <div className="text-center pt-3 space-y-1">
+                    <div className="flex justify-center">
+                      <BrandLogo variant="white" size="xs" className="h-5" />
+                    </div>
+                    <h3 className="text-[10px] font-black tracking-widest uppercase drop-shadow-xs">
+                      {template.programName || BRAND_INFO.name}
                     </h3>
-                    <p className="text-[10px] text-white/80 font-medium">
+                    <p className="text-[9px] text-white/80 font-medium">
                       {template.instituteSubtitle}
                     </p>
                   </div>
@@ -424,12 +428,15 @@ export function CourseIdCardEditorModal({
                   </span>
 
                   {/* Topo do Verso */}
-                  <div className="text-center pt-4 border-b border-border pb-2">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground block">
+                  <div className="text-center pt-3 border-b border-border pb-2">
+                    <div className="flex justify-center mb-1">
+                      <BrandLogo variant="horizontal" size="xs" className="h-5" />
+                    </div>
+                    <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground block">
                       TERMOS & REGRAS DE USO
                     </span>
-                    <strong className="text-xs font-black text-foreground">
-                      {template.programName}
+                    <strong className="text-[11px] font-black text-foreground">
+                      {template.programName || BRAND_INFO.name}
                     </strong>
                   </div>
 
@@ -454,7 +461,7 @@ export function CourseIdCardEditorModal({
                       </span>
                       <p className="text-[10px] text-muted-foreground bg-muted/40 p-2 rounded-xl border border-border leading-tight">
                         {template.backTemplate?.institutionContact ||
-                          'atendimento@mudarcurso.com.br'}
+                          'oi@mudarcurso.com.br · WhatsApp: (11) 98765-4321'}
                       </p>
                     </div>
                   </div>
@@ -731,7 +738,7 @@ export function CourseIdCardEditorModal({
                         },
                       })
                     }
-                    placeholder="atendimento@mudarcurso.com.br · WhatsApp: (11) 98765-4321"
+                    placeholder="oi@mudarcurso.com.br · WhatsApp: (11) 98765-4321"
                     className="h-10 rounded-xl text-xs"
                   />
                 </div>

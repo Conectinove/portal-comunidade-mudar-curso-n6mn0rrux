@@ -8,7 +8,6 @@ import {
   LockKeyhole,
   Mail,
   Moon,
-  Sparkles,
   Sun,
   UserRound,
 } from 'lucide-react'
@@ -24,6 +23,7 @@ import { claimReferralCode, lookupReferralCode, recordSignupTracking } from '@/s
 import pb from '@/lib/pocketbase/client'
 import type { ReferralLookupResult } from '@/types/community'
 import { Gift } from 'lucide-react'
+import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 export default function Login() {
   const { user, loading, login, signUp } = useAuth()
@@ -184,14 +184,8 @@ export default function Login() {
       <section className="login-card">
         <div className="login-art">
           <div className="relative z-10 max-w-lg">
-            <div className="brand-lockup text-white">
-              <span className="brand-mark">
-                <Sparkles />
-              </span>
-              <span>
-                <strong>Comunidade</strong>
-                <small>MudarCurso</small>
-              </span>
+            <div className="flex items-center gap-3">
+              <BrandLogo variant="white" size="lg" className="h-12" />
             </div>
             <p className="overline mt-16 !text-white/70">SUA JORNADA, EM COMUNIDADE</p>
             <h1>
@@ -224,14 +218,8 @@ export default function Login() {
 
         <div className="login-form-panel">
           <div className="mx-auto w-full max-w-md">
-            <div className="mb-8 flex items-center gap-3 lg:hidden">
-              <span className="brand-mark">
-                <Sparkles />
-              </span>
-              <div>
-                <strong className="block text-xl text-violet-600">Comunidade</strong>
-                <small>MudarCurso</small>
-              </div>
+            <div className="mb-8 flex items-center justify-between lg:hidden">
+              <BrandLogo variant="horizontal" size="md" className="h-9" />
             </div>
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-900/40">
               <GraduationCap />
@@ -403,6 +391,17 @@ export default function Login() {
                 {mode === 'login' ? 'Criar conta' : 'Entrar'}
               </button>
             </p>
+
+            <div className="mt-6 pt-4 border-t border-violet-100/80 dark:border-violet-900/40 text-center text-[11px] text-muted-foreground">
+              <span>{BRAND_INFO.legalEntity}</span>
+              <br />
+              <a
+                href={`mailto:${BRAND_INFO.contactEmail}`}
+                className="font-bold text-violet-600 dark:text-violet-400 hover:underline mt-0.5 inline-block"
+              >
+                {BRAND_INFO.contactEmail}
+              </a>
+            </div>
           </div>
         </div>
       </section>

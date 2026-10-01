@@ -93,21 +93,32 @@ function renderCertificateFront(
   doc.setFillColor(colors.primary[0], colors.primary[1], colors.primary[2])
   doc.rect(13, height - 19, width - 26, 6, 'F')
 
-  // Cabeçalho da Instituição
+  // Cabeçalho da Instituição: Marca Oficial e Identidade
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(colors.primary[0], colors.primary[1], colors.primary[2])
-  doc.setFontSize(14)
-  doc.text(tpl?.instituteName || 'COMUNIDADE MUDARCURSO · PLANNER 360', width / 2, 34, {
+  doc.setFontSize(15)
+  doc.text('PORTAL MUDARCURSO.COM.BR', width / 2, 32, {
     align: 'center',
   })
 
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8.5)
+  doc.setTextColor(120, 110, 140)
+  doc.text(
+    tpl?.instituteName || 'COMUNIDADE MUDARCURSO · METODOLOGIA PLANNER 360',
+    width / 2,
+    37.5,
+    { align: 'center' },
+  )
+
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10)
+  doc.setFontSize(8)
   doc.setTextColor(140, 130, 158)
   doc.text(
-    tpl?.programSubtitle || 'Programa Oficial de Capacitação, Foco e Constância nos Estudos',
+    tpl?.programSubtitle ||
+      'Programa Oficial de Capacitação, Foco e Constância · oi@mudarcurso.com.br',
     width / 2,
-    40,
+    42,
     { align: 'center' },
   )
 
@@ -170,13 +181,18 @@ function renderCertificateFront(
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(9)
   doc.setTextColor(45, 38, 75)
-  doc.text(tpl?.signer1Name || 'Comunidade MudarCurso', 68, ySign + 4, { align: 'center' })
+  doc.text(tpl?.signer1Name || 'Portal MudarCurso.com.br', 68, ySign + 4, { align: 'center' })
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(7.5)
   doc.setTextColor(120, 110, 135)
-  doc.text(tpl?.signer1Role || 'Coordenação Pedagógica & Metodologia 360', 68, ySign + 8, {
-    align: 'center',
-  })
+  doc.text(
+    tpl?.signer1Role || 'Coordenação Pedagógica & Metodologia 360 (oi@mudarcurso.com.br)',
+    68,
+    ySign + 8,
+    {
+      align: 'center',
+    },
+  )
 
   // Linha direita - Signatário 2
   doc.line(width - 110, ySign, width - 26, ySign)
@@ -209,7 +225,7 @@ function renderCertificateFront(
   doc.setFontSize(7.5)
   doc.setTextColor(140, 130, 155)
   doc.text(
-    `Validação oficial disponível em: ${getValidationUrl(data.verificationCode)} · Código: ${data.verificationCode}`,
+    `Portal MudarCurso.com.br · Validação oficial: ${getValidationUrl(data.verificationCode)} · Registro: ${data.verificationCode} · Contato: oi@mudarcurso.com.br`,
     width / 2,
     184,
     { align: 'center' },
@@ -381,7 +397,7 @@ function renderCertificateBack(doc: jsPDF, data: CertificateData, qrDataUrl: str
   doc.setFontSize(7)
   doc.setTextColor(130, 125, 145)
   doc.text(
-    `Este verso integra oficialmente o Certificado ${data.verificationCode}. Registro arquivado nos servidores da Comunidade MudarCurso.`,
+    `Este verso integra oficialmente o Certificado ${data.verificationCode}. Registro arquivado no Portal MudarCurso.com.br · Suporte: oi@mudarcurso.com.br`,
     width / 2,
     192,
     { align: 'center' },
@@ -462,14 +478,19 @@ export async function generateIdCardPdf(data: IdCardData): Promise<jsPDF> {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(8)
   doc.setTextColor(255, 255, 255)
-  doc.text(tpl?.programName || 'COMUNIDADE MUDARCURSO', width / 2, 17, { align: 'center' })
+  doc.text('PORTAL MUDARCURSO.COM.BR', width / 2, 16.5, { align: 'center' })
 
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(6.5)
+  doc.setFontSize(6)
   doc.setTextColor(230, 220, 245)
-  doc.text(tpl?.instituteSubtitle || 'Planner 360 · Aluno Oficial', width / 2, 21, {
-    align: 'center',
-  })
+  doc.text(
+    tpl?.instituteSubtitle || 'Planner 360 · Aluno Oficial · oi@mudarcurso.com.br',
+    width / 2,
+    20.5,
+    {
+      align: 'center',
+    },
+  )
 
   // Foto / Avatar placeholder
   doc.setFillColor(255, 255, 255)
@@ -603,7 +624,8 @@ export async function generateIdCardPdf(data: IdCardData): Promise<jsPDF> {
     doc.setFontSize(5.8)
     doc.setTextColor(50, 40, 70)
     const contacts =
-      back?.institutionContact || 'atendimento@mudarcurso.com.br · WhatsApp: (11) 98765-4321'
+      back?.institutionContact ||
+      'oi@mudarcurso.com.br · Portal MudarCurso.com.br · WhatsApp: (11) 98765-4321'
     const splitContacts = doc.splitTextToSize(contacts, width - 16)
     doc.text(splitContacts, 8, 59)
 

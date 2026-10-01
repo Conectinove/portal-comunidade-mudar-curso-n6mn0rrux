@@ -35,8 +35,10 @@ import {
   UsersRound,
   X,
   Zap,
+  Mail,
 } from 'lucide-react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -316,14 +318,12 @@ export default function Layout() {
       </a>
       <header className="app-header">
         <div className="header-inner">
-          <Link to="/comunidade" className="brand-lockup" aria-label="Comunidade MudarCurso">
-            <span className="brand-mark">
-              <Sparkles />
-            </span>
-            <span className="hidden sm:block">
-              <strong>Comunidade</strong>
-              <small>MudarCurso</small>
-            </span>
+          <Link
+            to="/comunidade"
+            className="flex items-center gap-2.5 transition hover:opacity-90"
+            aria-label="Portal MudarCurso.com.br"
+          >
+            <BrandLogo variant="horizontal" size="md" className="h-9 sm:h-10" />
           </Link>
 
           <nav className="desktop-nav" aria-label="Navegação principal">
@@ -663,20 +663,45 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="app-footer">
-        <span>
-          <Sparkles /> Comunidade MudarCurso
-        </span>
-        <span>
-          <Link
-            to="/curso/serpro"
-            className="font-bold text-violet-600 dark:text-violet-400 hover:underline mr-2"
-          >
-            Curso SERPRÓ (R$ 297)
-          </Link>
-          · mudarcurso.com.br ·{' '}
-          <a href="https://www.mudarcurso.com.br/planner-360.html?v=0">Conheça o Planner 360</a>
-        </span>
+      <footer className="mx-auto w-full max-w-[1500px] border-t border-violet-100 dark:border-[#332943] px-4 sm:px-6 py-6 text-xs text-muted-foreground">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3 text-center md:text-left">
+            <BrandLogo variant="horizontal" size="sm" className="h-7" />
+            <div className="flex items-center gap-2 pl-1 border-l border-violet-200 dark:border-violet-900/60 font-semibold text-[11px]">
+              <span>Portal MudarCurso.com.br</span>
+              <span>·</span>
+              <a
+                href={`mailto:${BRAND_INFO.contactEmail}`}
+                className="inline-flex items-center gap-1 font-bold text-violet-600 dark:text-violet-400 hover:underline"
+              >
+                <Mail className="h-3 w-3" />
+                {BRAND_INFO.contactEmail}
+              </a>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-bold">
+            <Link
+              to="/curso/serpro"
+              className="font-black text-violet-600 dark:text-violet-400 hover:underline"
+            >
+              Curso SERPRÓ (R$ 297)
+            </Link>
+            <span>·</span>
+            <Link to="/validar" className="hover:text-violet-600 hover:underline">
+              Validar Certificado
+            </Link>
+            <span>·</span>
+            <a
+              href="https://www.mudarcurso.com.br/planner-360.html?v=0"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-violet-600 hover:underline"
+            >
+              Conheça o Planner 360
+            </a>
+          </div>
+        </div>
       </footer>
 
       <div className="fab-wrap">

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 export default function ValidarCertificado() {
   const { codigo } = useParams<{ codigo: string }>()
@@ -63,27 +64,29 @@ export default function ValidarCertificado() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-background via-violet-950/5 to-pink-950/5 py-10 px-4 sm:px-6">
       <div className="max-w-2xl mx-auto space-y-6">
-        {/* Cabeçalho Público */}
-        <div className="text-center space-y-2">
+        {/* Cabeçalho Público com Logo Oficial */}
+        <div className="text-center space-y-3">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors mb-2"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Voltar ao Portal Comunidade MudarCurso
+            Voltar ao Portal MudarCurso.com.br
           </Link>
 
-          <div className="flex items-center justify-center gap-2">
-            <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white shadow-md">
-              <ShieldCheck className="h-6 w-6" />
+          <div className="flex flex-col items-center justify-center gap-2 pt-1">
+            <BrandLogo variant="horizontal" size="lg" className="h-10 sm:h-12" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 text-xs font-bold border border-violet-200 dark:border-violet-800">
+              <ShieldCheck className="h-4 w-4" />
+              Autenticação &amp; Verificação de Registro Acadêmico
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground pt-1">
               Portal Oficial de Validação Digital
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground max-w-lg mx-auto">
             Verifique a autenticidade de <strong>Certificados de Conclusão</strong> e{' '}
-            <strong>Carteirinhas Estudantis</strong> emitidos pela Comunidade MudarCurso.
+            <strong>Carteirinhas Estudantis</strong> emitidos pelo Portal MudarCurso.com.br.
           </p>
         </div>
 
@@ -276,6 +279,20 @@ export default function ValidarCertificado() {
             </p>
           </div>
         )}
+
+        {/* Rodapé Oficial com Contato oi@mudarcurso.com.br */}
+        <div className="pt-6 border-t border-violet-100 dark:border-violet-950 text-center text-xs text-muted-foreground space-y-1">
+          <p className="font-semibold">{BRAND_INFO.legalEntity}</p>
+          <p className="text-[11px]">
+            Em caso de dúvidas sobre emissão ou autenticidade:{' '}
+            <a
+              href={`mailto:${BRAND_INFO.contactEmail}`}
+              className="font-bold text-violet-600 dark:text-violet-400 hover:underline"
+            >
+              {BRAND_INFO.contactEmail}
+            </a>
+          </p>
+        </div>
       </div>
     </div>
   )
