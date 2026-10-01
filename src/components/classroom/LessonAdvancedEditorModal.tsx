@@ -63,6 +63,7 @@ import {
   LessonEmbedMediaType,
   LessonLabConfig,
   LessonQuizConfig,
+  LessonQuizQuestionItem,
   LessonExternalLinkItem,
   LessonScormConfig,
   LessonLabAuditResult,
@@ -1009,57 +1010,82 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         additional_context: aiContext,
       })
 
-      if (aiContentType === 'quiz' && res.quiz_config) {
-        const rawQuestions = Array.isArray(res.quiz_config.questions)
-          ? res.quiz_config.questions
+      if (aiContentType === 'quiz') {
+        const incomingConfig = (res.quiz_config || {}) as Partial<LessonQuizConfig>
+        const rawList: any[] = Array.isArray(incomingConfig.questions)
+          ? incomingConfig.questions
           : []
-        const normalizedQuestions = rawQuestions.map((q: any, idx: number) => {
+
+        // Garante 4 itens normalizados com padrão resiliente
+        const normalizedQuestions: LessonQuizQuestionItem[] = []
+        const targetCount = Math.max(4, rawList.length)
+
+        for (let idx = 0; idx < targetCount; idx++) {
+          const q = rawList[idx] || {}
           let opts: Array<{ id: string; text: string }> = []
-          if (Array.isArray(q.options)) {
-            opts = q.options.map((opt: any, optIdx: number) => {
+
+          if (Array.isArray(q.options) && q.options.length > 0) {
+            opts = q.options.slice(0, 4).map((opt: any, optIdx: number) => {
               const defaultOptId = ['a', 'b', 'c', 'd'][optIdx] || 'a'
               if (typeof opt === 'string') {
                 return { id: defaultOptId, text: opt }
               }
+              const optId = opt && opt.id ? String(opt.id).trim().toLowerCase() : defaultOptId
               return {
-                id: opt && opt.id ? String(opt.id) : defaultOptId,
+                id: ['a', 'b', 'c', 'd'].includes(optId) ? optId : defaultOptId,
                 text: opt && typeof opt.text === 'string' ? opt.text : '',
               }
             })
           }
-          if (opts.length < 2) {
-            opts = [
-              { id: 'a', text: '' },
-              { id: 'b', text: '' },
-              { id: 'c', text: '' },
-              { id: 'd', text: '' },
-            ]
+
+          // Completar até 4 alternativas (a, b, c, d)
+          const validIds = ['a', 'b', 'c', 'd']
+          while (opts.length < 4) {
+            const nextId = validIds[opts.length] || 'a'
+            opts.push({ id: nextId, text: '' })
           }
-          return {
-            id: q.id || `q_${Date.now()}_${idx}`,
-            statement: q.statement || '',
+
+          let normalizedCorrect = String(q.correct_option || 'a')
+            .trim()
+            .toLowerCase()
+          if (!['a', 'b', 'c', 'd'].includes(normalizedCorrect)) {
+            normalizedCorrect = 'a'
+          }
+
+          const statement =
+            q.statement && typeof q.statement === 'string' && q.statement.trim()
+              ? q.statement.trim()
+              : `Questão #${idx + 1} sobre ${(title || lesson.title || 'a aula').trim()}`
+
+          normalizedQuestions.push({
+            id: q.id || `q_${Date.now()}_${idx + 1}`,
+            statement,
             options: opts,
-            correct_option: q.correct_option || 'a',
-            explanation: q.explanation || '',
+            correct_option: normalizedCorrect,
+            explanation:
+              typeof q.explanation === 'string'
+                ? q.explanation
+                : 'Explicação detalhada da alternativa correta.',
             points: Number(q.points) > 0 ? Number(q.points) : 25,
-          }
-        })
+          })
+        }
 
         const normalizedConfig: LessonQuizConfig = {
           enabled: true,
-          passing_score_percent: Number(res.quiz_config.passing_score_percent) || 75,
+          passing_score_percent: Number(incomingConfig.passing_score_percent) || 75,
           questions: normalizedQuestions,
         }
 
         setQuizConfig(normalizedConfig)
         setActiveTab('quiz')
         markDirty()
+        setIsDirty(true)
         setAiResultText(JSON.stringify(normalizedConfig, null, 2))
         toast.success(
           `✅ ${normalizedQuestions.length} questões geradas pela IA — confira na aba Quiz`,
         )
         setSuccessNotice(
-          `Quiz com ${normalizedQuestions.length} questões gerado e salvo em quiz_config! Você pode revisá-lo na aba "Quiz".`,
+          `Quiz com ${normalizedQuestions.length} questões gerado e inserido na aba Quiz! Revise o gabarito e salve a aula para sincronizar com o banco.`,
         )
       } else if (res?.content) {
         setAiResultText(res.content)
@@ -1094,28 +1120,45 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       setIsSaving(true)
       setErrorMessage(null)
 
-      // Sincronizar quiz nas coleções PocketBase quizzes e quiz_questions se o quiz estiver configurado
+      // Sincronizar quiz nas coleções PocketBase quizzes e quiz_questions se o quiz tiver questões configuradas
+      let quizSyncWarning: string | null = null
       try {
-        if (quizConfig && quizConfig.questions && quizConfig.questions.length > 0) {
-          const quizTitle = `${title.trim() || lesson.title} - Quiz`
+        if (quizConfig && Array.isArray(quizConfig.questions) && quizConfig.questions.length > 0) {
+          const effectiveLessonTitle = (title.trim() || lesson.title || 'Aula').trim()
+          const quizTitle = `${effectiveLessonTitle} - Quiz`
           let existingQuizId: string | null = null
 
           try {
+            // Busca idempotente: busca pelo título exato do quiz ou aproximação vinculada à aula/trilha
+            const safeQuizTitle = quizTitle.replace(/"/g, '\\"')
+            const safeLessonTitle = effectiveLessonTitle.replace(/"/g, '\\"')
             const foundQuizzes = await pb.collection('quizzes').getFullList({
-              filter: `title ~ "${quizTitle.replace(/"/g, '\\"')}" || title ~ "${(lesson.title || '').replace(/"/g, '\\"')}"`,
+              filter: `title = "${safeQuizTitle}" || title ~ "${safeQuizTitle}" || title ~ "${safeLessonTitle}"`,
               requestKey: null,
             })
             if (foundQuizzes && foundQuizzes.length > 0) {
-              existingQuizId = foundQuizzes[0].id
+              // Prioriza igualdade exata
+              const exact = foundQuizzes.find((q) => q.title === quizTitle)
+              existingQuizId = exact ? exact.id : foundQuizzes[0].id
             }
           } catch (findErr) {
             console.warn('Busca de quiz existente para a aula:', findErr)
           }
 
+          const allowedTracks = [
+            'Português',
+            'Matemática',
+            'Redação',
+            'Informática',
+            'Metodologia & Rotina',
+            'Geral',
+          ]
+          const validTrack = allowedTracks.includes(track) ? track : 'Informática'
+
           const quizPayload: Record<string, any> = {
             title: quizTitle,
-            description: `Quiz avaliativo da aula: ${title.trim() || lesson.title}`,
-            track: track || 'Informática',
+            description: `Quiz avaliativo da aula: ${effectiveLessonTitle}`,
+            track: validTrack,
             difficulty: 'Intermediário',
             duration_minutes: durationMinutes || 15,
             published: Boolean(quizConfig.enabled),
@@ -1136,6 +1179,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           }
 
           if (existingQuizId) {
+            // Limpa as questões antigas com filter quiz = "${quizId}"
             try {
               const oldQuestions = await pb.collection('quiz_questions').getFullList({
                 filter: `quiz = "${existingQuizId}"`,
@@ -1151,32 +1195,49 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               console.warn('Erro ao limpar questões antigas do quiz:', delErr)
             }
 
+            // Inserir cada questão com { quiz: quizId, statement, options, correct_option, explanation, order: idx+1 }
             for (let qIdx = 0; qIdx < quizConfig.questions.length; qIdx++) {
               const q = quizConfig.questions[qIdx]
-              await pb
-                .collection('quiz_questions')
-                .create(
-                  {
-                    quiz: existingQuizId,
-                    statement: q.statement || `Questão #${qIdx + 1}`,
-                    options: Array.isArray(q.options) ? q.options : [],
-                    correct_option: q.correct_option || 'a',
-                    explanation: q.explanation || '',
-                    order: qIdx + 1,
-                  },
-                  { requestKey: null },
-                )
-                .catch((createQErr) => {
-                  console.warn(`Erro ao criar questão #${qIdx + 1}:`, createQErr)
-                })
+              const normalizedOpts = Array.isArray(q.options)
+                ? q.options.map((opt: any, optIdx: number) => {
+                    const defaultId = ['a', 'b', 'c', 'd'][optIdx] || 'a'
+                    return {
+                      id: opt && opt.id ? String(opt.id) : defaultId,
+                      text: opt && typeof opt.text === 'string' ? opt.text : '',
+                    }
+                  })
+                : [
+                    { id: 'a', text: '' },
+                    { id: 'b', text: '' },
+                    { id: 'c', text: '' },
+                    { id: 'd', text: '' },
+                  ]
+
+              let correctOpt = String(q.correct_option || 'a')
+                .trim()
+                .toLowerCase()
+              if (!['a', 'b', 'c', 'd'].includes(correctOpt)) {
+                correctOpt = 'a'
+              }
+
+              await pb.collection('quiz_questions').create(
+                {
+                  quiz: existingQuizId,
+                  statement: q.statement || `Questão #${qIdx + 1}`,
+                  options: normalizedOpts,
+                  correct_option: correctOpt,
+                  explanation: q.explanation || '',
+                  order: qIdx + 1,
+                },
+                { requestKey: null },
+              )
             }
           }
         }
-      } catch (quizSyncErr) {
-        console.warn(
-          'Aviso: falha não-bloqueante ao sincronizar quizzes/quiz_questions:',
-          quizSyncErr,
-        )
+      } catch (quizSyncErr: any) {
+        console.warn('Erro ao sincronizar quizzes/quiz_questions:', quizSyncErr)
+        quizSyncWarning =
+          quizSyncErr?.message || 'Houve erro ao salvar as questões do quiz no banco de dados.'
       }
 
       const formData = new FormData()
@@ -1230,7 +1291,16 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
 
       const updated = await updateClassroomLessonFull(lesson.id, formData)
       setIsDirty(false)
-      setSuccessNotice('Aula salva com sucesso!')
+
+      if (quizSyncWarning) {
+        const warningMsg = `Aula salva, mas houve erro ao salvar as questões do quiz: ${quizSyncWarning}`
+        setErrorMessage(warningMsg)
+        toast.warning(warningMsg)
+      } else {
+        setSuccessNotice('Aula e quiz salvos com sucesso!')
+        toast.success('Aula e quiz salvos com sucesso!')
+      }
+
       onSaved(updated)
 
       if (closeAfter) {
@@ -1239,6 +1309,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     } catch (err: any) {
       console.error('Erro ao salvar aula:', err)
       setErrorMessage(err.message || 'Erro ao salvar alterações da aula.')
+      toast.error(err.message || 'Erro ao salvar alterações da aula.')
     } finally {
       setIsSaving(false)
     }
@@ -3067,8 +3138,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                         setQuizConfig((prev) => ({ ...prev, questions: updated }))
                         markDirty()
                       }}
-                      placeholder="Enunciado"
-                      className="text-xs bg-white"
+                      placeholder="Enunciado da questão"
+                      className="text-xs bg-white font-medium"
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -3076,6 +3147,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                         <div key={opt.id || optIdx} className="flex items-center gap-2">
                           <button
                             type="button"
+                            title={`Marcar opção ${opt.id.toUpperCase()} como correta`}
                             onClick={() => {
                               const updated = [...quizConfig.questions]
                               updated[idx].correct_option = opt.id
@@ -3084,7 +3156,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                             }}
                             className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center uppercase transition ${
                               q.correct_option === opt.id
-                                ? 'bg-emerald-600 text-white shadow-sm'
+                                ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-300'
                                 : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300'
                             }`}
                           >
@@ -3094,7 +3166,9 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                             value={opt.text}
                             onChange={(e) => {
                               const updated = [...quizConfig.questions]
-                              updated[idx].options[optIdx].text = e.target.value
+                              const currentOpts = [...(updated[idx].options || [])]
+                              currentOpts[optIdx] = { ...currentOpts[optIdx], text: e.target.value }
+                              updated[idx].options = currentOpts
                               setQuizConfig((prev) => ({ ...prev, questions: updated }))
                               markDirty()
                             }}
@@ -3103,6 +3177,20 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                           />
                         </div>
                       ))}
+                    </div>
+
+                    <div className="pt-1">
+                      <Input
+                        value={q.explanation || ''}
+                        onChange={(e) => {
+                          const updated = [...quizConfig.questions]
+                          updated[idx].explanation = e.target.value
+                          setQuizConfig((prev) => ({ ...prev, questions: updated }))
+                          markDirty()
+                        }}
+                        placeholder="Explicação pedagógica da alternativa correta (gabarito comentado)..."
+                        className="text-xs bg-white text-neutral-600 border-neutral-200"
+                      />
                     </div>
                   </div>
                 ))}
