@@ -1,5 +1,6 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
+import { type BrandGlowTone, BRAND_GLOW_STYLES, resolveActiveBrandGlow } from '@/config/brandTheme'
 
 // Assets oficiais salvos no projeto via save_uploaded_assets
 import logoHorizontalPrimary from '@/assets/logo-mudarcurso-horizontal-refinado-v2-d2869.png'
@@ -59,6 +60,14 @@ export interface BrandLogoProps extends React.HTMLAttributes<HTMLElement> {
    * Efeito de entrada suave (fade-in elegante). Padrão true.
    */
   animateEntrance?: boolean
+  /**
+   * Tom sazonal ou personalizado do glow de hover e da animação de entrada:
+   * - 'violet' (ou 'default'): Tom padrão oficial da marca (rgba(109,40,217,0.35))
+   * - 'pink' (ou 'rosa'): Tom sazonal de lançamento de turmas (rgba(219,39,119,0.38))
+   * Se omitido, consulta automaticamente a configuração central `BRAND_SEASONAL_CONFIG`
+   * (mantendo violeta por padrão, ativando rosa quando a temporada de lançamento estiver ligada).
+   */
+  glowTone?: BrandGlowTone
 }
 
 const SIZE_MAP: Record<NonNullable<BrandLogoProps['size']>, { h: string; imgH: string }> = {
@@ -79,23 +88,29 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   imgClassName,
   interactive,
   animateEntrance = true,
+  glowTone,
   ...rest
 }) => {
   const sizeClasses = SIZE_MAP[size] || SIZE_MAP.md
 
-  // Efeitos visuais profissionais:
-  // - Transição suave de transform/filter/opacity
-  // - Micro-interação de hover: escala sutil 105% + drop-shadow roxo/lilás suave (sem caixa branca)
-  // - Animação de montagem suave (fade-in elegante)
+  // Determina o tom ativo do glow:
+  // Se interactive=false (como em certificados ou carteirinhas), glow não é aplicado.
   const isInteractive = interactive !== undefined ? interactive : Boolean(href)
+  const activeToneKey = resolveActiveBrandGlow(glowTone)
+  const glowStyle = BRAND_GLOW_STYLES[activeToneKey]
 
+  // Micro-interação de hover profissional conforme o tom sazonal:
+  // - Violeta padrão: rgba(109,40,217,0.35)
+  // - Rosa lançamento: rgba(219,39,119,0.38)
   const interactiveEffectClasses = isInteractive
-    ? 'cursor-pointer hover:scale-105 hover:drop-shadow-[0_4px_14px_rgba(109,40,217,0.35)] active:scale-95'
+    ? cn('cursor-pointer hover:scale-105 active:scale-95', glowStyle.hoverFilterClass)
     : ''
+
+  const entranceAnimationClass = animateEntrance ? glowStyle.animateEntranceClass : ''
 
   const baseImageClasses = cn(
     'w-auto object-contain select-none transition-all duration-300 ease-out',
-    animateEntrance && 'animate-brand-logo-fade-in',
+    entranceAnimationClass,
     sizeClasses.imgH,
     interactiveEffectClasses,
     imgClassName,
@@ -115,8 +130,9 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           <svg
             viewBox="0 0 100 100"
             className={cn(
-              'w-full h-full drop-shadow-[0_2px_8px_rgba(109,40,217,0.25)] transition-all duration-300',
-              animateEntrance && 'animate-brand-logo-fade-in',
+              'w-full h-full transition-all duration-300',
+              glowStyle.iconDropShadowClass,
+              entranceAnimationClass,
               imgClassName,
             )}
             fill="none"
@@ -183,10 +199,11 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       return (
         <div
           className={cn(
-            'relative inline-flex items-center justify-center shrink-0 overflow-hidden rounded-2xl shadow-xs border border-violet-200/60 bg-[#EDE6FA] transition-all duration-300 ease-out',
+            'relative inline-flex items-center justify-center shrink-0 overflow-hidden rounded-2xl shadow-xs border bg-[#EDE6FA] transition-all duration-300 ease-out',
+            glowStyle.borderClass,
             sizeClasses.h,
             'aspect-square',
-            isInteractive && 'hover:scale-105 hover:shadow-[0_4px_14px_rgba(109,40,217,0.25)]',
+            isInteractive && cn('hover:scale-105', glowStyle.squareHoverClass),
           )}
         >
           <img
@@ -194,7 +211,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             alt={alt}
             className={cn(
               'w-full h-full object-cover transition-transform duration-300',
-              animateEntrance && 'animate-brand-logo-fade-in',
+              entranceAnimationClass,
               imgClassName,
             )}
             loading="eager"
@@ -212,8 +229,15 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
               src={BRAND_ASSETS.vectorWhiteSvg}
               alt={alt}
               className={cn(
-                baseImageClasses,
-                isInteractive && 'hover:drop-shadow-[0_4px_16px_rgba(255,255,255,0.45)]',
+                'w-auto object-contain select-none transition-all duration-300 ease-out',
+                entranceAnimationClass,
+                sizeClasses.imgH,
+                isInteractive &&
+                  cn(
+                    'cursor-pointer hover:scale-105 active:scale-95',
+                    glowStyle.whiteVariantHoverClass,
+                  ),
+                imgClassName,
               )}
               style={{ maxHeight: '100%' }}
               loading="eager"
@@ -236,11 +260,12 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             src={BRAND_ASSETS.squareLilac}
             alt={alt}
             className={cn(
-              'rounded-3xl border border-violet-200/80 shadow-md object-contain transition-all duration-300 ease-out',
+              'rounded-3xl border shadow-md object-contain transition-all duration-300 ease-out',
+              glowStyle.borderClass,
               sizeClasses.imgH,
               'w-auto',
-              isInteractive && 'hover:scale-105 hover:shadow-[0_8px_20px_rgba(109,40,217,0.3)]',
-              animateEntrance && 'animate-brand-logo-fade-in',
+              isInteractive && cn('hover:scale-105', glowStyle.stackedHoverClass),
+              entranceAnimationClass,
               imgClassName,
             )}
             loading="eager"
@@ -266,9 +291,19 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           loading="eager"
         />
         {showTagline && (
-          <span className="hidden md:inline-flex flex-col text-left border-l border-violet-200/80 pl-2.5 py-0.5 leading-none">
-            <span className="text-[10px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
-              Portal Oficial
+          <span
+            className={cn(
+              'hidden md:inline-flex flex-col text-left border-l pl-2.5 py-0.5 leading-none',
+              glowStyle.borderClass,
+            )}
+          >
+            <span
+              className={cn(
+                'text-[10px] font-black uppercase tracking-wider',
+                glowStyle.badgeTextClass,
+              )}
+            >
+              {activeToneKey === 'pink' ? 'Lançamento de Turmas' : 'Portal Oficial'}
             </span>
             <span className="text-[9px] font-semibold text-muted-foreground mt-0.5">
               oi@mudarcurso.com.br

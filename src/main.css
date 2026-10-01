@@ -412,14 +412,37 @@
     0% {
       opacity: 0;
       transform: scale(0.97);
+      filter: drop-shadow(0 0 0 rgba(109, 40, 217, 0));
+    }
+    50% {
+      filter: drop-shadow(0 4px 14px rgba(109, 40, 217, 0.35));
     }
     100% {
       opacity: 1;
       transform: scale(1);
+      filter: drop-shadow(0 0 0 rgba(109, 40, 217, 0));
+    }
+  }
+  @keyframes brand-logo-fade-in-pink {
+    0% {
+      opacity: 0;
+      transform: scale(0.97);
+      filter: drop-shadow(0 0 0 rgba(219, 39, 119, 0));
+    }
+    50% {
+      filter: drop-shadow(0 4px 16px rgba(219, 39, 119, 0.4));
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+      filter: drop-shadow(0 0 0 rgba(219, 39, 119, 0));
     }
   }
   .animate-brand-logo-fade-in {
     animation: brand-logo-fade-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-brand-logo-fade-in-pink {
+    animation: brand-logo-fade-in-pink 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .animate-fade-in-up {
     animation: fade-in-up 0.55s both;

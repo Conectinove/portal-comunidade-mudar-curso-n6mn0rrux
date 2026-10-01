@@ -25,6 +25,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { PageHeader, Surface } from '@/components/community/CommunityUI'
+import { BrandLogo } from '@/components/common/BrandLogo'
+import { BRAND_SEASONAL_CONFIG, type BrandGlowTone } from '@/config/brandTheme'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   getPushPermission,
@@ -93,6 +95,14 @@ export default function Configuracoes() {
   const [pushEnabled, setPushEnabled] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [seasonalGlowTone, setSeasonalGlowTone] = useState<BrandGlowTone>(() => {
+    if (typeof window !== 'undefined') {
+      const stored = window.localStorage.getItem('mc_brand_glow_tone')
+      if (stored === 'pink' || stored === 'rosa') return 'pink'
+      if (stored === 'violet') return 'violet'
+    }
+    return BRAND_SEASONAL_CONFIG.enabled ? BRAND_SEASONAL_CONFIG.glowTone : 'violet'
+  })
 
   useEffect(() => {
     setPushEnabled(isPushEnabledByUser())
@@ -255,6 +265,92 @@ export default function Configuracoes() {
         </div>
       ) : (
         <div className="settings-grid">
+          {/* SEÇÃO VISUAL: IDENTIDADE DA MARCA & VARIAÇÃO SAZONAL DO GLOW */}
+          <Surface id="sazonalidade" className="settings-card settings-wide">
+            <div className="settings-title">
+              <Sparkles className="text-pink-500" />
+              <div>
+                <h2>Variação Sazonal da Logo (Modo Lançamento)</h2>
+                <p>
+                  Alterne entre o brilho/glow clássico violeta e o tom rosa sutil para períodos de
+                  lançamento de novas turmas e campanhas do Planner 360.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl border border-violet-100 dark:border-violet-900/60 bg-gradient-to-r from-violet-50/60 via-purple-50/40 to-pink-50/60 dark:from-violet-950/20 dark:to-pink-950/20">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-background border shadow-xs">
+                    <BrandLogo
+                      variant="horizontal"
+                      size="sm"
+                      interactive={true}
+                      glowTone={seasonalGlowTone}
+                      className="h-8"
+                    />
+                  </div>
+                  <div className="text-xs">
+                    <strong className="block text-foreground font-black">
+                      Prévia do Glow Interativo
+                    </strong>
+                    <span className="text-muted-foreground text-[11px]">
+                      Passe o cursor sobre a logo para conferir o brilho em tom{' '}
+                      {seasonalGlowTone === 'pink' ? 'Rosa Lançamento' : 'Violeta Padrão'}.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={seasonalGlowTone === 'violet' ? 'default' : 'outline'}
+                    onClick={() => {
+                      setSeasonalGlowTone('violet')
+                      if (typeof window !== 'undefined') {
+                        window.localStorage.setItem('mc_brand_glow_tone', 'violet')
+                      }
+                      toast.success('Glow violeta padrão ativado!')
+                    }}
+                    className={cn(
+                      'rounded-xl text-xs font-black h-8 px-3.5',
+                      seasonalGlowTone === 'violet' && 'bg-violet-600 text-white shadow-xs',
+                    )}
+                  >
+                    Violeta (Padrão)
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={seasonalGlowTone === 'pink' ? 'default' : 'outline'}
+                    onClick={() => {
+                      setSeasonalGlowTone('pink')
+                      if (typeof window !== 'undefined') {
+                        window.localStorage.setItem('mc_brand_glow_tone', 'pink')
+                      }
+                      toast.success('Modo Lançamento (Glow Rosa) ativado!')
+                    }}
+                    className={cn(
+                      'rounded-xl text-xs font-black h-8 px-3.5',
+                      seasonalGlowTone === 'pink' &&
+                        'bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-xs border-0',
+                    )}
+                  >
+                    Rosa (Lançamento) 🚀
+                  </Button>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-muted-foreground leading-relaxed px-1">
+                💡 <strong>Dica operacional:</strong> A ativação sazonal pode ser configurada de
+                forma permanente ou programada por período no arquivo{' '}
+                <code>src/config/brandTheme.ts</code> (variável <code>BRAND_SEASONAL_CONFIG</code>).
+                Certificados e carteirinhas oficiais de alunos permanecem sempre estáticos sem glow.
+              </p>
+            </div>
+          </Surface>
+
           <Surface id="preferencias" className="settings-card">
             <div className="settings-title">
               <SlidersHorizontal />
