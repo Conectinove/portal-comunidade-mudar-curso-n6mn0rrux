@@ -20,7 +20,8 @@ import { Input } from '@/components/ui/input'
 import { useAuth, translatedFieldErrors } from '@/contexts/AuthContext'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { cn } from '@/lib/utils'
-import { claimReferralCode, lookupReferralCode } from '@/services/community'
+import { claimReferralCode, lookupReferralCode, recordSignupTracking } from '@/services/community'
+import pb from '@/lib/pocketbase/client'
 import type { ReferralLookupResult } from '@/types/community'
 import { Gift } from 'lucide-react'
 
@@ -90,6 +91,45 @@ export default function Login() {
         await login(email, password)
       } else {
         await signUp({ name, email, password })
+
+        // Captura de tracking de origem de cadastro
+        try {
+          const params = new URLSearchParams(window.location.search)
+          const utmSource = params.get('utm_source') || undefined
+          const origemParam = params.get('origem') || undefined
+          const utmCampaign = params.get('utm_campaign') || undefined
+          const docReferrer = typeof document !== 'undefined' ? document.referrer : ''
+          const originPath = window.location.pathname + window.location.search
+
+          let detectedSource = utmSource || origemParam
+          if (!detectedSource) {
+            if (docReferrer) {
+              try {
+                const refUrl = new URL(docReferrer)
+                detectedSource = refUrl.hostname.replace('www.', '')
+              } catch {
+                detectedSource = docReferrer.slice(0, 50)
+              }
+            } else {
+              detectedSource = 'Direto'
+            }
+          }
+
+          const currentUserId = pb.authStore.record?.id
+          await recordSignupTracking({
+            user: currentUserId,
+            user_email: email.trim().toLowerCase(),
+            user_name: name.trim(),
+            source: detectedSource,
+            utm_source: utmSource || origemParam,
+            utm_campaign: utmCampaign,
+            origin_path: originPath,
+            referrer: docReferrer || undefined,
+          })
+        } catch (trackingErr) {
+          console.warn('Aviso ao registrar tracking de cadastro:', trackingErr)
+        }
+
         // Se houver indicação, reivindicar bônus de XP após cadastro
         if (refCode.trim()) {
           try {

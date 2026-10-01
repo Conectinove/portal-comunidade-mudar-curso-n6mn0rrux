@@ -33,6 +33,7 @@ import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatricula
 import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
 import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
+import { CadastrosPorOrigemPanel } from '@/components/admin/CadastrosPorOrigemPanel'
 import { ModuloPedagogicoIntegrado } from '@/components/admin/matriculas/ModuloPedagogicoTab'
 import { GestaoUnifiedNav } from '@/components/admin/GestaoUnifiedNav'
 import { PresencialNavSection } from '@/components/admin/matriculas/PresencialSidebar'
@@ -793,6 +794,8 @@ export default function Gestao() {
       list.push({ label: 'Módulo Pedagógico', active: true })
     } else if (activeTab === 'funil') {
       list.push({ label: 'Funil de Conversão', active: true })
+    } else if (activeTab === 'origem-cadastros') {
+      list.push({ label: 'Cadastros por Origem', active: true })
     } else if (activeTab === 'onboarding') {
       list.push({ label: 'Onboarding de Alunos', active: true })
     } else if (activeTab === 'asaas') {
@@ -963,6 +966,15 @@ export default function Gestao() {
             >
               <TrendingUp className="h-4 w-4 text-purple-600 data-[state=active]:text-white" />
               Funil de Conversão
+            </TabsTrigger>
+          )}
+          {isAdmin && (
+            <TabsTrigger
+              value="origem-cadastros"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <TrendingUp className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
+              Cadastros por Origem
             </TabsTrigger>
           )}
           {isAdmin && (
@@ -2336,6 +2348,15 @@ export default function Gestao() {
         {isAdmin && (
           <TabsContent value="funil" className="space-y-6">
             <FunilConversaoTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA CADASTROS POR ORIGEM (CRESCIMENTO & AQUISIÇÃO) */}
+        {/* ============================================================== */}
+        {isAdmin && (
+          <TabsContent value="origem-cadastros" className="space-y-6">
+            <CadastrosPorOrigemPanel />
           </TabsContent>
         )}
 

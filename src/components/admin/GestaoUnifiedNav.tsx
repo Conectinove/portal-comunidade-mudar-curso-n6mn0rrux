@@ -46,6 +46,7 @@ export interface GestaoBadges {
 
 export type GestaoSectionCategory =
   | 'visao-geral'
+  | 'crescimento'
   | 'matriculas'
   | 'contratos-financeiro'
   | 'sala-admin'
@@ -71,6 +72,7 @@ export interface GestaoCategoryDef {
 
 export const GESTAO_CATEGORIES: GestaoCategoryDef[] = [
   { id: 'visao-geral', title: 'Visão Geral & Operação', icon: LayoutDashboard },
+  { id: 'crescimento', title: 'Crescimento & Aquisição', icon: TrendingUp },
   { id: 'matriculas', title: 'Matrículas & Alunos', icon: GraduationCap },
   { id: 'contratos-financeiro', title: 'Contratos & Financeiro', icon: DollarSign },
   { id: 'sala-admin', title: 'Sala de Aula & Docência', icon: BookOpen },
@@ -93,6 +95,15 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     category: 'visao-geral',
     icon: TrendingUp,
     description: 'Taxa de conversão de cadastros até o pagamento',
+  },
+
+  // Crescimento & Aquisição
+  {
+    id: 'origem-cadastros',
+    label: 'Cadastros por Origem',
+    category: 'crescimento',
+    icon: TrendingUp,
+    description: 'Rastreamento de canais de aquisição, UTMs, referrer e conversões',
   },
 
   // Matrículas & Alunos

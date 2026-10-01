@@ -34,6 +34,8 @@ export interface LessonMaterialsManagerProps {
   materials: CourseBonusItem[]
   onChange: (updated: CourseBonusItem[]) => void
   lessonTitle: string
+  lessonId?: string
+  courseId?: string
   disabled?: boolean
 }
 

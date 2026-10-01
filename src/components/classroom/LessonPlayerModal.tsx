@@ -37,10 +37,23 @@ import type {
   LessonEmbedItem,
   LessonExternalLinkItem,
   LessonPremiumFeaturesConfig,
+  CourseBonusItem,
 } from '@/types/community'
+import { downloadBonusHtml, formatMarkdownToHtml } from '@/lib/bonusExport'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
-import { BarChart2, Gift, ShoppingBag, Rss, ThumbsUp, Rocket, CheckCircle } from 'lucide-react'
+import {
+  BarChart2,
+  Gift,
+  ShoppingBag,
+  Rss,
+  ThumbsUp,
+  Rocket,
+  CheckCircle,
+  Eye,
+  Download,
+  BookOpen,
+} from 'lucide-react'
 
 interface LessonPlayerModalProps {
   lesson: ClassroomLessonRecord | null
@@ -111,6 +124,7 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
   // Estado local para interações de enquete (declarado incondicionalmente no topo)
   const [selectedPollOption, setSelectedPollOption] = useState<string | null>(null)
   const [pollVoted, setPollVoted] = useState(false)
+  const [viewingMaterial, setViewingMaterial] = useState<CourseBonusItem | null>(null)
 
   if (!lesson) return null
 
@@ -128,6 +142,9 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
   const directVideoUrl = lesson.video_file ? fileUrl(lesson, lesson.video_file) : null
   const directPdfUrl = lesson.pdf_file ? fileUrl(lesson, lesson.pdf_file) : null
   const rawEmbeds: LessonEmbedItem[] = Array.isArray(lesson.embeds) ? lesson.embeds : []
+  const materialsList: CourseBonusItem[] = Array.isArray(lesson.materials)
+    ? lesson.materials.filter((m) => m && m.active !== false)
+    : []
   const externalLinks: LessonExternalLinkItem[] = Array.isArray(lesson.external_links)
     ? lesson.external_links
     : []
@@ -677,7 +694,90 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
                   </div>
                 )}
 
-                {/* 4. Materiais e PDFs anexados */}
+                {/* 4. Materiais de Apoio desta Aula */}
+                {materialsList.length > 0 && (
+                  <div className="pt-4 border-t border-neutral-200 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">📚</span>
+                        <h4 className="text-sm font-black text-neutral-900 tracking-tight">
+                          Material de Apoio desta Aula ({materialsList.length})
+                        </h4>
+                      </div>
+                      <Badge className="bg-violet-100 text-violet-800 border-violet-200 text-[10px] font-bold">
+                        Disponível para Estudo
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {materialsList.map((mat) => (
+                        <div
+                          key={mat.id}
+                          className="p-4 rounded-2xl border border-neutral-200 bg-white hover:border-violet-300 hover:shadow-xs transition space-y-2.5 flex flex-col justify-between"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <Badge
+                                variant="outline"
+                                className="bg-violet-50 text-violet-700 border-violet-200 text-[10px] font-bold px-2 py-0.5 rounded-full"
+                              >
+                                {mat.badge || mat.type}
+                              </Badge>
+                              {mat.link && (
+                                <a
+                                  href={mat.link}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-neutral-400 hover:text-violet-600 transition"
+                                  title="Abrir link externo"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              )}
+                            </div>
+
+                            <h5 className="text-xs font-bold text-neutral-900 leading-snug line-clamp-2">
+                              {mat.title}
+                            </h5>
+
+                            {mat.description && (
+                              <p className="text-[11px] text-neutral-600 line-clamp-2 leading-relaxed">
+                                {mat.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-2 border-t border-neutral-100">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setViewingMaterial(mat)}
+                              className="flex-1 h-8 rounded-xl text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 gap-1.5"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Visualizar
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => {
+                                downloadBonusHtml(mat)
+                                toast.success(`Download de "${mat.title}" iniciado!`)
+                              }}
+                              className="flex-1 h-8 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white gap-1.5 shadow-xs"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              Baixar
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. Materiais e PDFs anexados */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100">
                   {directPdfUrl && (
                     <a
@@ -896,6 +996,97 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
           </div>
         )}
       </DialogContent>
+
+      {/* Modal de Visualização Renderizada do Material de Apoio */}
+      {viewingMaterial && (
+        <Dialog
+          open={Boolean(viewingMaterial)}
+          onOpenChange={(v) => !v && setViewingMaterial(null)}
+        >
+          <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl p-6 rounded-3xl border border-violet-200 bg-white space-y-4">
+            <DialogHeader className="space-y-1.5 border-b border-neutral-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Badge className="bg-violet-100 text-violet-800 border-violet-200 text-[10px] font-bold">
+                  {viewingMaterial.badge || viewingMaterial.type}
+                </Badge>
+                <span className="text-xs text-neutral-400">•</span>
+                <span className="text-xs font-medium text-neutral-500">
+                  Material de Apoio da Aula
+                </span>
+              </div>
+              <DialogTitle className="text-base sm:text-lg font-black text-neutral-900">
+                {viewingMaterial.title}
+              </DialogTitle>
+              {viewingMaterial.description && (
+                <DialogDescription className="text-xs text-neutral-600">
+                  {viewingMaterial.description}
+                </DialogDescription>
+              )}
+            </DialogHeader>
+
+            {/* Embed / Iframe caso exista embed_code */}
+            {viewingMaterial.embed_code && (
+              <div
+                className="w-full rounded-2xl overflow-hidden border border-neutral-200"
+                dangerouslySetInnerHTML={{ __html: viewingMaterial.embed_code }}
+              />
+            )}
+
+            {/* Conteúdo Renderizado (Markdown / HTML) */}
+            {viewingMaterial.content ? (
+              <div
+                className="p-4 rounded-2xl bg-neutral-50/70 border border-neutral-200 text-xs sm:text-sm text-neutral-800 leading-relaxed max-h-[50vh] overflow-y-auto space-y-2"
+                dangerouslySetInnerHTML={{
+                  __html: formatMarkdownToHtml(viewingMaterial.content),
+                }}
+              />
+            ) : viewingMaterial.link ? (
+              <div className="p-6 rounded-2xl bg-violet-50/50 border border-violet-200 text-center space-y-3">
+                <p className="text-xs text-neutral-700">
+                  Este material aponta para um recurso externo:
+                </p>
+                <a
+                  href={viewingMaterial.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-xs transition"
+                >
+                  <span>Acessar Recurso Externo</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            ) : (
+              <p className="text-xs text-neutral-500 text-center py-6 italic">
+                Nenhum conteúdo textual disponível para este item.
+              </p>
+            )}
+
+            <div className="flex items-center justify-between pt-2 border-t border-neutral-100 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setViewingMaterial(null)}
+                className="text-xs rounded-xl"
+              >
+                Fechar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  downloadBonusHtml(viewingMaterial)
+                  toast.success(`Download de "${viewingMaterial.title}" iniciado!`)
+                }}
+                className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl gap-1.5 shadow-xs"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Baixar Material (HTML/PDF)
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </Dialog>
   )
 }

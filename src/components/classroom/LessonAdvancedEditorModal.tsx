@@ -70,7 +70,9 @@ import {
   LessonLabHistoryRecord,
   LessonPremiumFeaturesConfig,
   PremiumFeatureKey,
+  CourseBonusItem,
 } from '@/types/community'
+import { LessonMaterialsManager } from './LessonMaterialsManager'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -92,6 +94,7 @@ export type AdvancedEditorTab =
   | 'scorm'
   | 'links'
   | 'incorporar'
+  | 'materiais'
   | 'tags'
   | 'notas'
   | 'premium'
@@ -226,6 +229,9 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     'html_css',
   )
 
+  // Aba Materiais de Apoio
+  const [materials, setMaterials] = useState<CourseBonusItem[]>([])
+
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -321,6 +327,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       setTags(Array.isArray(lesson.tags) ? lesson.tags : [])
       setAdminNotes(lesson.admin_notes || '')
       setFootnotes(Array.isArray(lesson.footnotes) ? lesson.footnotes : [])
+      setMaterials(Array.isArray(lesson.materials) ? lesson.materials : [])
       setIsPremium(Boolean(lesson.is_premium))
       setPremiumMinPlan(lesson.premium_min_plan || 'PRO')
       setPremiumMinXp(lesson.premium_min_xp || 0)
@@ -1256,6 +1263,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       formData.append('lab_config', JSON.stringify(labConfig))
       formData.append('quiz_config', JSON.stringify(quizConfig))
       formData.append('external_links', JSON.stringify(externalLinks))
+      formData.append('materials', JSON.stringify(materials))
       formData.append('tags', JSON.stringify(tags))
       formData.append('admin_notes', adminNotes)
       formData.append('footnotes', JSON.stringify(footnotes))
@@ -1430,6 +1438,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               { id: 'scorm', label: 'SCORM', icon: Code2 },
               { id: 'links', label: 'Links', icon: Link2 },
               { id: 'incorporar', label: 'Incorporar', icon: Video },
+              { id: 'materiais', label: 'Material de Apoio', icon: BookOpen },
               { id: 'tags', label: 'Tags', icon: Tag },
               { id: 'notas', label: 'Notas', icon: StickyNote },
               { id: 'premium', label: 'Premium', icon: Sparkles },
@@ -1483,6 +1492,24 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
             CORPO / CONTEÚDO DAS ABAS
             ==================================================================== */}
         <div className="p-6 overflow-y-auto flex-1 space-y-6">
+          {/* ==================================================================
+              ABA: MATERIAIS DE APOIO
+              ================================================================== */}
+          {activeTab === 'materiais' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <LessonMaterialsManager
+                lessonId={lesson.id}
+                lessonTitle={title || lesson.title}
+                courseId={lesson.course_id}
+                materials={materials}
+                onChange={(u) => {
+                  setMaterials(u)
+                  markDirty()
+                }}
+              />
+            </div>
+          )}
+
           {/* ==================================================================
               ABA 1: INCORPORAR (Fiel à captura 1)
               ================================================================== */}
