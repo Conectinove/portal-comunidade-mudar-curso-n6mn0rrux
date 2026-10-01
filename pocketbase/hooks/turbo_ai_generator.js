@@ -6,6 +6,69 @@ routerAdd(
       const authUser = e.auth
       if (!authUser) return e.unauthorizedError('Autenticação necessária')
 
+      const extractRobustJson = (rawText) => {
+        if (!rawText || typeof rawText !== 'string') return null
+        let text = rawText.trim()
+        const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)
+        if (fenceMatch && fenceMatch[1]) {
+          try {
+            const parsed = JSON.parse(fenceMatch[1].trim())
+            if (parsed && typeof parsed === 'object') return parsed
+          } catch (_) {}
+        }
+        text = text
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
+        try {
+          const direct = JSON.parse(text)
+          if (direct && typeof direct === 'object') return direct
+        } catch (_) {}
+        const startIdx = text.indexOf('{')
+        if (startIdx !== -1) {
+          let depth = 0
+          let inString = false
+          let escape = false
+          let endIdx = -1
+          for (let i = startIdx; i < text.length; i++) {
+            const char = text[i]
+            if (escape) {
+              escape = false
+              continue
+            }
+            if (char === '\\') {
+              escape = true
+              continue
+            }
+            if (char === '"') {
+              inString = !inString
+              continue
+            }
+            if (!inString) {
+              if (char === '{') depth++
+              else if (char === '}') {
+                depth--
+                if (depth === 0) {
+                  endIdx = i
+                  break
+                }
+              }
+            }
+          }
+          if (endIdx !== -1) {
+            try {
+              const parsed = JSON.parse(text.substring(startIdx, endIdx + 1))
+              if (parsed && typeof parsed === 'object') return parsed
+            } catch (_) {}
+          }
+        }
+        try {
+          const greedy = text.match(/\{[\s\S]*\}/)
+          if (greedy) return JSON.parse(greedy[0])
+        } catch (_) {}
+        return null
+      }
+
       const body = e.requestInfo().body || {}
       const promptIdea = typeof body.idea === 'string' ? body.idea.trim() : ''
 
@@ -35,18 +98,7 @@ routerAdd(
         message: userPrompt,
       })
 
-      let parsed = null
-      try {
-        let raw = res.content || ''
-        raw = raw
-          .replace(/```json/gi, '')
-          .replace(/```/g, '')
-          .trim()
-        const jsonMatch = raw.match(/\{[\s\S]*\}/)
-        if (jsonMatch) {
-          parsed = JSON.parse(jsonMatch[0])
-        }
-      } catch (_) {}
+      let parsed = extractRobustJson(res.content)
 
       // Fallback padrão se parsing falhar
       if (!parsed || !Array.isArray(parsed.suggestions) || parsed.suggestions.length === 0) {
@@ -112,8 +164,100 @@ routerAdd(
     try {
       const authUser = e.auth
       if (!authUser) return e.unauthorizedError('Autenticação necessária')
-      const isAdmin = authUser.getString('role') === 'admin'
-      if (!isAdmin) return e.forbiddenError('Apenas administradores podem gerar cursos')
+
+      const checkAccess = (user) => {
+        if (!user) return false
+        const role = user.getString('role')
+        if (
+          role === 'admin' ||
+          role === 'teacher' ||
+          role === 'professor' ||
+          role === 'instrutor' ||
+          role === 'author'
+        ) {
+          return true
+        }
+        try {
+          const teacherClasses = $app.findRecordsByFilter(
+            'course_classes',
+            `teacher = "${user.id}"`,
+            '-created',
+            1,
+            0,
+          )
+          if (teacherClasses && teacherClasses.length > 0) return true
+        } catch (_) {}
+        return false
+      }
+
+      if (!checkAccess(authUser)) {
+        return e.forbiddenError(
+          'Apenas administradores, professores e autores têm permissão para gerar cursos',
+        )
+      }
+
+      const extractRobustJson = (rawText) => {
+        if (!rawText || typeof rawText !== 'string') return null
+        let text = rawText.trim()
+        const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)
+        if (fenceMatch && fenceMatch[1]) {
+          try {
+            const parsed = JSON.parse(fenceMatch[1].trim())
+            if (parsed && typeof parsed === 'object') return parsed
+          } catch (_) {}
+        }
+        text = text
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
+        try {
+          const direct = JSON.parse(text)
+          if (direct && typeof direct === 'object') return direct
+        } catch (_) {}
+        const startIdx = text.indexOf('{')
+        if (startIdx !== -1) {
+          let depth = 0
+          let inString = false
+          let escape = false
+          let endIdx = -1
+          for (let i = startIdx; i < text.length; i++) {
+            const char = text[i]
+            if (escape) {
+              escape = false
+              continue
+            }
+            if (char === '\\') {
+              escape = true
+              continue
+            }
+            if (char === '"') {
+              inString = !inString
+              continue
+            }
+            if (!inString) {
+              if (char === '{') depth++
+              else if (char === '}') {
+                depth--
+                if (depth === 0) {
+                  endIdx = i
+                  break
+                }
+              }
+            }
+          }
+          if (endIdx !== -1) {
+            try {
+              const parsed = JSON.parse(text.substring(startIdx, endIdx + 1))
+              if (parsed && typeof parsed === 'object') return parsed
+            } catch (_) {}
+          }
+        }
+        try {
+          const greedy = text.match(/\{[\s\S]*\}/)
+          if (greedy) return JSON.parse(greedy[0])
+        } catch (_) {}
+        return null
+      }
 
       const body = e.requestInfo().body || {}
       const title = typeof body.title === 'string' ? body.title.trim() : ''
@@ -198,20 +342,7 @@ routerAdd(
         message: userPrompt,
       })
 
-      let courseData = null
-      try {
-        let raw = res.content || ''
-        raw = raw
-          .replace(/```json/gi, '')
-          .replace(/```/g, '')
-          .trim()
-        const jsonMatch = raw.match(/\{[\s\S]*\}/)
-        if (jsonMatch) {
-          courseData = JSON.parse(jsonMatch[0])
-        }
-      } catch (err) {
-        console.log('Falha ao fazer parse do JSON do agente:', err)
-      }
+      let courseData = extractRobustJson(res.content)
 
       if (!courseData || !Array.isArray(courseData.modules)) {
         // Fallback estruturado de emergência
@@ -404,8 +535,100 @@ routerAdd(
     try {
       const authUser = e.auth
       if (!authUser) return e.unauthorizedError('Autenticação necessária')
-      const isAdmin = authUser.getString('role') === 'admin'
-      if (!isAdmin) return e.forbiddenError('Apenas administradores podem gerar laboratório')
+
+      const checkAccess = (user) => {
+        if (!user) return false
+        const role = user.getString('role')
+        if (
+          role === 'admin' ||
+          role === 'teacher' ||
+          role === 'professor' ||
+          role === 'instrutor' ||
+          role === 'author'
+        ) {
+          return true
+        }
+        try {
+          const teacherClasses = $app.findRecordsByFilter(
+            'course_classes',
+            `teacher = "${user.id}"`,
+            '-created',
+            1,
+            0,
+          )
+          if (teacherClasses && teacherClasses.length > 0) return true
+        } catch (_) {}
+        return false
+      }
+
+      if (!checkAccess(authUser)) {
+        return e.forbiddenError(
+          'Apenas administradores, professores e autores têm permissão para gerar laboratório',
+        )
+      }
+
+      const extractRobustJson = (rawText) => {
+        if (!rawText || typeof rawText !== 'string') return null
+        let text = rawText.trim()
+        const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)
+        if (fenceMatch && fenceMatch[1]) {
+          try {
+            const parsed = JSON.parse(fenceMatch[1].trim())
+            if (parsed && typeof parsed === 'object') return parsed
+          } catch (_) {}
+        }
+        text = text
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
+        try {
+          const direct = JSON.parse(text)
+          if (direct && typeof direct === 'object') return direct
+        } catch (_) {}
+        const startIdx = text.indexOf('{')
+        if (startIdx !== -1) {
+          let depth = 0
+          let inString = false
+          let escape = false
+          let endIdx = -1
+          for (let i = startIdx; i < text.length; i++) {
+            const char = text[i]
+            if (escape) {
+              escape = false
+              continue
+            }
+            if (char === '\\') {
+              escape = true
+              continue
+            }
+            if (char === '"') {
+              inString = !inString
+              continue
+            }
+            if (!inString) {
+              if (char === '{') depth++
+              else if (char === '}') {
+                depth--
+                if (depth === 0) {
+                  endIdx = i
+                  break
+                }
+              }
+            }
+          }
+          if (endIdx !== -1) {
+            try {
+              const parsed = JSON.parse(text.substring(startIdx, endIdx + 1))
+              if (parsed && typeof parsed === 'object') return parsed
+            } catch (_) {}
+          }
+        }
+        try {
+          const greedy = text.match(/\{[\s\S]*\}/)
+          if (greedy) return JSON.parse(greedy[0])
+        } catch (_) {}
+        return null
+      }
 
       const body = e.requestInfo().body || {}
       const lessonTitle = typeof body.lesson_title === 'string' ? body.lesson_title.trim() : ''
@@ -475,20 +698,7 @@ routerAdd(
         console.log('Agente falhou em gerar lab, ativando fallback estruturado:', agentErr)
       }
 
-      let labData = null
-      try {
-        let raw = resContent.trim()
-        raw = raw
-          .replace(/```json/gi, '')
-          .replace(/```/g, '')
-          .trim()
-        const jsonMatch = raw.match(/\{[\s\S]*\}/)
-        if (jsonMatch) {
-          labData = JSON.parse(jsonMatch[0])
-        }
-      } catch (err) {
-        console.log('Falha ao fazer parse do JSON do Lab:', err)
-      }
+      let labData = extractRobustJson(resContent)
 
       if (!labData || !Array.isArray(labData.tasks) || labData.tasks.length === 0) {
         labData = {
@@ -588,8 +798,100 @@ routerAdd(
     try {
       const authUser = e.auth
       if (!authUser) return e.unauthorizedError('Autenticação necessária')
-      const isAdmin = authUser.getString('role') === 'admin'
-      if (!isAdmin) return e.forbiddenError('Apenas administradores podem gerar conteúdo')
+
+      const checkAccess = (user) => {
+        if (!user) return false
+        const role = user.getString('role')
+        if (
+          role === 'admin' ||
+          role === 'teacher' ||
+          role === 'professor' ||
+          role === 'instrutor' ||
+          role === 'author'
+        ) {
+          return true
+        }
+        try {
+          const teacherClasses = $app.findRecordsByFilter(
+            'course_classes',
+            `teacher = "${user.id}"`,
+            '-created',
+            1,
+            0,
+          )
+          if (teacherClasses && teacherClasses.length > 0) return true
+        } catch (_) {}
+        return false
+      }
+
+      if (!checkAccess(authUser)) {
+        return e.forbiddenError(
+          'Apenas administradores, professores e autores têm permissão para gerar conteúdo',
+        )
+      }
+
+      const extractRobustJson = (rawText) => {
+        if (!rawText || typeof rawText !== 'string') return null
+        let text = rawText.trim()
+        const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)
+        if (fenceMatch && fenceMatch[1]) {
+          try {
+            const parsed = JSON.parse(fenceMatch[1].trim())
+            if (parsed && typeof parsed === 'object') return parsed
+          } catch (_) {}
+        }
+        text = text
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
+        try {
+          const direct = JSON.parse(text)
+          if (direct && typeof direct === 'object') return direct
+        } catch (_) {}
+        const startIdx = text.indexOf('{')
+        if (startIdx !== -1) {
+          let depth = 0
+          let inString = false
+          let escape = false
+          let endIdx = -1
+          for (let i = startIdx; i < text.length; i++) {
+            const char = text[i]
+            if (escape) {
+              escape = false
+              continue
+            }
+            if (char === '\\') {
+              escape = true
+              continue
+            }
+            if (char === '"') {
+              inString = !inString
+              continue
+            }
+            if (!inString) {
+              if (char === '{') depth++
+              else if (char === '}') {
+                depth--
+                if (depth === 0) {
+                  endIdx = i
+                  break
+                }
+              }
+            }
+          }
+          if (endIdx !== -1) {
+            try {
+              const parsed = JSON.parse(text.substring(startIdx, endIdx + 1))
+              if (parsed && typeof parsed === 'object') return parsed
+            } catch (_) {}
+          }
+        }
+        try {
+          const greedy = text.match(/\{[\s\S]*\}/)
+          if (greedy) return JSON.parse(greedy[0])
+        } catch (_) {}
+        return null
+      }
 
       const body = e.requestInfo().body || {}
       const lessonTitle = typeof body.lesson_title === 'string' ? body.lesson_title.trim() : ''
@@ -676,13 +978,8 @@ routerAdd(
       let parsedQuizConfig = null
       if (contentType === 'quiz') {
         try {
-          let clean = resContent
-            .replace(/```json/gi, '')
-            .replace(/```/g, '')
-            .trim()
-          const jsonMatch = clean.match(/\{[\s\S]*\}/)
-          if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0])
+          const parsed = extractRobustJson(resContent)
+          if (parsed) {
             if (parsed.quiz_config && Array.isArray(parsed.quiz_config.questions)) {
               parsedQuizConfig = parsed.quiz_config
             } else if (Array.isArray(parsed.questions)) {
@@ -905,18 +1202,27 @@ routerAdd(
 
       let parsedData = null
       try {
-        let raw = resContent.trim()
-        raw = raw
+        let raw = resContent
+          .trim()
           .replace(/```json/gi, '')
           .replace(/```/g, '')
           .trim()
-        const jsonMatch = raw.match(/\{[\s\S]*\}/)
-        if (jsonMatch) {
-          parsedData = JSON.parse(jsonMatch[0])
+        const fence = resContent.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)
+        if (fence && fence[1]) {
+          try {
+            parsedData = JSON.parse(fence[1].trim())
+          } catch (_) {}
         }
-      } catch (err) {
-        console.log('Falha ao fazer parse do JSON de flashcards:', err)
-      }
+        if (!parsedData) {
+          try {
+            parsedData = JSON.parse(raw)
+          } catch (_) {}
+        }
+        if (!parsedData) {
+          const match = raw.match(/\{[\s\S]*\}/)
+          if (match) parsedData = JSON.parse(match[0])
+        }
+      } catch (_) {}
 
       // Fallback resiliente caso o agente ou o JSON falhe
       if (!parsedData || !Array.isArray(parsedData.cards) || parsedData.cards.length < 4) {
@@ -1070,18 +1376,27 @@ routerAdd(
 
       let parsedSlides = null
       try {
-        let raw = resContent.trim()
-        raw = raw
+        let raw = resContent
+          .trim()
           .replace(/```json/gi, '')
           .replace(/```/g, '')
           .trim()
-        const jsonMatch = raw.match(/\{[\s\S]*\}/)
-        if (jsonMatch) {
-          parsedSlides = JSON.parse(jsonMatch[0])
+        const fence = resContent.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)
+        if (fence && fence[1]) {
+          try {
+            parsedSlides = JSON.parse(fence[1].trim())
+          } catch (_) {}
         }
-      } catch (err) {
-        console.log('Falha ao fazer parse do JSON de slides:', err)
-      }
+        if (!parsedSlides) {
+          try {
+            parsedSlides = JSON.parse(raw)
+          } catch (_) {}
+        }
+        if (!parsedSlides) {
+          const match = raw.match(/\{[\s\S]*\}/)
+          if (match) parsedSlides = JSON.parse(match[0])
+        }
+      } catch (_) {}
 
       if (
         !parsedSlides ||
