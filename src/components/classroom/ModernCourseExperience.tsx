@@ -38,10 +38,17 @@ import { CourseTurboGeneratorModal } from './CourseTurboGeneratorModal'
 import { CourseCustomizerModal } from './CourseCustomizerModal'
 import { CourseBonusModal } from './CourseBonusModal'
 import { CourseCertificateEditorModal } from './CourseCertificateEditorModal'
+import { downloadBonusHtml } from '@/lib/bonusExport'
+import {
+  Dialog as BonusViewDialog,
+  DialogContent as BonusViewDialogContent,
+  DialogHeader as BonusViewDialogHeader,
+  DialogTitle as BonusViewDialogTitle,
+} from '@/components/ui/dialog'
 import { CourseIdCardEditorModal } from './CourseIdCardEditorModal'
 import { getCourseBonuses } from '@/services/community'
 import { CourseBonusItem } from '@/types/community'
-import { Gift, ExternalLink, FileSpreadsheet, LayoutTemplate, Users } from 'lucide-react'
+import { Gift, ExternalLink, FileSpreadsheet, LayoutTemplate, Users, Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -96,6 +103,7 @@ export function ModernCourseExperience({
   const [bonusModalOpen, setBonusModalOpen] = useState(false)
   const [certificateEditorOpen, setCertificateEditorOpen] = useState(false)
   const [carteirinhaEditorOpen, setCarteirinhaEditorOpen] = useState(false)
+  const [viewingBonus, setViewingBonus] = useState<CourseBonusItem | null>(null)
 
   // Bônus do curso carregados
   const [courseBonuses, setCourseBonuses] = useState<CourseBonusItem[]>([])
@@ -336,6 +344,60 @@ export function ModernCourseExperience({
           toast.success('Template da carteirinha atualizado!')
         }}
       />
+
+      {/* MODAL DE VISUALIZAÇÃO DE BÔNUS (VÍDEO / EMBED / TEXTO / PDF) */}
+      <BonusViewDialog open={!!viewingBonus} onOpenChange={(v) => !v && setViewingBonus(null)}>
+        <BonusViewDialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto rounded-3xl border border-violet-200 bg-card p-6 shadow-2xl dark:border-violet-800">
+          <BonusViewDialogHeader>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300 px-2.5 py-0.5 rounded-full">
+                {viewingBonus?.badge || viewingBonus?.type}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => viewingBonus && downloadBonusHtml(viewingBonus)}
+                className="h-8 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold gap-1.5 shadow-xs"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Baixar .HTML / PDF
+              </Button>
+            </div>
+            <BonusViewDialogTitle className="text-base font-black text-foreground pt-1">
+              {viewingBonus?.title}
+            </BonusViewDialogTitle>
+          </BonusViewDialogHeader>
+
+          {viewingBonus?.embed_code ? (
+            <div className="space-y-2 pt-2">
+              <div
+                className="overflow-hidden rounded-2xl border border-violet-200 dark:border-violet-800"
+                dangerouslySetInnerHTML={{ __html: viewingBonus.embed_code }}
+              />
+              <p className="text-[11px] text-muted-foreground">{viewingBonus.description}</p>
+            </div>
+          ) : (
+            <div className="space-y-4 pt-2">
+              <div className="p-4 rounded-2xl bg-muted/40 border border-violet-100 dark:border-violet-900/40 text-xs text-foreground whitespace-pre-wrap leading-relaxed font-sans">
+                {viewingBonus?.content || viewingBonus?.description}
+              </div>
+              {viewingBonus?.link && (
+                <div className="pt-1">
+                  <a
+                    href={viewingBonus.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs text-violet-600 dark:text-violet-400 font-bold hover:underline"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Abrir link externo original
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+        </BonusViewDialogContent>
+      </BonusViewDialog>
 
       {/* ========================================================
           CABEÇALHO EM GRADIENTE OFICIAL PLANNER 360
@@ -581,17 +643,25 @@ export function ModernCourseExperience({
                     <span className="text-sm">
                       {bonus.type === 'PDF'
                         ? '📄'
-                        : bonus.type === 'Planilha'
-                          ? '📊'
-                          : bonus.type === 'Template'
-                            ? '📑'
-                            : '👥'}
+                        : bonus.type === 'Vídeo'
+                          ? '🎬'
+                          : bonus.type === 'Documento'
+                            ? '📝'
+                            : bonus.type === 'Template'
+                              ? '📋'
+                              : bonus.type === 'Checklist'
+                                ? '✅'
+                                : bonus.type === 'Embed'
+                                  ? '🔗'
+                                  : bonus.type === 'Link Externo'
+                                    ? '🌐'
+                                    : bonus.type === 'Planilha'
+                                      ? '📊'
+                                      : '🎁'}
                     </span>
-                    {bonus.badge && (
-                      <span className="text-[9px] font-black bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300 px-2 py-0.5 rounded-full">
-                        {bonus.badge}
-                      </span>
-                    )}
+                    <span className="text-[9px] font-black bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300 px-2 py-0.5 rounded-full">
+                      {bonus.badge || bonus.type}
+                    </span>
                   </div>
                   <strong className="block text-xs font-bold text-foreground line-clamp-1">
                     {bonus.title}
@@ -601,15 +671,51 @@ export function ModernCourseExperience({
                   </p>
                 </div>
 
-                <a
-                  href={bonus.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 w-full py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:hover:bg-violet-900/60 dark:text-violet-300 text-xs font-bold transition-all"
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  <span>Acessar / Baixar</span>
-                </a>
+                <div className="space-y-1.5 pt-1">
+                  {/* Se tem conteúdo textual (PDF, Documento, Template, Checklist, Vídeo) ou Embed */}
+                  {bonus.content || bonus.embed_code ? (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setViewingBonus(bonus)}
+                        className="w-full h-8 rounded-xl text-[11px] font-bold border-violet-200 dark:border-violet-800"
+                      >
+                        Visualizar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => downloadBonusHtml(bonus)}
+                        className="w-full h-8 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold gap-1"
+                      >
+                        <Download className="h-3 w-3" />
+                        Baixar
+                      </Button>
+                    </div>
+                  ) : bonus.link ? (
+                    <a
+                      href={bonus.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 w-full py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:hover:bg-violet-900/60 dark:text-violet-300 text-xs font-bold transition-all"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      <span>Acessar / Baixar</span>
+                    </a>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => downloadBonusHtml(bonus)}
+                      className="w-full h-8 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold gap-1"
+                    >
+                      <Download className="h-3 w-3" />
+                      Baixar Material
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </div>

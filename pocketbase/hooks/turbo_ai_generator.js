@@ -912,9 +912,28 @@ routerAdd(
       if (contentType === 'quiz')
         typeLabel =
           'Simulado/Quiz com 4 questões de múltipla escolha com gabarito comentado e alternativas a, b, c, d'
-      if (contentType === 'material')
-        typeLabel =
-          'Material de Apoio didático (apostila textual estruturada, exercícios de fixação, referências e glossário)'
+      if (contentType === 'material') {
+        const bonusFormat = typeof body.bonus_format === 'string' ? body.bonus_format.trim() : ''
+        if (bonusFormat === 'Vídeo') {
+          typeLabel =
+            'Roteiro de Vídeo Educativo / Bônus Especial (com gancho inicial, tópicos centrais de explicação e fechamento prático para gravação)'
+        } else if (bonusFormat === 'Checklist') {
+          typeLabel =
+            'Checklist Operacional e Prático de Execução com caixas de conferência [ ], passos sequenciais, dicas de ouro e critérios de validação'
+        } else if (bonusFormat === 'Template') {
+          typeLabel =
+            'Template / Modelo Pronto Estruturado para preenchimento profissional direto pelo aluno com seções e instruções de preenchimento'
+        } else if (bonusFormat === 'Embed') {
+          typeLabel =
+            'Widget interativo / Estrutura para incorporação didática ou calculadora/ferramenta com código HTML/iFrame e orientações de uso'
+        } else if (bonusFormat === 'Link Externo') {
+          typeLabel =
+            'Guia de Recursos e Links recomendados com referências confiáveis, justificativa pedagógica e links úteis'
+        } else {
+          typeLabel =
+            'Apostila / E-book PDF rico, didático, pronto para exportação profissional, com introdução, passo a passo, boas práticas e conclusão'
+        }
+      }
 
       let promptInstructions = ''
       if (contentType === 'quiz') {

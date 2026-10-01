@@ -10,7 +10,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { CourseBonusItem, CourseBonusType } from '@/types/community'
-import { getCourseBonuses, saveCourseBonuses } from '@/services/community'
+import {
+  getCourseBonuses,
+  saveCourseBonuses,
+  generateTurboLessonContent,
+} from '@/services/community'
+import { downloadBonusHtml } from '@/lib/bonusExport'
 import { toast } from 'sonner'
 import {
   Gift,
@@ -23,6 +28,15 @@ import {
   ExternalLink,
   Edit2,
   Check,
+  Sparkles,
+  Video,
+  CheckSquare,
+  Code,
+  Globe,
+  RotateCcw,
+  AlertCircle,
+  Download,
+  Loader2,
 } from 'lucide-react'
 
 interface CourseBonusModalProps {
@@ -32,10 +46,25 @@ interface CourseBonusModalProps {
   onBonusesUpdated?: (bonuses: CourseBonusItem[]) => void
 }
 
+const AI_FORMAT_OPTIONS: { type: CourseBonusType; label: string; icon: any }[] = [
+  { type: 'PDF', label: 'PDF', icon: FileText },
+  { type: 'Vídeo', label: 'Vídeo', icon: Video },
+  { type: 'Documento', label: 'Documento', icon: FileText },
+  { type: 'Template', label: 'Template', icon: LayoutTemplate },
+  { type: 'Checklist', label: 'Checklist', icon: CheckSquare },
+  { type: 'Embed', label: 'Embed', icon: Code },
+  { type: 'Link Externo', label: 'Link Externo', icon: Globe },
+]
+
 const BONUS_TYPES: { type: CourseBonusType; label: string; icon: any }[] = [
   { type: 'PDF', label: 'E-book / Apostila PDF', icon: FileText },
-  { type: 'Planilha', label: 'Planilha (Excel / Sheets)', icon: FileSpreadsheet },
+  { type: 'Vídeo', label: 'Roteiro de Vídeo', icon: Video },
+  { type: 'Documento', label: 'Documento Prático', icon: FileText },
   { type: 'Template', label: 'Template / Modelo Pronto', icon: LayoutTemplate },
+  { type: 'Checklist', label: 'Checklist Operacional', icon: CheckSquare },
+  { type: 'Embed', label: 'Embed / Widget Interativo', icon: Code },
+  { type: 'Link Externo', label: 'Link / Recurso Externo', icon: Globe },
+  { type: 'Planilha', label: 'Planilha (Excel / Sheets)', icon: FileSpreadsheet },
   { type: 'Comunidade', label: 'Comunidade / Suporte VIP', icon: Users },
   { type: 'Outro', label: 'Outro Recurso', icon: Gift },
 ]
@@ -50,20 +79,31 @@ export function CourseBonusModal({
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  // Modo de edição/adição de bônus individual
+  // Painel de IA Poderosa
+  const [aiPrompt, setAiPrompt] = useState('')
+  const [aiFormat, setAiFormat] = useState<CourseBonusType>('PDF')
+  const [generatingAi, setGeneratingAi] = useState(false)
+  const [aiError, setAiError] = useState<string | null>(null)
+  const [isAuthExpired, setIsAuthExpired] = useState(false)
+
+  // Modo de edição/adição de bônus individual manual
   const [editingBonus, setEditingBonus] = useState<CourseBonusItem | null>(null)
   const [isAddingNew, setIsAddingNew] = useState(false)
 
-  // Formulário do item
+  // Formulário do item manual
   const [formTitle, setFormTitle] = useState('')
   const [formDesc, setFormDesc] = useState('')
   const [formType, setFormType] = useState<CourseBonusType>('PDF')
   const [formLink, setFormLink] = useState('')
   const [formBadge, setFormBadge] = useState('')
+  const [formContent, setFormContent] = useState('')
+  const [formEmbedCode, setFormEmbedCode] = useState('')
 
   useEffect(() => {
     if (open) {
       loadBonuses()
+      setAiError(null)
+      setIsAuthExpired(false)
     }
   }, [open, courseSlug])
 
@@ -79,6 +119,90 @@ export function CourseBonusModal({
     }
   }
 
+  // Gera material via IA Avançada e persiste no banco
+  const handleGenerateAi = async () => {
+    if (!aiPrompt.trim()) {
+      toast.error('Descreva o que deseja gerar para o material de bônus')
+      return
+    }
+
+    setGeneratingAi(true)
+    setAiError(null)
+    setIsAuthExpired(false)
+
+    try {
+      const result = await generateTurboLessonContent({
+        lesson_title: aiPrompt.trim(),
+        content_type: 'material',
+        bonus_format: aiFormat,
+        additional_context: `Formato específico requisitado: ${aiFormat}. Crie um bônus de alto valor com didática impecável no padrão do Método Conectinove.`,
+      })
+
+      const generatedContent = result.content || ''
+      const promptTitle =
+        aiPrompt.trim().length > 60 ? `${aiPrompt.trim().slice(0, 57)}...` : aiPrompt.trim()
+
+      let badgeLabel = `${aiFormat} Exclusivo`
+      if (aiFormat === 'PDF') badgeLabel = 'PDF Conectinove'
+      if (aiFormat === 'Checklist') badgeLabel = 'Checklist Prático'
+      if (aiFormat === 'Template') badgeLabel = 'Template Pronto'
+      if (aiFormat === 'Vídeo') badgeLabel = 'Roteiro de Vídeo'
+      if (aiFormat === 'Embed') badgeLabel = 'Widget Embed'
+      if (aiFormat === 'Link Externo') badgeLabel = 'Link Útil'
+
+      let initialLink = ''
+      let embedCode = ''
+
+      if (aiFormat === 'Embed') {
+        const iframeMatch = generatedContent.match(/<iframe[\s\S]*?<\/iframe>/i)
+        embedCode = iframeMatch
+          ? iframeMatch[0]
+          : `<iframe src="https://mudarcurso.com.br" width="100%" height="450" style="border:0; border-radius:12px;"></iframe>`
+      } else if (aiFormat === 'Link Externo') {
+        const linkMatch = generatedContent.match(/https?:\/\/[^\s)"]+/)
+        initialLink = linkMatch ? linkMatch[0] : 'https://www.mudarcurso.com.br'
+      }
+
+      const newBonusItem: CourseBonusItem = {
+        id: `bonus_ai_${Date.now()}`,
+        title: promptTitle,
+        description: generatedContent.slice(0, 160).replace(/[#*`_]/g, '') + '...',
+        type: aiFormat,
+        link: initialLink,
+        badge: badgeLabel,
+        active: true,
+        content: generatedContent,
+        embed_code: embedCode,
+      }
+
+      const updatedBonuses = [newBonusItem, ...bonuses]
+      setBonuses(updatedBonuses)
+
+      // Persistir imediatamente na coleção course_customizations
+      await saveCourseBonuses(updatedBonuses, courseSlug)
+      onBonusesUpdated?.(updatedBonuses)
+
+      toast.success(`✨ Material (${aiFormat}) gerado com IA e salvo na lista de bônus!`)
+      setAiPrompt('')
+    } catch (err: any) {
+      console.error('Erro na geração com IA:', err)
+      if (
+        err?.status === 401 ||
+        err?.message?.includes('Autenticação') ||
+        err?.message?.includes('401')
+      ) {
+        setIsAuthExpired(true)
+        setAiError('Sessão expirada — faça login novamente para gerar com IA.')
+        toast.error('Sessão expirada — faça login novamente')
+      } else {
+        setAiError(err?.message || 'Falha ao conectar com o serviço de IA. Tente novamente.')
+        toast.error(err?.message || 'Erro ao gerar material com IA')
+      }
+    } finally {
+      setGeneratingAi(false)
+    }
+  }
+
   const handleStartAdd = () => {
     setEditingBonus(null)
     setFormTitle('')
@@ -86,6 +210,8 @@ export function CourseBonusModal({
     setFormType('PDF')
     setFormLink('https://www.mudarcurso.com.br/planner-360.html?v=0')
     setFormBadge('PDF Exclusivo')
+    setFormContent('')
+    setFormEmbedCode('')
     setIsAddingNew(true)
   }
 
@@ -94,8 +220,10 @@ export function CourseBonusModal({
     setFormTitle(item.title)
     setFormDesc(item.description)
     setFormType(item.type)
-    setFormLink(item.link)
+    setFormLink(item.link || '')
     setFormBadge(item.badge || '')
+    setFormContent(item.content || '')
+    setFormEmbedCode(item.embed_code || '')
     setIsAddingNew(true)
   }
 
@@ -111,7 +239,6 @@ export function CourseBonusModal({
     }
 
     if (editingBonus) {
-      // Atualizar existente
       setBonuses((prev) =>
         prev.map((b) =>
           b.id === editingBonus.id
@@ -122,12 +249,13 @@ export function CourseBonusModal({
                 type: formType,
                 link: formLink.trim(),
                 badge: formBadge.trim(),
+                content: formContent.trim() || undefined,
+                embed_code: formEmbedCode.trim() || undefined,
               }
             : b,
         ),
       )
     } else {
-      // Novo bônus
       const newItem: CourseBonusItem = {
         id: `bonus_${Date.now()}`,
         title: formTitle.trim(),
@@ -136,8 +264,10 @@ export function CourseBonusModal({
         link: formLink.trim(),
         badge: formBadge.trim(),
         active: true,
+        content: formContent.trim() || undefined,
+        embed_code: formEmbedCode.trim() || undefined,
       }
-      setBonuses((prev) => [...prev, newItem])
+      setBonuses((prev) => [newItem, ...prev])
     }
 
     setIsAddingNew(false)
@@ -168,41 +298,164 @@ export function CourseBonusModal({
     switch (type) {
       case 'PDF':
         return <FileText className="h-4 w-4 text-rose-500" />
-      case 'Planilha':
-        return <FileSpreadsheet className="h-4 w-4 text-emerald-500" />
+      case 'Vídeo':
+        return <Video className="h-4 w-4 text-amber-500" />
+      case 'Documento':
+        return <FileText className="h-4 w-4 text-blue-500" />
       case 'Template':
         return <LayoutTemplate className="h-4 w-4 text-violet-500" />
+      case 'Checklist':
+        return <CheckSquare className="h-4 w-4 text-emerald-500" />
+      case 'Embed':
+        return <Code className="h-4 w-4 text-cyan-500" />
+      case 'Link Externo':
+        return <Globe className="h-4 w-4 text-sky-500" />
+      case 'Planilha':
+        return <FileSpreadsheet className="h-4 w-4 text-emerald-500" />
       case 'Comunidade':
-        return <Users className="h-4 w-4 text-sky-500" />
+        return <Users className="h-4 w-4 text-fuchsia-500" />
       default:
-        return <Gift className="h-4 w-4 text-fuchsia-500" />
+        return <Gift className="h-4 w-4 text-pink-500" />
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-3xl border border-violet-200/80 bg-card p-6 text-card-foreground shadow-2xl backdrop-blur-md dark:border-violet-800/60 sm:p-7">
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto rounded-3xl border border-violet-200/80 bg-card p-6 text-card-foreground shadow-2xl backdrop-blur-md dark:border-violet-800/60 sm:p-7">
         <DialogHeader>
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-600 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/50 shadow-2xs">
               <Gift className="h-4 w-4" />
             </div>
             <DialogTitle className="text-lg font-black tracking-tight flex items-center gap-2 text-foreground">
-              <span>🎁 Definir Bônus e Materiais de Apoio</span>
+              <span>🎁 Materiais de Bônus — Edição Avançada</span>
             </DialogTitle>
           </div>
           <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-            Cadastre os bônus exclusivos que aparecem dentro do player do curso para os alunos
-            baixarem ou acessarem (apostilas em PDF, planilhas, modelos prontos e grupos VIP).
+            Gere materiais didáticos instantaneamente com a IA Avançada ou cadastre bônus manuais
+            para ficarem visíveis no player do curso para todos os alunos.
           </p>
         </DialogHeader>
 
-        {/* MODO FORMULÁRIO (NOVO OU EDITAR ITEM) */}
+        {/* ========================================================
+            PAINEL: ✨ IA PODEROSA — GERAR MATERIAL (EXATO COMO O PRINT)
+            ======================================================== */}
+        <div className="rounded-2xl border border-violet-200/80 bg-gradient-to-b from-purple-50/60 to-violet-50/40 p-4 dark:border-violet-800/60 dark:from-purple-950/20 dark:to-violet-950/20 space-y-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+            <h3 className="text-xs font-black tracking-tight text-foreground">
+              IA Poderosa — Gerar Material
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <div className="sm:col-span-3">
+              <Input
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !generatingAi) {
+                    e.preventDefault()
+                    void handleGenerateAi()
+                  }
+                }}
+                disabled={generatingAi}
+                placeholder="Ex: Checklist de higiene diária para cuidadores..."
+                className="h-11 rounded-xl bg-background text-xs font-medium border-violet-200 dark:border-violet-800"
+              />
+            </div>
+
+            <div className="sm:col-span-1">
+              <div className="relative">
+                <select
+                  value={aiFormat}
+                  onChange={(e) => setAiFormat(e.target.value as CourseBonusType)}
+                  disabled={generatingAi}
+                  className="w-full h-11 appearance-none rounded-xl border border-violet-200 bg-background px-3 pr-8 text-xs font-bold text-foreground focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800"
+                >
+                  {AI_FORMAT_OPTIONS.map((opt) => (
+                    <option key={opt.type} value={opt.type}>
+                      {opt.type === 'PDF' && '📄 '}
+                      {opt.type === 'Vídeo' && '🎬 '}
+                      {opt.type === 'Documento' && '📝 '}
+                      {opt.type === 'Template' && '📋 '}
+                      {opt.type === 'Checklist' && '✅ '}
+                      {opt.type === 'Embed' && '🔗 '}
+                      {opt.type === 'Link Externo' && '🌐 '}
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-muted-foreground">
+                  <svg className="h-4 w-4 fill-current" viewBox="0 0 20 20">
+                    <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* BANNER DE ERRO / TENTAR DE NOVO / SESSÃO EXPIRADA */}
+          {aiError && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-gradient-to-r from-violet-600/10 via-pink-600/10 to-rose-600/10 border border-pink-300 dark:border-pink-800 text-xs">
+              <div className="flex items-center gap-2 text-foreground font-semibold">
+                <AlertCircle className="h-4 w-4 text-pink-600 shrink-0" />
+                <span>{aiError}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {isAuthExpired ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      window.location.href = '/login?redirect=/comunidade/sala-de-aula'
+                    }}
+                    className="h-8 rounded-lg bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs"
+                  >
+                    Fazer Login Novamente
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void handleGenerateAi()}
+                    className="h-8 rounded-lg bg-gradient-to-r from-violet-600 to-pink-600 hover:opacity-90 text-white font-bold text-xs gap-1 shadow-xs"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Tentar de novo (↺)
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* BOTÃO PRINCIPAL DE GERAR COM IA */}
+          <Button
+            type="button"
+            onClick={() => void handleGenerateAi()}
+            disabled={generatingAi || !aiPrompt.trim()}
+            className="w-full h-11 rounded-xl bg-gradient-to-r from-[#6f42c1] via-[#8540e7] to-[#b332dc] hover:opacity-95 text-white font-black text-xs sm:text-sm tracking-wide gap-2 shadow-md transition-all disabled:opacity-50"
+          >
+            {generatingAi ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Gerando {aiFormat} com IA Avançada...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4" />
+                <span>✨ Gerar com IA</span>
+              </>
+            )}
+          </Button>
+        </div>
+
+        {/* MODO FORMULÁRIO (NOVO OU EDITAR ITEM MANUAL) */}
         {isAddingNew ? (
           <div className="space-y-4 pt-3 border-t border-violet-100 dark:border-violet-900/40">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black text-foreground">
-                {editingBonus ? 'Editar Bônus' : 'Novo Bônus'}
+                {editingBonus ? 'Editar Material de Bônus' : 'Novo Material de Bônus'}
               </span>
               <Button
                 type="button"
@@ -238,7 +491,7 @@ export function CourseBonusModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">Tipo de Bônus</Label>
+                <Label className="text-xs font-bold text-foreground">Formato / Tipo</Label>
                 <select
                   value={formType}
                   onChange={(e) => setFormType(e.target.value as CourseBonusType)}
@@ -257,21 +510,49 @@ export function CourseBonusModal({
                 <Input
                   value={formBadge}
                   onChange={(e) => setFormBadge(e.target.value)}
-                  placeholder="Ex: PDF Exclusivo, Grátis"
+                  placeholder="Ex: PDF Exclusivo, Checklist"
                   className="h-10 rounded-xl text-xs"
                 />
               </div>
             </div>
 
+            {formType === 'Embed' ? (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-foreground">
+                  Código de Embed / iFrame
+                </Label>
+                <textarea
+                  value={formEmbedCode}
+                  onChange={(e) => setFormEmbedCode(e.target.value)}
+                  rows={3}
+                  placeholder='<iframe src="https://..." width="100%" height="400"></iframe>'
+                  className="w-full rounded-xl border border-violet-200/80 bg-background p-2.5 text-xs font-mono text-foreground focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800/80"
+                />
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-foreground">
+                  Link de Acesso ou Download Externo (Opcional)
+                </Label>
+                <Input
+                  value={formLink}
+                  onChange={(e) => setFormLink(e.target.value)}
+                  placeholder="https://... ou /comunidade/feed"
+                  className="h-10 rounded-xl text-xs"
+                />
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-foreground">
-                Link de Acesso ou Download
+                Conteúdo Textual / Markdown Gerado (Opcional para download de PDF/HTML)
               </Label>
-              <Input
-                value={formLink}
-                onChange={(e) => setFormLink(e.target.value)}
-                placeholder="https://... ou /comunidade/feed"
-                className="h-10 rounded-xl text-xs"
+              <textarea
+                value={formContent}
+                onChange={(e) => setFormContent(e.target.value)}
+                rows={4}
+                placeholder="Cole ou edite o conteúdo em texto ou Markdown estruturado..."
+                className="w-full rounded-xl border border-violet-200/80 bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800/80"
               />
             </div>
 
@@ -295,11 +576,14 @@ export function CourseBonusModal({
             </div>
           </div>
         ) : (
-          /* LISTAGEM DOS BÔNUS */
-          <div className="space-y-4 pt-3">
+          /* ========================================================
+             LISTAGEM DOS MATERIAIS: 📦 Materiais (N)
+             ======================================================== */
+          <div className="space-y-4 pt-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-foreground">
-                Bônus Cadastrados ({bonuses.length})
+              <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                <span>📦</span>
+                <span>Materiais ({bonuses.length})</span>
               </span>
               <Button
                 type="button"
@@ -308,19 +592,21 @@ export function CourseBonusModal({
                 className="h-8 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold gap-1 shadow-xs"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Adicionar Bônus
+                Adicionar Manual
               </Button>
             </div>
 
             {loading ? (
-              <div className="py-8 text-center text-xs text-muted-foreground font-semibold">
-                Carregando bônus...
+              <div className="py-8 text-center text-xs text-muted-foreground font-semibold flex items-center justify-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin text-violet-600" />
+                <span>Carregando materiais...</span>
               </div>
             ) : bonuses.length === 0 ? (
               <div className="p-8 text-center rounded-2xl border border-dashed border-violet-200 dark:border-violet-900/60 space-y-2">
                 <Gift className="h-8 w-8 text-muted-foreground/60 mx-auto" />
                 <p className="text-xs font-bold text-muted-foreground">
-                  Nenhum bônus cadastrado ainda para este curso.
+                  Nenhum material cadastrado ainda. Digite um tema acima e clique em "✨ Gerar com
+                  IA"!
                 </p>
                 <Button
                   type="button"
@@ -329,7 +615,7 @@ export function CourseBonusModal({
                   onClick={handleStartAdd}
                   className="rounded-xl text-xs font-bold"
                 >
-                  Cadastrar Primeiro Bônus
+                  Cadastrar Manualmente
                 </Button>
               </div>
             ) : (
@@ -348,26 +634,36 @@ export function CourseBonusModal({
                           <strong className="text-foreground truncate font-bold">
                             {bonus.title}
                           </strong>
-                          {bonus.badge && (
-                            <span className="text-[10px] font-black bg-pink-100 text-pink-700 dark:bg-pink-950/70 dark:text-pink-300 px-2 py-0.5 rounded-full shrink-0">
-                              {bonus.badge}
-                            </span>
-                          )}
+                          <span className="text-[10px] font-black bg-pink-100 text-pink-700 dark:bg-pink-950/70 dark:text-pink-300 px-2 py-0.5 rounded-full shrink-0">
+                            {bonus.badge || bonus.type}
+                          </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground line-clamp-1">
                           {bonus.description}
                         </p>
-                        {bonus.link && (
-                          <a
-                            href={bonus.link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] text-violet-600 dark:text-violet-400 hover:underline font-bold"
-                          >
-                            <ExternalLink className="h-2.5 w-2.5" />
-                            Acessar link
-                          </a>
-                        )}
+                        <div className="flex items-center gap-3 pt-0.5">
+                          {bonus.content && (
+                            <button
+                              type="button"
+                              onClick={() => downloadBonusHtml(bonus)}
+                              className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline font-black"
+                            >
+                              <Download className="h-2.5 w-2.5" />
+                              Baixar .HTML / PDF
+                            </button>
+                          )}
+                          {bonus.link && (
+                            <a
+                              href={bonus.link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] text-violet-600 dark:text-violet-400 hover:underline font-bold"
+                            >
+                              <ExternalLink className="h-2.5 w-2.5" />
+                              Link de acesso
+                            </a>
+                          )}
+                        </div>
                       </div>
                     </div>
 

@@ -1634,7 +1634,17 @@ export interface CourseHeaderSettings {
   sequentialPassingScore?: number
 }
 
-export type CourseBonusType = 'PDF' | 'Planilha' | 'Template' | 'Comunidade' | 'Outro'
+export type CourseBonusType =
+  | 'PDF'
+  | 'Vídeo'
+  | 'Documento'
+  | 'Template'
+  | 'Checklist'
+  | 'Embed'
+  | 'Link Externo'
+  | 'Planilha'
+  | 'Comunidade'
+  | 'Outro'
 
 export interface CourseBonusItem {
   id: string
@@ -1644,6 +1654,8 @@ export interface CourseBonusItem {
   link: string
   badge?: string
   active?: boolean
+  content?: string
+  embed_code?: string
 }
 
 export interface CourseCertificateTemplate {

@@ -4804,6 +4804,7 @@ export async function generateTurboLessonContent(params: {
   lesson_title: string
   content_type: 'aula_completa' | 'roteiro' | 'resumo' | 'quiz' | 'material'
   additional_context?: string
+  bonus_format?: string
 }): Promise<{
   content: string
   content_type: string
@@ -4820,7 +4821,9 @@ export async function generateTurboLessonContent(params: {
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err?.error || 'Erro ao gerar conteúdo de aula com IA Turbo')
+    const errorObj = new Error(err?.error || 'Erro ao gerar conteúdo de aula com IA Turbo')
+    ;(errorObj as any).status = res.status
+    throw errorObj
   }
   return res.json()
 }
