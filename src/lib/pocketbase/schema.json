@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-01T06:41:02.656Z",
+  "generatedAt": "2026-10-01T06:51:33.299Z",
   "collections": [
     {
       "name": "users",
@@ -324,8 +324,8 @@
       "name": "events",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
+        "list": "",
+        "view": "",
         "create": null,
         "update": null,
         "delete": null
@@ -823,8 +823,8 @@
       "name": "important_dates",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
+        "list": "",
+        "view": "",
         "create": null,
         "update": null,
         "delete": null

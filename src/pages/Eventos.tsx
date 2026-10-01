@@ -4,6 +4,8 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { PageHeader, Surface } from '@/components/community/CommunityUI'
+import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
+import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import { listEvents, listImportantDates, toggleAttendance } from '@/services/community'
@@ -27,6 +29,7 @@ export default function Eventos() {
   const [loading, setLoading] = useState(true)
   const [pastOpen, setPastOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [guestAction, setGuestAction] = useState<string | null>(null)
 
   useEffect(() => {
     Promise.all([listEvents(), listImportantDates()])
@@ -48,8 +51,13 @@ export default function Eventos() {
   )
 
   const attend = async (event: EventRecord) => {
+    if (!user) {
+      setGuestAction(`inscrever-se no evento "${event.title}" e garantir sua presença`)
+      return
+    }
+
     setBusy(event.id)
-    const wasAttending = event.attendees?.includes(user!.id)
+    const wasAttending = event.attendees?.includes(user.id)
     const previous = event.attendees || []
     const next = wasAttending ? previous.filter((id) => id !== user!.id) : [...previous, user!.id]
     setEvents((items) =>
@@ -76,7 +84,7 @@ export default function Eventos() {
   }
 
   const renderCard = (event: EventRecord) => {
-    const attending = event.attendees?.includes(user!.id)
+    const attending = user ? event.attendees?.includes(user.id) : false
     return (
       <Surface as="article" key={event.id} className="event-card card-lift">
         <div className={cn('event-cover', event.type.toLowerCase())}>
@@ -111,6 +119,23 @@ export default function Eventos() {
 
   return (
     <div className="space-y-5">
+      {/* Cabeçalho de Perfil ou Modo Visitante */}
+      <StudentProfileHeader redirectPath="/comunidade/eventos" />
+
+      {/* Modal de convite para visitantes não autenticados */}
+      <GuestAuthDialog
+        open={Boolean(guestAction)}
+        onOpenChange={(open) => !open && setGuestAction(null)}
+        feature="evento"
+        actionLabel={guestAction ? `Gostaria de participar?` : undefined}
+        customDescription={
+          guestAction
+            ? `Para ${guestAction}, acumular pontos e receber links ao vivo, você precisa de uma conta gratuita na MudarCurso.`
+            : undefined
+        }
+        redirectPath="/comunidade/eventos"
+      />
+
       <PageHeader
         eyebrow="ENCONTROS E APRENDIZADO"
         title="Eventos"

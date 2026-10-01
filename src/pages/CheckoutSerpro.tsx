@@ -30,6 +30,7 @@ import {
   Fingerprint,
   Tag,
   X,
+  MessageSquareText,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -1322,6 +1323,52 @@ export default function CheckoutSerpro() {
             </div>
           </form>
         )}
+
+        {/* Bloco de Destaque da Comunidade MudarCurso no Checkout */}
+        <div className="mt-12 pt-8 border-t border-violet-100 dark:border-violet-900/40">
+          <Surface className="relative overflow-hidden rounded-3xl border border-pink-200/80 bg-gradient-to-br from-violet-600/10 via-pink-500/10 to-amber-400/5 p-5 sm:p-6 shadow-sm transition-all dark:border-pink-900/40 dark:from-violet-950/40 dark:via-pink-950/20 dark:to-background">
+            <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-600 text-white shadow-md ring-4 ring-pink-500/20">
+                  <GraduationCap className="h-6 w-6 sm:h-7 sm:w-7" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm sm:text-base font-black text-foreground">
+                      Conheça a Comunidade MudarCurso 🎓
+                    </h3>
+                    <span className="inline-flex rounded-full bg-pink-100 dark:bg-pink-950/60 px-2 py-0.5 text-[10px] font-black text-pink-700 dark:text-pink-300">
+                      Feed Aberto
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Veja as publicações, resumos e a evolução dos nossos alunos — grátis e sem
+                    cadastro.
+                  </p>
+                </div>
+              </div>
+
+              <div className="shrink-0 pt-2 sm:pt-0">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="w-full sm:w-auto h-10 rounded-xl border-pink-300 dark:border-pink-800 text-pink-700 dark:text-pink-300 hover:bg-pink-50 dark:hover:bg-pink-950/40 font-bold text-xs"
+                >
+                  <Link
+                    to="/comunidade/feed"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <MessageSquareText className="h-3.5 w-3.5" />
+                    Ver Feed dos Alunos
+                    <ArrowRight className="h-3.5 w-3.5 ml-0.5" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </Surface>
+        </div>
       </main>
     </div>
   )

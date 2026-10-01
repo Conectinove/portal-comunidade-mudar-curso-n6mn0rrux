@@ -31,6 +31,7 @@ import {
   AlertCircle,
   RefreshCw,
   ExternalLink,
+  MessageSquareText,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -984,6 +985,65 @@ export default function CursoSerpro() {
         )}
       </section>
 
+      {/* Bloco Convidativo: Comunidade MudarCurso & Feed Público */}
+      <section className="py-10 max-w-5xl mx-auto px-4 sm:px-6">
+        <Surface className="relative overflow-hidden rounded-3xl border border-pink-200/80 bg-gradient-to-br from-violet-600/10 via-pink-500/10 to-amber-400/5 p-6 md:p-8 shadow-sm transition-all dark:border-pink-900/40 dark:from-violet-950/40 dark:via-pink-950/20 dark:to-background">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-gradient-to-br from-pink-500/20 via-violet-500/15 to-transparent blur-3xl" />
+          <div className="pointer-events-none absolute -left-12 -bottom-12 h-44 w-44 rounded-full bg-gradient-to-tr from-violet-600/20 via-pink-500/15 to-transparent blur-3xl" />
+
+          <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+            <div className="flex items-start sm:items-center gap-4">
+              <div className="relative shrink-0">
+                <div className="flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-3xl bg-gradient-to-tr from-violet-600 to-pink-600 text-white shadow-md ring-4 ring-pink-500/20">
+                  <GraduationCap className="h-8 w-8 sm:h-10 sm:w-10" />
+                </div>
+                <span
+                  className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-[11px] font-black text-amber-950 shadow"
+                  title="Acesso Público"
+                >
+                  ★
+                </span>
+              </div>
+
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="bg-gradient-to-r from-violet-600 to-pink-600 text-white text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5">
+                    COMUNIDADE ABERTA
+                  </Badge>
+                  <span className="text-[11px] font-bold text-muted-foreground">
+                    100% Grátis · Sem Cadastro para Ver
+                  </span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
+                  Conheça a Comunidade MudarCurso 🎓
+                </h2>
+                <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
+                  Veja as publicações, resumos, metas de estudo e a rotina dos nossos alunos em
+                  tempo real, grátis e sem precisar de cadastro imediato. Sinta a energia antes de
+                  se matricular!
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+              <Button
+                asChild
+                className="h-12 rounded-2xl bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white font-black text-xs sm:text-sm px-6 shadow-md transition-transform active:scale-95"
+              >
+                <Link
+                  to="/comunidade/feed"
+                  className="inline-flex items-center justify-center gap-2"
+                >
+                  <MessageSquareText className="h-4 w-4" />
+                  Ver Feed da Comunidade
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </Surface>
+      </section>
+
       {/* 6. CTA de Destaque Pré-FAQ */}
       <section className="py-12 max-w-5xl mx-auto px-4 sm:px-6">
         <Surface className="p-8 md:p-12 rounded-[32px] bg-gradient-to-tr from-violet-900 via-indigo-900 to-purple-950 text-white shadow-2xl relative overflow-hidden text-center space-y-6">
@@ -1089,6 +1149,12 @@ export default function CursoSerpro() {
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-xs font-bold">
+            <Link
+              to="/comunidade/feed"
+              className="hover:text-foreground transition-colors text-pink-600 dark:text-pink-400 font-black"
+            >
+              Feed da Comunidade 🎓
+            </Link>
             <Link to="/matricula/serpro" className="hover:text-foreground transition-colors">
               Fazer Matrícula
             </Link>

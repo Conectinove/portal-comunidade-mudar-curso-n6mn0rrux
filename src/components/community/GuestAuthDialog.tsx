@@ -6,14 +6,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Sparkles, UserPlus, LogIn, Heart, MessageSquare, Share2 } from 'lucide-react'
+import { Sparkles, UserPlus, LogIn, Heart, MessageSquare, Share2, CalendarDays } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router-dom'
 
 export interface GuestAuthDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   actionLabel?: string
-  feature?: 'curtir' | 'comentar' | 'publicar' | 'compartilhar' | 'geral'
+  feature?: 'curtir' | 'comentar' | 'publicar' | 'compartilhar' | 'evento' | 'geral'
+  redirectPath?: string
+  customDescription?: string
 }
 
 export function GuestAuthDialog({
@@ -21,11 +23,13 @@ export function GuestAuthDialog({
   onOpenChange,
   actionLabel,
   feature = 'geral',
+  redirectPath,
+  customDescription,
 }: GuestAuthDialogProps) {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const currentPath = location.pathname + location.search
+  const currentPath = redirectPath || location.pathname + location.search
 
   const handleSignup = () => {
     onOpenChange(false)
@@ -49,6 +53,8 @@ export function GuestAuthDialog({
         return <MessageSquare className="h-6 w-6 text-violet-500" />
       case 'compartilhar':
         return <Share2 className="h-6 w-6 text-blue-500" />
+      case 'evento':
+        return <CalendarDays className="h-6 w-6 text-pink-500" />
       case 'publicar':
       default:
         return <Sparkles className="h-6 w-6 text-pink-500" />
@@ -66,6 +72,8 @@ export function GuestAuthDialog({
         return 'Compartilhe sua jornada!'
       case 'compartilhar':
         return 'Convide mais amigos!'
+      case 'evento':
+        return 'Participe dos nossos Eventos!'
       default:
         return 'Faça parte da nossa comunidade!'
     }
@@ -80,16 +88,24 @@ export function GuestAuthDialog({
           </div>
           <DialogTitle className="text-xl font-black text-foreground">{getTitle()}</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
-            O feed da Comunidade MudarCurso é livre para leitura, mas para{' '}
-            {feature === 'curtir'
-              ? 'curtir'
-              : feature === 'comentar'
-                ? 'comentar'
-                : feature === 'publicar'
-                  ? 'publicar'
-                  : 'interagir'}
-            , trocar experiências com outros alunos e acumular XP, você precisa de uma conta
-            gratuita.
+            {customDescription ? (
+              customDescription
+            ) : feature === 'evento' ? (
+              'A programação de eventos é pública para visualização, mas para confirmar presença, receber lembretes e participar ao vivo, você precisa de uma conta gratuita na MudarCurso.'
+            ) : (
+              <>
+                O feed da Comunidade MudarCurso é livre para leitura, mas para{' '}
+                {feature === 'curtir'
+                  ? 'curtir'
+                  : feature === 'comentar'
+                    ? 'comentar'
+                    : feature === 'publicar'
+                      ? 'publicar'
+                      : 'interagir'}
+                , trocar experiências com outros alunos e acumular XP, você precisa de uma conta
+                gratuita.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 

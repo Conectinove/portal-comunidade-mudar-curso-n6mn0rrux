@@ -26,16 +26,25 @@ export interface StudentProfileHeaderProps {
    * Classes extras para o container
    */
   className?: string
+  /**
+   * Caminho de retorno para o login quando em modo visitante (default: location.pathname ou /comunidade/feed)
+   */
+  redirectPath?: string
 }
+
+import { useLocation } from 'react-router-dom'
 
 export function StudentProfileHeader({
   user: userProp,
   rankingPosition: rankingProp,
   activeEnrollment: activeEnrollmentProp,
   className,
+  redirectPath,
 }: StudentProfileHeaderProps) {
   const { user: authUser } = useAuth()
+  const location = useLocation()
   const user = userProp ?? authUser
+  const returnUrl = redirectPath || location.pathname || '/comunidade/feed'
 
   // Ranking interno caso não seja passado via props
   const [allUsersRank, setAllUsersRank] = useState<Array<{ id: string; xp_total?: number }>>([])
@@ -145,7 +154,7 @@ export function StudentProfileHeader({
               size="sm"
               className="h-10 rounded-2xl border-violet-200 dark:border-violet-800 px-4 font-bold text-xs"
             >
-              <Link to="/login?mode=login" state={{ from: '/comunidade/feed' }}>
+              <Link to="/login?mode=login" state={{ from: returnUrl }}>
                 Entrar
               </Link>
             </Button>
@@ -154,7 +163,7 @@ export function StudentProfileHeader({
               size="sm"
               className="h-10 rounded-2xl bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white font-black text-xs px-4 shadow-sm"
             >
-              <Link to="/login?mode=signup" state={{ from: '/comunidade/feed' }}>
+              <Link to="/login?mode=signup" state={{ from: returnUrl }}>
                 Criar conta grátis
               </Link>
             </Button>
