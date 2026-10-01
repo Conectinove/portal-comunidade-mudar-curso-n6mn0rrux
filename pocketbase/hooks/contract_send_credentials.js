@@ -163,6 +163,11 @@ routerAdd(
     if (studentEmail && studentEmail.includes('@')) {
       try {
         const mailer = $app.newMailClient()
+        const baseUrl = ($os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br').replace(
+          /\/$/,
+          '',
+        )
+        const logoUrl = baseUrl + '/logo-mudarcurso.svg'
         const mailSubject = `🎓 Suas Credenciais de Acesso ao EAD — ${courseTitle}`
         const mailText =
           `Olá, ${studentName}!\n\n` +
@@ -171,28 +176,33 @@ routerAdd(
           `🔒 Senha: ${studentPassword}\n` +
           `🌐 Portal / EAD: ${eadUrl}\n\n` +
           `Curso: ${courseTitle}\n\n` +
+          `Dúvidas ou suporte: oi@mudarcurso.com.br\n\n` +
           `Desejamos uma excelente experiência de aprendizado!\n\n` +
-          `Atenciosamente,\nDireção de Ensino Conectinove / Comunidade MudarCurso`
+          `Atenciosamente,\nPortal MudarCurso.com.br · Direção Acadêmica`
 
         const mailHtml =
-          `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;">` +
-          `<h2 style="color: #6d28d9; margin-top: 0;">🎓 Suas Credenciais de Acesso</h2>` +
+          `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 24px; background-color: #ffffff; box-shadow: 0 8px 30px rgba(109,40,217,0.08);">` +
+          `<div style="text-align: center; margin-bottom: 20px;"><img src="${logoUrl}" alt="Portal MudarCurso.com.br" style="height: 40px; width: auto;" /></div>` +
+          `<h2 style="color: #6d28d9; margin-top: 0; text-align: center;">🎓 Suas Credenciais de Acesso</h2>` +
           `<p style="font-size: 15px; color: #334155;">Olá, <strong>${studentName}</strong>!</p>` +
-          `<p style="font-size: 14px; color: #475569;">Aqui estão suas informações de acesso para iniciar os estudos no curso <strong>${courseTitle}</strong>:</p>` +
-          `<div style="background-color: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 12px; padding: 18px; margin: 20px 0; font-size: 15px;">` +
-          `<p style="margin: 6px 0;">👤 <strong>Login:</strong> <span style="font-family: monospace; background: #fff; padding: 2px 8px; border-radius: 6px; border: 1px solid #c4b5fd;">${studentLogin}</span></p>` +
-          `<p style="margin: 6px 0;">🔒 <strong>Senha:</strong> <span style="font-family: monospace; background: #fff; padding: 2px 8px; border-radius: 6px; border: 1px solid #c4b5fd;">${studentPassword}</span></p>` +
+          `<p style="font-size: 14px; color: #475569;">Aqui estão suas informações oficiais de acesso para iniciar os estudos no curso <strong>${courseTitle}</strong>:</p>` +
+          `<div style="background-color: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 16px; padding: 18px; margin: 20px 0; font-size: 15px;">` +
+          `<p style="margin: 6px 0;">👤 <strong>Login:</strong> <span style="font-family: monospace; background: #fff; padding: 3px 10px; border-radius: 6px; border: 1px solid #c4b5fd;">${studentLogin}</span></p>` +
+          `<p style="margin: 6px 0;">🔒 <strong>Senha:</strong> <span style="font-family: monospace; background: #fff; padding: 3px 10px; border-radius: 6px; border: 1px solid #c4b5fd;">${studentPassword}</span></p>` +
           `<p style="margin: 12px 0 6px 0;">🌐 <strong>Portal do Aluno:</strong> <a href="${eadUrl}" target="_blank" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">${eadUrl}</a></p>` +
           `</div>` +
           `<p style="font-size: 13px; color: #64748b; margin-top: 20px;">Esta mensagem contém informações oficiais do seu curso. Guarde seus dados em local seguro.</p>` +
           `<hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />` +
-          `<p style="font-size: 12px; color: #94a3b8; text-align: center;">Comunidade MudarCurso &bull; Direção de Ensino Conectinove</p>` +
+          `<div style="text-align: center; font-size: 12px; color: #64748b;">` +
+          `<p style="margin: 4px 0; font-weight: bold; color: #334155;">Portal MudarCurso.com.br &bull; Direção de Ensino</p>` +
+          `<p style="margin: 4px 0;">Suporte e dúvidas: <a href="mailto:oi@mudarcurso.com.br" style="color: #6d28d9; font-weight: bold;">oi@mudarcurso.com.br</a></p>` +
+          `</div>` +
           `</div>`
 
         const mailMsg = new MailerMessage()
         mailMsg.from = {
-          address: 'nao-responda@mudarcurso.com.br',
-          name: 'Comunidade MudarCurso',
+          address: 'oi@mudarcurso.com.br',
+          name: 'Portal MudarCurso.com.br',
         }
         mailMsg.to = [{ address: studentEmail, name: studentName }]
         mailMsg.subject = mailSubject

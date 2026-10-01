@@ -17,8 +17,8 @@ routerAdd(
 
     const XP_REFERRER = 30
     const XP_REFERRED = 20
-    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Portal MudarCurso.com.br'
     const baseUrl = 'https://portal-comunidade-mudar-curso-93990.goskip.app'
 
     // Definição dos patamares de embaixador (a cada 5 amigos convidados com sucesso)

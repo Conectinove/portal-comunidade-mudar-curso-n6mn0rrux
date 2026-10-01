@@ -22,8 +22,8 @@ cronAdd('community-event-24h-reminder', '*/30 * * * *', () => {
     }
 
     const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
-    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Portal MudarCurso.com.br'
     const remindersCol = $app.findCollectionByNameOrId('event_reminders')
     const notifCol = $app.findCollectionByNameOrId('notifications')
 

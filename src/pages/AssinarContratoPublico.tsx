@@ -23,6 +23,7 @@ import { toast } from 'sonner'
 import { getContractBySignToken, signContractElectronically } from '@/services/community'
 import { maskCpf } from '@/lib/masks'
 import { cn } from '@/lib/utils'
+import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 export function AssinarContratoPublico() {
   const { token } = useParams<{ token: string }>()
@@ -114,16 +115,11 @@ export function AssinarContratoPublico() {
       <div className="w-full max-w-3xl space-y-6 my-8">
         {/* Cabeçalho do Portal */}
         <div className="text-center space-y-2">
-          <Link to="/" className="inline-flex items-center gap-1.5 focus:outline-none">
-            <span className="text-2xl font-black tracking-tight text-violet-700 dark:text-violet-300">
-              mudar
-            </span>
-            <span className="text-2xl font-black tracking-tight text-pink-500">
-              curso<span className="text-sm text-muted-foreground font-semibold">.com.br</span>
-            </span>
-          </Link>
+          <div className="flex justify-center">
+            <BrandLogo variant="horizontal" size="md" href="/" className="h-10" />
+          </div>
           <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-            Portal de Assinatura Eletrônica Segura de Contratos
+            Portal Oficial de Assinatura Eletrônica Segura de Contratos
           </p>
         </div>
 
@@ -414,6 +410,20 @@ export function AssinarContratoPublico() {
             </div>
           )}
         </Surface>
+
+        {/* Rodapé Oficial */}
+        <div className="text-center text-xs text-muted-foreground space-y-1">
+          <p className="font-semibold">{BRAND_INFO.legalEntity}</p>
+          <p className="text-[11px]">
+            Dúvidas ou suporte sobre contratos:{' '}
+            <a
+              href={`mailto:${BRAND_INFO.contactEmail}`}
+              className="font-bold text-violet-600 dark:text-violet-400 hover:underline"
+            >
+              {BRAND_INFO.contactEmail}
+            </a>
+          </p>
+        </div>
       </div>
     </div>
   )

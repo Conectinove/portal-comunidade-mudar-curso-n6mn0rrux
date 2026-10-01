@@ -693,7 +693,7 @@ routerAdd(
       Equipe Comunidade MudarCurso
     `
       const mail = new MailerMessage()
-      mail.from = { address: 'nao-responda@mudarcurso.com.br', name: 'Comunidade MudarCurso' }
+      mail.from = { address: 'oi@mudarcurso.com.br', name: 'Portal MudarCurso.com.br' }
       mail.to = [{ address: studentEmail, name: studentName }]
       mail.subject = emailSubject
       mail.text = emailBody

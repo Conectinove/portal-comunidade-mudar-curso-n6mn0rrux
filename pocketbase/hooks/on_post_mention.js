@@ -24,8 +24,8 @@ onRecordAfterCreateSuccess((e) => {
     const allUsers = $app.findRecordsByFilter('users', "id != ''", 'created', 200, 0)
     const notifiedIds = {}
 
-    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Portal MudarCurso.com.br'
 
     for (const mention of matches) {
       for (const targetUser of allUsers) {

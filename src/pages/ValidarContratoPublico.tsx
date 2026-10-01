@@ -16,6 +16,7 @@ import { Surface } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { validatePublicContract } from '@/services/community'
+import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 export function ValidarContratoPublico() {
   const { codigo } = useParams<{ codigo: string }>()
@@ -71,16 +72,11 @@ export function ValidarContratoPublico() {
       <div className="w-full max-w-xl space-y-6">
         {/* Cabeçalho do Portal */}
         <div className="text-center space-y-2">
-          <Link to="/" className="inline-flex items-center gap-1.5 focus:outline-none">
-            <span className="text-2xl font-black tracking-tight text-violet-700 dark:text-violet-300">
-              mudar
-            </span>
-            <span className="text-2xl font-black tracking-tight text-pink-500">
-              curso<span className="text-sm text-muted-foreground font-semibold">.com.br</span>
-            </span>
-          </Link>
+          <div className="flex justify-center">
+            <BrandLogo variant="horizontal" size="md" href="/" className="h-10" />
+          </div>
           <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-            Portal de Autenticidade e Validação de Documentos
+            Portal Oficial de Autenticidade e Validação de Documentos
           </p>
         </div>
 
@@ -251,6 +247,20 @@ export function ValidarContratoPublico() {
             </div>
           )}
         </Surface>
+
+        {/* Rodapé Oficial */}
+        <div className="text-center text-xs text-muted-foreground space-y-1">
+          <p className="font-semibold">{BRAND_INFO.legalEntity}</p>
+          <p className="text-[11px]">
+            Contato para verificação acadêmica:{' '}
+            <a
+              href={`mailto:${BRAND_INFO.contactEmail}`}
+              className="font-bold text-violet-600 dark:text-violet-400 hover:underline"
+            >
+              {BRAND_INFO.contactEmail}
+            </a>
+          </p>
+        </div>
       </div>
     </div>
   )

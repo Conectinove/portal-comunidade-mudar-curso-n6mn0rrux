@@ -11,6 +11,8 @@ export const BRAND_ASSETS = {
   horizontalAlt: logoHorizontalAlt,
   squareLilac: logoSquareLilac,
   faviconSvg: '/favicon.svg',
+  vectorSvg: '/logo-mudarcurso.svg',
+  vectorWhiteSvg: '/logo-mudarcurso-white.svg',
 } as const
 
 export const BRAND_INFO = {
@@ -25,7 +27,7 @@ export const BRAND_INFO = {
   legalEntity: 'Portal MudarCurso.com.br · Comunidade & Plataforma Educacional',
 } as const
 
-export interface BrandLogoProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface BrandLogoProps extends React.HTMLAttributes<HTMLElement> {
   /**
    * Variante da logo:
    * - 'horizontal': logo oficial horizontal (símbolo + mudar curso .com.br)
@@ -85,8 +87,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           >
             <defs>
               <linearGradient id="mcIconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#6D28D9" />
-                <stop offset="100%" stop-color="#5B21E6" />
+                <stop offset="0%" stopColor="#6D28D9" />
+                <stop offset="100%" stopColor="#5B21E6" />{' '}
               </linearGradient>
             </defs>
             {/* Braço angular "7" arredondado */}
@@ -241,12 +243,12 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   if (href) {
     return (
       <a
+        {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
         href={href}
         className={cn(
           'inline-flex items-center transition hover:opacity-90 focus:outline-hidden',
           className,
         )}
-        {...rest}
       >
         {content}
       </a>
@@ -254,7 +256,10 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   }
 
   return (
-    <div className={cn('inline-flex items-center', className)} {...rest}>
+    <div
+      {...(rest as React.HTMLAttributes<HTMLDivElement>)}
+      className={cn('inline-flex items-center', className)}
+    >
       {content}
     </div>
   )

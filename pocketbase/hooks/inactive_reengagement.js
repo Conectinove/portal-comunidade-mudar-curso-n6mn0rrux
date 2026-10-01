@@ -2,8 +2,8 @@ cronAdd('community-inactive-reengagement', '0 13 * * *', () => {
   try {
     const users = $app.findRecordsByFilter('users', "id != ''", 'created', 500, 0)
     const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
-    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Portal MudarCurso.com.br'
 
     const now = Date.now()
     const fourteenDaysAgo = new Date(now - 14 * 24 * 60 * 60 * 1000).toISOString()
@@ -189,15 +189,18 @@ cronAdd('community-inactive-reengagement', '0 13 * * *', () => {
       const xpMonth = u.getInt('xp_month') || 0
       const level = u.getInt('level') || 1
 
+      const logoUrl = baseUrl + '/logo-mudarcurso.svg'
       const htmlBody =
         '<!DOCTYPE html><html><head><meta charset="utf-8">' +
         '<style>' +
         'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f6f3fb; margin: 0; padding: 24px; color: #2d264b; }' +
         '.card { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 28px; overflow: hidden; box-shadow: 0 12px 38px rgba(139, 92, 246, 0.14); }' +
-        '.header { background: linear-gradient(135deg, #7c3aed, #ec4899); padding: 40px 24px 32px; text-align: center; color: #ffffff; }' +
-        '.header-emoji { font-size: 44px; display: block; margin-bottom: 8px; }' +
+        '.header { background: linear-gradient(135deg, #6d28d9, #ec4899); padding: 36px 24px; text-align: center; color: #ffffff; }' +
+        '.logo-wrap { margin-bottom: 14px; text-align: center; }' +
+        '.logo-wrap img { height: 40px; width: auto; max-width: 220px; filter: brightness(0) invert(1); }' +
+        '.header-emoji { font-size: 32px; display: block; margin-bottom: 8px; }' +
         '.header h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.5px; }' +
-        '.header p { margin: 10px 0 0; opacity: 0.94; font-size: 13px; font-weight: 600; }' +
+        '.header p { margin: 8px 0 0; opacity: 0.95; font-size: 13px; font-weight: 600; }' +
         '.content { padding: 30px 24px; font-size: 14px; line-height: 1.6; }' +
         '.miss-box { background: linear-gradient(135deg, #fdf2f8, #faf5ff); border: 1px solid #f0abfc; border-radius: 20px; padding: 18px 20px; margin: 20px 0; }' +
         '.metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }' +
@@ -212,9 +215,12 @@ cronAdd('community-inactive-reengagement', '0 13 * * *', () => {
         '</style></head><body>' +
         '<div class="card">' +
         '<div class="header">' +
+        '<div class="logo-wrap"><img src="' +
+        logoUrl +
+        '" alt="Portal MudarCurso.com.br" /></div>' +
         '<span class="header-emoji">👋💜</span>' +
         '<h1>Você esqueceu da gente?</h1>' +
-        '<p>Sentimos sua falta na Comunidade MudarCurso!</p>' +
+        '<p>Sentimos sua falta no Portal MudarCurso.com.br!</p>' +
         '</div>' +
         '<div class="content">' +
         '<p>Olá, <strong>' +
@@ -274,10 +280,11 @@ cronAdd('community-inactive-reengagement', '0 13 * * *', () => {
         '</div>' +
         '<div class="footer">' +
         'Enviamos este lembrete carinhoso porque queremos ver você alcançar seus objetivos acadêmicos.<br>' +
+        'Dúvidas ou suporte: <a href="mailto:oi@mudarcurso.com.br" style="color:#6d28d9;font-weight:bold;">oi@mudarcurso.com.br</a>.<br>' +
         'Caso prefira não receber estes lembretes de reengajamento, você pode desativar em <a href="' +
         baseUrl +
         '/comunidade/configuracoes#preferencias" style="color:#7c3aed;text-decoration:none;">Configurações &gt; Preferências</a>.<br><br>' +
-        'Comunidade MudarCurso · Foco, Rotina e Resultados · <a href="' +
+        'Portal MudarCurso.com.br · Foco, Rotina e Resultados · <a href="' +
         baseUrl +
         '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
         '</div>' +
@@ -288,7 +295,7 @@ cronAdd('community-inactive-reengagement', '0 13 * * *', () => {
         message.from = { address: senderAddr, name: senderName }
         message.to = [{ address: email, name: userName }]
         message.subject =
-          '💜 ' + userName + ', você esqueceu da gente? A Comunidade MudarCurso te espera!'
+          '💜 ' + userName + ', você esqueceu da gente? O Portal MudarCurso.com.br te espera!'
         message.html = htmlBody
 
         $app.newMailClient().send(message)

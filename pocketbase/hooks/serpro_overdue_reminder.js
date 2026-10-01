@@ -23,8 +23,8 @@ cronAdd('serpro-enrollment-overdue-reminder', '0 9 * * *', () => {
     }
 
     const baseUrl = ($os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br').replace(/\/$/, '')
-    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Portal MudarCurso.com.br'
 
     let remindersCol = null
     try {
@@ -129,13 +129,16 @@ cronAdd('serpro-enrollment-overdue-reminder', '0 9 * * *', () => {
           dueDateFormatted = day + '/' + month + '/' + year
         } catch (_) {}
 
-        // 5. Template de e-mail com a identidade oficial Planner 360 (gradiente roxo-rosa)
+        // 5. Template de e-mail com a identidade oficial Planner 360 (gradiente roxo-rosa) e logo oficial
+        const logoUrl = baseUrl + '/logo-mudarcurso.svg'
         const htmlBody =
           '<!DOCTYPE html><html><head><meta charset="utf-8">' +
           '<style>' +
           'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f6f3fb; margin: 0; padding: 24px; color: #2d264b; }' +
           '.card { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 28px; overflow: hidden; box-shadow: 0 12px 38px rgba(139, 92, 246, 0.14); }' +
-          '.header { background: linear-gradient(135deg, #7c3aed, #ec4899); padding: 36px 24px; text-align: center; color: #ffffff; }' +
+          '.header { background: linear-gradient(135deg, #6d28d9, #ec4899); padding: 36px 24px; text-align: center; color: #ffffff; }' +
+          '.logo-wrap { margin-bottom: 14px; text-align: center; }' +
+          '.logo-wrap img { height: 42px; width: auto; max-width: 220px; filter: brightness(0) invert(1); }' +
           '.header-badge { display: inline-block; background: rgba(255, 255, 255, 0.22); color: #ffffff; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; padding: 4px 14px; border-radius: 99px; margin-bottom: 10px; }' +
           '.header h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.5px; }' +
           '.header p { margin: 8px 0 0; opacity: 0.95; font-size: 13px; font-weight: 600; }' +
@@ -145,15 +148,18 @@ cronAdd('serpro-enrollment-overdue-reminder', '0 9 * * *', () => {
           '.details-list { background: #faf5ff; border: 1px solid #ede9fe; border-radius: 18px; padding: 18px; margin: 18px 0; font-size: 13px; }' +
           '.details-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f5f3ff; }' +
           '.details-row:last-child { border-bottom: none; font-weight: 800; color: #6d28d9; }' +
-          '.btn-primary { display: inline-block; background: linear-gradient(135deg, #7c3aed, #ec4899); color: #ffffff !important; text-decoration: none; padding: 14px 32px; border-radius: 99px; font-weight: 900; font-size: 14px; margin: 12px 6px; box-shadow: 0 6px 18px rgba(124,58,237,0.35); }' +
+          '.btn-primary { display: inline-block; background: linear-gradient(135deg, #6d28d9, #ec4899); color: #ffffff !important; text-decoration: none; padding: 14px 32px; border-radius: 99px; font-weight: 900; font-size: 14px; margin: 12px 6px; box-shadow: 0 6px 18px rgba(109,40,217,0.35); }' +
           '.btn-secondary { display: inline-block; background: #ede9fe; color: #5b21b6 !important; text-decoration: none; padding: 14px 28px; border-radius: 99px; font-weight: 800; font-size: 13px; margin: 12px 6px; }' +
           '.footer { text-align: center; font-size: 11px; color: #8c829e; padding: 22px 24px; border-top: 1px solid #f1edfb; line-height: 1.5; }' +
           '</style></head><body>' +
           '<div class="card">' +
           '<div class="header">' +
+          '<div class="logo-wrap"><img src="' +
+          logoUrl +
+          '" alt="Portal MudarCurso.com.br" /></div>' +
           '<span class="header-badge">⚠️ Aviso de Cobrança · Matrícula</span>' +
           '<h1>Sua vaga no curso te aguarda! ⏳📚</h1>' +
-          '<p>Comunidade MudarCurso · Foco, Rotina e Resultados</p>' +
+          '<p>Portal MudarCurso.com.br · Foco, Rotina e Resultados</p>' +
           '</div>' +
           '<div class="content">' +
           '<p>Olá, <strong>' +
@@ -211,8 +217,8 @@ cronAdd('serpro-enrollment-overdue-reminder', '0 9 * * *', () => {
           'Você está recebendo este e-mail porque possui uma matrícula registrada no curso ' +
           courseTitle +
           '.<br>' +
-          'Se você já realizou o pagamento ou precisa de assistência com sua forma de pagamento, responda a este e-mail ou entre em contato com nosso suporte.<br><br>' +
-          'Comunidade MudarCurso · Transforme sua preparação · <a href="' +
+          'Precisa de suporte ou ajuda com seu pagamento? Entre em contato pelo e-mail <a href="mailto:oi@mudarcurso.com.br" style="color:#6d28d9;font-weight:bold;">oi@mudarcurso.com.br</a>.<br><br>' +
+          'Portal MudarCurso.com.br · Transforme sua preparação · <a href="' +
           baseUrl +
           '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
           '</div>' +

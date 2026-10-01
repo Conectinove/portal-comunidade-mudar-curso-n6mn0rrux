@@ -32,8 +32,8 @@ onRecordAfterCreateSuccess((e) => {
     const memberIds = Array.isArray(members) ? members : []
     const notifiedIds = {}
 
-    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Portal MudarCurso.com.br'
 
     for (const memberId of memberIds) {
       if (memberId === authorId) continue

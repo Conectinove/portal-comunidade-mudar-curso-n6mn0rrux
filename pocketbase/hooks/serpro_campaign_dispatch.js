@@ -17,8 +17,8 @@ routerAdd('POST', '/backend/v1/campaigns/serpro-launch/dispatch', (e) => {
   const productionCommunityUrl =
     'https://portal-comunidade-mudar-curso-93990.goskip.app/comunidade/configuracoes'
 
-  const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-  const senderName = 'Comunidade MudarCurso'
+  const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+  const senderName = 'Portal MudarCurso.com.br'
 
   let campaignCol = null
   try {

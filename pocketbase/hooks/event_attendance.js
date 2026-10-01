@@ -45,8 +45,8 @@ routerAdd(
 
         // Envio de e-mail de confirmação via PocketBase mailer
         if (userEmail) {
-          const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-          const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
+          const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+          const senderName = $os.getenv('MAIL_FROM_NAME') || 'Portal MudarCurso.com.br'
 
           const htmlBody =
             '<!DOCTYPE html><html><head><meta charset="utf-8">' +

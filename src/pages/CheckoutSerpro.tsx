@@ -53,6 +53,7 @@ import type {
 } from '@/types/community'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
+import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 function maskCpf(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 11)
@@ -370,8 +371,9 @@ export default function CheckoutSerpro() {
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <div className="flex items-center gap-2">
-              <span className="text-base sm:text-lg font-black tracking-tight text-foreground">
+            <BrandLogo variant="horizontal" size="sm" className="h-8" />
+            <div className="hidden sm:flex items-center gap-2 border-l pl-3 border-border/80">
+              <span className="text-base font-black tracking-tight text-foreground">
                 {config.header_title || 'Checkout Seguro'}
               </span>
               {config.published === false && (
@@ -1369,6 +1371,27 @@ export default function CheckoutSerpro() {
             </div>
           </Surface>
         </div>
+
+        {/* Rodapé Oficial do Checkout */}
+        <footer className="mt-12 pt-6 pb-10 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-muted-foreground space-y-2">
+          <div className="flex justify-center mb-2">
+            <BrandLogo
+              variant="horizontal"
+              size="sm"
+              className="h-7 opacity-85 hover:opacity-100 transition-opacity"
+            />
+          </div>
+          <p className="font-semibold">{BRAND_INFO.legalEntity}</p>
+          <p className="text-[11px]">
+            Dúvidas sobre sua inscrição ou pagamento? Fale com nosso time:{' '}
+            <a
+              href={`mailto:${BRAND_INFO.contactEmail}`}
+              className="font-bold text-violet-600 dark:text-violet-400 hover:underline"
+            >
+              {BRAND_INFO.contactEmail}
+            </a>
+          </p>
+        </footer>
       </main>
     </div>
   )

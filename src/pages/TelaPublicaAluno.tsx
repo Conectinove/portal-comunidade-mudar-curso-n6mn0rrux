@@ -25,6 +25,7 @@ import { getStudentPortalData } from '@/services/community'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
 import type { StudentPortalData } from '@/types/community'
 import { cn } from '@/lib/utils'
+import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 export default function TelaPublicaAluno() {
   const { codigo } = useParams<{ codigo: string }>()
@@ -98,16 +99,12 @@ export default function TelaPublicaAluno() {
       {/* Topo Público de Identificação */}
       <header className="border-b bg-card/80 backdrop-blur sticky top-0 z-30">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
-              <Sparkles className="h-4 w-4" />
-            </span>
-            <div>
-              <span className="text-xs font-black tracking-tight block">
-                Portal do Aluno MudarCurso
-              </span>
-              <span className="text-[10px] text-muted-foreground block -mt-1">
-                Acesso Seguro Sem Necessidade de Senha
+          <div className="flex items-center gap-3">
+            <BrandLogo variant="horizontal" size="sm" className="h-8" />
+            <div className="hidden sm:block border-l pl-3 border-border/80">
+              <span className="text-xs font-black tracking-tight block">Área Pública do Aluno</span>
+              <span className="text-[10px] text-muted-foreground block -mt-0.5">
+                Acesso Seguro com Código Único
               </span>
             </div>
           </div>
@@ -408,9 +405,25 @@ export default function TelaPublicaAluno() {
         </Surface>
       </main>
 
-      {/* Rodapé Simples */}
-      <footer className="border-t py-6 text-center text-xs text-muted-foreground">
-        Comunidade MudarCurso · Capacitação e Metodologia Planner 360 · mudarcurso.com.br
+      {/* Rodapé Oficial */}
+      <footer className="border-t py-6 text-center text-xs text-muted-foreground space-y-2">
+        <div className="flex justify-center mb-1">
+          <BrandLogo
+            variant="horizontal"
+            size="sm"
+            className="h-6 opacity-80 hover:opacity-100 transition-opacity"
+          />
+        </div>
+        <p className="font-semibold">{BRAND_INFO.legalEntity}</p>
+        <p className="text-[11px]">
+          Suporte ao aluno:{' '}
+          <a
+            href={`mailto:${BRAND_INFO.contactEmail}`}
+            className="font-bold text-violet-600 dark:text-violet-400 hover:underline"
+          >
+            {BRAND_INFO.contactEmail}
+          </a>
+        </p>
       </footer>
     </div>
   )

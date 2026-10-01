@@ -44,8 +44,8 @@ cronAdd('serpro-checkout-leads-nurture', '0 10 * * *', () => {
       return
     }
 
-    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-    const senderName = 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+    const senderName = 'Portal MudarCurso.com.br'
     const salesUrl = 'https://portal-comunidade-mudar-curso-93990.goskip.app/curso/serpro'
     const checkoutUrl = 'https://portal-comunidade-mudar-curso-93990.goskip.app/matricula/serpro'
     const configUrl =
@@ -234,18 +234,21 @@ cronAdd('serpro-checkout-leads-nurture', '0 10 * * *', () => {
             '<p>Não deixe para depois a estabilidade na carreira pública federal de TI. Seu futuro colega de trabalho no SERPRÓ já está estudando agora!</p>'
         }
 
+        const logoUrl = baseUrl + '/logo-mudarcurso.svg'
         const htmlBody =
           '<!DOCTYPE html><html><head><meta charset="utf-8">' +
           '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
           '<style>' +
           'body { font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f7f4fc; margin: 0; padding: 24px 12px; color: #2e2646; }' +
           '.container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 28px; overflow: hidden; box-shadow: 0 16px 40px rgba(124, 58, 237, 0.12); border: 1px solid #ede8f7; }' +
-          '.header { background: linear-gradient(135deg, #7c3aed 0%, #db2777 100%); padding: 36px 28px; text-align: center; color: #ffffff; }' +
+          '.header { background: linear-gradient(135deg, #6d28d9 0%, #db2777 100%); padding: 36px 28px; text-align: center; color: #ffffff; }' +
+          '.logo-wrap { margin-bottom: 14px; text-align: center; }' +
+          '.logo-wrap img { height: 40px; width: auto; max-width: 220px; filter: brightness(0) invert(1); }' +
           '.badge { display: inline-block; background: rgba(255, 255, 255, 0.22); color: #ffffff; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; padding: 5px 16px; border-radius: 99px; margin-bottom: 12px; }' +
           '.header h1 { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.25; }' +
           '.content { padding: 30px 28px; font-size: 14px; line-height: 1.65; color: #374151; }' +
           '.cta-box { text-align: center; margin: 28px 0 16px; }' +
-          '.btn-cta { display: inline-block; background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%); color: #ffffff !important; text-decoration: none; padding: 15px 36px; border-radius: 99px; font-weight: 900; font-size: 15px; box-shadow: 0 8px 20px rgba(124, 58, 237, 0.35); text-transform: uppercase; letter-spacing: 0.5px; }' +
+          '.btn-cta { display: inline-block; background: linear-gradient(135deg, #6d28d9 0%, #ec4899 100%); color: #ffffff !important; text-decoration: none; padding: 15px 36px; border-radius: 99px; font-weight: 900; font-size: 15px; box-shadow: 0 8px 20px rgba(124, 58, 237, 0.35); text-transform: uppercase; letter-spacing: 0.5px; }' +
           '.btn-link { display: inline-block; margin-top: 10px; font-size: 12px; color: #7c3aed; text-decoration: underline; font-weight: bold; }' +
           '.donna-box { background: #fff5f8; border: 1px solid #fbcfe8; border-radius: 18px; padding: 16px 20px; margin: 22px 0 10px; font-size: 12px; color: #831843; line-height: 1.5; }' +
           '.footer { text-align: center; font-size: 11px; color: #8c829e; padding: 22px 28px; border-top: 1px solid #f1edfb; line-height: 1.6; background: #faf9fd; }' +
@@ -253,6 +256,9 @@ cronAdd('serpro-checkout-leads-nurture', '0 10 * * *', () => {
           '</style></head><body>' +
           '<div class="container">' +
           '<div class="header">' +
+          '<div class="logo-wrap"><img src="' +
+          logoUrl +
+          '" alt="Portal MudarCurso.com.br" /></div>' +
           '<span class="badge">' +
           badgeText +
           '</span>' +
@@ -279,12 +285,13 @@ cronAdd('serpro-checkout-leads-nurture', '0 10 * * *', () => {
           '</div>' +
           '<div class="footer">' +
           'Você recebeu este lembrete porque demonstrou interesse no curso SERPRÓ em nosso portal.<br>' +
+          'Em caso de dúvidas, envie um e-mail para <a href="mailto:oi@mudarcurso.com.br">oi@mudarcurso.com.br</a>.<br>' +
           'Para não receber mais comunicados de nutrição, <a href="' +
           configUrl +
           '" target="_blank">ajuste suas preferências aqui</a>.<br><br>' +
           '© ' +
           new Date().getFullYear() +
-          ' Comunidade MudarCurso · Todos os direitos reservados.' +
+          ' Portal MudarCurso.com.br · Todos os direitos reservados.' +
           '</div>' +
           '</div></body></html>'
 

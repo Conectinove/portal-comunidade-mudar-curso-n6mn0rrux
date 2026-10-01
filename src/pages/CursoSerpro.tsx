@@ -41,6 +41,7 @@ import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
 import { getSerproBatchInfo, SerproBatchInfo, listVideoTestimonials } from '@/services/community'
 import type { VideoTestimonialRecord } from '@/types/community'
+import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 interface Testimonial {
   name: string
@@ -297,14 +298,14 @@ export default function CursoSerpro() {
       {/* 1. Header Fixo com Branding MudarCurso */}
       <header className="border-b bg-card/85 backdrop-blur sticky top-0 z-40 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link to="/comunidade" className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
-              <Sparkles className="h-5 w-5" />
-            </span>
-            <div>
-              <span className="text-sm font-black tracking-tight block">Comunidade MudarCurso</span>
-              <span className="text-[10px] text-muted-foreground block -mt-1 font-bold">
-                Método Planner 360 · Concursos Públicos de TI
+          <Link to="/comunidade" className="flex items-center gap-3">
+            <BrandLogo variant="horizontal" size="sm" className="h-8" />
+            <div className="hidden md:block border-l pl-3 border-border/80">
+              <span className="text-[11px] font-black uppercase text-violet-700 dark:text-violet-300 block">
+                Formação SERPRÓ
+              </span>
+              <span className="text-[10px] text-muted-foreground block -mt-0.5 font-bold">
+                Método Planner 360
               </span>
             </div>
           </Link>
@@ -1140,40 +1141,54 @@ export default function CursoSerpro() {
 
       {/* 9. Rodapé */}
       <footer className="border-t bg-card py-10 pb-24 sm:pb-10 text-xs text-muted-foreground">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white font-black text-xs">
-              M
-            </span>
-            <span className="font-bold text-foreground">Comunidade MudarCurso · Planner 360</span>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <BrandLogo variant="horizontal" size="sm" className="h-7" />
+              <div className="border-l pl-3 border-border/80">
+                <span className="font-bold text-foreground block">{BRAND_INFO.legalEntity}</span>
+                <span className="text-[11px] text-muted-foreground block">
+                  Contato de suporte:{' '}
+                  <a
+                    href={`mailto:${BRAND_INFO.contactEmail}`}
+                    className="font-bold text-violet-600 dark:text-violet-400 hover:underline"
+                  >
+                    {BRAND_INFO.contactEmail}
+                  </a>
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 text-xs font-bold">
+              <Link
+                to="/comunidade/feed"
+                className="hover:text-foreground transition-colors text-pink-600 dark:text-pink-400 font-black"
+              >
+                Feed da Comunidade 🎓
+              </Link>
+              <Link to="/matricula/serpro" className="hover:text-foreground transition-colors">
+                Fazer Matrícula
+              </Link>
+              <Link to="/login" className="hover:text-foreground transition-colors">
+                Área de Membros
+              </Link>
+              <a
+                href={BRAND_INFO.portalUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-foreground transition-colors"
+              >
+                {BRAND_INFO.portalDomain}
+              </a>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs font-bold">
-            <Link
-              to="/comunidade/feed"
-              className="hover:text-foreground transition-colors text-pink-600 dark:text-pink-400 font-black"
-            >
-              Feed da Comunidade 🎓
-            </Link>
-            <Link to="/matricula/serpro" className="hover:text-foreground transition-colors">
-              Fazer Matrícula
-            </Link>
-            <Link to="/login" className="hover:text-foreground transition-colors">
-              Área de Membros
-            </Link>
-            <a
-              href="https://www.mudarcurso.com.br"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-foreground transition-colors"
-            >
-              mudarcurso.com.br
-            </a>
+          <div className="pt-4 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px]">
+            <p>
+              © {new Date().getFullYear()} {BRAND_INFO.name}. Todos os direitos reservados.
+            </p>
+            <p>Atendimento e dúvidas: {BRAND_INFO.contactEmail}</p>
           </div>
-
-          <p className="text-[11px] text-center sm:text-right">
-            © {new Date().getFullYear()} MudarCurso. Todos os direitos reservados.
-          </p>
         </div>
       </footer>
     </div>

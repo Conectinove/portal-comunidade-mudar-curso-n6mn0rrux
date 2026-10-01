@@ -152,8 +152,8 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (e) => {
 
             const mail = new MailerMessage()
             mail.from = {
-              address: 'nao-responda@mudarcurso.com.br',
-              name: 'Comunidade MudarCurso',
+              address: 'oi@mudarcurso.com.br',
+              name: 'Portal MudarCurso.com.br',
             }
             mail.to = [{ address: studentEmail }]
             mail.subject = '🎉 Matrícula Confirmada e Aulas Liberadas — MudarCurso'

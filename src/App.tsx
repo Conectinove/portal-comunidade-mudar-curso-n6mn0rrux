@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
@@ -37,9 +38,56 @@ import TelaPublicaAluno from '@/pages/TelaPublicaAluno'
 import CheckoutSerpro from '@/pages/CheckoutSerpro'
 import CursoSerpro from '@/pages/CursoSerpro'
 
+function RouteTitleManager() {
+  const location = useLocation()
+
+  useEffect(() => {
+    const path = location.pathname
+    const brand = 'Portal MudarCurso.com.br'
+
+    let pageTitle = brand
+    if (path === '/login') pageTitle = `Entrar · ${brand}`
+    else if (path.startsWith('/validar-contrato') || path.startsWith('/contrato/validar'))
+      pageTitle = `Validação de Contrato · ${brand}`
+    else if (path.startsWith('/assinar-contrato') || path.startsWith('/contrato/assinar'))
+      pageTitle = `Assinatura Eletrônica de Contrato · ${brand}`
+    else if (path.startsWith('/validar') || path.startsWith('/certificado'))
+      pageTitle = `Validação de Certificado · ${brand}`
+    else if (path === '/curso/serpro') pageTitle = `Formação SERPRÓ Planner 360 · ${brand}`
+    else if (path.startsWith('/matricula')) pageTitle = `Matrícula Online Segura · ${brand}`
+    else if (path === '/dashboard' || path === '/comunidade/dashboard')
+      pageTitle = `Dashboard do Aluno · ${brand}`
+    else if (path === '/comunidade' || path === '/') pageTitle = `Comunidade de Alunos · ${brand}`
+    else if (path === '/gestao' || path === '/comunidade/gestao')
+      pageTitle = `Gestão Acadêmica & Matrículas · ${brand}`
+    else if (path === '/comunidade/feed') pageTitle = `Feed da Comunidade · ${brand}`
+    else if (path === '/comunidade/sala-de-aula') pageTitle = `Sala de Aula · ${brand}`
+    else if (path === '/comunidade/carreiras') pageTitle = `Trilhas & Carreiras · ${brand}`
+    else if (path === '/comunidade/metas') pageTitle = `Metas de Estudo · ${brand}`
+    else if (path === '/comunidade/simulado') pageTitle = `Simulados & Desafios · ${brand}`
+    else if (path === '/comunidade/certificados') pageTitle = `Meus Certificados · ${brand}`
+    else if (path === '/comunidade/eventos') pageTitle = `Aulas & Eventos · ${brand}`
+    else if (path === '/comunidade/materiais') pageTitle = `Materiais de Apoio · ${brand}`
+    else if (path === '/comunidade/calendario') pageTitle = `Calendário de Estudos · ${brand}`
+    else if (path === '/comunidade/indicacoes') pageTitle = `Indique & Ganhe · ${brand}`
+    else if (path === '/comunidade/ranking') pageTitle = `Ranking de Pontos · ${brand}`
+    else if (path === '/comunidade/recompensas') pageTitle = `Loja de Recompensas · ${brand}`
+    else if (path === '/comunidade/conquistas') pageTitle = `Conquistas & Badges · ${brand}`
+    else if (path === '/comunidade/assistente') pageTitle = `Donna Simpática (IA) · ${brand}`
+    else if (path === '/comunidade/configuracoes') pageTitle = `Configurações da Conta · ${brand}`
+    else if (path.includes('/minha-conta')) pageTitle = `Minha Conta · ${brand}`
+    else if (path === '/comunidade/admin') pageTitle = `Painel Administrativo · ${brand}`
+
+    document.title = pageTitle
+  }, [location.pathname])
+
+  return null
+}
+
 export default function App() {
   return (
     <BrowserRouter>
+      <RouteTitleManager />
       <TooltipProvider>
         <AuthProvider>
           <Toaster />

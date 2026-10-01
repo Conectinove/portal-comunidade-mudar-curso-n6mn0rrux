@@ -2,8 +2,8 @@ cronAdd('community-weekly-progress-report', '0 12 * * 1', () => {
   try {
     const users = $app.findRecordsByFilter('users', "id != ''", 'created', 500, 0)
     const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
-    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
+    const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+    const senderName = $os.getenv('MAIL_FROM_NAME') || 'Portal MudarCurso.com.br'
 
     // Total de aulas publicadas na plataforma
     const allLessons = $app.findRecordsByFilter(
@@ -467,12 +467,15 @@ cronAdd('community-weekly-progress-report', '0 12 * * 1', () => {
             '</div>'
         }
 
+        const logoUrl = baseUrl + '/logo-mudarcurso.svg'
         const htmlBody =
           '<!DOCTYPE html><html><head><meta charset="utf-8">' +
           '<style>' +
           'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f6f3fb; margin: 0; padding: 24px; color: #2d264b; }' +
-          '.card { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 24px; overflow: hidden; box-shadow: 0 10px 34px rgba(139, 92, 246, 0.12); }' +
-          '.header { background: linear-gradient(135deg, #7c3aed, #ec4899); padding: 36px 24px; text-align: center; color: #ffffff; }' +
+          '.card { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 28px; overflow: hidden; box-shadow: 0 12px 36px rgba(139, 92, 246, 0.12); }' +
+          '.header { background: linear-gradient(135deg, #6d28d9, #ec4899); padding: 36px 24px; text-align: center; color: #ffffff; }' +
+          '.logo-wrap { margin-bottom: 14px; text-align: center; }' +
+          '.logo-wrap img { height: 40px; width: auto; max-width: 220px; filter: brightness(0) invert(1); }' +
           '.header h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.5px; }' +
           '.header p { margin: 8px 0 0; opacity: 0.92; font-size: 13px; font-weight: 600; }' +
           '.content { padding: 28px 24px; font-size: 14px; line-height: 1.6; }' +
@@ -488,12 +491,15 @@ cronAdd('community-weekly-progress-report', '0 12 * * 1', () => {
           '</style></head><body>' +
           '<div class="card">' +
           '<div class="header">' +
+          '<div class="logo-wrap"><img src="' +
+          logoUrl +
+          '" alt="Portal MudarCurso.com.br" /></div>' +
           '<h1>' +
           (isAdmin
             ? 'Relatório Semanal & Saúde da Comunidade 📊'
             : 'Seu Relatório Semanal Planner 360 📊') +
           '</h1>' +
-          '<p>Comunidade MudarCurso · Evolução contínua e foco nos resultados</p>' +
+          '<p>Portal MudarCurso.com.br · Evolução contínua e foco nos resultados</p>' +
           '</div>' +
           '<div class="content">' +
           '<p>Olá, <strong>' +
@@ -507,10 +513,11 @@ cronAdd('community-weekly-progress-report', '0 12 * * 1', () => {
           '</div>' +
           '<div class="footer">' +
           'Você está recebendo este resumo porque a opção de relatório semanal está ativa no seu perfil.<br>' +
+          'Dúvidas ou atendimento? Envie um e-mail para <a href="mailto:oi@mudarcurso.com.br" style="color:#6d28d9;font-weight:bold;">oi@mudarcurso.com.br</a>.<br>' +
           'Prefere não receber o resumo pessoal? Você pode desativar a qualquer momento em <a href="' +
           baseUrl +
           '/comunidade/configuracoes#preferencias" style="color:#7c3aed;text-decoration:none;">Configurações &gt; Preferências</a>.<br><br>' +
-          'Comunidade MudarCurso · Foco, Rotina e Resultados · <a href="' +
+          'Portal MudarCurso.com.br · Foco, Rotina e Resultados · <a href="' +
           baseUrl +
           '" style="color:#7c3aed;text-decoration:none;">www.mudarcurso.com.br</a>' +
           '</div>' +
@@ -520,10 +527,10 @@ cronAdd('community-weekly-progress-report', '0 12 * * 1', () => {
         message.from = { address: senderAddr, name: senderName }
         message.to = [{ address: email, name: userName }]
         message.subject = isAdmin
-          ? '📊 Relatório Semanal: Saúde da Comunidade & Progresso — Comunidade MudarCurso'
+          ? '📊 Relatório Semanal: Saúde da Comunidade & Progresso — Portal MudarCurso.com.br'
           : '📊 Seu Resumo Semanal de Progresso (' +
             overallProgressPct +
-            '% concluído) — Comunidade MudarCurso'
+            '% concluído) — Portal MudarCurso.com.br'
         message.html = htmlBody
 
         $app.newMailClient().send(message)

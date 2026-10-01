@@ -278,8 +278,8 @@ cronAdd('onboarding-auto-advance', '0 11 * * *', () => {
         try {
           const mail = new MailerMessage()
           mail.from = {
-            address: 'nao-responda@mudarcurso.com.br',
-            name: 'Donna Simpática — MudarCurso',
+            address: 'oi@mudarcurso.com.br',
+            name: 'Donna Simpática — Portal MudarCurso.com.br',
           }
           mail.to = [{ address: email }]
           mail.subject = '🚀 Onboarding SERPRÓ: ' + stepTitle

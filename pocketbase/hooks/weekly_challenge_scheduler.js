@@ -73,8 +73,8 @@ cronAdd('weekly-challenge-scheduler', '0 * * * *', () => {
         const title = quiz.getString('title')
         const track = quiz.getString('track')
         const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
-        const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'nao-responda@mudarcurso.com.br'
-        const senderName = $os.getenv('MAIL_FROM_NAME') || 'Comunidade MudarCurso'
+        const senderAddr = $os.getenv('MAIL_FROM_ADDRESS') || 'oi@mudarcurso.com.br'
+        const senderName = $os.getenv('MAIL_FROM_NAME') || 'Portal MudarCurso.com.br'
 
         let formattedDeadline = ''
         try {

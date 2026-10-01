@@ -98,15 +98,15 @@ routerAdd(
               `Portal: ${eadUrl}\n` +
               `Login: ${studentLogin}\n` +
               `Senha Padrão: ${studentPassword}\n\n` +
-              `Atenciosamente,\nDireção de Ensino Conectinove / Comunidade MudarCurso`
+              `Atenciosamente,\nPortal MudarCurso.com.br · Direção de Ensino\nSuporte: oi@mudarcurso.com.br`
           } else {
-            emailBody = `Olá, ${studentName}!\n\nSegue em anexo o documento do seu contrato de matrícula nº ${contractNumber}.\n\nCurso: ${courseTitle}\nCódigo de Assinatura: ${signatureCode || contractNumber}\nPortal do Aluno / EAD: ${eadUrl}\n${studentLogin ? `Login: ${studentLogin}\n` : ''}${studentPassword ? `Senha: ${studentPassword}\n` : ''}\nLink para assinatura/2ª via: ${signUrl}\n\nAtenciosamente,\nDireção de Ensino Conectinove / Comunidade MudarCurso`
+            emailBody = `Olá, ${studentName}!\n\nSegue o documento do seu contrato de matrícula nº ${contractNumber}.\n\nCurso: ${courseTitle}\nCódigo de Assinatura: ${signatureCode || contractNumber}\nPortal do Aluno / EAD: ${eadUrl}\n${studentLogin ? `Login: ${studentLogin}\n` : ''}${studentPassword ? `Senha: ${studentPassword}\n` : ''}\nLink para assinatura/2ª via: ${signUrl}\n\nAtenciosamente,\nPortal MudarCurso.com.br · Direção de Ensino\nSuporte: oi@mudarcurso.com.br`
           }
 
           const mail = new MailerMessage()
           mail.from = {
-            address: 'nao-responda@mudarcurso.com.br',
-            name: 'Comunidade MudarCurso',
+            address: 'oi@mudarcurso.com.br',
+            name: 'Portal MudarCurso.com.br',
           }
           mail.to = [{ address: studentEmail, name: studentName }]
           mail.subject = emailSubject
