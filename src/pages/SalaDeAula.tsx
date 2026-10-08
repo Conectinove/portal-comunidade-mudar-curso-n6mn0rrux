@@ -22,6 +22,7 @@ import { LessonAdvancedEditorModal } from '@/components/classroom/LessonAdvanced
 import { ExcelCourseLessonListView } from '@/components/classroom/ExcelCourseLessonListView'
 import { ModernCourseExperience } from '@/components/classroom/ModernCourseExperience'
 import { CourseTurboGeneratorModal } from '@/components/classroom/CourseTurboGeneratorModal'
+import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
 import { LearningTracksView } from '@/components/classroom/LearningTracksView'
 import { CoursesCatalogView } from '@/components/classroom/CoursesCatalogView'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
@@ -83,6 +84,7 @@ export default function SalaDeAula() {
   const [confetti, setConfetti] = useState(false)
 
   // Modais de edição e player
+  const [magicAuthorOpen, setMagicAuthorOpen] = useState(false)
   const [turboModalOpen, setTurboModalOpen] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
   const [lessonToEdit, setLessonToEdit] = useState<ClassroomLessonRecord | null>(null)
@@ -276,6 +278,13 @@ export default function SalaDeAula() {
   return (
     <>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
+      <MagicAuthorModal
+        open={magicAuthorOpen}
+        onClose={() => setMagicAuthorOpen(false)}
+        modules={courseModules}
+        lessons={lessons}
+        onSave={() => void loadData()}
+      />
       <CourseTurboGeneratorModal
         open={turboModalOpen}
         onClose={() => setTurboModalOpen(false)}
@@ -370,11 +379,20 @@ export default function SalaDeAula() {
             {isAdmin && (
               <>
                 <Button
-                  onClick={() => setTurboModalOpen(true)}
+                  onClick={() => setMagicAuthorOpen(true)}
                   size="sm"
-                  className="rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 text-white text-xs font-black shadow-xs hover:opacity-95"
+                  className="rounded-full bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white text-xs font-black shadow-xs hover:opacity-95"
                 >
                   <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                  MagicAuthor
+                </Button>
+                <Button
+                  onClick={() => setTurboModalOpen(true)}
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                >
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
                   Gerador Turbo IA
                 </Button>
                 <Button
@@ -433,6 +451,7 @@ export default function SalaDeAula() {
             onOpenLab={() => navigate('/simulado')}
             onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'incorporar')}
             onPlayLesson={(lesson) => openPlayer(lesson)}
+            onOpenMagicAuthor={() => setMagicAuthorOpen(true)}
           />
         ) : (
           <CoursesCatalogView

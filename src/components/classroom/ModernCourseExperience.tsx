@@ -108,6 +108,7 @@ interface ModernCourseExperienceProps {
   onOpenLab: () => void
   onOpenAdvancedEditor?: (lesson: ClassroomLessonRecord) => void
   onPlayLesson?: (lesson: ClassroomLessonRecord) => void
+  onOpenMagicAuthor?: () => void
 }
 
 export function ModernCourseExperience({
@@ -125,6 +126,7 @@ export function ModernCourseExperience({
   onOpenLab,
   onOpenAdvancedEditor,
   onPlayLesson,
+  onOpenMagicAuthor,
 }: ModernCourseExperienceProps) {
   // Módulo selecionado/expandido (por padrão Módulo 1)
   const [activeModuleId, setActiveModuleId] = useState<string>('')
@@ -698,13 +700,16 @@ export function ModernCourseExperience({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => setTurboGeneratorOpen(true)}
+                  onClick={() => {
+                    if (onOpenMagicAuthor) onOpenMagicAuthor()
+                    else setTurboGeneratorOpen(true)
+                  }}
                   className="h-8 rounded-full bg-fuchsia-600/80 hover:bg-fuchsia-600 text-white border border-fuchsia-400/40 text-xs font-black gap-1.5 px-3 shadow-xs"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                  Gerador Turbo com IA
+                  MagicAuthor
                   <span className="text-[10px] bg-white text-fuchsia-800 rounded px-1 py-0.2 font-black">
-                    {headerSettings.turboBadge || 'PRO'}
+                    {headerSettings.turboBadge || 'NOVO'}
                   </span>
                 </Button>
 
