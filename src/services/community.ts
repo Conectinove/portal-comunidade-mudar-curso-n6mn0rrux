@@ -5642,3 +5642,259 @@ export async function submitLessonAssignment(data: {
       status: 'enviado',
     })
 }
+
+// ============================================================================
+// MAPA MENTAL PEDAGÓGICO (MINDMAP)
+// ============================================================================
+
+export interface MindMapNodeDetail {
+  id: string
+  title: string
+  type: 'detail'
+  parentId: string
+  moduleId?: string
+  sourceModule?: string
+  summary: string
+}
+
+export interface MindMapConceptNode {
+  id: string
+  title: string
+  type: 'concept'
+  parentId: string
+  moduleId?: string
+  sourceModule?: string
+  summary: string
+  details?: MindMapNodeDetail[]
+}
+
+export interface MindMapCentralNode {
+  id: string
+  title: string
+  type: 'central'
+  summary?: string
+}
+
+export interface CourseMindMapData {
+  title: string
+  central_node: MindMapCentralNode
+  concepts: MindMapConceptNode[]
+}
+
+export async function generateCourseMindMap(params: {
+  course_slug?: string
+  course_title?: string
+  module_id?: string
+}): Promise<{ success: boolean; mindmap: CourseMindMapData }> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-mindmap`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(params),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao gerar mapa mental com IA')
+  }
+  return res.json()
+}
+
+export async function saveCourseMindMap(data: {
+  course_slug: string
+  course_title?: string
+  module_id?: string
+  title: string
+  central_node: MindMapCentralNode
+  nodes: MindMapConceptNode[]
+}): Promise<{ success: boolean; id: string; message: string }> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/save-mindmap`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(data),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao salvar mapa mental')
+  }
+  return res.json()
+}
+
+export async function getCourseMindMap(courseSlug: string): Promise<{
+  success: boolean
+  found: boolean
+  mindmap?: {
+    id: string
+    course_slug: string
+    course_title: string
+    title: string
+    central_node: MindMapCentralNode
+    concepts: MindMapConceptNode[]
+    updated: string
+  }
+}> {
+  const res = await fetch(
+    `${backendUrl}/backend/v1/turbo-ai/get-mindmap?course_slug=${encodeURIComponent(courseSlug)}`,
+    {
+      headers: {
+        Authorization: pb.authStore.token,
+      },
+    },
+  )
+  if (!res.ok) {
+    return { success: false, found: false }
+  }
+  return res.json()
+}
+
+// ============================================================================
+// MAGICCAST (PODCAST EDUCATIVO COM ROTEIRO E ÁUDIO REAL)
+// ============================================================================
+
+export interface MagicCastSpeaker {
+  id: string
+  name: string
+  avatar: string
+  role?: string
+}
+
+export interface MagicCastLine {
+  id: string
+  speaker: string
+  avatar: string
+  text: string
+}
+
+export interface MagicCastScript {
+  title: string
+  hosts: MagicCastSpeaker[]
+  dialogue: MagicCastLine[]
+  audio_url?: string
+}
+
+export async function generateMagicCastScript(params: {
+  course_slug?: string
+  course_title?: string
+  module_title?: string
+}): Promise<{ success: boolean; script: MagicCastScript }> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-magiccast`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(params),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao gerar script do MagicCast')
+  }
+  return res.json()
+}
+
+export async function saveMagicCastScript(data: {
+  course_slug: string
+  course_title?: string
+  module_id?: string
+  title: string
+  hosts: MagicCastSpeaker[]
+  dialogue: MagicCastLine[]
+  audio_url?: string
+  audio_status?: string
+}): Promise<{ success: boolean; id: string; message: string }> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/save-magiccast`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(data),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao salvar script do MagicCast')
+  }
+  return res.json()
+}
+
+export async function getMagicCastScript(courseSlug: string): Promise<{
+  success: boolean
+  found: boolean
+  magiccast?: {
+    id: string
+    course_slug: string
+    course_title: string
+    title: string
+    hosts: MagicCastSpeaker[]
+    dialogue: MagicCastLine[]
+    audio_url?: string
+    audio_status?: string
+    updated: string
+  }
+}> {
+  const res = await fetch(
+    `${backendUrl}/backend/v1/turbo-ai/get-magiccast?course_slug=${encodeURIComponent(courseSlug)}`,
+    {
+      headers: {
+        Authorization: pb.authStore.token,
+      },
+    },
+  )
+  if (!res.ok) {
+    return { success: false, found: false }
+  }
+  return res.json()
+}
+
+export async function generateMagicCastAudio(params: {
+  dialogue: MagicCastLine[]
+  course_title?: string
+}): Promise<{
+  success: boolean
+  full_text: string
+  word_count: number
+  duration_seconds: number
+  browser_tts_supported: boolean
+  audio_url?: string
+  status: string
+  message: string
+}> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-audio`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(params),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao processar áudio do MagicCast')
+  }
+  return res.json()
+}
+
+export async function regenerateMagicAuthorBlock(params: {
+  block_type: string
+  current_content?: string
+  prompt?: string
+  module_title?: string
+}): Promise<{ success: boolean; regenerated_content: string }> {
+  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/regenerate-block`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: pb.authStore.token,
+    },
+    body: JSON.stringify(params),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err?.error || 'Erro ao regenerar bloco via IA')
+  }
+  return res.json()
+}

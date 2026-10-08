@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-08T03:19:56.550Z",
+  "generatedAt": "2026-10-08T03:55:41.449Z",
   "collections": [
     {
       "name": "users",
@@ -5966,6 +5966,178 @@
         "CREATE INDEX idx_submissions_assignment_user ON lesson_submissions (assignment_id, user)",
         "CREATE INDEX idx_submissions_assignment ON lesson_submissions (assignment_id)",
         "CREATE INDEX idx_submissions_user ON lesson_submissions (user)"
+      ]
+    },
+    {
+      "name": "course_mindmaps",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "course_slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "course_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "module_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "central_node",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nodes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_course_mindmaps_course ON course_mindmaps (course_slug)",
+        "CREATE INDEX idx_course_mindmaps_module ON course_mindmaps (module_id)"
+      ]
+    },
+    {
+      "name": "magic_casts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "course_slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "course_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "module_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "hosts",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "dialogue",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "audio_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duration_seconds",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "audio_status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_magic_casts_course ON magic_casts (course_slug)",
+        "CREATE INDEX idx_magic_casts_module ON magic_casts (module_id)"
       ]
     }
   ]
