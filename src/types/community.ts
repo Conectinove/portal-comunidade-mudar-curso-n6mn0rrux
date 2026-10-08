@@ -1812,6 +1812,24 @@ export type MagicAuthorBlockType =
   | 'video'
   | 'audio'
   | 'gallery'
+  | 'poll'
+  | 'callout'
+  | 'cta'
+  | 'quiz'
+  | 'assignment'
+
+export interface PollOptionItem {
+  id: string
+  text: string
+}
+
+export interface QuizQuestionBlockItem {
+  id: string
+  statement: string
+  options: Array<{ id: string; text: string }>
+  correct_option: string
+  explanation?: string
+}
 
 export interface MagicAuthorBlock {
   id: string
@@ -1830,6 +1848,61 @@ export interface MagicAuthorBlock {
   caption?: string
   aspectRatio?: '16/9' | '4/3' | '1/1'
   images?: Array<{ url: string; caption?: string }>
+  // 1. Enquete (poll)
+  pollQuestion?: string
+  pollOptions?: PollOptionItem[]
+  // 2. Aviso / Destaque (callout)
+  calloutVariant?: 'info' | 'warning' | 'success'
+  calloutTitle?: string
+  calloutText?: string
+  // 3. Botão / CTA (cta)
+  ctaLabel?: string
+  ctaUrl?: string
+  ctaDescription?: string
+  // 4. Quiz da Aula (quiz)
+  quizId?: string // Vinculação com coleção quizzes
+  quizTitle?: string
+  quizXpReward?: number
+  quizQuestions?: QuizQuestionBlockItem[]
+  // 5. Tarefa / Entrega (assignment)
+  assignmentTitle?: string
+  assignmentInstructions?: string
+  assignmentPlaceholder?: string
+  assignmentMaxScore?: number
+}
+
+export interface PollVoteRecord {
+  id: string
+  poll_id: string
+  user: string
+  option_id: string
+  option_text?: string
+  course_slug?: string
+  module_id?: string
+  created: string
+  updated: string
+  expand?: {
+    user?: UserRecord
+  }
+}
+
+export interface LessonSubmissionRecord {
+  id: string
+  assignment_id: string
+  user: string
+  course_slug?: string
+  module_id?: string
+  lesson_id?: string
+  submission_text: string
+  attachment_url?: string
+  status?: 'enviado' | 'avaliado' | 'pendente_ajuste'
+  feedback?: string
+  score?: number
+  created: string
+  updated: string
+  expand?: {
+    user?: UserRecord
+  }
 }
 
 export interface CourseCustomizationRecord {

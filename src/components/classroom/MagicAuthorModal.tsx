@@ -25,17 +25,34 @@ import {
   Music,
   Maximize2,
   Minimize2,
+  BarChart2,
+  AlertCircle,
+  ArrowRight,
+  FileCheck,
+  Loader2,
+  RotateCcw,
+  Link as LinkIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
-import type { CourseModuleRecord, ClassroomLessonRecord, MagicAuthorBlock } from '@/types/community'
+import type {
+  CourseModuleRecord,
+  ClassroomLessonRecord,
+  MagicAuthorBlock,
+  QuizRecord,
+} from '@/types/community'
 import { MagicAuthorBlockItem } from '@/components/classroom/MagicAuthorBlockItem'
 import {
   getCourseModuleBlocks,
   saveCourseModuleBlocks,
   updateClassroomLessonFull,
+  generateTurboLessonContent,
+  listQuizzes,
+  listQuizQuestions,
 } from '@/services/community'
 
 export interface MagicAuthorProps {
@@ -105,6 +122,18 @@ export function MagicAuthorModal({
   const [textPopoverOpen, setTextPopoverOpen] = useState(false)
   const [dividersPopoverOpen, setDividersPopoverOpen] = useState(false)
   const [mediasPopoverOpen, setMediasPopoverOpen] = useState(false)
+  const [aiPopoverOpen, setAiPopoverOpen] = useState(false)
+  const [interactionsPopoverOpen, setInteractionsPopoverOpen] = useState(false)
+  const [evaluationsPopoverOpen, setEvaluationsPopoverOpen] = useState(false)
+
+  // Estados do Assistente IA (Popover "IA")
+  const [aiPrompt, setAiPrompt] = useState('')
+  const [aiGeneratingMode, setAiGeneratingMode] = useState<'text' | 'topics' | null>(null)
+  const [aiError, setAiError] = useState<string | null>(null)
+
+  // Estados de Avaliações / Quizzes existentes
+  const [availableQuizzes, setAvailableQuizzes] = useState<QuizRecord[]>([])
+  const [loadingQuizzes, setLoadingQuizzes] = useState(false)
 
   const activeModule = modules[activeModuleIndex] || {
     id: 'mock-1',
@@ -181,6 +210,29 @@ export function MagicAuthorModal({
     setRedoStack([])
     setSelectedBlockId(null)
   }, [activeModuleIndex])
+
+  // Carregar lista de quizzes para vinculação rápida na aba Avaliações
+  useEffect(() => {
+    if (!open) return
+    let isMounted = true
+    const loadQuizList = async () => {
+      setLoadingQuizzes(true)
+      try {
+        const qList = await listQuizzes(true)
+        if (isMounted) {
+          setAvailableQuizzes(qList)
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar quizzes existentes:', err)
+      } finally {
+        if (isMounted) setLoadingQuizzes(false)
+      }
+    }
+    void loadQuizList()
+    return () => {
+      isMounted = false
+    }
+  }, [open])
 
   // Blocos do módulo atual
   const currentBlocks: MagicAuthorBlock[] = moduleBlocksMap[activeModuleId] || []
@@ -442,6 +494,136 @@ export function MagicAuthorModal({
       description: 'Texto do módulo copiado para a área de transferência.',
     })
     setTimeout(() => setCopied(false), 2000)
+  }
+
+  // GERAÇÃO COM IA (Motor turbo_ai_generator / generateAILessonContent)
+  const handleGenerateWithAI = async (mode: 'text' | 'topics') => {
+    if (aiGeneratingMode) return // Bloqueia cliques rápidos duplicados
+    const promptText = aiPrompt.trim()
+    if (!promptText) {
+      toast.warning('Digite uma instrução para a IA gerar o conteúdo.')
+      return
+    }
+
+    setAiGeneratingMode(mode)
+    setAiError(null)
+
+    try {
+      const result = await generateTurboLessonContent({
+        lesson_title: `${activeModule.title} - ${promptText}`,
+        content_type: mode === 'topics' ? 'roteiro' : 'resumo',
+        additional_context: `Instrução do professor para o MagicAuthor: ${promptText}. Formato desejado: ${mode === 'topics' ? 'Tópicos didáticos com títulos e explicações práticas' : 'Texto didático direto e explicativo'}`,
+      })
+
+      const rawContent = result.content || ''
+
+      // Inserir os blocos gerados no ponto de inserção
+      if (mode === 'topics') {
+        // Divide o texto por tópicos se houver separação por linhas numeradas ou títulos (# / número)
+        const parts = rawContent
+          .split(/\n(?=(?:[0-9]+\.|#{1,3}\s))/g)
+          .map((p) => p.trim())
+          .filter(Boolean)
+
+        if (parts.length > 1) {
+          parts.forEach((part, pIdx) => {
+            const lines = part.split('\n').filter(Boolean)
+            const topicTitle = (lines[0] || `Tópico ${pIdx + 1}`).replace(/^[#0-9.\-:\s]+/, '')
+            const topicBody = lines.slice(1).join('\n') || part
+
+            insertBlock({
+              type: 'heading',
+              level: 2,
+              title: topicTitle || `Tópico ${pIdx + 1}`,
+              subtitle: `Orientações práticas de ${activeModule.title}`,
+            })
+            insertBlock({
+              type: 'paragraph',
+              content: topicBody,
+            })
+          })
+        } else {
+          // Fallback estruturado
+          insertBlock({
+            type: 'heading',
+            level: 2,
+            title: `Tópico: ${promptText}`,
+            subtitle: `Diretrizes essenciais do módulo ${activeModule.title}`,
+          })
+          insertBlock({
+            type: 'paragraph',
+            content: rawContent || 'Explicação prática gerada pelo motor Turbo IA.',
+          })
+        }
+        toast.success('Tópicos gerados com IA inseridos com sucesso!')
+      } else {
+        // Texto explicativo corrido
+        insertBlock({
+          type: 'heading',
+          level: 2,
+          title: promptText,
+          subtitle: 'Conteúdo didático gerado com inteligência artificial',
+        })
+        insertBlock({
+          type: 'paragraph',
+          content: rawContent || 'Explicação didática detalhada gerada pela IA.',
+        })
+        toast.success('Texto gerado por IA inserido!')
+      }
+
+      setAiPrompt('')
+      setAiPopoverOpen(false)
+    } catch (err: any) {
+      console.error('Falha na geração de conteúdo por IA:', err)
+      const msg = err?.message || 'Falha na comunicação com o motor de IA. Verifique sua conexão.'
+      setAiError(msg)
+      toast.error('Erro ao gerar conteúdo por IA.')
+    } finally {
+      setAiGeneratingMode(null)
+    }
+  }
+
+  // Vincular Quiz existente ao módulo
+  const handleLinkExistingQuiz = async (quiz: QuizRecord) => {
+    try {
+      const qQuestions = await listQuizQuestions(quiz.id)
+      const mappedQuestions = qQuestions.map((q) => ({
+        id: q.id,
+        statement: q.statement,
+        options: q.options || [],
+        correct_option: q.correct_option,
+        explanation: q.explanation || '',
+      }))
+
+      insertBlock({
+        type: 'quiz',
+        quizId: quiz.id,
+        quizTitle: quiz.title,
+        quizXpReward: quiz.xp_reward || 25,
+        quizQuestions:
+          mappedQuestions.length > 0
+            ? mappedQuestions
+            : [
+                {
+                  id: `q_${Date.now()}_1`,
+                  statement: 'Qual o principal benefício abordado nesta aula?',
+                  options: [
+                    { id: 'a', text: 'Maior agilidade e precisão nos resultados' },
+                    { id: 'b', text: 'Complexidade desnecessária' },
+                    { id: 'c', text: 'Apenas teoria sem aplicação' },
+                    { id: 'd', text: 'Nenhuma das alternativas' },
+                  ],
+                  correct_option: 'a',
+                  explanation: 'A alternativa correta sintetiza a proposta de valor do método.',
+                },
+              ],
+      })
+      setEvaluationsPopoverOpen(false)
+      toast.success(`Quiz "${quiz.title}" vinculado com sucesso!`)
+    } catch (err) {
+      console.error('Erro ao vincular quiz:', err)
+      toast.error('Não foi possível carregar as questões do quiz.')
+    }
   }
 
   if (!open) return null
@@ -712,13 +894,18 @@ export function MagicAuthorModal({
 
           <div className="h-4 w-px bg-violet-800/60 mx-0.5 shrink-0" />
 
-          {/* Popover AI/IA (Etapa 3 - placeholder) */}
-          <Popover>
+          {/* Popover AI/IA: Geração com IA real e bloqueio anti-duplicidade */}
+          <Popover open={aiPopoverOpen} onOpenChange={setAiPopoverOpen}>
             <PopoverTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2 sm:px-2.5 rounded-xl hover:bg-violet-800/40 text-violet-300 font-bold text-xs gap-1.5 shrink-0"
+                className={cn(
+                  'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
+                  aiPopoverOpen
+                    ? 'bg-violet-800/60 text-white shadow-xs'
+                    : 'hover:bg-violet-800/40 text-violet-300',
+                )}
               >
                 <Wand2 className="h-3.5 w-3.5 text-violet-400 shrink-0" />
                 <span>AI/IA</span>
@@ -729,22 +916,96 @@ export function MagicAuthorModal({
               sideOffset={14}
               align="center"
               collisionPadding={16}
-              className="w-72 p-3.5 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
+              className="w-80 sm:w-96 p-4 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-700 text-white shadow-2xl z-50 space-y-3"
             >
-              <div className="space-y-1.5">
+              <div className="flex items-center justify-between pb-2 border-b border-violet-900/40">
                 <div className="flex items-center gap-2">
-                  <span className="p-1 rounded-lg bg-violet-600/20 text-violet-300">✨</span>
-                  <p className="text-xs font-black text-violet-200">Assistente IA</p>
+                  <span className="p-1.5 rounded-lg bg-violet-600/20 text-violet-300">
+                    <Sparkles className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-black text-white">Assistente de Conteúdo IA</p>
+                    <p className="text-[10px] text-violet-300">
+                      Geração de blocos didáticos para este módulo
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Gerador automático com IA disponível na etapa 3.
-                </p>
+              </div>
+
+              {/* Banner de erro com botão "Tentar de novo" padrão do portal */}
+              {aiError && (
+                <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 p-2.5 space-y-2">
+                  <div className="flex items-start gap-2 text-rose-300 text-xs">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-400" />
+                    <p className="text-[11px] leading-tight flex-1">{aiError}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleGenerateWithAI(aiGeneratingMode || 'text')}
+                    className="h-6 w-full text-[10px] font-bold border-rose-800 bg-rose-950/80 text-rose-200 hover:bg-rose-900/60 rounded-md"
+                  >
+                    <RotateCcw className="h-3 w-3 mr-1" /> Tentar de novo
+                  </Button>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold text-slate-300">
+                  O que você deseja que a IA escreva?
+                </label>
+                <Textarea
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="Ex: Explique a função PROCV no Excel com um exemplo prático passo a passo de consulta de preços..."
+                  rows={3}
+                  disabled={aiGeneratingMode !== null}
+                  className="w-full text-xs bg-slate-950/80 border-slate-800 text-slate-200 rounded-xl focus:border-violet-500 resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                {/* 1. Gerar Texto com IA */}
                 <Button
+                  type="button"
                   size="sm"
-                  onClick={() => toast.info('O gerador por IA estará ativo na próxima etapa!')}
-                  className="w-full mt-2 h-7 bg-gradient-to-r from-violet-600 to-pink-500 hover:opacity-95 text-white text-[11px] font-bold rounded-lg shadow-xs"
+                  disabled={aiGeneratingMode !== null || !aiPrompt.trim()}
+                  onClick={() => handleGenerateWithAI('text')}
+                  className="h-8 text-xs font-black bg-gradient-to-r from-violet-600 to-purple-600 hover:opacity-95 text-white rounded-xl shadow-xs"
                 >
-                  Gerar com IA
+                  {aiGeneratingMode === 'text' ? (
+                    <>
+                      <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
+                      <span>Gerando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <FileText className="h-3.5 w-3.5 mr-1" />
+                      <span>Gerar Texto</span>
+                    </>
+                  )}
+                </Button>
+
+                {/* 2. Gerar Tópico(s) com IA */}
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={aiGeneratingMode !== null || !aiPrompt.trim()}
+                  onClick={() => handleGenerateWithAI('topics')}
+                  className="h-8 text-xs font-black bg-gradient-to-r from-purple-600 to-pink-500 hover:opacity-95 text-white rounded-xl shadow-xs"
+                >
+                  {aiGeneratingMode === 'topics' ? (
+                    <>
+                      <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
+                      <span>Gerando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <List className="h-3.5 w-3.5 mr-1" />
+                      <span>Gerar Tópicos</span>
+                    </>
+                  )}
                 </Button>
               </div>
             </PopoverContent>
@@ -1190,13 +1451,18 @@ export function MagicAuthorModal({
             </PopoverContent>
           </Popover>
 
-          {/* Popover Interações (Etapa 3 - placeholder) */}
-          <Popover>
+          {/* Popover Interações: Enquete, Aviso/Destaque, Botão/CTA */}
+          <Popover open={interactionsPopoverOpen} onOpenChange={setInteractionsPopoverOpen}>
             <PopoverTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2 sm:px-2.5 rounded-xl hover:bg-violet-800/40 text-slate-200 font-bold text-xs gap-1.5 shrink-0"
+                className={cn(
+                  'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
+                  interactionsPopoverOpen
+                    ? 'bg-violet-800/60 text-white shadow-xs'
+                    : 'hover:bg-violet-800/40 text-slate-200',
+                )}
               >
                 <HelpCircle className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                 <span>Interações</span>
@@ -1207,34 +1473,110 @@ export function MagicAuthorModal({
               sideOffset={14}
               align="center"
               collisionPadding={16}
-              className="w-72 p-3.5 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
+              className="w-80 p-3 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
             >
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 pb-1 border-b border-violet-900/40">
                   <span className="p-1 rounded-lg bg-violet-900/50 text-violet-300">💡</span>
-                  <p className="text-xs font-black text-slate-200">Interações & Exercícios</p>
+                  <div>
+                    <p className="text-xs font-black text-slate-200">Inserir Bloco Interativo</p>
+                    <p className="text-[10px] text-slate-400">Engajamento ativo dos alunos</p>
+                  </div>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Enquetes, flashcards e fixação de conteúdo serão configurados na etapa 3.
-                </p>
-                <Button
-                  size="sm"
-                  onClick={() => toast.info('Configuração de interações prevista para a Etapa 3!')}
-                  className="w-full mt-2 h-7 bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold rounded-lg"
-                >
-                  Inserir Interação
-                </Button>
+
+                <div className="grid grid-cols-1 gap-1.5 pt-1">
+                  {/* 1. Enquete Interativa */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      insertBlock({
+                        type: 'poll',
+                        pollQuestion: 'Qual conceito foi mais relevante para você até aqui?',
+                        pollOptions: [
+                          { id: 'opt_1', text: 'Entendi o raciocínio e a lógica prática' },
+                          { id: 'opt_2', text: 'Gostei dos atalhos e dicas de produtividade' },
+                          { id: 'opt_3', text: 'Preciso praticar mais os exercícios' },
+                        ],
+                      })
+                      setInteractionsPopoverOpen(false)
+                      toast.success('Enquete inserida!')
+                    }}
+                    className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                  >
+                    <BarChart2 className="h-4 w-4 text-violet-400 shrink-0" />
+                    <div>
+                      <span className="font-bold block">Enquete Interativa</span>
+                      <span className="text-[10px] text-slate-400">
+                        Pergunta com 2 a 4 alternativas com votação real
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* 2. Aviso / Destaque (Callout) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      insertBlock({
+                        type: 'callout',
+                        calloutVariant: 'info',
+                        calloutTitle: 'Dica do Professor Conectinove',
+                        calloutText:
+                          'Antes de prosseguir, certifique-se de salvar sua planilha ou arquivo de aula na pasta correspondente.',
+                      })
+                      setInteractionsPopoverOpen(false)
+                      toast.success('Bloco de destaque inserido!')
+                    }}
+                    className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                  >
+                    <AlertCircle className="h-4 w-4 text-sky-400 shrink-0" />
+                    <div>
+                      <span className="font-bold block">Aviso / Destaque (Callout)</span>
+                      <span className="text-[10px] text-slate-400">
+                        Caixa estilizada (informativa, atenção ou sucesso)
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* 3. Botão / CTA */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      insertBlock({
+                        type: 'cta',
+                        ctaLabel: 'Baixar Arquivo da Aula',
+                        ctaUrl: 'https://',
+                        ctaDescription: 'Material complementar em formato digital',
+                      })
+                      setInteractionsPopoverOpen(false)
+                      toast.success('Botão CTA inserido!')
+                    }}
+                    className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                  >
+                    <ArrowRight className="h-4 w-4 text-pink-400 shrink-0" />
+                    <div>
+                      <span className="font-bold block text-pink-300">Botão / CTA</span>
+                      <span className="text-[10px] text-slate-400">
+                        Botão gradiente roxo→rosa com link externo ou material
+                      </span>
+                    </div>
+                  </button>
+                </div>
               </div>
             </PopoverContent>
           </Popover>
 
-          {/* Popover Avaliações (Etapa 3 - placeholder) */}
-          <Popover>
+          {/* Popover Avaliações: Quiz da aula e Tarefa/Entrega */}
+          <Popover open={evaluationsPopoverOpen} onOpenChange={setEvaluationsPopoverOpen}>
             <PopoverTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2 sm:px-2.5 rounded-xl hover:bg-violet-800/40 text-slate-200 font-bold text-xs gap-1.5 shrink-0"
+                className={cn(
+                  'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
+                  evaluationsPopoverOpen
+                    ? 'bg-violet-800/60 text-white shadow-xs'
+                    : 'hover:bg-violet-800/40 text-slate-200',
+                )}
               >
                 <CheckCircle className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                 <span>Avaliações</span>
@@ -1245,23 +1587,141 @@ export function MagicAuthorModal({
               sideOffset={14}
               align="center"
               collisionPadding={16}
-              className="w-72 p-3.5 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
+              className="w-84 sm:w-96 p-3.5 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50 max-h-[85vh] overflow-y-auto"
             >
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 pb-1.5 border-b border-violet-900/40">
                   <span className="p-1 rounded-lg bg-emerald-950/60 text-emerald-300">🎯</span>
-                  <p className="text-xs font-black text-slate-200">Avaliações Modulares</p>
+                  <div>
+                    <p className="text-xs font-black text-slate-200">Avaliações e Entregas</p>
+                    <p className="text-[10px] text-slate-400">
+                      Provas pontuadas e envio de tarefas práticas
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Quiz pontuado e questões práticas do Método Conectinove na etapa 3.
-                </p>
-                <Button
-                  size="sm"
-                  onClick={() => toast.info('Configuração de avaliações modulares na Etapa 3!')}
-                  className="w-full mt-2 h-7 bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold rounded-lg"
-                >
-                  Adicionar Prova
-                </Button>
+
+                {/* Opção 1: Criar Quiz Rápido */}
+                <div className="p-2.5 rounded-xl bg-violet-950/30 border border-violet-800/40 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-violet-200 flex items-center gap-1.5">
+                      <HelpCircle className="h-3.5 w-3.5 text-pink-400" />
+                      Criar Quiz Rápido
+                    </span>
+                    <span className="text-[9px] font-bold text-amber-300 bg-amber-950/60 px-1.5 py-0.5 rounded">
+                      +20 XP
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    Insere uma pergunta com 4 alternativas e gabarito interativo direto no módulo.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      insertBlock({
+                        type: 'quiz',
+                        quizTitle: `Quiz do Módulo: ${activeModule.title}`,
+                        quizXpReward: 20,
+                        quizQuestions: [
+                          {
+                            id: `q_${Date.now()}_1`,
+                            statement:
+                              'Qual das alternativas representa a melhor prática abordada neste módulo?',
+                            options: [
+                              {
+                                id: 'a',
+                                text: 'Planejar antes de executar e conferir os resultados',
+                              },
+                              { id: 'b', text: 'Executar sem salvar cópia de segurança' },
+                              { id: 'c', text: 'Ignorar os atalhos e formatações' },
+                              { id: 'd', text: 'Pular a etapa de revisão' },
+                            ],
+                            correct_option: 'a',
+                            explanation:
+                              'A preparação orientada e o checklist de validação garantem alta precisão profissional.',
+                          },
+                        ],
+                      })
+                      setEvaluationsPopoverOpen(false)
+                      toast.success('Quiz inserido no módulo!')
+                    }}
+                    className="w-full h-7 bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold rounded-lg shadow-xs mt-1"
+                  >
+                    <Plus className="h-3 w-3 mr-1" /> Inserir Quiz Rápido
+                  </Button>
+                </div>
+
+                {/* Opção 2: Vincular Quiz do Banco (se houver) */}
+                {availableQuizzes.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-300">
+                        Vincular Simulado Existente:
+                      </span>
+                      <span className="text-[10px] text-emerald-400 font-bold">
+                        {availableQuizzes.length} disponíveis
+                      </span>
+                    </div>
+
+                    <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+                      {availableQuizzes.slice(0, 5).map((qz) => (
+                        <div
+                          key={qz.id}
+                          className="flex items-center justify-between p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800/80 border border-slate-800/60 text-xs text-slate-300 transition-colors"
+                        >
+                          <span className="truncate max-w-[170px] text-[11px] font-medium">
+                            {qz.title}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleLinkExistingQuiz(qz)}
+                            className="h-5 px-1.5 text-[9px] font-black uppercase text-pink-300 hover:text-white hover:bg-pink-900/40 rounded"
+                          >
+                            Vincular ✓
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Opção 3: Tarefa / Entrega de Aluno */}
+                <div className="p-2.5 rounded-xl bg-emerald-950/20 border border-emerald-900/40 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                      <FileCheck className="h-3.5 w-3.5 text-emerald-400" />
+                      Tarefa Prática / Entrega
+                    </span>
+                    <span className="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 px-1.5 py-0.5 rounded">
+                      Avaliação
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    Insere campo de resposta para o aluno enviar texto e link do projeto realizado.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      insertBlock({
+                        type: 'assignment',
+                        assignmentTitle: `Entrega Prática: ${activeModule.title}`,
+                        assignmentInstructions:
+                          'Aplique as orientações deste módulo e cole no campo abaixo o resumo da sua entrega ou o link do seu arquivo.',
+                        assignmentPlaceholder:
+                          'Escreva aqui sua resposta ou cole o link do Google Drive/One Drive...',
+                        assignmentMaxScore: 100,
+                      })
+                      setEvaluationsPopoverOpen(false)
+                      toast.success('Bloco de Tarefa inserido no módulo!')
+                    }}
+                    className="w-full h-7 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg shadow-xs mt-1"
+                  >
+                    <Plus className="h-3 w-3 mr-1" /> Inserir Tarefa Prática
+                  </Button>
+                </div>
               </div>
             </PopoverContent>
           </Popover>

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-08T03:13:07.259Z",
+  "generatedAt": "2026-10-08T03:19:56.550Z",
   "collections": [
     {
       "name": "users",
@@ -5804,6 +5804,169 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "poll_votes",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\" && user = @request.auth.id",
+        "delete": "@request.auth.id != \"\" && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "poll_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "option_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "option_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "module_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_poll_votes_unique ON poll_votes (poll_id, user)",
+        "CREATE INDEX idx_poll_votes_poll_id ON poll_votes (poll_id)",
+        "CREATE INDEX idx_poll_votes_user ON poll_votes (user)"
+      ]
+    },
+    {
+      "name": "lesson_submissions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\" && user = @request.auth.id",
+        "delete": "@request.auth.id != \"\" && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "assignment_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "course_slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "module_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lesson_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "submission_text",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "attachment_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["enviado", "avaliado", "pendente_ajuste"]
+        },
+        {
+          "name": "feedback",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "score",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_submissions_assignment_user ON lesson_submissions (assignment_id, user)",
+        "CREATE INDEX idx_submissions_assignment ON lesson_submissions (assignment_id)",
+        "CREATE INDEX idx_submissions_user ON lesson_submissions (user)"
+      ]
     }
   ]
 }

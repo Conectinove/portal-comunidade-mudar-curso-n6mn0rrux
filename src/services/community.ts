@@ -5513,3 +5513,132 @@ export async function listSignupTracking(days = 30): Promise<SignupTrackingRecor
     return []
   }
 }
+
+// ============================================================================
+// VOTOS DE ENQUETE (POLL VOTES) & ENTREGAS DE TAREFAS (LESSON SUBMISSIONS)
+// ============================================================================
+
+export async function getPollVote(
+  pollId: string,
+  userId?: string,
+): Promise<import('@/types/community').PollVoteRecord | null> {
+  const currentUserId = userId || pb.authStore.record?.id
+  if (!currentUserId || !pollId) return null
+  try {
+    return await pb
+      .collection('poll_votes')
+      .getFirstListItem<import('@/types/community').PollVoteRecord>(
+        `poll_id = "${pollId}" && user = "${currentUserId}"`,
+      )
+  } catch {
+    return null
+  }
+}
+
+export async function listPollVotes(
+  pollId: string,
+): Promise<import('@/types/community').PollVoteRecord[]> {
+  try {
+    return await pb
+      .collection('poll_votes')
+      .getFullList<import('@/types/community').PollVoteRecord>({
+        filter: `poll_id = "${pollId}"`,
+      })
+  } catch (err) {
+    console.warn('Erro ao listar votos da enquete:', err)
+    return []
+  }
+}
+
+export async function submitPollVote(data: {
+  poll_id: string
+  option_id: string
+  option_text?: string
+  course_slug?: string
+  module_id?: string
+}): Promise<import('@/types/community').PollVoteRecord> {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) {
+    const err = new Error('Você precisa estar conectado para votar.')
+    ;(err as any).status = 401
+    throw err
+  }
+
+  // Verifica se já existe voto deste usuário para esta enquete
+  const existing = await getPollVote(data.poll_id, currentUserId)
+  if (existing) {
+    // Atualiza voto
+    return pb
+      .collection('poll_votes')
+      .update<import('@/types/community').PollVoteRecord>(existing.id, {
+        option_id: data.option_id,
+        option_text: data.option_text,
+      })
+  }
+
+  return pb.collection('poll_votes').create<import('@/types/community').PollVoteRecord>({
+    poll_id: data.poll_id,
+    user: currentUserId,
+    option_id: data.option_id,
+    option_text: data.option_text,
+    course_slug: data.course_slug,
+    module_id: data.module_id,
+  })
+}
+
+export async function getLessonSubmission(
+  assignmentId: string,
+  userId?: string,
+): Promise<import('@/types/community').LessonSubmissionRecord | null> {
+  const currentUserId = userId || pb.authStore.record?.id
+  if (!currentUserId || !assignmentId) return null
+  try {
+    return await pb
+      .collection('lesson_submissions')
+      .getFirstListItem<import('@/types/community').LessonSubmissionRecord>(
+        `assignment_id = "${assignmentId}" && user = "${currentUserId}"`,
+      )
+  } catch {
+    return null
+  }
+}
+
+export async function submitLessonAssignment(data: {
+  assignment_id: string
+  submission_text: string
+  attachment_url?: string
+  course_slug?: string
+  module_id?: string
+  lesson_id?: string
+}): Promise<import('@/types/community').LessonSubmissionRecord> {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) {
+    const err = new Error('Você precisa estar conectado para entregar a tarefa.')
+    ;(err as any).status = 401
+    throw err
+  }
+
+  const existing = await getLessonSubmission(data.assignment_id, currentUserId)
+  if (existing) {
+    return pb
+      .collection('lesson_submissions')
+      .update<import('@/types/community').LessonSubmissionRecord>(existing.id, {
+        submission_text: data.submission_text,
+        attachment_url: data.attachment_url,
+        status: 'enviado',
+      })
+  }
+
+  return pb
+    .collection('lesson_submissions')
+    .create<import('@/types/community').LessonSubmissionRecord>({
+      assignment_id: data.assignment_id,
+      user: currentUserId,
+      submission_text: data.submission_text,
+      attachment_url: data.attachment_url,
+      course_slug: data.course_slug,
+      module_id: data.module_id,
+      lesson_id: data.lesson_id,
+      status: 'enviado',
+    })
+}

@@ -16,6 +16,14 @@ import {
   ListOrdered,
   Maximize2,
   Link as LinkIcon,
+  BarChart2,
+  AlertCircle,
+  Info,
+  CheckCircle2,
+  ArrowRight,
+  HelpCircle,
+  FileCheck,
+  Sparkles,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -619,6 +627,431 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
             </div>
           </div>
         )}
+
+        {/* 13. ENQUETE (POLL) */}
+        {block.type === 'poll' && (
+          <div className="rounded-xl border border-violet-800/40 bg-gradient-to-br from-violet-950/40 to-slate-900/60 p-3.5 space-y-3">
+            <div className="flex items-center justify-between pb-1 border-b border-violet-900/30">
+              <span className="text-xs font-bold text-violet-300 flex items-center gap-1.5">
+                <BarChart2 className="h-4 w-4 text-violet-400" />
+                Pergunta da Enquete:
+              </span>
+              <span className="text-[10px] text-slate-400">
+                {(block.pollOptions || []).length} opções (2 a 4)
+              </span>
+            </div>
+
+            <Input
+              value={block.pollQuestion || ''}
+              onChange={(e) => onChange({ pollQuestion: e.target.value })}
+              placeholder="Ex: Qual foi a maior dificuldade que você encontrou nesta etapa?"
+              className="bg-slate-950/80 border-slate-800 text-white font-bold text-xs rounded-xl focus:border-violet-500"
+            />
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold text-slate-400">
+                  Alternativas de Voto:
+                </label>
+                {(block.pollOptions || []).length < 4 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      const current = block.pollOptions || []
+                      const nextLetter =
+                        ['A', 'B', 'C', 'D'][current.length] || `Opção ${current.length + 1}`
+                      onChange({
+                        pollOptions: [
+                          ...current,
+                          {
+                            id: `opt_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
+                            text: `Nova opção (${nextLetter})`,
+                          },
+                        ],
+                      })
+                    }}
+                    className="h-6 px-2 text-[10px] font-bold text-violet-300 hover:text-white hover:bg-violet-900/40 rounded-md"
+                  >
+                    <Plus className="h-3 w-3 mr-1" /> Adicionar Opção
+                  </Button>
+                )}
+              </div>
+
+              {(
+                block.pollOptions || [
+                  { id: 'opt_1', text: 'Entendi tudo perfeitamente' },
+                  { id: 'opt_2', text: 'Preciso rever os passos práticos' },
+                ]
+              ).map((opt, optIdx) => (
+                <div key={opt.id || optIdx} className="flex items-center gap-2">
+                  <span className="text-[11px] font-black text-violet-400 w-5 text-right shrink-0">
+                    {optIdx + 1}.
+                  </span>
+                  <Input
+                    value={opt.text}
+                    onChange={(e) => {
+                      const next = [...(block.pollOptions || [])]
+                      next[optIdx] = { ...next[optIdx], text: e.target.value }
+                      onChange({ pollOptions: next })
+                    }}
+                    placeholder={`Texto da opção ${optIdx + 1}...`}
+                    className="h-7 text-xs bg-slate-950/60 border-slate-800 text-slate-200 rounded-lg focus:border-violet-500"
+                  />
+                  {(block.pollOptions || []).length > 2 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        const next = (block.pollOptions || []).filter((_, idx) => idx !== optIdx)
+                        onChange({ pollOptions: next })
+                      }}
+                      className="h-7 w-7 text-slate-500 hover:text-rose-400 shrink-0"
+                    >
+                      <Minus className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 14. AVISO / DESTAQUE (CALLOUT) */}
+        {block.type === 'callout' && (
+          <div
+            className={cn(
+              'rounded-xl border p-3.5 space-y-2.5 transition-all',
+              block.calloutVariant === 'warning'
+                ? 'border-amber-500/50 bg-amber-950/20 text-amber-200'
+                : block.calloutVariant === 'success'
+                  ? 'border-emerald-500/50 bg-emerald-950/20 text-emerald-200'
+                  : 'border-sky-500/50 bg-sky-950/20 text-sky-200',
+            )}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {block.calloutVariant === 'warning' ? (
+                  <AlertCircle className="h-4 w-4 text-amber-400" />
+                ) : block.calloutVariant === 'success' ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                ) : (
+                  <Info className="h-4 w-4 text-sky-400" />
+                )}
+                <span className="text-xs font-bold uppercase tracking-wider">
+                  Bloco de Destaque / Aviso
+                </span>
+              </div>
+
+              {/* Seletor de Tipo de Callout */}
+              <div className="inline-flex rounded-lg bg-slate-950/80 p-0.5 border border-slate-800">
+                {(['info', 'warning', 'success'] as const).map((variant) => (
+                  <button
+                    key={variant}
+                    type="button"
+                    onClick={() => onChange({ calloutVariant: variant })}
+                    className={cn(
+                      'px-2 py-0.5 text-[10px] font-bold rounded-md capitalize transition-all',
+                      (block.calloutVariant || 'info') === variant
+                        ? variant === 'warning'
+                          ? 'bg-amber-600 text-white'
+                          : variant === 'success'
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-sky-600 text-white'
+                        : 'text-slate-400 hover:text-white',
+                    )}
+                  >
+                    {variant === 'info'
+                      ? 'Informativo'
+                      : variant === 'warning'
+                        ? 'Atenção'
+                        : 'Sucesso'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Input
+              value={block.calloutTitle || ''}
+              onChange={(e) => onChange({ calloutTitle: e.target.value })}
+              placeholder="Título do aviso (ex: Ponto de Atenção Importante)..."
+              className="h-8 text-xs font-black bg-slate-950/80 border-slate-800 text-white rounded-lg focus:border-violet-500"
+            />
+
+            <Textarea
+              value={block.calloutText || ''}
+              onChange={(e) => onChange({ calloutText: e.target.value })}
+              placeholder="Conteúdo descritivo do aviso ou recomendação pedagógica..."
+              rows={2}
+              className="w-full text-xs bg-slate-950/60 border-slate-800 text-slate-200 rounded-lg focus:border-violet-500 resize-none"
+            />
+          </div>
+        )}
+
+        {/* 15. BOTÃO / CTA */}
+        {block.type === 'cta' && (
+          <div className="rounded-xl border border-pink-900/40 bg-gradient-to-r from-violet-950/30 via-slate-900/40 to-pink-950/30 p-3.5 space-y-3">
+            <div className="flex items-center gap-2 pb-1 border-b border-pink-900/30">
+              <LinkIcon className="h-4 w-4 text-pink-400" />
+              <span className="text-xs font-bold text-pink-300">
+                Configuração do Botão / Chamada para Ação (CTA):
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-400">Rótulo do Botão:</label>
+                <Input
+                  value={block.ctaLabel || ''}
+                  onChange={(e) => onChange({ ctaLabel: e.target.value })}
+                  placeholder="Ex: Acessar Arquivo de Apoio"
+                  className="h-8 text-xs bg-slate-950/80 border-slate-800 text-white font-bold rounded-lg focus:border-pink-500"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-400">
+                  Link de Destino (URL):
+                </label>
+                <Input
+                  value={block.ctaUrl || ''}
+                  onChange={(e) => onChange({ ctaUrl: e.target.value })}
+                  placeholder="https://..."
+                  className="h-8 text-xs bg-slate-950/80 border-slate-800 text-slate-200 rounded-lg focus:border-pink-500"
+                />
+              </div>
+            </div>
+
+            <Input
+              value={block.ctaDescription || ''}
+              onChange={(e) => onChange({ ctaDescription: e.target.value })}
+              placeholder="Texto de apoio abaixo do botão (opcional)..."
+              className="h-7 text-xs bg-slate-950/50 border-slate-800 text-slate-400 rounded-lg"
+            />
+
+            {/* Prévia do Botão Estilizado (Gradiente Roxo -> Rosa) */}
+            <div className="pt-2 flex flex-col items-center justify-center p-3 rounded-lg bg-slate-950/50 border border-slate-800/80">
+              <span className="text-[10px] text-slate-400 mb-1.5 uppercase tracking-wider font-bold">
+                Prévia Visual no Player
+              </span>
+              <button
+                type="button"
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 text-white font-black text-xs shadow-md shadow-pink-500/20 hover:opacity-95 transition-all inline-flex items-center gap-2"
+              >
+                <span>{block.ctaLabel || 'Acessar Conteúdo'}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 16. QUIZ DA AULA */}
+        {block.type === 'quiz' && (
+          <div className="rounded-xl border border-violet-800/50 bg-gradient-to-br from-purple-950/40 to-slate-900/60 p-3.5 space-y-3">
+            <div className="flex items-center justify-between pb-1 border-b border-violet-900/30">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="h-4 w-4 text-pink-400" />
+                <span className="text-xs font-bold text-violet-200">Quiz Interativo da Aula</span>
+                {block.quizId && (
+                  <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/50">
+                    Vinculado ✓
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 text-[10px] text-amber-300 font-bold">
+                <Sparkles className="h-3 w-3" />
+                <span>+{block.quizXpReward || 20} XP</span>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">Título do Quiz:</label>
+              <Input
+                value={block.quizTitle || ''}
+                onChange={(e) => onChange({ quizTitle: e.target.value })}
+                placeholder="Ex: Verificação de Aprendizagem do Módulo"
+                className="h-8 text-xs font-black bg-slate-950/80 border-slate-800 text-white rounded-lg focus:border-violet-500"
+              />
+            </div>
+
+            {/* Lista de Questões do Bloco Quiz */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold text-slate-400">
+                  Questões Cadastradas ({(block.quizQuestions || []).length}):
+                </label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const current = block.quizQuestions || []
+                    const nextNum = current.length + 1
+                    onChange({
+                      quizQuestions: [
+                        ...current,
+                        {
+                          id: `q_${Date.now()}_${nextNum}`,
+                          statement: `Pergunta da questão #${nextNum}...`,
+                          options: [
+                            { id: 'a', text: 'Alternativa correta' },
+                            { id: 'b', text: 'Alternativa incorreta' },
+                            { id: 'c', text: 'Outra opção incorreta' },
+                            { id: 'd', text: 'Mais uma alternativa' },
+                          ],
+                          correct_option: 'a',
+                          explanation: 'Justificativa didática da resposta.',
+                        },
+                      ],
+                    })
+                  }}
+                  className="h-6 px-2 text-[10px] font-bold text-violet-300 hover:text-white hover:bg-violet-900/40 rounded-md"
+                >
+                  <Plus className="h-3 w-3 mr-1" /> Adicionar Questão
+                </Button>
+              </div>
+
+              {(block.quizQuestions || []).map((q, qIdx) => (
+                <div
+                  key={q.id || qIdx}
+                  className="rounded-lg border border-slate-800 bg-slate-950/80 p-2.5 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase text-pink-400">
+                      Questão {qIdx + 1}
+                    </span>
+                    {(block.quizQuestions || []).length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = (block.quizQuestions || []).filter((_, idx) => idx !== qIdx)
+                          onChange({ quizQuestions: next })
+                        }}
+                        className="text-slate-500 hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+
+                  <Input
+                    value={q.statement}
+                    onChange={(e) => {
+                      const next = [...(block.quizQuestions || [])]
+                      next[qIdx] = { ...next[qIdx], statement: e.target.value }
+                      onChange({ quizQuestions: next })
+                    }}
+                    placeholder="Enunciado da questão..."
+                    className="h-7 text-xs bg-slate-900 border-slate-800 text-white rounded-md"
+                  />
+
+                  {/* Alternativas */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                    {(q.options || []).map((opt, oIdx) => (
+                      <div key={opt.id || oIdx} className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = [...(block.quizQuestions || [])]
+                            next[qIdx] = { ...next[qIdx], correct_option: opt.id }
+                            onChange({ quizQuestions: next })
+                          }}
+                          className={cn(
+                            'w-5 h-5 rounded flex items-center justify-center font-bold text-[10px] shrink-0 uppercase transition-all',
+                            q.correct_option === opt.id
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-slate-800 text-slate-400 hover:text-white',
+                          )}
+                          title={
+                            q.correct_option === opt.id
+                              ? 'Opção correta'
+                              : 'Clique para definir como correta'
+                          }
+                        >
+                          {opt.id}
+                        </button>
+                        <Input
+                          value={opt.text}
+                          onChange={(e) => {
+                            const next = [...(block.quizQuestions || [])]
+                            const nextOpts = [...next[qIdx].options]
+                            nextOpts[oIdx] = { ...nextOpts[oIdx], text: e.target.value }
+                            next[qIdx] = { ...next[qIdx], options: nextOpts }
+                            onChange({ quizQuestions: next })
+                          }}
+                          placeholder={`Alternativa ${opt.id}...`}
+                          className="h-6 text-[11px] bg-slate-900 border-slate-800 text-slate-200 rounded-md"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <Input
+                    value={q.explanation || ''}
+                    onChange={(e) => {
+                      const next = [...(block.quizQuestions || [])]
+                      next[qIdx] = { ...next[qIdx], explanation: e.target.value }
+                      onChange({ quizQuestions: next })
+                    }}
+                    placeholder="Explicação do gabarito (visível após responder)..."
+                    className="h-6 text-[10px] bg-slate-900/60 border-slate-800/80 text-slate-400 rounded-md"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 17. TAREFA / ENTREGA (ASSIGNMENT) */}
+        {block.type === 'assignment' && (
+          <div className="rounded-xl border border-emerald-900/40 bg-gradient-to-br from-emerald-950/20 via-slate-900/50 to-slate-950 p-3.5 space-y-3">
+            <div className="flex items-center justify-between pb-1 border-b border-emerald-900/30">
+              <div className="flex items-center gap-2">
+                <FileCheck className="h-4 w-4 text-emerald-400" />
+                <span className="text-xs font-bold text-emerald-300">
+                  Tarefa Prática / Entrega de Aluno
+                </span>
+              </div>
+              <span className="text-[10px] text-slate-400">
+                Pontuação máxima: {block.assignmentMaxScore || 100} pts
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">
+                Título do Exercício ou Desafio:
+              </label>
+              <Input
+                value={block.assignmentTitle || ''}
+                onChange={(e) => onChange({ assignmentTitle: e.target.value })}
+                placeholder="Ex: Entrega do Projeto Prático: Planilha Formatada"
+                className="h-8 text-xs font-black bg-slate-950/80 border-slate-800 text-white rounded-lg focus:border-emerald-500"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">
+                Instruções e Critérios de Avaliação:
+              </label>
+              <Textarea
+                value={block.assignmentInstructions || ''}
+                onChange={(e) => onChange({ assignmentInstructions: e.target.value })}
+                placeholder="Descreva o que o aluno deve desenvolver, como testar e o formato esperado da resposta..."
+                rows={3}
+                className="w-full text-xs bg-slate-950/60 border-slate-800 text-slate-200 rounded-lg focus:border-emerald-500 resize-y"
+              />
+            </div>
+
+            <Input
+              value={block.assignmentPlaceholder || ''}
+              onChange={(e) => onChange({ assignmentPlaceholder: e.target.value })}
+              placeholder="Texto guia no campo de resposta do aluno (placeholder)..."
+              className="h-7 text-xs bg-slate-950/40 border-slate-800/80 text-slate-400 rounded-lg"
+            />
+          </div>
+        )}
       </div>
     </div>
   )
@@ -648,6 +1081,16 @@ function getBlockLabel(type: MagicAuthorBlock['type']): string {
       return 'Áudio Embed'
     case 'gallery':
       return 'Galeria de Imagens'
+    case 'poll':
+      return 'Enquete Interativa'
+    case 'callout':
+      return 'Aviso / Destaque'
+    case 'cta':
+      return 'Botão / CTA'
+    case 'quiz':
+      return 'Quiz da Aula'
+    case 'assignment':
+      return 'Tarefa / Entrega'
     default:
       return 'Bloco'
   }

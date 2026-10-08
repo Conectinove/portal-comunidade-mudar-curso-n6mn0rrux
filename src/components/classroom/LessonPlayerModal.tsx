@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   ExternalLink,
   FileText,
@@ -31,15 +31,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { fileUrl } from '@/services/community'
+import { fileUrl, getCourseModuleBlocks } from '@/services/community'
 import type {
   ClassroomLessonRecord,
   LessonEmbedItem,
   LessonExternalLinkItem,
   LessonPremiumFeaturesConfig,
   CourseBonusItem,
+  MagicAuthorBlock,
 } from '@/types/community'
 import { downloadBonusHtml, formatMarkdownToHtml } from '@/lib/bonusExport'
+import { MagicAuthorPlayerBlock } from '@/components/classroom/MagicAuthorPlayerBlock'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
 import {
@@ -125,6 +127,29 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
   const [selectedPollOption, setSelectedPollOption] = useState<string | null>(null)
   const [pollVoted, setPollVoted] = useState(false)
   const [viewingMaterial, setViewingMaterial] = useState<CourseBonusItem | null>(null)
+
+  // Blocos estruturados do módulo/aula (MagicAuthor Etapa 3)
+  const [moduleBlocks, setModuleBlocks] = useState<MagicAuthorBlock[]>([])
+
+  useEffect(() => {
+    if (!open || !lesson) return
+    let isMounted = true
+    const loadBlocks = async () => {
+      try {
+        const blocksMap = await getCourseModuleBlocks('domine-informatica')
+        if (!isMounted) return
+        const targetKey = (lesson as any).module_id || lesson.course_id || 'mod-1'
+        const blks = blocksMap[targetKey] || blocksMap['mock-1'] || []
+        setModuleBlocks(blks)
+      } catch (err) {
+        console.warn('Erro ao carregar blocos do módulo para o player:', err)
+      }
+    }
+    void loadBlocks()
+    return () => {
+      isMounted = false
+    }
+  }, [open, lesson])
 
   if (!lesson) return null
 
@@ -516,6 +541,36 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
                       className="prose prose-sm max-w-none text-xs text-neutral-700 leading-relaxed bg-neutral-50 p-4 rounded-2xl border border-neutral-200"
                       dangerouslySetInnerHTML={{ __html: renderedContent }}
                     />
+                  </div>
+                )}
+
+                {/* 3.0 BLOCOS INTERATIVOS DO MAGICAUTHOR (Enquetes, Callouts, CTAs, Quizzes e Tarefas) */}
+                {moduleBlocks.some((b) =>
+                  ['poll', 'callout', 'cta', 'quiz', 'assignment'].includes(b.type),
+                ) && (
+                  <div className="pt-4 border-t border-neutral-100 space-y-4">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-violet-600" />
+                      <h3 className="text-sm font-bold text-neutral-900">
+                        Atividades & Interações do Módulo
+                      </h3>
+                    </div>
+
+                    <div className="space-y-4">
+                      {moduleBlocks
+                        .filter((b) =>
+                          ['poll', 'callout', 'cta', 'quiz', 'assignment'].includes(b.type),
+                        )
+                        .map((blk) => (
+                          <MagicAuthorPlayerBlock
+                            key={blk.id}
+                            block={blk}
+                            courseSlug="domine-informatica"
+                            moduleId={(lesson as any).module_id || lesson.course_id}
+                            lessonId={lesson.id}
+                          />
+                        ))}
+                    </div>
                   </div>
                 )}
 
