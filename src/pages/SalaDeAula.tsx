@@ -23,6 +23,8 @@ import { ExcelCourseLessonListView } from '@/components/classroom/ExcelCourseLes
 import { ModernCourseExperience } from '@/components/classroom/ModernCourseExperience'
 import { CourseTurboGeneratorModal } from '@/components/classroom/CourseTurboGeneratorModal'
 import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
+import { CourseMindMapModal } from '@/components/classroom/CourseMindMapModal'
+import { MagicCastModal } from '@/components/classroom/MagicCastModal'
 import { LearningTracksView } from '@/components/classroom/LearningTracksView'
 import { CoursesCatalogView } from '@/components/classroom/CoursesCatalogView'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
@@ -86,6 +88,8 @@ export default function SalaDeAula() {
   // Modais de edição e player
   const [magicAuthorOpen, setMagicAuthorOpen] = useState(false)
   const [turboModalOpen, setTurboModalOpen] = useState(false)
+  const [mindMapOpen, setMindMapOpen] = useState(false)
+  const [magicCastOpen, setMagicCastOpen] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
   const [lessonToEdit, setLessonToEdit] = useState<ClassroomLessonRecord | null>(null)
   const [playerOpen, setPlayerOpen] = useState(false)
@@ -290,6 +294,18 @@ export default function SalaDeAula() {
         onClose={() => setTurboModalOpen(false)}
         onCourseCreated={() => void loadData()}
       />
+      <CourseMindMapModal
+        isOpen={mindMapOpen}
+        onClose={() => setMindMapOpen(false)}
+        courseSlug="domine-informatica"
+        courseTitle={headerSettings.title || 'Informática Essencial'}
+      />
+      <MagicCastModal
+        isOpen={magicCastOpen}
+        onClose={() => setMagicCastOpen(false)}
+        courseSlug="domine-informatica"
+        courseTitle={headerSettings.title || 'Informática Essencial'}
+      />
       <LessonEditorModal
         open={editorOpen}
         lessonToEdit={lessonToEdit}
@@ -406,6 +422,26 @@ export default function SalaDeAula() {
                 </Button>
               </>
             )}
+            <Button
+              onClick={() => setMindMapOpen(true)}
+              size="sm"
+              variant="outline"
+              className="rounded-full text-xs font-bold border-purple-200 text-purple-700 hover:bg-purple-50 dark:border-purple-800 dark:text-purple-300 gap-1"
+              title="Abrir Mapa Mental do Curso"
+            >
+              <span>🧠</span>
+              Mapa Mental
+            </Button>
+            <Button
+              onClick={() => setMagicCastOpen(true)}
+              size="sm"
+              variant="outline"
+              className="rounded-full text-xs font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 gap-1"
+              title="Abrir MagicCast Podcast Educativo"
+            >
+              <span>🎙️</span>
+              MagicCast
+            </Button>
             <span className="soft-badge text-xs">
               <Sparkles className="mr-1 h-3.5 w-3.5 text-violet-600" />
               +20 XP por aula

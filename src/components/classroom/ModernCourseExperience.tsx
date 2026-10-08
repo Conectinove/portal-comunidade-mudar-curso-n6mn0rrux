@@ -34,6 +34,8 @@ import { CourseTurboGeneratorModal } from './CourseTurboGeneratorModal'
 import { CourseCustomizerModal } from './CourseCustomizerModal'
 import { CourseBonusModal } from './CourseBonusModal'
 import { CourseCertificateEditorModal } from './CourseCertificateEditorModal'
+import { CourseMindMapModal } from './CourseMindMapModal'
+import { MagicCastModal } from './MagicCastModal'
 import { downloadBonusHtml } from '@/lib/bonusExport'
 import {
   Dialog as BonusViewDialog,
@@ -140,6 +142,10 @@ export function ModernCourseExperience({
 
   // Modal Gerador Turbo com IA (Print 1)
   const [turboGeneratorOpen, setTurboGeneratorOpen] = useState(false)
+
+  // Modais de Mapa Mental e MagicCast
+  const [mindMapOpen, setMindMapOpen] = useState(false)
+  const [magicCastOpen, setMagicCastOpen] = useState(false)
 
   // Modais Novos de Personalização, Bônus, Certificado e Carteirinha
   const [customizerModalOpen, setCustomizerModalOpen] = useState(false)
@@ -408,6 +414,22 @@ export function ModernCourseExperience({
         open={turboGeneratorOpen}
         onClose={() => setTurboGeneratorOpen(false)}
         onCourseCreated={onReloadLessons}
+      />
+      <CourseMindMapModal
+        isOpen={mindMapOpen}
+        onClose={() => setMindMapOpen(false)}
+        courseSlug="domine-informatica"
+        courseTitle={headerSettings.title || 'Informática Essencial'}
+        onSelectModule={(modId) => {
+          setActiveModuleId(modId)
+        }}
+      />
+      <MagicCastModal
+        isOpen={magicCastOpen}
+        onClose={() => setMagicCastOpen(false)}
+        courseSlug="domine-informatica"
+        courseTitle={headerSettings.title || 'Informática Essencial'}
+        moduleTitle={currentActiveModule?.title}
       />
       <CourseHeaderEditModal
         open={headerEditOpen}
@@ -858,6 +880,28 @@ export function ModernCourseExperience({
           >
             <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
             Gerador Turbo IA
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setMindMapOpen(true)}
+            className="h-9 rounded-2xl border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-700 dark:text-purple-300 text-xs font-black gap-1.5 shadow-2xs"
+            title="Abrir Mapa Mental do Curso"
+          >
+            <span>🧠</span>
+            Mapa Mental
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setMagicCastOpen(true)}
+            className="h-9 rounded-2xl border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-300 text-xs font-black gap-1.5 shadow-2xs"
+            title="Abrir MagicCast Podcast Educativo"
+          >
+            <span>🎙️</span>
+            MagicCast
           </Button>
         </div>
       </div>

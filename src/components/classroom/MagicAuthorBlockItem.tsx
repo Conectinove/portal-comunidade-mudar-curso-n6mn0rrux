@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   Trash2,
   ChevronUp,
@@ -24,12 +24,17 @@ import {
   HelpCircle,
   FileCheck,
   Sparkles,
+  RotateCw,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import type { MagicAuthorBlock } from '@/types/community'
+import { regenerateMagicAuthorBlock } from '@/services/community'
+import { toast } from 'sonner'
 
 export interface MagicAuthorBlockItemProps {
   block: MagicAuthorBlock
@@ -41,6 +46,7 @@ export interface MagicAuthorBlockItemProps {
   onMoveUp: () => void
   onMoveDown: () => void
   onDelete: () => void
+  moduleTitle?: string
 }
 
 /**
@@ -87,9 +93,97 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
   onMoveUp,
   onMoveDown,
   onDelete,
+  moduleTitle,
 }) => {
   const isFirst = index === 0
   const isLast = index === total - 1
+
+  // Estados locais para regeneração por IA
+  const [isRegenerating, setIsRegenerating] = useState(false)
+  const [regenError, setRegenError] = useState<string | null>(null)
+
+  const isRegenerable = [
+    'paragraph',
+    'heading',
+    'quote',
+    'list',
+    'callout',
+    'quiz',
+    'assignment',
+    'poll',
+  ].includes(block.type)
+
+  const handleRegenerateBlock = async (e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    if (isRegenerating) return
+    setIsRegenerating(true)
+    setRegenError(null)
+
+    // Determina o conteúdo atual do bloco para contexto
+    let currentContent = ''
+    if (block.type === 'paragraph' || block.type === 'quote') {
+      currentContent = block.content || ''
+    } else if (block.type === 'heading') {
+      currentContent = `${block.title || ''} — ${block.subtitle || ''}`
+    } else if (block.type === 'list') {
+      currentContent = (block.listItems || []).join('\n')
+    } else if (block.type === 'callout') {
+      currentContent = `${block.calloutTitle || ''}: ${block.calloutText || ''}`
+    } else if (block.type === 'poll') {
+      currentContent = block.pollQuestion || ''
+    } else if (block.type === 'quiz') {
+      currentContent = block.quizTitle || ''
+    } else if (block.type === 'assignment') {
+      currentContent = `${block.assignmentTitle || ''}: ${block.assignmentInstructions || ''}`
+    }
+
+    try {
+      const res = await regenerateMagicAuthorBlock({
+        block_type: block.type,
+        current_content: currentContent,
+        prompt: `Aprimore e aprofunde este bloco didático com foco pedagógico e linguagem clara e motivadora.`,
+        module_title: moduleTitle || 'Módulo do Curso',
+      })
+
+      if (res?.success && res.regenerated_content) {
+        const text = res.regenerated_content.trim()
+
+        if (block.type === 'paragraph' || block.type === 'quote') {
+          onChange({ content: text })
+        } else if (block.type === 'heading') {
+          const lines = text.split('\n').filter(Boolean)
+          const newTitle = lines[0]?.replace(/^[#0-9.\-:\s]+/, '') || text
+          const newSub = lines.slice(1).join(' ') || block.subtitle || ''
+          onChange({ title: newTitle, subtitle: newSub })
+        } else if (block.type === 'list') {
+          const items = text
+            .split('\n')
+            .map((l) => l.replace(/^[•\-*0-9.]+\s*/, '').trim())
+            .filter(Boolean)
+          onChange({ listItems: items.length > 0 ? items : [text] })
+        } else if (block.type === 'callout') {
+          onChange({ calloutText: text })
+        } else if (block.type === 'poll') {
+          onChange({ pollQuestion: text })
+        } else if (block.type === 'assignment') {
+          onChange({ assignmentInstructions: text })
+        } else if (block.type === 'quiz') {
+          onChange({ quizTitle: text })
+        }
+
+        toast.success(`Bloco "${getBlockLabel(block.type)}" regenerado com IA!`)
+      } else {
+        throw new Error('Retorno inválido do assistente de regeneração.')
+      }
+    } catch (err: any) {
+      console.error('Erro ao regenerar bloco com IA:', err)
+      const msg = err?.message || 'Falha ao conectar com o motor de regeneração IA.'
+      setRegenError(msg)
+      toast.error('Não foi possível regenerar o bloco.')
+    } finally {
+      setIsRegenerating(false)
+    }
+  }
 
   return (
     <div
@@ -115,6 +209,36 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
         </div>
 
         <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+          {/* Botão de Regeneração com IA */}
+          {isRegenerable && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isRegenerating}
+              onClick={handleRegenerateBlock}
+              title="Regenerar conteúdo deste bloco via IA Turbo"
+              className={cn(
+                'h-7 px-2 rounded-lg text-xs font-bold gap-1 transition-all',
+                isRegenerating
+                  ? 'bg-purple-950/80 text-purple-300 border border-purple-700/50'
+                  : 'text-purple-300 hover:text-white hover:bg-purple-900/50',
+              )}
+            >
+              {isRegenerating ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin text-purple-400" />
+                  <span className="text-[10px]">Regenerando...</span>
+                </>
+              ) : (
+                <>
+                  <RotateCw className="h-3 w-3 text-purple-400" />
+                  <span className="text-[10px] hidden sm:inline">Regenerar IA</span>
+                </>
+              )}
+            </Button>
+          )}
+
           <Button
             type="button"
             variant="ghost"
@@ -160,6 +284,26 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
           </Button>
         </div>
       </div>
+
+      {/* Banner de erro com botão "Tentar de novo" */}
+      {regenError && (
+        <div className="mb-3 rounded-xl border border-rose-500/40 bg-rose-950/40 p-2.5 flex items-center justify-between gap-2 text-rose-300 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+            <span className="truncate">{regenError}</span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleRegenerateBlock}
+            className="h-6 px-2 text-[10px] font-bold border-rose-700 bg-rose-950 text-rose-200 hover:bg-rose-900/80 rounded-md shrink-0"
+          >
+            <RefreshCw className="h-2.5 w-2.5 mr-1" />
+            Tentar de novo
+          </Button>
+        </div>
+      )}
 
       {/* Renderização do Bloco Conforme o Tipo */}
       <div className="space-y-3">
