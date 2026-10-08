@@ -77,6 +77,7 @@ import type {
   UserRecord,
 } from '@/types/community'
 import { OnboardingChecklistCard } from '@/components/community/OnboardingChecklistCard'
+import { ContinueLearningCard } from '@/components/classroom/ContinueLearningCard'
 import { moodMeta } from '@/types/community'
 import {
   Confetti,
@@ -760,6 +761,11 @@ export default function Index() {
                 ))}
               </div>
             </section>
+
+            {/* Card Destaque de Continuação de Aula (Progresso do Aluno) */}
+            <div className="stagger-item">
+              <ContinueLearningCard />
+            </div>
 
             <section className="explore-section stagger-item">
               <h2 className="section-title">

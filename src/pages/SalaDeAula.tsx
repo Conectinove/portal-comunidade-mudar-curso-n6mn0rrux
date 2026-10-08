@@ -15,7 +15,7 @@ import {
 } from '@/services/community'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
 import type { ClassroomLessonRecord, LessonProgressRecord } from '@/types/community'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { LessonEditorModal } from '@/components/classroom/LessonEditorModal'
 import { LessonPlayerModal } from '@/components/classroom/LessonPlayerModal'
 import { LessonAdvancedEditorModal } from '@/components/classroom/LessonAdvancedEditorModal'
@@ -40,6 +40,7 @@ export default function SalaDeAula() {
   const { user, refreshUser } = useAuth()
   const isAdmin = user?.role === 'admin'
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   // Controle de Visualização: 'tracks' (Trilhas de Aprendizagem com IA), 'modern' (Módulos), 'excel' ou 'all'
   const [viewMode, setViewMode] = useState<'tracks' | 'modern' | 'excel' | 'all'>('modern')
@@ -120,6 +121,16 @@ export default function SalaDeAula() {
 
       setCourseModules(onlyInformaticaModules.length > 0 ? onlyInformaticaModules : fetchedModules)
       if (fetchedHeader) setHeaderSettings(fetchedHeader)
+
+      // Auto-abrir player se houver parâmetro `?aula=` na rota
+      const targetAulaId = searchParams.get('aula')
+      if (targetAulaId) {
+        const foundLesson = fetchedLessons.find((l) => l.id === targetAulaId)
+        if (foundLesson) {
+          setLessonToPlay(foundLesson)
+          setPlayerOpen(true)
+        }
+      }
     } catch {
       toast.error('Não foi possível carregar as aulas da Sala de Aula.')
     } finally {
