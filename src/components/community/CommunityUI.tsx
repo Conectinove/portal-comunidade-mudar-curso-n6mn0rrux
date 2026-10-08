@@ -89,15 +89,19 @@ export function Surface({
   className,
   as = 'div',
   id,
+  onClick,
+  ...props
 }: {
   children: ReactNode
   className?: string
   as?: 'div' | 'section' | 'article'
   id?: string
+  onClick?: React.MouseEventHandler<HTMLElement>
+  [key: string]: any
 }) {
-  const Component = as
+  const Component = as as any
   return (
-    <Component id={id} className={cn('community-card', className)}>
+    <Component id={id} onClick={onClick} className={cn('community-card', className)} {...props}>
       {children}
     </Component>
   )

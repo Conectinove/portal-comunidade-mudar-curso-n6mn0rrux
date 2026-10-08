@@ -5898,3 +5898,80 @@ export async function regenerateMagicAuthorBlock(params: {
   }
   return res.json()
 }
+
+// ============================================================================
+// CARREIRAS & CANDIDATURAS DO ALUNO (INTEGRADO AO POCKETBASE)
+// ============================================================================
+
+export interface CareerApplicationData {
+  professionId: number
+  professionSlug: string
+  professionName: string
+  appliedAt: string
+  status: 'em_analise' | 'entrevista' | 'aprovado' | 'salvo'
+  notes?: string
+}
+
+export async function listUserCareerApplications(
+  userId?: string,
+): Promise<UserIntegrationDataRecord<CareerApplicationData>[]> {
+  const currentUserId = userId || pb.authStore.record?.id
+  if (!currentUserId) return []
+  try {
+    return await pb
+      .collection('user_integrations_data')
+      .getFullList<UserIntegrationDataRecord<CareerApplicationData>>({
+        filter: `user = "${currentUserId}" && type = "career_application"`,
+        sort: '-created',
+        requestKey: null,
+      })
+  } catch (err) {
+    console.warn('Erro ao carregar candidaturas do aluno:', err)
+    return []
+  }
+}
+
+export async function toggleCareerApplication(profession: {
+  id: number
+  slug: string
+  nome: string
+}): Promise<{ applied: boolean; id?: string }> {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) {
+    throw new CommunityApiError('Faça login para registrar sua candidatura/interesse.')
+  }
+
+  try {
+    const existing = await pb
+      .collection('user_integrations_data')
+      .getFullList<UserIntegrationDataRecord<CareerApplicationData>>({
+        filter: `user = "${currentUserId}" && type = "career_application"`,
+        requestKey: null,
+      })
+
+    const found = existing.find((item) => item.data?.professionId === profession.id)
+
+    if (found) {
+      await pb.collection('user_integrations_data').delete(found.id)
+      return { applied: false }
+    } else {
+      const created = await pb
+        .collection('user_integrations_data')
+        .create<UserIntegrationDataRecord<CareerApplicationData>>({
+          type: 'career_application',
+          user: currentUserId,
+          data: {
+            professionId: profession.id,
+            professionSlug: profession.slug,
+            professionName: profession.nome,
+            appliedAt: new Date().toISOString(),
+            status: 'em_analise',
+          },
+        })
+      return { applied: true, id: created.id }
+    }
+  } catch (err) {
+    console.warn('Erro ao alternar candidatura:', err)
+    throw err
+  }
+}
