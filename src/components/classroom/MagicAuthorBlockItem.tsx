@@ -27,6 +27,10 @@ import {
   RotateCw,
   Loader2,
   RefreshCw,
+  Code2,
+  Layers,
+  Play,
+  Pause,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -1196,6 +1200,218 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
             />
           </div>
         )}
+
+        {/* 18. CONTEÚDO EMBED (CAPTURA 2) */}
+        {block.type === 'embed' && (
+          <div className="rounded-xl border border-violet-800/50 bg-slate-950/70 p-3.5 space-y-3">
+            <div className="flex items-center justify-between pb-1 border-b border-violet-900/30">
+              <div className="flex items-center gap-2">
+                <Code2 className="h-4 w-4 text-violet-400" />
+                <span className="text-xs font-bold text-white">
+                  Conteúdo Embed (SlideShare, Spotify, YouTube, etc)
+                </span>
+              </div>
+              <span className="text-[10px] text-slate-400">
+                Altura: {block.embedHeight || '400px'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-400">
+                  Título (Opcional):
+                </label>
+                <Input
+                  value={block.title || ''}
+                  onChange={(e) => onChange({ title: e.target.value })}
+                  placeholder="Ex: Apresentação do Curso"
+                  className="h-8 text-xs bg-slate-900 border-slate-800 text-white rounded-lg"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-400">
+                  Altura do Container:
+                </label>
+                <Input
+                  value={block.embedHeight || '400px'}
+                  onChange={(e) => onChange({ embedHeight: e.target.value })}
+                  placeholder="400px"
+                  className="h-8 text-xs bg-slate-900 border-slate-800 text-white rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">
+                URL / Fonte do Embed:
+              </label>
+              <Input
+                value={block.embedUrl || block.url || ''}
+                onChange={(e) => onChange({ embedUrl: e.target.value, url: e.target.value })}
+                placeholder="https://..."
+                className="h-8 text-xs bg-slate-900 border-slate-800 font-mono text-violet-300 rounded-lg"
+              />
+            </div>
+
+            {/* Prévia ao vivo do embed */}
+            {block.embedUrl || block.url ? (
+              <div
+                className="w-full rounded-xl overflow-hidden border border-slate-800 bg-slate-950 shadow-inner"
+                style={{ height: block.embedHeight || '320px', maxHeight: '420px' }}
+              >
+                <iframe
+                  src={block.embedUrl || block.url}
+                  title={block.title || 'Embed'}
+                  className="w-full h-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            ) : (
+              <div className="p-4 rounded-xl border border-dashed border-slate-800 bg-slate-950/40 text-center text-xs text-slate-500">
+                Insira ou configure a URL de embed para exibir o player aqui.
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 19. CARROSSEL (CAPTURA 3) */}
+        {block.type === 'carousel' && (
+          <div className="rounded-xl border border-violet-800/50 bg-slate-950/70 p-3.5 space-y-3">
+            <div className="flex items-center justify-between pb-1 border-b border-violet-900/30">
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-pink-400" />
+                <span className="text-xs font-bold text-white">Carrossel de Slides e Imagens</span>
+              </div>
+              <span className="text-[10px] text-slate-400">
+                Estilo:{' '}
+                {block.carouselStyle === 'centered_bottom'
+                  ? 'Centralizado com Texto Embaixo'
+                  : 'Imagem Full com Texto Sobreposto'}
+              </span>
+            </div>
+
+            {/* Resumo visual dos slides configurados */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs text-slate-300">
+                <span>{(block.carouselSlides || []).length} slides configurados</span>
+                <span className="text-[10px] text-violet-400 font-mono">
+                  {block.carouselStyle || 'full_overlay'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(block.carouselSlides || []).map((sld: any, idx: number) => (
+                  <div
+                    key={sld.id || idx}
+                    className="relative aspect-video rounded-lg overflow-hidden border border-slate-800 bg-slate-900 group/cs"
+                  >
+                    <img
+                      src={sld.imageUrl}
+                      alt={sld.caption || `Slide ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-1.5">
+                      <span className="text-[9px] font-bold text-white truncate">
+                        {sld.caption || `Slide ${idx + 1}`}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 20. MAGICVIDEO (CAPTURA 1) */}
+        {block.type === 'magicvideo' && (
+          <div className="rounded-xl border border-fuchsia-800/50 bg-gradient-to-br from-violet-950/40 via-slate-950 to-pink-950/30 p-3.5 space-y-3">
+            <div className="flex items-center justify-between pb-1 border-b border-violet-900/30">
+              <div className="flex items-center gap-2">
+                <div className="w-5 h-5 rounded-lg bg-gradient-to-tr from-violet-600 to-pink-500 flex items-center justify-center text-white">
+                  <VideoIcon className="h-3 w-3" />
+                </div>
+                <span className="text-xs font-bold text-white">
+                  MagicVideo: Apresentação com Avatar e Narração IA
+                </span>
+              </div>
+              <span className="text-[10px] text-fuchsia-300 font-medium">
+                {block.magicVideoAvatar?.name || 'Clarice Mendes'}
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">Título do Vídeo:</label>
+              <Input
+                value={block.title || block.magicVideoTitle || ''}
+                onChange={(e) =>
+                  onChange({ title: e.target.value, magicVideoTitle: e.target.value })
+                }
+                placeholder="Ex: Videoaula: Estratégias Práticas"
+                className="h-8 text-xs font-black bg-slate-900 border-slate-800 text-white rounded-lg"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-400">
+                Roteiro Narrativo (TTS):
+              </label>
+              <Textarea
+                value={block.magicVideoScript || ''}
+                onChange={(e) => onChange({ magicVideoScript: e.target.value })}
+                rows={3}
+                placeholder="Texto narrado pelo apresentador virtual..."
+                className="w-full text-xs bg-slate-900 border-slate-800 text-slate-200 rounded-lg resize-y"
+              />
+            </div>
+
+            {/* Mini preview do avatar e slides */}
+            <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={
+                    block.magicVideoAvatar?.avatarUrl ||
+                    'https://img.usecurling.com/ppl/medium?gender=female&seed=42'
+                  }
+                  alt={block.magicVideoAvatar?.name || 'Avatar'}
+                  className="w-9 h-9 rounded-xl object-cover border border-fuchsia-500 shrink-0"
+                />
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-white truncate block">
+                    {block.magicVideoAvatar?.name || 'Clarice Mendes'}
+                  </span>
+                  <span className="text-[10px] text-slate-400 truncate block">
+                    {(block.magicVideoSlides || []).length} slides sincronizados
+                  </span>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                    const text = block.magicVideoScript || ''
+                    if (window.speechSynthesis.speaking) {
+                      window.speechSynthesis.cancel()
+                      toast.info('Narração pausada.')
+                    } else if (text) {
+                      const ut = new SpeechSynthesisUtterance(text)
+                      ut.lang = 'pt-BR'
+                      window.speechSynthesis.speak(ut)
+                      toast.success('Ouvindo roteiro narrado...')
+                    }
+                  }
+                }}
+                className="h-7 px-2.5 text-[10px] rounded-lg bg-gradient-to-r from-violet-600 to-pink-500 text-white font-bold gap-1 shrink-0"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                <span>Ouvir</span>
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -1235,6 +1451,12 @@ function getBlockLabel(type: MagicAuthorBlock['type']): string {
       return 'Quiz da Aula'
     case 'assignment':
       return 'Tarefa / Entrega'
+    case 'embed':
+      return 'Conteúdo Embed'
+    case 'carousel':
+      return 'Carrossel'
+    case 'magicvideo':
+      return 'MagicVideo'
     default:
       return 'Bloco'
   }

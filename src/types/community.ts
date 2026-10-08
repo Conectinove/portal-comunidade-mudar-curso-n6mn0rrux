@@ -1817,6 +1817,51 @@ export type MagicAuthorBlockType =
   | 'cta'
   | 'quiz'
   | 'assignment'
+  | 'embed'
+  | 'carousel'
+  | 'magicvideo'
+
+export interface CarouselSlideItem {
+  id: string
+  imageUrl: string
+  caption?: string
+  text?: string
+  imageMode?: 'upload' | 'ai' | 'url'
+}
+
+export type CarouselStyleType = 'full_overlay' | 'centered_bottom'
+
+export interface MagicVideoAvatarDef {
+  id: string
+  name: string
+  gender: 'female' | 'male'
+  role: string
+  avatarUrl: string
+  voiceName?: string
+}
+
+export interface MagicVideoSlideItem {
+  title: string
+  content: string
+  speakerNotes?: string
+  bgKeywords?: string
+}
+
+export interface MagicVideoRecord {
+  id?: string
+  course_slug: string
+  course_title?: string
+  module_id?: string
+  title: string
+  mode: 'module' | 'manual'
+  script: string
+  avatar?: MagicVideoAvatarDef
+  style?: 'professional' | 'energetic' | 'conversational' | 'academic'
+  duration_seconds?: number
+  slides?: MagicVideoSlideItem[]
+  created?: string
+  updated?: string
+}
 
 export interface PollOptionItem {
   id: string
@@ -1869,6 +1914,19 @@ export interface MagicAuthorBlock {
   assignmentInstructions?: string
   assignmentPlaceholder?: string
   assignmentMaxScore?: number
+  // 6. Embed Geral (embed - Captura 2)
+  embedCode?: string
+  embedUrl?: string
+  embedHeight?: string // ex: "400px" ou "400"
+  // 7. Carrossel de Imagens e Slides (carousel - Captura 3)
+  carouselStyle?: CarouselStyleType
+  carouselSlides?: CarouselSlideItem[]
+  // 8. MagicVideo Apresentação com Avatar e Narração (magicvideo - Captura 1)
+  magicVideoScript?: string
+  magicVideoTitle?: string
+  magicVideoAvatar?: MagicVideoAvatarDef
+  magicVideoStyle?: string
+  magicVideoSlides?: MagicVideoSlideItem[]
 }
 
 export interface PollVoteRecord {

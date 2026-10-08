@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-08T07:08:47.831Z",
+  "generatedAt": "2026-10-08T07:46:58.541Z",
   "collections": [
     {
       "name": "users",
@@ -6138,6 +6138,178 @@
       "indexes": [
         "CREATE INDEX idx_magic_casts_course ON magic_casts (course_slug)",
         "CREATE INDEX idx_magic_casts_module ON magic_casts (module_id)"
+      ]
+    },
+    {
+      "name": "magic_videos",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "course_slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "course_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "module_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "script",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "avatar",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "style",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duration_seconds",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "slides",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_magic_videos_course ON magic_videos (course_slug)",
+        "CREATE INDEX idx_magic_videos_module ON magic_videos (module_id)"
+      ]
+    },
+    {
+      "name": "course_carousels",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "course_slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "module_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "carousel_style",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "slides",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "slide_images",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_course_carousels_course ON course_carousels (course_slug)",
+        "CREATE INDEX idx_course_carousels_module ON course_carousels (module_id)"
       ]
     }
   ]

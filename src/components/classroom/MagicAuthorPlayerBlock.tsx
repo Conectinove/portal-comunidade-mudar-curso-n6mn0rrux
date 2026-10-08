@@ -12,6 +12,13 @@ import {
   Loader2,
   Check,
   ExternalLink,
+  Code2,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  Play,
+  Pause,
+  Video,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -532,7 +539,7 @@ export function MagicAuthorPlayerBlock({
   // 5. TAREFA / ENTREGA (ASSIGNMENT)
   if (block.type === 'assignment') {
     return (
-      <div className="my-6 rounded-2xl border border-emerald-300 dark:border-emerald-800/70 bg-gradient-to-br from-emerald-50/70 via-white to-slate-50/50 dark:from-emerald-950/20 dark:via-slate-900/50 dark:to-slate-950 p-5 shadow-sm space-y-4">
+      <div className="my-6 rounded-2xl border border-emerald-300 dark:border-emerald-800/70 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/50 dark:from-emerald-950/30 dark:via-slate-900/50 dark:to-slate-950 p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-emerald-200 dark:border-emerald-900/40">
           <div className="flex items-center gap-2">
             <span className="p-1.5 rounded-lg bg-emerald-600/10 text-emerald-600 dark:text-emerald-400">
@@ -627,5 +634,297 @@ export function MagicAuthorPlayerBlock({
     )
   }
 
+  // 6. CONTEÚDO EMBED (CAPTURA 2)
+  if (block.type === 'embed') {
+    const embedSrc = block.embedUrl || block.url
+    if (!embedSrc) return null
+
+    return (
+      <div className="my-6 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm space-y-2">
+        {block.title && (
+          <div className="px-4 pt-3 flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+            <Code2 className="h-3.5 w-3.5 text-violet-500" />
+            <span>{block.title}</span>
+          </div>
+        )}
+        <div
+          className="w-full relative"
+          style={{ height: block.embedHeight || '400px', minHeight: '260px' }}
+        >
+          <iframe
+            src={embedSrc}
+            title={block.title || 'Conteúdo Integrado'}
+            className="w-full h-full border-0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
+      </div>
+    )
+  }
+
+  // 7. CARROSSEL DE IMAGENS E SLIDES (CAPTURA 3)
+  if (block.type === 'carousel') {
+    return <CarouselPlayerItem block={block} />
+  }
+
+  // 8. MAGICVIDEO APRESENTAÇÃO COM AVATAR E SLIDES (CAPTURA 1)
+  if (block.type === 'magicvideo') {
+    return <MagicVideoPlayerItem block={block} />
+  }
+
   return null
+}
+
+/**
+ * Subcomponente de Player de Carrossel para o Aluno (suporta full_overlay e centered_bottom)
+ */
+function CarouselPlayerItem({ block }: { block: MagicAuthorBlock }) {
+  const slides = block.carouselSlides || []
+  const [currentIndex, setCurrentIndex] = useState(0)
+
+  if (slides.length === 0) return null
+
+  const currentSlide = slides[currentIndex] || slides[0]
+  const isFullOverlay = (block.carouselStyle || 'full_overlay') === 'full_overlay'
+
+  return (
+    <div className="my-6 rounded-2xl overflow-hidden border border-violet-200 dark:border-violet-800/60 bg-slate-950 shadow-md">
+      {isFullOverlay ? (
+        <div className="relative aspect-video w-full flex flex-col justify-end p-5 sm:p-7">
+          <img
+            src={currentSlide.imageUrl}
+            alt={currentSlide.caption || 'Slide'}
+            className="absolute inset-0 w-full h-full object-cover brightness-60"
+          />
+          <div className="relative z-10 space-y-2 max-w-xl">
+            {currentSlide.caption && (
+              <span className="text-[11px] font-black uppercase tracking-wider text-pink-300 bg-black/60 px-2.5 py-1 rounded-md backdrop-blur-xs">
+                {currentSlide.caption}
+              </span>
+            )}
+            {currentSlide.text && (
+              <p className="text-sm sm:text-base font-bold text-white drop-shadow-md leading-relaxed">
+                {currentSlide.text}
+              </p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="p-5 sm:p-6 space-y-4 text-center">
+          <div className="aspect-video w-full max-w-xl mx-auto rounded-xl overflow-hidden bg-slate-900 border border-slate-800">
+            <img
+              src={currentSlide.imageUrl}
+              alt={currentSlide.caption || 'Slide'}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="space-y-1 max-w-xl mx-auto">
+            {currentSlide.caption && (
+              <h4 className="text-sm font-bold text-white">{currentSlide.caption}</h4>
+            )}
+            {currentSlide.text && (
+              <p className="text-xs text-slate-300 leading-relaxed">{currentSlide.text}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Controles de Navegação */}
+      <div className="p-3 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={currentIndex === 0}
+          onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+          className="h-8 px-3 text-slate-300 hover:text-white rounded-lg text-xs font-bold gap-1"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span>Anterior</span>
+        </Button>
+
+        <div className="flex items-center gap-1.5">
+          {slides.map((_, dot) => (
+            <button
+              key={dot}
+              type="button"
+              onClick={() => setCurrentIndex(dot)}
+              className={cn(
+                'h-2 rounded-full transition-all',
+                currentIndex === dot ? 'w-5 bg-pink-500' : 'w-2 bg-slate-700',
+              )}
+            />
+          ))}
+        </div>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={currentIndex >= slides.length - 1}
+          onClick={() => setCurrentIndex((i) => Math.min(slides.length - 1, i + 1))}
+          className="h-8 px-3 text-slate-300 hover:text-white rounded-lg text-xs font-bold gap-1"
+        >
+          <span>Próximo</span>
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Subcomponente de Player MagicVideo para o Aluno (Slides sincronizados + Narração TTS com avatar)
+ */
+function MagicVideoPlayerItem({ block }: { block: MagicAuthorBlock }) {
+  const slides = block.magicVideoSlides || []
+  const avatar = block.magicVideoAvatar
+  const [slideIdx, setSlideIdx] = useState(0)
+  const [isPlaying, setIsPlaying] = useState(false)
+
+  const handleTogglePlay = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      toast.warning('Síntese vocal (TTS) não disponível no seu navegador.')
+      return
+    }
+
+    if (isPlaying) {
+      window.speechSynthesis.cancel()
+      setIsPlaying(false)
+      return
+    }
+
+    const textToSpeak = block.magicVideoScript?.trim()
+    if (!textToSpeak) {
+      toast.error('Este vídeo não possui roteiro para narração.')
+      return
+    }
+
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(textToSpeak)
+    utterance.lang = 'pt-BR'
+    utterance.rate = 1.05
+
+    utterance.onstart = () => setIsPlaying(true)
+    utterance.onend = () => setIsPlaying(false)
+    utterance.onerror = () => setIsPlaying(false)
+
+    window.speechSynthesis.speak(utterance)
+  }
+
+  const currentSlide = slides[slideIdx] || {
+    title: block.title || block.magicVideoTitle || 'Apresentação Virtual',
+    content: block.magicVideoScript || 'Acompanhe a apresentação desta videoaula.',
+  }
+
+  return (
+    <div className="my-6 rounded-2xl overflow-hidden border border-fuchsia-800/60 bg-gradient-to-br from-slate-950 via-violet-950/40 to-slate-950 shadow-xl">
+      <div className="p-4 sm:p-5 border-b border-violet-900/40 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-violet-600 to-pink-500 flex items-center justify-center text-white shadow-md">
+            <Video className="h-4 w-4" />
+          </div>
+          <div>
+            <h3 className="text-sm font-black text-white">
+              {block.title || block.magicVideoTitle || 'Videoaula com Apresentador Virtual'}
+            </h3>
+            <p className="text-[11px] text-fuchsia-300">
+              Apresentação didática narrada por {avatar?.name || 'Clarice Mendes'}
+            </p>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          onClick={handleTogglePlay}
+          className="h-8 px-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-pink-500 hover:opacity-95 text-white text-xs font-bold gap-1.5 shadow-md"
+        >
+          {isPlaying ? (
+            <>
+              <Pause className="h-3.5 w-3.5" />
+              <span>Pausar</span>
+            </>
+          ) : (
+            <>
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>Ouvir Aula</span>
+            </>
+          )}
+        </Button>
+      </div>
+
+      {/* Área do Slide */}
+      <div className="relative aspect-video w-full flex flex-col justify-between p-5 sm:p-6 bg-slate-950/90">
+        <div className="flex items-center justify-between z-10">
+          <span className="text-[10px] font-black uppercase tracking-wider text-pink-400 bg-slate-900/80 px-2 py-0.5 rounded border border-slate-800">
+            Slide {slideIdx + 1} de {slides.length || 1}
+          </span>
+          <div className="flex items-center gap-1">
+            {slides.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setSlideIdx(i)}
+                className={cn(
+                  'w-2 h-2 rounded-full transition-all',
+                  slideIdx === i ? 'w-4 bg-pink-500' : 'bg-slate-700',
+                )}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2 max-w-lg z-10 py-3">
+          <h4 className="text-base sm:text-xl font-black text-white">{currentSlide.title}</h4>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            {currentSlide.content}
+          </p>
+        </div>
+
+        {/* Avatar Sobreposto */}
+        <div className="absolute right-4 bottom-4 z-10 flex items-center gap-2.5 bg-slate-900/90 border border-violet-700/60 p-2 rounded-2xl backdrop-blur-md shadow-lg">
+          <img
+            src={avatar?.avatarUrl || 'https://img.usecurling.com/ppl/medium?gender=female&seed=42'}
+            alt={avatar?.name || 'Avatar'}
+            className="w-11 h-11 rounded-xl object-cover border-2 border-fuchsia-500 shrink-0"
+          />
+          <div className="hidden sm:block text-left pr-1">
+            <span className="text-[11px] font-bold text-white block">
+              {avatar?.name || 'Clarice Mendes'}
+            </span>
+            <span className="text-[9px] text-fuchsia-300">Instrutor Virtual</span>
+          </div>
+        </div>
+
+        {/* Controles de slide */}
+        <div className="flex items-center gap-2 z-10 pt-2 border-t border-white/10">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={slideIdx === 0}
+            onClick={() => setSlideIdx((i) => Math.max(0, i - 1))}
+            className="h-7 w-7 text-slate-300 hover:text-white"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={slideIdx >= slides.length - 1}
+            onClick={() => setSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
+            className="h-7 w-7 text-slate-300 hover:text-white"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+          <span className="text-[10px] text-slate-400 ml-auto">
+            {isPlaying ? 'Narração em andamento...' : 'Use os botões para navegar entre os slides'}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
 }

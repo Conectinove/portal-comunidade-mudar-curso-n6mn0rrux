@@ -46,6 +46,9 @@ import type {
   QuizRecord,
 } from '@/types/community'
 import { MagicAuthorBlockItem } from '@/components/classroom/MagicAuthorBlockItem'
+import { MagicVideoModal } from '@/components/classroom/MagicVideoModal'
+import { MagicEmbedModal } from '@/components/classroom/MagicEmbedModal'
+import { MagicCarouselModal } from '@/components/classroom/MagicCarouselModal'
 import {
   getCourseModuleBlocks,
   saveCourseModuleBlocks,
@@ -382,6 +385,97 @@ function InsertBetweenBlockDivider({ index, onInsertBlock }: InsertBetweenBlockD
                   <span className="font-semibold flex-1">Áudio / Podcast</span>
                   <span className="text-[10px] text-slate-400">MP3 ou streaming</span>
                 </button>
+
+                {/* Opção Embed Direto */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSelect(
+                      {
+                        type: 'embed',
+                        title: 'Conteúdo Integrado',
+                        embedCode:
+                          "<iframe src='https://www.youtube.com/embed/dQw4w9WgXcQ' width='100%' height='400'></iframe>",
+                        embedUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+                        embedHeight: '400px',
+                      },
+                      'Conteúdo Embed',
+                    )
+                  }
+                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                >
+                  <span className="font-mono text-violet-400 font-bold">&lt;/&gt;</span>
+                  <span className="font-semibold flex-1">Conteúdo Embed</span>
+                  <span className="text-[10px] text-slate-400">SlideShare / Spotify</span>
+                </button>
+
+                {/* Opção Carrossel */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSelect(
+                      {
+                        type: 'carousel',
+                        carouselStyle: 'full_overlay',
+                        carouselSlides: [
+                          {
+                            id: `cs_${Date.now()}_1`,
+                            imageUrl: 'https://img.usecurling.com/p/1200/675?q=education',
+                            caption: 'Slide 1: Introdução',
+                            text: 'Visão geral e metas da aula.',
+                          },
+                          {
+                            id: `cs_${Date.now()}_2`,
+                            imageUrl: 'https://img.usecurling.com/p/1200/675?q=technology',
+                            caption: 'Slide 2: Prática',
+                            text: 'Passo a passo com melhores práticas.',
+                          },
+                        ],
+                      },
+                      'Carrossel',
+                    )
+                  }
+                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                >
+                  <Layers className="h-3.5 w-3.5 text-pink-400 shrink-0" />
+                  <span className="font-semibold flex-1">Carrossel</span>
+                  <span className="text-[10px] text-slate-400">Slides & imagens</span>
+                </button>
+
+                {/* Opção MagicVideo */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSelect(
+                      {
+                        type: 'magicvideo',
+                        title: 'Videoaula com Apresentador Virtual',
+                        magicVideoScript: 'Olá e seja muito bem-vindo a esta aula prática!',
+                        magicVideoTitle: 'Videoaula Prática',
+                        magicVideoAvatar: {
+                          id: 'avatar-clarice',
+                          name: 'Clarice Mendes',
+                          gender: 'female',
+                          role: 'Instrutora de Negócios e Marketing',
+                          avatarUrl: 'https://img.usecurling.com/ppl/medium?gender=female&seed=42',
+                        },
+                        magicVideoStyle: 'professional',
+                        magicVideoSlides: [
+                          {
+                            title: 'Objetivos da Aula',
+                            content: 'Compreensão prática e execução no mercado.',
+                          },
+                        ],
+                      },
+                      'MagicVideo',
+                    )
+                  }
+                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                >
+                  <Video className="h-3.5 w-3.5 text-fuchsia-400 shrink-0" />
+                  <span className="font-semibold flex-1 text-fuchsia-300">MagicVideo</span>
+                  <span className="text-[10px] text-fuchsia-400">Avatar & TTS</span>
+                </button>
               </div>
             </div>
 
@@ -572,6 +666,11 @@ export function MagicAuthorModal({
 
   // Bloco selecionado para indicar ponto de inserção (fallback: final)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
+
+  // Controle de abertura dos 3 modais solicitados nas capturas
+  const [magicVideoModalOpen, setMagicVideoModalOpen] = useState(false)
+  const [embedModalOpen, setEmbedModalOpen] = useState(false)
+  const [carouselModalOpen, setCarouselModalOpen] = useState(false)
 
   // Controle de abertura dos popovers
   const [textPopoverOpen, setTextPopoverOpen] = useState(false)
@@ -1935,6 +2034,66 @@ export function MagicAuthorModal({
                       </span>
                     </div>
                   </button>
+
+                  {/* Captura 2: Conteúdo Embed Avançado (SlideShare, Spotify, YouTube, etc) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMediasPopoverOpen(false)
+                      setEmbedModalOpen(true)
+                    }}
+                    className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                  >
+                    <span className="font-mono text-violet-400 font-bold">&lt;/&gt;</span>
+                    <div>
+                      <span className="font-bold block text-violet-300">
+                        Inserir Conteúdo Embed
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        SlideShare, Spotify, H5P, iframe ou URL direta
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* Captura 3: Configurar Carrossel */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMediasPopoverOpen(false)
+                      setCarouselModalOpen(true)
+                    }}
+                    className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                  >
+                    <Layers className="h-4 w-4 text-pink-400 shrink-0" />
+                    <div>
+                      <span className="font-bold block text-pink-300">Configurar Carrossel</span>
+                      <span className="text-[10px] text-slate-400">
+                        Upload, IA ou URL com 2 estilos e slides reordenáveis
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* Captura 1: MagicVideo */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMediasPopoverOpen(false)
+                      setMagicVideoModalOpen(true)
+                    }}
+                    className="w-full text-left p-2 rounded-xl bg-gradient-to-r from-violet-950/60 to-fuchsia-950/60 hover:from-violet-900/80 hover:to-fuchsia-900/80 border border-fuchsia-800/40 flex items-center gap-2.5 text-xs text-white transition-all shadow-sm"
+                  >
+                    <div className="w-5 h-5 rounded-lg bg-gradient-to-tr from-violet-600 to-pink-500 flex items-center justify-center text-white shrink-0">
+                      <Video className="h-3 w-3" />
+                    </div>
+                    <div>
+                      <span className="font-black block text-fuchsia-300">
+                        MagicVideo (Avatar IA)
+                      </span>
+                      <span className="text-[10px] text-slate-300">
+                        Vídeo com apresentador virtual e narração em 4 etapas
+                      </span>
+                    </div>
+                  </button>
                 </div>
               </div>
             </PopoverContent>
@@ -2229,6 +2388,57 @@ export function MagicAuthorModal({
           </Button>
         </div>
       </div>
+
+      {/* MODAL 1: MAGICVIDEO (CAPTURA 1) */}
+      <MagicVideoModal
+        open={magicVideoModalOpen}
+        onClose={() => setMagicVideoModalOpen(false)}
+        moduleTitle={activeModule.title}
+        moduleDescription={activeModule.description}
+        courseSlug="domine-informatica"
+        moduleId={activeModuleId}
+        onSaveBlock={(data) => {
+          insertBlock({
+            type: 'magicvideo',
+            title: data.title,
+            magicVideoScript: data.magicVideoScript,
+            magicVideoTitle: data.magicVideoTitle,
+            magicVideoAvatar: data.magicVideoAvatar,
+            magicVideoStyle: data.magicVideoStyle,
+            magicVideoSlides: data.magicVideoSlides,
+          })
+          toast.success('MagicVideo inserido com sucesso!')
+        }}
+      />
+
+      {/* MODAL 2: INSERIR CONTEÚDO EMBED (CAPTURA 2) */}
+      <MagicEmbedModal
+        open={embedModalOpen}
+        onClose={() => setEmbedModalOpen(false)}
+        onInsertEmbed={(data) => {
+          insertBlock({
+            type: 'embed',
+            title: data.title || 'Conteúdo Integrado',
+            embedCode: data.embedCode,
+            embedUrl: data.embedUrl,
+            embedHeight: data.embedHeight,
+          })
+        }}
+      />
+
+      {/* MODAL 3: CONFIGURAR CARROSSEL (CAPTURA 3) */}
+      <MagicCarouselModal
+        open={carouselModalOpen}
+        onClose={() => setCarouselModalOpen(false)}
+        moduleTitle={activeModule.title}
+        onSaveCarousel={(data) => {
+          insertBlock({
+            type: 'carousel',
+            carouselStyle: data.carouselStyle,
+            carouselSlides: data.carouselSlides,
+          })
+        }}
+      />
     </div>
   )
 }
