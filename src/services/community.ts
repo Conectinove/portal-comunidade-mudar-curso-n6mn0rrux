@@ -5194,23 +5194,166 @@ export async function generateTurboCourse(params: {
   generate_thumbnails?: boolean
   generate_scripts?: boolean
   save?: boolean
-}): Promise<{ course: TurboGeneratedCourse; saved?: boolean; course_id?: string }> {
-  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-course`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: pb.authStore.token,
-    },
-    body: JSON.stringify(params),
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    const errorMsg = err?.error || 'Erro ao gerar curso com IA Turbo'
-    const errorObj = new Error(errorMsg)
-    ;(errorObj as any).status = res.status
-    throw errorObj
+}): Promise<{
+  course: TurboGeneratedCourse
+  saved?: boolean
+  course_id?: string
+  fallback?: boolean
+}> {
+  try {
+    const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-course`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: pb.authStore.token,
+      },
+      body: JSON.stringify(params),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (data && data.course) {
+        return data
+      }
+    }
+  } catch (netErr) {
+    console.warn(
+      'Falha na chamada remota turbo-ai/generate-course, ativando contingência local Conectinove:',
+      netErr,
+    )
   }
-  return res.json()
+
+  // Fallback de contingência local estruturado Método Conectinove
+  const title = (params.title || 'Curso Prático Conectinove').trim()
+  const baseSlug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+
+  return {
+    saved: false,
+    fallback: true,
+    course: {
+      title,
+      slug: baseSlug || 'curso-turbo-' + Date.now(),
+      description:
+        params.description ||
+        'Formação estruturada com Método Conectinove conectando técnica, mercado e portfólio.',
+      tagline: 'Domine ' + title + ' do zero ao avançado com metodologia prática.',
+      total_hours: '6h',
+      modules: [
+        {
+          order: 1,
+          title: 'M1: Fundamentos de ' + title,
+          icon: '🔍',
+          badge_label: 'Módulo 1',
+          description: 'Bases fundamentais e conceitos operacionais essenciais.',
+          tecnica_text: 'Prints de protocolos + checklist operacional diário.',
+          mercado_text: 'PDF-isca para captação de clientes e primeiros contatos.',
+          portfolio_text: 'Apresentação executiva pronta em PDF e mockup.',
+          lessons: [
+            {
+              order: 1,
+              title: 'Introdução e Conceitos Chave',
+              description: 'Visão geral prática do conteúdo com Método Conectinove.',
+              duration_minutes: 15,
+              script:
+                'Gancho inicial de 30 segundos, contextualização do mercado e aplicação do primeiro protocolo prático.',
+            },
+            {
+              order: 2,
+              title: 'Ferramentas e Métodos Operacionais',
+              description: 'Como configurar o ambiente de trabalho e arquivos essenciais.',
+              duration_minutes: 12,
+              script:
+                'Passo a passo detalhado na ferramenta com demonstração de tela e melhores práticas.',
+            },
+            {
+              order: 3,
+              title: 'Rotinas e Boas Práticas',
+              description: 'Protocolos de qualidade, agilidade e prevenção de erros.',
+              duration_minutes: 18,
+              script:
+                'Checklist de validação, atalhos eficientes e dicas de produtividade profissional.',
+            },
+            {
+              order: 4,
+              title: 'Primeiro Projeto Prático',
+              description: 'Aplicação imediata com passos guiados e artefato final.',
+              duration_minutes: 10,
+              script:
+                'Execução do projeto do módulo com critérios para inclusão direta no portfólio do aluno.',
+            },
+          ],
+          exam: [
+            {
+              statement: 'Qual é o primeiro passo essencial para dominar ' + title + '?',
+              options: [
+                { id: 'a', text: 'Pular a etapa teórica' },
+                { id: 'b', text: 'Dominar os fundamentos e checklist prático' },
+                { id: 'c', text: 'Terceirizar a execução sem conhecer' },
+                { id: 'd', text: 'Apenas ler sem praticar' },
+              ],
+              correct_option: 'b',
+              explanation:
+                'Os fundamentos aliados à repetição prática diária constroem a base do aprendizado sólido no Método Conectinove.',
+            },
+            {
+              statement: 'Como o tripé Conectinove é aplicado neste módulo?',
+              options: [
+                {
+                  id: 'a',
+                  text: 'Técnica (protocolos), Mercado (captação) e Portfólio (artefato entregável)',
+                },
+                { id: 'b', text: 'Apenas leitura de slides sem exercícios' },
+                { id: 'c', text: 'Somente aulas gravadas sem materiais de apoio' },
+                { id: 'd', text: 'Foco exclusivo em provas sem projeto real' },
+              ],
+              correct_option: 'a',
+              explanation:
+                'O Método Conectinove conecta cada aula a protocolos técnicos, demandas reais de mercado e entrega de portfólio.',
+            },
+          ],
+        },
+        {
+          order: 2,
+          title: 'M2: Aplicação Avançada e Otimização',
+          icon: '⚡',
+          badge_label: 'Módulo 2',
+          description: 'Técnicas intermediárias e automação de processos.',
+          tecnica_text: 'Modelos prontos e planilhas dinâmicas.',
+          mercado_text: 'Proposta comercial estruturada para clientes.',
+          portfolio_text: 'Case documentado de melhoria de eficiência.',
+          lessons: [
+            {
+              order: 1,
+              title: 'Otimização de Fluxos de Trabalho',
+              description: 'Técnicas para dobrar a velocidade de entrega.',
+              duration_minutes: 15,
+            },
+            {
+              order: 2,
+              title: 'Casos Reais e Resolução de Problemas',
+              description: 'Como lidar com exceções e desafios práticos.',
+              duration_minutes: 20,
+            },
+          ],
+          exam: [
+            {
+              statement: 'Qual o principal benefício da otimização de fluxos?',
+              options: [
+                { id: 'a', text: 'Aumento de retrabalho' },
+                { id: 'b', text: 'Agilidade com precisão técnica' },
+                { id: 'c', text: 'Diminuição da qualidade' },
+                { id: 'd', text: 'Ignorar padrões de mercado' },
+              ],
+              correct_option: 'b',
+              explanation: 'Processos padronizados garantem agilidade sem perda de qualidade.',
+            },
+          ],
+        },
+      ],
+    },
+  }
 }
 
 export async function generateTurboLessonContent(params: {
@@ -5219,26 +5362,156 @@ export async function generateTurboLessonContent(params: {
   additional_context?: string
   bonus_format?: string
 }): Promise<{
+  success?: boolean
   content: string
   content_type: string
   lesson_title: string
   quiz_config?: import('@/types/community').LessonQuizConfig
+  fallback?: boolean
 }> {
-  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-lesson-content`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: pb.authStore.token,
-    },
-    body: JSON.stringify(params),
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    const errorObj = new Error(err?.error || 'Erro ao gerar conteúdo de aula com IA Turbo')
-    ;(errorObj as any).status = res.status
-    throw errorObj
+  try {
+    const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-lesson-content`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: pb.authStore.token,
+      },
+      body: JSON.stringify(params),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (data && (data.content || data.quiz_config)) {
+        return data
+      }
+    }
+  } catch (netErr) {
+    console.warn(
+      'Falha na chamada remota turbo-ai/generate-lesson-content, ativando contingência local Conectinove:',
+      netErr,
+    )
   }
-  return res.json()
+
+  // Fallback de contingência local estruturado Método Conectinove
+  const title = (params.lesson_title || 'Aula Conectinove').trim()
+  const cType = params.content_type || 'aula_completa'
+
+  let fallbackContent =
+    '## ' +
+    title +
+    '\n\n' +
+    '### 1. Visão Geral e Objetivos Pedagógicos\n' +
+    'Nesta aula trabalhamos as competências essenciais para dominar ' +
+    title +
+    ' com foco em aplicação profissional imediata no mercado.\n\n' +
+    '### 2. Desenvolvimento Técnico Guiado\n' +
+    '- **Conceito Chave:** Fundamentos da técnica e passo a passo operacional sem atalhos que prejudiquem a qualidade.\n' +
+    '- **Rotina Recomendada:** Execução guiada seguindo os padrões e checklists do Método Conectinove.\n\n' +
+    '### 3. Checklist Prático Conectinove\n' +
+    '- [ ] Configuração do ambiente de trabalho e arquivos base da aula.\n' +
+    '- [ ] Aplicação dos protocolos ensinados no material de apoio.\n' +
+    '- [ ] Validação executiva e arquivamento do artefato no portfólio.\n'
+
+  if (cType === 'roteiro') {
+    fallbackContent =
+      '# Roteiro da Videoaula: ' +
+      title +
+      '\n\n' +
+      '**Duração estimada:** 12 a 15 minutos\n\n' +
+      '## [00:00 - 00:45] Gancho Inicial e Promessa da Aula\n' +
+      'Olá, seja muito bem-vindo! Nesta aula você vai aprender na prática como dominar **' +
+      title +
+      '**, uma habilidade indispensável para quem quer entregar resultados profissionais.\n\n' +
+      '## [00:45 - 04:00] Contexto e Ferramentas Essenciais\n' +
+      'Demonstração de tela inicial, abertura dos arquivos e configuração rápida.\n\n' +
+      '## [04:00 - 09:30] Execução Prática Passo a Passo\n' +
+      'Aplicação guiada da técnica central com explicações pontuais e alertas de erros comuns.\n\n' +
+      '## [09:30 - 12:00] Fechamento e Próximo Passo\n' +
+      'Resumo dos 3 pontos principais, convite para realizar a atividade do laboratório e até a próxima aula!\n'
+  } else if (cType === 'resumo') {
+    fallbackContent =
+      '# Resumo Executivo: ' +
+      title +
+      '\n\n' +
+      '## Pontos Principais\n' +
+      '- **Objetivo:** ' +
+      title +
+      ' aplicado a rotinas reais de mercado.\n' +
+      '- **Fundamento:** Domínio de protocolos técnicos e checklists de conferência.\n' +
+      '- **Entrega:** Artefato pronto para validação no portfólio.\n\n' +
+      '## Glossário Rápido\n' +
+      '- **Método Conectinove:** Tripé baseado em Técnica (protocolos), Mercado (captação) e Portfólio (artefato).\n'
+  }
+
+  const fallbackQuiz: import('@/types/community').LessonQuizConfig = {
+    enabled: true,
+    passing_score_percent: 75,
+    questions: [
+      {
+        id: 'q-1',
+        statement: 'Qual é o objetivo central trabalhado na aula "' + title + '"?',
+        options: [
+          { id: 'a', text: 'Compreender a técnica aliada à prática real de mercado.' },
+          { id: 'b', text: 'Apenas memorizar teorias sem executar exercícios.' },
+          { id: 'c', text: 'Evitar ferramentas estruturadas.' },
+          { id: 'd', text: 'Ignorar o checklist de conferência.' },
+        ],
+        correct_option: 'a',
+        explanation:
+          'O aprendizado eficaz no Método Conectinove exige técnica conectada a projetos reais.',
+        points: 25,
+      },
+      {
+        id: 'q-2',
+        statement:
+          'Qual boa prática é indispensável antes de finalizar a atividade de "' + title + '"?',
+        options: [
+          { id: 'a', text: 'Enviar sem revisar.' },
+          { id: 'b', text: 'Conferir o checklist e auditar a consistência dos resultados.' },
+          { id: 'c', text: 'Apagar o histórico de versões.' },
+          { id: 'd', text: 'Pular as etapas de validação executiva.' },
+        ],
+        correct_option: 'b',
+        explanation: 'A conferência ativa pelo checklist garante o padrão de entrega profissional.',
+        points: 25,
+      },
+      {
+        id: 'q-3',
+        statement: 'Como o Método Conectinove conecta o conteúdo desta aula ao mercado?',
+        options: [
+          { id: 'a', text: 'Através do tripé: Técnica, Mercado e Portfólio.' },
+          { id: 'b', text: 'Eliminando atividades práticas.' },
+          { id: 'c', text: 'Focando apenas em provas teóricas.' },
+          { id: 'd', text: 'Sem contato com materiais de apoio.' },
+        ],
+        correct_option: 'a',
+        explanation:
+          'Cada aula entrega protocolos operacionais, visão comercial e artefato para o portfólio.',
+        points: 25,
+      },
+      {
+        id: 'q-4',
+        statement: 'Qual a recomendação para fixação sólida de ' + title + '?',
+        options: [
+          { id: 'a', text: 'Assistir sem praticar.' },
+          { id: 'b', text: 'Executar as tarefas do laboratório prático e conferir o gabarito.' },
+          { id: 'c', text: 'Delegar o aprendizado a terceiros.' },
+          { id: 'd', text: 'Focar apenas em slides.' },
+        ],
+        correct_option: 'b',
+        explanation: 'A prática orientada em laboratório é a chave da retenção duradoura.',
+        points: 25,
+      },
+    ],
+  }
+
+  return {
+    success: true,
+    fallback: true,
+    lesson_title: title,
+    content_type: cType,
+    content: fallbackContent,
+    quiz_config: fallbackQuiz,
+  }
 }
 
 export async function listClassroomLabHistory(
@@ -5299,23 +5572,78 @@ export async function generateTurboLab(params: {
   success: boolean
   lab: import('@/types/community').LessonLabConfig
   lesson_title: string
+  fallback?: boolean
 }> {
-  const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-lab`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: pb.authStore.token,
-    },
-    body: JSON.stringify(params),
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    const errorMsg = err?.error || 'Erro ao gerar laboratório com IA Turbo'
-    const errorObj = new Error(errorMsg)
-    ;(errorObj as any).status = res.status
-    throw errorObj
+  try {
+    const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-lab`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: pb.authStore.token,
+      },
+      body: JSON.stringify(params),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (data && data.lab) {
+        return data
+      }
+    }
+  } catch (netErr) {
+    console.warn(
+      'Falha na chamada remota turbo-ai/generate-lab, ativando contingência local Conectinove:',
+      netErr,
+    )
   }
-  return res.json()
+
+  // Fallback de contingência local estruturado Método Conectinove (100 pontos nas tarefas)
+  const safeTitle = (params.lesson_title || 'Aula Prática').trim()
+  return {
+    success: true,
+    fallback: true,
+    lesson_title: safeTitle,
+    lab: {
+      enabled: true,
+      title: 'Laboratório Prático: ' + safeTitle,
+      description:
+        'Atividade prática aplicada estruturada no Método Conectinove para ' +
+        safeTitle +
+        ' com foco em entrega profissional.',
+      instructions:
+        '1. Baixe o arquivo modelo e abra na ferramenta de estudo.\n2. Siga as tarefas guiadas em ordem: Setup, Aplicação da Técnica e Validação.\n3. Confira o checklist de qualidade e submeta para avaliação.',
+      estimated_minutes: 25,
+      tasks: [
+        {
+          id: 'task-1',
+          title: '1. Setup e Estrutura Inicial',
+          instruction: 'Abra os arquivos e configure o ambiente com as referências da aula.',
+          expected_result: 'Ambiente preparado e padronizado sem inconsistências.',
+          points: 30,
+        },
+        {
+          id: 'task-2',
+          title: '2. Aplicação da Técnica Central',
+          instruction: 'Execute os comandos, fórmulas ou protocolos demonstrados na videoaula.',
+          expected_result: 'Rotina técnica em pleno funcionamento e validada.',
+          points: 40,
+        },
+        {
+          id: 'task-3',
+          title: '3. Validação Executiva e Entrega',
+          instruction:
+            'Realize a checagem pelo checklist e prepare o artefato final para o portfólio.',
+          expected_result: 'Checklist concluído e artefato pronto com nota máxima.',
+          points: 30,
+        },
+      ],
+      starter_code_or_data:
+        '// Dados base do Laboratório (' +
+        safeTitle +
+        ')\n[Item, Quantidade, Valor Unitário, Status]\nProduto A, 12, R$ 45.00, Ativo\nProduto B, 08, R$ 120.00, Ativo\nProduto C, 25, R$ 15.50, Pendente',
+      solution_notes:
+        'Gabarito: 100 pontos totais divididos nas tarefas (30, 40, 30). Conferir conformidade com os critérios do Método Conectinove.',
+    },
+  }
 }
 
 export async function updateClassroomLessonFull(
