@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-08T02:54:43.872Z",
+  "generatedAt": "2026-10-08T03:13:07.259Z",
   "collections": [
     {
       "name": "users",
@@ -5721,6 +5721,12 @@
         },
         {
           "name": "idcard_template",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "module_blocks",
           "type": "json",
           "required": false,
           "system": false

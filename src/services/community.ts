@@ -5083,6 +5083,49 @@ export async function saveCourseIdCardTemplate(
   }
 }
 
+export async function getCourseModuleBlocks(
+  courseSlug = 'domine-informatica',
+): Promise<Record<string, import('@/types/community').MagicAuthorBlock[]>> {
+  try {
+    const custom = await pb
+      .collection('course_customizations')
+      .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+        `course_slug = "${courseSlug}"`,
+        { requestKey: null },
+      )
+    if (custom?.module_blocks && typeof custom.module_blocks === 'object') {
+      return custom.module_blocks
+    }
+  } catch {
+    /* fallback to defaults */
+  }
+  return {}
+}
+
+export async function saveCourseModuleBlocks(
+  moduleBlocks: Record<string, import('@/types/community').MagicAuthorBlock[]>,
+  courseSlug = 'domine-informatica',
+): Promise<void> {
+  const existingCustom = await pb
+    .collection('course_customizations')
+    .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+      `course_slug = "${courseSlug}"`,
+      { requestKey: null },
+    )
+    .catch(() => null)
+
+  if (existingCustom?.id) {
+    await pb.collection('course_customizations').update(existingCustom.id, {
+      module_blocks: moduleBlocks,
+    })
+  } else {
+    await pb.collection('course_customizations').create({
+      course_slug: courseSlug,
+      module_blocks: moduleBlocks,
+    })
+  }
+}
+
 export interface TurboSuggestionItem {
   title: string
   description: string

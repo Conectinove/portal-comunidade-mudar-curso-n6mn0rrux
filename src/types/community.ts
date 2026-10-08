@@ -1800,6 +1800,38 @@ export interface CourseIdCardTemplate {
   backTemplate?: CourseIdCardBackTemplate
 }
 
+export type MagicAuthorBlockType =
+  | 'paragraph'
+  | 'heading'
+  | 'quote'
+  | 'list'
+  | 'divider'
+  | 'spacer'
+  | 'divider-title'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'gallery'
+
+export interface MagicAuthorBlock {
+  id: string
+  type: MagicAuthorBlockType
+  content?: string
+  title?: string
+  subtitle?: string
+  level?: 1 | 2 | 3
+  quoteAuthor?: string
+  listType?: 'bullet' | 'ordered'
+  listItems?: string[]
+  dividerVariant?: 'simple' | 'gradient' | 'spacer' | 'with-title'
+  dividerTitle?: string
+  spacerHeight?: 'sm' | 'md' | 'lg'
+  url?: string
+  caption?: string
+  aspectRatio?: '16/9' | '4/3' | '1/1'
+  images?: Array<{ url: string; caption?: string }>
+}
+
 export interface CourseCustomizationRecord {
   id?: string
   course_slug: string
@@ -1808,6 +1840,7 @@ export interface CourseCustomizationRecord {
   course_settings?: Partial<CourseHeaderSettings>
   certificate_template?: CourseCertificateTemplate
   idcard_template?: CourseIdCardTemplate
+  module_blocks?: Record<string, MagicAuthorBlock[]>
   created?: string
   updated?: string
 }
