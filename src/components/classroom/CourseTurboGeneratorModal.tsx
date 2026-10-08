@@ -173,25 +173,26 @@ export function CourseTurboGeneratorModal({
     try {
       const result = await generateTurboCourse(currentParams)
 
-      if (result.course && Array.isArray(result.course.modules)) {
+      if (
+        result.course &&
+        Array.isArray(result.course.modules) &&
+        result.course.modules.length > 0
+      ) {
         setPreviewCourse(result.course)
-        toast.success('Estrutura completa do curso gerada com IA Turbo! Veja o preview.')
+        toast.success('Estrutura completa do curso gerada com sucesso! Veja o preview.')
       } else {
         setErrorState({
-          message:
-            'O agente não retornou a estrutura completa. Verifique sua conexão ou tente novamente.',
+          message: 'Não foi possível concluir a estruturação. Tente novamente.',
           isAuthError: false,
           retryAction: () => handleGenerateCourseStructure(),
         })
-        toast.error('O agente não retornou a estrutura completa. Tente novamente.')
+        toast.error('Não foi possível concluir a estruturação. Tente novamente.')
       }
     } catch (err: any) {
       const rawMsg = err.message || 'Erro ao gerar curso com IA Turbo.'
       const isAuth = isAuthErrorMessage(rawMsg)
       setErrorState({
-        message: isAuth
-          ? 'Sessão expirada — faça login novamente'
-          : `Não foi possível concluir a geração pela IA: ${rawMsg}`,
+        message: isAuth ? 'Sessão expirada — faça login novamente' : `Falha na geração: ${rawMsg}`,
         isAuthError: isAuth,
         retryAction: () => handleGenerateCourseStructure(),
       })

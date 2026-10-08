@@ -5205,7 +5205,10 @@ export async function generateTurboCourse(params: {
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err?.error || 'Erro ao gerar curso com IA Turbo')
+    const errorMsg = err?.error || 'Erro ao gerar curso com IA Turbo'
+    const errorObj = new Error(errorMsg)
+    ;(errorObj as any).status = res.status
+    throw errorObj
   }
   return res.json()
 }
@@ -5307,7 +5310,10 @@ export async function generateTurboLab(params: {
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err?.error || 'Erro ao gerar laboratório com IA Turbo')
+    const errorMsg = err?.error || 'Erro ao gerar laboratório com IA Turbo'
+    const errorObj = new Error(errorMsg)
+    ;(errorObj as any).status = res.status
+    throw errorObj
   }
   return res.json()
 }

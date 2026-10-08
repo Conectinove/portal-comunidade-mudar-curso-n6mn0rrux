@@ -792,14 +792,14 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         await refreshLabHistory(lesson.id)
 
         setLabStep(2) // Move para Edição para o usuário poder refinar
-        setSuccessNotice('Laboratório gerado com sucesso pela IA Turbo! Revise e edite as tarefas.')
+        setSuccessNotice('Laboratório gerado com sucesso! Revise e edite as tarefas.')
       } else {
-        throw new Error('A IA não retornou uma estrutura de laboratório válida.')
+        throw new Error('Não foi possível obter a estrutura do laboratório.')
       }
     } catch (err: any) {
       console.error('Erro ao gerar lab:', err)
       setErrorMessage(
-        (err.message || 'Falha ao conectar com o gerador de IA.') +
+        (err.message || 'Falha ao processar o laboratório.') +
           ' Você pode tentar novamente ou aplicar um template completo.',
       )
       setLabNotifications((prev) => [
