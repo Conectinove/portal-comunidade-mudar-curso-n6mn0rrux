@@ -12,15 +12,22 @@ import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { EmptyState, MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
+import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { PostCard, PostComposer } from '@/components/community/Posts'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
+import { getUserPermissions } from '@/lib/roles'
 import { listPosts, listWeeklyHighlights } from '@/services/community'
 import type { PostRecord } from '@/types/community'
 
 export default function Feed() {
   const { user } = useAuth()
+  const perms = getUserPermissions(user)
+  const isVisitante = perms.role === 'visitante'
+
+  const [guestAuthOpen, setGuestAuthOpen] = useState(false)
+  const [guestActionText, setGuestActionText] = useState('participar do Feed')
   const [searchParams] = useSearchParams()
   const [posts, setPosts] = useState<PostRecord[]>([])
   const [highlights, setHighlights] = useState<PostRecord[]>([])
@@ -121,6 +128,15 @@ export default function Feed() {
     setHighlights((current) =>
       current.map((item) => (item.id === post.id ? { ...item, ...post } : item)),
     )
+  }
+
+  const handleInterceptGuestAction = (actionText: string): boolean => {
+    if (isVisitante) {
+      setGuestActionText(actionText)
+      setGuestAuthOpen(true)
+      return true
+    }
+    return false
   }
 
   const scrollToPost = (postId: string) => {
@@ -224,6 +240,7 @@ export default function Feed() {
           setPosts((items) => [post, ...items])
           setNewIds((ids) => new Set(ids).add(post.id))
         }}
+        onActionAttempt={handleInterceptGuestAction}
       />
       {loading ? (
         <div className="grid min-h-40 place-items-center">
@@ -238,7 +255,13 @@ export default function Feed() {
       ) : (
         <div className="space-y-4">
           {posts.map((post) => (
-            <PostCard key={post.id} post={post} onChange={updatePost} isNew={newIds.has(post.id)} />
+            <PostCard
+              key={post.id}
+              post={post}
+              onChange={updatePost}
+              isNew={newIds.has(post.id)}
+              onActionAttempt={handleInterceptGuestAction}
+            />
           ))}
         </div>
       )}
@@ -250,6 +273,15 @@ export default function Feed() {
           </span>
         )}
       </div>
+
+      {/* Modal de Conversão / Autenticação do Visitante */}
+      <GuestAuthDialog
+        open={guestAuthOpen}
+        onOpenChange={setGuestAuthOpen}
+        customTitle="Crie sua conta para participar"
+        customDescription={`Para ${guestActionText}, interagir com os outros alunos, publicar relatos e acumular XP nas trilhas, crie sua conta gratuita em poucos segundos na MudarCurso.`}
+        actionLabel={guestActionText}
+      />
     </div>
   )
 }

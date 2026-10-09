@@ -53,20 +53,6 @@ export function RoleManagementPanel({
   const { user: currentUser, refreshUser } = useAuth()
   const perms = getUserPermissions(currentUser)
 
-  // RoleManagementPanel é visível e funcional SOMENTE para admin_master
-  if (!perms.isAdminMaster) {
-    return (
-      <AccessDenied
-        title="Gerenciamento de Perfis Restrito"
-        description="Esta área é restrita aos administradores master da plataforma. Apenas usuários com perfil Admin Master podem alterar os papéis e permissões."
-        requiredRole="admin_master"
-        allowedRoles={['admin_master']}
-        backUrl="/gestao"
-        backLabel="Voltar para a Gestão"
-      />
-    )
-  }
-
   const [search, setSearch] = useState('')
   const [selectedRoleFilter, setSelectedRoleFilter] = useState<'all' | UserRole>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'disabled'>('all')
@@ -117,6 +103,20 @@ export function RoleManagementPanel({
       return matchesRole && matchesStatus && matchesSearch
     })
   }, [users, search, selectedRoleFilter, statusFilter])
+
+  // RoleManagementPanel é visível e funcional SOMENTE para admin_master
+  if (!perms.isAdminMaster) {
+    return (
+      <AccessDenied
+        title="Gerenciamento de Perfis Restrito"
+        description="Esta área é restrita aos administradores master da plataforma. Apenas usuários com perfil Admin Master podem alterar os papéis e permissões."
+        requiredRole="admin_master"
+        allowedRoles={['admin_master']}
+        backUrl="/gestao"
+        backLabel="Voltar para a Gestão"
+      />
+    )
+  }
 
   // Executa troca de papel no banco
   const executeRoleChange = async (targetUser: UserRecord, nextRole: UserRole) => {

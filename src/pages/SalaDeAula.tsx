@@ -47,7 +47,7 @@ export default function SalaDeAula() {
   const { user, refreshUser } = useAuth()
   const perms = getUserPermissions(user)
   // Permissão de edição do catálogo/aulas: admin_master e professor
-  const canManageCourse = perms.canEditCourses || perms.isAdminMaster || perms.isProfessor
+  const canManageCourse = perms.canCreateContent || perms.isAdminMaster || perms.isProfessor
   const isAdmin = canManageCourse
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()

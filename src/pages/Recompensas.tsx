@@ -32,8 +32,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Confetti, EmptyState, Surface } from '@/components/community/CommunityUI'
+import { AccessDenied } from '@/components/common/AccessDenied'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { listRedemptions, listRewards, redeemReward } from '@/services/community'
 import type { RedemptionRecord, RewardRecord } from '@/types/community'
@@ -41,7 +43,7 @@ import type { RedemptionRecord, RewardRecord } from '@/types/community'
 type StatusFilter = 'todos' | 'disponiveis' | 'faltando'
 
 export default function Recompensas() {
-  const { user, refreshUser } = useAuth()
+  const { user, refreshUser, loading: authLoading } = useAuth()
   const [rewards, setRewards] = useState<RewardRecord[]>([])
   const [redemptions, setRedemptions] = useState<RedemptionRecord[]>([])
   const [tab, setTab] = useState<'rewards' | 'mine'>('rewards')
@@ -54,6 +56,7 @@ export default function Recompensas() {
   const [detailReward, setDetailReward] = useState<RewardRecord | null>(null)
   const [confirmRedeemReward, setConfirmRedeemReward] = useState<RewardRecord | null>(null)
 
+  const perms = getUserPermissions(user)
   const userXp = user?.xp_total || 0
 
   // Carregar dados de recompensas e resgates
@@ -236,6 +239,32 @@ export default function Recompensas() {
     } finally {
       setBusy(null)
     }
+  }
+
+  // Enquanto auth estiver carregando, exibe o spinner central
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-muted-foreground">
+          <LoaderCircle className="h-8 w-8 animate-spin text-violet-600" />
+          <p className="text-xs font-bold">Carregando catálogo de recompensas…</p>
+        </div>
+      </div>
+    )
+  }
+
+  // Se for visitante, bloquear com AccessDenied convidando a criar conta gratuita
+  if (perms.role === 'visitante') {
+    return (
+      <AccessDenied
+        title="Catálogo de Recompensas Exclusivo"
+        description="O catálogo de prêmios e resgates é exclusivo para alunos cadastrados. Crie sua conta gratuita na MudarCurso para acumular XP nas aulas, concluir missões e resgatar recompensas especiais."
+        requiredRole="estudante"
+        allowedRoles={['estudante', 'estudante_premium', 'professor', 'vendedor', 'admin_master']}
+        backUrl="/comunidade/feed"
+        backLabel="Explorar a Comunidade"
+      />
+    )
   }
 
   return (

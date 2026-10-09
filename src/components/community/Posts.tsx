@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/contexts/AuthContext'
 import { extractFieldErrors } from '@/lib/pocketbase/errors'
+import { getUserPermissions } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { addComment, createPost, fileUrl, listComments, togglePostLike } from '@/services/community'
 import type { CommentRecord, PostRecord } from '@/types/community'
@@ -41,11 +42,15 @@ function relativeTime(value: string) {
 export function PostComposer({
   onCreated,
   autofocus = false,
+  onActionAttempt,
 }: {
   onCreated: (post: PostRecord) => void
   autofocus?: boolean
+  onActionAttempt?: (actionText: string) => boolean
 }) {
   const { user } = useAuth()
+  const perms = getUserPermissions(user)
+  const isVisitante = perms.role === 'visitante'
   const [content, setContent] = useState('')
   const [image, setImage] = useState<File | undefined>()
   const [preview, setPreview] = useState('')
@@ -61,6 +66,14 @@ export function PostComposer({
   )
 
   const chooseImage = (file?: File) => {
+    if (isVisitante) {
+      if (onActionAttempt) {
+        onActionAttempt('adicionar imagem')
+      } else {
+        setGuestModalOpen(true)
+      }
+      return
+    }
     setErrors((current) => ({ ...current, image: '' }))
     if (!file) return
     if (!['image/jpeg', 'image/png'].includes(file.type)) {
@@ -78,6 +91,14 @@ export function PostComposer({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (isVisitante) {
+      if (onActionAttempt) {
+        onActionAttempt('publicar no Feed')
+      } else {
+        setGuestModalOpen(true)
+      }
+      return
+    }
     const nextErrors: Record<string, string> = {}
     if (!content.trim()) nextErrors.content = 'Escreva algo para compartilhar.'
     if (content.length > 2000)
@@ -116,7 +137,7 @@ export function PostComposer({
     }
   }
 
-  if (!user) {
+  if (!user || isVisitante) {
     return (
       <>
         <Surface className="p-4 sm:p-5 border-dashed border-violet-200 dark:border-violet-800/60 bg-gradient-to-r from-violet-50/50 via-white to-pink-50/30 dark:from-white/[.02] dark:to-white/[.01]">
@@ -136,7 +157,13 @@ export function PostComposer({
             </div>
             <Button
               type="button"
-              onClick={() => setGuestModalOpen(true)}
+              onClick={() => {
+                if (onActionAttempt) {
+                  onActionAttempt('publicar no Feed')
+                } else {
+                  setGuestModalOpen(true)
+                }
+              }}
               className="rounded-2xl bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white font-black text-xs px-4 shadow-sm w-full sm:w-auto shrink-0"
             >
               Publicar no Feed
@@ -144,12 +171,14 @@ export function PostComposer({
           </div>
         </Surface>
 
-        <GuestAuthDialog
-          open={guestModalOpen}
-          onOpenChange={setGuestModalOpen}
-          feature="publicar"
-          actionLabel="Compartilhe com a comunidade"
-        />
+        {!onActionAttempt && (
+          <GuestAuthDialog
+            open={guestModalOpen}
+            onOpenChange={setGuestModalOpen}
+            feature="publicar"
+            actionLabel="Compartilhe com a comunidade"
+          />
+        )}
       </>
     )
   }
@@ -224,13 +253,17 @@ export function PostCard({
   onChange,
   isNew = false,
   id,
+  onActionAttempt,
 }: {
   post: PostRecord
   onChange: (post: PostRecord) => void
   isNew?: boolean
   id?: string
+  onActionAttempt?: (actionText: string) => boolean
 }) {
   const { user } = useAuth()
+  const perms = getUserPermissions(user)
+  const isVisitante = perms.role === 'visitante'
   const author = post.expand?.author
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [comments, setComments] = useState<CommentRecord[]>([])
@@ -242,9 +275,13 @@ export function PostCard({
   const [guestFeature, setGuestFeature] = useState<'curtir' | 'comentar'>('curtir')
 
   const handleLike = async () => {
-    if (!user) {
-      setGuestFeature('curtir')
-      setGuestModalOpen(true)
+    if (isVisitante) {
+      if (onActionAttempt) {
+        onActionAttempt('curtir a publicação')
+      } else {
+        setGuestFeature('curtir')
+        setGuestModalOpen(true)
+      }
       return
     }
     if (liking) return
@@ -294,9 +331,13 @@ export function PostCard({
 
   const submitComment = async (event: FormEvent) => {
     event.preventDefault()
-    if (!user) {
-      setGuestFeature('comentar')
-      setGuestModalOpen(true)
+    if (isVisitante) {
+      if (onActionAttempt) {
+        onActionAttempt('comentar na publicação')
+      } else {
+        setGuestFeature('comentar')
+        setGuestModalOpen(true)
+      }
       return
     }
     if (!comment.trim()) return
@@ -629,7 +670,7 @@ export function PostCard({
               Seja a primeira pessoa a comentar.
             </p>
           )}
-          {user ? (
+          {!isVisitante ? (
             <form onSubmit={submitComment} className="flex gap-2">
               <input
                 value={comment}
@@ -660,8 +701,12 @@ export function PostCard({
                 type="button"
                 size="sm"
                 onClick={() => {
-                  setGuestFeature('comentar')
-                  setGuestModalOpen(true)
+                  if (onActionAttempt) {
+                    onActionAttempt('comentar na publicação')
+                  } else {
+                    setGuestFeature('comentar')
+                    setGuestModalOpen(true)
+                  }
                 }}
                 className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-8 px-3"
               >

@@ -98,24 +98,92 @@ import type {
 } from '@/types/community'
 
 export default function Gestao() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const tabFromUrl = searchParams.get('tab')
   const sectionFromUrl = searchParams.get('section')
 
-  const [activeTab, setActiveTab] = useState(tabFromUrl || 'matriculas')
+  // Permissão estruturada por perfil
+  const perms = getUserPermissions(user)
+  const isAdminMaster = perms.isAdminMaster
+  const isVendedor = perms.isVendedor
+  const isProfessor = perms.isProfessor
+  const canAccessGestao = perms.canAccessManagement
+  const isAdmin = isAdminMaster
+
+  // Abas permitidas por perfil
+  const allowedTabs = useMemo(() => {
+    if (isAdminMaster) {
+      return [
+        'matriculas',
+        'perfis-usuarios',
+        'pedagogico',
+        'turmas',
+        'painel',
+        'asaas',
+        'chat',
+        'financeiro',
+        'fluxo-caixa',
+        'importar-alunos',
+        'funil',
+        'origem-cadastros',
+        'onboarding',
+      ]
+    }
+    if (isProfessor) {
+      return ['pedagogico', 'turmas', 'painel', 'chat']
+    }
+    if (isVendedor) {
+      return ['matriculas', 'funil', 'origem-cadastros']
+    }
+    return []
+  }, [isAdminMaster, isProfessor, isVendedor])
+
+  // Aba padrão inicial pelo papel:
+  // Professor começa em 'pedagogico' ou 'painel'; AdminMaster e Vendedor em 'matriculas'
+  const defaultTab = useMemo(() => {
+    if (isProfessor && !isAdminMaster) return 'pedagogico'
+    if (isVendedor || isAdminMaster) return 'matriculas'
+    return allowedTabs[0] || 'matriculas'
+  }, [isProfessor, isAdminMaster, isVendedor, allowedTabs])
+
+  // Resolver aba ativa validando contra as permitidas
+  const resolvedInitialTab = useMemo(() => {
+    if (tabFromUrl && allowedTabs.includes(tabFromUrl)) {
+      return tabFromUrl
+    }
+    return defaultTab
+  }, [tabFromUrl, allowedTabs, defaultTab])
+
+  const [activeTab, setActiveTab] = useState(resolvedInitialTab)
   const [activeSubSection, setActiveSubSection] = useState<string>(sectionFromUrl || 'dashboard')
   const [loading, setLoading] = useState(true)
 
-  // Sincronizar quando searchParams mudarem
+  // Sincronizar quando searchParams ou permissões mudarem
   useEffect(() => {
-    if (tabFromUrl && tabFromUrl !== activeTab) {
-      setActiveTab(tabFromUrl)
+    if (authLoading) return
+
+    if (tabFromUrl) {
+      if (allowedTabs.length > 0 && !allowedTabs.includes(tabFromUrl)) {
+        // Redireciona para a primeira aba permitida
+        const fallback = defaultTab
+        setActiveTab(fallback)
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev)
+          next.set('tab', fallback)
+          return next
+        })
+      } else if (tabFromUrl !== activeTab) {
+        setActiveTab(tabFromUrl)
+      }
+    } else if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
+      setActiveTab(defaultTab)
     }
+
     if (sectionFromUrl && sectionFromUrl !== activeSubSection) {
       setActiveSubSection(sectionFromUrl)
     }
-  }, [tabFromUrl, sectionFromUrl])
+  }, [tabFromUrl, sectionFromUrl, allowedTabs, defaultTab, activeTab, authLoading, setSearchParams])
 
   // Dados centrais
   const [courses, setCourses] = useState<CourseRecord[]>([])
@@ -174,14 +242,6 @@ export default function Gestao() {
     notice?: string
   } | null>(null)
   const [generatingAsaas, setGeneratingAsaas] = useState(false)
-
-  // Permissão estruturada por perfil
-  const perms = getUserPermissions(user)
-  const isAdminMaster = perms.isAdminMaster
-  const isVendedor = perms.isVendedor
-  const isProfessor = perms.isProfessor
-  const canAccessGestao = perms.canAccessManagement
-  const isAdmin = isAdminMaster
 
   // Estados da Aba Financeiro
   const [financialEnrollments, setFinancialEnrollments] = useState<EnrollmentRecord[]>([])
@@ -833,7 +893,10 @@ export default function Gestao() {
     }
   }
 
-  if (loading) return <LoadingState />
+  // Enquanto auth estiver carregando, exibe o spinner central no visual do portal
+  if (authLoading || loading) {
+    return <LoadingState label="Carregando painel de gestão…" />
+  }
 
   // Gating por perfil: Somente Admin Master, Vendedor e Professor acessam a Gestão
   if (!canAccessGestao) {
