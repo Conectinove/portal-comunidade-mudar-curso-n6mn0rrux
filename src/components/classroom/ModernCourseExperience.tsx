@@ -32,6 +32,7 @@ import { ModuleExamModal, type QuizQuestionItem } from './ModuleExamModal'
 import { LessonEditorModal } from './LessonEditorModal'
 import { CourseTurboGeneratorModal } from './CourseTurboGeneratorModal'
 import { CourseCustomizerModal } from './CourseCustomizerModal'
+import { CourseSettingsModal } from './CourseSettingsModal'
 import { CourseBonusModal } from './CourseBonusModal'
 import { CourseCertificateEditorModal } from './CourseCertificateEditorModal'
 import { CourseMindMapModal } from './CourseMindMapModal'
@@ -147,7 +148,8 @@ export function ModernCourseExperience({
   const [mindMapOpen, setMindMapOpen] = useState(false)
   const [magicCastOpen, setMagicCastOpen] = useState(false)
 
-  // Modais Novos de Personalização, Bônus, Certificado e Carteirinha
+  // Modal de Configurações Avançadas do Curso (4 Abas: Visual, Navegação, Layout, Add-ons)
+  const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
   const [customizerModalOpen, setCustomizerModalOpen] = useState(false)
   const [bonusModalOpen, setBonusModalOpen] = useState(false)
   const [certificateEditorOpen, setCertificateEditorOpen] = useState(false)
@@ -407,8 +409,95 @@ export function ModernCourseExperience({
     }
   }
 
+  // Estilo dinâmico de fonte e cores aplicadas
+  const fontStyle = useMemo(() => {
+    const f = headerSettings.font_family || 'Quicksand'
+    switch (f) {
+      case 'Inter':
+        return "'Inter', sans-serif"
+      case 'Poppins':
+        return "'Poppins', sans-serif"
+      case 'Montserrat':
+        return "'Montserrat', sans-serif"
+      case 'Lato':
+        return "'Lato', sans-serif"
+      default:
+        return "'Quicksand', sans-serif"
+    }
+  }, [headerSettings.font_family])
+
+  const accentColor = headerSettings.accent_color || '#ec4899'
+  const pageBgColor = headerSettings.page_bg_color || 'transparent'
+  const pageBgImage = headerSettings.page_bg_image || ''
+  const pageTextColor = headerSettings.page_text_color || undefined
+  const moduleTitleStyle = headerSettings.module_title_style || 'banner'
+  const moduleBannerImage =
+    headerSettings.module_banner_image ||
+    'https://img.usecurling.com/p/1200/400?q=abstract%20gradient%20mesh'
+
+  const courseCover =
+    headerSettings.course_cover ||
+    'https://img.usecurling.com/p/1280/720?q=computer%20keyboard%20workspace'
+
+  // Configurações de Add-ons
+  const addons = headerSettings.addons_settings || {
+    enable_mindmap: true,
+    enable_magiccast: true,
+    enable_magicvideo: true,
+    enable_polls: true,
+    enable_quiz: true,
+    enable_certificate: true,
+  }
+
+  // Configurações de Layout
+  const layoutConf = headerSettings.layout_settings || {
+    density: 'comfortable',
+    sections_order: ['continue', 'modules', 'bonus', 'included'],
+    show_stats: true,
+  }
+
+  // Configurações de Navegação
+  const navConf = headerSettings.navigation_settings || {
+    progression_mode: 'sequential',
+    show_durations: true,
+    show_progress_bar: true,
+    show_next_module_button: true,
+  }
+
+  // Aula de onde parou (primeira não concluída)
+  const nextLessonToResume = useMemo(() => {
+    for (const l of infLessons) {
+      if (progressMap.get(l.id)?.status !== 'concluida') {
+        return l
+      }
+    }
+    return infLessons[0] || null
+  }, [infLessons, progressMap])
+
   return (
-    <div className="space-y-6">
+    <div
+      className="space-y-6 transition-all rounded-3xl p-1 sm:p-2"
+      style={{
+        fontFamily: fontStyle,
+        backgroundColor:
+          pageBgColor !== 'transparent' && pageBgColor !== '#ffffff' ? pageBgColor : undefined,
+        backgroundImage: pageBgImage ? `url(${pageBgImage})` : undefined,
+        backgroundSize: 'cover',
+        backgroundAttachment: 'fixed',
+        color: pageTextColor,
+      }}
+    >
+      {/* Modal Completo: Configurações do Curso (4 Abas: Visual, Navegação, Layout, Add-ons) */}
+      <CourseSettingsModal
+        open={courseSettingsModalOpen}
+        onClose={() => setCourseSettingsModalOpen(false)}
+        settings={headerSettings}
+        courseSlug="domine-informatica"
+        onSave={async (updated) => {
+          await onSaveHeaderSettings({ ...headerSettings, ...updated })
+          onReloadLessons()
+        }}
+      />
       {/* Modais Administrativos e de Prova */}
       <CourseTurboGeneratorModal
         open={turboGeneratorOpen}
@@ -738,20 +827,22 @@ export function ModernCourseExperience({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => setHeaderEditOpen(true)}
-                  className="h-8 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold gap-1 px-3 shadow-xs"
+                  onClick={() => setCourseSettingsModalOpen(true)}
+                  className="h-8 rounded-full bg-white/20 hover:bg-white/35 text-white border border-white/30 text-xs font-black gap-1.5 px-3.5 shadow-md"
+                  title="Abrir tela completa de Configurações do Curso"
                 >
-                  <Settings className="h-3 w-3" />
-                  Editar Cabeçalho
+                  <Settings className="h-3.5 w-3.5 text-pink-200" />
+                  <span>⚙️ Configurações do Curso</span>
                 </Button>
 
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => setCustomizerModalOpen(true)}
-                  className="h-8 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold px-3 shadow-xs"
+                  onClick={() => setHeaderEditOpen(true)}
+                  className="h-8 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold gap-1 px-3 shadow-xs"
                 >
-                  🎯 Personalizar Curso
+                  <Settings className="h-3 w-3" />
+                  Editar Cabeçalho
                 </Button>
 
                 <Button
@@ -777,52 +868,148 @@ export function ModernCourseExperience({
           </div>
         </div>
 
-        {/* Título do Curso com Ícone de Computador */}
-        <div className="mt-6 space-y-2">
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight flex items-center gap-3">
-            <span>💻</span>
-            <span>{headerSettings.title || 'Informática Essencial'}</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-white/90 max-w-2xl font-medium leading-relaxed">
-            {headerSettings.tagline || 'Portfólio + rotinas digitais. Domine o computador do zero!'}
-          </p>
+        {/* Hero do Curso com Capa 16:9 + Título + Metadados */}
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <div className="md:col-span-8 space-y-2.5">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight flex items-center gap-3">
+              <span>💻</span>
+              <span>{headerSettings.title || 'Informática Essencial'}</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-white/90 max-w-2xl font-medium leading-relaxed">
+              {headerSettings.tagline ||
+                'Portfólio + rotinas digitais. Domine o computador do zero!'}
+            </p>
 
-          {/* Metadados: 11 módulos · 24 aulas · 6h */}
-          <div className="flex items-center gap-3 text-xs text-white/80 font-bold pt-1">
-            <span className="flex items-center gap-1">
-              <BookOpen className="h-3.5 w-3.5" />
-              {headerSettings.modulesCount || sortedModules.length || 11} módulos
-            </span>
-            <span>·</span>
-            <span className="flex items-center gap-1">
-              <PlayCircle className="h-3.5 w-3.5" />
-              {headerSettings.lessonsCount || totalCourseLessons || 24} aulas
-            </span>
-            <span>·</span>
-            <span className="flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" />
-              {headerSettings.totalHours || '6h'}
-            </span>
+            {/* Metadados: 11 módulos · 24 aulas · 6h (Respeita toggle de layout) */}
+            {layoutConf.show_stats && (
+              <div className="flex items-center gap-3 text-xs text-white/85 font-bold pt-1">
+                <span className="flex items-center gap-1">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  {headerSettings.modulesCount || sortedModules.length || 11} módulos
+                </span>
+                <span>·</span>
+                <span className="flex items-center gap-1">
+                  <PlayCircle className="h-3.5 w-3.5" />
+                  {headerSettings.lessonsCount || totalCourseLessons || 24} aulas
+                </span>
+                <span>·</span>
+                <span className="flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" />
+                  {headerSettings.totalHours || '6h'}
+                </span>
+              </div>
+            )}
+
+            {/* Mensagem de Boas-vindas Personalizada do Curso */}
+            {headerSettings.welcomeMessage && (
+              <div className="pt-1 text-xs text-white/95 bg-white/10 backdrop-blur-md rounded-2xl p-2.5 border border-white/15">
+                ✨ {headerSettings.welcomeMessage}
+              </div>
+            )}
           </div>
 
-          {/* Mensagem de Boas-vindas Personalizada do Curso */}
-          {headerSettings.welcomeMessage && (
-            <div className="pt-2 text-xs text-white/95 bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/15">
-              ✨ {headerSettings.welcomeMessage}
+          {/* Capa do Curso configurada nas Configurações do Curso */}
+          <div className="md:col-span-4 flex justify-center md:justify-end">
+            <div className="relative aspect-video w-full max-w-[280px] rounded-2xl overflow-hidden shadow-2xl border-2 border-white/30 group">
+              <img
+                src={courseCover}
+                alt={headerSettings.title}
+                className="w-full h-full object-cover transition duration-300 group-hover:scale-105"
+                onError={(e) => {
+                  ;(e.target as HTMLImageElement).src =
+                    'https://img.usecurling.com/p/1280/720?q=computer%20keyboard%20workspace'
+                }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end p-2.5">
+                <span
+                  className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full text-white shadow-xs"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  Capa Oficial
+                </span>
+              </div>
             </div>
-          )}
+          </div>
         </div>
-        {/* Barra de Progresso Roxo/Azul */}
-        <div className="mt-5 space-y-1.5">
-          <Progress
-            value={overallCoursePct}
-            className="h-2 rounded-full bg-white/20 [&>div]:bg-white shadow-inner"
-          />
-          <span className="text-[11px] font-bold text-white/80 block">
-            {completedCourseLessons} de {totalCourseLessons} aulas concluídas
-          </span>
-        </div>
+
+        {/* Barra de Progresso Fina 3px do Curso (Respeita toggle de navegação) */}
+        {navConf.show_progress_bar && (
+          <div className="mt-5 space-y-1.5">
+            <div className="w-full h-[3px] bg-white/20 rounded-full overflow-hidden">
+              <div
+                className="h-full transition-all duration-500 rounded-full"
+                style={{
+                  width: `${overallCoursePct}%`,
+                  backgroundColor: accentColor || '#ec4899',
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-bold text-white/90">
+              <span>
+                {completedCourseLessons} de {totalCourseLessons} aulas concluídas
+              </span>
+              <span>{overallCoursePct}% concluído</span>
+            </div>
+          </div>
+        )}
       </div>
+      {/* SEÇÃO: CONTINUAR DE ONDE PAROU */}
+      {nextLessonToResume && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-gradient-to-r from-violet-50/80 via-purple-50/60 to-pink-50/80 dark:from-violet-950/40 dark:via-purple-950/30 dark:to-pink-950/40 border border-violet-200/80 dark:border-violet-800/60 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-md font-bold text-lg"
+              style={{ backgroundColor: accentColor }}
+            >
+              ▶️
+            </div>
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                Continuar de onde parou
+              </span>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
+                {nextLessonToResume.title}
+              </h3>
+              <p className="text-xs text-slate-500">
+                {nextLessonToResume.duration_minutes || 15} min • Próxima etapa da sua jornada
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  if (onOpenAdvancedEditor) {
+                    onOpenAdvancedEditor(nextLessonToResume)
+                  } else {
+                    setLessonToEdit(nextLessonToResume)
+                    setLessonEditorOpen(true)
+                  }
+                }}
+                className="h-8 px-3 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-xs font-bold shadow-xs gap-1.5"
+                title="Edição Avançada da Aula"
+              >
+                <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
+                <span>Edição Avançada</span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                if (onPlayLesson) onPlayLesson(nextLessonToResume)
+              }}
+              className="h-8 px-4 rounded-full text-white text-xs font-black shadow-md hover:opacity-95"
+              style={{ backgroundColor: accentColor }}
+            >
+              Continuar Aula
+            </Button>
+          </div>
+        </div>
+      )}
       {/* ========================================================
           LINHA DE DESTAQUE + BOTÕES: CERTIFICADO, CARTEIRINHA, GERADOR LAB
           ======================================================== */}
@@ -834,21 +1021,23 @@ export function ModernCourseExperience({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              if (isAdmin) {
-                setCertificateEditorOpen(true)
-              } else {
-                onOpenCertificate()
-              }
-            }}
-            className="h-9 rounded-2xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 shadow-2xs"
-          >
-            <Award className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-            Certificado
-          </Button>
+          {addons.enable_certificate && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (isAdmin) {
+                  setCertificateEditorOpen(true)
+                } else {
+                  onOpenCertificate()
+                }
+              }}
+              className="h-9 rounded-2xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 shadow-2xs"
+            >
+              <Award className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              Certificado
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -866,43 +1055,62 @@ export function ModernCourseExperience({
             Carteirinha
           </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              if (isAdmin) {
-                setTurboGeneratorOpen(true)
-              } else {
-                onOpenLab()
-              }
-            }}
-            className="h-9 rounded-2xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 shadow-2xs"
-          >
-            <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-            Gerador Turbo IA
-          </Button>
+          {addons.enable_magicvideo && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (isAdmin) {
+                  setTurboGeneratorOpen(true)
+                } else {
+                  onOpenLab()
+                }
+              }}
+              className="h-9 rounded-2xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 shadow-2xs"
+            >
+              <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              Gerador Turbo IA
+            </Button>
+          )}
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setMindMapOpen(true)}
-            className="h-9 rounded-2xl border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-700 dark:text-purple-300 text-xs font-black gap-1.5 shadow-2xs"
-            title="Abrir Mapa Mental do Curso"
-          >
-            <span>🧠</span>
-            Mapa Mental
-          </Button>
+          {addons.enable_mindmap && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setMindMapOpen(true)}
+              className="h-9 rounded-2xl border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-700 dark:text-purple-300 text-xs font-black gap-1.5 shadow-2xs"
+              title="Abrir Mapa Mental do Curso"
+            >
+              <span>🧠</span>
+              Mapa Mental
+            </Button>
+          )}
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setMagicCastOpen(true)}
-            className="h-9 rounded-2xl border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-300 text-xs font-black gap-1.5 shadow-2xs"
-            title="Abrir MagicCast Podcast Educativo"
-          >
-            <span>🎙️</span>
-            MagicCast
-          </Button>
+          {addons.enable_magiccast && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setMagicCastOpen(true)}
+              className="h-9 rounded-2xl border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-300 text-xs font-black gap-1.5 shadow-2xs"
+              title="Abrir MagicCast Podcast Educativo"
+            >
+              <span>🎙️</span>
+              MagicCast
+            </Button>
+          )}
+
+          {isAdmin && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCourseSettingsModalOpen(true)}
+              className="h-9 rounded-2xl border-pink-300 text-pink-700 hover:bg-pink-50 dark:border-pink-700 dark:text-pink-300 text-xs font-black gap-1.5 shadow-2xs"
+              title="Configurações do Curso"
+            >
+              <Settings className="h-3.5 w-3.5" />
+              ⚙️ Configurações
+            </Button>
+          )}
         </div>
       </div>
       {/* ========================================================
@@ -1103,23 +1311,52 @@ export function ModernCourseExperience({
                   )}
                 >
                   <div className="space-y-2.5">
-                    {/* Header do Card com Ícone, Título e Seta */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="h-8 w-8 rounded-xl bg-gradient-to-br from-pink-500/15 to-violet-500/15 text-violet-700 dark:text-violet-300 flex items-center justify-center text-base shrink-0 shadow-2xs">
-                          {mod.icon || '🔍'}
-                        </span>
-                        <div className="min-w-0">
-                          <h3 className="text-xs font-black text-foreground tracking-tight truncate">
-                            {mod.title}
-                          </h3>
-                          <span className="text-[10px] font-bold text-muted-foreground block truncate">
-                            {modLessons.length || st.total || 4} aulas · 15min c/u
-                          </span>
+                    {/* Header do Card com Ícone, Título e Seta — Suporte a estilo Banner configurado */}
+                    {moduleTitleStyle === 'banner' ? (
+                      <div
+                        className="relative rounded-xl overflow-hidden p-3 -mx-1 -mt-1 shadow-inner border border-violet-200/50 dark:border-violet-800/40"
+                        style={{
+                          backgroundImage: `url(${moduleBannerImage})`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                        }}
+                      >
+                        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30" />
+                        <div className="relative z-10 flex items-start justify-between gap-2 text-white">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="h-7 w-7 rounded-lg bg-white/20 backdrop-blur-md flex items-center justify-center text-sm shrink-0">
+                              {mod.icon || '🔍'}
+                            </span>
+                            <div className="min-w-0">
+                              <h3 className="text-xs font-black text-white tracking-tight truncate">
+                                {mod.title}
+                              </h3>
+                              <span className="text-[10px] font-bold text-white/80 block truncate">
+                                {modLessons.length || st.total || 4} aulas · 15min c/u
+                              </span>
+                            </div>
+                          </div>
+                          <ChevronRight className="h-4 w-4 text-white/90 shrink-0 mt-0.5" />
                         </div>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-violet-500 shrink-0 mt-0.5" />
-                    </div>
+                    ) : (
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="h-8 w-8 rounded-xl bg-gradient-to-br from-pink-500/15 to-violet-500/15 text-violet-700 dark:text-violet-300 flex items-center justify-center text-base shrink-0 shadow-2xs">
+                            {mod.icon || '🔍'}
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="text-xs font-black text-foreground tracking-tight truncate">
+                              {mod.title}
+                            </h3>
+                            <span className="text-[10px] font-bold text-muted-foreground block truncate">
+                              {modLessons.length || st.total || 4} aulas · 15min c/u
+                            </span>
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-violet-500 shrink-0 mt-0.5" />
+                      </div>
+                    )}
 
                     {/* Micro-lista de aulas com checkboxes compactos — só renderiza quando houver aulas */}
                     {modLessons.length > 0 && (
@@ -1164,17 +1401,22 @@ export function ModernCourseExperience({
                     )}
                   </div>
 
-                  {/* Linha compacta de status + mini barra de progresso no rodapé */}
+                  {/* Linha compacta de status + mini barra de progresso no rodapé (3px fina com accentColor) */}
                   <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 space-y-1">
-                    <Progress
-                      value={st.percentage}
-                      className="h-1 rounded-full bg-violet-100 dark:bg-violet-950 [&>div]:bg-violet-600"
-                    />
+                    <div className="w-full h-[3px] bg-violet-100 dark:bg-violet-950 rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${st.percentage}%`,
+                          backgroundColor: accentColor,
+                        }}
+                      />
+                    </div>
                     <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
                       <span>
                         {st.completed}/{st.total} concluídas
                       </span>
-                      <span>{st.percentage}%</span>
+                      <span style={{ color: accentColor }}>{st.percentage}%</span>
                     </div>
                   </div>
                 </div>
@@ -1204,7 +1446,9 @@ export function ModernCourseExperience({
                 </div>
 
                 <div className="space-y-1 pt-2 border-t border-violet-100/60 dark:border-violet-900/40">
-                  <Progress value={0} className="h-1 rounded-full bg-muted/60" />
+                  <div className="w-full h-[3px] bg-muted/60 rounded-full overflow-hidden">
+                    <div className="h-full w-0" />
+                  </div>
                   <div className="flex items-center justify-between text-[9px] font-bold text-muted-foreground uppercase tracking-wider">
                     <span>Módulo Bloqueado</span>
                     <span>0%</span>
@@ -1362,11 +1606,13 @@ export function ModernCourseExperience({
 
                   {/* Lado Direito: Duração com Clock discreto + Ações (Assistir / Edição Avançada) */}
                   <div className="flex items-center gap-2 shrink-0">
-                    {/* Duração como texto discreto com ícone Clock */}
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                      <Clock className="h-3 w-3 text-muted-foreground/80" />
-                      {durMinutes} min
-                    </span>
+                    {/* Duração como texto discreto com ícone Clock (respeita navConf) */}
+                    {navConf.show_durations && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                        <Clock className="h-3 w-3 text-muted-foreground/80" />
+                        {durMinutes} min
+                      </span>
+                    )}
 
                     {/* Botão de Assistir compacto */}
                     <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 dark:text-violet-400 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -1375,26 +1621,24 @@ export function ModernCourseExperience({
                     </span>
 
                     {/* Botão "Edição Avançada": SEMPRE VISÍVEL (desktop e mobile), pílula compacta h-7 px-2.5, gradiente roxo→rosa, texto branco 11px bold, ícone Sparkles h-3 w-3 */}
-                    {isAdmin && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          if (onOpenAdvancedEditor) {
-                            onOpenAdvancedEditor(lesson)
-                          } else {
-                            setLessonToEdit(lesson)
-                            setLessonEditorOpen(true)
-                          }
-                        }}
-                        className="h-7 px-2.5 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-[11px] font-bold shadow-xs gap-1.5 shrink-0 border-0"
-                        title="Edição Avançada da Aula"
-                      >
-                        <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
-                        <span>Edição Avançada</span>
-                      </Button>
-                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (onOpenAdvancedEditor) {
+                          onOpenAdvancedEditor(lesson)
+                        } else {
+                          setLessonToEdit(lesson)
+                          setLessonEditorOpen(true)
+                        }
+                      }}
+                      className="h-7 px-2.5 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-[11px] font-bold shadow-xs gap-1.5 shrink-0 border-0"
+                      title="Edição Avançada da Aula"
+                    >
+                      <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
+                      <span>Edição Avançada</span>
+                    </Button>
                   </div>
                 </div>
               )
@@ -1418,29 +1662,31 @@ export function ModernCourseExperience({
           {/* ========================================================
               PROVA DO MÓDULO (FAIXA HORIZONTAL ESTREITA NO RODAPÉ)
               ======================================================== */}
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-violet-200/80 dark:border-violet-900/60 bg-purple-50/40 dark:bg-violet-950/25">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="h-7 w-7 rounded-lg bg-purple-100 dark:bg-violet-900/60 text-purple-600 flex items-center justify-center shrink-0">
-                💬
-              </span>
-              <div className="min-w-0">
-                <span className="text-xs font-black text-foreground block truncate">
-                  Prova do Módulo · 4 questões
+          {addons.enable_quiz && (
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-violet-200/80 dark:border-violet-900/60 bg-purple-50/40 dark:bg-violet-950/25">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="h-7 w-7 rounded-lg bg-purple-100 dark:bg-violet-900/60 text-purple-600 flex items-center justify-center shrink-0">
+                  💬
                 </span>
-                <span className="text-[10px] text-muted-foreground block truncate">
-                  Responda para validar e liberar os pontos do módulo
-                </span>
+                <div className="min-w-0">
+                  <span className="text-xs font-black text-foreground block truncate">
+                    Prova do Módulo · 4 questões
+                  </span>
+                  <span className="text-[10px] text-muted-foreground block truncate">
+                    Responda para validar e liberar os pontos do módulo
+                  </span>
+                </div>
               </div>
-            </div>
 
-            <Button
-              type="button"
-              onClick={() => openExam(currentActiveModule)}
-              className="h-8 px-3.5 rounded-lg text-xs font-black shadow-xs shrink-0 bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white"
-            >
-              Iniciar Prova
-            </Button>
-          </div>
+              <Button
+                type="button"
+                onClick={() => openExam(currentActiveModule)}
+                className="h-8 px-3.5 rounded-lg text-xs font-black shadow-xs shrink-0 bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white"
+              >
+                Iniciar Prova
+              </Button>
+            </div>
+          )}
 
           {/* ========================================================
               CARD: MÉTODO CONECTINOVE COM 3 SUB-CARDS (PRINT 2)

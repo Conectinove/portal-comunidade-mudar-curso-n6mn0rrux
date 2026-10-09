@@ -380,3 +380,89 @@ routerAdd(
   },
   $apis.requireAuth(),
 )
+
+// 5. GERAR IMAGEM IA PARA CAPA DO CURSO, FUNDO OU BANNER (16:9 / PANORÂMICA)
+routerAdd(
+  'POST',
+  '/backend/v1/turbo-ai/generate-course-visual',
+  (e) => {
+    try {
+      const authUser = e.auth
+      if (!authUser) return e.unauthorizedError('Autenticação necessária')
+
+      const body = e.requestInfo().body || {}
+      const targetType = body.type || 'cover' // 'cover' | 'background' | 'module_banner'
+      const courseTitle =
+        typeof body.course_title === 'string' && body.course_title.trim()
+          ? body.course_title.trim()
+          : 'Informática Essencial'
+      const courseSlug =
+        typeof body.course_slug === 'string' && body.course_slug.trim()
+          ? body.course_slug.trim()
+          : 'domine-informatica'
+      const customPrompt =
+        typeof body.prompt === 'string' && body.prompt.trim() ? body.prompt.trim() : ''
+
+      let keywords = 'digital workspace modern'
+      let width = 1280
+      let height = 720
+
+      if (targetType === 'module_banner') {
+        width = 1200
+        height = 400
+        keywords = 'abstract technology gradient'
+      } else if (targetType === 'background') {
+        width = 1920
+        height = 1080
+        keywords = 'subtle pattern texture abstract'
+      } else {
+        // cover
+        width = 1280
+        height = 720
+        keywords = 'computer learning workspace'
+      }
+
+      if (customPrompt) {
+        const cleanPrompt = customPrompt
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/gi, ' ')
+          .split(/\s+/)
+          .filter((w) => w.length > 2)
+          .slice(0, 3)
+          .join(' ')
+        if (cleanPrompt) keywords = cleanPrompt
+      } else if (courseTitle) {
+        const titleWords = courseTitle
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/gi, ' ')
+          .split(/\s+/)
+          .filter((w) => w.length > 2)
+          .slice(0, 2)
+          .join(' ')
+        if (titleWords) keywords = titleWords + ' modern'
+      }
+
+      const safeKeywords = keywords.slice(0, 50)
+      const imageUrl =
+        'https://img.usecurling.com/p/' +
+        width +
+        '/' +
+        height +
+        '?q=' +
+        encodeURIComponent(safeKeywords) +
+        '&sig=' +
+        Math.floor(Math.random() * 9000 + 1000)
+
+      return e.json(200, {
+        success: true,
+        type: targetType,
+        keywords: safeKeywords,
+        image_url: imageUrl,
+        caption: 'Visual gerado para ' + courseTitle,
+      })
+    } catch (err) {
+      return e.json(500, { error: err.message || 'Erro ao gerar visual do curso' })
+    }
+  },
+  $apis.requireAuth(),
+)

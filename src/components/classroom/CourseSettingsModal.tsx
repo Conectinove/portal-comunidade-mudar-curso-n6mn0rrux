@@ -1,0 +1,1315 @@
+import { useState } from 'react'
+import {
+  X,
+  Sparkles,
+  Upload,
+  Link2,
+  Palette,
+  Compass,
+  Layout as LayoutIcon,
+  Puzzle,
+  Save,
+  CheckCircle2,
+  RefreshCw,
+  Eye,
+  AlertCircle,
+  HelpCircle,
+  Undo2,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { CourseHeaderSettings } from '@/types/community'
+import { generateCourseVisualWithAI } from '@/services/community'
+interface CourseSettingsModalProps {
+  open: boolean
+  onClose: () => void
+  settings: CourseHeaderSettings
+  onSave: (updated: Partial<CourseHeaderSettings>) => Promise<void>
+  courseSlug?: string
+}
+
+const FONT_OPTIONS = [
+  { id: 'Quicksand', name: 'Quicksand (Padrão)', font: "'Quicksand', sans-serif" },
+  { id: 'Inter', name: 'Inter (Moderna & Clean)', font: "'Inter', sans-serif" },
+  { id: 'Poppins', name: 'Poppins (Geométrica & Jovem)', font: "'Poppins', sans-serif" },
+  { id: 'Montserrat', name: 'Montserrat (Elegante)', font: "'Montserrat', sans-serif" },
+  { id: 'Lato', name: 'Lato (Equilibrada)', font: "'Lato', sans-serif" },
+]
+
+export function CourseSettingsModal({
+  open,
+  onClose,
+  settings,
+  onSave,
+  courseSlug = 'domine-informatica',
+}: CourseSettingsModalProps) {
+  // Aba ativa
+  const [activeTab, setActiveTab] = useState<'visual' | 'navigation' | 'layout' | 'addons'>(
+    'visual',
+  )
+
+  // Estado do formulário - Aba VISUAL
+  const [courseCover, setCourseCover] = useState<string>(
+    settings.course_cover ||
+      'https://img.usecurling.com/p/1280/720?q=computer%20keyboard%20workspace',
+  )
+  const [accentColor, setAccentColor] = useState<string>(settings.accent_color || '#ec4899')
+  const [fontFamily, setFontFamily] = useState<string>(settings.font_family || 'Quicksand')
+  const [pageBgColor, setPageBgColor] = useState<string>(settings.page_bg_color || '#ffffff')
+  const [pageBgImage, setPageBgImage] = useState<string>(settings.page_bg_image || '')
+  const [pageTextColor, setPageTextColor] = useState<string>(settings.page_text_color || '#0f172a')
+  const [moduleTitleStyle, setModuleTitleStyle] = useState<'text' | 'banner'>(
+    (settings.module_title_style as any) || 'banner',
+  )
+  const [moduleBannerImage, setModuleBannerImage] = useState<string>(
+    settings.module_banner_image ||
+      'https://img.usecurling.com/p/1200/400?q=abstract%20gradient%20mesh',
+  )
+
+  // Modos de entrada de imagem para Capa, Fundo e Banner: 'url' | 'upload' | 'ai'
+  const [coverInputMode, setCoverInputMode] = useState<'url' | 'upload' | 'ai'>('url')
+  const [bgInputMode, setBgInputMode] = useState<'url' | 'upload' | 'ai'>('url')
+  const [bannerInputMode, setBannerInputMode] = useState<'url' | 'upload' | 'ai'>('url')
+
+  // Prompts customizados para geração de IA
+  const [coverAiPrompt, setCoverAiPrompt] = useState('')
+  const [bgAiPrompt, setBgAiPrompt] = useState('')
+  const [bannerAiPrompt, setBannerAiPrompt] = useState('')
+  const [loadingAi, setLoadingAi] = useState<string | null>(null)
+
+  // Estado do formulário - Aba NAVEGAÇÃO
+  const [progressionMode, setProgressionMode] = useState<'free' | 'sequential'>(
+    settings.navigation_settings?.progression_mode || 'sequential',
+  )
+  const [showDurations, setShowDurations] = useState<boolean>(
+    settings.navigation_settings?.show_durations ?? true,
+  )
+  const [showProgressBar, setShowProgressBar] = useState<boolean>(
+    settings.navigation_settings?.show_progress_bar ?? true,
+  )
+  const [showNextModuleButton, setShowNextModuleButton] = useState<boolean>(
+    settings.navigation_settings?.show_next_module_button ?? true,
+  )
+
+  // Estado do formulário - Aba LAYOUT
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(
+    settings.layout_settings?.density || 'comfortable',
+  )
+  const [showStats, setShowStats] = useState<boolean>(settings.layout_settings?.show_stats ?? true)
+  const [sectionsOrder, setSectionsOrder] = useState<
+    Array<'continue' | 'modules' | 'bonus' | 'included'>
+  >(settings.layout_settings?.sections_order || ['continue', 'modules', 'bonus', 'included'])
+
+  // Estado do formulário - Aba ADD-ONS
+  const [enableMindmap, setEnableMindmap] = useState<boolean>(
+    settings.addons_settings?.enable_mindmap ?? true,
+  )
+  const [enableMagiccast, setEnableMagiccast] = useState<boolean>(
+    settings.addons_settings?.enable_magiccast ?? true,
+  )
+  const [enableMagicvideo, setEnableMagicvideo] = useState<boolean>(
+    settings.addons_settings?.enable_magicvideo ?? true,
+  )
+  const [enablePolls, setEnablePolls] = useState<boolean>(
+    settings.addons_settings?.enable_polls ?? true,
+  )
+  const [enableQuiz, setEnableQuiz] = useState<boolean>(
+    settings.addons_settings?.enable_quiz ?? true,
+  )
+  const [enableCertificate, setEnableCertificate] = useState<boolean>(
+    settings.addons_settings?.enable_certificate ?? true,
+  )
+
+  const [saving, setSaving] = useState(false)
+  const [successToast, setSuccessToast] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  // Helper para simular upload / leitura de arquivo real em Base64 Data URL para visual imediato
+  const handleFileUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: (val: string) => void,
+  ) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setErrorMessage('Por favor, selecione um arquivo de imagem válido (PNG, JPG, WebP).')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setter(reader.result)
+        setErrorMessage(null)
+      }
+    }
+    reader.readAsDataURL(file)
+  }
+
+  // Helper para geração com IA resiliente
+  const handleGenerateAI = async (
+    type: 'cover' | 'background' | 'module_banner',
+    setter: (val: string) => void,
+    promptText: string,
+  ) => {
+    try {
+      setLoadingAi(type)
+      setErrorMessage(null)
+      const res = await generateCourseVisualWithAI({
+        type,
+        course_title: settings.title,
+        course_slug: courseSlug,
+        prompt: promptText,
+      })
+      if (res?.image_url) {
+        setter(res.image_url)
+      }
+    } catch (err: any) {
+      setErrorMessage(
+        'Não foi possível gerar com IA no momento. Tente novamente ou use URL/Upload.',
+      )
+    } finally {
+      setLoadingAi(null)
+    }
+  }
+
+  // Salvar persistindo tudo
+  const handleSubmit = async () => {
+    try {
+      setSaving(true)
+      setErrorMessage(null)
+
+      const updatedPayload: Partial<CourseHeaderSettings> = {
+        course_cover: courseCover,
+        accent_color: accentColor,
+        font_family: fontFamily,
+        page_bg_color: pageBgColor,
+        page_bg_image: pageBgImage,
+        page_text_color: pageTextColor,
+        module_title_style: moduleTitleStyle,
+        module_banner_image: moduleBannerImage,
+        navigation_settings: {
+          progression_mode: progressionMode,
+          show_durations: showDurations,
+          show_progress_bar: showProgressBar,
+          show_next_module_button: showNextModuleButton,
+        },
+        layout_settings: {
+          density,
+          sections_order: sectionsOrder,
+          show_stats: showStats,
+        },
+        addons_settings: {
+          enable_mindmap: enableMindmap,
+          enable_magiccast: enableMagiccast,
+          enable_magicvideo: enableMagicvideo,
+          enable_polls: enablePolls,
+          enable_quiz: enableQuiz,
+          enable_certificate: enableCertificate,
+        },
+        // Compatibilidade de bloqueio sequencial
+        requireSequentialProgress: progressionMode === 'sequential',
+      }
+
+      await onSave(updatedPayload)
+
+      setSuccessToast(true)
+      setTimeout(() => {
+        setSuccessToast(false)
+        onClose()
+      }, 700)
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Erro ao salvar configurações do curso')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Predefinições rápidas de cor de destaque
+  const PRESET_ACCENTS = [
+    { label: 'Rosa Pink', hex: '#ec4899' },
+    { label: 'Roxo Elétrico', hex: '#8b5cf6' },
+    { label: 'Azul Conectinove', hex: '#0284c7' },
+    { label: 'Esmeralda', hex: '#10b981' },
+    { label: 'Âmbar Dourado', hex: '#f59e0b' },
+    { label: 'Coral Vivo', hex: '#f43f5e' },
+  ]
+
+  if (!open) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+        {/* Top Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-purple-900/10 via-pink-900/10 to-transparent">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-md font-bold"
+              style={{ backgroundColor: accentColor || '#ec4899' }}
+            >
+              ⚙️
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                  Configurações do Curso
+                </h2>
+                <Badge
+                  variant="outline"
+                  className="text-xs uppercase font-semibold border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40"
+                >
+                  Edição Avançada
+                </Badge>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Personalize aparência visual, fluxo de navegação, layout e ferramentas ativas para
+                os alunos
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Notificações de Sucesso ou Erro */}
+        {errorMessage && (
+          <div className="mx-6 mt-4 p-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 text-sm flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+        {successToast && (
+          <div className="mx-6 mt-4 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-sm flex items-center gap-2 font-medium">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            <span>Configurações salvas e aplicadas com sucesso!</span>
+          </div>
+        )}
+
+        {/* Abas Principais */}
+        <Tabs
+          value={activeTab}
+          onValueChange={(v: any) => setActiveTab(v)}
+          className="flex-1 flex flex-col overflow-hidden"
+        >
+          <div className="px-6 pt-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+            <TabsList className="grid grid-cols-4 w-full max-w-xl h-10 p-1 bg-slate-200/60 dark:bg-slate-800/80 rounded-xl">
+              <TabsTrigger
+                value="visual"
+                className="gap-2 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
+              >
+                <Palette className="w-3.5 h-3.5" />
+                <span>Visual</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="navigation"
+                className="gap-2 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Navegação</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="layout"
+                className="gap-2 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
+              >
+                <LayoutIcon className="w-3.5 h-3.5" />
+                <span>Layout</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="addons"
+                className="gap-2 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
+              >
+                <Puzzle className="w-3.5 h-3.5" />
+                <span>Add-ons</span>
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+            {/* ============================================================== */}
+            {/* ABA 1: VISUAL (Todos os itens solicitados com fidelidade 100%) */}
+            {/* ============================================================== */}
+            <TabsContent value="visual" className="mt-0 space-y-6 focus-visible:outline-none">
+              {/* 1. Imagem de Capa */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                      Imagem de Capa
+                    </Label>
+                    <p className="text-xs text-slate-500">
+                      Capa principal do curso exibida no topo do hero e listagens (proporção
+                      recomendada 16:9)
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 bg-slate-200 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setCoverInputMode('url')}
+                      className={`px-2 py-1 rounded-md font-medium transition ${
+                        coverInputMode === 'url'
+                          ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      <Link2 className="w-3 h-3 inline mr-1" /> URL
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCoverInputMode('upload')}
+                      className={`px-2 py-1 rounded-md font-medium transition ${
+                        coverInputMode === 'upload'
+                          ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      <Upload className="w-3 h-3 inline mr-1" /> Upload
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCoverInputMode('ai')}
+                      className={`px-2 py-1 rounded-md font-medium transition ${
+                        coverInputMode === 'ai'
+                          ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
+                          : 'text-purple-600 dark:text-purple-400'
+                      }`}
+                    >
+                      <Sparkles className="w-3 h-3 inline mr-1" /> Gerar com IA
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                  <div className="md:col-span-2 space-y-3">
+                    {coverInputMode === 'url' && (
+                      <div className="space-y-1">
+                        <Label className="text-xs text-slate-600 dark:text-slate-400">
+                          Cole a URL da Imagem de Capa
+                        </Label>
+                        <Input
+                          value={courseCover}
+                          onChange={(e) => setCourseCover(e.target.value)}
+                          placeholder="https://..."
+                          className="h-9 text-xs"
+                        />
+                      </div>
+                    )}
+
+                    {coverInputMode === 'upload' && (
+                      <div className="space-y-1">
+                        <Label className="text-xs text-slate-600 dark:text-slate-400">
+                          Selecione o arquivo de imagem do seu dispositivo
+                        </Label>
+                        <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-3 text-center hover:bg-slate-100/50 dark:hover:bg-slate-800/50 transition cursor-pointer relative">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleFileUpload(e, setCourseCover)}
+                            className="absolute inset-0 opacity-0 cursor-pointer"
+                          />
+                          <Upload className="w-5 h-5 mx-auto text-slate-400 mb-1" />
+                          <p className="text-xs text-slate-600 dark:text-slate-400">
+                            Clique ou arraste a imagem de capa aqui
+                          </p>
+                          <span className="text-[10px] text-slate-400">PNG, JPG, WEBP até 5MB</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {coverInputMode === 'ai' && (
+                      <div className="space-y-2 p-3 bg-purple-50/50 dark:bg-purple-950/30 rounded-lg border border-purple-200/50 dark:border-purple-800/40">
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-pink-500" />
+                          <span className="text-xs font-semibold text-purple-900 dark:text-purple-200">
+                            Gerador Turbo IA de Capa
+                          </span>
+                        </div>
+                        <Input
+                          value={coverAiPrompt}
+                          onChange={(e) => setCoverAiPrompt(e.target.value)}
+                          placeholder="Ex: Sala de aula moderna de informática, foco, tecnologia..."
+                          className="h-8 text-xs bg-white dark:bg-slate-900"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={loadingAi === 'cover'}
+                          onClick={() => handleGenerateAI('cover', setCourseCover, coverAiPrompt)}
+                          className="w-full text-xs bg-gradient-to-r from-purple-600 to-pink-600 text-white font-semibold hover:opacity-90"
+                        >
+                          {loadingAi === 'cover' ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" /> Gerando Capa
+                              com IA...
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="w-3.5 h-3.5 mr-1" /> Gerar Capa 16:9
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Preview 16:9 */}
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-500 flex items-center gap-1">
+                      <Eye className="w-3 h-3" /> Preview Capa (16:9)
+                    </Label>
+                    <div className="relative aspect-video w-full rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900/50 shadow-inner group">
+                      {courseCover ? (
+                        <img
+                          src={courseCover}
+                          alt="Preview Capa"
+                          className="w-full h-full object-cover transition duration-300 group-hover:scale-105"
+                          onError={(e) => {
+                            ;(e.target as HTMLImageElement).src =
+                              'https://img.usecurling.com/p/1280/720?q=computer%20workspace'
+                          }}
+                        />
+                      ) : (
+                        <div className="flex items-center justify-center h-full text-xs text-slate-400">
+                          Sem capa
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end p-2">
+                        <span className="text-[10px] text-white/90 font-medium truncate">
+                          {settings.title}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Cor de Destaque & Fonte */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Cor de Destaque */}
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-3">
+                  <div>
+                    <Label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                      Cor de Destaque
+                    </Label>
+                    <p className="text-xs text-slate-500">
+                      Aplicada aos botões, barras de progresso finas de 3px e detalhes do curso
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={accentColor}
+                      onChange={(e) => setAccentColor(e.target.value)}
+                      className="w-10 h-10 rounded-lg cursor-pointer border border-slate-300 dark:border-slate-700 p-0.5 bg-white dark:bg-slate-800"
+                    />
+                    <Input
+                      value={accentColor}
+                      onChange={(e) => setAccentColor(e.target.value)}
+                      placeholder="#ec4899"
+                      className="font-mono text-xs uppercase h-9 w-32"
+                    />
+                    <div
+                      className="flex-1 h-9 rounded-lg flex items-center justify-center text-xs font-bold text-white shadow-sm"
+                      style={{ backgroundColor: accentColor }}
+                    >
+                      Amostra
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {PRESET_ACCENTS.map((item) => (
+                      <button
+                        key={item.hex}
+                        type="button"
+                        onClick={() => setAccentColor(item.hex)}
+                        className={`text-[11px] px-2 py-0.5 rounded-md border flex items-center gap-1 transition ${
+                          accentColor.toLowerCase() === item.hex.toLowerCase()
+                            ? 'border-slate-900 dark:border-white font-bold'
+                            : 'border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full inline-block"
+                          style={{ backgroundColor: item.hex }}
+                        />
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Seletor de Fonte */}
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-3">
+                  <div>
+                    <Label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                      Fonte do Curso
+                    </Label>
+                    <p className="text-xs text-slate-500">
+                      Tipografia aplicada na home do curso e cabeçalhos
+                    </p>
+                  </div>
+                  <select
+                    value={fontFamily}
+                    onChange={(e) => setFontFamily(e.target.value)}
+                    className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  >
+                    {FONT_OPTIONS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div
+                    className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-700 dark:text-slate-300"
+                    style={{
+                      fontFamily:
+                        FONT_OPTIONS.find((f) => f.id === fontFamily)?.font ||
+                        "'Quicksand', sans-serif",
+                    }}
+                  >
+                    <p className="font-bold text-sm mb-0.5">Pré-visualização da Tipografia</p>
+                    <p className="text-xs opacity-90">
+                      O rápido desenvolvimento exige foco, rotina digital e tecnologia de ponta.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Fundo da Página (Cor de Fundo + Imagem de Fundo + Cor do Texto) */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-4">
+                <div>
+                  <Label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    Customização de Fundo & Cores da Página
+                  </Label>
+                  <p className="text-xs text-slate-500">
+                    Defina cor de fundo, imagem com transparência e contraste do texto
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Cor de Fundo */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Cor de Fundo da Página
+                    </Label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={pageBgColor}
+                        onChange={(e) => setPageBgColor(e.target.value)}
+                        className="w-8 h-8 rounded-lg cursor-pointer border border-slate-300 dark:border-slate-700 p-0.5"
+                      />
+                      <Input
+                        value={pageBgColor}
+                        onChange={(e) => setPageBgColor(e.target.value)}
+                        placeholder="#ffffff"
+                        className="font-mono text-xs uppercase h-8"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Cor do Texto da Página */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Cor do Texto da Página
+                    </Label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={pageTextColor}
+                        onChange={(e) => setPageTextColor(e.target.value)}
+                        className="w-8 h-8 rounded-lg cursor-pointer border border-slate-300 dark:border-slate-700 p-0.5"
+                      />
+                      <Input
+                        value={pageTextColor}
+                        onChange={(e) => setPageTextColor(e.target.value)}
+                        placeholder="#0f172a"
+                        className="font-mono text-xs uppercase h-8"
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-500 italic">
+                      "Escolha a cor do texto que melhor contrasta com seu fundo."
+                    </p>
+                  </div>
+                </div>
+
+                {/* Imagem de Fundo da Página */}
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Imagem de Fundo da Página
+                      </Label>
+                      <p className="text-[11px] text-slate-500 italic">
+                        "A imagem de fundo será aplicada sobre a cor de fundo selecionada.
+                        Recomendamos usar imagens sutis ou com transparência."
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 bg-slate-200 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setBgInputMode('url')}
+                        className={`px-2 py-0.5 rounded text-[11px] font-medium transition ${
+                          bgInputMode === 'url'
+                            ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white'
+                            : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        <Link2 className="w-2.5 h-2.5 inline mr-1" /> URL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBgInputMode('upload')}
+                        className={`px-2 py-0.5 rounded text-[11px] font-medium transition ${
+                          bgInputMode === 'upload'
+                            ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white'
+                            : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        <Upload className="w-2.5 h-2.5 inline mr-1" /> Upload
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBgInputMode('ai')}
+                        className={`px-2 py-0.5 rounded text-[11px] font-medium transition ${
+                          bgInputMode === 'ai'
+                            ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
+                            : 'text-purple-600 dark:text-purple-400'
+                        }`}
+                      >
+                        <Sparkles className="w-2.5 h-2.5 inline mr-1" /> IA
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+                    <div className="md:col-span-2">
+                      {bgInputMode === 'url' && (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            value={pageBgImage}
+                            onChange={(e) => setPageBgImage(e.target.value)}
+                            placeholder="https://... (ou deixe vazio para fundo liso)"
+                            className="h-8 text-xs flex-1"
+                          />
+                          {pageBgImage && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setPageBgImage('')}
+                              className="h-8 text-xs text-slate-400 hover:text-red-500"
+                            >
+                              Remover
+                            </Button>
+                          )}
+                        </div>
+                      )}
+
+                      {bgInputMode === 'upload' && (
+                        <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-2 text-center relative cursor-pointer hover:bg-slate-100/50 dark:hover:bg-slate-800/50">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleFileUpload(e, setPageBgImage)}
+                            className="absolute inset-0 opacity-0 cursor-pointer"
+                          />
+                          <p className="text-xs text-slate-600 dark:text-slate-400">
+                            Selecionar imagem de fundo sutil
+                          </p>
+                        </div>
+                      )}
+
+                      {bgInputMode === 'ai' && (
+                        <div className="flex gap-2">
+                          <Input
+                            value={bgAiPrompt}
+                            onChange={(e) => setBgAiPrompt(e.target.value)}
+                            placeholder="Textura sutil geométrica abstrata..."
+                            className="h-8 text-xs flex-1"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={loadingAi === 'background'}
+                            onClick={() =>
+                              handleGenerateAI('background', setPageBgImage, bgAiPrompt)
+                            }
+                            className="h-8 text-xs bg-purple-600 hover:bg-purple-700 text-white"
+                          >
+                            {loadingAi === 'background' ? (
+                              <RefreshCw className="w-3 h-3 animate-spin" />
+                            ) : (
+                              'Gerar'
+                            )}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Preview do fundo com texto sobreposto */}
+                    <div
+                      className="h-14 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center text-xs font-semibold shadow-inner overflow-hidden relative"
+                      style={{
+                        backgroundColor: pageBgColor,
+                        backgroundImage: pageBgImage ? `url(${pageBgImage})` : 'none',
+                        backgroundSize: 'cover',
+                        color: pageTextColor,
+                      }}
+                    >
+                      <div className="absolute inset-0 bg-white/20 dark:bg-black/20" />
+                      <span className="relative z-10 px-2 text-center text-[11px]">
+                        Contraste do texto sobre o fundo
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. Estilo do Título dos Módulos & Imagem de Banner */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-4">
+                <div>
+                  <Label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    Estilo do Título dos Módulos
+                  </Label>
+                  <p className="text-xs text-slate-500">
+                    Escolha a apresentação visual do cabeçalho de cada módulo na grade
+                  </p>
+                </div>
+
+                <RadioGroup
+                  value={moduleTitleStyle}
+                  onValueChange={(val: 'text' | 'banner') => setModuleTitleStyle(val)}
+                  className="grid grid-cols-1 md:grid-cols-2 gap-3"
+                >
+                  <label
+                    htmlFor="style-text"
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition ${
+                      moduleTitleStyle === 'text'
+                        ? 'border-purple-600 bg-purple-50/60 dark:bg-purple-950/40 ring-1 ring-purple-600'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                    }`}
+                  >
+                    <RadioGroupItem value="text" id="style-text" className="mt-0.5" />
+                    <div className="space-y-1">
+                      <div className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                        Apenas Texto
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        "Título simples sem imagem de fundo"
+                      </div>
+                    </div>
+                  </label>
+
+                  <label
+                    htmlFor="style-banner"
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition ${
+                      moduleTitleStyle === 'banner'
+                        ? 'border-purple-600 bg-purple-50/60 dark:bg-purple-950/40 ring-1 ring-purple-600'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                    }`}
+                  >
+                    <RadioGroupItem value="banner" id="style-banner" className="mt-0.5" />
+                    <div className="space-y-1">
+                      <div className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                        Banner (Texto + Imagem de Fundo)
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        "Título com imagem de fundo e efeito de gradiente"
+                      </div>
+                    </div>
+                  </label>
+                </RadioGroup>
+
+                {/* Imagem de Fundo do Banner */}
+                {moduleTitleStyle === 'banner' && (
+                  <div className="p-3 rounded-lg border border-purple-200 dark:border-purple-900/50 bg-white dark:bg-slate-950 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                          Imagem de Fundo do Banner
+                        </Label>
+                        <p className="text-[11px] text-slate-500 italic">
+                          "Esta imagem será usada nos banners de todos os módulos"
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 bg-slate-200 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setBannerInputMode('url')}
+                          className={`px-2 py-0.5 rounded text-[11px] font-medium transition ${
+                            bannerInputMode === 'url'
+                              ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white'
+                              : 'text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          <Link2 className="w-2.5 h-2.5 inline mr-1" /> URL
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBannerInputMode('upload')}
+                          className={`px-2 py-0.5 rounded text-[11px] font-medium transition ${
+                            bannerInputMode === 'upload'
+                              ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white'
+                              : 'text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          <Upload className="w-2.5 h-2.5 inline mr-1" /> Upload
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBannerInputMode('ai')}
+                          className={`px-2 py-0.5 rounded text-[11px] font-medium transition ${
+                            bannerInputMode === 'ai'
+                              ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
+                              : 'text-purple-600 dark:text-purple-400'
+                          }`}
+                        >
+                          <Sparkles className="w-2.5 h-2.5 inline mr-1" /> IA
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+                      <div className="md:col-span-2">
+                        {bannerInputMode === 'url' && (
+                          <Input
+                            value={moduleBannerImage}
+                            onChange={(e) => setModuleBannerImage(e.target.value)}
+                            placeholder="https://..."
+                            className="h-8 text-xs"
+                          />
+                        )}
+                        {bannerInputMode === 'upload' && (
+                          <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-2 text-center relative cursor-pointer hover:bg-slate-100/50">
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => handleFileUpload(e, setModuleBannerImage)}
+                              className="absolute inset-0 opacity-0 cursor-pointer"
+                            />
+                            <p className="text-xs text-slate-600 dark:text-slate-400">
+                              Upload de imagem panorâmica de banner
+                            </p>
+                          </div>
+                        )}
+                        {bannerInputMode === 'ai' && (
+                          <div className="flex gap-2">
+                            <Input
+                              value={bannerAiPrompt}
+                              onChange={(e) => setBannerAiPrompt(e.target.value)}
+                              placeholder="Gradiente tecnológico panorâmico..."
+                              className="h-8 text-xs flex-1"
+                            />
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={loadingAi === 'module_banner'}
+                              onClick={() =>
+                                handleGenerateAI(
+                                  'module_banner',
+                                  setModuleBannerImage,
+                                  bannerAiPrompt,
+                                )
+                              }
+                              className="h-8 text-xs bg-purple-600 hover:bg-purple-700 text-white"
+                            >
+                              {loadingAi === 'module_banner' ? (
+                                <RefreshCw className="w-3 h-3 animate-spin" />
+                              ) : (
+                                'Gerar'
+                              )}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Preview do banner de módulo */}
+                      <div
+                        className="h-16 rounded-lg relative overflow-hidden border border-slate-200 dark:border-slate-700 flex items-center px-3"
+                        style={{
+                          backgroundImage: `url(${moduleBannerImage})`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                        }}
+                      >
+                        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-transparent" />
+                        <div className="relative z-10 text-white">
+                          <span className="text-[10px] uppercase tracking-wider text-pink-400 font-bold">
+                            Módulo 01
+                          </span>
+                          <p className="text-xs font-bold leading-tight">Exemplo com Banner</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* ============================================================== */}
+            {/* ABA 2: NAVEGAÇÃO                                               */}
+            {/* ============================================================== */}
+            <TabsContent value="navigation" className="mt-0 space-y-5 focus-visible:outline-none">
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-4">
+                <div>
+                  <Label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    Regra de Progressão dos Alunos
+                  </Label>
+                  <p className="text-xs text-slate-500">
+                    Defina se as aulas são liberadas livremente ou se exigem conclusão anterior
+                  </p>
+                </div>
+
+                <RadioGroup
+                  value={progressionMode}
+                  onValueChange={(val: 'free' | 'sequential') => setProgressionMode(val)}
+                  className="grid grid-cols-1 md:grid-cols-2 gap-3"
+                >
+                  <label
+                    htmlFor="prog-free"
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition ${
+                      progressionMode === 'free'
+                        ? 'border-purple-600 bg-purple-50/60 dark:bg-purple-950/40 ring-1 ring-purple-600'
+                        : 'border-slate-200 dark:border-slate-800'
+                    }`}
+                  >
+                    <RadioGroupItem value="free" id="prog-free" className="mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                        Navegação Livre
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        O aluno pode pular para qualquer aula ou módulo a qualquer momento sem
+                        bloqueios.
+                      </p>
+                    </div>
+                  </label>
+
+                  <label
+                    htmlFor="prog-sequential"
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition ${
+                      progressionMode === 'sequential'
+                        ? 'border-purple-600 bg-purple-50/60 dark:bg-purple-950/40 ring-1 ring-purple-600'
+                        : 'border-slate-200 dark:border-slate-800'
+                    }`}
+                  >
+                    <RadioGroupItem value="sequential" id="prog-sequential" className="mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <span>Ordem Sequencial</span>
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] py-0 border-pink-400 text-pink-600"
+                        >
+                          Recomendado
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Bloqueia a próxima aula até que o aluno conclua a aula anterior (garante
+                        retenção pedagógica).
+                      </p>
+                    </div>
+                  </label>
+                </RadioGroup>
+              </div>
+
+              {/* Toggles de Navegação */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-4">
+                <Label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                  Elementos de Controle de Navegação
+                </Label>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div>
+                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        Mostrar Barra de Progresso Geral
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Exibe a barra de 3px e porcentagem de avanço no topo da sala de aula
+                      </p>
+                    </div>
+                    <Switch checked={showProgressBar} onCheckedChange={setShowProgressBar} />
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div>
+                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        Mostrar Durações das Aulas
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Exibe o tempo estimado (ex: "15 min") em cada item da listagem
+                      </p>
+                    </div>
+                    <Switch checked={showDurations} onCheckedChange={setShowDurations} />
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div>
+                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        Botão "Próximo Módulo" no Player
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Permite saltar direto para o próximo módulo ao finalizar a última aula
+                      </p>
+                    </div>
+                    <Switch
+                      checked={showNextModuleButton}
+                      onCheckedChange={setShowNextModuleButton}
+                    />
+                  </div>
+                </div>
+              </div>
+            </TabsContent>
+
+            {/* ============================================================== */}
+            {/* ABA 3: LAYOUT                                                  */}
+            {/* ============================================================== */}
+            <TabsContent value="layout" className="mt-0 space-y-5 focus-visible:outline-none">
+              {/* Densidade */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-4">
+                <div>
+                  <Label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    Densidade da Home do Curso
+                  </Label>
+                  <p className="text-xs text-slate-500">
+                    Ajuste o espaçamento dos cards de módulos e aulas na tela
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setDensity('comfortable')}
+                    className={`p-3.5 rounded-xl border text-left transition ${
+                      density === 'comfortable'
+                        ? 'border-purple-600 bg-purple-50/60 dark:bg-purple-950/40 ring-1 ring-purple-600'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 mb-1">
+                      Confortável (Padrão)
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Espaçamento amplo, perfeito para foco e telas grandes
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDensity('compact')}
+                    className={`p-3.5 rounded-xl border text-left transition ${
+                      density === 'compact'
+                        ? 'border-purple-600 bg-purple-50/60 dark:bg-purple-950/40 ring-1 ring-purple-600'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 mb-1">
+                      Compacta (Densa)
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Mais itens visíveis sem precisar rolar tanto a página
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {/* Estatísticas e Seções */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-4">
+                <Label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                  Exibição de Seções & Estatísticas
+                </Label>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div>
+                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        Exibir Bloco de Estatísticas do Curso
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Contador de horas (6h), módulos (11), aulas práticas (24) e certificado
+                      </p>
+                    </div>
+                    <Switch checked={showStats} onCheckedChange={setShowStats} />
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      Ordem das Seções na Home
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Estrutura recomendada para a melhor jornada de aprendizado do aluno
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                      <div className="p-2 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-300 text-center">
+                        1. Continuar Aula
+                      </div>
+                      <div className="p-2 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-300 text-center">
+                        2. Grade de Módulos
+                      </div>
+                      <div className="p-2 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-300 text-center">
+                        3. Bônus Exclusivos
+                      </div>
+                      <div className="p-2 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-300 text-center">
+                        4. O Que Está Incluso
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </TabsContent>
+
+            {/* ============================================================== */}
+            {/* ABA 4: ADD-ONS (Toggles funcionais solicitados)                */}
+            {/* ============================================================== */}
+            <TabsContent value="addons" className="mt-0 space-y-4 focus-visible:outline-none">
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-3">
+                <div>
+                  <Label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    Recursos Interativos & IA do Curso
+                  </Label>
+                  <p className="text-xs text-slate-500">
+                    Ative ou desative ferramentas na barra de ação da home do curso e no player
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                  {/* Mapa Mental */}
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <span>🗺️ Habilitar Mapa Mental</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Árvore sinóptica interativa de conceitos
+                      </p>
+                    </div>
+                    <Switch checked={enableMindmap} onCheckedChange={setEnableMindmap} />
+                  </div>
+
+                  {/* MagicCast */}
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <span>🎙️ Habilitar MagicCast</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Podcast pedagógico em áudio com IA
+                      </p>
+                    </div>
+                    <Switch checked={enableMagiccast} onCheckedChange={setEnableMagiccast} />
+                  </div>
+
+                  {/* MagicVideo */}
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <span>🎬 Habilitar MagicVideo</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Vídeo-resumos e roteiros automatizados
+                      </p>
+                    </div>
+                    <Switch checked={enableMagicvideo} onCheckedChange={setEnableMagicvideo} />
+                  </div>
+
+                  {/* Enquetes */}
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <span>📊 Habilitar Enquetes</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Votações e perguntas interativas por aula
+                      </p>
+                    </div>
+                    <Switch checked={enablePolls} onCheckedChange={setEnablePolls} />
+                  </div>
+
+                  {/* Quiz */}
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <span>📝 Habilitar Quiz</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Avaliações de múltipla escolha com pontuação
+                      </p>
+                    </div>
+                    <Switch checked={enableQuiz} onCheckedChange={setEnableQuiz} />
+                  </div>
+
+                  {/* Certificado */}
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <span>🎓 Habilitar Certificado</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Emissão de certificado oficial em PDF com QR Code
+                      </p>
+                    </div>
+                    <Switch checked={enableCertificate} onCheckedChange={setEnableCertificate} />
+                  </div>
+                </div>
+              </div>
+            </TabsContent>
+          </div>
+        </Tabs>
+
+        {/* Rodapé com Ações */}
+        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span
+              className="w-3 h-3 rounded-full"
+              style={{ backgroundColor: accentColor || '#ec4899' }}
+            />
+            <span className="text-xs text-slate-500">
+              Tema ativo: <strong>{fontFamily}</strong> • <strong>{accentColor}</strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              disabled={saving}
+              className="text-xs"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSubmit}
+              disabled={saving}
+              className="text-xs font-semibold text-white shadow-md hover:opacity-95"
+              style={{
+                backgroundColor: accentColor || '#ec4899',
+              }}
+            >
+              {saving ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Salvando...
+                </>
+              ) : (
+                <>
+                  <Save className="w-3.5 h-3.5 mr-1.5" /> Salvar Configurações
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

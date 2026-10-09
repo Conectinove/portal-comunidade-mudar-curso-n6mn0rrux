@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-08T07:46:58.541Z",
+  "generatedAt": "2026-10-09T10:35:33.680Z",
   "collections": [
     {
       "name": "users",
@@ -2473,6 +2473,72 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "course_cover",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "accent_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "font_family",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "page_bg_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "page_bg_image",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "page_text_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "module_title_style",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "module_banner_image",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "navigation_settings",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "layout_settings",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "addons_settings",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_courses_slug ON courses (slug)"]

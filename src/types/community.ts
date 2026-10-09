@@ -1700,6 +1700,50 @@ export interface LearningTrackRecord {
   updated?: string
 }
 
+export interface CourseNavigationSettings {
+  progression_mode: 'free' | 'sequential'
+  show_durations: boolean
+  show_progress_bar: boolean
+  show_next_module_button: boolean
+}
+
+export interface CourseLayoutSettings {
+  density: 'comfortable' | 'compact'
+  sections_order: Array<'continue' | 'modules' | 'bonus' | 'included'>
+  show_stats: boolean
+}
+
+export interface CourseAddonsSettings {
+  enable_mindmap: boolean
+  enable_magiccast: boolean
+  enable_magicvideo: boolean
+  enable_polls: boolean
+  enable_quiz: boolean
+  enable_certificate: boolean
+}
+
+export interface CourseAdvancedConfig {
+  id?: string
+  course_slug: string
+  title: string
+  description?: string
+  // Visual
+  course_cover?: string
+  accent_color?: string
+  font_family?: string
+  page_bg_color?: string
+  page_bg_image?: string
+  page_text_color?: string
+  module_title_style?: 'text' | 'banner'
+  module_banner_image?: string
+  // Navegação
+  navigation_settings?: CourseNavigationSettings
+  // Layout
+  layout_settings?: CourseLayoutSettings
+  // Add-ons
+  addons_settings?: CourseAddonsSettings
+}
+
 export interface CourseHeaderSettings {
   title: string
   tagline: string
@@ -1717,6 +1761,18 @@ export interface CourseHeaderSettings {
   welcomeMessage?: string
   requireSequentialProgress?: boolean
   sequentialPassingScore?: number
+  // Campos visuais e comportamentais estendidos
+  course_cover?: string
+  accent_color?: string
+  font_family?: string
+  page_bg_color?: string
+  page_bg_image?: string
+  page_text_color?: string
+  module_title_style?: 'text' | 'banner'
+  module_banner_image?: string
+  navigation_settings?: CourseNavigationSettings
+  layout_settings?: CourseLayoutSettings
+  addons_settings?: CourseAddonsSettings
 }
 
 export type CourseBonusType =

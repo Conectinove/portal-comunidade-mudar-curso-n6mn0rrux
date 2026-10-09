@@ -25,6 +25,7 @@ import { CourseTurboGeneratorModal } from '@/components/classroom/CourseTurboGen
 import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
 import { CourseMindMapModal } from '@/components/classroom/CourseMindMapModal'
 import { MagicCastModal } from '@/components/classroom/MagicCastModal'
+import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
 import { LearningTracksView } from '@/components/classroom/LearningTracksView'
 import { CoursesCatalogView } from '@/components/classroom/CoursesCatalogView'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
@@ -87,6 +88,7 @@ export default function SalaDeAula() {
   const [confetti, setConfetti] = useState(false)
 
   // Modais de edição e player
+  const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
   const [magicAuthorOpen, setMagicAuthorOpen] = useState(false)
   const [turboModalOpen, setTurboModalOpen] = useState(false)
   const [mindMapOpen, setMindMapOpen] = useState(false)
@@ -293,6 +295,16 @@ export default function SalaDeAula() {
   return (
     <>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
+      <CourseSettingsModal
+        open={courseSettingsModalOpen}
+        onClose={() => setCourseSettingsModalOpen(false)}
+        settings={headerSettings}
+        courseSlug="domine-informatica"
+        onSave={async (updated) => {
+          await handleSaveHeaderSettings({ ...headerSettings, ...updated })
+          await loadData()
+        }}
+      />
       <MagicAuthorModal
         open={magicAuthorOpen}
         onClose={() => setMagicAuthorOpen(false)}
@@ -406,11 +418,21 @@ export default function SalaDeAula() {
             {isAdmin && (
               <>
                 <Button
+                  onClick={() => setCourseSettingsModalOpen(true)}
+                  size="sm"
+                  className="rounded-full bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white text-xs font-black shadow-md hover:opacity-95"
+                  title="Configurações do Curso"
+                >
+                  <span className="mr-1.5">⚙️</span>
+                  Configurações do Curso
+                </Button>
+                <Button
                   onClick={() => setMagicAuthorOpen(true)}
                   size="sm"
-                  className="rounded-full bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white text-xs font-black shadow-xs hover:opacity-95"
+                  variant="outline"
+                  className="rounded-full border-purple-200 text-purple-700 hover:bg-purple-50 dark:border-purple-800 dark:text-purple-300 text-xs font-black shadow-xs hover:opacity-95"
                 >
-                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5 text-pink-500" />
                   MagicAuthor
                 </Button>
                 <Button

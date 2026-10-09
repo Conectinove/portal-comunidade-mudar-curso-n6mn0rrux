@@ -4716,7 +4716,18 @@ export async function getCourseHeaderSettings(
   key = 'course_informatica_header',
   courseSlug = 'domine-informatica',
 ): Promise<import('@/types/community').CourseHeaderSettings> {
-  // 1. Tentar ler da coleção dedicada course_customizations
+  let courseRecord: any = null
+  // 1. Tentar ler diretamente da coleção courses (registro persistente)
+  try {
+    courseRecord = await pb
+      .collection('courses')
+      .getFirstListItem(`slug = "${courseSlug}"`, { requestKey: null })
+  } catch {
+    /* fallback to search */
+  }
+
+  // 2. Tentar ler da coleção dedicada course_customizations
+  let customSettings: Partial<import('@/types/community').CourseHeaderSettings> = {}
   try {
     const custom = await pb
       .collection('course_customizations')
@@ -4725,37 +4736,14 @@ export async function getCourseHeaderSettings(
         { requestKey: null },
       )
     if (custom?.course_settings && Object.keys(custom.course_settings).length > 0) {
-      return {
-        title: custom.course_settings.title || 'Informática Essencial',
-        tagline:
-          custom.course_settings.tagline ||
-          'Portfólio + rotinas digitais. Domine o computador do zero!',
-        highlightQuote: custom.course_settings.highlightQuote || 'Domine o computador do zero! 💻',
-        badgeProgram: custom.course_settings.badgeProgram || '🎓 Programa Completo',
-        badgeTrack: custom.course_settings.badgeTrack || '⭐ Freelancer Digital',
-        turboBadge: custom.course_settings.turboBadge || 'IA OFICIAL',
-        totalHours: custom.course_settings.totalHours || '6h',
-        modulesCount: custom.course_settings.modulesCount || 11,
-        lessonsCount: custom.course_settings.lessonsCount || 24,
-        bonusInfo:
-          custom.course_settings.bonusInfo ||
-          'Acesso vitalício aos modelos em PDF e tutoriais de apoio',
-        customMessage:
-          custom.course_settings.customMessage ||
-          'Certificação inclusa reconhecida pelo mercado de trabalho',
-        colorPreset: custom.course_settings.colorPreset || 'roxo-rosa',
-        welcomeMessage:
-          custom.course_settings.welcomeMessage ||
-          'Boas-vindas à Sala de Aula! Siga os módulos com constância para conquistar seu certificado.',
-        requireSequentialProgress: custom.course_settings.requireSequentialProgress ?? true,
-        sequentialPassingScore: custom.course_settings.sequentialPassingScore ?? 80,
-      }
+      customSettings = custom.course_settings
     }
   } catch {
     /* fallback to app_settings or defaults */
   }
 
-  // 2. Fallback para app_settings
+  // 3. Fallback para app_settings legado
+  let appSettingsData: any = {}
   try {
     const rec = await pb
       .collection('app_settings')
@@ -4763,36 +4751,98 @@ export async function getCourseHeaderSettings(
         requestKey: null,
       })
     if (rec?.value_text) {
-      const parsed = JSON.parse(rec.value_text)
-      return {
-        ...parsed,
-        modulesCount: parsed.modulesCount || 11,
-        lessonsCount: parsed.lessonsCount || 24,
-        turboBadge:
-          parsed.turboBadge && parsed.turboBadge !== 'DEMO' ? parsed.turboBadge : 'IA OFICIAL',
-      }
+      appSettingsData = JSON.parse(rec.value_text)
     }
   } catch {
     /* fallback */
   }
 
+  const defaultNavigation: import('@/types/community').CourseNavigationSettings = {
+    progression_mode: 'sequential',
+    show_durations: true,
+    show_progress_bar: true,
+    show_next_module_button: true,
+  }
+
+  const defaultLayout: import('@/types/community').CourseLayoutSettings = {
+    density: 'comfortable',
+    sections_order: ['continue', 'modules', 'bonus', 'included'],
+    show_stats: true,
+  }
+
+  const defaultAddons: import('@/types/community').CourseAddonsSettings = {
+    enable_mindmap: true,
+    enable_magiccast: true,
+    enable_magicvideo: true,
+    enable_polls: true,
+    enable_quiz: true,
+    enable_certificate: true,
+  }
+
   return {
-    title: 'Informática Essencial',
-    tagline: 'Portfólio + rotinas digitais. Domine o computador do zero!',
-    highlightQuote: 'Domine o computador do zero! 💻',
-    badgeProgram: '🎓 Programa Completo',
-    badgeTrack: '⭐ Freelancer Digital',
-    turboBadge: 'IA OFICIAL',
-    totalHours: '6h',
-    modulesCount: 11,
-    lessonsCount: 24,
-    bonusInfo: 'Acesso vitalício aos modelos em PDF e tutoriais de apoio',
-    customMessage: 'Certificação inclusa reconhecida pelo mercado de trabalho',
-    colorPreset: 'roxo-rosa',
+    title:
+      courseRecord?.title ||
+      customSettings.title ||
+      appSettingsData.title ||
+      'Informática Essencial',
+    tagline:
+      courseRecord?.description ||
+      customSettings.tagline ||
+      appSettingsData.tagline ||
+      'Portfólio + rotinas digitais. Domine o computador do zero!',
+    highlightQuote:
+      customSettings.highlightQuote ||
+      appSettingsData.highlightQuote ||
+      'Domine o computador do zero! 💻',
+    badgeProgram:
+      customSettings.badgeProgram || appSettingsData.badgeProgram || '🎓 Programa Completo',
+    badgeTrack: customSettings.badgeTrack || appSettingsData.badgeTrack || '⭐ Freelancer Digital',
+    turboBadge: customSettings.turboBadge || appSettingsData.turboBadge || 'IA OFICIAL',
+    totalHours: customSettings.totalHours || appSettingsData.totalHours || '6h',
+    modulesCount: customSettings.modulesCount || appSettingsData.modulesCount || 11,
+    lessonsCount: customSettings.lessonsCount || appSettingsData.lessonsCount || 24,
+    bonusInfo:
+      customSettings.bonusInfo ||
+      appSettingsData.bonusInfo ||
+      'Acesso vitalício aos modelos em PDF e tutoriais de apoio',
+    customMessage:
+      customSettings.customMessage ||
+      appSettingsData.customMessage ||
+      'Certificação inclusa reconhecida pelo mercado de trabalho',
+    colorPreset: customSettings.colorPreset || appSettingsData.colorPreset || 'roxo-rosa',
     welcomeMessage:
+      customSettings.welcomeMessage ||
+      appSettingsData.welcomeMessage ||
       'Boas-vindas à Sala de Aula! Siga os módulos com constância para conquistar seu certificado.',
-    requireSequentialProgress: true,
-    sequentialPassingScore: 80,
+    requireSequentialProgress:
+      courseRecord?.navigation_settings?.progression_mode === 'sequential' ||
+      (customSettings.requireSequentialProgress ?? true),
+    sequentialPassingScore: customSettings.sequentialPassingScore ?? 80,
+
+    // Configurações do Curso (Aba VISUAL, NAVEGAÇÃO, LAYOUT, ADD-ONS)
+    course_cover:
+      courseRecord?.course_cover ||
+      customSettings.course_cover ||
+      'https://img.usecurling.com/p/1280/720?q=computer%20keyboard%20workspace',
+    accent_color: courseRecord?.accent_color || customSettings.accent_color || '#ec4899',
+    font_family: courseRecord?.font_family || customSettings.font_family || 'Quicksand',
+    page_bg_color: courseRecord?.page_bg_color || customSettings.page_bg_color || '#ffffff',
+    page_bg_image: courseRecord?.page_bg_image || customSettings.page_bg_image || '',
+    page_text_color: courseRecord?.page_text_color || customSettings.page_text_color || '#0f172a',
+    module_title_style:
+      (courseRecord?.module_title_style as any) ||
+      (customSettings.module_title_style as any) ||
+      'banner',
+    module_banner_image:
+      courseRecord?.module_banner_image ||
+      customSettings.module_banner_image ||
+      'https://img.usecurling.com/p/1200/400?q=abstract%20gradient%20mesh',
+    navigation_settings:
+      courseRecord?.navigation_settings || customSettings.navigation_settings || defaultNavigation,
+    layout_settings:
+      courseRecord?.layout_settings || customSettings.layout_settings || defaultLayout,
+    addons_settings:
+      courseRecord?.addons_settings || customSettings.addons_settings || defaultAddons,
   }
 }
 
@@ -4804,7 +4854,36 @@ export async function saveCourseHeaderSettings(
   const current = await getCourseHeaderSettings(key, courseSlug)
   const merged = { ...current, ...settings }
 
-  // 1. Salvar na coleção dedicada course_customizations
+  // 1. Salvar na coleção courses (campos visuais e comportamentais do curso)
+  try {
+    const courseRec = await pb
+      .collection('courses')
+      .getFirstListItem(`slug = "${courseSlug}"`, { requestKey: null })
+    if (courseRec?.id) {
+      await pb.collection('courses').update(courseRec.id, {
+        ...(settings.title ? { title: settings.title } : {}),
+        ...(settings.course_cover ? { course_cover: settings.course_cover } : {}),
+        ...(settings.accent_color ? { accent_color: settings.accent_color } : {}),
+        ...(settings.font_family ? { font_family: settings.font_family } : {}),
+        ...(settings.page_bg_color ? { page_bg_color: settings.page_bg_color } : {}),
+        ...(settings.page_bg_image !== undefined ? { page_bg_image: settings.page_bg_image } : {}),
+        ...(settings.page_text_color ? { page_text_color: settings.page_text_color } : {}),
+        ...(settings.module_title_style ? { module_title_style: settings.module_title_style } : {}),
+        ...(settings.module_banner_image
+          ? { module_banner_image: settings.module_banner_image }
+          : {}),
+        ...(settings.navigation_settings
+          ? { navigation_settings: settings.navigation_settings }
+          : {}),
+        ...(settings.layout_settings ? { layout_settings: settings.layout_settings } : {}),
+        ...(settings.addons_settings ? { addons_settings: settings.addons_settings } : {}),
+      })
+    }
+  } catch (courseErr) {
+    console.warn('Erro ao atualizar coleção courses:', courseErr)
+  }
+
+  // 2. Salvar na coleção dedicada course_customizations
   try {
     const existingCustom = await pb
       .collection('course_customizations')
@@ -4826,7 +4905,7 @@ export async function saveCourseHeaderSettings(
     console.warn('Erro ao salvar course_settings em course_customizations:', err)
   }
 
-  // 2. Sincronizar em app_settings para compatibilidade legada
+  // 3. Sincronizar em app_settings para compatibilidade legada
   const jsonStr = JSON.stringify(merged)
   try {
     const existing = await pb
@@ -4849,6 +4928,55 @@ export async function saveCourseHeaderSettings(
     })
   } catch {
     /* ok */
+  }
+}
+
+// 4. Gerar visual de curso (Capa, Fundo, Banner de Módulo) com IA resiliente
+export async function generateCourseVisualWithAI(params: {
+  type: 'cover' | 'background' | 'module_banner'
+  course_title?: string
+  course_slug?: string
+  prompt?: string
+}): Promise<{ success: boolean; image_url: string; keywords: string }> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(pb.authStore.token ? { Authorization: pb.authStore.token } : {}),
+  }
+  try {
+    const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-course-visual`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(params),
+    })
+    if (res.ok) return await res.json()
+  } catch {
+    /* intentionally ignored */
+  }
+
+  // Fallback seguro local com Skip Image CDN (Método Conectinove resiliente)
+  let w = 1280
+  let h = 720
+  let q = 'computer learning workspace'
+  if (params.type === 'module_banner') {
+    w = 1200
+    h = 400
+    q = 'abstract technology gradient'
+  } else if (params.type === 'background') {
+    w = 1920
+    h = 1080
+    q = 'subtle pattern texture abstract'
+  }
+
+  if (params.prompt) {
+    q = params.prompt.slice(0, 30)
+  } else if (params.course_title) {
+    q = `${params.course_title.slice(0, 25)} technology`
+  }
+
+  return {
+    success: true,
+    keywords: q,
+    image_url: `https://img.usecurling.com/p/${w}/${h}?q=${encodeURIComponent(q)}&sig=${Date.now() % 10000}`,
   }
 }
 
