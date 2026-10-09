@@ -221,6 +221,9 @@ export function CoursesCatalogView({
               <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
               {overallProgressPct}% progresso
             </span>
+            <span className="inline-flex items-center gap-1 rounded-xl bg-purple-50/90 dark:bg-purple-950/60 border border-purple-200/60 dark:border-purple-800 px-2.5 py-1 text-[11px] font-bold text-purple-700 dark:text-purple-300 shadow-2xs">
+              <span>🎨</span> Trilhas Padronizadas
+            </span>
           </div>
         </div>
 

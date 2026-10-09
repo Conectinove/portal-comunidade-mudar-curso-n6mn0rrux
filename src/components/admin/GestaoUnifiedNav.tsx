@@ -663,7 +663,7 @@ export function GestaoUnifiedNav({
                   Portal de Gestão Integrada
                 </span>
                 <span className="text-[10px] text-muted-foreground font-semibold hidden sm:inline">
-                  Conectinove EAD · v0.0.69
+                  Conectinove EAD · v0.0.112
                 </span>
               </div>
 

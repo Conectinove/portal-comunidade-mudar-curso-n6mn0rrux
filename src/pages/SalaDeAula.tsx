@@ -26,6 +26,9 @@ import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
 import { CourseMindMapModal } from '@/components/classroom/CourseMindMapModal'
 import { MagicCastModal } from '@/components/classroom/MagicCastModal'
 import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
+import { StandardizeCatalogModal } from '@/components/classroom/StandardizeCatalogModal'
+import { listCourses } from '@/services/community'
+import { CourseRecord } from '@/types/community'
 import { LearningTracksView } from '@/components/classroom/LearningTracksView'
 import { CoursesCatalogView } from '@/components/classroom/CoursesCatalogView'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
@@ -89,6 +92,8 @@ export default function SalaDeAula() {
 
   // Modais de edição e player
   const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
+  const [standardizeCatalogOpen, setStandardizeCatalogOpen] = useState(false)
+  const [allCourses, setAllCourses] = useState<CourseRecord[]>([])
   const [magicAuthorOpen, setMagicAuthorOpen] = useState(false)
   const [turboModalOpen, setTurboModalOpen] = useState(false)
   const [mindMapOpen, setMindMapOpen] = useState(false)
@@ -102,17 +107,25 @@ export default function SalaDeAula() {
 
   const loadData = async () => {
     try {
-      const [fetchedLessons, fetchedProgress, fetchedCerts, fetchedModules, fetchedHeader] =
-        await Promise.all([
-          listClassroomLessons(isAdmin),
-          listUserLessonProgress(),
-          listCertificates(),
-          listCourseModules(),
-          getCourseHeaderSettings(),
-        ])
+      const [
+        fetchedLessons,
+        fetchedProgress,
+        fetchedCerts,
+        fetchedModules,
+        fetchedHeader,
+        fetchedAllCourses,
+      ] = await Promise.all([
+        listClassroomLessons(isAdmin),
+        listUserLessonProgress(),
+        listCertificates(),
+        listCourseModules(),
+        getCourseHeaderSettings(),
+        listCourses().catch(() => []),
+      ])
       setLessons(fetchedLessons)
       setProgressList(fetchedProgress)
       setCertificates(fetchedCerts)
+      setAllCourses(fetchedAllCourses)
 
       // Filtrar os módulos vinculados ao curso de Informática Essencial ou com identificador do curso
       const informaticaCourseId = 'rquat03qlyrt9pz'
@@ -305,6 +318,14 @@ export default function SalaDeAula() {
           await loadData()
         }}
       />
+      <StandardizeCatalogModal
+        open={standardizeCatalogOpen}
+        onClose={() => setStandardizeCatalogOpen(false)}
+        courses={allCourses}
+        onCourseUpdated={() => {
+          void loadData()
+        }}
+      />
       <MagicAuthorModal
         open={magicAuthorOpen}
         onClose={() => setMagicAuthorOpen(false)}
@@ -425,6 +446,15 @@ export default function SalaDeAula() {
                 >
                   <span className="mr-1.5">⚙️</span>
                   Configurações do Curso
+                </Button>
+                <Button
+                  onClick={() => setStandardizeCatalogOpen(true)}
+                  size="sm"
+                  className="rounded-full bg-gradient-to-r from-violet-600 via-pink-600 to-amber-500 text-white text-xs font-black shadow-md hover:opacity-95"
+                  title="Padronizar Catálogo de Cursos"
+                >
+                  <span className="mr-1.5">🎨</span>
+                  Padronizar Catálogo
                 </Button>
                 <Button
                   onClick={() => setMagicAuthorOpen(true)}

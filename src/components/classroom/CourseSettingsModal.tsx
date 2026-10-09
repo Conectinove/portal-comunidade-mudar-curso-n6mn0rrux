@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import {
   X,
   Sparkles,
@@ -229,12 +229,146 @@ export function CourseSettingsModal({
     }
   }
 
+  // Mapeamento de identidade visual por trilha
+  const TRACK_IDENTITIES = [
+    {
+      id: 'marketing',
+      name: 'Marketing & Vendas',
+      accent: '#ec4899',
+      accentName: 'Rosa',
+      font: 'Poppins',
+      keywords: [
+        'marketing',
+        'vendas',
+        'tráfego',
+        'trafego',
+        'social media',
+        'afiliado',
+        'closer',
+        'sdr',
+        'growth',
+        'anúncio',
+        'ads',
+        'seo',
+        'e-commerce',
+        'ecommerce',
+        'marketplace',
+        'checkout',
+        'upsell',
+        'live commerce',
+      ],
+    },
+    {
+      id: 'informatica',
+      name: 'Informática / Tecnologia',
+      accent: '#6366f1',
+      accentName: 'Índigo',
+      font: 'Inter',
+      keywords: [
+        'informática',
+        'informatica',
+        'tecnologia',
+        'computador',
+        'programação',
+        'programacao',
+        'desenvolvedor',
+        'software',
+        'dados',
+        'bi',
+        'excel',
+        'ia',
+        'no-code',
+        'zapier',
+        'make',
+        'automação',
+        'suporte ti',
+        'sistemas',
+        'front-end',
+        'react',
+        'ux/ui',
+      ],
+    },
+    {
+      id: 'redacao',
+      name: 'Redação / Comunicação',
+      accent: '#f59e0b',
+      accentName: 'Âmbar',
+      font: 'Lato',
+      keywords: [
+        'redação',
+        'redacao',
+        'copywriter',
+        'copywriting',
+        'comunicação',
+        'comunicacao',
+        'jornalismo',
+        'roteiro',
+        'revisor',
+        'escrita',
+      ],
+    },
+    {
+      id: 'concursos',
+      name: 'Concursos / ENEM',
+      accent: '#0ea5e9',
+      accentName: 'Azul Celeste',
+      font: 'Montserrat',
+      keywords: [
+        'concurso',
+        'enem',
+        'oab',
+        'serpró',
+        'serpro',
+        'edital',
+        'tribunal',
+        'carreira pública',
+        'carreira publica',
+        'vestibular',
+      ],
+    },
+    {
+      id: 'metodologia',
+      name: 'Metodologia / Rotina',
+      accent: '#8b5cf6',
+      accentName: 'Roxo Elétrico',
+      font: 'Quicksand',
+      keywords: [
+        'planner',
+        'rotina',
+        'hábitos',
+        'habitos',
+        'foco',
+        'produtividade',
+        'metodologia',
+        'estudos',
+        'organização',
+      ],
+    },
+  ]
+
+  // Detecta a trilha recomendada com base no título e slug do curso
+  const suggestedTrack = useMemo(() => {
+    const text = `${settings.title || ''} ${courseSlug || ''}`.toLowerCase()
+    for (const track of TRACK_IDENTITIES) {
+      if (track.keywords.some((kw) => text.includes(kw))) {
+        return track
+      }
+    }
+    // Demais cursos: Metodologia / Rotina (Quicksand + #8b5cf6)
+    return TRACK_IDENTITIES[4]
+  }, [settings.title, courseSlug])
+
+  const handleApplyTrackIdentity = () => {
+    setAccentColor(suggestedTrack.accent)
+    setFontFamily(suggestedTrack.font)
+  }
+
   // Predefinições rápidas de cor de destaque
   const PRESET_ACCENTS = [
     { label: 'Rosa Pink', hex: '#ec4899' },
     { label: 'Roxo Elétrico', hex: '#8b5cf6' },
-    { label: 'Azul Conectinove', hex: '#0284c7' },
-    { label: 'Esmeralda', hex: '#10b981' },
+    { label: 'Índigo Tech', hex: '#6366f1' },
+    { label: 'Azul Concursos', hex: '#0ea5e9' },
     { label: 'Âmbar Dourado', hex: '#f59e0b' },
     { label: 'Coral Vivo', hex: '#f43f5e' },
   ]
@@ -488,6 +622,53 @@ export function CourseSettingsModal({
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Sugestão de Identidade Visual da Trilha */}
+              <div className="p-3.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-gradient-to-r from-purple-500/10 via-pink-500/10 to-transparent flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0 font-bold"
+                    style={{ backgroundColor: suggestedTrack.accent }}
+                  >
+                    ✨
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-black text-slate-900 dark:text-slate-100">
+                        Identidade da Trilha Sugerida:
+                      </span>
+                      <Badge
+                        variant="secondary"
+                        className="text-[10px] font-bold"
+                        style={{
+                          backgroundColor: `${suggestedTrack.accent}20`,
+                          color: suggestedTrack.accent,
+                          borderColor: `${suggestedTrack.accent}40`,
+                        }}
+                      >
+                        {suggestedTrack.name}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                      Par recomendado:{' '}
+                      <strong className="font-semibold">
+                        {suggestedTrack.accentName} ({suggestedTrack.accent})
+                      </strong>{' '}
+                      + <strong className="font-semibold">{suggestedTrack.font}</strong>
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleApplyTrackIdentity}
+                  className="rounded-xl font-bold text-xs shadow-xs text-white hover:opacity-95 shrink-0"
+                  style={{ backgroundColor: suggestedTrack.accent }}
+                >
+                  <Sparkles className="w-3.5 h-3.5 mr-1.5" />✨ Identidade da Trilha
+                </Button>
               </div>
 
               {/* 2. Cor de Destaque & Fonte */}

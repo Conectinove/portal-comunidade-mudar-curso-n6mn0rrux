@@ -885,6 +885,17 @@ export interface CourseRecord {
   description?: string
   price: number
   active: boolean
+  course_cover?: string
+  accent_color?: string
+  font_family?: string
+  page_bg_color?: string
+  page_bg_image?: string
+  page_text_color?: string
+  module_title_style?: string
+  module_banner_image?: string
+  navigation_settings?: Record<string, any>
+  layout_settings?: Record<string, any>
+  addons_settings?: Record<string, any>
   created: string
   updated: string
 }
