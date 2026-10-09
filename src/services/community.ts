@@ -4851,9 +4851,16 @@ export async function saveCourseHeaderSettings(
   settings: Partial<import('@/types/community').CourseHeaderSettings>,
   key = 'course_informatica_header',
   courseSlug = 'domine-informatica',
-): Promise<void> {
+): Promise<import('@/types/community').CourseHeaderSettings> {
   const current = await getCourseHeaderSettings(key, courseSlug)
-  const merged = { ...current, ...settings }
+  const merged: import('@/types/community').CourseHeaderSettings = {
+    ...current,
+    ...settings,
+    accent_color: settings.accent_color ?? current.accent_color ?? '#ec4899',
+    font_family: settings.font_family ?? current.font_family ?? 'Quicksand',
+    page_bg_color: settings.page_bg_color ?? current.page_bg_color ?? '#ffffff',
+    page_text_color: settings.page_text_color ?? current.page_text_color ?? '#0f172a',
+  }
 
   // 1. Salvar na coleção courses (campos visuais e comportamentais do curso)
   try {
@@ -4919,7 +4926,7 @@ export async function saveCourseHeaderSettings(
         value_text: jsonStr,
         value_bool: true,
       })
-      return
+      return merged
     }
     await pb.collection('app_settings').create({
       key,
@@ -4930,6 +4937,8 @@ export async function saveCourseHeaderSettings(
   } catch {
     /* ok */
   }
+
+  return merged
 }
 
 // 4. Gerar visual de curso (Capa, Fundo, Banner de Módulo) com IA resiliente

@@ -112,6 +112,7 @@ interface ModernCourseExperienceProps {
   onOpenAdvancedEditor?: (lesson: ClassroomLessonRecord) => void
   onPlayLesson?: (lesson: ClassroomLessonRecord) => void
   onOpenMagicAuthor?: () => void
+  onOpenCourseSettings?: () => void
 }
 
 export function ModernCourseExperience({
@@ -130,6 +131,7 @@ export function ModernCourseExperience({
   onOpenAdvancedEditor,
   onPlayLesson,
   onOpenMagicAuthor,
+  onOpenCourseSettings,
 }: ModernCourseExperienceProps) {
   // Módulo selecionado/expandido (por padrão Módulo 1)
   const [activeModuleId, setActiveModuleId] = useState<string>('')
@@ -147,6 +149,14 @@ export function ModernCourseExperience({
   // Modais de Mapa Mental e MagicCast
   const [mindMapOpen, setMindMapOpen] = useState(false)
   const [magicCastOpen, setMagicCastOpen] = useState(false)
+
+  const handleOpenCourseSettings = () => {
+    if (onOpenCourseSettings) {
+      onOpenCourseSettings()
+    } else {
+      setCourseSettingsModalOpen(true)
+    }
+  }
 
   // Modal de Configurações Avançadas do Curso (4 Abas: Visual, Navegação, Layout, Add-ons)
   const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
@@ -474,11 +484,14 @@ export function ModernCourseExperience({
     return infLessons[0] || null
   }, [infLessons, progressMap])
 
+  const courseFontFamily = headerSettings.font_family || 'Quicksand'
+
   return (
     <div
       className="space-y-6 transition-all rounded-3xl p-1 sm:p-2"
       style={{
-        fontFamily: fontStyle,
+        ['--course-font-family' as any]: `'${courseFontFamily}', sans-serif`,
+        fontFamily: 'var(--course-font-family)',
         backgroundColor:
           pageBgColor !== 'transparent' && pageBgColor !== '#ffffff' ? pageBgColor : undefined,
         backgroundImage: pageBgImage ? `url(${pageBgImage})` : undefined,
@@ -487,14 +500,15 @@ export function ModernCourseExperience({
         color: pageTextColor,
       }}
     >
-      {/* Modal Completo: Configurações do Curso (4 Abas: Visual, Navegação, Layout, Add-ons) */}
+      {/* Modal Completo: Configurações do Curso (fallback caso não venha onOpenCourseSettings do pai) */}
       <CourseSettingsModal
-        open={courseSettingsModalOpen}
+        open={!onOpenCourseSettings && courseSettingsModalOpen}
         onClose={() => setCourseSettingsModalOpen(false)}
         settings={headerSettings}
         courseSlug="domine-informatica"
         onSave={async (updated) => {
           await onSaveHeaderSettings({ ...headerSettings, ...updated })
+          setCourseSettingsModalOpen(false)
           onReloadLessons()
         }}
       />
@@ -779,7 +793,15 @@ export function ModernCourseExperience({
             </div>
           ) : (
             <div className="space-y-4 pt-2">
-              <div className="p-4 rounded-2xl bg-muted/40 border border-violet-100 dark:border-violet-900/40 text-xs text-foreground whitespace-pre-wrap leading-relaxed font-sans">
+              <div
+                className={cn(
+                  'p-4 rounded-2xl border border-violet-100 dark:border-violet-900/40 text-xs whitespace-pre-wrap leading-relaxed',
+                  pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                    ? ''
+                    : 'bg-muted/40',
+                  pageTextColor ? '' : 'text-foreground',
+                )}
+              >
                 {viewingBonus?.content || viewingBonus?.description}
               </div>
               {viewingBonus?.link && (
@@ -841,7 +863,7 @@ export function ModernCourseExperience({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => setCourseSettingsModalOpen(true)}
+                  onClick={handleOpenCourseSettings}
                   className="h-8 rounded-full bg-white/20 hover:bg-white/35 text-white border border-white/30 text-xs font-black gap-1.5 px-3.5 shadow-md"
                   title="Abrir tela completa de Configurações do Curso"
                 >
@@ -954,7 +976,7 @@ export function ModernCourseExperience({
                 className="h-full transition-all duration-500 rounded-full"
                 style={{
                   width: `${overallCoursePct}%`,
-                  backgroundColor: accentColor || '#ec4899',
+                  backgroundColor: accentColor,
                 }}
               />
             </div>
@@ -1016,8 +1038,8 @@ export function ModernCourseExperience({
               onClick={() => {
                 if (onPlayLesson) onPlayLesson(nextLessonToResume)
               }}
-              className="h-8 px-4 rounded-full text-white text-xs font-black shadow-md hover:opacity-95"
-              style={{ backgroundColor: accentColor }}
+              className="h-8 px-4 rounded-full text-xs font-black shadow-md hover:opacity-95"
+              style={{ backgroundColor: accentColor, color: '#ffffff' }}
             >
               Continuar Aula
             </Button>
@@ -1027,9 +1049,16 @@ export function ModernCourseExperience({
       {/* ========================================================
           LINHA DE DESTAQUE + BOTÕES: CERTIFICADO, CARTEIRINHA, GERADOR LAB
           ======================================================== */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/40 shadow-xs">
+      <div
+        className={cn(
+          'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-violet-100 dark:border-violet-900/40 shadow-xs',
+          pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+            ? ''
+            : 'bg-card',
+        )}
+      >
         <div className="flex items-center gap-2">
-          <span className="text-sm font-black text-foreground">
+          <span className={cn('text-sm font-black', pageTextColor ? '' : 'text-foreground')}>
             {headerSettings.highlightQuote || 'Domine o computador do zero! 💻'}
           </span>
         </div>
@@ -1046,9 +1075,14 @@ export function ModernCourseExperience({
                   onOpenCertificate()
                 }
               }}
-              className="h-9 rounded-2xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 shadow-2xs"
+              className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+              style={{
+                borderColor: `${accentColor}55`,
+                color: accentColor,
+                backgroundColor: `${accentColor}10`,
+              }}
             >
-              <Award className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <Award className="h-4 w-4" style={{ color: accentColor }} />
               Certificado
             </Button>
           )}
@@ -1063,9 +1097,14 @@ export function ModernCourseExperience({
                 onOpenCarteirinha()
               }
             }}
-            className="h-9 rounded-2xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 shadow-2xs"
+            className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+            style={{
+              borderColor: `${accentColor}55`,
+              color: accentColor,
+              backgroundColor: `${accentColor}10`,
+            }}
           >
-            <CreditCard className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+            <CreditCard className="h-4 w-4" style={{ color: accentColor }} />
             Carteirinha
           </Button>
 
@@ -1080,9 +1119,14 @@ export function ModernCourseExperience({
                   onOpenLab()
                 }
               }}
-              className="h-9 rounded-2xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 text-xs font-black gap-1.5 shadow-2xs"
+              className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+              style={{
+                borderColor: `${accentColor}55`,
+                color: accentColor,
+                backgroundColor: `${accentColor}10`,
+              }}
             >
-              <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <Sparkles className="h-4 w-4" style={{ color: accentColor }} />
               Gerador Turbo IA
             </Button>
           )}
@@ -1092,7 +1136,12 @@ export function ModernCourseExperience({
               type="button"
               variant="outline"
               onClick={() => setMindMapOpen(true)}
-              className="h-9 rounded-2xl border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-700 dark:text-purple-300 text-xs font-black gap-1.5 shadow-2xs"
+              className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+              style={{
+                borderColor: `${accentColor}55`,
+                color: accentColor,
+                backgroundColor: `${accentColor}10`,
+              }}
               title="Abrir Mapa Mental do Curso"
             >
               <span>🧠</span>
@@ -1105,7 +1154,12 @@ export function ModernCourseExperience({
               type="button"
               variant="outline"
               onClick={() => setMagicCastOpen(true)}
-              className="h-9 rounded-2xl border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-300 text-xs font-black gap-1.5 shadow-2xs"
+              className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+              style={{
+                borderColor: `${accentColor}55`,
+                color: accentColor,
+                backgroundColor: `${accentColor}10`,
+              }}
               title="Abrir MagicCast Podcast Educativo"
             >
               <span>🎙️</span>
@@ -1117,11 +1171,16 @@ export function ModernCourseExperience({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setCourseSettingsModalOpen(true)}
-              className="h-9 rounded-2xl border-pink-300 text-pink-700 hover:bg-pink-50 dark:border-pink-700 dark:text-pink-300 text-xs font-black gap-1.5 shadow-2xs"
+              onClick={handleOpenCourseSettings}
+              className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+              style={{
+                borderColor: `${accentColor}55`,
+                color: accentColor,
+                backgroundColor: `${accentColor}10`,
+              }}
               title="Configurações do Curso"
             >
-              <Settings className="h-3.5 w-3.5" />
+              <Settings className="h-3.5 w-3.5" style={{ color: accentColor }} />
               ⚙️ Configurações
             </Button>
           )}
@@ -1200,7 +1259,12 @@ export function ModernCourseExperience({
               return (
                 <div
                   key={bonus.id}
-                  className="group relative flex items-center justify-between gap-2.5 min-h-[44px] px-3 py-1.5 rounded-xl border border-violet-100/90 dark:border-violet-900/50 bg-card hover:bg-pink-50/30 dark:hover:bg-pink-950/20 hover:border-pink-300 dark:hover:border-pink-800 transition-all shadow-2xs select-none"
+                  className={cn(
+                    'group relative flex items-center justify-between gap-2.5 min-h-[44px] px-3 py-1.5 rounded-xl border border-violet-100/90 dark:border-violet-900/50 hover:border-pink-300 dark:hover:border-pink-800 transition-all shadow-2xs select-none',
+                    pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                      ? 'hover:bg-white/10'
+                      : 'bg-card hover:bg-pink-50/30 dark:hover:bg-pink-950/20',
+                  )}
                 >
                   {/* Lado Esquerdo: Ícone + Título + Descrição em uma linha + Badge discreto */}
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -1320,8 +1384,11 @@ export function ModernCourseExperience({
                   className={cn(
                     'rounded-2xl border p-3.5 sm:p-4 transition-all cursor-pointer relative flex flex-col justify-between space-y-3 shadow-xs hover:shadow-md hover:border-violet-400',
                     isSelected
-                      ? 'border-violet-500 bg-card ring-2 ring-violet-500/20 shadow-md'
-                      : 'border-violet-200/80 dark:border-violet-900/60 bg-card',
+                      ? 'border-violet-500 ring-2 ring-violet-500/20 shadow-md'
+                      : 'border-violet-200/80 dark:border-violet-900/60',
+                    pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                      ? ''
+                      : 'bg-card',
                   )}
                 >
                   <div className="space-y-2.5">
@@ -1442,7 +1509,12 @@ export function ModernCourseExperience({
               <div
                 key={mod.id}
                 onClick={() => handleSelectModule(mod)}
-                className="rounded-2xl border border-violet-200/60 dark:border-violet-900/40 bg-card/50 p-3.5 sm:p-4 flex flex-col justify-between space-y-3 opacity-75 hover:opacity-100 hover:border-violet-300 transition-all cursor-pointer"
+                className={cn(
+                  'rounded-2xl border border-violet-200/60 dark:border-violet-900/40 p-3.5 sm:p-4 flex flex-col justify-between space-y-3 opacity-75 hover:opacity-100 hover:border-violet-300 transition-all cursor-pointer',
+                  pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                    ? 'bg-black/10'
+                    : 'bg-card/50',
+                )}
               >
                 <div className="space-y-2">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -1566,7 +1638,12 @@ export function ModernCourseExperience({
                     'group relative flex items-center justify-between gap-2.5 min-h-[46px] px-3 py-1.5 rounded-xl border transition-all cursor-pointer select-none',
                     isDone
                       ? 'border-emerald-200/80 bg-emerald-50/20 dark:border-emerald-900/40 dark:bg-emerald-950/15 hover:border-emerald-400'
-                      : 'border-border/60 bg-card hover:bg-violet-50/60 dark:hover:bg-violet-950/30 hover:border-violet-300 dark:hover:border-violet-700/70',
+                      : cn(
+                          'border-border/60 hover:bg-violet-50/60 dark:hover:bg-violet-950/30 hover:border-violet-300 dark:hover:border-violet-700/70',
+                          pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                            ? ''
+                            : 'bg-card',
+                        ),
                   )}
                 >
                   {/* Lado Esquerdo: Círculo 26px + Título truncado + Descrição customizada (se houver) */}
@@ -1760,7 +1837,12 @@ export function ModernCourseExperience({
               ].map((item) => (
                 <div
                   key={item.key}
-                  className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-3.5 bg-card space-y-1.5 shadow-2xs"
+                  className={cn(
+                    'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-3.5 space-y-1.5 shadow-2xs',
+                    pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                      ? ''
+                      : 'bg-card',
+                  )}
                 >
                   <div
                     className={cn(
@@ -1800,45 +1882,81 @@ export function ModernCourseExperience({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Card 1 */}
-          <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 bg-card flex items-start gap-3">
+          <div
+            className={cn(
+              'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 flex items-start gap-3',
+              pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                ? ''
+                : 'bg-card',
+            )}
+          >
             <div className="h-8 w-8 rounded-xl bg-violet-100 dark:bg-violet-900/60 text-violet-600 flex items-center justify-center shrink-0">
               <Video className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="text-xs font-black text-foreground">24 aulas em vídeo</h4>
+              <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
+                24 aulas em vídeo
+              </h4>
               <span className="text-[11px] text-muted-foreground block mt-0.5">15min cada</span>
             </div>
           </div>
 
           {/* Card 2 */}
-          <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 bg-card flex items-start gap-3">
+          <div
+            className={cn(
+              'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 flex items-start gap-3',
+              pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                ? ''
+                : 'bg-card',
+            )}
+          >
             <div className="h-8 w-8 rounded-xl bg-pink-100 dark:bg-pink-900/60 text-pink-600 flex items-center justify-center shrink-0">
               <UserCheck className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="text-xs font-black text-foreground">Mentoria semanal</h4>
+              <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
+                Mentoria semanal
+              </h4>
               <span className="text-[11px] text-muted-foreground block mt-0.5">Ao vivo</span>
             </div>
           </div>
 
           {/* Card 3 */}
-          <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 bg-card flex items-start gap-3">
+          <div
+            className={cn(
+              'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 flex items-start gap-3',
+              pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                ? ''
+                : 'bg-card',
+            )}
+          >
             <div className="h-8 w-8 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-600 flex items-center justify-center shrink-0">
               <FileText className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="text-xs font-black text-foreground">Kit PDF por módulo</h4>
+              <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
+                Kit PDF por módulo
+              </h4>
               <span className="text-[11px] text-muted-foreground block mt-0.5">Templates</span>
             </div>
           </div>
 
           {/* Card 4 */}
-          <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 bg-card flex items-start gap-3">
+          <div
+            className={cn(
+              'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 flex items-start gap-3',
+              pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                ? ''
+                : 'bg-card',
+            )}
+          >
             <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">
               <Briefcase className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="text-xs font-black text-foreground">Portfólio empregável</h4>
+              <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
+                Portfólio empregável
+              </h4>
               <span className="text-[11px] text-muted-foreground block mt-0.5">
                 Estratégias reais
               </span>

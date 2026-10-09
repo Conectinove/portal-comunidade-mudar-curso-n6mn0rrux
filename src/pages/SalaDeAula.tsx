@@ -160,8 +160,8 @@ export default function SalaDeAula() {
   }
 
   const handleSaveHeaderSettings = async (newSettings: CourseHeaderSettings) => {
-    await saveCourseHeaderSettings(newSettings)
-    setHeaderSettings(newSettings)
+    const saved = await saveCourseHeaderSettings(newSettings)
+    setHeaderSettings(saved || newSettings)
   }
 
   const handleSaveModuleConectinove = async (
@@ -320,7 +320,9 @@ export default function SalaDeAula() {
         settings={headerSettings}
         courseSlug="domine-informatica"
         onSave={async (updated) => {
-          await handleSaveHeaderSettings({ ...headerSettings, ...updated })
+          const merged = { ...headerSettings, ...updated }
+          const saved = await saveCourseHeaderSettings(merged)
+          setHeaderSettings(saved || merged)
           await loadData()
         }}
       />
@@ -395,7 +397,13 @@ export default function SalaDeAula() {
         lesson={lessonToPlay}
         onClose={() => setPlayerOpen(false)}
       />
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div
+        className="mx-auto max-w-6xl space-y-6"
+        style={{
+          backgroundColor: headerSettings.page_bg_color || undefined,
+          color: headerSettings.page_text_color || undefined,
+        }}
+      >
         {/* Cabeçalho do Perfil do Aluno */}
         <StudentProfileHeader />
 
@@ -571,6 +579,7 @@ export default function SalaDeAula() {
             onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'incorporar')}
             onPlayLesson={(lesson) => openPlayer(lesson)}
             onOpenMagicAuthor={() => setMagicAuthorOpen(true)}
+            onOpenCourseSettings={() => setCourseSettingsModalOpen(true)}
           />
         ) : (
           <CoursesCatalogView
