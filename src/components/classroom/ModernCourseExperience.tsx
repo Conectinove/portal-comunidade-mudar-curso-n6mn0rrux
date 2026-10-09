@@ -503,6 +503,20 @@ export function ModernCourseExperience({
         open={turboGeneratorOpen}
         onClose={() => setTurboGeneratorOpen(false)}
         onCourseCreated={onReloadLessons}
+        onOpenMagicAuthor={(_firstModuleId) => {
+          if (onOpenMagicAuthor) {
+            onOpenMagicAuthor()
+          }
+        }}
+        onOpenMindMap={(courseTitle) => {
+          if (courseTitle) {
+            void onSaveHeaderSettings({ ...headerSettings, title: courseTitle })
+          }
+          setMindMapOpen(true)
+        }}
+        onNavigateToCourseHome={() => {
+          onReloadLessons()
+        }}
       />
       <CourseMindMapModal
         isOpen={mindMapOpen}

@@ -337,6 +337,20 @@ export default function SalaDeAula() {
         open={turboModalOpen}
         onClose={() => setTurboModalOpen(false)}
         onCourseCreated={() => void loadData()}
+        onOpenMagicAuthor={(_firstModuleId) => {
+          setViewMode('modern')
+          setMagicAuthorOpen(true)
+        }}
+        onOpenMindMap={(courseTitle) => {
+          if (courseTitle) {
+            setHeaderSettings((prev) => ({ ...prev, title: courseTitle }))
+          }
+          setMindMapOpen(true)
+        }}
+        onNavigateToCourseHome={() => {
+          setViewMode('modern')
+          void loadData()
+        }}
       />
       <CourseMindMapModal
         isOpen={mindMapOpen}

@@ -25,6 +25,114 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { CourseHeaderSettings } from '@/types/community'
 import { generateCourseVisualWithAI } from '@/services/community'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+
+interface ReadyThemePreset {
+  id: string
+  name: string
+  description: string
+  accentColor: string
+  fontFamily: string
+  pageBgColor: string
+  pageBgImage: string
+  pageTextColor: string
+  moduleTitleStyle: 'text' | 'banner'
+  moduleBannerImage: string
+  suggestedCover?: string
+}
+
+const PRESET_THEMES: ReadyThemePreset[] = [
+  {
+    id: 'conectinove-padrao',
+    name: 'Roxo Conectinove (Padrão)',
+    description: 'Identidade oficial Conectinove com Quicksand e banner gradiente',
+    accentColor: '#8b5cf6',
+    fontFamily: 'Quicksand',
+    pageBgColor: '#ffffff',
+    pageBgImage: '',
+    pageTextColor: '#0f172a',
+    moduleTitleStyle: 'banner',
+    moduleBannerImage: 'https://img.usecurling.com/p/1200/400?q=abstract%20gradient%20mesh',
+    suggestedCover: 'https://img.usecurling.com/p/1280/720?q=computer%20keyboard%20workspace',
+  },
+  {
+    id: 'neon-escuro',
+    name: 'Neon Escuro',
+    description: 'Ciano elétrico, rede neural imersiva e contraste de alta performance',
+    accentColor: '#06b6d4',
+    fontFamily: 'Inter',
+    pageBgColor: '#090d16',
+    pageBgImage:
+      'https://img.usecurling.com/p/1920/1080?q=digital%20neural%20network%20technology%20dark',
+    pageTextColor: '#f8fafc',
+    moduleTitleStyle: 'banner',
+    moduleBannerImage: 'https://img.usecurling.com/p/1200/400?q=cyan%20neon%20technology%20banner',
+    suggestedCover:
+      'https://img.usecurling.com/p/1280/720?q=digital%20cyber%20neural%20network%20dark',
+  },
+  {
+    id: 'corporativo-claro',
+    name: 'Corporativo Claro',
+    description: 'Azul executivo, Inter tipográfica e títulos limpos apenas texto',
+    accentColor: '#2563eb',
+    fontFamily: 'Inter',
+    pageBgColor: '#f8fafc',
+    pageBgImage: '',
+    pageTextColor: '#0f172a',
+    moduleTitleStyle: 'text',
+    moduleBannerImage: '',
+    suggestedCover: 'https://img.usecurling.com/p/1280/720?q=modern%20corporate%20office%20minimal',
+  },
+  {
+    id: 'vibrante',
+    name: 'Vibrante',
+    description: 'Rosa vivo, tipografia Poppins jovem e banner de alto impacto',
+    accentColor: '#ec4899',
+    fontFamily: 'Poppins',
+    pageBgColor: '#ffffff',
+    pageBgImage: '',
+    pageTextColor: '#0f172a',
+    moduleTitleStyle: 'banner',
+    moduleBannerImage:
+      'https://img.usecurling.com/p/1200/400?q=vibrant%20magenta%20purple%20gradient',
+    suggestedCover:
+      'https://img.usecurling.com/p/1280/720?q=vibrant%20creative%20marketing%20design',
+  },
+  {
+    id: 'minimalista',
+    name: 'Minimalista',
+    description: 'Monocromático sóbrio, fonte Lato equilibrada e títulos apenas texto',
+    accentColor: '#18181b',
+    fontFamily: 'Lato',
+    pageBgColor: '#ffffff',
+    pageBgImage: '',
+    pageTextColor: '#09090b',
+    moduleTitleStyle: 'text',
+    moduleBannerImage: '',
+    suggestedCover: 'https://img.usecurling.com/p/1280/720?q=minimalist%20clean%20architecture',
+  },
+  {
+    id: 'floresta',
+    name: 'Floresta',
+    description: 'Esmeralda profunda, Montserrat elegante e paleta noturna natural',
+    accentColor: '#10b981',
+    fontFamily: 'Montserrat',
+    pageBgColor: '#061a14',
+    pageBgImage: '',
+    pageTextColor: '#ecfdf5',
+    moduleTitleStyle: 'banner',
+    moduleBannerImage: 'https://img.usecurling.com/p/1200/400?q=dark%20emerald%20forest%20gradient',
+    suggestedCover: 'https://img.usecurling.com/p/1280/720?q=emerald%20deep%20nature%20forest',
+  },
+]
+
 interface CourseSettingsModalProps {
   open: boolean
   onClose: () => void
@@ -128,6 +236,53 @@ export function CourseSettingsModal({
   const [saving, setSaving] = useState(false)
   const [successToast, setSuccessToast] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  // Diálogo de confirmação para substituição de capa ao aplicar tema
+  const [coverConfirmOpen, setCoverConfirmOpen] = useState(false)
+  const [pendingTheme, setPendingTheme] = useState<ReadyThemePreset | null>(null)
+
+  // Aplicação de tema pronto com respeito à regra de capa
+  const applyThemeValues = (theme: ReadyThemePreset, overwriteCover: boolean) => {
+    setAccentColor(theme.accentColor)
+    setFontFamily(theme.fontFamily)
+    setPageBgColor(theme.pageBgColor)
+    setPageBgImage(theme.pageBgImage)
+    setPageTextColor(theme.pageTextColor)
+    setModuleTitleStyle(theme.moduleTitleStyle)
+    if (theme.moduleBannerImage) {
+      setModuleBannerImage(theme.moduleBannerImage)
+    }
+    if (overwriteCover && theme.suggestedCover) {
+      setCourseCover(theme.suggestedCover)
+    }
+    setErrorMessage(null)
+  }
+
+  const handleApplyTheme = (theme: ReadyThemePreset) => {
+    // Se o tema sugere uma capa diferente e o usuário já tem uma capa configurada
+    if (theme.suggestedCover && theme.suggestedCover !== courseCover) {
+      setPendingTheme(theme)
+      setCoverConfirmOpen(true)
+    } else {
+      applyThemeValues(theme, false)
+    }
+  }
+
+  const handleConfirmCoverOverwrite = () => {
+    if (pendingTheme) {
+      applyThemeValues(pendingTheme, true)
+    }
+    setCoverConfirmOpen(false)
+    setPendingTheme(null)
+  }
+
+  const handleRejectCoverOverwrite = () => {
+    if (pendingTheme) {
+      applyThemeValues(pendingTheme, false)
+    }
+    setCoverConfirmOpen(false)
+    setPendingTheme(null)
+  }
 
   // Helper para simular upload / leitura de arquivo real em Base64 Data URL para visual imediato
   const handleFileUpload = (
@@ -471,6 +626,144 @@ export function CourseSettingsModal({
             {/* ABA 1: VISUAL (Todos os itens solicitados com fidelidade 100%) */}
             {/* ============================================================== */}
             <TabsContent value="visual" className="mt-0 space-y-6 focus-visible:outline-none">
+              {/* Galeria de Temas Prontos */}
+              <div className="p-4 rounded-xl border border-purple-200/80 dark:border-purple-900/60 bg-gradient-to-b from-purple-50/50 via-white to-slate-50/40 dark:from-purple-950/20 dark:via-slate-900 dark:to-slate-900/40 space-y-3 shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 rounded-lg bg-gradient-to-br from-purple-600 to-pink-600 text-white shadow-xs">
+                      <Sparkles className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Label className="text-sm font-black text-slate-900 dark:text-slate-100">
+                          Temas Prontos (1 Clique)
+                        </Label>
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-bold border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 bg-purple-100/50 dark:bg-purple-950/60"
+                        >
+                          6 Estilos Oficiais
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Selecione um tema completo para aplicar paleta, tipografia, fundo e banner
+                        automaticamente. Ajustes finos continuam disponíveis abaixo.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Grid 6 temas com prévia miniatura do hero */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+                  {PRESET_THEMES.map((theme) => {
+                    const isSelected =
+                      accentColor.toLowerCase() === theme.accentColor.toLowerCase() &&
+                      fontFamily === theme.fontFamily
+
+                    return (
+                      <div
+                        key={theme.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleApplyTheme(theme)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            handleApplyTheme(theme)
+                          }
+                        }}
+                        className={`group relative text-left rounded-xl border p-3 transition-all cursor-pointer overflow-hidden flex flex-col justify-between ${
+                          isSelected
+                            ? 'border-purple-600 bg-purple-50/60 dark:bg-purple-950/40 ring-2 ring-purple-600/60 shadow-md'
+                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-purple-400 dark:hover:border-purple-600 hover:shadow-sm'
+                        }`}
+                      >
+                        {/* Miniatura do Hero com paleta do tema */}
+                        <div
+                          className="relative h-20 w-full rounded-lg overflow-hidden border border-black/10 dark:border-white/10 p-2 flex flex-col justify-between"
+                          style={{
+                            backgroundColor: theme.pageBgColor,
+                            backgroundImage: theme.pageBgImage
+                              ? `url(${theme.pageBgImage})`
+                              : undefined,
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center',
+                            color: theme.pageTextColor,
+                          }}
+                        >
+                          <div className="absolute inset-0 bg-black/25 pointer-events-none" />
+                          <div className="relative z-10 flex items-center justify-between">
+                            <span
+                              className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded shadow-2xs"
+                              style={{
+                                backgroundColor: theme.accentColor,
+                                color: '#ffffff',
+                              }}
+                            >
+                              {theme.moduleTitleStyle === 'banner' ? 'Banner' : 'Texto'}
+                            </span>
+                            <span
+                              className="w-3 h-3 rounded-full border border-white/60 shadow-xs"
+                              style={{ backgroundColor: theme.accentColor }}
+                            />
+                          </div>
+
+                          <div className="relative z-10">
+                            <p
+                              className="text-[11px] font-bold leading-tight truncate drop-shadow-xs"
+                              style={{
+                                fontFamily:
+                                  FONT_OPTIONS.find((f) => f.id === theme.fontFamily)?.font ||
+                                  'sans-serif',
+                                color: theme.pageTextColor,
+                              }}
+                            >
+                              {theme.name}
+                            </p>
+                            <span className="text-[9px] opacity-80 truncate block">
+                              {theme.fontFamily} • {theme.accentColor}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Detalhes do Tema e Botão Aplicar */}
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {theme.name}
+                              </span>
+                              {isSelected && (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                              {theme.description}
+                            </p>
+                          </div>
+
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleApplyTheme(theme)
+                            }}
+                            className={`h-7 px-2.5 rounded-lg text-[10px] font-bold shrink-0 transition ${
+                              isSelected
+                                ? 'bg-purple-600 text-white'
+                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            {isSelected ? 'Ativo' : 'Aplicar'}
+                          </Button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
               {/* 1. Imagem de Capa */}
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-3">
                 <div className="flex items-center justify-between">
@@ -1444,6 +1737,63 @@ export function CourseSettingsModal({
             </TabsContent>
           </div>
         </Tabs>
+
+        {/* Diálogo de confirmação para substituição de capa do curso */}
+        <Dialog open={coverConfirmOpen} onOpenChange={(v) => !v && handleRejectCoverOverwrite()}>
+          <DialogContent className="max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 p-6 bg-white dark:bg-slate-900 shadow-2xl">
+            <DialogHeader className="space-y-2 text-left">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-300">
+                  <Sparkles className="w-5 h-5" />
+                </span>
+                <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Substituir Capa do Curso?
+                </DialogTitle>
+              </div>
+              <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Deseja substituir a capa atual do curso pela capa sugerida pelo tema{' '}
+                <strong>"{pendingTheme?.name}"</strong>? Se recusado, a capa atual será mantida
+                intacta e apenas as cores, tipografia, fundo e banners serão atualizados.
+              </DialogDescription>
+            </DialogHeader>
+
+            {/* Prévia da capa sugerida */}
+            {pendingTheme?.suggestedCover && (
+              <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 aspect-video relative my-1">
+                <img
+                  src={pendingTheme.suggestedCover}
+                  alt={pendingTheme.name}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-2.5">
+                  <span className="text-[11px] font-semibold text-white drop-shadow-sm">
+                    Capa sugerida para {pendingTheme.name}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRejectCoverOverwrite}
+                className="text-xs font-semibold rounded-xl"
+              >
+                Manter Capa Atual
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleConfirmCoverOverwrite}
+                className="text-xs font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow-sm"
+              >
+                Substituir Capa
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Rodapé com Ações */}
         <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex items-center justify-between">

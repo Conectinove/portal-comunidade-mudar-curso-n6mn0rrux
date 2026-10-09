@@ -15,6 +15,11 @@ import {
   RotateCcw,
   AlertCircle,
   LogIn,
+  Palette,
+  PenTool,
+  Network,
+  Home,
+  Zap,
 } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -24,18 +29,24 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
 import {
   fetchTurboAiSuggestions,
   generateTurboCourse,
+  saveCourseHeaderSettings,
   type TurboSuggestionItem,
   type TurboGeneratedCourse,
 } from '@/services/community'
+import { detectTrackForCourse } from './StandardizeCatalogModal'
 import { cn } from '@/lib/utils'
 
 interface CourseTurboGeneratorModalProps {
   open: boolean
   onClose: () => void
   onCourseCreated?: () => void
+  onOpenMagicAuthor?: (firstModuleId?: string) => void
+  onOpenMindMap?: (courseTitle?: string, courseSlug?: string) => void
+  onNavigateToCourseHome?: (courseSlug?: string) => void
 }
 
 const DEFAULT_SUGGESTIONS: TurboSuggestionItem[] = [
@@ -75,6 +86,9 @@ export function CourseTurboGeneratorModal({
   open,
   onClose,
   onCourseCreated,
+  onOpenMagicAuthor,
+  onOpenMindMap,
+  onNavigateToCourseHome,
 }: CourseTurboGeneratorModalProps) {
   // Formulário Principal
   const [courseName, setCourseName] = useState('')
@@ -94,15 +108,94 @@ export function CourseTurboGeneratorModal({
   const navigate = useNavigate()
   const location = useLocation()
 
-  // Estados de Geração e Erro
+  // Estados de Geração, Erro e Sucesso/Continuidade Pós-Geração
   const [generating, setGenerating] = useState(false)
   const [previewCourse, setPreviewCourse] = useState<TurboGeneratedCourse | null>(null)
   const [savingCourse, setSavingCourse] = useState(false)
+  const [isGeneratedFallback, setIsGeneratedFallback] = useState(false)
+  const [generatedSuccessData, setGeneratedSuccessData] = useState<{
+    course: TurboGeneratedCourse
+    courseId?: string
+    isFallback?: boolean
+    appliedTrack?: boolean
+  } | null>(null)
+  const [applyingTrack, setApplyingTrack] = useState(false)
+
   const [errorState, setErrorState] = useState<{
     message: string
     isAuthError?: boolean
     retryAction?: () => void
   } | null>(null)
+
+  const handleApplyTrackIdentity = async () => {
+    if (!generatedSuccessData) return
+    const course = generatedSuccessData.course
+    const courseSlug = course.slug || 'domine-informatica'
+    const courseTitle = course.title || courseName.trim()
+
+    setApplyingTrack(true)
+    try {
+      const track = detectTrackForCourse({
+        id: generatedSuccessData.courseId || 'temp',
+        title: courseTitle,
+        slug: courseSlug,
+        description: course.description || '',
+      } as any)
+
+      await saveCourseHeaderSettings(
+        {
+          accent_color: track.accent,
+          font_family: track.font,
+        },
+        `course_${courseSlug}_header`,
+        courseSlug,
+      )
+
+      setGeneratedSuccessData((prev) => (prev ? { ...prev, appliedTrack: true } : null))
+      toast.success(
+        `Identidade da Trilha "${track.name}" aplicada! (Cor: ${track.accent}, Fonte: ${track.font})`,
+      )
+      onCourseCreated?.()
+    } catch (err: any) {
+      toast.error('Não foi possível aplicar a identidade da trilha: ' + (err.message || 'Erro'))
+    } finally {
+      setApplyingTrack(false)
+    }
+  }
+
+  const handleOpenMagicAuthorAction = () => {
+    const firstModule = generatedSuccessData?.course?.modules?.[0]
+    const firstModId = firstModule ? (firstModule as any).id || 'mod-1' : undefined
+    onClose()
+    if (onOpenMagicAuthor) {
+      onOpenMagicAuthor(firstModId)
+    } else {
+      toast.info('Abrindo MagicAuthor...')
+    }
+  }
+
+  const handleOpenMindMapAction = () => {
+    const course = generatedSuccessData?.course
+    const courseTitle = course?.title || courseName.trim()
+    const courseSlug = course?.slug
+    onClose()
+    if (onOpenMindMap) {
+      onOpenMindMap(courseTitle, courseSlug)
+    } else {
+      toast.info('Gerando e abrindo Mapa Mental...')
+    }
+  }
+
+  const handleGoToCourseHomeAction = () => {
+    const course = generatedSuccessData?.course
+    const courseSlug = course?.slug
+    onClose()
+    if (onNavigateToCourseHome) {
+      onNavigateToCourseHome(courseSlug)
+    } else {
+      onCourseCreated?.()
+    }
+  }
 
   const isAuthErrorMessage = (msg?: string) => {
     if (!msg) return false
@@ -173,6 +266,9 @@ export function CourseTurboGeneratorModal({
     try {
       const result = await generateTurboCourse(currentParams)
 
+      const isFb = Boolean(result?.fallback)
+      setIsGeneratedFallback(isFb)
+
       if (
         result &&
         result.course &&
@@ -181,7 +277,7 @@ export function CourseTurboGeneratorModal({
       ) {
         setPreviewCourse(result.course)
         if (result.fallback) {
-          toast.success('Estrutura do curso gerada com sucesso (modo contingência Conectinove)!')
+          toast.success('Estrutura do curso gerada com sucesso (modo reserva Conectinove)!')
         } else {
           toast.success('Estrutura completa do curso gerada com sucesso! Veja o preview.')
         }
@@ -231,6 +327,7 @@ export function CourseTurboGeneratorModal({
             },
           ],
         }
+        setIsGeneratedFallback(true)
         setPreviewCourse(fallbackCourse)
         toast.success('Estrutura do curso gerada com sucesso!')
       }
@@ -253,7 +350,7 @@ export function CourseTurboGeneratorModal({
     setSavingCourse(true)
     setErrorState(null)
     try {
-      await generateTurboCourse({
+      const saveRes = await generateTurboCourse({
         title: previewCourse.title || courseName.trim(),
         description: previewCourse.description || description.trim(),
         target_audience: targetAudience.trim(),
@@ -263,9 +360,20 @@ export function CourseTurboGeneratorModal({
         save: true, // Salva no banco de verdade
       })
 
-      toast.success('Curso criado e publicado com sucesso na plataforma!')
+      const isFb = Boolean(saveRes?.fallback ?? isGeneratedFallback)
+      const courseObj = (saveRes?.course || previewCourse) as TurboGeneratedCourse
+      const savedCourseId = saveRes?.course_id
+
+      toast.success('🎉 Curso e Grade Didática Estruturados com Sucesso!')
       onCourseCreated?.()
-      onClose()
+
+      // Em vez de só fechar, transiciona para a tela de continuidade pós-geração
+      setGeneratedSuccessData({
+        course: courseObj,
+        courseId: savedCourseId,
+        isFallback: isFb,
+        appliedTrack: false,
+      })
     } catch (err: any) {
       const rawMsg = err.message || 'Falha ao salvar curso na coleção.'
       const isAuth = isAuthErrorMessage(rawMsg)
@@ -303,8 +411,213 @@ export function CourseTurboGeneratorModal({
           </p>
         </DialogHeader>
 
+        {/* RECURSO 2: TELA DE CONTINUIDADE PÓS-GERAÇÃO DO TURBO */}
+        {generatedSuccessData ? (
+          <div className="space-y-5 pt-3 animate-in fade-in duration-200">
+            {/* Banner de Sucesso */}
+            <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-500/10 via-purple-500/5 to-emerald-500/5 p-5 dark:border-emerald-800/60 dark:bg-emerald-950/20 shadow-xs">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-emerald-500 text-white shadow-xs">
+                  <CheckCircle2 className="h-5 w-5" />
+                </span>
+                <div>
+                  <Badge
+                    variant="outline"
+                    className="border-emerald-300 dark:border-emerald-700 bg-emerald-100/70 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-xs font-black"
+                  >
+                    🎉 Curso e Grade Didática Estruturados com Sucesso!
+                  </Badge>
+                  <h3 className="mt-1 text-base font-black text-slate-900 dark:text-slate-100">
+                    {generatedSuccessData.course.title || courseName}
+                  </h3>
+                </div>
+              </div>
+
+              {/* Resumo Real: Nº de Módulos e Aulas */}
+              <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-3 border-t border-emerald-200/60 dark:border-emerald-800/40">
+                <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-emerald-100 dark:border-emerald-900/40 flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                      Módulos
+                    </span>
+                    <strong className="text-sm font-black text-slate-800 dark:text-slate-100">
+                      {generatedSuccessData.course.modules?.length || 0} criados
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-emerald-100 dark:border-emerald-900/40 flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                      Total Aulas
+                    </span>
+                    <strong className="text-sm font-black text-slate-800 dark:text-slate-100">
+                      {generatedSuccessData.course.modules?.reduce(
+                        (acc, m) => acc + (m.lessons?.length || 0),
+                        0,
+                      ) || 0}{' '}
+                      aulas
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-emerald-100 dark:border-emerald-900/40 flex items-center gap-2 col-span-2 sm:col-span-1">
+                  <Sparkles className="w-4 h-4 text-pink-600 dark:text-pink-400 shrink-0" />
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                      Metodologia
+                    </span>
+                    <strong className="text-xs font-black text-slate-800 dark:text-slate-100 truncate block">
+                      Método Conectinove
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Banner Discreto de Fallback quando gerado via Modo Reserva */}
+            {generatedSuccessData.isFallback && (
+              <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200 flex items-center gap-2 shadow-2xs">
+                <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span className="font-semibold text-[11px]">
+                  ⚡ Conteúdo estruturado via Modo Reserva Conectinove (IA local resiliente).
+                </span>
+              </div>
+            )}
+
+            {/* As 4 Ações de Continuidade Pedidas */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-black uppercase tracking-wider text-muted-foreground block">
+                Próximos Passos Recomendados
+              </span>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* 1. Aplicar Identidade da Trilha */}
+                <button
+                  type="button"
+                  onClick={handleApplyTrackIdentity}
+                  disabled={applyingTrack}
+                  className={cn(
+                    'group relative text-left p-3.5 rounded-2xl border transition-all flex items-start gap-3 shadow-2xs',
+                    generatedSuccessData.appliedTrack
+                      ? 'border-emerald-300 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/30'
+                      : 'border-violet-200/80 hover:border-violet-500 bg-card hover:shadow-sm dark:border-violet-900/60',
+                  )}
+                >
+                  <div className="h-9 w-9 rounded-xl bg-violet-100 dark:bg-violet-950/60 text-violet-600 dark:text-violet-300 flex items-center justify-center shrink-0">
+                    <Palette className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <strong className="text-xs font-black text-foreground">
+                        🎨 Aplicar Identidade da Trilha
+                      </strong>
+                      {generatedSuccessData.appliedTrack && (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
+                      Detecta automaticamente se é Marketing, Informática, etc. e aplica cor + fonte
+                      oficiais com 1 clique.
+                    </p>
+                  </div>
+                </button>
+
+                {/* 2. Abrir no MagicAuthor */}
+                <button
+                  type="button"
+                  onClick={handleOpenMagicAuthorAction}
+                  className="group relative text-left p-3.5 rounded-2xl border border-pink-200/80 hover:border-pink-500 bg-card hover:shadow-sm dark:border-pink-900/60 transition-all flex items-start gap-3 shadow-2xs"
+                >
+                  <div className="h-9 w-9 rounded-xl bg-pink-100 dark:bg-pink-950/60 text-pink-600 dark:text-pink-300 flex items-center justify-center shrink-0">
+                    <PenTool className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <strong className="text-xs font-black text-foreground block">
+                      ✍️ Abrir no MagicAuthor
+                    </strong>
+                    <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
+                      Edite as aulas do primeiro módulo diretamente com blocos ricos, mídias e
+                      interações de IA.
+                    </p>
+                  </div>
+                </button>
+
+                {/* 3. Gerar Mapa Mental */}
+                <button
+                  type="button"
+                  onClick={handleOpenMindMapAction}
+                  className="group relative text-left p-3.5 rounded-2xl border border-cyan-200/80 hover:border-cyan-500 bg-card hover:shadow-sm dark:border-cyan-900/60 transition-all flex items-start gap-3 shadow-2xs"
+                >
+                  <div className="h-9 w-9 rounded-xl bg-cyan-100 dark:bg-cyan-950/60 text-cyan-600 dark:text-cyan-300 flex items-center justify-center shrink-0">
+                    <Network className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <strong className="text-xs font-black text-foreground block">
+                      🧠 Gerar Mapa Mental
+                    </strong>
+                    <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
+                      Dispara a IA para desenhar o grafo mental hierárquico com nós, tópicos e
+                      relações conceituais.
+                    </p>
+                  </div>
+                </button>
+
+                {/* 4. Ir para a Home do Curso */}
+                <button
+                  type="button"
+                  onClick={handleGoToCourseHomeAction}
+                  className="group relative text-left p-3.5 rounded-2xl border border-purple-200/80 hover:border-purple-500 bg-card hover:shadow-sm dark:border-purple-900/60 transition-all flex items-start gap-3 shadow-2xs"
+                >
+                  <div className="h-9 w-9 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-300 flex items-center justify-center shrink-0">
+                    <Home className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <strong className="text-xs font-black text-foreground block">
+                      🏠 Ir para a Home do Curso
+                    </strong>
+                    <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
+                      Recarrega a sala de aula e posiciona imediatamente na grade de módulos do
+                      curso novo.
+                    </p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* Rodapé da tela de continuidade */}
+            <div className="flex items-center justify-between pt-3 border-t border-violet-100 dark:border-violet-900/50">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setGeneratedSuccessData(null)
+                  setPreviewCourse(null)
+                  onClose()
+                }}
+                className="rounded-xl text-xs font-bold"
+              >
+                Concluir e Fechar
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleGoToCourseHomeAction}
+                className="gradient-button rounded-xl px-4 text-xs font-black shadow-md flex items-center gap-1.5"
+              >
+                <span>Acessar Grade do Curso</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
         {/* BANNER DE ERRO / TENTAR DE NOVO / SESSÃO EXPIRADA */}
-        {errorState && (
+        {!generatedSuccessData && errorState && (
           <div className="rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-xs text-rose-900 shadow-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200 animate-in fade-in duration-150">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
@@ -365,7 +678,7 @@ export function CourseTurboGeneratorModal({
         )}
 
         {/* MODO PREVIEW DO CURSO GERADO */}
-        {previewCourse ? (
+        {!generatedSuccessData && previewCourse ? (
           <div className="space-y-5 pt-3">
             <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-4 dark:border-violet-900/60 dark:bg-violet-950/30">
               <div className="flex items-center justify-between">
@@ -485,7 +798,7 @@ export function CourseTurboGeneratorModal({
               </Button>
             </div>
           </div>
-        ) : (
+        ) : !generatedSuccessData ? (
           /* FORMULÁRIO COMPLETO EXATAMENTE IGUAL AO PRINT 1 */
           <div className="space-y-5 pt-3">
             {/* Nome do Curso * */}
@@ -656,7 +969,7 @@ export function CourseTurboGeneratorModal({
               </Button>
             </div>
           </div>
-        )}
+        ) : null}
       </DialogContent>
     </Dialog>
   )
