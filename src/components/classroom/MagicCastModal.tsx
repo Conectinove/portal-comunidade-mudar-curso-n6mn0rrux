@@ -341,7 +341,7 @@ export function MagicCastModal({
     if (!scriptData || scriptData.dialogue.length === 0) return
 
     if (isPlaying) {
-      if ('speechSynthesis' in window) {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel()
       }
       setIsPlaying(false)
@@ -350,13 +350,9 @@ export function MagicCastModal({
 
     setGeneratingAudio(true)
 
-    try {
-      await generateMagicCastAudio({
-        dialogue: scriptData.dialogue,
-        course_title: courseTitle,
-      })
-
-      if ('speechSynthesis' in window) {
+    // Helper interno para iniciar reprodução sem chance de quebra no mobile
+    const startSpeechPlayback = () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel()
         const voices = window.speechSynthesis.getVoices()
         const ptVoices = voices.filter((v) => v.lang.includes('pt') || v.lang.includes('PT'))
@@ -366,7 +362,9 @@ export function MagicCastModal({
               v.name.toLowerCase().includes('female') ||
               v.name.toLowerCase().includes('maria') ||
               v.name.toLowerCase().includes('francisca') ||
-              v.name.toLowerCase().includes('google'),
+              v.name.toLowerCase().includes('luciana') ||
+              v.name.toLowerCase().includes('google') ||
+              v.name.toLowerCase().includes('vitória'),
           ) ||
           ptVoices[0] ||
           null
@@ -377,7 +375,8 @@ export function MagicCastModal({
               v.name.toLowerCase().includes('male') ||
               v.name.toLowerCase().includes('antonio') ||
               v.name.toLowerCase().includes('felipe') ||
-              v.name.toLowerCase().includes('daniel'),
+              v.name.toLowerCase().includes('daniel') ||
+              v.name.toLowerCase().includes('ricardo'),
           ) ||
           ptVoices[1] ||
           ptVoices[0] ||
@@ -392,17 +391,22 @@ export function MagicCastModal({
         })
       } else {
         toast({
-          title: 'Síntese de voz preparada',
-          description:
-            'Seu navegador não possui motor local de áudio ativo. O script está estruturado e salvo.',
+          title: 'Roteiro estruturado',
+          description: 'Áudio preparado. Este navegador não suporta sintetizador local de voz.',
         })
       }
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao gerar áudio',
-        description: err.message || 'Falha ao processar áudio.',
-        variant: 'destructive',
+    }
+
+    try {
+      await generateMagicCastAudio({
+        dialogue: scriptData.dialogue,
+        course_title: courseTitle,
       })
+      startSpeechPlayback()
+    } catch (err: any) {
+      console.warn('Backend TTS indisponível, iniciando fallback imediato Web Speech API:', err)
+      // Fallback imediato: NUNCA exibe erro ao usuário quando há fallback viável
+      startSpeechPlayback()
     } finally {
       setGeneratingAudio(false)
     }

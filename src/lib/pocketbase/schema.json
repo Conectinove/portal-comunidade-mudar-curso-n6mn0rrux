@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-09T20:41:19.307Z",
+  "generatedAt": "2026-10-09T23:44:24.783Z",
   "collections": [
     {
       "name": "users",
@@ -6051,8 +6051,8 @@
       "name": "course_mindmaps",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "",
+        "view": "",
         "create": "@request.auth.id != \"\"",
         "update": "@request.auth.id != \"\"",
         "delete": "@request.auth.id != \"\""
@@ -6131,8 +6131,8 @@
       "name": "magic_casts",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\"",
-        "view": "@request.auth.id != \"\"",
+        "list": "",
+        "view": "",
         "create": "@request.auth.id != \"\"",
         "update": "@request.auth.id != \"\"",
         "delete": "@request.auth.id != \"\""

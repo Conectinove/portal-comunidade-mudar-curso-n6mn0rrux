@@ -74,7 +74,7 @@ export function CourseMindMapModal({
     async function loadData() {
       setLoading(true)
       try {
-        // Tenta buscar mapa salvo
+        // 1. Tenta buscar mapa salvo
         const cached = await getCourseMindMap(courseSlug)
         if (cached?.found && cached.mindmap && isMounted) {
           const loadedData: CourseMindMapData = {
@@ -87,7 +87,6 @@ export function CourseMindMapModal({
             concepts: cached.mindmap.concepts || [],
           }
           setMindmapData(loadedData)
-          // Abre o primeiro conceito por padrão
           if (loadedData.concepts.length > 0) {
             setExpandedConceptIds({ [loadedData.concepts[0].id]: true })
             if (loadedData.concepts[0].details?.[0]) {
@@ -105,13 +104,13 @@ export function CourseMindMapModal({
           return
         }
 
-        // Se não tiver salvo, gera via IA com fallback robusto
+        // 2. Se não existir no banco, gera automaticamente para entregar pronto ao usuário
         const generated = await generateCourseMindMap({
           course_slug: courseSlug,
           course_title: courseTitle,
         })
 
-        if (isMounted && generated.success && generated.mindmap) {
+        if (isMounted && generated && generated.mindmap) {
           setMindmapData(generated.mindmap)
           if (generated.mindmap.concepts?.length > 0) {
             setExpandedConceptIds({ [generated.mindmap.concepts[0].id]: true })
@@ -129,12 +128,17 @@ export function CourseMindMapModal({
           }
         }
       } catch (err: any) {
-        console.error('Erro ao carregar mapa mental:', err)
-        toast({
-          title: 'Erro ao carregar Mapa Mental',
-          description: err.message || 'Não foi possível gerar o mapa mental.',
-          variant: 'destructive',
-        })
+        console.warn('Recuperando com fallback resiliente para mapa mental:', err)
+        // Fallback imediato para NUNCA exibir erro cru ao usuário
+        if (isMounted) {
+          const fallback = await generateCourseMindMap({
+            course_slug: courseSlug,
+            course_title: courseTitle,
+          })
+          if (fallback?.mindmap) {
+            setMindmapData(fallback.mindmap)
+          }
+        }
       } finally {
         if (isMounted) setLoading(false)
       }
@@ -362,6 +366,28 @@ export function CourseMindMapModal({
                 <p className="text-xs text-slate-500">
                   Mapeando conceitos e nós de detalhe do curso
                 </p>
+              </div>
+            )}
+
+            {!mindmapData && !loading && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center z-10">
+                <div className="w-16 h-16 rounded-2xl bg-purple-100 dark:bg-purple-900/40 text-purple-600 flex items-center justify-center mb-4 shadow-sm">
+                  <Sparkles className="w-8 h-8" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-2">
+                  Mapa Mental Pronto para Construção
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 max-w-md mb-6">
+                  Conecte visualmente os módulos, competências e detalhes pedagógicos de{' '}
+                  {courseTitle}.
+                </p>
+                <Button
+                  onClick={handleRegenerate}
+                  className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-medium text-xs sm:text-sm gap-2 shadow-md hover:from-purple-700 hover:to-indigo-700"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Gerar agora com IA
+                </Button>
               </div>
             )}
 
