@@ -51,6 +51,7 @@ export interface MagicAuthorBlockItemProps {
   onMoveDown: () => void
   onDelete: () => void
   moduleTitle?: string
+  isDisabled?: boolean
 }
 
 /**
@@ -98,6 +99,7 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
   onMoveDown,
   onDelete,
   moduleTitle,
+  isDisabled,
 }) => {
   const isFirst = index === 0
   const isLast = index === total - 1
@@ -205,6 +207,12 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
           <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-950/70 text-violet-300 border border-violet-800/40">
             #{index + 1} · {getBlockLabel(block.type)}
           </span>
+          {isDisabled && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300 bg-amber-950/70 border border-amber-500/40 px-2 py-0.5 rounded-full shadow-xs">
+              <AlertCircle className="h-3 w-3 text-amber-400" />
+              ⚠️ Tipo desabilitado neste curso
+            </span>
+          )}
           {isSelected && (
             <span className="text-[9px] font-bold text-pink-400 bg-pink-950/50 px-1.5 py-0.2 rounded">
               Ponto de inserção ativo
