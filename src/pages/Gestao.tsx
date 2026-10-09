@@ -34,6 +34,9 @@ import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
 import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
 import { CadastrosPorOrigemPanel } from '@/components/admin/CadastrosPorOrigemPanel'
+import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
+import { AccessDenied } from '@/components/common/AccessDenied'
+import { getUserPermissions } from '@/lib/roles'
 import { ModuloPedagogicoIntegrado } from '@/components/admin/matriculas/ModuloPedagogicoTab'
 import { GestaoUnifiedNav } from '@/components/admin/GestaoUnifiedNav'
 import { PresencialNavSection } from '@/components/admin/matriculas/PresencialSidebar'
@@ -172,8 +175,13 @@ export default function Gestao() {
   } | null>(null)
   const [generatingAsaas, setGeneratingAsaas] = useState(false)
 
-  // Permissão de Admin
-  const isAdmin = user?.role === 'admin' || user?.email === 'ronaldoconectinove@gmail.com'
+  // Permissão estruturada por perfil
+  const perms = getUserPermissions(user)
+  const isAdminMaster = perms.isAdminMaster
+  const isVendedor = perms.isVendedor
+  const isProfessor = perms.isProfessor
+  const canAccessGestao = perms.canAccessManagement
+  const isAdmin = isAdminMaster
 
   // Estados da Aba Financeiro
   const [financialEnrollments, setFinancialEnrollments] = useState<EnrollmentRecord[]>([])
@@ -208,11 +216,16 @@ export default function Gestao() {
   const loadBaseData = async () => {
     try {
       setLoading(true)
-      const [courseList, classList, userList] = await Promise.all([
-        listCourses(),
-        listCourseClasses(),
-        listUsers(),
-      ])
+      const [courseList, classList] = await Promise.all([listCourses(), listCourseClasses()])
+      // Usuários carregados se admin_master
+      let userList: UserRecord[] = []
+      if (isAdminMaster) {
+        try {
+          userList = await listUsers()
+        } catch {
+          // fallback
+        }
+      }
       setCourses(courseList)
       setClasses(classList)
       setAllUsers(userList)
@@ -794,6 +807,8 @@ export default function Gestao() {
       list.push({ label: 'Módulo Pedagógico', active: true })
     } else if (activeTab === 'funil') {
       list.push({ label: 'Funil de Conversão', active: true })
+    } else if (activeTab === 'perfis-usuarios') {
+      list.push({ label: 'Gestão de Perfis de Usuários', active: true })
     } else if (activeTab === 'origem-cadastros') {
       list.push({ label: 'Cadastros por Origem', active: true })
     } else if (activeTab === 'onboarding') {
@@ -819,6 +834,19 @@ export default function Gestao() {
   }
 
   if (loading) return <LoadingState />
+
+  // Gating por perfil: Somente Admin Master, Vendedor e Professor acessam a Gestão
+  if (!canAccessGestao) {
+    return (
+      <AccessDenied
+        title="Painel de Gestão Restrito"
+        description="O painel de Gestão é reservado a administradores, professores e equipe comercial. Seu perfil atual não possui autorização para visualizar estes relatórios e turmas."
+        allowedRoles={['admin_master', 'professor', 'vendedor']}
+        backUrl="/comunidade"
+        backLabel="Voltar para a Comunidade"
+      />
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -886,7 +914,16 @@ export default function Gestao() {
         className="space-y-6"
       >
         <TabsList className="flex w-full overflow-x-auto rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 gap-1 scrollbar-none">
-          {isAdmin && (
+          {isAdminMaster && (
+            <TabsTrigger
+              value="perfis-usuarios"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+            >
+              <ShieldAlert className="h-4 w-4" />
+              Perfis de Usuários
+            </TabsTrigger>
+          )}
+          {(isAdmin || isVendedor) && (
             <TabsTrigger
               value="matriculas"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
@@ -968,7 +1005,7 @@ export default function Gestao() {
               Funil de Conversão
             </TabsTrigger>
           )}
-          {isAdmin && (
+          {(isAdmin || isVendedor) && (
             <TabsTrigger
               value="origem-cadastros"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
@@ -989,9 +1026,24 @@ export default function Gestao() {
         </TabsList>
 
         {/* ============================================================== */}
+        {/* ABA PERFIS DE USUÁRIOS (ADMIN MASTER) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="perfis-usuarios" className="space-y-6">
+            <RoleManagementPanel
+              users={allUsers}
+              onUsersUpdated={async () => {
+                const refreshed = await listUsers()
+                setAllUsers(refreshed)
+              }}
+            />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
         {/* ABA MATRÍCULAS PRESENCIAIS (WIZARD + SIDEBAR + LISTA CONFORME PRINTS) */}
         {/* ============================================================== */}
-        {isAdmin && (
+        {(isAdmin || isVendedor) && (
           <TabsContent value="matriculas" className="space-y-6">
             <AdminMatriculasTab
               initialSection={activeSubSection as PresencialNavSection}
@@ -2354,7 +2406,7 @@ export default function Gestao() {
         {/* ============================================================== */}
         {/* ABA CADASTROS POR ORIGEM (CRESCIMENTO & AQUISIÇÃO) */}
         {/* ============================================================== */}
-        {isAdmin && (
+        {(isAdmin || isVendedor) && (
           <TabsContent value="origem-cadastros" className="space-y-6">
             <CadastrosPorOrigemPanel />
           </TabsContent>

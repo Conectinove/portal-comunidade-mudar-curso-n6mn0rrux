@@ -1018,6 +1018,13 @@ export default function Admin() {
             <Sparkles className="h-3.5 w-3.5" />
             Kit de Divulgação
           </TabsTrigger>
+          <TabsTrigger
+            value="roles"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/10 to-pink-600/10 data-[state=active]:from-violet-600 data-[state=active]:to-pink-600 data-[state=active]:text-white"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Perfis & Papéis
+          </TabsTrigger>
           <TabsTrigger value="members" className="rounded-xl font-black text-xs gap-1.5">
             <Users className="h-3.5 w-3.5" />
             Gerenciar Membros ({members.length})
@@ -1046,6 +1053,17 @@ export default function Admin() {
         {/* TAB: SAÚDE DA COMUNIDADE */}
         <TabsContent value="health" className="space-y-4">
           <CommunityHealthTab />
+        </TabsContent>
+
+        {/* TAB: GERENCIAMENTO DE PERFIS E PAPÉIS */}
+        <TabsContent value="roles" className="space-y-4">
+          <RoleManagementPanel
+            users={members}
+            onUsersUpdated={async () => {
+              const refreshed = await listUsers()
+              setMembers(refreshed)
+            }}
+          />
         </TabsContent>
 
         {/* TAB 1: MODERAÇÃO DE POSTS */}

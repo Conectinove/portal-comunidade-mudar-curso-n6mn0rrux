@@ -118,7 +118,7 @@ export async function listUsers(sort = '-xp_month'): Promise<UserRecord[]> {
 
 export async function updateUserRoleAndStatus(
   userId: string,
-  data: { role?: 'admin' | 'member'; disabled?: boolean },
+  data: { role?: import('@/types/community').UserRole | 'admin' | 'member'; disabled?: boolean },
 ): Promise<UserRecord> {
   return pb.collection<UserRecord>('users').update(userId, data)
 }

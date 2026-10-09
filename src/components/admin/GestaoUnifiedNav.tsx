@@ -90,6 +90,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: '11 KPIs executivos, evolução de matrículas e alertas operacionais',
   },
   {
+    id: 'perfis-usuarios',
+    label: 'Perfis de Usuários',
+    category: 'visao-geral',
+    icon: ShieldCheck,
+    badgeColor: 'violet',
+    description: 'Gestão dos 6 papéis, troca em 1 clique e controle de permissões',
+  },
+  {
     id: 'funil',
     label: 'Funil de Conversão',
     category: 'visao-geral',

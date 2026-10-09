@@ -1,10 +1,18 @@
 import type { RecordModel } from 'pocketbase'
 
+export type UserRole =
+  | 'visitante'
+  | 'estudante'
+  | 'estudante_premium'
+  | 'professor'
+  | 'vendedor'
+  | 'admin_master'
+
 export type UserRecord = RecordModel & {
   name: string
   email?: string
   avatar?: string
-  role?: 'admin' | 'member'
+  role?: UserRole | 'admin' | 'member'
   disabled?: boolean
   phone?: string
   xp_month: number
