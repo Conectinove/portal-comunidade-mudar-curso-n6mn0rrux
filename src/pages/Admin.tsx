@@ -47,6 +47,10 @@ import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { AdminDivulgacaoKitTab } from '@/components/admin/AdminDivulgacaoKitTab'
 import { AdminCheckoutTab } from '@/components/admin/AdminCheckoutTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
+import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
+import { AccessDenied } from '@/components/common/AccessDenied'
+import { RoleBadge } from '@/components/common/RoleBadge'
+import { getUserPermissions } from '@/lib/roles'
 import { getNurtureStatus } from '@/services/community'
 import type { NurtureStatusResponse } from '@/types/community'
 import { Navigate } from 'react-router-dom'
@@ -112,7 +116,8 @@ import type {
 
 export default function Admin() {
   const { user } = useAuth()
-  const isAdmin = user?.role === 'admin'
+  const perms = getUserPermissions(user)
+  const isAdmin = perms.isAdminMaster
   const [activeTab, setActiveTab] = useState<string>('matriculas')
 
   // Métricas
@@ -646,9 +651,18 @@ export default function Admin() {
     }
   }, [isAdmin])
 
-  // Se não for admin, redireciona
+  // Se não for admin_master, exibe tela amigável de Acesso Restrito
   if (!isAdmin) {
-    return <Navigate to="/comunidade" replace />
+    return (
+      <AccessDenied
+        title="Painel de Administração Restrito"
+        description="Esta área de administração geral é exclusiva para o perfil Admin Master do portal Comunidade MudarCurso."
+        requiredRole="admin_master"
+        allowedRoles={['admin_master']}
+        backUrl="/comunidade"
+        backLabel="Voltar para a Comunidade"
+      />
+    )
   }
 
   // Alterar toggle de moderação
@@ -1798,7 +1812,7 @@ export default function Admin() {
                 </thead>
                 <tbody className="divide-y divide-violet-100 dark:divide-violet-900/40">
                   {filteredMembers.map((m) => {
-                    const isMAdmin = m.role === 'admin'
+                    const isMaster = m.role === 'admin_master' || m.role === 'admin'
                     const isMDisabled = Boolean(m.disabled)
                     const isBusy = busyMemberId === m.id
 
@@ -1822,16 +1836,7 @@ export default function Admin() {
                           </div>
                         </td>
                         <td className="p-3">
-                          <span
-                            className={cn(
-                              'rounded-full px-2.5 py-0.5 text-[10px] font-black',
-                              isMAdmin
-                                ? 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200'
-                                : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
-                            )}
-                          >
-                            {isMAdmin ? 'Admin' : 'Membro'}
-                          </span>
+                          <RoleBadge user={m} size="sm" />
                         </td>
                         <td className="p-3">
                           <span className="font-extrabold text-violet-600 dark:text-violet-400">
@@ -1859,33 +1864,8 @@ export default function Admin() {
                           <div className="inline-flex items-center gap-1.5">
                             <Button
                               size="sm"
-                              variant="outline"
-                              disabled={isBusy}
-                              onClick={() => handleToggleRole(m)}
-                              className="h-7 rounded-full text-[11px] font-bold"
-                              title={
-                                isMAdmin
-                                  ? 'Rebaixar para membro standard'
-                                  : 'Promover a administrador'
-                              }
-                            >
-                              {isMAdmin ? (
-                                <>
-                                  <UserX className="mr-1 h-3 w-3" />
-                                  Tornar Membro
-                                </>
-                              ) : (
-                                <>
-                                  <UserCheck className="mr-1 h-3 w-3" />
-                                  Tornar Admin
-                                </>
-                              )}
-                            </Button>
-
-                            <Button
-                              size="sm"
                               variant="ghost"
-                              disabled={isBusy || m.id === user.id}
+                              disabled={isBusy || m.id === user.id || isMaster}
                               onClick={() => handleToggleDisable(m)}
                               className={cn(
                                 'h-7 rounded-full text-[11px] font-bold',

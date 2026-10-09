@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
 import {
   GraduationCap,
   LayoutDashboard,
@@ -21,6 +23,7 @@ import {
   ChevronDown,
   ChevronRight,
   ShieldAlert,
+  ShieldCheck,
   Layers,
   Settings,
   X,
@@ -522,13 +525,44 @@ export function GestaoUnifiedNav({
     }
   }
 
-  // Agrupamento dos itens por categoria
+  const { user } = useAuth()
+  const perms = getUserPermissions(user)
+
+  // Filtra itens de acordo com o papel:
+  // - admin_master: tudo
+  // - professor: apenas turmas, painel do professor, chat da turma e pedagógico (sala-admin)
+  // - vendedor: apenas funil de conversão, cadastros por origem, e abas de matrículas/contratos
+  const filteredNavItems = useMemo(() => {
+    if (perms.isAdminMaster) return GESTAO_NAV_ITEMS
+    if (perms.isProfessor) {
+      return GESTAO_NAV_ITEMS.filter((item) =>
+        ['turmas', 'painel-professor', 'chat-turma', 'pedagogico'].includes(item.id),
+      )
+    }
+    if (perms.isVendedor) {
+      return GESTAO_NAV_ITEMS.filter(
+        (item) =>
+          [
+            'funil',
+            'origem-cadastros',
+            'nova-matricula',
+            'matriculas-todas',
+            'matriculas-pendentes',
+            'matriculas-ativas',
+            'contratos',
+          ].includes(item.id) || item.category === 'matriculas',
+      )
+    }
+    return []
+  }, [perms])
+
+  // Agrupamento dos itens por categoria filtrados
   const groupedNav = useMemo(() => {
     return GESTAO_CATEGORIES.map((cat) => ({
       ...cat,
-      items: GESTAO_NAV_ITEMS.filter((item) => item.category === cat.id),
-    }))
-  }, [])
+      items: filteredNavItems.filter((item) => item.category === cat.id),
+    })).filter((cat) => cat.items.length > 0)
+  }, [filteredNavItems])
 
   // Verificar se um item está ativo
   const isItemActive = (item: GestaoNavItem) => {
@@ -780,19 +814,17 @@ export function GestaoUnifiedNav({
         {/* ============================================================== */}
         <div className="mt-4 pt-3 border-t border-violet-100/70 dark:border-violet-900/40 flex items-center justify-between gap-2 overflow-x-auto">
           <div className="flex items-center gap-1.5 shrink-0">
-            {GESTAO_CATEGORIES.map((cat) => {
+            {groupedNav.map((cat) => {
               const Icon = cat.icon
               // Identificar se a aba ativa pertence a esta categoria
-              const hasActiveChild = GESTAO_NAV_ITEMS.filter(
-                (item) => item.category === cat.id,
-              ).some((item) => isItemActive(item))
+              const hasActiveChild = cat.items.some((item) => isItemActive(item))
 
               return (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => {
-                    const firstItem = GESTAO_NAV_ITEMS.find((it) => it.category === cat.id)
+                    const firstItem = cat.items[0]
                     if (firstItem) handleItemClick(firstItem)
                   }}
                   className={cn(

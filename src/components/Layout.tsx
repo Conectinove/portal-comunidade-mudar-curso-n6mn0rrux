@@ -44,6 +44,8 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useAuth } from '@/contexts/AuthContext'
+import { RoleBadge } from '@/components/common/RoleBadge'
+import { getUserPermissions } from '@/lib/roles'
 import { useRealtime } from '@/hooks/use-realtime'
 import { ConvidarAmigosModal } from '@/components/community/ConvidarAmigosModal'
 import {
@@ -469,13 +471,9 @@ export default function Layout() {
                     className="w-56 rounded-[20px] border-violet-100 p-2 dark:border-violet-900"
                   >
                     <div className="border-b border-violet-100 p-3 dark:border-violet-900">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-1">
                         <strong className="block truncate">{user.name}</strong>
-                        {user.role === 'admin' && (
-                          <span className="rounded-full bg-violet-100 px-1.5 py-0.2 text-[9px] font-black text-violet-700 dark:bg-violet-900/60 dark:text-violet-200">
-                            ADMIN
-                          </span>
-                        )}
+                        <RoleBadge user={user} size="sm" showIcon={false} />
                       </div>
                       <small className="text-muted-foreground">
                         Nível {user.level || 1} · {user.xp_total || 0} XP
@@ -503,13 +501,13 @@ export default function Layout() {
                       <User className="h-4 w-4" />
                       Minha Conta
                     </Link>
-                    {user.role === 'admin' && (
+                    {getUserPermissions(user).isAdminMaster && (
                       <Link
                         className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
                         to="/comunidade/admin"
                       >
                         <ShieldCheck className="h-4 w-4" />
-                        Painel Admin
+                        Painel Admin Master
                       </Link>
                     )}
                     <Link className="popover-menu-item" to="/comunidade/configuracoes">
@@ -627,13 +625,13 @@ export default function Layout() {
                     <Users />
                     Membros & Duelo de XP
                   </Link>{' '}
-                  {user?.role === 'admin' && (
+                  {getUserPermissions(user).isAdminMaster && (
                     <Link
                       className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
                       to="/comunidade/admin"
                     >
                       <ShieldCheck />
-                      Painel Admin
+                      Painel Admin Master
                     </Link>
                   )}
                   {!user && (
@@ -842,13 +840,13 @@ export default function Layout() {
                 <Settings />
                 Configurações
               </Link>
-              {user?.role === 'admin' && (
+              {getUserPermissions(user).isAdminMaster && (
                 <Link
                   className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
                   to="/comunidade/admin"
                 >
                   <ShieldCheck />
-                  Painel Admin
+                  Painel Admin Master
                 </Link>
               )}
               {!user && (

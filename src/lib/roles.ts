@@ -1,5 +1,7 @@
 import type { UserRecord, UserRole } from '@/types/community'
 
+export type { UserRole }
+
 export interface RoleConfig {
   key: UserRole
   label: string

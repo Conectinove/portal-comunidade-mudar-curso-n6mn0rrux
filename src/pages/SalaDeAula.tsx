@@ -32,6 +32,9 @@ import { CourseRecord } from '@/types/community'
 import { LearningTracksView } from '@/components/classroom/LearningTracksView'
 import { CoursesCatalogView } from '@/components/classroom/CoursesCatalogView'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
+import { RoleBadge } from '@/components/common/RoleBadge'
+import { AccessDenied } from '@/components/common/AccessDenied'
+import { getUserPermissions } from '@/lib/roles'
 import {
   listCourseModules,
   updateCourseModule,
@@ -42,7 +45,10 @@ import type { CourseModuleRecord, CourseHeaderSettings } from '@/types/community
 
 export default function SalaDeAula() {
   const { user, refreshUser } = useAuth()
-  const isAdmin = user?.role === 'admin'
+  const perms = getUserPermissions(user)
+  // Permissão de edição do catálogo/aulas: admin_master e professor
+  const canManageCourse = perms.canEditCourses || perms.isAdminMaster || perms.isProfessor
+  const isAdmin = canManageCourse
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -450,7 +456,7 @@ export default function SalaDeAula() {
           </div>
 
           <div className="flex items-center gap-2">
-            {isAdmin && (
+            {canManageCourse && (
               <>
                 <Button
                   onClick={() => setCourseSettingsModalOpen(true)}
@@ -539,7 +545,7 @@ export default function SalaDeAula() {
           <ExcelCourseLessonListView
             lessons={lessons}
             headerSettings={headerSettings}
-            isAdmin={isAdmin}
+            isAdmin={canManageCourse}
             onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'incorporar')}
             onOpenBasicEditor={(lesson) => openEditModal(lesson)}
             onPlayLesson={(lesson) => openPlayer(lesson)}
@@ -551,7 +557,7 @@ export default function SalaDeAula() {
             lessons={lessons}
             progressMap={progressMap}
             headerSettings={headerSettings}
-            isAdmin={isAdmin}
+            isAdmin={canManageCourse}
             onToggleLessonComplete={async (lessonId, currentStatus) => {
               const nextStatus = currentStatus === 'concluida' ? 'nao_iniciada' : 'concluida'
               await handleStatusChange(lessonId, nextStatus)
@@ -570,7 +576,7 @@ export default function SalaDeAula() {
           <CoursesCatalogView
             lessons={lessons}
             progressMap={progressMap}
-            isAdmin={isAdmin}
+            isAdmin={canManageCourse}
             updatingId={updatingId}
             issuingTrack={issuingTrack}
             certificates={certificates}

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Surface } from '@/components/community/CommunityUI'
 import { MemberAvatar } from '@/components/community/CommunityUI'
+import { AccessDenied } from '@/components/common/AccessDenied'
 import { RoleBadge } from '@/components/common/RoleBadge'
 import { useAuth } from '@/contexts/AuthContext'
 import {
@@ -51,6 +52,20 @@ export function RoleManagementPanel({
 }: RoleManagementPanelProps) {
   const { user: currentUser, refreshUser } = useAuth()
   const perms = getUserPermissions(currentUser)
+
+  // RoleManagementPanel é visível e funcional SOMENTE para admin_master
+  if (!perms.isAdminMaster) {
+    return (
+      <AccessDenied
+        title="Gerenciamento de Perfis Restrito"
+        description="Esta área é restrita aos administradores master da plataforma. Apenas usuários com perfil Admin Master podem alterar os papéis e permissões."
+        requiredRole="admin_master"
+        allowedRoles={['admin_master']}
+        backUrl="/gestao"
+        backLabel="Voltar para a Gestão"
+      />
+    )
+  }
 
   const [search, setSearch] = useState('')
   const [selectedRoleFilter, setSelectedRoleFilter] = useState<'all' | UserRole>('all')

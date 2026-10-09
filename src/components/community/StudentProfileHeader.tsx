@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Edit3, Flame, GraduationCap, Trophy, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { MemberAvatar } from '@/components/community/CommunityUI'
+import { RoleBadge } from '@/components/common/RoleBadge'
 import { useAuth } from '@/contexts/AuthContext'
 import pb from '@/lib/pocketbase/client'
 import { listUserEnrollments } from '@/services/community'
@@ -205,6 +206,7 @@ export function StudentProfileHeader({
               <h1 className="truncate text-lg font-black tracking-tight text-foreground sm:text-2xl">
                 {user?.name || 'Aluno Conectinove'}
               </h1>
+              <RoleBadge user={user} size="sm" showIcon={true} />
               <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600/10 to-fuchsia-600/10 px-2.5 py-0.5 text-[11px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border border-violet-200/50 dark:border-violet-800/40">
                 <GraduationCap className="h-3 w-3" /> Nível {user?.level || 1}
               </span>

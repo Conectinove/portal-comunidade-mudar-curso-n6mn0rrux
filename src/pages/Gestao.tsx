@@ -841,6 +841,7 @@ export default function Gestao() {
       <AccessDenied
         title="Painel de Gestão Restrito"
         description="O painel de Gestão é reservado a administradores, professores e equipe comercial. Seu perfil atual não possui autorização para visualizar estes relatórios e turmas."
+        requiredRole="admin_master"
         allowedRoles={['admin_master', 'professor', 'vendedor']}
         backUrl="/comunidade"
         backLabel="Voltar para a Comunidade"
@@ -923,7 +924,7 @@ export default function Gestao() {
               Perfis de Usuários
             </TabsTrigger>
           )}
-          {(isAdmin || isVendedor) && (
+          {(isAdminMaster || isVendedor) && (
             <TabsTrigger
               value="matriculas"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
@@ -932,7 +933,7 @@ export default function Gestao() {
               Matrículas & Presencial
             </TabsTrigger>
           )}
-          {isAdmin && (
+          {(isAdminMaster || isProfessor) && (
             <TabsTrigger
               value="pedagogico"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
@@ -941,35 +942,43 @@ export default function Gestao() {
               Pedagógico
             </TabsTrigger>
           )}
-          <TabsTrigger
-            value="turmas"
-            className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
-          >
-            <BookOpen className="h-4 w-4" />
-            Grade & Alunos
-          </TabsTrigger>
-          <TabsTrigger
-            value="painel"
-            className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
-          >
-            <Radio className="h-4 w-4 text-pink-500 data-[state=active]:text-white" />
-            Painel do Professor
-          </TabsTrigger>
-          <TabsTrigger
-            value="asaas"
-            className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
-          >
-            <CreditCard className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
-            SERPRÓ & Asaas
-          </TabsTrigger>
-          <TabsTrigger
-            value="chat"
-            className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
-          >
-            <Users className="h-4 w-4 text-violet-500 data-[state=active]:text-white" />
-            Chat ({connectedUsers.length})
-          </TabsTrigger>
-          {isAdmin && (
+          {(isAdminMaster || isProfessor) && (
+            <TabsTrigger
+              value="turmas"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <BookOpen className="h-4 w-4" />
+              Grade & Alunos
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isProfessor) && (
+            <TabsTrigger
+              value="painel"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <Radio className="h-4 w-4 text-pink-500 data-[state=active]:text-white" />
+              Painel do Professor
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="asaas"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <CreditCard className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
+              SERPRÓ & Asaas
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isProfessor) && (
+            <TabsTrigger
+              value="chat"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <Users className="h-4 w-4 text-violet-500 data-[state=active]:text-white" />
+              Chat ({connectedUsers.length})
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
             <TabsTrigger
               value="financeiro"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
@@ -978,7 +987,7 @@ export default function Gestao() {
               Financeiro & Carnê
             </TabsTrigger>
           )}
-          {isAdmin && (
+          {isAdminMaster && (
             <TabsTrigger
               value="fluxo-caixa"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
@@ -987,7 +996,7 @@ export default function Gestao() {
               Fluxo de Caixa
             </TabsTrigger>
           )}
-          {isAdmin && (
+          {isAdminMaster && (
             <TabsTrigger
               value="importar-alunos"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
@@ -996,7 +1005,7 @@ export default function Gestao() {
               Importar Alunos
             </TabsTrigger>
           )}
-          {isAdmin && (
+          {(isAdminMaster || isVendedor) && (
             <TabsTrigger
               value="funil"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
@@ -1005,7 +1014,7 @@ export default function Gestao() {
               Funil de Conversão
             </TabsTrigger>
           )}
-          {(isAdmin || isVendedor) && (
+          {(isAdminMaster || isVendedor) && (
             <TabsTrigger
               value="origem-cadastros"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
@@ -1014,7 +1023,7 @@ export default function Gestao() {
               Cadastros por Origem
             </TabsTrigger>
           )}
-          {isAdmin && (
+          {isAdminMaster && (
             <TabsTrigger
               value="onboarding"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
@@ -1057,7 +1066,7 @@ export default function Gestao() {
         {/* ============================================================== */}
         {/* ABA PEDAGÓGICO DIRETA NA GESTÃO */}
         {/* ============================================================== */}
-        {isAdmin && (
+        {(isAdminMaster || isProfessor) && (
           <TabsContent value="pedagogico" className="space-y-6">
             <ModuloPedagogicoIntegrado
               enrollments={enrollments}
