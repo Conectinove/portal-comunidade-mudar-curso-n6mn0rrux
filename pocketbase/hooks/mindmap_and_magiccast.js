@@ -13,6 +13,7 @@
  */
 
 // 1. GERAR MAPA MENTAL
+// Refinamento de robustez: Goja runtime
 routerAdd(
   'POST',
   '/backend/v1/turbo-ai/generate-mindmap',

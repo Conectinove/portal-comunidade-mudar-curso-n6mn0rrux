@@ -61,6 +61,7 @@ import {
   getCourseModuleBlocks,
   saveCourseModuleBlocks,
   getCourseEnabledBlocks,
+  createCourseModule,
   updateClassroomLessonFull,
   generateTurboLessonContent,
   listQuizzes,
