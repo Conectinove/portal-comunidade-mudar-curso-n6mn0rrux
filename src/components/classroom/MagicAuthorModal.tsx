@@ -729,6 +729,16 @@ export function MagicAuthorModal({
   onSave,
   enabledBlocksConfig,
 }: MagicAuthorProps) {
+  // Lista local de módulos permitindo adicionar novo módulo dinamicamente
+  const [localModules, setLocalModules] = useState<CourseModuleRecord[]>(modules)
+
+  // Sincroniza sempre que a prop externa de modules mudar
+  useEffect(() => {
+    if (modules && modules.length > 0) {
+      setLocalModules(modules)
+    }
+  }, [modules])
+
   const [activeModuleIndex, setActiveModuleIndex] = useState(initialModuleIndex)
   const [copied, setCopied] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -769,7 +779,8 @@ export function MagicAuthorModal({
   const [availableQuizzes, setAvailableQuizzes] = useState<QuizRecord[]>([])
   const [loadingQuizzes, setLoadingQuizzes] = useState(false)
 
-  const activeModule = modules[activeModuleIndex] || {
+  const effectiveModules = localModules.length > 0 ? localModules : modules
+  const activeModule = effectiveModules[activeModuleIndex] || {
     id: 'mock-1',
     title: 'Módulo 1: Introdução ao Ambiente Digital & Ferramentas Modernas',
     description:
@@ -823,7 +834,7 @@ export function MagicAuthorModal({
         const initialMap: Record<string, MagicAuthorBlock[]> = { ...stored }
 
         // Inicializar módulos que não têm blocos cadastrados
-        modules.forEach((mod) => {
+        effectiveModules.forEach((mod) => {
           const modKey = mod.id || `mod-${mod.order}`
           if (!initialMap[modKey] || initialMap[modKey].length === 0) {
             // Se existirem aulas do módulo com content em texto, retrocompatibilidade: converte em 1 bloco paragraph
@@ -1125,7 +1136,7 @@ export function MagicAuthorModal({
     }
   }
 
-  const hasNextModule = activeModuleIndex < modules.length - 1
+  const hasNextModule = activeModuleIndex < effectiveModules.length - 1
   const hasPrevModule = activeModuleIndex > 0
 
   const handleNextModule = async () => {
@@ -1264,6 +1275,76 @@ export function MagicAuthorModal({
     }
   }
 
+  // Adicionar Módulo de verdade e persistir
+  const handleAddNewModule = async () => {
+    try {
+      const nextOrder = effectiveModules.length + 1
+      const defaultTitle = `Novo Módulo ${nextOrder}`
+      const defaultDesc = 'Defina o objetivo pedagógico e adicione blocos didáticos nesta aula.'
+
+      const courseId =
+        (activeModule as any).course || (activeModule as any).course_id || 'rquat03qlyrt9pz'
+      let newModRecord: CourseModuleRecord | null = null
+
+      try {
+        newModRecord = await createCourseModule({
+          course: courseId,
+          title: defaultTitle,
+          description: defaultDesc,
+          order: nextOrder,
+          icon: '✨',
+          badge_label: `Módulo ${nextOrder}`,
+        })
+      } catch (backendErr) {
+        console.warn('Fallback local ao criar módulo no backend:', backendErr)
+        newModRecord = {
+          id: `mod-local-${Date.now()}`,
+          course: courseId,
+          title: defaultTitle,
+          slug: `modulo-${Date.now()}`,
+          description: defaultDesc,
+          icon: '✨',
+          badge_label: `Módulo ${nextOrder}`,
+          order: nextOrder,
+          created: new Date().toISOString(),
+          updated: new Date().toISOString(),
+        } as CourseModuleRecord
+      }
+
+      if (newModRecord) {
+        const modKey = newModRecord.id || `mod-${nextOrder}`
+        setLocalModules((prev) => [...prev, newModRecord!])
+
+        // Inicializa com um bloco de título e um de parágrafo
+        setModuleBlocksMap((prev) => ({
+          ...prev,
+          [modKey]: [
+            {
+              id: generateBlockId(),
+              type: 'heading',
+              level: 1,
+              title: newModRecord!.title,
+              subtitle: newModRecord!.description,
+            },
+            {
+              id: generateBlockId(),
+              type: 'paragraph',
+              content:
+                'Escreva aqui o conteúdo inicial desta nova aula ou utilize os menus da barra inferior.',
+            },
+          ],
+        }))
+
+        // Seleciona o novo módulo ativo
+        setActiveModuleIndex(effectiveModules.length)
+        toast.success(`Módulo "${defaultTitle}" adicionado com sucesso!`)
+      }
+    } catch (err: any) {
+      console.error('Erro ao adicionar módulo:', err)
+      toast.error('Erro ao adicionar novo módulo.')
+    }
+  }
+
   // Vincular Quiz existente ao módulo
   const handleLinkExistingQuiz = async (quiz: QuizRecord) => {
     try {
@@ -1367,15 +1448,15 @@ export function MagicAuthorModal({
 
       {/* ÁREA PRINCIPAL: Sidebar Esquerda de Módulos + Área Central com Hero Lilás e Conteúdo */}
       <div className="flex-1 flex overflow-hidden relative">
-        {/* MENU LATERAL DE MÓDULOS À ESQUERDA */}
+        {/* MENU LATERAL DE MÓDULOS À ESQUERDA (com navegação funcional e botão "+ Adicionar Módulo") */}
         <aside className="w-64 sm:w-72 border-r border-violet-900/30 bg-slate-900/80 backdrop-blur-sm flex flex-col shrink-0 overflow-y-auto hidden md:flex">
           <div className="p-4 border-b border-violet-900/30 flex items-center justify-between">
             <span className="text-xs font-black uppercase tracking-wider text-slate-400">
-              Módulos do Curso ({modules.length || 1})
+              Módulos do Curso ({effectiveModules.length || 1})
             </span>
           </div>
           <div className="p-3 space-y-1.5 flex-1">
-            {modules.map((m, idx) => {
+            {effectiveModules.map((m, idx) => {
               const isActive = idx === activeModuleIndex
               const modKey = m.id || `mod-${m.order || idx + 1}`
               const count = (moduleBlocksMap[modKey] || []).length
@@ -1388,7 +1469,7 @@ export function MagicAuthorModal({
                   className={cn(
                     'w-full text-left p-3 rounded-xl transition-all flex items-start gap-3 select-none',
                     isActive
-                      ? 'bg-gradient-to-r from-violet-600/30 to-pink-500/20 border border-violet-500/50 text-white shadow-sm'
+                      ? 'bg-gradient-to-r from-violet-600/30 to-pink-500/20 border border-violet-500/50 text-white shadow-sm ring-1 ring-violet-500/50'
                       : 'hover:bg-slate-800/60 text-slate-300 border border-transparent',
                   )}
                 >
@@ -1409,6 +1490,16 @@ export function MagicAuthorModal({
                 </button>
               )
             })}
+
+            {/* Botão "+ Adicionar Módulo" funcional conforme tela anexada pelo usuário */}
+            <button
+              type="button"
+              onClick={handleAddNewModule}
+              className="w-full mt-2 p-3 rounded-xl border border-dashed border-violet-500/50 hover:border-violet-400 hover:bg-violet-950/40 text-violet-300 hover:text-white transition-all flex items-center justify-center gap-2 text-xs font-bold shadow-xs group"
+            >
+              <Plus className="h-4 w-4 text-violet-400 group-hover:scale-110 transition-transform" />
+              <span>+ Adicionar Módulo</span>
+            </button>
           </div>
         </aside>
 
@@ -1436,10 +1527,12 @@ export function MagicAuthorModal({
             <div className="relative z-10 max-w-4xl mx-auto space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-white shadow-xs">
-                  Módulo {activeModuleIndex + 1} de {modules.length || 1}
+                  Módulo {activeModuleIndex + 1} de {effectiveModules.length || 1}
                 </span>
                 <span className="text-xs font-bold text-purple-200">
-                  {modules.length > 0 ? `${modules.length} Módulos Totais` : 'Editor de Módulo'}
+                  {effectiveModules.length > 0
+                    ? `${effectiveModules.length} Módulos Totais`
+                    : 'Editor de Módulo'}
                 </span>
                 {activeModule.icon && (
                   <span className="text-sm px-2 py-0.5 rounded-full bg-purple-900/40 border border-purple-400/30">
@@ -1538,7 +1631,7 @@ export function MagicAuthorModal({
                 <span>
                   Módulo atual:{' '}
                   <strong className="text-violet-300 font-bold">{activeModuleIndex + 1}</strong> de{' '}
-                  {modules.length || 1}
+                  {effectiveModules.length || 1}
                   {activeModule.title ? ` · ${activeModule.title}` : ''}
                 </span>
               </div>

@@ -615,16 +615,48 @@ routerAdd(
           ? body.course_title.trim()
           : 'Marketing Digital Estratégico'
       const moduleTitle = typeof body.module_title === 'string' ? body.module_title.trim() : ''
+      const tone = typeof body.tone === 'string' ? body.tone.trim() : 'descontraido'
+      const durationMinutes = typeof body.duration_minutes === 'number' ? body.duration_minutes : 10
+      const host1Name =
+        typeof body.host_ana_name === 'string' && body.host_ana_name.trim()
+          ? body.host_ana_name.trim()
+          : 'Ana'
+      const host2Name =
+        typeof body.host_pedro_name === 'string' && body.host_pedro_name.trim()
+          ? body.host_pedro_name.trim()
+          : 'Pedro'
+      const host1Voice =
+        typeof body.host_ana_voice === 'string' ? body.host_ana_voice : 'pt-BR-FranciscaNeural'
+      const host2Voice =
+        typeof body.host_pedro_voice === 'string' ? body.host_pedro_voice : 'pt-BR-AntonioNeural'
 
       const userPrompt =
         'Você é o roteirista do MagicCast, o podcast dinâmico da plataforma MudarCurso.\n' +
-        'Gere um diálogo empolgante, didático e acolhedor entre dois apresentadores: Ana (especialista e facilitadora) e Pedro (co-apresentador focado em aplicações práticas e mercado).\n' +
+        'Gere um diálogo com tom ' +
+        tone +
+        ' entre dois apresentadores: ' +
+        host1Name +
+        ' e ' +
+        host2Name +
+        '.\n' +
         '- Curso: ' +
         courseTitle +
         '\n' +
         (moduleTitle ? '- Foco no Módulo: ' + moduleTitle + '\n' : '') +
+        '- Duração estimada pretendida: ' +
+        durationMinutes +
+        ' minutos (' +
+        (durationMinutes >= 12 ? '8' : durationMinutes >= 8 ? '6' : '4') +
+        ' falas bem estruturadas)\n' +
+        '- Tom da conversa: ' +
+        tone +
         '\n' +
-        'O podcast deve ter de 4 a 6 falas alternadas (começando com Ana, depois Pedro, etc.), mantendo ritmo de áudio fluido e natural, com saudações, apresentação do objetivo do curso, dicas de mindset e encorajamento aos alunos.\n\n' +
+        '\n' +
+        'O podcast deve ter falas alternadas (começando com ' +
+        host1Name +
+        ', depois ' +
+        host2Name +
+        ', etc.), mantendo ritmo de áudio fluido e natural, com saudações, apresentação do objetivo do curso, dicas de mindset e encorajamento aos alunos.\n\n' +
         'IMPORTANTE: Retorne APENAS um objeto JSON válido (sem cercas markdown nem texto antes/depois):\n' +
         '{\n' +
         '  "title": "MagicCast: ' +
@@ -677,42 +709,49 @@ routerAdd(
         parsed = {
           title: 'MagicCast — ' + courseTitle,
           hosts: [
-            { id: 'ana', name: 'Ana', avatar: 'A', role: 'Facilitadora Principal' },
-            { id: 'pedro', name: 'Pedro', avatar: 'P', role: 'Especialista Prático' },
+            { id: 'ana', name: host1Name, avatar: host1Name[0] || 'A', role: host1Voice },
+            { id: 'pedro', name: host2Name, avatar: host2Name[0] || 'P', role: host2Voice },
           ],
           dialogue: [
             {
               id: 'line-1',
-              speaker: 'Ana',
-              avatar: 'A',
+              speaker: host1Name,
+              avatar: host1Name[0] || 'A',
               text:
                 'Olá e seja muito bem-vindo ao nosso podcast sobre ' +
                 courseTitle +
-                '! Eu sou a Ana e é um prazer ter você conosco nesta jornada de aprendizado.',
+                '! Eu sou ' +
+                host1Name +
+                ' e é um prazer ter você conosco nesta jornada.',
             },
             {
               id: 'line-2',
-              speaker: 'Pedro',
-              avatar: 'P',
-              text: 'E eu sou o Pedro! Nosso objetivo aqui é capacitar você a estruturar estratégias de marketing digital do zero, desde a definição de personas até a análise de dados para tomada de decisão.',
+              speaker: host2Name,
+              avatar: host2Name[0] || 'P',
+              text:
+                'E eu sou o ' +
+                host2Name +
+                '! Nosso objetivo aqui é conectar conceitos práticos de ' +
+                courseTitle +
+                ' com as oportunidades reais de mercado.',
             },
             {
               id: 'line-3',
-              speaker: 'Ana',
-              avatar: 'A',
-              text: 'Exatamente! Este curso foi desenhado para profissionais iniciantes que querem dominar as ferramentas e estratégias para impulsionar resultados reais no ambiente digital.',
+              speaker: host1Name,
+              avatar: host1Name[0] || 'A',
+              text: 'Exatamente! Este curso foi desenhado para quem quer dominar as ferramentas e estratégias para impulsionar resultados reais.',
             },
             {
               id: 'line-4',
-              speaker: 'Pedro',
-              avatar: 'P',
-              text: 'Para aproveitar ao máximo, recomendamos mente aberta, curiosidade analítica e colocar a mão na massa em cada um dos laboratórios práticos disponibilizados na plataforma.',
+              speaker: host2Name,
+              avatar: host2Name[0] || 'P',
+              text: 'Para aproveitar ao máximo, recomendamos colocar a mão na massa em cada um dos exercícios e atividades disponibilizados na plataforma.',
             },
             {
               id: 'line-5',
-              speaker: 'Ana',
-              avatar: 'A',
-              text: 'Coloque seus fones de ouvido, aproveite os momentos do seu dia a caminho do trabalho ou nos estudos e vamos juntos transformar o seu futuro profissional!',
+              speaker: host1Name,
+              avatar: host1Name[0] || 'A',
+              text: 'Coloque seus fones de ouvido, mantenha o foco e vamos juntos transformar o seu futuro profissional!',
             },
           ],
         }

@@ -15,6 +15,10 @@ import {
   AlertCircle,
   HelpCircle,
   Undo2,
+  Type,
+  MoveVertical,
+  Image as ImageIcon,
+  GraduationCap,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -241,6 +245,78 @@ export function CourseSettingsModal({
     settings.addons_settings?.enable_certificate ?? true,
   )
 
+  // Configuração dos 19 blocos do MagicAuthor
+  const [enabledBlocks, setEnabledBlocks] = useState<Required<CourseEnabledBlocksConfig>>({
+    ...DEFAULT_ENABLED_BLOCKS_CONFIG,
+  })
+  const [loadingBlocksConfig, setLoadingBlocksConfig] = useState(false)
+  const [blocksWarning, setBlocksWarning] = useState<string | null>(null)
+
+  // Carregar blocos habilitados salvos
+  useEffect(() => {
+    if (!open) return
+    let isMounted = true
+    const loadBlocks = async () => {
+      try {
+        setLoadingBlocksConfig(true)
+        const config = await getCourseEnabledBlocks(courseSlug)
+        if (isMounted && config) {
+          setEnabledBlocks({
+            ...DEFAULT_ENABLED_BLOCKS_CONFIG,
+            ...config,
+          })
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar blocos habilitados:', err)
+      } finally {
+        if (isMounted) setLoadingBlocksConfig(false)
+      }
+    }
+    void loadBlocks()
+    return () => {
+      isMounted = false
+    }
+  }, [open, courseSlug])
+
+  // Contagem de blocos ativos
+  const activeBlocksCount = useMemo(() => {
+    return Object.values(enabledBlocks).filter((v) => v === true).length
+  }, [enabledBlocks])
+
+  // Alternar um tipo de bloco com garantia de mínimo 1 ativo
+  const handleToggleBlock = (key: keyof CourseEnabledBlocksConfig, nextVal: boolean) => {
+    setBlocksWarning(null)
+    if (!nextVal) {
+      if (activeBlocksCount <= 1 && enabledBlocks[key]) {
+        setBlocksWarning('É obrigatório manter ao menos 1 tipo de bloco ativo no curso.')
+        return
+      }
+    }
+    setEnabledBlocks((prev) => ({
+      ...prev,
+      [key]: nextVal,
+    }))
+  }
+
+  // Alternar todos (habilitar todos / desabilitar quase todos mantendo ao menos 'paragraph')
+  const handleToggleAllBlocks = (enableAll: boolean) => {
+    setBlocksWarning(null)
+    if (enableAll) {
+      setEnabledBlocks({ ...DEFAULT_ENABLED_BLOCKS_CONFIG })
+    } else {
+      // Se desabilitar todos, regra de negócio: mantém o bloco básico de texto 'paragraph' ativo
+      const mostlyDisabled = Object.keys(DEFAULT_ENABLED_BLOCKS_CONFIG).reduce((acc, k) => {
+        acc[k as keyof CourseEnabledBlocksConfig] = false
+        return acc
+      }, {} as Required<CourseEnabledBlocksConfig>)
+      mostlyDisabled.paragraph = true
+      setEnabledBlocks(mostlyDisabled)
+      setBlocksWarning(
+        'Todos os blocos secundários foram desativados. Parágrafo mantido como base obrigatória.',
+      )
+    }
+  }
+
   const [saving, setSaving] = useState(false)
   const [successToast, setSuccessToast] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -378,7 +454,11 @@ export function CourseSettingsModal({
         requireSequentialProgress: progressionMode === 'sequential',
       }
 
+      // 1. Salva as configurações visuais/layout/add-ons do curso
       await onSave(updatedPayload)
+
+      // 2. Salva os 19 blocos habilitados via saveCourseEnabledBlocks
+      await saveCourseEnabledBlocks(enabledBlocks, courseSlug)
 
       setSuccessToast(true)
       setTimeout(() => {
@@ -1741,6 +1821,400 @@ export function CourseSettingsModal({
                     <Switch checked={enableCertificate} onCheckedChange={setEnableCertificate} />
                   </div>
                 </div>
+              </div>
+
+              {/* SEÇÃO: 🎨 Tipos de Blocos habilitados (19 toggles em 6 categorias) */}
+              <div className="p-4 rounded-xl border border-purple-200 dark:border-purple-900/60 bg-white dark:bg-slate-950 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <Label className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                        <span>🎨 Tipos de Blocos habilitados</span>
+                      </Label>
+                      <Badge
+                        variant="secondary"
+                        className="text-[10px] font-bold bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800"
+                      >
+                        {activeBlocksCount} de 19 ativos
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Controle quais elementos didáticos ficam visíveis e podem ser criados pelos
+                      autores no MagicAuthor.
+                    </p>
+                  </div>
+
+                  {/* Botões mestres */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleToggleAllBlocks(true)}
+                      className="h-7 px-2.5 text-[11px] font-semibold rounded-lg hover:bg-purple-50 dark:hover:bg-purple-950/40 text-purple-600 dark:text-purple-300 border-purple-200 dark:border-purple-800"
+                    >
+                      Habilitar todos
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleToggleAllBlocks(false)}
+                      className="h-7 px-2.5 text-[11px] font-semibold rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
+                    >
+                      Desabilitar todos
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Aviso inline quando o usuário tenta desabilitar o último tipo */}
+                {blocksWarning && (
+                  <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2 animate-in fade-in">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span>{blocksWarning}</span>
+                  </div>
+                )}
+
+                {loadingBlocksConfig ? (
+                  <div className="py-6 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+                    <RefreshCw className="w-4 h-4 animate-spin text-purple-600" />
+                    Carregando configuração de blocos...
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* Categoria 1: IA (Inteligência Artificial) */}
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-fuchsia-600 dark:text-fuchsia-400">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Inteligência Artificial (IA)</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                              ✨ Gerar Texto com IA
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              Parágrafos e sínteses didáticas automáticas
+                            </p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.magic_ai_text}
+                            onCheckedChange={(val) => handleToggleBlock('magic_ai_text', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                              🤖 Tópicos Automáticos
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              Divisão e tópicos pedagógicos gerados por IA
+                            </p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.magic_ai_topics}
+                            onCheckedChange={(val) => handleToggleBlock('magic_ai_topics', val)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Categoria 2: Texto */}
+                    <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                        <Type className="w-3.5 h-3.5" />
+                        <span>Texto & Tipografia</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              ¶ Parágrafo
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              Texto corrido e orientações teóricas
+                            </p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.paragraph}
+                            onCheckedChange={(val) => handleToggleBlock('paragraph', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              H Título / Subtítulo
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              Cabeçalhos hierárquicos H1, H2 e H3
+                            </p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.heading}
+                            onCheckedChange={(val) => handleToggleBlock('heading', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              💬 Citação em Destaque
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              Blockquote estilizado com autor e método
+                            </p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.quote}
+                            onCheckedChange={(val) => handleToggleBlock('quote', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              📋 Lista com Marcadores / Numerada
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              Passo a passo sequencial e bullets
+                            </p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.list}
+                            onCheckedChange={(val) => handleToggleBlock('list', val)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Categoria 3: Divisores */}
+                    <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                        <MoveVertical className="w-3.5 h-3.5" />
+                        <span>Divisores & Espaçamento</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              ─ Linha Simples
+                            </span>
+                            <p className="text-[10px] text-slate-500">Linha divisória sutil</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.divider}
+                            onCheckedChange={(val) => handleToggleBlock('divider', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              ↕️ Espaçador Vertical
+                            </span>
+                            <p className="text-[10px] text-slate-500">Respiro ajustável</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.spacer}
+                            onCheckedChange={(val) => handleToggleBlock('spacer', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              🔖 Divisor com Título
+                            </span>
+                            <p className="text-[10px] text-slate-500">Linha com etiqueta</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.divider_title}
+                            onCheckedChange={(val) => handleToggleBlock('divider_title', val)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Categoria 4: Mídias */}
+                    <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-pink-600 dark:text-pink-400">
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        <span>Mídias & Recursos Visuais</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              🖼️ Imagem
+                            </span>
+                            <p className="text-[10px] text-slate-500">Foto ou infográfico</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.image}
+                            onCheckedChange={(val) => handleToggleBlock('image', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              🎬 Vídeo / YouTube
+                            </span>
+                            <p className="text-[10px] text-slate-500">Player integrado</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.video}
+                            onCheckedChange={(val) => handleToggleBlock('video', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              🎙️ Áudio / Podcast
+                            </span>
+                            <p className="text-[10px] text-slate-500">Narração ou MP3</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.audio}
+                            onCheckedChange={(val) => handleToggleBlock('audio', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              📸 Galeria de Fotos
+                            </span>
+                            <p className="text-[10px] text-slate-500">Grid de imagens</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.gallery}
+                            onCheckedChange={(val) => handleToggleBlock('gallery', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              🔗 Embed Geral
+                            </span>
+                            <p className="text-[10px] text-slate-500">iFrame externo</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.embed}
+                            onCheckedChange={(val) => handleToggleBlock('embed', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              🎠 Carrossel de Slides
+                            </span>
+                            <p className="text-[10px] text-slate-500">Slides navegáveis</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.carousel}
+                            onCheckedChange={(val) => handleToggleBlock('carousel', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 col-span-1 sm:col-span-2 md:col-span-3">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              ✨ MagicVideo com Avatar IA
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              Apresentação interativa com narração sintética
+                            </p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.magicvideo}
+                            onCheckedChange={(val) => handleToggleBlock('magicvideo', val)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Categoria 5: Interações */}
+                    <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Interações & Engajamento</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              📊 Enquete Interativa
+                            </span>
+                            <p className="text-[10px] text-slate-500">Votação em tempo real</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.poll}
+                            onCheckedChange={(val) => handleToggleBlock('poll', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              💡 Aviso / Callout
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              Card info, alerta ou sucesso
+                            </p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.callout}
+                            onCheckedChange={(val) => handleToggleBlock('callout', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              🎯 Botão CTA
+                            </span>
+                            <p className="text-[10px] text-slate-500">Chamada para ação externa</p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.cta}
+                            onCheckedChange={(val) => handleToggleBlock('cta', val)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Categoria 6: Avaliações */}
+                    <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                        <GraduationCap className="w-3.5 h-3.5" />
+                        <span>Avaliações & Entregas</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              📝 Quiz da Aula
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              Múltipla escolha com feedback e XP
+                            </p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.quiz}
+                            onCheckedChange={(val) => handleToggleBlock('quiz', val)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                              📤 Tarefa / Entrega Prática
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              Submissão de texto/link pelo aluno com nota
+                            </p>
+                          </div>
+                          <Switch
+                            checked={enabledBlocks.assignment}
+                            onCheckedChange={(val) => handleToggleBlock('assignment', val)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </TabsContent>
           </div>
