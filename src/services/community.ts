@@ -1,10 +1,11 @@
 import { ClientResponseError, type ListResult, type RecordModel } from 'pocketbase'
 
 import pb from '@/lib/pocketbase/client'
-import type {
-  AchievementRecord,
-  BadgeRecord,
-  ChatMessageRecord,
+import {
+  DEFAULT_ENABLED_BLOCKS_CONFIG,
+  type AchievementRecord,
+  type BadgeRecord,
+  type ChatMessageRecord,
   ClassroomLessonRecord,
   CommentRecord,
   EventRecord,
@@ -5266,7 +5267,7 @@ export async function getCourseEnabledBlocks(
       )
     if (custom?.enabled_blocks && typeof custom.enabled_blocks === 'object') {
       return {
-        ...import('@/types/community').DEFAULT_ENABLED_BLOCKS_CONFIG,
+        ...DEFAULT_ENABLED_BLOCKS_CONFIG,
         ...custom.enabled_blocks,
       }
     }
@@ -5274,14 +5275,14 @@ export async function getCourseEnabledBlocks(
     const legacyBlocks = (custom?.course_settings as any)?.addons_settings?.magic_author_blocks
     if (legacyBlocks && typeof legacyBlocks === 'object') {
       return {
-        ...import('@/types/community').DEFAULT_ENABLED_BLOCKS_CONFIG,
+        ...DEFAULT_ENABLED_BLOCKS_CONFIG,
         ...legacyBlocks,
       }
     }
   } catch {
     /* fallback to defaults */
   }
-  return { ...import('@/types/community').DEFAULT_ENABLED_BLOCKS_CONFIG }
+  return { ...DEFAULT_ENABLED_BLOCKS_CONFIG }
 }
 
 export async function saveCourseEnabledBlocks(

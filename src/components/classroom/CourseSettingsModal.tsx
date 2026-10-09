@@ -23,8 +23,16 @@ import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { CourseHeaderSettings } from '@/types/community'
-import { generateCourseVisualWithAI } from '@/services/community'
+import {
+  CourseHeaderSettings,
+  CourseEnabledBlocksConfig,
+  DEFAULT_ENABLED_BLOCKS_CONFIG,
+} from '@/types/community'
+import {
+  generateCourseVisualWithAI,
+  getCourseEnabledBlocks,
+  saveCourseEnabledBlocks,
+} from '@/services/community'
 import {
   Dialog,
   DialogContent,
