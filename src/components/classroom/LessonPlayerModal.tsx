@@ -544,32 +544,26 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
                   </div>
                 )}
 
-                {/* 3.0 BLOCOS INTERATIVOS DO MAGICAUTHOR (Enquetes, Callouts, CTAs, Quizzes e Tarefas) */}
-                {moduleBlocks.some((b) =>
-                  ['poll', 'callout', 'cta', 'quiz', 'assignment'].includes(b.type),
-                ) && (
+                {/* 3.0 BLOCOS DIDÁTICOS E INTERATIVOS DO MAGICAUTHOR (Texto, Mídias, Avaliações e Interações) */}
+                {moduleBlocks.length > 0 && (
                   <div className="pt-4 border-t border-neutral-100 space-y-4">
                     <div className="flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-violet-600" />
                       <h3 className="text-sm font-bold text-neutral-900">
-                        Atividades & Interações do Módulo
+                        Conteúdos Complementares & Atividades do Módulo
                       </h3>
                     </div>
 
                     <div className="space-y-4">
-                      {moduleBlocks
-                        .filter((b) =>
-                          ['poll', 'callout', 'cta', 'quiz', 'assignment'].includes(b.type),
-                        )
-                        .map((blk) => (
-                          <MagicAuthorPlayerBlock
-                            key={blk.id}
-                            block={blk}
-                            courseSlug="domine-informatica"
-                            moduleId={(lesson as any).module_id || lesson.course_id}
-                            lessonId={lesson.id}
-                          />
-                        ))}
+                      {moduleBlocks.map((blk) => (
+                        <MagicAuthorPlayerBlock
+                          key={blk.id}
+                          block={blk}
+                          courseSlug="domine-informatica"
+                          moduleId={(lesson as any).module_id || lesson.course_id}
+                          lessonId={lesson.id}
+                        />
+                      ))}
                     </div>
                   </div>
                 )}

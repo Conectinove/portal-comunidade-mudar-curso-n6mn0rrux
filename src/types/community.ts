@@ -1896,6 +1896,64 @@ export type MagicAuthorBlockType =
   | 'carousel'
   | 'magicvideo'
 
+/**
+ * Configuração de blocos habilitados no MagicAuthor por curso.
+ * Agrupados nas 6 categorias: AI/IA, Texto, Divisores, Mídias, Interações e Avaliações.
+ */
+export interface CourseEnabledBlocksConfig {
+  // 1. AI/IA
+  magic_ai_text?: boolean
+  magic_ai_topics?: boolean
+  // 2. Texto
+  paragraph?: boolean
+  heading?: boolean
+  quote?: boolean
+  list?: boolean
+  // 3. Divisores
+  divider?: boolean
+  spacer?: boolean
+  divider_title?: boolean
+  // 4. Mídias
+  image?: boolean
+  video?: boolean
+  audio?: boolean
+  gallery?: boolean
+  embed?: boolean
+  carousel?: boolean
+  magicvideo?: boolean
+  // 5. Interações
+  poll?: boolean
+  callout?: boolean
+  cta?: boolean
+  // 6. Avaliações
+  quiz?: boolean
+  assignment?: boolean
+}
+
+export const DEFAULT_ENABLED_BLOCKS_CONFIG: Required<CourseEnabledBlocksConfig> = {
+  magic_ai_text: true,
+  magic_ai_topics: true,
+  paragraph: true,
+  heading: true,
+  quote: true,
+  list: true,
+  divider: true,
+  spacer: true,
+  divider_title: true,
+  image: true,
+  video: true,
+  audio: true,
+  gallery: true,
+  embed: true,
+  carousel: true,
+  magicvideo: true,
+  poll: true,
+  callout: true,
+  cta: true,
+  quiz: true,
+  assignment: true,
+}
+
 export interface CarouselSlideItem {
   id: string
   imageUrl: string
@@ -2047,6 +2105,7 @@ export interface CourseCustomizationRecord {
   certificate_template?: CourseCertificateTemplate
   idcard_template?: CourseIdCardTemplate
   module_blocks?: Record<string, MagicAuthorBlock[]>
+  enabled_blocks?: CourseEnabledBlocksConfig
   created?: string
   updated?: string
 }

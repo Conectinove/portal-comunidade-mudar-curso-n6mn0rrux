@@ -32,7 +32,12 @@ import {
   Loader2,
   RotateCcw,
   Link as LinkIcon,
+  Eye,
+  Tag,
+  ExternalLink,
+  PlayCircle,
 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -44,19 +49,23 @@ import type {
   ClassroomLessonRecord,
   MagicAuthorBlock,
   QuizRecord,
+  CourseEnabledBlocksConfig,
 } from '@/types/community'
 import { MagicAuthorBlockItem } from '@/components/classroom/MagicAuthorBlockItem'
+import { MagicAuthorPlayerBlock } from '@/components/classroom/MagicAuthorPlayerBlock'
 import { MagicVideoModal } from '@/components/classroom/MagicVideoModal'
 import { MagicEmbedModal } from '@/components/classroom/MagicEmbedModal'
 import { MagicCarouselModal } from '@/components/classroom/MagicCarouselModal'
 import {
   getCourseModuleBlocks,
   saveCourseModuleBlocks,
+  getCourseEnabledBlocks,
   updateClassroomLessonFull,
   generateTurboLessonContent,
   listQuizzes,
   listQuizQuestions,
 } from '@/services/community'
+import { useAuth } from '@/contexts/AuthContext'
 
 export interface MagicAuthorProps {
   open: boolean
@@ -64,7 +73,9 @@ export interface MagicAuthorProps {
   modules: CourseModuleRecord[]
   lessons: ClassroomLessonRecord[]
   initialModuleIndex?: number
+  courseSlug?: string
   onSave?: () => void
+  onOpenRealPlayer?: (lesson: ClassroomLessonRecord) => void
 }
 
 // Gera ID único estável
@@ -79,9 +90,18 @@ function generateBlockId(): string {
 interface InsertBetweenBlockDividerProps {
   index: number
   onInsertBlock: (blockTemplate: Omit<MagicAuthorBlock, 'id'>) => void
+  enabledBlocks?: CourseEnabledBlocksConfig
 }
 
-function InsertBetweenBlockDivider({ index, onInsertBlock }: InsertBetweenBlockDividerProps) {
+function InsertBetweenBlockDivider({
+  index,
+  onInsertBlock,
+  enabledBlocks,
+}: InsertBetweenBlockDividerProps) {
+  const isEnabled = (key: keyof CourseEnabledBlocksConfig) => {
+    if (!enabledBlocks) return true
+    return enabledBlocks[key] !== false
+  }
   const [open, setOpen] = useState(false)
 
   const handleSelect = (tpl: Omit<MagicAuthorBlock, 'id'>, label: string) => {
@@ -141,476 +161,528 @@ function InsertBetweenBlockDivider({ index, onInsertBlock }: InsertBetweenBlockD
 
           <div className="space-y-3 text-xs">
             {/* Grupo 1: Texto */}
-            <div className="space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-violet-400 px-1">
-                Texto
-              </span>
-              <div className="grid grid-cols-1 gap-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'paragraph',
-                        content:
-                          'Clique para editar este parágrafo com as orientações do módulo...',
-                      },
-                      'Parágrafo',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <AlignLeft className="h-3.5 w-3.5 text-violet-400 shrink-0" />
-                  <span className="font-semibold flex-1">Parágrafo</span>
-                  <span className="text-[10px] text-slate-400">Texto corrido</span>
-                </button>
+            {(isEnabled('paragraph') || isEnabled('heading') || isEnabled('quote')) && (
+              <div className="space-y-1">
+                <span className="text-[10px] font-black uppercase tracking-wider text-violet-400 px-1">
+                  Texto
+                </span>
+                <div className="grid grid-cols-1 gap-1">
+                  {isEnabled('paragraph') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'paragraph',
+                            content:
+                              'Clique para editar este parágrafo com as orientações do módulo...',
+                          },
+                          'Parágrafo',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <AlignLeft className="h-3.5 w-3.5 text-violet-400 shrink-0" />
+                      <span className="font-semibold flex-1">Parágrafo</span>
+                      <span className="text-[10px] text-slate-400">Texto corrido</span>
+                    </button>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'heading',
-                        level: 2,
-                        title: 'Título da Seção',
-                        subtitle: 'Subtítulo explicativo com objetivo prático',
-                      },
-                      'Título / Subtítulo',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <HeadingIcon className="h-3.5 w-3.5 text-pink-400 shrink-0" />
-                  <span className="font-semibold flex-1">Título / Subtítulo</span>
-                  <span className="text-[10px] text-slate-400">Cabeçalho H1-H3</span>
-                </button>
+                  {isEnabled('heading') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'heading',
+                            level: 2,
+                            title: 'Título da Seção',
+                            subtitle: 'Subtítulo explicativo com objetivo prático',
+                          },
+                          'Título / Subtítulo',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <HeadingIcon className="h-3.5 w-3.5 text-pink-400 shrink-0" />
+                      <span className="font-semibold flex-1">Título / Subtítulo</span>
+                      <span className="text-[10px] text-slate-400">Cabeçalho H1-H3</span>
+                    </button>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'quote',
-                        content: 'O conhecimento prático transforma rotinas e acelera carreiras.',
-                        quoteAuthor: 'Metodologia Conectinove 360',
-                      },
-                      'Citação em Destaque',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <Quote className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                  <span className="font-semibold flex-1">Citação</span>
-                  <span className="text-[10px] text-slate-400">Blockquote com autor</span>
-                </button>
+                  {isEnabled('quote') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'quote',
+                            content:
+                              'O conhecimento prático transforma rotinas e acelera carreiras.',
+                            quoteAuthor: 'Metodologia Conectinove 360',
+                          },
+                          'Citação em Destaque',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <Quote className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                      <span className="font-semibold flex-1">Citação</span>
+                      <span className="text-[10px] text-slate-400">Blockquote com autor</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Grupo 2: Estrutura */}
-            <div className="space-y-1 pt-1 border-t border-violet-900/30">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 px-1">
-                Estrutura
-              </span>
-              <div className="grid grid-cols-1 gap-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'list',
-                        listType: 'bullet',
-                        listItems: [
-                          'Compreender os conceitos principais',
-                          'Executar a prática orientada no software',
-                          'Revisar o checklist final de entrega',
-                        ],
-                      },
-                      'Lista com Marcadores',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <List className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                  <span className="font-semibold flex-1">Lista com Marcadores</span>
-                  <span className="text-[10px] text-slate-400">Bullets</span>
-                </button>
+            {isEnabled('list') && (
+              <div className="space-y-1 pt-1 border-t border-violet-900/30">
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 px-1">
+                  Estrutura
+                </span>
+                <div className="grid grid-cols-1 gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSelect(
+                        {
+                          type: 'list',
+                          listType: 'bullet',
+                          listItems: [
+                            'Compreender os conceitos principais',
+                            'Executar a prática orientada no software',
+                            'Revisar o checklist final de entrega',
+                          ],
+                        },
+                        'Lista com Marcadores',
+                      )
+                    }
+                    className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                  >
+                    <List className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                    <span className="font-semibold flex-1">Lista com Marcadores</span>
+                    <span className="text-[10px] text-slate-400">Bullets</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'list',
-                        listType: 'ordered',
-                        listItems: [
-                          'Passo 1: Preparação do ambiente de trabalho',
-                          'Passo 2: Execução dos comandos principais',
-                          'Passo 3: Validação do resultado final',
-                        ],
-                      },
-                      'Lista Numerada',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <ListOrdered className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                  <span className="font-semibold flex-1">Lista Numerada</span>
-                  <span className="text-[10px] text-slate-400">Passo a passo 1, 2, 3</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSelect(
+                        {
+                          type: 'list',
+                          listType: 'ordered',
+                          listItems: [
+                            'Passo 1: Preparação do ambiente de trabalho',
+                            'Passo 2: Execução dos comandos principais',
+                            'Passo 3: Validação do resultado final',
+                          ],
+                        },
+                        'Lista Numerada',
+                      )
+                    }
+                    className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                  >
+                    <ListOrdered className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                    <span className="font-semibold flex-1">Lista Numerada</span>
+                    <span className="text-[10px] text-slate-400">Passo a passo 1, 2, 3</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Grupo 3: Divisores */}
-            <div className="space-y-1 pt-1 border-t border-violet-900/30">
-              <span className="text-[10px] font-black uppercase tracking-wider text-purple-400 px-1">
-                Divisores
-              </span>
-              <div className="grid grid-cols-1 gap-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'divider',
-                        dividerVariant: 'simple',
-                      },
-                      'Linha Simples',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <span className="w-3.5 border-t border-slate-400" />
-                  <span className="font-semibold flex-1">Linha Simples</span>
-                  <span className="text-[10px] text-slate-400">Separador clássico</span>
-                </button>
+            {(isEnabled('divider') || isEnabled('spacer') || isEnabled('divider_title')) && (
+              <div className="space-y-1 pt-1 border-t border-violet-900/30">
+                <span className="text-[10px] font-black uppercase tracking-wider text-purple-400 px-1">
+                  Divisores
+                </span>
+                <div className="grid grid-cols-1 gap-1">
+                  {isEnabled('divider') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'divider',
+                            dividerVariant: 'simple',
+                          },
+                          'Linha Simples',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <span className="w-3.5 border-t border-slate-400" />
+                      <span className="font-semibold flex-1">Linha Simples</span>
+                      <span className="text-[10px] text-slate-400">Separador clássico</span>
+                    </button>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'spacer',
-                        dividerVariant: 'gradient',
-                      },
-                      'Linha Gradiente',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <span className="w-3.5 h-1 rounded-full bg-gradient-to-r from-violet-500 to-pink-500" />
-                  <span className="font-semibold flex-1 text-pink-300">Linha Gradiente</span>
-                  <span className="text-[10px] text-slate-400">Roxo → Rosa</span>
-                </button>
+                  {isEnabled('spacer') && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSelect(
+                            {
+                              type: 'spacer',
+                              dividerVariant: 'gradient',
+                            },
+                            'Linha Gradiente',
+                          )
+                        }
+                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                      >
+                        <span className="w-3.5 h-1 rounded-full bg-gradient-to-r from-violet-500 to-pink-500" />
+                        <span className="font-semibold flex-1 text-pink-300">Linha Gradiente</span>
+                        <span className="text-[10px] text-slate-400">Roxo → Rosa</span>
+                      </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'spacer',
-                        dividerVariant: 'spacer',
-                        spacerHeight: 'md',
-                      },
-                      'Espaço em branco',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <span className="w-3.5 h-2 rounded border border-dashed border-slate-400" />
-                  <span className="font-semibold flex-1">Espaço em branco</span>
-                  <span className="text-[10px] text-slate-400">Respiro vertical</span>
-                </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSelect(
+                            {
+                              type: 'spacer',
+                              dividerVariant: 'spacer',
+                              spacerHeight: 'md',
+                            },
+                            'Espaço em branco',
+                          )
+                        }
+                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                      >
+                        <span className="w-3.5 h-2 rounded border border-dashed border-slate-400" />
+                        <span className="font-semibold flex-1">Espaço em branco</span>
+                        <span className="text-[10px] text-slate-400">Respiro vertical</span>
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Grupo 4: Mídias */}
-            <div className="space-y-1 pt-1 border-t border-violet-900/30">
-              <span className="text-[10px] font-black uppercase tracking-wider text-pink-400 px-1">
-                Mídias
-              </span>
-              <div className="grid grid-cols-1 gap-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'image',
-                        url: 'https://img.usecurling.com/p/800/450?q=study',
-                        caption: 'Infográfico ou material de apoio do módulo',
-                      },
-                      'Imagem',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <ImageIcon className="h-3.5 w-3.5 text-violet-400 shrink-0" />
-                  <span className="font-semibold flex-1">Imagem por URL</span>
-                  <span className="text-[10px] text-slate-400">Foto ou infográfico</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'video',
-                        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-                        caption: 'Assista à explicação antes de realizar o exercício',
-                      },
-                      'Vídeo / Embed',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <Video className="h-3.5 w-3.5 text-pink-400 shrink-0" />
-                  <span className="font-semibold flex-1">Vídeo / Embed</span>
-                  <span className="text-[10px] text-slate-400">YouTube / Vimeo</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'audio',
-                        url: '',
-                        caption: 'Podcast ou narração complementar',
-                      },
-                      'Áudio',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <Music className="h-3.5 w-3.5 text-purple-400 shrink-0" />
-                  <span className="font-semibold flex-1">Áudio / Podcast</span>
-                  <span className="text-[10px] text-slate-400">MP3 ou streaming</span>
-                </button>
-
-                {/* Opção Embed Direto */}
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'embed',
-                        title: 'Conteúdo Integrado',
-                        embedCode:
-                          "<iframe src='https://www.youtube.com/embed/dQw4w9WgXcQ' width='100%' height='400'></iframe>",
-                        embedUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
-                        embedHeight: '400px',
-                      },
-                      'Conteúdo Embed',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <span className="font-mono text-violet-400 font-bold">&lt;/&gt;</span>
-                  <span className="font-semibold flex-1">Conteúdo Embed</span>
-                  <span className="text-[10px] text-slate-400">SlideShare / Spotify</span>
-                </button>
-
-                {/* Opção Carrossel */}
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'carousel',
-                        carouselStyle: 'full_overlay',
-                        carouselSlides: [
+            {(isEnabled('image') ||
+              isEnabled('video') ||
+              isEnabled('audio') ||
+              isEnabled('embed') ||
+              isEnabled('carousel') ||
+              isEnabled('magicvideo')) && (
+              <div className="space-y-1 pt-1 border-t border-violet-900/30">
+                <span className="text-[10px] font-black uppercase tracking-wider text-pink-400 px-1">
+                  Mídias
+                </span>
+                <div className="grid grid-cols-1 gap-1">
+                  {isEnabled('image') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
                           {
-                            id: `cs_${Date.now()}_1`,
-                            imageUrl: 'https://img.usecurling.com/p/1200/675?q=education',
-                            caption: 'Slide 1: Introdução',
-                            text: 'Visão geral e metas da aula.',
+                            type: 'image',
+                            url: 'https://img.usecurling.com/p/800/450?q=study',
+                            caption: 'Infográfico ou material de apoio do módulo',
                           },
-                          {
-                            id: `cs_${Date.now()}_2`,
-                            imageUrl: 'https://img.usecurling.com/p/1200/675?q=technology',
-                            caption: 'Slide 2: Prática',
-                            text: 'Passo a passo com melhores práticas.',
-                          },
-                        ],
-                      },
-                      'Carrossel',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <Layers className="h-3.5 w-3.5 text-pink-400 shrink-0" />
-                  <span className="font-semibold flex-1">Carrossel</span>
-                  <span className="text-[10px] text-slate-400">Slides & imagens</span>
-                </button>
+                          'Imagem',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <ImageIcon className="h-3.5 w-3.5 text-violet-400 shrink-0" />
+                      <span className="font-semibold flex-1">Imagem por URL</span>
+                      <span className="text-[10px] text-slate-400">Foto ou infográfico</span>
+                    </button>
+                  )}
 
-                {/* Opção MagicVideo */}
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'magicvideo',
-                        title: 'Videoaula com Apresentador Virtual',
-                        magicVideoScript: 'Olá e seja muito bem-vindo a esta aula prática!',
-                        magicVideoTitle: 'Videoaula Prática',
-                        magicVideoAvatar: {
-                          id: 'avatar-clarice',
-                          name: 'Clarice Mendes',
-                          gender: 'female',
-                          role: 'Instrutora de Negócios e Marketing',
-                          avatarUrl: 'https://img.usecurling.com/ppl/medium?gender=female&seed=42',
-                        },
-                        magicVideoStyle: 'professional',
-                        magicVideoSlides: [
+                  {isEnabled('video') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
                           {
-                            title: 'Objetivos da Aula',
-                            content: 'Compreensão prática e execução no mercado.',
+                            type: 'video',
+                            url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                            caption: 'Assista à explicação antes de realizar o exercício',
                           },
-                        ],
-                      },
-                      'MagicVideo',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <Video className="h-3.5 w-3.5 text-fuchsia-400 shrink-0" />
-                  <span className="font-semibold flex-1 text-fuchsia-300">MagicVideo</span>
-                  <span className="text-[10px] text-fuchsia-400">Avatar & TTS</span>
-                </button>
+                          'Vídeo / Embed',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <Video className="h-3.5 w-3.5 text-pink-400 shrink-0" />
+                      <span className="font-semibold flex-1">Vídeo / Embed</span>
+                      <span className="text-[10px] text-slate-400">YouTube / Vimeo</span>
+                    </button>
+                  )}
+
+                  {isEnabled('audio') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'audio',
+                            url: '',
+                            caption: 'Podcast ou narração complementar',
+                          },
+                          'Áudio',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <Music className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+                      <span className="font-semibold flex-1">Áudio / Podcast</span>
+                      <span className="text-[10px] text-slate-400">MP3 ou streaming</span>
+                    </button>
+                  )}
+
+                  {isEnabled('embed') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'embed',
+                            title: 'Conteúdo Integrado',
+                            embedCode:
+                              "<iframe src='https://www.youtube.com/embed/dQw4w9WgXcQ' width='100%' height='400'></iframe>",
+                            embedUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+                            embedHeight: '400px',
+                          },
+                          'Conteúdo Embed',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <span className="font-mono text-violet-400 font-bold">&lt;/&gt;</span>
+                      <span className="font-semibold flex-1">Conteúdo Embed</span>
+                      <span className="text-[10px] text-slate-400">SlideShare / Spotify</span>
+                    </button>
+                  )}
+
+                  {isEnabled('carousel') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'carousel',
+                            carouselStyle: 'full_overlay',
+                            carouselSlides: [
+                              {
+                                id: `cs_${Date.now()}_1`,
+                                imageUrl: 'https://img.usecurling.com/p/1200/675?q=education',
+                                caption: 'Slide 1: Introdução',
+                                text: 'Visão geral e metas da aula.',
+                              },
+                              {
+                                id: `cs_${Date.now()}_2`,
+                                imageUrl: 'https://img.usecurling.com/p/1200/675?q=technology',
+                                caption: 'Slide 2: Prática',
+                                text: 'Passo a passo com melhores práticas.',
+                              },
+                            ],
+                          },
+                          'Carrossel',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <Layers className="h-3.5 w-3.5 text-pink-400 shrink-0" />
+                      <span className="font-semibold flex-1">Carrossel</span>
+                      <span className="text-[10px] text-slate-400">Slides & imagens</span>
+                    </button>
+                  )}
+
+                  {isEnabled('magicvideo') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'magicvideo',
+                            title: 'Videoaula com Apresentador Virtual',
+                            magicVideoScript: 'Olá e seja muito bem-vindo a esta aula prática!',
+                            magicVideoTitle: 'Videoaula Prática',
+                            magicVideoAvatar: {
+                              id: 'avatar-clarice',
+                              name: 'Clarice Mendes',
+                              gender: 'female',
+                              role: 'Instrutora de Negócios e Marketing',
+                              avatarUrl:
+                                'https://img.usecurling.com/ppl/medium?gender=female&seed=42',
+                            },
+                            magicVideoStyle: 'professional',
+                            magicVideoSlides: [
+                              {
+                                title: 'Objetivos da Aula',
+                                content: 'Compreensão prática e execução no mercado.',
+                              },
+                            ],
+                          },
+                          'MagicVideo',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <Video className="h-3.5 w-3.5 text-fuchsia-400 shrink-0" />
+                      <span className="font-semibold flex-1 text-fuchsia-300">MagicVideo</span>
+                      <span className="text-[10px] text-fuchsia-400">Avatar & TTS</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Grupo 5: Interações & Avaliações */}
-            <div className="space-y-1 pt-1 border-t border-violet-900/30">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 px-1">
-                Interações & Avaliações
-              </span>
-              <div className="grid grid-cols-1 gap-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'poll',
-                        pollQuestion: 'Qual conceito foi mais relevante para você até aqui?',
-                        pollOptions: [
-                          { id: 'opt_1', text: 'Entendi o raciocínio e a lógica prática' },
-                          { id: 'opt_2', text: 'Gostei dos atalhos e dicas de produtividade' },
-                          { id: 'opt_3', text: 'Preciso praticar mais os exercícios' },
-                        ],
-                      },
-                      'Enquete',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <BarChart2 className="h-3.5 w-3.5 text-violet-400 shrink-0" />
-                  <span className="font-semibold flex-1">Enquete</span>
-                  <span className="text-[10px] text-slate-400">2 a 4 alternativas</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'callout',
-                        calloutVariant: 'info',
-                        calloutTitle: 'Dica do Professor Conectinove',
-                        calloutText:
-                          'Antes de prosseguir, certifique-se de salvar sua planilha ou arquivo de aula na pasta correspondente.',
-                      },
-                      'Callout / Aviso',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <AlertCircle className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                  <span className="font-semibold flex-1">Callout / Aviso</span>
-                  <span className="text-[10px] text-slate-400">Destaque visual</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'cta',
-                        ctaLabel: 'Baixar Arquivo da Aula',
-                        ctaUrl: 'https://',
-                        ctaDescription: 'Material complementar em formato digital',
-                      },
-                      'Botão / CTA',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <ArrowRight className="h-3.5 w-3.5 text-pink-400 shrink-0" />
-                  <span className="font-semibold flex-1 text-pink-300">Botão / CTA</span>
-                  <span className="text-[10px] text-slate-400">Ação com link</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'quiz',
-                        quizTitle: 'Quiz Interativo da Aula',
-                        quizXpReward: 20,
-                        quizQuestions: [
+            {(isEnabled('poll') ||
+              isEnabled('callout') ||
+              isEnabled('cta') ||
+              isEnabled('quiz') ||
+              isEnabled('assignment')) && (
+              <div className="space-y-1 pt-1 border-t border-violet-900/30">
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 px-1">
+                  Interações & Avaliações
+                </span>
+                <div className="grid grid-cols-1 gap-1">
+                  {isEnabled('poll') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
                           {
-                            id: `q_${Date.now()}_1`,
-                            statement:
-                              'Qual das alternativas representa a melhor prática abordada neste módulo?',
-                            options: [
-                              {
-                                id: 'a',
-                                text: 'Planejar antes de executar e conferir os resultados',
-                              },
-                              { id: 'b', text: 'Executar sem salvar cópia de segurança' },
-                              { id: 'c', text: 'Ignorar os atalhos e formatações' },
-                              { id: 'd', text: 'Pular a etapa de revisão' },
+                            type: 'poll',
+                            pollQuestion: 'Qual conceito foi mais relevante para você até aqui?',
+                            pollOptions: [
+                              { id: 'opt_1', text: 'Entendi o raciocínio e a lógica prática' },
+                              { id: 'opt_2', text: 'Gostei dos atalhos e dicas de produtividade' },
+                              { id: 'opt_3', text: 'Preciso praticar mais os exercícios' },
                             ],
-                            correct_option: 'a',
-                            explanation:
-                              'A preparação orientada e o checklist de validação garantem alta precisão profissional.',
                           },
-                        ],
-                      },
-                      'Quiz Interativo',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <HelpCircle className="h-3.5 w-3.5 text-pink-400 shrink-0" />
-                  <span className="font-semibold flex-1">Quiz Interativo</span>
-                  <span className="text-[10px] text-amber-300 font-bold">+20 XP</span>
-                </button>
+                          'Enquete',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <BarChart2 className="h-3.5 w-3.5 text-violet-400 shrink-0" />
+                      <span className="font-semibold flex-1">Enquete</span>
+                      <span className="text-[10px] text-slate-400">2 a 4 alternativas</span>
+                    </button>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelect(
-                      {
-                        type: 'assignment',
-                        assignmentTitle: 'Entrega Prática do Módulo',
-                        assignmentInstructions:
-                          'Aplique as orientações deste módulo e cole no campo abaixo o resumo da sua entrega ou o link do seu arquivo.',
-                        assignmentPlaceholder:
-                          'Escreva aqui sua resposta ou cole o link do Google Drive/One Drive...',
-                        assignmentMaxScore: 100,
-                      },
-                      'Tarefa Prática',
-                    )
-                  }
-                  className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
-                >
-                  <FileCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                  <span className="font-semibold flex-1">Tarefa Prática</span>
-                  <span className="text-[10px] text-emerald-400">Envio de trabalho</span>
-                </button>
+                  {isEnabled('callout') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'callout',
+                            calloutVariant: 'info',
+                            calloutTitle: 'Dica do Professor Conectinove',
+                            calloutText:
+                              'Antes de prosseguir, certifique-se de salvar sua planilha ou arquivo de aula na pasta correspondente.',
+                          },
+                          'Callout / Aviso',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <AlertCircle className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                      <span className="font-semibold flex-1">Callout / Aviso</span>
+                      <span className="text-[10px] text-slate-400">Destaque visual</span>
+                    </button>
+                  )}
+
+                  {isEnabled('cta') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'cta',
+                            ctaLabel: 'Baixar Arquivo da Aula',
+                            ctaUrl: 'https://',
+                            ctaDescription: 'Material complementar em formato digital',
+                          },
+                          'Botão / CTA',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <ArrowRight className="h-3.5 w-3.5 text-pink-400 shrink-0" />
+                      <span className="font-semibold flex-1 text-pink-300">Botão / CTA</span>
+                      <span className="text-[10px] text-slate-400">Ação com link</span>
+                    </button>
+                  )}
+
+                  {isEnabled('quiz') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'quiz',
+                            quizTitle: 'Quiz Interativo da Aula',
+                            quizXpReward: 20,
+                            quizQuestions: [
+                              {
+                                id: `q_${Date.now()}_1`,
+                                statement:
+                                  'Qual das alternativas representa a melhor prática abordada neste módulo?',
+                                options: [
+                                  {
+                                    id: 'a',
+                                    text: 'Planejar antes de executar e conferir os resultados',
+                                  },
+                                  { id: 'b', text: 'Executar sem salvar cópia de segurança' },
+                                  { id: 'c', text: 'Ignorar os atalhos e formatações' },
+                                  { id: 'd', text: 'Pular a etapa de revisão' },
+                                ],
+                                correct_option: 'a',
+                                explanation:
+                                  'A preparação orientada e o checklist de validação garantem alta precisão profissional.',
+                              },
+                            ],
+                          },
+                          'Quiz Interativo',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <HelpCircle className="h-3.5 w-3.5 text-pink-400 shrink-0" />
+                      <span className="font-semibold flex-1">Quiz Interativo</span>
+                      <span className="text-[10px] text-amber-300 font-bold">+20 XP</span>
+                    </button>
+                  )}
+
+                  {isEnabled('assignment') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelect(
+                          {
+                            type: 'assignment',
+                            assignmentTitle: 'Entrega Prática do Módulo',
+                            assignmentInstructions:
+                              'Aplique as orientações deste módulo e cole no campo abaixo o resumo da sua entrega ou o link do seu arquivo.',
+                            assignmentPlaceholder:
+                              'Escreva aqui sua resposta ou cole o link do Google Drive/One Drive...',
+                            assignmentMaxScore: 100,
+                          },
+                          'Tarefa Prática',
+                        )
+                      }
+                      className="w-full text-left p-2 rounded-xl hover:bg-violet-900/40 flex items-center gap-2 text-slate-200 transition-colors"
+                    >
+                      <FileCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                      <span className="font-semibold flex-1">Tarefa Prática</span>
+                      <span className="text-[10px] text-emerald-400">Envio de trabalho</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </PopoverContent>
       </Popover>

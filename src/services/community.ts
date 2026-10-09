@@ -5254,6 +5254,60 @@ export async function saveCourseModuleBlocks(
   }
 }
 
+export async function getCourseEnabledBlocks(
+  courseSlug = 'domine-informatica',
+): Promise<import('@/types/community').CourseEnabledBlocksConfig> {
+  try {
+    const custom = await pb
+      .collection('course_customizations')
+      .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+        `course_slug = "${courseSlug}"`,
+        { requestKey: null },
+      )
+    if (custom?.enabled_blocks && typeof custom.enabled_blocks === 'object') {
+      return {
+        ...import('@/types/community').DEFAULT_ENABLED_BLOCKS_CONFIG,
+        ...custom.enabled_blocks,
+      }
+    }
+    // Compatibilidade retroativa via addons_settings.magic_author_blocks
+    const legacyBlocks = (custom?.course_settings as any)?.addons_settings?.magic_author_blocks
+    if (legacyBlocks && typeof legacyBlocks === 'object') {
+      return {
+        ...import('@/types/community').DEFAULT_ENABLED_BLOCKS_CONFIG,
+        ...legacyBlocks,
+      }
+    }
+  } catch {
+    /* fallback to defaults */
+  }
+  return { ...import('@/types/community').DEFAULT_ENABLED_BLOCKS_CONFIG }
+}
+
+export async function saveCourseEnabledBlocks(
+  enabledBlocks: import('@/types/community').CourseEnabledBlocksConfig,
+  courseSlug = 'domine-informatica',
+): Promise<void> {
+  const existingCustom = await pb
+    .collection('course_customizations')
+    .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+      `course_slug = "${courseSlug}"`,
+      { requestKey: null },
+    )
+    .catch(() => null)
+
+  if (existingCustom?.id) {
+    await pb.collection('course_customizations').update(existingCustom.id, {
+      enabled_blocks: enabledBlocks,
+    })
+  } else {
+    await pb.collection('course_customizations').create({
+      course_slug: courseSlug,
+      enabled_blocks: enabledBlocks,
+    })
+  }
+}
+
 export interface TurboSuggestionItem {
   title: string
   description: string
