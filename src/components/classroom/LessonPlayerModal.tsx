@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { fileUrl, getCourseModuleBlocks } from '@/services/community'
+import { pb } from '@/lib/pocketbase/client'
 import type {
   ClassroomLessonRecord,
   LessonEmbedItem,
@@ -138,8 +139,60 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
       try {
         const blocksMap = await getCourseModuleBlocks('domine-informatica')
         if (!isMounted) return
-        const targetKey = (lesson as any).module_id || lesson.course_id || 'mod-1'
-        const blks = blocksMap[targetKey] || blocksMap['mock-1'] || []
+
+        let blks: MagicAuthorBlock[] = []
+
+        // 1. Prioridade absoluta: vínculo direto por module_id na aula
+        const targetModuleId = (lesson as any).module_id
+        if (targetModuleId && blocksMap[targetModuleId]) {
+          blks = blocksMap[targetModuleId]
+        }
+
+        // 2. Se a aula não tiver module_id, correlacionar com o módulo correspondente da ordem no curso Informática
+        if (blks.length === 0) {
+          const lessonOrder = lesson.order || 1
+          // No curso Informática: M1..M10 têm 2 aulas cada (M1=1..2, M2=3..4, etc.), M11 tem aulas 21..24
+          let inferredModuleOrder = 1
+          if (lessonOrder <= 20) {
+            inferredModuleOrder = Math.ceil(lessonOrder / 2)
+          } else if (lessonOrder <= 24) {
+            inferredModuleOrder = 11
+          } else {
+            inferredModuleOrder = 12 + Math.floor((lessonOrder - 25) / 2)
+          }
+
+          // Procurar por chaves que batam com id, mod-{order} ou ordem
+          const possibleKeys = [`mod-${inferredModuleOrder}`, `modulo-${inferredModuleOrder}`]
+
+          for (const k of possibleKeys) {
+            if (blocksMap[k] && blocksMap[k].length > 0) {
+              blks = blocksMap[k]
+              break
+            }
+          }
+
+          // Se ainda não encontrou pela chave simbólica, tentar encontrar pelos módulos cadastrados
+          if (blks.length === 0) {
+            try {
+              const resMods = await pb.collection('course_modules').getList(1, 1, {
+                filter: `course = "rquat03qlyrt9pz" && order = ${inferredModuleOrder}`,
+                requestKey: null,
+              })
+              const modRec = resMods.items[0]
+              if (modRec?.id && blocksMap[modRec.id]) {
+                blks = blocksMap[modRec.id]
+              }
+            } catch {
+              // fallback silencioso
+            }
+          }
+        }
+
+        // 3. Fallback final ordenado
+        if (blks.length === 0 && blocksMap['mod-1']) {
+          blks = blocksMap['mod-1']
+        }
+
         setModuleBlocks(blks)
       } catch (err) {
         console.warn('Erro ao carregar blocos do módulo para o player:', err)

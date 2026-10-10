@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-09T23:44:24.783Z",
+  "generatedAt": "2026-10-10T00:41:24.802Z",
   "collections": [
     {
       "name": "users",
@@ -1247,11 +1247,18 @@
           "type": "json",
           "required": false,
           "system": false
+        },
+        {
+          "name": "module_id",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_classroom_lessons_track_order ON classroom_lessons (track, \"order\")",
-        "CREATE INDEX idx_classroom_lessons_published ON classroom_lessons (published)"
+        "CREATE INDEX idx_classroom_lessons_published ON classroom_lessons (published)",
+        "CREATE INDEX `idx_classroom_lessons_module` ON `classroom_lessons` (module_id)"
       ]
     },
     {

@@ -474,6 +474,7 @@ export type ClassroomLessonRecord = RecordModel & {
   published: boolean
   content?: string
   course_id?: string
+  module_id?: string
   embeds?: LessonEmbedItem[]
   lab_config?: LessonLabConfig
   quiz_config?: LessonQuizConfig

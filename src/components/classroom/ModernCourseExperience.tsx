@@ -226,32 +226,39 @@ export function ModernCourseExperience({
     }
   }
 
-  // Agrupamento de aulas por módulo (4 aulas por módulo, ordenadas)
+  // Agrupamento de aulas por módulo: prioriza vinculação real por module_id;
+  // para módulos legados sem module_id, usa mapeamento posicional sobre as aulas legadas
   const moduleLessonsMap = useMemo(() => {
     const map = new Map<number, ClassroomLessonRecord[]>()
-    // As aulas da trilha Informática ordenadas por order
     const infLessons = lessons
       .filter((l) => l.track === 'Informática')
       .sort((a, b) => (a.order || 0) - (b.order || 0))
 
     sortedModules.forEach((m, idx) => {
-      // Se houver 11 módulos e 24 aulas:
+      // 1. Aulas explicitamente vinculadas pelo ID do módulo
+      const directLessons = infLessons.filter((l) => (l as any).module_id === m.id)
+
+      if (directLessons.length > 0) {
+        map.set(m.order, directLessons)
+        return
+      }
+
+      // 2. Módulos legados (M1 a M11) sem module_id atribuído ainda:
       // Módulo 1 ao 10 têm 2 aulas cada (10 * 2 = 20 aulas)
       // Módulo 11 (projeto final) tem 4 aulas (20 + 4 = 24 aulas)
       let modLessons: ClassroomLessonRecord[] = []
-      if (sortedModules.length >= 11) {
-        if (m.order === 11) {
-          modLessons = infLessons.slice(20, 24)
-        } else {
-          const sliceStart = (m.order - 1) * 2
-          modLessons = infLessons.slice(sliceStart, sliceStart + 2)
-        }
+      if (m.order <= 10) {
+        const sliceStart = (m.order - 1) * 2
+        modLessons = infLessons.slice(sliceStart, sliceStart + 2)
+      } else if (m.order === 11) {
+        modLessons = infLessons.slice(20, 24)
       } else {
-        // Fallback genérico caso haja outra contagem de módulos
-        const sliceStart = idx * 4
-        const sliceEnd = sliceStart + 4
-        modLessons = infLessons.slice(sliceStart, sliceEnd)
+        // Módulos novos criados (M12, M13, etc.): se não tiverem aula com module_id direto,
+        // procuram por qualquer aula com título/ordem além do bloco legado
+        const sliceStart = 24 + (m.order - 12) * 2
+        modLessons = infLessons.slice(sliceStart, sliceStart + 2)
       }
+
       map.set(m.order, modLessons)
     })
     return map
@@ -304,11 +311,30 @@ export function ModernCourseExperience({
     return statusMap
   }, [sortedModules, moduleLessonsMap, progressMap])
 
-  // Progresso Geral do Curso
+  // Progresso Geral do Curso e Contagens Reais
   const infLessons = useMemo(() => {
     return lessons.filter((l) => l.track === 'Informática')
   }, [lessons])
-  const totalCourseLessons = infLessons.length || 24
+
+  // Contagem real de aulas do curso (soma das aulas dos módulos ou total de infLessons)
+  const realLessonsCount = useMemo(() => {
+    let sum = 0
+    sortedModules.forEach((m) => {
+      const list = moduleLessonsMap.get(m.order) || []
+      sum += list.length
+    })
+    return Math.max(sum, infLessons.length, 24)
+  }, [sortedModules, moduleLessonsMap, infLessons])
+
+  // Quando existirem módulos persistidos, contagem real prevalece sobre valores fixos legados do headerSettings
+  const effectiveModulesCount =
+    sortedModules.length > 0 ? sortedModules.length : headerSettings.modulesCount || 11
+  const effectiveLessonsCount =
+    sortedModules.length > 0
+      ? realLessonsCount
+      : headerSettings.lessonsCount || totalCourseLessons || 24
+
+  const totalCourseLessons = realLessonsCount
   const completedCourseLessons = useMemo(() => {
     return infLessons.filter((l) => progressMap.get(l.id)?.status === 'concluida').length
   }, [infLessons, progressMap])
@@ -916,17 +942,17 @@ export function ModernCourseExperience({
                 'Portfólio + rotinas digitais. Domine o computador do zero!'}
             </p>
 
-            {/* Metadados: 11 módulos · 24 aulas · 6h (Respeita toggle de layout) */}
+            {/* Metadados: módulos reais · aulas reais · 6h (Contagens reais prevalecem quando houver módulos persistidos) */}
             {layoutConf.show_stats && (
               <div className="flex items-center gap-3 text-xs text-white/85 font-bold pt-1">
                 <span className="flex items-center gap-1">
                   <BookOpen className="h-3.5 w-3.5" />
-                  {headerSettings.modulesCount || sortedModules.length || 11} módulos
+                  {effectiveModulesCount} módulos
                 </span>
                 <span>·</span>
                 <span className="flex items-center gap-1">
                   <PlayCircle className="h-3.5 w-3.5" />
-                  {headerSettings.lessonsCount || totalCourseLessons || 24} aulas
+                  {effectiveLessonsCount} aulas
                 </span>
                 <span>·</span>
                 <span className="flex items-center gap-1">

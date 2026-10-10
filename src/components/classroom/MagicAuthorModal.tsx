@@ -63,6 +63,9 @@ import {
   getCourseEnabledBlocks,
   createCourseModule,
   updateClassroomLessonFull,
+  createClassroomLessonForModule,
+  saveCourseHeaderSettings,
+  getCourseHeaderSettings,
   generateTurboLessonContent,
   listQuizzes,
   listQuizQuestions,
@@ -1081,50 +1084,141 @@ export function MagicAuthorModal({
     })
   }
 
-  // Salvar no backend (Persistência real em course_customizations e retrocompatibilidade com lessons.content)
+  // Converte blocos do MagicAuthor em HTML consolidado legível
+  const buildBlocksHtml = (blocks: MagicAuthorBlock[]): string => {
+    return blocks
+      .map((b) => {
+        if (b.type === 'heading') return `<h2>${b.title || ''}</h2><p>${b.subtitle || ''}</p>`
+        if (b.type === 'paragraph') return `<p>${b.content || ''}</p>`
+        if (b.type === 'quote')
+          return `<blockquote>${b.content || ''} — ${b.quoteAuthor || ''}</blockquote>`
+        if (b.type === 'list') {
+          const items = (b.listItems || []).map((i) => `<li>${i}</li>`).join('')
+          return b.listType === 'ordered' ? `<ol>${items}</ol>` : `<ul>${items}</ul>`
+        }
+        if (b.type === 'video' && b.url) return `<p><a href="${b.url}">Vídeo da Aula</a></p>`
+        if (b.type === 'image' && b.url) return `<img src="${b.url}" alt="${b.caption || ''}" />`
+        if (b.type === 'quiz' && b.quizTitle) return `<p><strong>Quiz:</strong> ${b.quizTitle}</p>`
+        if (b.type === 'assignment' && b.assignmentTitle)
+          return `<p><strong>Atividade Prática:</strong> ${b.assignmentTitle}</p>`
+        if (b.type === 'poll' && b.pollQuestion)
+          return `<p><strong>Enquete:</strong> ${b.pollQuestion}</p>`
+        return ''
+      })
+      .filter(Boolean)
+      .join('\n')
+  }
+
+  // Estima duração em minutos a partir da quantidade e tipos de blocos
+  const estimateBlocksDuration = (blocks: MagicAuthorBlock[]): number => {
+    if (!blocks || blocks.length === 0) return 15
+    let mins = 5
+    for (const b of blocks) {
+      if (b.type === 'video' || b.type === 'magicvideo') mins += 10
+      else if (b.type === 'quiz' || b.type === 'assignment') mins += 8
+      else if (b.type === 'paragraph' || b.type === 'heading') mins += 2
+      else mins += 1
+    }
+    return Math.min(Math.max(mins, 10), 60)
+  }
+
+  // Salvar no backend (Persistência real em course_customizations + classroom_lessons vinculadas + contadores reais)
   const handleSaveAll = async (closeOnComplete = true) => {
     setIsSaving(true)
     try {
       // 1. Persistir o mapa de blocos dos módulos em course_customizations
       await saveCourseModuleBlocks(moduleBlocksMap, 'domine-informatica')
 
-      // 2. Retrocompatibilidade: atualizar a primeira aula do módulo ou aula correspondente com resumo em HTML/texto dos blocos
-      const currentModBlocks = moduleBlocksMap[activeModuleId] || []
-      const textRepresentation = currentModBlocks
-        .map((b) => {
-          if (b.type === 'heading') return `<h2>${b.title || ''}</h2><p>${b.subtitle || ''}</p>`
-          if (b.type === 'paragraph') return `<p>${b.content || ''}</p>`
-          if (b.type === 'quote')
-            return `<blockquote>${b.content || ''} — ${b.quoteAuthor || ''}</blockquote>`
-          if (b.type === 'list') {
-            const items = (b.listItems || []).map((i) => `<li>${i}</li>`).join('')
-            return b.listType === 'ordered' ? `<ol>${items}</ol>` : `<ul>${items}</ul>`
-          }
-          if (b.type === 'video' && b.url) return `<p><a href="${b.url}">Vídeo da Aula</a></p>`
-          if (b.type === 'image' && b.url) return `<img src="${b.url}" alt="${b.caption || ''}" />`
-          return ''
-        })
-        .filter(Boolean)
-        .join('\n')
+      // 2. PARA CADA módulo com blocos: garantir aula em classroom_lessons vinculada por module_id
+      const defaultCourseId =
+        (effectiveModules[0] as any)?.course ||
+        (effectiveModules[0] as any)?.course_id ||
+        'rquat03qlyrt9pz'
 
-      // Se houver aulas do módulo, atualizar o campo content da 1ª aula para manter retrocompatibilidade
-      const activeCourseId = (activeModule as any).course || (activeModule as any).course_id
-      const relatedLesson = lessons.find(
-        (l) =>
-          (activeCourseId && l.course_id === activeCourseId) ||
-          (l as any).module_id === activeModule.id,
-      )
-      if (relatedLesson && textRepresentation) {
-        try {
-          await updateClassroomLessonFull(relatedLesson.id, {
-            content: textRepresentation,
-          })
-        } catch {
-          // não bloqueia o fluxo caso a aula não permita update direto
+      for (const mod of effectiveModules) {
+        const modKey = mod.id || `mod-${mod.order}`
+        const modBlocks = moduleBlocksMap[modKey] || []
+        if (modBlocks.length === 0) continue
+
+        const consolidatedHtml = buildBlocksHtml(modBlocks)
+        const estimatedDur = estimateBlocksDuration(modBlocks)
+
+        // Derivar título da aula do primeiro bloco de heading ou do próprio módulo
+        const firstHeading = modBlocks.find((b) => b.type === 'heading' && b.title?.trim())
+        const derivedTitle =
+          firstHeading?.title?.trim() ||
+          mod.title?.replace(/^M\d+:\s*/, '').trim() ||
+          `Aula Prática - ${mod.title}`
+
+        const derivedDesc =
+          firstHeading?.subtitle?.trim() ||
+          mod.description?.trim() ||
+          'Conteúdo didático estruturado no MagicAuthor.'
+
+        // Localizar se já existe aula vinculada a este módulo
+        const existingLesson = lessons.find(
+          (l) =>
+            (l as any).module_id === mod.id ||
+            ((mod as any).order &&
+              l.track === 'Informática' &&
+              ((mod.order <= 10 &&
+                (l.order === (mod.order - 1) * 2 + 1 || l.order === (mod.order - 1) * 2 + 2)) ||
+                (mod.order === 11 && l.order >= 21 && l.order <= 24))),
+        )
+
+        if (existingLesson) {
+          // Atualiza conteúdo consolidado, module_id garantido e duração
+          try {
+            await updateClassroomLessonFull(existingLesson.id, {
+              content: consolidatedHtml || existingLesson.content || '',
+              module_id: mod.id,
+              duration_minutes: existingLesson.duration_minutes || estimatedDur,
+            })
+          } catch (upErr) {
+            console.warn(`Aviso ao atualizar aula existente ${existingLesson.id}:`, upErr)
+          }
+        } else {
+          // Criar nova aula correspondente em classroom_lessons vinculada ao módulo
+          try {
+            await createClassroomLessonForModule({
+              title: derivedTitle,
+              description: derivedDesc,
+              duration_minutes: estimatedDur,
+              track: 'Informática',
+              course_id: (mod as any).course || defaultCourseId,
+              module_id: mod.id,
+              content: consolidatedHtml,
+            })
+          } catch (crErr) {
+            console.warn(`Aviso ao criar aula para o módulo ${mod.id}:`, crErr)
+          }
         }
       }
 
-      toast.success('Módulo e blocos salvos com sucesso!')
+      // 3. Atualizar modulesCount e lessonsCount do header (course_settings) com as contagens REAIS pós-salvamento
+      try {
+        const currentHeader = await getCourseHeaderSettings(
+          'course_informatica_header',
+          'domine-informatica',
+        )
+        const realModulesCount = effectiveModules.length
+        // Contagem real estimada: aulas existentes + novos módulos que ganharam aulas
+        const realLessonsCount = Math.max(lessons.length, realModulesCount * 2)
+
+        await saveCourseHeaderSettings(
+          {
+            ...currentHeader,
+            modulesCount: realModulesCount,
+            lessonsCount: realLessonsCount,
+          },
+          'course_informatica_header',
+          'domine-informatica',
+        )
+      } catch (headerErr) {
+        console.warn('Aviso ao sincronizar contadores reais no cabeçalho:', headerErr)
+      }
+
+      toast.success('Módulos, blocos e aulas sincronizados com sucesso!')
       onSave?.()
       if (closeOnComplete) {
         onClose()

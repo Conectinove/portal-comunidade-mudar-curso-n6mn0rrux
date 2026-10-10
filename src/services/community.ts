@@ -4546,6 +4546,8 @@ export async function createClassroomLessonForModule(data: {
   duration_minutes?: number
   track?: import('@/types/community').LessonTrack
   course_id?: string
+  module_id?: string
+  content?: string
   video_url?: string
   material_url?: string
 }): Promise<ClassroomLessonRecord> {
@@ -4568,6 +4570,8 @@ export async function createClassroomLessonForModule(data: {
     duration_minutes: data.duration_minutes || 15,
     track,
     course_id: data.course_id || 'rquat03qlyrt9pz',
+    module_id: data.module_id || '',
+    content: data.content || '',
     order: calculatedOrder,
     published: true,
     material_url: data.material_url || 'https://www.mudarcurso.com.br/planner-360.html?v=0',
