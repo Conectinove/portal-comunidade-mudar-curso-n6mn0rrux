@@ -32,7 +32,7 @@ import {
 } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { fileUrl, getCourseModuleBlocks } from '@/services/community'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import type {
   ClassroomLessonRecord,
   LessonEmbedItem,

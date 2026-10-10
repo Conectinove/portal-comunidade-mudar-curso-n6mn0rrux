@@ -326,6 +326,8 @@ export function ModernCourseExperience({
     return Math.max(sum, infLessons.length, 24)
   }, [sortedModules, moduleLessonsMap, infLessons])
 
+  const totalCourseLessons = realLessonsCount
+
   // Quando existirem módulos persistidos, contagem real prevalece sobre valores fixos legados do headerSettings
   const effectiveModulesCount =
     sortedModules.length > 0 ? sortedModules.length : headerSettings.modulesCount || 11
@@ -333,8 +335,6 @@ export function ModernCourseExperience({
     sortedModules.length > 0
       ? realLessonsCount
       : headerSettings.lessonsCount || totalCourseLessons || 24
-
-  const totalCourseLessons = realLessonsCount
   const completedCourseLessons = useMemo(() => {
     return infLessons.filter((l) => progressMap.get(l.id)?.status === 'concluida').length
   }, [infLessons, progressMap])
