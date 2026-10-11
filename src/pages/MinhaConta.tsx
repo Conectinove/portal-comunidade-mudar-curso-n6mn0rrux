@@ -41,6 +41,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
+import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 import { useAuth, translatedFieldErrors } from '@/contexts/AuthContext'
 import {
   getPushPermission,
@@ -366,6 +367,9 @@ export default function MinhaConta() {
         title="Minha Conta"
         description="Gerencie seu perfil de estudante, tópicos de interesse, preferências de notificação, matrícula e segurança."
       />
+
+      {/* Card PWA Instalável */}
+      <PwaInstallButton variant="card" showWhenInstalled={true} />
 
       {/* Navegação por abas horizontais arredondadas (Planner 360) */}
       <div className="flex flex-wrap gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/50">

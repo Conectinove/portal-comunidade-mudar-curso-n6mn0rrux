@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4c1d95"/>
+      <stop offset="45%" stop-color="#6d28d9"/>
+      <stop offset="100%" stop-color="#5b21e6"/>
+    </linearGradient>
+    <linearGradient id="symbolGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ede9fe"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- Fundo com cantos arredondados -->
+  <rect x="0" y="0" width="512" height="512" rx="108" fill="url(#bgGrad)"/>
+
+  <!-- Brilho sutil no topo -->
+  <path d="M 0 108 C 0 48 48 0 108 0 L 404 0 C 464 0 512 48 512 108 L 512 210 Q 256 260 0 210 Z" fill="#ffffff" opacity="0.08"/>
+
+  <!-- Símbolo MC em branco com sombra -->
+  <g filter="url(#shadow)" transform="translate(76, 56)">
+    <!-- Braço em boomerang / "7" -->
+    <path
+      d="M 50 40 C 50 25 64 16 78 20 L 250 58 C 276 64 286 94 268 114 L 202 248 C 190 272 158 276 140 258 C 128 246 130 226 142 208 L 204 122 L 76 94 C 60 90 50 76 50 60 Z"
+      fill="url(#symbolGrad)"
+    />
+
+    <!-- Badge circular comunidade -->
+    <g transform="translate(68, 140) scale(2.8)">
+      <circle cx="14" cy="14" r="13" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-dasharray="60 12" />
+      <path d="M 23 7 L 26.5 13 L 20 13 Z" fill="#ffffff" transform="rotate(25 24 9)" />
+      <!-- Pessoa central -->
+      <circle cx="14" cy="11" r="2.6" fill="#ffffff" />
+      <path d="M 9.2 19.5 C 9.2 16.2 11.3 14.2 14 14.2 C 16.7 14.2 18.8 16.2 18.8 19.5" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" fill="none" />
+      <!-- Pessoa esquerda -->
+      <circle cx="7.5" cy="12.8" r="2.1" fill="#ffffff" />
+      <path d="M 4 20 C 4 17.5 5.8 16 7.5 16 C 8.6 16 9.6 16.6 10.2 17.4" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" fill="none" />
+      <!-- Pessoa direita -->
+      <circle cx="20.5" cy="12.8" r="2.1" fill="#ffffff" />
+      <path d="M 24 20 C 24 17.5 22.2 16 20.5 16 C 19.4 16 18.4 16.6 17.8 17.4" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" fill="none" />
+    </g>
+  </g>
+
+  <!-- Texto MudarCurso sutil na base -->
+  <text x="256" y="448" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="36" font-weight="800" fill="#ede9fe" letter-spacing="1">MUDARCURSO</text>
+</svg>

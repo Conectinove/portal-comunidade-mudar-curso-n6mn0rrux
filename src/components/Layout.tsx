@@ -62,6 +62,7 @@ import type {
   PostRecord,
 } from '@/types/community'
 import { MemberAvatar } from './community/CommunityUI'
+import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 
 type NavItem = {
   label: string
@@ -348,6 +349,9 @@ export default function Layout() {
           </nav>
 
           <div className="header-actions">
+            {/* Botão PWA no Header */}
+            <PwaInstallButton variant="header" />
+
             <button
               className="theme-button"
               onClick={() => setDark((value) => !value)}
@@ -510,6 +514,9 @@ export default function Layout() {
                         Painel Admin Master
                       </Link>
                     )}
+                    <div className="px-2 py-1.5 my-1 border-t border-b border-violet-100 dark:border-violet-900/60">
+                      <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
+                    </div>
                     <Link className="popover-menu-item" to="/comunidade/configuracoes">
                       <Settings />
                       Configurações
@@ -624,7 +631,10 @@ export default function Layout() {
                   <Link className="sheet-nav-item" to="/comunidade/membros">
                     <Users />
                     Membros & Duelo de XP
-                  </Link>{' '}
+                  </Link>
+                  <div className="my-2 pt-1">
+                    <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
+                  </div>
                   {getUserPermissions(user).isAdminMaster && (
                     <Link
                       className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
@@ -840,6 +850,9 @@ export default function Layout() {
                 <Settings />
                 Configurações
               </Link>
+              <div className="col-span-2 my-2">
+                <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
+              </div>
               {getUserPermissions(user).isAdminMaster && (
                 <Link
                   className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"

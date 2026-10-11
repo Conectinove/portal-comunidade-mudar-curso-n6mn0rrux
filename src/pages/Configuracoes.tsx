@@ -20,6 +20,7 @@ import {
 import { toast } from 'sonner'
 
 import { AdvancedIntegrationsSection } from '@/components/community/AdvancedIntegrationsSection'
+import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -463,6 +464,11 @@ export default function Configuracoes() {
               </label>{' '}
             </div>
           </Surface>
+
+          {/* SEÇÃO: INSTALAR APLICATIVO NO CELULAR (PWA) */}
+          <div className="settings-wide">
+            <PwaInstallButton variant="card" showWhenInstalled={true} />
+          </div>
 
           {/* NOVA SEÇÃO: NOTIFICAÇÕES WHATSAPP */}
           <Surface id="whatsapp" className="settings-card settings-wide">
