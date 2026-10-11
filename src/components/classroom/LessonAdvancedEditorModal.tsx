@@ -85,6 +85,10 @@ import {
   clearClassroomLabHistory,
   fileUrl,
 } from '@/services/community'
+import { LabBatchModal } from './LabBatchModal'
+import { LabAuditModal } from './LabAuditModal'
+import { LabTemplatesModal } from './LabTemplatesModal'
+import { LabSectionsEditor } from './LabSectionsEditor'
 
 export type AdvancedEditorTab =
   | 'basico'
@@ -102,6 +106,7 @@ export type AdvancedEditorTab =
 interface LessonAdvancedEditorModalProps {
   open: boolean
   lesson: ClassroomLessonRecord | null
+  allLessons?: ClassroomLessonRecord[]
   onClose: () => void
   onSaved: (updatedLesson: ClassroomLessonRecord) => void
   initialTab?: AdvancedEditorTab
@@ -110,6 +115,7 @@ interface LessonAdvancedEditorModalProps {
 export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps> = ({
   open,
   lesson,
+  allLessons = [],
   onClose,
   onSaved,
   initialTab = 'incorporar',
@@ -159,6 +165,12 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   >([])
   const [labHistoryList, setLabHistoryList] = useState<LessonLabHistoryRecord[]>([])
   const [labHistoryModalOpen, setLabHistoryModalOpen] = useState(false)
+  const [labBatchModalOpen, setLabBatchModalOpen] = useState(false)
+  const [labAuditModalOpen, setLabAuditModalOpen] = useState(false)
+  const [labTemplatesModalOpen, setLabTemplatesModalOpen] = useState(false)
+  const [labTargetAudience, setLabTargetAudience] = useState('')
+  const [labExtraPrompt, setLabExtraPrompt] = useState('')
+  const [labMergeToggle, setLabMergeToggle] = useState(false) // toggle "Completar o conteúdo atual (desligado = substituir tudo)"
   const [labPrompt, setLabPrompt] = useState('')
   const [labPreviewOpen, setLabPreviewOpen] = useState(false)
   const [labPreviewCompletedTasks, setLabPreviewCompletedTasks] = useState<Record<string, boolean>>(
@@ -299,6 +311,13 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         tasks: Array.isArray(rawLab.tasks) ? rawLab.tasks : [],
         starter_code_or_data: rawLab.starter_code_or_data || '',
         solution_notes: rawLab.solution_notes || '',
+        technical_skills: rawLab.technical_skills,
+        commercial_application: rawLab.commercial_application,
+        portfolio_asset: rawLab.portfolio_asset,
+        scripts_templates: rawLab.scripts_templates,
+        weekly_pace: rawLab.weekly_pace,
+        bonus_content: rawLab.bonus_content,
+        advanced_content: rawLab.advanced_content,
       })
 
       const rawQuiz = lesson.quiz_config || {
@@ -746,14 +765,27 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       setLabAiGenerating(true)
       setErrorMessage(null)
 
+      // Monta o prompt combinado com Público-alvo (opcional) e Instruções extras (opcional)
+      const promptParts: string[] = []
+      if (labTargetAudience.trim()) {
+        promptParts.push(`Público-alvo: ${labTargetAudience.trim()}`)
+      }
+      if (labExtraPrompt.trim()) {
+        promptParts.push(`Instruções extras: ${labExtraPrompt.trim()}`)
+      } else if (labPrompt.trim()) {
+        promptParts.push(labPrompt.trim())
+      }
+
+      const combinedPrompt = promptParts.join(' | ')
+
       const res = await generateTurboLab({
         lesson_title: title || lesson.title,
         track,
-        custom_prompt: labPrompt,
+        custom_prompt: combinedPrompt || undefined,
       })
 
       if (res?.lab) {
-        const generatedLab: LessonLabConfig = {
+        let generatedLab: LessonLabConfig = {
           enabled: true,
           title: res.lab.title || 'Laboratório: ' + (title || lesson.title),
           description: res.lab.description || '',
@@ -762,6 +794,49 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           tasks: Array.isArray(res.lab.tasks) ? res.lab.tasks : [],
           starter_code_or_data: res.lab.starter_code_or_data || '',
           solution_notes: res.lab.solution_notes || '',
+          technical_skills: res.lab.technical_skills,
+          commercial_application: res.lab.commercial_application,
+          portfolio_asset: res.lab.portfolio_asset,
+          scripts_templates: res.lab.scripts_templates,
+          weekly_pace: res.lab.weekly_pace,
+          bonus_content: res.lab.bonus_content,
+          advanced_content: res.lab.advanced_content,
+        }
+
+        // Se o toggle "Completar o conteúdo atual (desligado = substituir tudo)" estiver ativo, mescla
+        if (labMergeToggle && labConfig.enabled) {
+          generatedLab = {
+            ...labConfig,
+            title: labConfig.title || generatedLab.title,
+            description: labConfig.description || generatedLab.description,
+            instructions: labConfig.instructions || generatedLab.instructions,
+            tasks:
+              labConfig.tasks && labConfig.tasks.length > 0 ? labConfig.tasks : generatedLab.tasks,
+            starter_code_or_data:
+              labConfig.starter_code_or_data || generatedLab.starter_code_or_data,
+            solution_notes: labConfig.solution_notes || generatedLab.solution_notes,
+            technical_skills: labConfig.technical_skills?.meta
+              ? labConfig.technical_skills
+              : generatedLab.technical_skills,
+            commercial_application: labConfig.commercial_application?.meta
+              ? labConfig.commercial_application
+              : generatedLab.commercial_application,
+            portfolio_asset: labConfig.portfolio_asset?.entrega_principal
+              ? labConfig.portfolio_asset
+              : generatedLab.portfolio_asset,
+            scripts_templates: labConfig.scripts_templates?.script_whatsapp
+              ? labConfig.scripts_templates
+              : generatedLab.scripts_templates,
+            weekly_pace: labConfig.weekly_pace || generatedLab.weekly_pace,
+            bonus_content:
+              labConfig.bonus_content && labConfig.bonus_content.length > 0
+                ? labConfig.bonus_content
+                : generatedLab.bonus_content,
+            advanced_content:
+              labConfig.advanced_content && labConfig.advanced_content.length > 0
+                ? labConfig.advanced_content
+                : generatedLab.advanced_content,
+          }
         }
 
         setLabConfig(generatedLab)
@@ -1311,13 +1386,28 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       const updated = await updateClassroomLessonFull(lesson.id, formData)
       setIsDirty(false)
 
+      // Gravar snapshot automático de histórico se a aba lab foi salva e está habilitada
+      if (labConfig.enabled) {
+        try {
+          await saveClassroomLabHistory({
+            lesson: lesson.id,
+            type: 'salvamento_manual',
+            summary: `Salvo pelo editor: ${labConfig.tasks?.length || 0} tarefas, ${labConfig.estimated_minutes || 20} min`,
+            lab_config_snapshot: labConfig,
+          })
+          await refreshLabHistory(lesson.id)
+        } catch (hErr) {
+          console.warn('Erro ao salvar snapshot de histórico do lab:', hErr)
+        }
+      }
+
       if (quizSyncWarning) {
         const warningMsg = `Aula salva, mas houve erro ao salvar as questões do quiz: ${quizSyncWarning}`
         setErrorMessage(warningMsg)
         toast.warning(warningMsg)
       } else {
-        setSuccessNotice('Aula e quiz salvos com sucesso!')
-        toast.success('Aula e quiz salvos com sucesso!')
+        setSuccessNotice('Aula e laboratório salvos com sucesso!')
+        toast.success('Aula e laboratório salvos com sucesso!')
       }
 
       onSaved(updated)
@@ -1750,40 +1840,39 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                       <h4 className="text-sm font-bold text-neutral-900">IA Avançada</h4>
                     </div>
 
-                    {/* 4 Pílulas: Gerar unidade | Auditoria | Templates | Histórico */}
+                    {/* 4 Botões da Barra: Gerar em lote | Auditoria | Templates | Histórico */}
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={handleGenerateLabAi}
-                        disabled={labAiGenerating}
+                        onClick={() => setLabBatchModalOpen(true)}
                         className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg font-medium"
                       >
-                        <Sparkles className="w-3 h-3 mr-1 text-violet-600" />
-                        {labAiGenerating ? 'Gerando com IA...' : '⚙ Gerar unidade'}
+                        <Layers className="w-3.5 h-3.5 mr-1 text-violet-600" />
+                        <span>Gerar em lote</span>
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={handleRunAudit}
+                        onClick={() => {
+                          handleRunAudit()
+                          setLabAuditModalOpen(true)
+                        }}
                         className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg font-medium"
                       >
                         🔍 Auditoria
                       </Button>
-                      <div className="relative inline-block">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleApplyFullTemplate('planilha')}
-                          className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg font-medium"
-                          title="Clique para aplicar template completo de Planilha/Tabela com 3 tarefas guiadas e gabarito"
-                        >
-                          📋 Template
-                        </Button>
-                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setLabTemplatesModalOpen(true)}
+                        className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-8 rounded-lg font-medium"
+                      >
+                        📋 Templates
+                      </Button>
                       <Button
                         type="button"
                         variant="outline"
@@ -1806,37 +1895,46 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                       <button
                         type="button"
                         onClick={() => setLabStep(1)}
-                        className={`px-3 py-1.5 rounded-lg transition ${
+                        className={`px-3.5 py-1.5 rounded-lg transition flex items-center gap-1.5 ${
                           labStep === 1
-                            ? 'bg-violet-600 text-white font-bold shadow-sm'
+                            ? 'bg-violet-600 text-white font-bold shadow-sm ring-2 ring-violet-300'
                             : 'hover:bg-neutral-200 text-neutral-700'
                         }`}
                       >
-                        1. Gerar
+                        <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+                          1
+                        </span>
+                        <span>Gerar</span>
                       </button>
                       <span className="text-neutral-400">→</span>
                       <button
                         type="button"
                         onClick={() => setLabStep(2)}
-                        className={`px-3 py-1.5 rounded-lg transition ${
+                        className={`px-3.5 py-1.5 rounded-lg transition flex items-center gap-1.5 ${
                           labStep === 2
-                            ? 'bg-violet-600 text-white font-bold shadow-sm'
+                            ? 'bg-violet-600 text-white font-bold shadow-sm ring-2 ring-violet-300'
                             : 'hover:bg-neutral-200 text-neutral-700'
                         }`}
                       >
-                        2. Editar
+                        <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+                          2
+                        </span>
+                        <span>Editar</span>
                       </button>
                       <span className="text-neutral-400">→</span>
                       <button
                         type="button"
                         onClick={() => setLabStep(3)}
-                        className={`px-3 py-1.5 rounded-lg transition ${
+                        className={`px-3.5 py-1.5 rounded-lg transition flex items-center gap-1.5 ${
                           labStep === 3
-                            ? 'bg-violet-600 text-white font-bold shadow-sm'
+                            ? 'bg-violet-600 text-white font-bold shadow-sm ring-2 ring-violet-300'
                             : 'hover:bg-neutral-200 text-neutral-700'
                         }`}
                       >
-                        3. Revisar
+                        <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+                          3
+                        </span>
+                        <span>Revisar</span>
                       </button>
                     </div>
 
@@ -1847,12 +1945,12 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                       onClick={() => setLabPreviewOpen(!labPreviewOpen)}
                       className={`border-violet-300 text-xs h-8 rounded-lg font-medium transition ${
                         labPreviewOpen
-                          ? 'bg-violet-600 text-white border-violet-600'
+                          ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                           : 'text-violet-700 hover:bg-violet-50'
                       }`}
                     >
                       <Play className="w-3 h-3 mr-1" />
-                      {labPreviewOpen ? 'Fechar Prévia' : '⚡ Prévia do Aluno'}
+                      {labPreviewOpen ? 'Fechar Prévia' : '⚡ Prévia'}
                     </Button>
                   </div>
 
@@ -2116,75 +2214,98 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                             1
                           </span>
                           <h4 className="text-sm font-bold text-neutral-900">
-                            Etapa 1: Geração Rápida & Foco da IA
+                            1. Gerar — Configuração da IA Turbo
                           </h4>
                         </div>
                         <Badge
                           variant="outline"
                           className="text-xs border-violet-300 text-violet-700"
                         >
-                          Agente "gerador-turbo-conteudo"
+                          Método Conectinove
                         </Badge>
                       </div>
 
                       <p className="text-xs text-neutral-600 leading-relaxed">
-                        Configure as diretrizes ou selecione um template completo para criar o
-                        laboratório prático adaptado à aula <strong>{title || lesson.title}</strong>
-                        .
+                        Gere metas, tarefas, ativo de portfólio, scripts, entregas e bônus sob
+                        medida para a aula <strong>{title || lesson.title}</strong>.
                       </p>
 
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-neutral-800">
-                          Foco Específico ou Instruções Adicionais para a IA (opcional)
-                        </Label>
-                        <Textarea
-                          value={labPrompt}
-                          onChange={(e) => setLabPrompt(e.target.value)}
-                          placeholder="Ex: Focar em fórmulas PROCV e tabela dinâmica, dados do setor varejista, checklist com 3 passos claros..."
-                          rows={2}
-                          className="text-xs bg-neutral-50/50"
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-bold text-neutral-800">
+                            Público-alvo (opcional)
+                          </Label>
+                          <Input
+                            value={labTargetAudience}
+                            onChange={(e) => setLabTargetAudience(e.target.value)}
+                            placeholder="Ex: Iniciantes em transição de carreira, assistentes operacionais..."
+                            className="text-xs bg-neutral-50/50"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-bold text-neutral-800">
+                            Instruções extras (opcional)
+                          </Label>
+                          <Input
+                            value={labExtraPrompt}
+                            onChange={(e) => setLabExtraPrompt(e.target.value)}
+                            placeholder="Ex: Focar em estudos de caso com ferramentas gratuitas..."
+                            className="text-xs bg-neutral-50/50"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Toggle de mescla de conteúdo */}
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-violet-50/50 border border-violet-200">
+                        <div className="space-y-0.5">
+                          <Label
+                            htmlFor="toggle-merge-content"
+                            className="text-xs font-bold text-violet-950 cursor-pointer"
+                          >
+                            Completar o conteúdo atual (desligado = substituir tudo)
+                          </Label>
+                          <p className="text-[11px] text-violet-700">
+                            Quando ligado, preserva o que você já preencheu e apenas completa seções
+                            vazias.
+                          </p>
+                        </div>
+                        <Switch
+                          id="toggle-merge-content"
+                          checked={labMergeToggle}
+                          onCheckedChange={setLabMergeToggle}
                         />
                       </div>
 
-                      <div className="flex items-center gap-3 pt-1 flex-wrap">
+                      <div className="flex items-center justify-between pt-1 flex-wrap gap-2">
                         <Button
                           type="button"
                           onClick={handleGenerateLabAi}
                           disabled={labAiGenerating}
-                          className="bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold h-10 px-4 rounded-xl shadow-sm shadow-violet-200"
+                          className="bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold h-10 px-5 rounded-xl shadow-sm shadow-violet-200"
                         >
                           <Sparkles className="w-4 h-4 mr-2" />
                           {labAiGenerating ? 'Gerando Laboratório...' : 'Gerar Laboratório com IA'}
                         </Button>
 
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs text-neutral-400">ou use templates:</span>
+                        <div className="flex items-center gap-2">
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => handleApplyFullTemplate('planilha')}
-                            className="text-xs h-8 rounded-lg border-neutral-300"
+                            onClick={() => setLabTemplatesModalOpen(true)}
+                            className="text-xs h-9 border-neutral-300 text-neutral-700 hover:bg-neutral-50"
                           >
-                            📊 Planilha
+                            📋 Abrir Templates Prontos
                           </Button>
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => handleApplyFullTemplate('codigo')}
-                            className="text-xs h-8 rounded-lg border-neutral-300"
+                            onClick={() => setLabStep(2)}
+                            className="text-xs h-9 border-violet-200 text-violet-700 hover:bg-violet-50 font-bold"
                           >
-                            💻 Código
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleApplyFullTemplate('negocios')}
-                            className="text-xs h-8 rounded-lg border-neutral-300"
-                          >
-                            💼 Negócios
+                            Editar Diretamente →
                           </Button>
                         </div>
                       </div>
@@ -2216,7 +2337,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                             2
                           </span>
                           <h4 className="text-sm font-bold text-neutral-900">
-                            Etapa 2: Editor Estrutural & CRUD de Tarefas
+                            2. Editar — Configurações Gerais, Tarefas e Seções Avançadas
                           </h4>
                         </div>
                         <Button
@@ -2224,9 +2345,9 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                           variant="outline"
                           size="sm"
                           onClick={() => setLabStep(3)}
-                          className="text-xs h-8 border-violet-300 text-violet-700"
+                          className="text-xs h-8 border-violet-300 text-violet-700 font-bold hover:bg-violet-50"
                         >
-                          Ir para Revisão →
+                          Ir para 3. Revisar →
                         </Button>
                       </div>
 
@@ -2511,6 +2632,13 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                           />
                         </div>
                       </div>
+
+                      {/* SUBMÓDULO: DIMENSÕES AVANÇADAS DO MÉTODO CONECTINOVE */}
+                      <LabSectionsEditor
+                        labConfig={labConfig}
+                        onChange={(newConf) => setLabConfig(newConf)}
+                        markDirty={markDirty}
+                      />
                     </div>
                   )}
 
@@ -2616,24 +2744,38 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between pt-2">
+                      <div className="flex items-center justify-between pt-2 flex-wrap gap-2">
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           onClick={() => setLabStep(2)}
-                          className="text-xs h-8 border-neutral-300"
+                          className="text-xs h-9 border-neutral-300"
                         >
-                          ← Voltar para Editar Tarefas
+                          ← Voltar para 2. Editar
                         </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => setLabPreviewOpen(true)}
-                          className="bg-violet-600 hover:bg-violet-700 text-white text-xs h-8 px-4 rounded-lg font-bold"
-                        >
-                          <Play className="w-3.5 h-3.5 mr-1" /> Ver Prévia do Aluno
-                        </Button>
+
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setLabPreviewOpen(true)}
+                            className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-9 px-4 rounded-lg font-bold"
+                          >
+                            <Play className="w-3.5 h-3.5 mr-1 text-violet-600" /> Ver Prévia do
+                            Aluno
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleSave(false)}
+                            disabled={isSaving}
+                            className="bg-violet-600 hover:bg-violet-700 text-white text-xs h-9 px-5 rounded-lg font-bold shadow-sm"
+                          >
+                            {isSaving ? 'Salvando...' : 'Salvar Laboratório'}
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -4357,6 +4499,44 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           </div>
         </div>
       )}
+
+      {/* Modal: Gerar em Lote */}
+      <LabBatchModal
+        open={labBatchModalOpen}
+        onClose={() => setLabBatchModalOpen(false)}
+        currentLesson={lesson}
+        allLessons={allLessons.length > 0 ? allLessons : [lesson]}
+        onLessonUpdated={(updatedLesson) => {
+          if (updatedLesson.id === lesson.id) {
+            if (updatedLesson.lab_config) {
+              setLabConfig(updatedLesson.lab_config)
+            }
+            onSaved(updatedLesson)
+          }
+        }}
+      />
+
+      {/* Modal: Auditoria Detalhada */}
+      <LabAuditModal
+        open={labAuditModalOpen}
+        onClose={() => setLabAuditModalOpen(false)}
+        auditResult={labAudit}
+        onNavigateToField={() => setLabStep(2)}
+      />
+
+      {/* Modal: Templates Prontos */}
+      <LabTemplatesModal
+        open={labTemplatesModalOpen}
+        onClose={() => setLabTemplatesModalOpen(false)}
+        lessonTitle={title || lesson.title}
+        currentConfig={labConfig}
+        onApplyTemplate={(newConf, templateName) => {
+          setLabConfig(newConf)
+          markDirty()
+          setLabStep(2)
+          pushLabNotification('info', `Template aplicado: ${templateName}`)
+        }}
+      />
     </div>
   )
 }

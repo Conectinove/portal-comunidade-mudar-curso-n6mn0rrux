@@ -385,6 +385,7 @@ export default function SalaDeAula() {
       <LessonAdvancedEditorModal
         open={advancedEditorOpen}
         lesson={advancedEditorLesson}
+        allLessons={lessons}
         initialTab={advancedEditorInitialTab}
         onClose={() => setAdvancedEditorOpen(false)}
         onSaved={() => {
