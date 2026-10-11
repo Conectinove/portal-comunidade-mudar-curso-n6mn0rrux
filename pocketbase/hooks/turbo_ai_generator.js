@@ -882,7 +882,7 @@ routerAdd(
         '      "id": "task-2",\n' +
         '      "title": "2. Aplicação Prática da Técnica Central",\n' +
         '      "instruction": "Execução guiada da fórmula, configuração ou procedimento.",\n' +
-        '      "expected_result": "Planilha ou código executado com sucesso",\n' +
+        '      "expected_result": "Execução bem sucedida e verificada",\n' +
         '      "points": 40\n' +
         '    },\n' +
         '    {\n' +
@@ -894,10 +894,35 @@ routerAdd(
         '    }\n' +
         '  ],\n' +
         '  "starter_code_or_data": "Exemplo de dados em tabela, fórmula ou código base para começar.",\n' +
-        '  "solution_notes": "Critérios de avaliação e gabarito detalhado para o professor."\n' +
+        '  "solution_notes": "Critérios de avaliação e gabarito detalhado para o professor.",\n' +
+        '  "technical_skills": {\n' +
+        '    "meta": "Meta da habilidade técnica",\n' +
+        '    "descricao": "Descrição detalhada do domínio técnico",\n' +
+        '    "tarefas": ["Tarefa técnica 1", "Tarefa técnica 2", "Tarefa técnica 3"]\n' +
+        '  },\n' +
+        '  "commercial_application": {\n' +
+        '    "meta": "Meta comercial",\n' +
+        '    "descricao": "Como converter em valor de mercado e vendas",\n' +
+        '    "tarefas": ["Ação comercial 1", "Ação comercial 2", "Ação comercial 3"]\n' +
+        '  },\n' +
+        '  "portfolio_asset": {\n' +
+        '    "entrega_principal": "Nome do artefato principal de portfólio",\n' +
+        '    "tarefas": ["Passo 1 do portfólio", "Passo 2 do portfólio", "Passo 3 do portfólio"],\n' +
+        '    "entregas_adicionais": ["Entrega extra 1", "Entrega extra 2"]\n' +
+        '  },\n' +
+        '  "scripts_templates": {\n' +
+        '    "script_whatsapp": "Texto para abordagem no WhatsApp",\n' +
+        '    "modelo_proposta": "Esboço de proposta comercial",\n' +
+        '    "roteiro_reels": "Roteiro dinâmico com gancho, conteúdo e chamada",\n' +
+        '    "texto_card": "Legenda e texto para post em rede social",\n' +
+        '    "mensagem_padrao": "Mensagem padrão para clientes ou participantes",\n' +
+        '    "bio_sugerida": "Bio profissional de posicionamento"\n' +
+        '  },\n' +
+        '  "weekly_pace": "2 horas semanais em 3 blocos de foco",\n' +
+        '  "bonus_content": [{"titulo": "Material Bônus Exclusivo", "descricao": "Recurso complementar", "tipo": "Guia PDF"}],\n' +
+        '  "advanced_content": [{"titulo": "Tópico Avançado", "conteudo": "Aprofundamento técnico da aula", "tipo": "Estudo de Caso"}]\n' +
         '}\n' +
-        'Forneça 3 tarefas no array "tasks", com pontuações somando exatamente 100 pontos (ex: 30, 40, 30). NUNCA utilize "lorem ipsum" ou termos genéricos proibidos.'
-
+        'Forneça 3 tarefas no array "tasks", com pontuações somando exatamente 100 pontos (ex: 30, 40, 30). Preencha também technical_skills, commercial_application, portfolio_asset, scripts_templates, weekly_pace, bonus_content e advanced_content. NUNCA utilize "lorem ipsum" ou termos genéricos proibidos.'
       let resContent = ''
       try {
         const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
@@ -962,6 +987,83 @@ routerAdd(
             ')\n[Item, Quantidade, Valor Unitário, Status]\nProduto A, 12, R$ 45.00, Ativo\nProduto B, 08, R$ 120.00, Ativo\nProduto C, 25, R$ 15.50, Pendente',
           solution_notes:
             'Gabarito: conferir se a soma dos pontos é 100, se a formatação atende ao padrão executivo e se o resultado da tarefa 2 reflete a técnica ensinada.',
+          technical_skills: {
+            meta: 'Dominar os fundamentos práticos de ' + lessonTitle,
+            descricao:
+              'Capacidade de configurar e executar a rotina técnica com precisão operacional.',
+            tarefas: [
+              'Configurar o ambiente inicial da atividade',
+              'Executar os procedimentos centrais demonstrados',
+              'Auditar e validar os dados gerados',
+            ],
+          },
+          commercial_application: {
+            meta: 'Monetização e conversão de serviços em ' + lessonTitle,
+            descricao:
+              'Aplicação prática para prestação de serviços, liderança de equipes e captação de clientes.',
+            tarefas: [
+              'Mapear clientes em potencial e oportunidades',
+              'Estruturar proposta comercial de implementação',
+              'Estabelecer fluxo de acompanhamento contínuo',
+            ],
+          },
+          portfolio_asset: {
+            entrega_principal: 'Projeto e Artefato Prático Final de ' + lessonTitle,
+            tarefas: [
+              'Desenvolver artefato com layout executivo',
+              'Validar consistência dos dados e critérios de aceite',
+              'Exportar para apresentação de portfólio profissional',
+            ],
+            entregas_adicionais: [
+              'Checklist de auditoria em planilha',
+              'Modelo executivo de apresentação',
+            ],
+          },
+          scripts_templates: {
+            script_whatsapp:
+              'Olá! Finalizei o laboratório de ' +
+              lessonTitle +
+              ' e preparei uma proposta personalizada para alavancar nossos resultados.',
+            modelo_proposta:
+              'Proposta Comercial - ' +
+              lessonTitle +
+              ':\n- Escopo: Implementação guiada\n- Prazo: 30 dias\n- Investimento: Sob consulta',
+            roteiro_reels:
+              '[Gancho]: 3 passos essenciais em ' +
+              lessonTitle +
+              ' que ninguém te ensina.\n[Desenvolvimento]: Exponha a técnica central.\n[CTA]: Comente AULA para saber mais.',
+            texto_card:
+              'Domine ' +
+              lessonTitle +
+              ' e leve seus resultados para o próximo nível. Veja o checklist completo no carrossel!',
+            mensagem_padrao:
+              'Olá! Compartilho a síntese do laboratório de ' +
+              lessonTitle +
+              ' para consulta e acompanhamento.',
+            bio_sugerida:
+              'Especialista em ' +
+              lessonTitle +
+              ' | Foco em Liderança e Crescimento | Ativos Práticos de Alto Impacto ⚡',
+          },
+          weekly_pace: 'Dedicação de 2 horas semanais divididas em 3 blocos focados.',
+          bonus_content: [
+            {
+              id: 'bonus-1',
+              titulo: 'Planilha Executiva de Diagnóstico - ' + lessonTitle,
+              descricao: 'Ferramenta estruturada para auditoria prática imediata.',
+              tipo: 'Planilha Excel / Sheets',
+              link_ou_anexo: '',
+            },
+          ],
+          advanced_content: [
+            {
+              id: 'adv-1',
+              titulo: 'Estudo de Caso Avançado: Escala em ' + lessonTitle,
+              conteudo: 'Estratégias de aprofundamento e liderança de alto desempenho.',
+              tipo: 'Artigo / Estudo de Caso',
+              url: '',
+            },
+          ],
         }
       }
 

@@ -5809,7 +5809,7 @@ export async function generateTurboLab(params: {
     )
   }
 
-  // Fallback de contingência local estruturado Método Conectinove (100 pontos nas tarefas)
+  // Fallback de contingência local estruturado Método Conectinove (100 pontos nas tarefas e todas as seções avançadas)
   const safeTitle = (params.lesson_title || 'Aula Prática').trim()
   return {
     success: true,
@@ -5821,9 +5821,9 @@ export async function generateTurboLab(params: {
       description:
         'Atividade prática aplicada estruturada no Método Conectinove para ' +
         safeTitle +
-        ' com foco em entrega profissional.',
+        ' com foco em entrega profissional e liderança de grupos.',
       instructions:
-        '1. Baixe o arquivo modelo e abra na ferramenta de estudo.\n2. Siga as tarefas guiadas em ordem: Setup, Aplicação da Técnica e Validação.\n3. Confira o checklist de qualidade e submeta para avaliação.',
+        '1. Baixe o arquivo modelo e abra na ferramenta de estudo.\n2. Siga as tarefas guiadas em ordem: Setup, Aplicação da Técnica e Validação.\n3. Confira o checklist de qualidade e submeta para avaliação.\n- [ ] Ambiente configurado\n- [ ] Aplicação prática executada\n- [ ] Validação executiva e entrega',
       estimated_minutes: 25,
       tasks: [
         {
@@ -5855,6 +5855,70 @@ export async function generateTurboLab(params: {
         ')\n[Item, Quantidade, Valor Unitário, Status]\nProduto A, 12, R$ 45.00, Ativo\nProduto B, 08, R$ 120.00, Ativo\nProduto C, 25, R$ 15.50, Pendente',
       solution_notes:
         'Gabarito: 100 pontos totais divididos nas tarefas (30, 40, 30). Conferir conformidade com os critérios do Método Conectinove.',
+      technical_skills: {
+        meta: `Dominar a aplicação prática dos conceitos centrais de ${safeTitle}.`,
+        descricao: `Desenvolver competência analítica, rigor na execução do checklist e domínio prático das ferramentas abordadas na aula ${safeTitle}.`,
+        tarefas: [
+          'Configurar parâmetros e dados essenciais do fluxo de trabalho',
+          'Executar a rotina principal garantindo consistência técnica',
+          'Auditar os resultados e registrar métricas de conformidade',
+        ],
+      },
+      commercial_application: {
+        meta: `Gerar valor financeiro imediato e conversão de oportunidades a partir de ${safeTitle}.`,
+        descricao: `Implementar a metodologia Conectinove para otimizar processos comerciais, fidelização de membros e geração de autoridade.`,
+        tarefas: [
+          'Identificar gargalos na operação atual e propor plano de ação',
+          'Elaborar proposta de valor alinhada aos indicadores de crescimento',
+          'Executar fluxo de contato e acompanhamento comercial com clientes',
+        ],
+      },
+      portfolio_asset: {
+        entrega_principal: `Relatório Executivo e Artefato Prático Final de ${safeTitle}`,
+        tarefas: [
+          'Compilar os dados levantados em formato executivo',
+          'Formatar apresentação com identidade visual profissional',
+          'Exportar PDF com sumário e comprovação das etapas executadas',
+        ],
+        entregas_adicionais: [
+          'Checklist auditável em planilha ou checklist digital',
+          'Modelo de proposta pronta para apresentação',
+        ],
+      },
+      scripts_templates: {
+        script_whatsapp: `Olá! Passando para compartilhar o plano prático sobre ${safeTitle}. Podemos alinhar os próximos passos ainda hoje?`,
+        modelo_proposta: `PROPOSTA EXECUTIVA: Implementação e Otimização baseada em ${safeTitle}.\n- Objetivo: Maximizar engajamento e retenção\n- Cronograma: 4 semanas\n- Investimento e Entregas: Conforme alinhado no laboratório.`,
+        roteiro_reels: `[GANCHO]: Você já cometeu esse erro em ${safeTitle}?\n[CONTEÚDO]: Mostre em 3 passos como resolver usando o Método Conectinove.\n[CTA]: Comente 'AULA' para receber o material complementar!`,
+        texto_card: `Domine ${safeTitle}: 3 passos essenciais para transformar sua prática em resultados reais. Salve este post!`,
+        mensagem_padrao: `Prezado(a), segue a documentação referente ao laboratório de ${safeTitle}. Qualquer dúvida estou à disposição.`,
+        bio_sugerida: `Especialista em ${safeTitle} | Liderança e Crescimento de Grupos | Transformando teoria em ativos práticos 🚀`,
+      },
+      weekly_pace: '2 horas de prática semanal distribuídas em 3 blocos de foco de 40 minutos.',
+      bonus_content: [
+        {
+          id: 'bonus-1',
+          titulo: `Planilha de Controle e Diagnóstico — ${safeTitle}`,
+          descricao: 'Matriz com fórmulas automatizadas para auditoria do processo.',
+          tipo: 'Planilha Excel / Sheets',
+          link_ou_anexo: '',
+        },
+        {
+          id: 'bonus-2',
+          titulo: 'Guia Rápido em PDF: 7 Erros Comuns e Como Evitá-los',
+          descricao: 'Checklist de bolso para consulta diária dos líderes e gestores.',
+          tipo: 'Apostila PDF',
+          link_ou_anexo: '',
+        },
+      ],
+      advanced_content: [
+        {
+          id: 'adv-1',
+          titulo: `Estratégia Avançada de Escala para ${safeTitle}`,
+          conteudo: 'Diretrizes para automação de fluxos e integração com painéis analíticos.',
+          tipo: 'Artigo Técnico / Estudo de Caso',
+          url: '',
+        },
+      ],
     },
   }
 }

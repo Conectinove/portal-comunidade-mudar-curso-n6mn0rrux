@@ -383,6 +383,43 @@ export interface LessonLabTask {
   points?: number
 }
 
+export interface LessonLabSkillsSection {
+  meta?: string
+  descricao?: string
+  tarefas?: string[]
+}
+
+export interface LessonLabPortfolioAsset {
+  entrega_principal?: string
+  tarefas?: string[]
+  entregas_adicionais?: string[]
+}
+
+export interface LessonLabScriptsTemplates {
+  script_whatsapp?: string
+  modelo_proposta?: string
+  roteiro_reels?: string
+  texto_card?: string
+  mensagem_padrao?: string
+  bio_sugerida?: string
+}
+
+export interface LessonLabBonusItem {
+  id?: string
+  titulo: string
+  descricao?: string
+  tipo?: string
+  link_ou_anexo?: string
+}
+
+export interface LessonLabAdvancedContentItem {
+  id?: string
+  titulo: string
+  conteudo?: string
+  tipo?: string
+  url?: string
+}
+
 export interface LessonLabConfig {
   enabled: boolean
   title?: string
@@ -392,6 +429,14 @@ export interface LessonLabConfig {
   tasks: LessonLabTask[]
   starter_code_or_data?: string
   solution_notes?: string
+  // Refino IA Avançada
+  technical_skills?: LessonLabSkillsSection
+  commercial_application?: LessonLabSkillsSection
+  portfolio_asset?: LessonLabPortfolioAsset
+  scripts_templates?: LessonLabScriptsTemplates
+  weekly_pace?: string
+  bonus_content?: LessonLabBonusItem[]
+  advanced_content?: LessonLabAdvancedContentItem[]
 }
 
 export interface LessonQuizQuestionOption {
