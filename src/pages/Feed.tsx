@@ -259,6 +259,13 @@ export default function Feed() {
               key={post.id}
               post={post}
               onChange={updatePost}
+              onDelete={(postId) => {
+                setPosts((items) => items.filter((p) => p.id !== postId))
+              }}
+              onDuplicate={(duplicated) => {
+                setPosts((items) => [duplicated, ...items])
+                setNewIds((ids) => new Set(ids).add(duplicated.id))
+              }}
               isNew={newIds.has(post.id)}
               onActionAttempt={handleInterceptGuestAction}
             />

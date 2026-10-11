@@ -454,6 +454,11 @@ export async function createPost(
     duel_user_xp?: number
     duel_friend_xp?: number
     duel_data?: import('@/types/community').DuelPostData
+    title?: string
+    subtitle?: string
+    slug?: string
+    layout?: string
+    summary?: string
   },
 ): Promise<PostRecord> {
   const userId = pb.authStore.record?.id
@@ -474,10 +479,153 @@ export async function createPost(
   if (extra?.duel_friend_xp !== undefined)
     data.append('duel_friend_xp', String(extra.duel_friend_xp))
   if (extra?.duel_data) data.append('duel_data', JSON.stringify(extra.duel_data))
+  if (extra?.title) data.append('title', extra.title)
+  if (extra?.subtitle) data.append('subtitle', extra.subtitle)
+  if (extra?.slug) data.append('slug', extra.slug)
+  if (extra?.layout) data.append('layout', extra.layout)
+  if (extra?.summary) data.append('summary', extra.summary)
   if (image) data.append('image', image)
   return pb
     .collection<PostRecord>('posts')
     .create(data, { expand: 'author,certificate,duel_friend' })
+}
+
+export async function updatePostRecord(
+  postId: string,
+  data: Partial<PostRecord> | FormData,
+): Promise<PostRecord> {
+  const updated = await pb.collection<PostRecord>('posts').update(postId, data, {
+    expand: 'author,certificate,duel_friend',
+  })
+  return updated
+}
+
+export async function deletePostRecord(postId: string): Promise<boolean> {
+  return pb.collection('posts').delete(postId)
+}
+
+export async function duplicatePostRecord(postId: string): Promise<PostRecord> {
+  const original = await pb.collection<PostRecord>('posts').getOne(postId, {
+    expand: 'author',
+  })
+  const userId = pb.authStore.record?.id || original.author
+  const baseSlug = (original.slug || 'post').replace(/-copia(-\d+)?$/, '')
+  const randomSuffix = Math.floor(100 + Math.random() * 900)
+  const newSlug = `${baseSlug}-copia-${randomSuffix}`
+
+  const payload: Record<string, unknown> = {
+    author: userId,
+    title: original.title ? `${original.title} (Cópia)` : 'Publicação Duplicada',
+    subtitle: original.subtitle || '',
+    content: original.content || '',
+    slug: newSlug,
+    layout: original.layout || 'editorial',
+    summary: original.summary || '',
+    cover_image: original.cover_image || '',
+    blocks: original.blocks || [],
+    embeds: original.embeds || [],
+    seo_title: original.seo_title || '',
+    seo_description: original.seo_description || '',
+    og_title: original.og_title || '',
+    og_description: original.og_description || '',
+    og_image: original.og_image || '',
+    twitter_title: original.twitter_title || '',
+    twitter_description: original.twitter_description || '',
+    twitter_image: original.twitter_image || '',
+    lead_capture_enabled: Boolean(original.lead_capture_enabled),
+    lead_capture_title: original.lead_capture_title || '',
+    lead_capture_cta: original.lead_capture_cta || '',
+    lead_capture_tag: original.lead_capture_tag || '',
+    lead_capture_config: original.lead_capture_config || {},
+    visibility: original.visibility || 'public',
+    pin_to_top: false,
+    allow_comments: original.allow_comments ?? true,
+    auto_broadcast_on_publish: false,
+    likes_count: 0,
+    status: 'pendente', // Duplicatas entram como rascunho/pendente
+    post_type: original.post_type || 'regular',
+  }
+
+  return pb.collection<PostRecord>('posts').create(payload, {
+    expand: 'author,certificate,duel_friend',
+  })
+}
+
+export async function getPostBySlug(slug: string): Promise<PostRecord | null> {
+  const sanitized = slug.trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  try {
+    return await pb.collection<PostRecord>('posts').getFirstListItem(`slug = "${sanitized}"`, {
+      expand: 'author,certificate,duel_friend',
+    })
+  } catch (err) {
+    if (err instanceof ClientResponseError && err.status === 404) return null
+    try {
+      return await pb.collection<PostRecord>('posts').getOne(slug, {
+        expand: 'author,certificate,duel_friend',
+      })
+    } catch {
+      return null
+    }
+  }
+}
+
+export interface PostAiAssistResult {
+  title?: string
+  subtitle?: string
+  tldr?: string
+  meta_title?: string
+  meta_description?: string
+  prompt?: string
+  suggested_query?: string
+  palette?: string[]
+  style_tip?: string
+  rewritten?: string
+}
+
+export async function runPostAiAssist(params: {
+  action: 'title_subtitle' | 'tldr_meta' | 'cover_prompt' | 'rewrite_summary'
+  title?: string
+  content?: string
+  context?: string
+}): Promise<PostAiAssistResult> {
+  const res = await apiPost<{
+    success: boolean
+    action: string
+    result: PostAiAssistResult
+  }>('/backend/v1/posts/ai-assist', params)
+  return res.result
+}
+
+export interface PostBroadcastOptions {
+  post_id: string
+  is_test?: boolean
+  enable_email?: boolean
+  email_filter?: 'confirmed' | 'all'
+  enable_whatsapp?: boolean
+  enable_push?: boolean
+  auto_broadcast?: boolean
+}
+
+export interface PostBroadcastResponse {
+  success: boolean
+  is_test: boolean
+  post_id: string
+  post_slug: string
+  post_url: string
+  email: { sent: number; status: string; error?: string | null; recipient?: string }
+  push: { sent: number; status: string; error?: string | null }
+  whatsapp: {
+    ready: boolean
+    message_text: string
+    copy_url: string
+    manual_delivery_note?: string
+  }
+}
+
+export async function broadcastPostToChannels(
+  options: PostBroadcastOptions,
+): Promise<PostBroadcastResponse> {
+  return apiPost<PostBroadcastResponse>('/backend/v1/posts/broadcast', options)
 }
 
 export async function togglePostLike(postId: string, liked: boolean): Promise<boolean> {

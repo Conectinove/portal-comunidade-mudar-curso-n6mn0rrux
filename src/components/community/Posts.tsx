@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import {
   Award,
   CheckCircle2,
+  Edit3,
   ExternalLink,
   GraduationCap,
   Heart,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { EditPostModal } from '@/components/community/EditPostModal'
 
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -251,12 +253,16 @@ export function PostComposer({
 export function PostCard({
   post,
   onChange,
+  onDelete,
+  onDuplicate,
   isNew = false,
   id,
   onActionAttempt,
 }: {
   post: PostRecord
   onChange: (post: PostRecord) => void
+  onDelete?: (postId: string) => void
+  onDuplicate?: (duplicated: PostRecord) => void
   isNew?: boolean
   id?: string
   onActionAttempt?: (actionText: string) => boolean
@@ -264,7 +270,15 @@ export function PostCard({
   const { user } = useAuth()
   const perms = getUserPermissions(user)
   const isVisitante = perms.role === 'visitante'
+  const canEdit = Boolean(
+    user?.id &&
+    (post.author === user.id ||
+      perms.isAdminMaster ||
+      perms.isProfessor ||
+      perms.canManageUsersAndRoles),
+  )
   const author = post.expand?.author
+  const [editOpen, setEditOpen] = useState(false)
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [comments, setComments] = useState<CommentRecord[]>([])
   const [comment, setComment] = useState('')
@@ -388,6 +402,22 @@ export function PostCard({
             </span>
           </div>
         </div>
+
+        {canEdit && (
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditOpen(true)}
+              className="h-8 px-2.5 rounded-full text-xs font-bold text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:text-violet-400 dark:hover:bg-white/5 gap-1"
+              title="Editar publicação (Layout, Conteúdo, Blocos, SEO, Canais)"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Editar Post</span>
+            </Button>
+          </div>
+        )}
       </header>
 
       {/* Card comemorativo especial para post_type === 'certificate' */}
@@ -722,6 +752,23 @@ export function PostCard({
         onOpenChange={setGuestModalOpen}
         feature={guestFeature}
       />
+
+      {editOpen && (
+        <EditPostModal
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          post={post}
+          onPostUpdated={(updated) => {
+            onChange(updated)
+          }}
+          onPostDeleted={(postId) => {
+            if (onDelete) onDelete(postId)
+          }}
+          onPostDuplicated={(duplicated) => {
+            if (onDuplicate) onDuplicate(duplicated)
+          }}
+        />
+      )}
     </Surface>
   )
 }

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-11T16:46:23.361Z",
+  "generatedAt": "2026-10-11T22:49:38.833Z",
   "collections": [
     {
       "name": "users",
@@ -228,13 +228,182 @@
           "type": "json",
           "required": false,
           "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "subtitle",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "layout",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cover_image",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "blocks",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "embeds",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "seo_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "seo_description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "og_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "og_description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "og_image",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "twitter_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "twitter_description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "twitter_image",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lead_capture_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lead_capture_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lead_capture_cta",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lead_capture_tag",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lead_capture_config",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visibility",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pin_to_top",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "allow_comments",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "auto_broadcast_on_publish",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "broadcast_status",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "advanced_settings",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "published_at",
+          "type": "date",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_posts_author ON posts (author)",
         "CREATE INDEX idx_posts_created ON posts (created DESC)",
         "CREATE INDEX `idx_posts_status` ON `posts` (status)",
-        "CREATE INDEX `idx_posts_post_type` ON `posts` (post_type)"
+        "CREATE INDEX `idx_posts_post_type` ON `posts` (post_type)",
+        "CREATE INDEX `idx_posts_slug` ON `posts` (slug)"
       ]
     },
     {

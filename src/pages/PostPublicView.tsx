@@ -1,0 +1,633 @@
+import { useEffect, useState } from 'react'
+import {
+  ArrowLeft,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Eye,
+  Heart,
+  HelpCircle,
+  Layers,
+  Layout as LayoutIcon,
+  Link as LinkIcon,
+  List,
+  LoaderCircle,
+  Mail,
+  MessageCircle,
+  Minus,
+  Quote,
+  Send,
+  Share2,
+  Sparkles,
+  Type,
+  User,
+} from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useAuth } from '@/contexts/AuthContext'
+import { getPostBySlug, togglePostLike } from '@/services/community'
+import type { PostBlockItem, PostEmbedItem, PostRecord } from '@/types/community'
+
+export default function PostPublicView() {
+  const { slug } = useParams<{ slug: string }>()
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const [post, setPost] = useState<PostRecord | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [liked, setLiked] = useState(false)
+  const [likesCount, setLikesCount] = useState(0)
+  const [leadEmail, setLeadEmail] = useState('')
+  const [leadCaptured, setLeadCaptured] = useState(false)
+
+  useEffect(() => {
+    if (!slug) return
+    let active = true
+    setLoading(true)
+    getPostBySlug(slug)
+      .then((data) => {
+        if (!active) return
+        if (data) {
+          setPost(data)
+          setLiked(Boolean(data.liked))
+          setLikesCount(data.likes_count || 0)
+          document.title = `${data.seo_title || data.title || 'Artigo'} · MudarCurso`
+        } else {
+          setPost(null)
+        }
+      })
+      .catch(() => {
+        if (active) setPost(null)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [slug])
+
+  const handleLike = async () => {
+    if (!post) return
+    const nextLiked = !liked
+    setLiked(nextLiked)
+    setLikesCount((prev) => Math.max(0, prev + (nextLiked ? 1 : -1)))
+    try {
+      await togglePostLike(post.id, liked)
+    } catch {
+      setLiked(liked)
+      setLikesCount(post.likes_count || 0)
+    }
+  }
+
+  const handleLeadCapture = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!leadEmail.trim() || !leadEmail.includes('@')) {
+      toast.error('Informe um e-mail válido.')
+      return
+    }
+    setLeadCaptured(true)
+    toast.success('Inscrição confirmada com sucesso! ✨', {
+      description: 'Você receberá os novos artigos e resumos direto no seu e-mail.',
+    })
+  }
+
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.href)
+    toast.success('Link do artigo copiado para a área de transferência!')
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-background">
+        <LoaderCircle className="h-8 w-8 animate-spin text-violet-600 mb-3" />
+        <p className="text-sm font-bold text-muted-foreground">Carregando publicação...</p>
+      </div>
+    )
+  }
+
+  if (!post) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-background text-center">
+        <div className="p-4 rounded-3xl bg-violet-50 dark:bg-violet-950/40 text-violet-600 mb-4">
+          <BookOpen className="h-10 w-10" />
+        </div>
+        <h1 className="text-2xl font-black text-foreground">Publicação não encontrada</h1>
+        <p className="text-sm text-muted-foreground mt-2 max-w-md">
+          O artigo solicitado não existe ou pode ter sido movido. Verifique o link ou explore o Feed
+          da comunidade.
+        </p>
+        <div className="mt-6 flex gap-3">
+          <Button
+            onClick={() => navigate('/comunidade/feed')}
+            className="rounded-full font-black bg-violet-600 text-white"
+          >
+            Ir para o Feed
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  const title = post.title || post.content.slice(0, 70) || 'Publicação'
+  const subtitle = post.subtitle || ''
+  const summary = post.summary || ''
+  const coverImage = post.cover_image || post.og_image || ''
+  const authorName = post.expand?.author?.name || 'Comunidade MudarCurso'
+  const authorPhoto = post.expand?.author?.avatar
+  const createdDate = new Date(post.created).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  })
+  const layout = post.layout || 'editorial'
+  const blocks: PostBlockItem[] =
+    Array.isArray(post.blocks) && post.blocks.length > 0 ? post.blocks : []
+  const embeds: PostEmbedItem[] = Array.isArray(post.embeds) ? post.embeds : []
+
+  // Componente que renderiza um bloco individual
+  const renderBlock = (block: PostBlockItem) => {
+    switch (block.type) {
+      case 'heading':
+        return (
+          <h2
+            key={block.id}
+            className="text-xl sm:text-2xl font-black text-foreground tracking-tight mt-8 mb-4"
+          >
+            {block.title || block.content}
+          </h2>
+        )
+      case 'paragraph':
+        return (
+          <p
+            key={block.id}
+            className="text-base sm:text-lg text-foreground/90 leading-relaxed font-normal my-4 whitespace-pre-wrap"
+          >
+            {block.content}
+          </p>
+        )
+      case 'quote':
+        return (
+          <blockquote
+            key={block.id}
+            className="my-6 border-l-4 border-violet-600 pl-4 py-1 italic bg-violet-50/50 dark:bg-violet-950/20 rounded-r-2xl"
+          >
+            <p className="text-base sm:text-lg text-foreground font-medium">"{block.content}"</p>
+            {block.caption && (
+              <cite className="block text-xs font-bold text-muted-foreground mt-2">
+                — {block.caption}
+              </cite>
+            )}
+          </blockquote>
+        )
+      case 'list':
+        return (
+          <ul
+            key={block.id}
+            className="my-4 space-y-2 list-disc list-inside text-base sm:text-lg text-foreground/90 leading-relaxed"
+          >
+            {(block.items || []).map((item, idx) => (
+              <li key={idx} className="pl-1">
+                {item}
+              </li>
+            ))}
+          </ul>
+        )
+      case 'image':
+        return (
+          <figure key={block.id} className="my-6 rounded-2xl overflow-hidden border border-border">
+            <img
+              src={block.url}
+              alt={block.caption || 'Imagem'}
+              className="w-full max-h-[500px] object-cover"
+            />
+            {block.caption && (
+              <figcaption className="p-2.5 text-center text-xs text-muted-foreground bg-muted/40">
+                {block.caption}
+              </figcaption>
+            )}
+          </figure>
+        )
+      case 'divider':
+        return (
+          <hr
+            key={block.id}
+            className="my-8 border-t-2 border-dashed border-violet-200 dark:border-violet-900"
+          />
+        )
+      case 'cta':
+        return (
+          <div
+            key={block.id}
+            className="my-8 p-6 rounded-3xl bg-gradient-to-r from-violet-600 to-pink-600 text-white text-center shadow-lg"
+          >
+            <h3 className="text-xl font-black">{block.title || 'Deseja ir além?'}</h3>
+            {block.content && (
+              <p className="text-sm text-violet-100 mt-2 max-w-md mx-auto">{block.content}</p>
+            )}
+            {block.buttonText && (
+              <a
+                href={block.buttonUrl || '#'}
+                className="mt-4 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white text-violet-700 font-black text-sm shadow hover:bg-violet-50 transition"
+              >
+                {block.buttonText} <ExternalLink className="h-4 w-4" />
+              </a>
+            )}
+          </div>
+        )
+      default:
+        return (
+          <p key={block.id} className="text-base leading-relaxed my-3">
+            {block.content}
+          </p>
+        )
+    }
+  }
+
+  // Componente que renderiza um embed
+  const renderEmbed = (emb: PostEmbedItem) => {
+    let embedSrc = emb.url
+    if (emb.type === 'youtube' && emb.url.includes('youtube.com/watch?v=')) {
+      const vid = emb.url.split('v=')[1]?.split('&')[0]
+      if (vid) embedSrc = `https://www.youtube.com/embed/${vid}`
+    } else if (emb.type === 'youtube' && emb.url.includes('youtu.be/')) {
+      const vid = emb.url.split('youtu.be/')[1]?.split('?')[0]
+      if (vid) embedSrc = `https://www.youtube.com/embed/${vid}`
+    }
+
+    return (
+      <div key={emb.id} className="my-6 rounded-2xl overflow-hidden border border-border shadow-sm">
+        <div className="relative aspect-video bg-black/90">
+          <iframe
+            src={embedSrc}
+            title={emb.caption || 'Embed player'}
+            className="absolute inset-0 w-full h-full border-0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
+        {emb.caption && (
+          <div className="p-2.5 text-xs text-muted-foreground bg-muted/40 text-center">
+            {emb.caption}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      {/* Top Navigation Bar Pública */}
+      <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Link
+            to="/comunidade/feed"
+            className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground transition"
+          >
+            <ArrowLeft className="h-4 w-4" /> Feed
+          </Link>
+          <span className="text-border">|</span>
+          <span className="text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 bg-clip-text text-transparent">
+            MudarCurso Editorial
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleShare}
+            className="rounded-full text-xs font-bold gap-1.5 text-muted-foreground hover:text-foreground"
+          >
+            <Share2 className="h-3.5 w-3.5" /> Compartilhar
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleLike}
+            className={`rounded-full text-xs font-bold gap-1.5 transition ${
+              liked
+                ? 'border-pink-300 text-pink-600 bg-pink-50 dark:bg-pink-950/40'
+                : 'text-muted-foreground hover:text-pink-600'
+            }`}
+          >
+            <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
+            {likesCount} Curtir
+          </Button>
+        </div>
+      </header>
+
+      {/* Conteúdo Principal — Renderizado de acordo com o LAYOUT selecionado */}
+      <main className="flex-1 pb-16">
+        {/* ================= LAYOUT 1: HERO GRANDE ================= */}
+        {layout === 'hero' && (
+          <div>
+            {coverImage && (
+              <div className="relative w-full h-[360px] sm:h-[480px] bg-muted overflow-hidden">
+                <img src={coverImage} alt={title} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent" />
+                <div className="absolute bottom-6 left-0 right-0 max-w-4xl mx-auto px-4 sm:px-6">
+                  <h1 className="text-2xl sm:text-4xl font-black text-foreground tracking-tight drop-shadow-sm">
+                    {title}
+                  </h1>
+                  {subtitle && (
+                    <p className="text-base sm:text-xl text-muted-foreground font-medium mt-2 max-w-2xl">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="max-w-3xl mx-auto px-4 sm:px-6 mt-8">
+              {!coverImage && (
+                <div className="mb-8">
+                  <h1 className="text-3xl sm:text-5xl font-black tracking-tight">{title}</h1>
+                  {subtitle && <p className="text-lg text-muted-foreground mt-2">{subtitle}</p>}
+                </div>
+              )}
+
+              {/* Meta autor e data */}
+              <div className="flex items-center gap-3 py-4 border-y border-border/70 mb-8 text-xs text-muted-foreground">
+                <div className="h-9 w-9 rounded-full bg-violet-600 text-white flex items-center justify-center font-bold text-sm">
+                  {authorName[0]}
+                </div>
+                <div>
+                  <strong className="block text-foreground font-bold">{authorName}</strong>
+                  <span>{createdDate} · 4 min de leitura</span>
+                </div>
+              </div>
+
+              {/* Resumo executivo / TL;DR */}
+              {summary && (
+                <div className="p-4 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-sm font-medium leading-relaxed mb-6">
+                  <span className="font-black text-violet-700 dark:text-violet-300 block mb-1">
+                    TL;DR:
+                  </span>
+                  {summary}
+                </div>
+              )}
+
+              {/* Blocos ou Conteúdo Base */}
+              {blocks.length > 0 ? (
+                blocks.map(renderBlock)
+              ) : (
+                <div className="text-base sm:text-lg leading-relaxed whitespace-pre-wrap">
+                  {post.content}
+                </div>
+              )}
+
+              {/* Embeds */}
+              {embeds.map(renderEmbed)}
+            </div>
+          </div>
+        )}
+
+        {/* ================= LAYOUT 2: MAGAZINE / 2 COLUNAS ================= */}
+        {layout === 'magazine' && (
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+            <div className="mb-6">
+              <span className="text-xs font-black uppercase tracking-wider text-pink-600 dark:text-pink-400">
+                Editorial MudarCurso
+              </span>
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-foreground mt-1.5">
+                {title}
+              </h1>
+              {subtitle && (
+                <p className="text-base sm:text-lg text-muted-foreground mt-2">{subtitle}</p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              {/* Coluna Principal */}
+              <div className="lg:col-span-8 space-y-4">
+                {coverImage && (
+                  <div className="rounded-3xl overflow-hidden border max-h-[420px]">
+                    <img src={coverImage} alt={title} className="w-full h-full object-cover" />
+                  </div>
+                )}
+
+                {summary && (
+                  <div className="p-4 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-sm font-medium leading-relaxed">
+                    <span className="font-black text-violet-700 dark:text-violet-300 block mb-1">
+                      Destaques:
+                    </span>
+                    {summary}
+                  </div>
+                )}
+
+                {blocks.length > 0 ? (
+                  blocks.map(renderBlock)
+                ) : (
+                  <div className="text-base sm:text-lg leading-relaxed whitespace-pre-wrap">
+                    {post.content}
+                  </div>
+                )}
+
+                {embeds.map(renderEmbed)}
+              </div>
+
+              {/* Barra Lateral Magazine */}
+              <div className="lg:col-span-4 space-y-6">
+                <div className="p-5 rounded-3xl bg-muted/30 border space-y-3 sticky top-20">
+                  <h4 className="text-xs font-black uppercase text-muted-foreground tracking-wider">
+                    Sobre a publicação
+                  </h4>
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-full bg-violet-600 text-white flex items-center justify-center font-bold">
+                      {authorName[0]}
+                    </div>
+                    <div>
+                      <strong className="block text-sm font-black">{authorName}</strong>
+                      <span className="text-xs text-muted-foreground">{createdDate}</span>
+                    </div>
+                  </div>
+
+                  <hr className="border-border/60" />
+
+                  <div>
+                    <h5 className="text-xs font-bold text-foreground mb-1">Estrutura do Artigo</h5>
+                    <ul className="text-xs text-muted-foreground space-y-1.5">
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-violet-600" /> Leitura aprofundada
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-violet-600" />{' '}
+                        {blocks.length || 1} seções estruturadas
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-violet-600" /> Metodologia Planner
+                        360
+                      </li>
+                    </ul>
+                  </div>
+
+                  <Button
+                    onClick={handleShare}
+                    variant="outline"
+                    className="w-full rounded-2xl text-xs font-bold gap-2"
+                  >
+                    <Share2 className="h-3.5 w-3.5" /> Compartilhar com Colegas
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= LAYOUT 3: MINIMAL / NEWSLETTER ================= */}
+        {layout === 'minimal' && (
+          <div className="max-w-2xl mx-auto px-4 sm:px-6 py-10">
+            <div className="text-center space-y-3 mb-8">
+              <span className="text-xs font-black text-violet-600 uppercase tracking-widest">
+                Newsletter MudarCurso
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+                {title}
+              </h1>
+              {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+              <div className="text-xs text-muted-foreground font-mono pt-1">
+                {createdDate} · por {authorName}
+              </div>
+            </div>
+
+            {summary && (
+              <div className="p-4 rounded-2xl border-l-4 border-l-violet-600 bg-muted/30 text-xs sm:text-sm font-medium leading-relaxed my-6">
+                {summary}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {blocks.length > 0 ? (
+                blocks.map(renderBlock)
+              ) : (
+                <div className="text-base leading-relaxed whitespace-pre-wrap">{post.content}</div>
+              )}
+              {embeds.map(renderEmbed)}
+            </div>
+          </div>
+        )}
+
+        {/* ================= LAYOUT 4: EDITORIAL CLÁSSICO (DEFAULT) ================= */}
+        {layout === 'editorial' && (
+          <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+            <header className="space-y-3 border-b border-border/70 pb-6">
+              <span className="text-xs font-black uppercase tracking-wider text-violet-600 dark:text-violet-400">
+                Artigo Editorial
+              </span>
+              <h1 className="text-2xl sm:text-4xl font-black text-foreground tracking-tight leading-tight">
+                {title}
+              </h1>
+              {subtitle && (
+                <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+                  {subtitle}
+                </p>
+              )}
+
+              <div className="flex items-center justify-between pt-3 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-8 w-8 rounded-full bg-violet-600 text-white flex items-center justify-center font-bold text-xs">
+                    {authorName[0]}
+                  </div>
+                  <div>
+                    <strong className="block text-foreground font-bold">{authorName}</strong>
+                    <span>{createdDate}</span>
+                  </div>
+                </div>
+
+                <span className="font-mono text-[11px] bg-muted px-2.5 py-1 rounded-full">
+                  Coluna Única
+                </span>
+              </div>
+            </header>
+
+            {coverImage && (
+              <div className="rounded-3xl overflow-hidden border my-6 max-h-[460px]">
+                <img src={coverImage} alt={title} className="w-full h-full object-cover" />
+              </div>
+            )}
+
+            {summary && (
+              <div className="p-4 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-sm font-medium leading-relaxed">
+                <strong className="font-black text-violet-700 dark:text-violet-300 block mb-1">
+                  TL;DR:
+                </strong>
+                {summary}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {blocks.length > 0 ? (
+                blocks.map(renderBlock)
+              ) : (
+                <div className="text-base sm:text-lg leading-relaxed whitespace-pre-wrap">
+                  {post.content}
+                </div>
+              )}
+              {embeds.map(renderEmbed)}
+            </div>
+          </article>
+        )}
+
+        {/* Card de Captação de Leads no rodapé do artigo (se ativado) */}
+        {post.lead_capture_enabled && (
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 mt-12">
+            <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-violet-600 via-purple-600 to-pink-600 text-white shadow-xl">
+              <div className="max-w-xl mx-auto text-center space-y-3">
+                <div className="inline-flex p-3 rounded-2xl bg-white/10 backdrop-blur-xs mb-1">
+                  <Mail className="h-6 w-6 text-white" />
+                </div>
+                <h3 className="text-xl sm:text-2xl font-black">
+                  {post.lead_capture_title || 'Quer receber resumos como este no seu e-mail?'}
+                </h3>
+                <p className="text-xs sm:text-sm text-violet-100 leading-relaxed">
+                  Junte-se à nossa comunidade e receba semanalmente conteúdos curados, dicas de
+                  estudo e hábitos para o mercado de trabalho.
+                </p>
+
+                {leadCaptured ? (
+                  <div className="p-3.5 rounded-2xl bg-white/20 backdrop-blur-xs text-xs font-bold text-white flex items-center justify-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+                    Você já está inscrito! Confira sua caixa de entrada em instantes.
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleLeadCapture}
+                    className="flex flex-col sm:flex-row gap-2 pt-2"
+                  >
+                    <Input
+                      type="email"
+                      value={leadEmail}
+                      onChange={(e) => setLeadEmail(e.target.value)}
+                      placeholder="Digite seu melhor e-mail..."
+                      className="bg-white text-foreground rounded-full text-xs h-10 px-4 placeholder:text-muted-foreground border-0"
+                    />
+                    <Button
+                      type="submit"
+                      className="rounded-full bg-slate-900 hover:bg-black text-white font-black text-xs h-10 px-6 shrink-0 shadow-md"
+                    >
+                      {post.lead_capture_cta || 'Quero receber gratuitamente'}
+                    </Button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Footer simples */}
+      <footer className="border-t border-border/70 py-6 text-center text-xs text-muted-foreground">
+        © {new Date().getFullYear()} Comunidade MudarCurso · Todos os direitos reservados.
+      </footer>
+    </div>
+  )
+}

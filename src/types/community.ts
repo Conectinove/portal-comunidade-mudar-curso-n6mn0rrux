@@ -145,9 +145,79 @@ export type DuelPostData = {
   friendship_id?: string
 }
 
+export type PostLayoutType = 'editorial' | 'magazine' | 'minimal' | 'hero'
+export type PostVisibility = 'public' | 'members' | 'premium'
+
+export interface PostBlockItem {
+  id: string
+  type:
+    | 'paragraph'
+    | 'heading'
+    | 'list'
+    | 'quote'
+    | 'image'
+    | 'video'
+    | 'divider'
+    | 'cta'
+    | 'code'
+    | 'callout'
+  content?: string
+  title?: string
+  items?: string[]
+  url?: string
+  caption?: string
+  style?: string
+  buttonText?: string
+  buttonUrl?: string
+}
+
+export interface PostEmbedItem {
+  id: string
+  type: 'youtube' | 'vimeo' | 'spotify' | 'instagram' | 'twitter' | 'custom'
+  url: string
+  caption?: string
+}
+
+export interface PostBroadcastStatus {
+  email_sent?: boolean
+  email_count?: number
+  push_sent?: boolean
+  push_count?: number
+  whatsapp_ready?: boolean
+  dispatched_at?: string
+}
+
 export type PostRecord = RecordModel & {
   author: string
   content: string
+  title?: string
+  subtitle?: string
+  slug?: string
+  layout?: PostLayoutType
+  summary?: string
+  cover_image?: string
+  blocks?: PostBlockItem[]
+  embeds?: PostEmbedItem[]
+  seo_title?: string
+  seo_description?: string
+  og_title?: string
+  og_description?: string
+  og_image?: string
+  twitter_title?: string
+  twitter_description?: string
+  twitter_image?: string
+  lead_capture_enabled?: boolean
+  lead_capture_title?: string
+  lead_capture_cta?: string
+  lead_capture_tag?: string
+  lead_capture_config?: Record<string, unknown>
+  visibility?: PostVisibility
+  pin_to_top?: boolean
+  allow_comments?: boolean
+  auto_broadcast_on_publish?: boolean
+  broadcast_status?: PostBroadcastStatus
+  advanced_settings?: Record<string, unknown>
+  published_at?: string
   image?: string
   likes_count: number
   status?: PostStatus

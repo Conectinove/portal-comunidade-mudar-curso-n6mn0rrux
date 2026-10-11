@@ -37,6 +37,7 @@ import MinhaConta from '@/pages/MinhaConta'
 import TelaPublicaAluno from '@/pages/TelaPublicaAluno'
 import CheckoutSerpro from '@/pages/CheckoutSerpro'
 import CursoSerpro from '@/pages/CursoSerpro'
+import PostPublicView from '@/pages/PostPublicView'
 
 function RouteTitleManager() {
   const location = useLocation()
@@ -47,6 +48,8 @@ function RouteTitleManager() {
 
     let pageTitle = brand
     if (path === '/login') pageTitle = `Entrar · ${brand}`
+    else if (path.startsWith('/p/') || path.startsWith('/comunidade/post/'))
+      pageTitle = `Artigo · ${brand}`
     else if (path.startsWith('/validar-contrato') || path.startsWith('/contrato/validar'))
       pageTitle = `Validação de Contrato · ${brand}`
     else if (path.startsWith('/assinar-contrato') || path.startsWith('/contrato/assinar'))
@@ -105,6 +108,8 @@ export default function App() {
             <Route path="/curso/serpro" element={<CursoSerpro />} />
             <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
             <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
+            <Route path="/p/:slug" element={<PostPublicView />} />
+            <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
             <Route element={<Layout />}>
               <Route path="/dashboard" element={<DashboardAluno />} />
               <Route path="/comunidade/dashboard" element={<DashboardAluno />} />
