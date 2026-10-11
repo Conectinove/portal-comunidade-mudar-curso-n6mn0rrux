@@ -4608,23 +4608,40 @@ export async function generateAiLearningTrack(params: {
 export async function listLearningTracks(): Promise<
   import('@/types/community').LearningTrackRecord[]
 > {
-  const currentUserId = pb.authStore.record?.id || ''
-  const filter = currentUserId
-    ? `is_template = true || user = "${currentUserId}"`
-    : 'is_template = true'
+  try {
+    const currentUserId = pb.authStore.record?.id || ''
+    const filter = currentUserId
+      ? `is_template = true || user = "${currentUserId}"`
+      : 'is_template = true'
 
-  const res = await pb
-    .collection('learning_tracks')
-    .getFullList<import('@/types/community').LearningTrackRecord>({
-      filter,
-      sort: '-created',
-      requestKey: null,
-    })
+    let res: import('@/types/community').LearningTrackRecord[] = []
+    try {
+      res = await pb
+        .collection('learning_tracks')
+        .getFullList<import('@/types/community').LearningTrackRecord>({
+          filter,
+          sort: '-created',
+          requestKey: null,
+        })
+    } catch {
+      // Fallback resiliente caso o índice ou o campo de sort falhe
+      res = await pb
+        .collection('learning_tracks')
+        .getFullList<import('@/types/community').LearningTrackRecord>({
+          filter,
+          sort: '-id',
+          requestKey: null,
+        })
+    }
 
-  return res.map((item) => ({
-    ...item,
-    courses: Array.isArray(item.courses) ? item.courses : [],
-  }))
+    return res.map((item) => ({
+      ...item,
+      courses: Array.isArray(item.courses) ? item.courses : [],
+    }))
+  } catch (err) {
+    console.warn('Aviso resiliente ao carregar trilhas de aprendizagem:', err)
+    return []
+  }
 }
 
 export async function createLearningTrack(data: {

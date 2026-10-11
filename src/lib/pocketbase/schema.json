@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-11T13:19:29.329Z",
+  "generatedAt": "2026-10-11T13:58:16.821Z",
   "collections": [
     {
       "name": "users",
@@ -5829,8 +5829,8 @@
         "list": "@request.auth.id != \"\" || is_template = true",
         "view": "@request.auth.id != \"\" || is_template = true",
         "create": "@request.auth.id != \"\"",
-        "update": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\")",
-        "delete": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\")"
+        "update": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
       },
       "fields": [
         {
@@ -5887,6 +5887,20 @@
           "required": false,
           "system": false,
           "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": []

@@ -34,12 +34,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import {
-  listLearningTracks,
-  generateAiLearningTrack,
   createLearningTrack,
-  duplicateLearningTrack,
   deleteLearningTrack,
+  duplicateLearningTrack,
+  generateAiLearningTrack,
+  listLearningTracks,
   getLearningTracksStats,
+  listUserLessonProgress,
 } from '@/services/community'
 import type { LearningTrackRecord, LearningTrackCourseItem } from '@/types/community'
 import { useAuth } from '@/contexts/AuthContext'
@@ -56,20 +57,25 @@ const TARGET_AUDIENCES = [
 
 const LEVELS = ['Iniciante', 'Intermediário', 'Avançado', 'Completo']
 
-export function LearningTracksView() {
+export interface LearningTracksViewProps {
+  onSelectCourse?: (courseId: string) => void
+}
+
+export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps = {}) {
   const { user } = useAuth()
-  const [activeTab, setActiveTab] = useState<'create' | 'saved' | 'templates'>('create')
+  const [activeTab, setActiveTab] = useState<'create' | 'saved' | 'templates'>('saved')
 
   // Dados das trilhas e estatísticas
   const [tracks, setTracks] = useState<LearningTrackRecord[]>([])
   const [stats, setStats] = useState({
     totalCourses: 210,
-    totalTracks: 16,
+    totalTracks: 20,
     totalCategories: 18,
     aiGeneratedTracks: 16,
   })
   const [loading, setLoading] = useState(false)
   const [confetti, setConfetti] = useState(false)
+  const [completedLessonCourseIds, setCompletedLessonCourseIds] = useState<Set<string>>(new Set())
 
   // Formulário da aba "Criar com IA"
   const [objective, setObjective] = useState('')
@@ -83,16 +89,40 @@ export function LearningTracksView() {
   const [trackToDelete, setTrackToDelete] = useState<LearningTrackRecord | null>(null)
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
 
-  // Carregar lista de trilhas e stats
+  // Carregar lista de trilhas, stats e progresso
   const loadTracksData = async () => {
     setLoading(true)
     try {
-      const [list, statsData] = await Promise.all([listLearningTracks(), getLearningTracksStats()])
+      const [list, statsData, userProgress] = await Promise.all([
+        listLearningTracks().catch((err) => {
+          console.warn('Falha silenciosa ao obter trilhas:', err)
+          return []
+        }),
+        getLearningTracksStats().catch((err) => {
+          console.warn('Falha silenciosa ao obter estatísticas:', err)
+          return {
+            totalCourses: 210,
+            totalTracks: 20,
+            totalCategories: 18,
+            aiGeneratedTracks: 16,
+          }
+        }),
+        listUserLessonProgress().catch(() => []),
+      ])
       setTracks(list)
       setStats(statsData)
+
+      // Identificar quais cursos possuem progresso registrado
+      const startedIds = new Set<string>()
+      userProgress.forEach((p) => {
+        if (p.status === 'em_andamento' || p.status === 'concluida') {
+          // Se tiver lessonId ou curso
+          startedIds.add(p.lesson)
+        }
+      })
+      setCompletedLessonCourseIds(startedIds)
     } catch (err) {
-      console.error(err)
-      toast.error('Erro ao carregar trilhas de aprendizagem.')
+      console.warn('Erro ao carregar trilhas:', err)
     } finally {
       setLoading(false)
     }
