@@ -42,6 +42,7 @@ import {
   ShoppingBag,
   Rss,
   Code,
+  Layers,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -163,6 +164,19 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   const [labNotifications, setLabNotifications] = useState<
     Array<{ id: string; type: 'success' | 'warning' | 'info'; text: string; time: string }>
   >([])
+
+  const pushLabNotification = (type: 'success' | 'warning' | 'info', text: string) => {
+    const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    setLabNotifications((prev) => [
+      {
+        id: Date.now().toString(),
+        type,
+        text,
+        time,
+      },
+      ...prev,
+    ])
+  }
   const [labHistoryList, setLabHistoryList] = useState<LessonLabHistoryRecord[]>([])
   const [labHistoryModalOpen, setLabHistoryModalOpen] = useState(false)
   const [labBatchModalOpen, setLabBatchModalOpen] = useState(false)
