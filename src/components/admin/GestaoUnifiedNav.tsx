@@ -276,6 +276,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Templates WATI Donna Simpática, copies para afiliados e WhatsApp',
   },
   {
+    id: 'suri-whatsapp',
+    label: 'Suri AI — WhatsApp',
+    category: 'configuracoes',
+    icon: MessageSquare,
+    isDirectLink: '/configuracoes#suri-whatsapp',
+    description: 'Gateway Cloud API Suri AI (cb11960664), Token, Webhook e Disparos',
+  },
+  {
     id: 'configuracoes-sistema',
     label: 'Configurações do Portal',
     category: 'configuracoes',

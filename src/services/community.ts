@@ -616,9 +616,120 @@ export interface PostBroadcastResponse {
   push: { sent: number; status: string; error?: string | null }
   whatsapp: {
     ready: boolean
+    sent?: boolean
+    dispatched_count?: number
+    configured?: boolean
     message_text: string
     copy_url: string
+    provider?: string
+    status_note?: string
     manual_delivery_note?: string
+  }
+}
+
+export interface SuriSettingsData {
+  provider: string
+  identifier: string
+  endpoint: string
+  phone: string
+  has_token: boolean
+  masked_token: string
+  is_active: boolean
+  webhook_url: string
+  extra_config?: Record<string, any>
+}
+
+export interface SuriSettingsResponse {
+  success: boolean
+  data: SuriSettingsData
+}
+
+export interface SuriTestConnectionResponse {
+  success: boolean
+  status_code?: number
+  message: string
+  endpoint_tested?: string
+  data?: any
+}
+
+export interface SuriSendMessageResponse {
+  success: boolean
+  configured: boolean
+  phone?: string
+  status_code?: number
+  message?: string
+  error?: string
+  suri_response?: any
+}
+
+export interface WhatsappMessageItem {
+  id: string
+  provider: string
+  direction: 'inbound' | 'outbound'
+  sender: string
+  recipient: string
+  text: string
+  channel: string
+  event_type: string
+  status: string
+  raw_payload?: any
+  created: string
+}
+
+export async function getSuriSettings(): Promise<SuriSettingsResponse> {
+  return apiGet<SuriSettingsResponse>('/backend/v1/suri/settings')
+}
+
+export async function saveSuriSettings(payload: {
+  identifier?: string
+  token?: string
+  endpoint?: string
+  phone?: string
+  is_active?: boolean
+  extra_config?: Record<string, any>
+}): Promise<{ success: boolean; message: string; data: any }> {
+  return apiPost<{ success: boolean; message: string; data: any }>(
+    '/backend/v1/suri/settings',
+    payload,
+  )
+}
+
+export async function testSuriConnection(payload?: {
+  token?: string
+  endpoint?: string
+}): Promise<SuriTestConnectionResponse> {
+  return apiPost<SuriTestConnectionResponse>('/backend/v1/suri/test', payload || {})
+}
+
+export async function sendSuriMessage(payload: {
+  phone: string
+  message: string
+}): Promise<SuriSendMessageResponse> {
+  return apiPost<SuriSendMessageResponse>('/backend/v1/suri/send', payload)
+}
+
+export async function listWhatsappMessages(limit = 20): Promise<WhatsappMessageItem[]> {
+  try {
+    const list = await pb.collection('whatsapp_messages').getList(1, limit, {
+      sort: '-created',
+      requestKey: null,
+    })
+    return list.items.map((it: any) => ({
+      id: it.id,
+      provider: it.provider || 'suri',
+      direction: it.direction || 'inbound',
+      sender: it.sender || '',
+      recipient: it.recipient || '',
+      text: it.text || '',
+      channel: it.channel || 'WhatsApp',
+      event_type: it.event_type || '',
+      status: it.status || 'received',
+      raw_payload: it.raw_payload,
+      created: it.created,
+    }))
+  } catch (err) {
+    console.warn('Erro ao listar whatsapp_messages:', err)
+    return []
   }
 }
 

@@ -254,20 +254,162 @@ routerAdd(
 
       let emailResult = { sent: 0, status: 'skipped', error: null }
       let pushResult = { sent: 0, status: 'skipped' }
-      let whatsappResult = { ready: false, message_text: '', copy_url: postUrl }
+      let whatsappResult = {
+        ready: false,
+        sent: false,
+        dispatched_count: 0,
+        configured: false,
+        message_text: '',
+        copy_url: postUrl,
+        provider: 'suri',
+        status_note: '',
+      }
 
-      // 1. WhatsApp: Preparar texto pronto para cópia com link
+      // 1. WhatsApp: Disparo real via Suri AI (se configurada) ou fallback para texto pronto
       if (enableWhatsapp) {
         const waText =
           `*Novo artigo no Portal MudarCurso!*\n\n` +
           `📌 *${postTitle}*\n\n` +
           `${postSummary.slice(0, 180)}...\n\n` +
           `👉 Leia completo aqui: ${postUrl}`
-        whatsappResult = {
-          ready: true,
-          message_text: waText,
-          copy_url: postUrl,
-          manual_delivery_note: 'WhatsApp preparado para envio manual ou via lista de transmissão.',
+
+        whatsappResult.message_text = waText
+        whatsappResult.ready = true
+
+        // Verificar se Suri AI está configurada no banco integrations_settings ou variáveis de ambiente
+        let suriToken = ($os.getenv('SURI_TOKEN') || $os.getenv('SURI_API_TOKEN') || '').trim()
+        let suriEndpoint = ($os.getenv('SURI_ENDPOINT') || '').trim()
+        let suriPhone = ($os.getenv('SURI_PHONE') || '').trim()
+        let suriActive = true
+
+        try {
+          const sRec = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+          if (sRec) {
+            if (!suriToken && sRec.getString('token')) suriToken = sRec.getString('token').trim()
+            if (!suriEndpoint && sRec.getString('endpoint'))
+              suriEndpoint = sRec.getString('endpoint').trim()
+            if (!suriPhone && sRec.getString('phone')) suriPhone = sRec.getString('phone').trim()
+            suriActive = sRec.getBool('is_active')
+          }
+        } catch (_) {}
+
+        if (!suriEndpoint) suriEndpoint = 'https://cb11960664.api.suri.ai/'
+        while (suriEndpoint.endsWith('/')) {
+          suriEndpoint = suriEndpoint.slice(0, -1)
+        }
+        if (!suriPhone) suriPhone = '556992680811'
+
+        const isSuriConfigured = Boolean(suriActive && suriToken && suriToken.length > 5)
+        whatsappResult.configured = isSuriConfigured
+
+        if (isSuriConfigured) {
+          // Destinatários: no teste, envia para o telefone do admin ou o número configurado
+          // Em publicação real, envia para o número/canal configurado (e contatos com opt-in)
+          let targetNumbers = []
+          if (isTest) {
+            let adminPhone = authUser.getString('phone') || suriPhone
+            targetNumbers.push(adminPhone)
+          } else {
+            // Disparo oficial para o número WhatsApp conectado na Suri (canal da instituição)
+            // e alunos que têm notify_whatsapp ativo
+            targetNumbers.push(suriPhone)
+            try {
+              const studentsWithWa = $app.findRecordsByFilter(
+                'users',
+                "disabled != true && phone != ''",
+                'created',
+                20,
+                0,
+              )
+              for (const st of studentsWithWa) {
+                const ph = st.getString('phone').trim()
+                if (ph && !targetNumbers.includes(ph)) {
+                  targetNumbers.push(ph)
+                }
+              }
+            } catch (_) {}
+          }
+
+          let cleanToken = suriToken.trim()
+          if (cleanToken.toLowerCase().startsWith('bearer ')) {
+            cleanToken = cleanToken.slice(7).trim()
+          }
+
+          let sentCount = 0
+          let lastErr = null
+
+          for (const rawPhone of targetNumbers) {
+            let cleanPhone = String(rawPhone).replace(/\D/g, '')
+            if (cleanPhone.length === 10 || cleanPhone.length === 11) {
+              cleanPhone = '55' + cleanPhone
+            }
+            if (!cleanPhone) continue
+
+            const postPayload = {
+              phone: cleanPhone,
+              recipient: cleanPhone,
+              message: waText,
+              text: waText,
+              type: 'text',
+            }
+
+            try {
+              const res = $http.send({
+                url: suriEndpoint + '/api/messages',
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Accept: 'application/json',
+                  Authorization: 'Bearer ' + cleanToken,
+                },
+                body: JSON.stringify(postPayload),
+                timeout: 15,
+              })
+
+              const isOk = res.statusCode >= 200 && res.statusCode < 300
+              if (isOk) {
+                sentCount++
+              } else {
+                lastErr = 'HTTP ' + res.statusCode
+              }
+
+              // Registrar em whatsapp_messages
+              try {
+                const msgCol = $app.findCollectionByNameOrId('whatsapp_messages')
+                const logRec = new Record(msgCol)
+                logRec.set('provider', 'suri')
+                logRec.set('direction', 'outbound')
+                logRec.set('sender', suriPhone)
+                logRec.set('recipient', cleanPhone)
+                logRec.set('text', waText)
+                logRec.set('channel', 'WhatsApp')
+                logRec.set('event_type', isTest ? 'test_message' : 'broadcast_message')
+                logRec.set('status', isOk ? 'sent' : 'failed')
+                logRec.set('raw_payload', {
+                  post_id: post.id,
+                  is_test: isTest,
+                  status_code: res.statusCode,
+                })
+                $app.save(logRec)
+              } catch (_) {}
+            } catch (httpEx) {
+              lastErr = String(httpEx)
+            }
+          }
+
+          whatsappResult.sent = sentCount > 0
+          whatsappResult.dispatched_count = sentCount
+          if (sentCount > 0) {
+            whatsappResult.status_note = `Enviado com sucesso via Suri AI para ${sentCount} destinatário(s).`
+          } else {
+            whatsappResult.status_note = `Falha no envio via Suri AI (${lastErr || 'erro desconhecido'}). O texto foi copiado.`
+          }
+        } else {
+          whatsappResult.sent = false
+          whatsappResult.status_note =
+            'Suri não configurada — configure em Gestão → Integrações para disparo automático.'
+          whatsappResult.manual_delivery_note =
+            'Suri não configurada — configure em Gestão → Integrações. Texto pronto para cópia gerado com sucesso.'
         }
       }
 

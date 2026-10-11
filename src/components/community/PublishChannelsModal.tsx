@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
+  AlertCircle,
   Bell,
   Check,
+  CheckCircle2,
   Copy,
   ExternalLink,
   Globe,
@@ -11,9 +13,11 @@ import {
   Radio,
   Send,
   Sparkles,
+  Wifi,
   Zap,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { getSuriSettings, type SuriSettingsData } from '@/services/community'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -49,6 +53,29 @@ export function PublishChannelsModal({
   const [loadingPublish, setLoadingPublish] = useState(false)
   const [lastBroadcast, setLastBroadcast] = useState<PostBroadcastResponse | null>(null)
   const [copiedWa, setCopiedWa] = useState(false)
+  const [suriConfig, setSuriConfig] = useState<SuriSettingsData | null>(null)
+  const [loadingSuriStatus, setLoadingSuriStatus] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    getSuriSettings()
+      .then((res) => {
+        if (active && res.success && res.data) {
+          setSuriConfig(res.data)
+        }
+      })
+      .catch(() => {
+        // Falha silenciosa se usuário não for admin
+      })
+      .finally(() => {
+        if (active) setLoadingSuriStatus(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const isSuriReady = Boolean(suriConfig?.has_token && suriConfig?.is_active)
 
   const postTitle = post.title || (post.content || '').slice(0, 60) || 'Publicação sem título'
   const postSlug = post.slug || post.id
@@ -248,25 +275,69 @@ export function PublishChannelsModal({
             </div>
 
             {whatsappEnabled && (
-              <div className="ml-11 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/40 text-[11px] text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                <span>
-                  Integração manual: gera texto pronto formatado com emoji e link para envio direto
-                  no WhatsApp Web ou listas de transmissão.
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleCopyWhatsapp}
-                  className="h-7 text-xs font-bold gap-1 rounded-lg shrink-0 border-amber-300 dark:border-amber-800"
-                >
-                  {copiedWa ? (
-                    <Check className="h-3 w-3 text-emerald-600" />
-                  ) : (
-                    <Copy className="h-3 w-3" />
-                  )}
-                  {copiedWa ? 'Copiado!' : 'Copiar texto'}
-                </Button>
+              <div className="ml-11 space-y-2">
+                {isSuriReady ? (
+                  <div className="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-[11px] text-emerald-900 dark:text-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>
+                        <strong>Suri AI Conectada:</strong> Disparo automático ativo para o canal
+                        WhatsApp conectado ({suriConfig?.phone || '556992680811'}).
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleCopyWhatsapp}
+                      className="h-7 text-xs font-bold gap-1 rounded-lg shrink-0 border-emerald-300 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:text-emerald-300"
+                    >
+                      {copiedWa ? (
+                        <Check className="h-3 w-3 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      {copiedWa ? 'Copiado!' : 'Copiar texto'}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/40 text-[11px] text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
+                        <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                        Suri não configurada — configure em Gestão → Integrações
+                      </div>
+                      <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
+                        Modo manual ativado: você pode copiar o texto pronto com link e colar no
+                        WhatsApp.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleCopyWhatsapp}
+                      className="h-7 text-xs font-bold gap-1 rounded-lg shrink-0 border-amber-300 dark:border-amber-800"
+                    >
+                      {copiedWa ? (
+                        <Check className="h-3 w-3 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      {copiedWa ? 'Copiado!' : 'Copiar texto'}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Status específico do envio de WhatsApp quando já foi disparado */}
+                {lastBroadcast?.whatsapp?.status_note && (
+                  <div className="p-2.5 rounded-xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200/70 dark:border-violet-900/40 text-[11px] font-medium text-foreground flex items-center gap-2">
+                    <span className="font-bold text-violet-700 dark:text-violet-300">
+                      Status WhatsApp:
+                    </span>
+                    <span>{lastBroadcast.whatsapp.status_note}</span>
+                  </div>
+                )}
               </div>
             )}
           </div>

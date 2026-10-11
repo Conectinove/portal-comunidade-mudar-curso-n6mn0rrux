@@ -15,6 +15,7 @@ import {
   Gift,
   GraduationCap,
   HelpCircle,
+  MessageSquare,
   MessageSquareText,
   Package,
   Pencil,
@@ -43,6 +44,7 @@ import {
 import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
 import { CommunityHealthTab } from '@/components/admin/CommunityHealthTab'
+import { SuriIntegrationSettingsPanel } from '@/components/admin/SuriIntegrationSettingsPanel'
 import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { AdminDivulgacaoKitTab } from '@/components/admin/AdminDivulgacaoKitTab'
 import { AdminCheckoutTab } from '@/components/admin/AdminCheckoutTab'
@@ -1043,6 +1045,13 @@ export default function Admin() {
             <Users className="h-3.5 w-3.5" />
             Gerenciar Membros ({members.length})
           </TabsTrigger>
+          <TabsTrigger
+            value="suri"
+            className="rounded-xl font-black text-xs gap-1.5 text-emerald-700 dark:text-emerald-300"
+          >
+            <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
+            Suri AI (WhatsApp)
+          </TabsTrigger>
           <TabsTrigger value="settings" className="rounded-xl font-black text-xs gap-1.5">
             <SlidersHorizontal className="h-3.5 w-3.5" />
             Configurações do Admin
@@ -1891,6 +1900,13 @@ export default function Admin() {
         {/* TAB 3.5: MATERIAIS DE APOIO (PDFs E RESUMOS) */}
         <TabsContent value="materials" className="space-y-4">
           <AdminMaterialsTab />
+        </TabsContent>
+
+        {/* TAB SURI AI (WHATSAPP GATEWAY) */}
+        <TabsContent value="suri" className="space-y-4">
+          <Surface className="p-6">
+            <SuriIntegrationSettingsPanel />
+          </Surface>
         </TabsContent>
 
         {/* TAB 4: CONFIGURAÇÕES DO ADMIN */}

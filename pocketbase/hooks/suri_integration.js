@@ -1,0 +1,543 @@
+// pocketbase/hooks/suri_integration.js
+// Centraliza a integração do portal Comunidade MudarCurso com o gateway Suri AI (WhatsApp).
+// Regra PocketBase JSVM: todas as funções utilitárias devem ser declaradas INLINE dentro de cada callback.
+
+// 1. GET /backend/v1/suri/settings
+routerAdd(
+  'GET',
+  '/backend/v1/suri/settings',
+  (e) => {
+    const authRecord = e.auth
+    if (!authRecord) return e.unauthorizedError('Autenticação necessária')
+    if (authRecord.getString('role') !== 'admin') {
+      return e.forbiddenError('Apenas administradores podem visualizar configurações de integração')
+    }
+
+    let identifier = ($os.getenv('SURI_IDENTIFIER') || '').trim()
+    let token = ($os.getenv('SURI_TOKEN') || $os.getenv('SURI_API_TOKEN') || '').trim()
+    let endpoint = ($os.getenv('SURI_ENDPOINT') || '').trim()
+    let phone = ($os.getenv('SURI_PHONE') || '').trim()
+    let isActive = true
+    let extraConfig = {}
+
+    try {
+      const record = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+      if (record) {
+        if (!identifier && record.getString('identifier')) {
+          identifier = record.getString('identifier').trim()
+        } else if (record.getString('identifier')) {
+          identifier = record.getString('identifier').trim()
+        }
+        if (!token && record.getString('token')) {
+          token = record.getString('token').trim()
+        } else if (record.getString('token')) {
+          token = record.getString('token').trim()
+        }
+        if (!endpoint && record.getString('endpoint')) {
+          endpoint = record.getString('endpoint').trim()
+        } else if (record.getString('endpoint')) {
+          endpoint = record.getString('endpoint').trim()
+        }
+        if (!phone && record.getString('phone')) {
+          phone = record.getString('phone').trim()
+        } else if (record.getString('phone')) {
+          phone = record.getString('phone').trim()
+        }
+        isActive = record.getBool('is_active')
+        try {
+          extraConfig = JSON.parse(record.getString('extra_config') || '{}') || {}
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    if (!identifier) identifier = 'cb11960664'
+    if (!endpoint) endpoint = 'https://cb11960664.api.suri.ai/'
+    if (!phone) phone = '556992680811'
+
+    let maskedToken = ''
+    if (token && token.trim().length > 0) {
+      const t = token.trim()
+      maskedToken = t.length <= 8 ? '****' : t.slice(0, 4) + '…' + t.slice(-4)
+    }
+
+    const pbBase =
+      ($os.getenv('VITE_POCKETBASE_URL') || '').trim() ||
+      'https://portal-comunidade-mudar-curso-93990.shrd00.internal.goskip.dev'
+    const cleanPbBase = pbBase.replace(/\/+$/, '')
+    const webhookUrl = cleanPbBase + '/backend/v1/suri/webhook'
+
+    return e.json(200, {
+      success: true,
+      data: {
+        provider: 'suri',
+        identifier: identifier,
+        endpoint: endpoint,
+        phone: phone,
+        has_token: Boolean(token && token.length > 5),
+        masked_token: maskedToken,
+        is_active: isActive,
+        webhook_url: webhookUrl,
+        extra_config: extraConfig,
+      },
+    })
+  },
+  $apis.requireAuth(),
+)
+
+// 2. POST /backend/v1/suri/settings
+routerAdd(
+  'POST',
+  '/backend/v1/suri/settings',
+  (e) => {
+    const authRecord = e.auth
+    if (!authRecord) return e.unauthorizedError('Autenticação necessária')
+    if (authRecord.getString('role') !== 'admin') {
+      return e.forbiddenError('Apenas administradores podem alterar configurações de integração')
+    }
+
+    const body = e.requestInfo().body || {}
+    let record
+    try {
+      record = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+    } catch (_) {
+      const col = $app.findCollectionByNameOrId('integrations_settings')
+      record = new Record(col)
+      record.set('provider', 'suri')
+    }
+
+    if (body.identifier !== undefined) {
+      record.set('identifier', String(body.identifier || '').trim())
+    }
+    // Apenas sobrescreve o token se um novo valor for enviado (e não for a máscara)
+    if (body.token !== undefined) {
+      const newToken = String(body.token || '').trim()
+      if (newToken && !newToken.includes('…') && !newToken.includes('****')) {
+        record.set('token', newToken)
+      } else if (newToken === '') {
+        record.set('token', '')
+      }
+    }
+    if (body.endpoint !== undefined) {
+      record.set('endpoint', String(body.endpoint || '').trim())
+    }
+    if (body.phone !== undefined) {
+      record.set('phone', String(body.phone || '').trim())
+    }
+    if (body.is_active !== undefined) {
+      record.set('is_active', Boolean(body.is_active))
+    }
+    if (body.extra_config !== undefined && typeof body.extra_config === 'object') {
+      record.set('extra_config', body.extra_config)
+    }
+
+    try {
+      $app.save(record)
+    } catch (saveErr) {
+      console.warn('Erro ao salvar integrations_settings (suri):', saveErr)
+      return e.json(500, {
+        success: false,
+        error: 'Falha ao salvar configurações no banco de dados: ' + String(saveErr),
+      })
+    }
+
+    const savedToken = record.getString('token') || ''
+    let maskedToken = ''
+    if (savedToken && savedToken.trim().length > 0) {
+      const t = savedToken.trim()
+      maskedToken = t.length <= 8 ? '****' : t.slice(0, 4) + '…' + t.slice(-4)
+    }
+
+    return e.json(200, {
+      success: true,
+      message: 'Configurações da Suri salvas com sucesso!',
+      data: {
+        identifier: record.getString('identifier'),
+        endpoint: record.getString('endpoint'),
+        phone: record.getString('phone'),
+        has_token: Boolean(savedToken && savedToken.length > 5),
+        masked_token: maskedToken,
+        is_active: record.getBool('is_active'),
+      },
+    })
+  },
+  $apis.requireAuth(),
+)
+
+// 3. POST /backend/v1/suri/test - Valida a conexão com a API da Suri (ex: GET /api/departments ou /api/attendants)
+routerAdd(
+  'POST',
+  '/backend/v1/suri/test',
+  (e) => {
+    const authRecord = e.auth
+    if (!authRecord) return e.unauthorizedError('Autenticação necessária')
+    if (authRecord.getString('role') !== 'admin') {
+      return e.forbiddenError('Apenas administradores podem testar a integração')
+    }
+
+    const body = e.requestInfo().body || {}
+
+    let identifier = ($os.getenv('SURI_IDENTIFIER') || '').trim()
+    let token = ($os.getenv('SURI_TOKEN') || $os.getenv('SURI_API_TOKEN') || '').trim()
+    let endpoint = ($os.getenv('SURI_ENDPOINT') || '').trim()
+
+    try {
+      const record = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+      if (record) {
+        if (!identifier && record.getString('identifier'))
+          identifier = record.getString('identifier').trim()
+        if (!token && record.getString('token')) token = record.getString('token').trim()
+        if (!endpoint && record.getString('endpoint'))
+          endpoint = record.getString('endpoint').trim()
+      }
+    } catch (_) {}
+
+    if (!endpoint) endpoint = 'https://cb11960664.api.suri.ai/'
+
+    // Permite testar com credenciais passadas na hora (antes de salvar) ou salvas
+    let testToken = token
+    if (body.token && !String(body.token).includes('…') && !String(body.token).includes('****')) {
+      testToken = String(body.token).trim()
+    }
+    let testEndpoint = endpoint
+    if (body.endpoint) {
+      testEndpoint = String(body.endpoint).trim()
+    }
+    while (testEndpoint.endsWith('/')) {
+      testEndpoint = testEndpoint.slice(0, -1)
+    }
+
+    if (!testToken) {
+      return e.json(200, {
+        success: false,
+        status_code: 400,
+        message: 'Token de autenticação não configurado. Insira o token da Suri para testar.',
+      })
+    }
+
+    if (!testEndpoint) {
+      return e.json(200, {
+        success: false,
+        status_code: 400,
+        message: 'Endpoint da Suri não configurado.',
+      })
+    }
+
+    // Normaliza Bearer token
+    let cleanToken = testToken.trim()
+    if (cleanToken.toLowerCase().startsWith('bearer ')) {
+      cleanToken = cleanToken.slice(7).trim()
+    }
+
+    // Testa listagem de atendentes ou departamentos conforme documentação oficial:
+    // GET CHATBOT-URL/api/attendants ou GET CHATBOT-URL/api/departments
+    const targetUrl = testEndpoint + '/api/attendants'
+    try {
+      const res = $http.send({
+        url: targetUrl,
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          Authorization: 'Bearer ' + cleanToken,
+        },
+        timeout: 15,
+      })
+
+      let resData = null
+      try {
+        resData = res.json
+      } catch (_) {
+        resData = { body: res.body }
+      }
+
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return e.json(200, {
+          success: true,
+          status_code: res.statusCode,
+          message: 'Conexão com a Suri AI estabelecida com sucesso! API autenticada.',
+          endpoint_tested: targetUrl,
+          data: resData,
+        })
+      } else if (res.statusCode === 401 || res.statusCode === 403) {
+        return e.json(200, {
+          success: false,
+          status_code: res.statusCode,
+          message:
+            'Falha de autenticação na Suri: Token inválido ou não autorizado (HTTP ' +
+            res.statusCode +
+            ').',
+          endpoint_tested: targetUrl,
+          data: resData,
+        })
+      } else {
+        // Tenta endpoint alternativo /api/departments se /api/attendants der outro status
+        try {
+          const resDep = $http.send({
+            url: testEndpoint + '/api/departments',
+            method: 'GET',
+            headers: {
+              Accept: 'application/json',
+              Authorization: 'Bearer ' + cleanToken,
+            },
+            timeout: 15,
+          })
+          if (resDep.statusCode >= 200 && resDep.statusCode < 300) {
+            let depData = null
+            try {
+              depData = resDep.json
+            } catch (_) {
+              depData = { body: resDep.body }
+            }
+            return e.json(200, {
+              success: true,
+              status_code: resDep.statusCode,
+              message: 'Conexão com a Suri AI estabelecida com sucesso! (via /api/departments)',
+              endpoint_tested: testEndpoint + '/api/departments',
+              data: depData,
+            })
+          }
+        } catch (_) {}
+
+        return e.json(200, {
+          success: false,
+          status_code: res.statusCode,
+          message: 'A API da Suri respondeu com código HTTP ' + res.statusCode,
+          endpoint_tested: targetUrl,
+          data: resData,
+        })
+      }
+    } catch (httpErr) {
+      console.warn('Erro ao conectar na API da Suri:', httpErr)
+      return e.json(200, {
+        success: false,
+        status_code: 500,
+        message: 'Não foi possível contatar o endpoint da Suri: ' + String(httpErr),
+      })
+    }
+  },
+  $apis.requireAuth(),
+)
+
+// 4. POST /backend/v1/suri/send - Envia mensagem de texto via API da Suri
+routerAdd(
+  'POST',
+  '/backend/v1/suri/send',
+  (e) => {
+    const authRecord = e.auth
+    if (!authRecord) return e.unauthorizedError('Autenticação necessária')
+    if (authRecord.getString('role') !== 'admin') {
+      return e.forbiddenError('Apenas administradores podem disparar mensagens via Suri')
+    }
+
+    const body = e.requestInfo().body || {}
+
+    let token = ($os.getenv('SURI_TOKEN') || $os.getenv('SURI_API_TOKEN') || '').trim()
+    let endpoint = ($os.getenv('SURI_ENDPOINT') || '').trim()
+    let defaultPhone = ($os.getenv('SURI_PHONE') || '').trim()
+
+    try {
+      const record = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+      if (record) {
+        if (!token && record.getString('token')) token = record.getString('token').trim()
+        if (!endpoint && record.getString('endpoint'))
+          endpoint = record.getString('endpoint').trim()
+        if (!defaultPhone && record.getString('phone'))
+          defaultPhone = record.getString('phone').trim()
+      }
+    } catch (_) {}
+
+    if (!endpoint) endpoint = 'https://cb11960664.api.suri.ai/'
+    while (endpoint.endsWith('/')) {
+      endpoint = endpoint.slice(0, -1)
+    }
+
+    if (!token) {
+      return e.json(400, {
+        success: false,
+        configured: false,
+        error: 'Suri AI não configurada. Cadastre o token em Gestão → Integrações.',
+      })
+    }
+
+    let targetPhone = String(body.phone || defaultPhone || '556992680811').trim()
+    let cleanPhone = targetPhone.replace(/\D/g, '')
+    if (!cleanPhone) {
+      return e.badRequestError('Informe um número de telefone com DDD válido.')
+    }
+    if (cleanPhone.length === 10 || cleanPhone.length === 11) {
+      cleanPhone = '55' + cleanPhone
+    }
+
+    const messageText = String(body.message || '').trim()
+    if (!messageText) {
+      return e.badRequestError('O texto da mensagem não pode ser vazio.')
+    }
+
+    let cleanToken = token.trim()
+    if (cleanToken.toLowerCase().startsWith('bearer ')) {
+      cleanToken = cleanToken.slice(7).trim()
+    }
+
+    // A Suri aceita envio de mensagem direta de texto:
+    // Conforme manual e Postman da Suri:
+    // POST /api/messages ou POST /api/v1/messages
+    const payloadCandidates = [
+      {
+        url: endpoint + '/api/messages',
+        body: {
+          phone: cleanPhone,
+          recipient: cleanPhone,
+          message: messageText,
+          text: messageText,
+          type: 'text',
+        },
+      },
+      {
+        url: endpoint + '/api/v1/messages',
+        body: {
+          phone: cleanPhone,
+          message: messageText,
+        },
+      },
+    ]
+
+    let sendSuccess = false
+    let lastResponse = null
+    let lastStatusCode = 0
+    let usedUrl = ''
+
+    for (const candidate of payloadCandidates) {
+      usedUrl = candidate.url
+      try {
+        const res = $http.send({
+          url: candidate.url,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Authorization: 'Bearer ' + cleanToken,
+          },
+          body: JSON.stringify(candidate.body),
+          timeout: 20,
+        })
+        lastStatusCode = res.statusCode
+        try {
+          lastResponse = res.json
+        } catch (_) {
+          lastResponse = { body: res.body }
+        }
+
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          sendSuccess = true
+          break
+        }
+      } catch (reqErr) {
+        lastResponse = { error: String(reqErr) }
+      }
+    }
+
+    // Registrar o disparo na coleção whatsapp_messages
+    try {
+      const msgCol = $app.findCollectionByNameOrId('whatsapp_messages')
+      const logRec = new Record(msgCol)
+      logRec.set('provider', 'suri')
+      logRec.set('direction', 'outbound')
+      logRec.set('sender', defaultPhone || 'Suri Portal')
+      logRec.set('recipient', cleanPhone)
+      logRec.set('text', messageText)
+      logRec.set('channel', 'WhatsApp')
+      logRec.set('event_type', 'message')
+      logRec.set('status', sendSuccess ? 'sent' : 'failed')
+      logRec.set('raw_payload', {
+        endpoint: usedUrl,
+        status_code: lastStatusCode,
+        response: lastResponse,
+      })
+      $app.save(logRec)
+    } catch (saveLogErr) {
+      console.warn('Erro ao gravar log de whatsapp_messages:', saveLogErr)
+    }
+
+    if (sendSuccess) {
+      return e.json(200, {
+        success: true,
+        configured: true,
+        phone: cleanPhone,
+        status_code: lastStatusCode,
+        message: 'Mensagem enviada com sucesso via Suri AI!',
+        suri_response: lastResponse,
+      })
+    } else {
+      return e.json(200, {
+        success: false,
+        configured: true,
+        phone: cleanPhone,
+        status_code: lastStatusCode,
+        error: 'A API da Suri retornou falha ao enviar: ' + JSON.stringify(lastResponse || {}),
+        suri_response: lastResponse,
+      })
+    }
+  },
+  $apis.requireAuth(),
+)
+
+// 5. GET /backend/v1/suri/webhook - Handshake oficial da Suri
+// Retorna 200 com o Identificador no body texto
+routerAdd('GET', '/backend/v1/suri/webhook', (e) => {
+  let identifier = ($os.getenv('SURI_IDENTIFIER') || '').trim()
+  try {
+    const record = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+    if (record && record.getString('identifier')) {
+      identifier = record.getString('identifier').trim()
+    }
+  } catch (_) {}
+  if (!identifier) identifier = 'cb11960664'
+
+  return e.string(200, identifier)
+})
+
+// 6. POST /backend/v1/suri/webhook - Recebimento de eventos da Suri
+// Responde 200 rápido e grava mensagens e status em whatsapp_messages
+routerAdd('POST', '/backend/v1/suri/webhook', (e) => {
+  let rawBody = {}
+  try {
+    rawBody = e.requestInfo().body || {}
+  } catch (_) {}
+
+  try {
+    const msgCol = $app.findCollectionByNameOrId('whatsapp_messages')
+    const rec = new Record(msgCol)
+    rec.set('provider', 'suri')
+    rec.set('direction', 'inbound')
+
+    const eventType = String(rawBody.type || rawBody.event || 'message')
+    const contact = rawBody.contact || rawBody.user || rawBody.sender || {}
+    const senderPhone = String(
+      contact.phone || contact.phoneNumber || rawBody.phone || rawBody.from || '',
+    )
+    const messageObj = rawBody.message || rawBody.data || {}
+    const messageText = String(
+      typeof messageObj === 'string'
+        ? messageObj
+        : messageObj.text || messageObj.body || messageObj.content || rawBody.text || '',
+    )
+
+    rec.set('sender', senderPhone || 'Desconhecido')
+    rec.set('recipient', 'Portal MudarCurso')
+    rec.set('text', messageText || '[Evento ' + eventType + ']')
+    rec.set('channel', 'WhatsApp')
+    rec.set('event_type', eventType)
+    rec.set('status', 'received')
+    rec.set('raw_payload', rawBody)
+
+    $app.save(rec)
+  } catch (saveErr) {
+    console.warn('Erro ao gravar evento de webhook da Suri:', saveErr)
+  }
+
+  // Responder 200 rápido com JSON seguro
+  return e.json(200, {
+    received: true,
+    provider: 'suri',
+    timestamp: new Date().toISOString(),
+  })
+})

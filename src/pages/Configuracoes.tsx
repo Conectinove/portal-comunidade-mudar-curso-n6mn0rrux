@@ -20,6 +20,7 @@ import {
 import { toast } from 'sonner'
 
 import { AdvancedIntegrationsSection } from '@/components/community/AdvancedIntegrationsSection'
+import { SuriIntegrationSettingsPanel } from '@/components/admin/SuriIntegrationSettingsPanel'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 
 import { Button } from '@/components/ui/button'
@@ -577,11 +578,37 @@ export default function Configuracoes() {
               ))}
             </div>
           </Surface>
+          {user?.role === 'admin' && (
+            <Surface
+              id="suri-whatsapp"
+              className="settings-card settings-wide border-emerald-500/30"
+            >
+              <div className="settings-title">
+                <PlugZap className="text-emerald-600" />
+                <div>
+                  <h2 className="flex items-center gap-2">
+                    Suri AI — Gateway WhatsApp
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      Oficial
+                    </span>
+                  </h2>
+                  <p>
+                    Configurações do canal Cloud API da Suri AI (cb11960664) e webhook de
+                    sincronização.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-3">
+                <SuriIntegrationSettingsPanel />
+              </div>
+            </Surface>
+          )}
+
           <Surface id="integracoes" className="settings-card settings-wide">
             <div className="settings-title">
               <PlugZap />
               <div>
-                <h2>Integrações Avançadas</h2>
+                <h2>Integrações de Estudos & Calendário</h2>
                 <p>Conecte ferramentas externas e exporte dados reais de estudo.</p>
               </div>
             </div>
