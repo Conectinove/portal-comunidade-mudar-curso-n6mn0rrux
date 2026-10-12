@@ -40,7 +40,12 @@ import {
   VideoTestimonialRecord,
   CheckoutLeadRecord,
   NurtureStatusResponse,
+  PortalLogoConfig,
+  AppSettingRecord,
+  CommunityRecord,
+  CommunityMemberRecord,
 } from '@/types/community'
+export type { PortalLogoConfig }
 const apiBase = (import.meta.env.VITE_POCKETBASE_URL || '').replace(/\/$/, '')
 
 export class CommunityApiError extends Error {

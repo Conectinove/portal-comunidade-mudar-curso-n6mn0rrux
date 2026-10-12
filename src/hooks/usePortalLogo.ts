@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
-import { getPortalLogo, type PortalLogoConfig } from '@/services/community'
-import { pb } from '@/lib/pocketbase/client'
+import { getPortalLogo } from '@/services/community'
+import type { PortalLogoConfig } from '@/types/community'
+import pb from '@/lib/pocketbase/client'
 
 let cachedLogo: PortalLogoConfig | null = null
 const listeners = new Set<(logo: PortalLogoConfig | null) => void>()
