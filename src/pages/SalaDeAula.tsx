@@ -24,6 +24,7 @@ import { ModernCourseExperience } from '@/components/classroom/ModernCourseExper
 import { CourseTurboGeneratorModal } from '@/components/classroom/CourseTurboGeneratorModal'
 import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
 import { CourseMindMapModal } from '@/components/classroom/CourseMindMapModal'
+import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConfigModal'
 import { MagicCastModal } from '@/components/classroom/MagicCastModal'
 import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
 import { StandardizeCatalogModal } from '@/components/classroom/StandardizeCatalogModal'
@@ -100,6 +101,7 @@ export default function SalaDeAula() {
   const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
   const [standardizeCatalogOpen, setStandardizeCatalogOpen] = useState(false)
   const [allCourses, setAllCourses] = useState<CourseRecord[]>([])
+  const [labPracticalConfigOpen, setLabPracticalConfigOpen] = useState(false)
   const [magicAuthorOpen, setMagicAuthorOpen] = useState(false)
   const [turboModalOpen, setTurboModalOpen] = useState(false)
   const [mindMapOpen, setMindMapOpen] = useState(false)
@@ -398,6 +400,14 @@ export default function SalaDeAula() {
         lesson={lessonToPlay}
         onClose={() => setPlayerOpen(false)}
       />
+      <LabPracticalConfigModal
+        open={labPracticalConfigOpen}
+        onClose={() => setLabPracticalConfigOpen(false)}
+        onSaved={() => {
+          void loadData()
+          toast.success('Configurações do Laboratório CtOnline atualizadas!')
+        }}
+      />
       <div
         className="mx-auto max-w-6xl space-y-6"
         style={{
@@ -467,6 +477,15 @@ export default function SalaDeAula() {
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none sm:flex-wrap">
             {canManageCourse && (
               <>
+                <Button
+                  onClick={() => setLabPracticalConfigOpen(true)}
+                  size="sm"
+                  className="rounded-full bg-gradient-to-r from-purple-700 to-violet-600 text-white text-xs font-black shadow-md hover:opacity-95 border border-purple-400/30"
+                  title="Configuração do Laboratório de Digitação CtOnline (Labs Prático)"
+                >
+                  <span className="mr-1.5">⚙️</span>
+                  Configuração do Laboratório
+                </Button>
                 <Button
                   onClick={() => setCourseSettingsModalOpen(true)}
                   size="sm"

@@ -1,0 +1,477 @@
+// src/services/labConfig.ts
+import pb from '@/lib/pocketbase/client'
+
+export interface LabLevelItem {
+  id: string
+  name: string
+  min_wpm: number
+  min_acc: number
+  lessons_count: number
+}
+
+export interface LabProgramItem {
+  id: string
+  name: string
+  total_modules: number
+  lessons_count: number
+  active: boolean
+}
+
+export interface LabPageItem {
+  id: string
+  title: string
+  slug: string
+  seo_description: string
+  published: boolean
+}
+
+export interface LabRolePermission {
+  role: string
+  label: string
+  permissions: string[]
+}
+
+export interface LabConfigData {
+  geral: {
+    timer_enabled: boolean
+    timer_seconds: number
+    sound_effects: boolean
+    sound_volume: number
+    keyboard_layout: 'ABNT2' | 'US'
+    virtual_keyboard_visible: boolean
+    highlight_key: boolean
+    live_wpm: boolean
+    live_accuracy: boolean
+    backspace_penalty: boolean
+    strict_case: boolean
+    theme_mode: 'light' | 'dark' | 'system'
+    contrast_mode: 'normal' | 'high'
+    font_size: 'small' | 'medium' | 'large'
+    min_screen_width: number
+  }
+  programas: LabProgramItem[]
+  tema: {
+    primary_color: string
+    secondary_color: string
+    accent_color: string
+    background_style: string
+    dark_mode_supported: boolean
+    font_family: string
+    card_border_radius: string
+  }
+  recursos: {
+    cronometro: { enabled: boolean; countdown_beeps: boolean; auto_stop_on_finish: boolean }
+    teclado_virtual: { enabled: boolean; show_hands: boolean; abnt2_cedilla: boolean }
+    sons_audio: {
+      enabled: boolean
+      click_type: 'mechanical' | 'soft' | 'typewriter'
+      error_beep: boolean
+      fanfare_on_win: boolean
+    }
+    sessao_fluxo: { auto_advance: boolean; repeat_on_fail: boolean; min_pass_accuracy: number }
+    acessibilidade: { high_contrast: boolean; screen_reader_hints: boolean; focus_ring: boolean }
+    conectividade: { offline_mode: boolean; sync_on_reconnect: boolean }
+  }
+  avancado: {
+    webhook_url: string
+    webhook_secret: string
+    webhook_events: string[]
+    simulation_mode: boolean
+    lms_integration: boolean
+    whatsapp_alerts: boolean
+    ga4_measurement_id: string
+  }
+  gamificacao: {
+    xp_per_lesson: number
+    bonus_speed_xp: number
+    bonus_streak_xp: number
+    badges_enabled: boolean
+    streaks_enabled: boolean
+    sound_level_up: boolean
+    leaderboard_enabled: boolean
+  }
+  pedagogico: {
+    avaliacao_criterios: string
+    ementa: string
+    bibliografia: string
+    materiais: string
+    pre_requisitos: string
+  }
+  professor: {
+    responsavel: string
+    orientacoes: string
+    contato_suporte: string
+    auto_feedback: boolean
+  }
+  admin_master: {
+    institution_name: string
+    cnpj: string
+    logo_url: string
+    favicon_url: string
+    footer_text: string
+    rbac_roles: LabRolePermission[]
+  }
+  publicacao: {
+    slug: string
+    visibility: 'authenticated_only' | 'public' | 'private'
+    is_published: boolean
+    custom_domain: string
+    seo_title: string
+    seo_description: string
+    pages: LabPageItem[]
+  }
+}
+
+export interface LabConfigRecord {
+  id: string
+  lab_slug: string
+  name: string
+  default_class: string
+  description: string
+  levels: LabLevelItem[]
+  config: LabConfigData
+  is_published: boolean
+  created?: string
+  updated?: string
+}
+
+export interface LabEventLogRecord {
+  id: string
+  lab_id: string
+  event: string
+  request_id: string
+  simulated: boolean
+  status_code: number
+  payload: any
+  delivery_info: any
+  created: string
+}
+
+export const DEFAULT_LAB_CONFIG_DATA: LabConfigData = {
+  geral: {
+    timer_enabled: true,
+    timer_seconds: 60,
+    sound_effects: true,
+    sound_volume: 70,
+    keyboard_layout: 'ABNT2',
+    virtual_keyboard_visible: true,
+    highlight_key: true,
+    live_wpm: true,
+    live_accuracy: true,
+    backspace_penalty: true,
+    strict_case: true,
+    theme_mode: 'system',
+    contrast_mode: 'high',
+    font_size: 'medium',
+    min_screen_width: 380,
+  },
+  programas: [
+    {
+      id: 'prog_iniciante',
+      name: 'Digitação Básica: Linha Guia',
+      total_modules: 4,
+      lessons_count: 16,
+      active: true,
+    },
+    {
+      id: 'prog_superior',
+      name: 'Linha Superior e Inferior',
+      total_modules: 4,
+      lessons_count: 16,
+      active: true,
+    },
+    {
+      id: 'prog_numeros',
+      name: 'Números e Símbolos ABNT2',
+      total_modules: 3,
+      lessons_count: 12,
+      active: true,
+    },
+    {
+      id: 'prog_aceleracao',
+      name: 'Aceleração & Resistência Profissional',
+      total_modules: 5,
+      lessons_count: 20,
+      active: true,
+    },
+  ],
+  tema: {
+    primary_color: '#8b5cf6',
+    secondary_color: '#a855f7',
+    accent_color: '#ec4899',
+    background_style: 'portal_violet',
+    dark_mode_supported: true,
+    font_family: 'Quicksand, Inter, sans-serif',
+    card_border_radius: '16px',
+  },
+  recursos: {
+    cronometro: { enabled: true, countdown_beeps: true, auto_stop_on_finish: true },
+    teclado_virtual: { enabled: true, show_hands: true, abnt2_cedilla: true },
+    sons_audio: { enabled: true, click_type: 'mechanical', error_beep: true, fanfare_on_win: true },
+    sessao_fluxo: { auto_advance: true, repeat_on_fail: true, min_pass_accuracy: 90 },
+    acessibilidade: { high_contrast: true, screen_reader_hints: true, focus_ring: true },
+    conectividade: { offline_mode: true, sync_on_reconnect: true },
+  },
+  avancado: {
+    webhook_url: 'https://api.exemplo.com/hooks/lab',
+    webhook_secret: 'whsec_lab_typing_online_prod',
+    webhook_events: ['course.generated', 'lesson.completed', 'streak.milestone'],
+    simulation_mode: true,
+    lms_integration: true,
+    whatsapp_alerts: true,
+    ga4_measurement_id: 'G-TYPINGLAB01',
+  },
+  gamificacao: {
+    xp_per_lesson: 50,
+    bonus_speed_xp: 20,
+    bonus_streak_xp: 15,
+    badges_enabled: true,
+    streaks_enabled: true,
+    sound_level_up: true,
+    leaderboard_enabled: true,
+  },
+  pedagogico: {
+    avaliacao_criterios:
+      'Média ponderada entre WPM líquido (peso 60%) e acurácia mínima de 90% (peso 40%).',
+    ementa:
+      'Domínio ergonômico, posicionamento das mãos na linha guia (ASDF JKLÇ), digitação sem olhar para o teclado, números e pontuação técnica.',
+    bibliografia:
+      'Manual de Ergonomia no Trabalho (NR-17); Técnicas Avançadas de Digitação Corporativa CtOnline.',
+    materiais:
+      'Apostila em PDF com exercícios complementares, guia de atalhos ABNT2 e folhas de metas semanais.',
+    pre_requisitos:
+      'Nenhum pré-requisito técnico; recomendado acesso a computador ou tablet com teclado físico/virtual.',
+  },
+  professor: {
+    responsavel: 'Equipe Pedagógica CtOnline / MudarCurso',
+    orientacoes:
+      'Incentive o aluno a priorizar a precisão acima dos 95% antes de tentar aumentar o WPM bruto.',
+    contato_suporte: 'suporte@mudarcurso.com.br',
+    auto_feedback: true,
+  },
+  admin_master: {
+    institution_name: 'MudarCurso Educação Tecnológica',
+    cnpj: '48.914.821/0001-09',
+    logo_url: 'https://portal.mudarcurso.com.br/logo.png',
+    favicon_url: 'https://portal.mudarcurso.com.br/favicon.ico',
+    footer_text: '© 2026 MudarCurso — Todos os direitos reservados. Plataforma CtOnline v2.0',
+    rbac_roles: [
+      { role: 'admin_master', label: 'Admin Master', permissions: ['all'] },
+      {
+        role: 'admin',
+        label: 'Administrador',
+        permissions: ['edit_config', 'view_logs', 'publish'],
+      },
+      {
+        role: 'instructor',
+        label: 'Professor / Instrutor',
+        permissions: ['view_pedagogico', 'edit_pedagogico'],
+      },
+      {
+        role: 'pedagogico',
+        label: 'Coordenação Pedagógica',
+        permissions: ['edit_ementa', 'edit_criterios'],
+      },
+      { role: 'student', label: 'Aluno', permissions: ['run_lab', 'view_ranking'] },
+      { role: 'visitor', label: 'Visitante', permissions: ['preview_only'] },
+    ],
+  },
+  publicacao: {
+    slug: 'typing-lab',
+    visibility: 'authenticated_only',
+    is_published: false,
+    custom_domain: 'https://www.mudarcurso.com.br/typing-lab',
+    seo_title: 'Lab Prático de Digitação Profissional — CtOnline',
+    seo_description:
+      'Pratique digitação profissional, meça seu WPM e ganhe certificados no laboratório interativo CtOnline.',
+    pages: [
+      {
+        id: 'p1',
+        title: 'Home do Laboratório',
+        slug: '',
+        seo_description: 'Visão principal de prática',
+        published: true,
+      },
+      {
+        id: 'p2',
+        title: 'Ranking Geral WPM',
+        slug: 'ranking',
+        seo_description: 'Classificação dos melhores digitadores',
+        published: true,
+      },
+      {
+        id: 'p3',
+        title: 'Certificado Oficial',
+        slug: 'certificado',
+        seo_description: 'Validação de velocidade e certificado',
+        published: true,
+      },
+    ],
+  },
+}
+
+export const DEFAULT_LAB_LEVELS: LabLevelItem[] = [
+  { id: 'iniciante', name: 'Iniciante', min_wpm: 20, min_acc: 85, lessons_count: 12 },
+  { id: 'intermediario', name: 'Intermediário', min_wpm: 40, min_acc: 92, lessons_count: 15 },
+  { id: 'avancado', name: 'Avançado / Profissional', min_wpm: 65, min_acc: 96, lessons_count: 18 },
+  { id: 'mestre', name: 'Mestre da Velocidade', min_wpm: 85, min_acc: 98, lessons_count: 10 },
+]
+
+export async function getLabConfig(slug = 'digitacao'): Promise<LabConfigRecord> {
+  try {
+    const record = await pb
+      .collection('lab_configs')
+      .getFirstListItem<LabConfigRecord>(`lab_slug = "${slug}"`)
+    return record
+  } catch (_err) {
+    // Se não existir, tenta criar com padrões
+    try {
+      const created = await pb.collection('lab_configs').create<LabConfigRecord>({
+        lab_slug: slug,
+        name: 'Lab de Digitação CtOnline',
+        default_class: 'Turma Alpha — Digitação Profissional',
+        description:
+          'Laboratório prático de digitação com teclado virtual ABNT2 e métricas em tempo real.',
+        is_published: false,
+        levels: DEFAULT_LAB_LEVELS,
+        config: DEFAULT_LAB_CONFIG_DATA,
+      })
+      return created
+    } catch (_createErr) {
+      // Retorna fallback local
+      return {
+        id: 'fallback_digitacao',
+        lab_slug: slug,
+        name: 'Lab de Digitação CtOnline',
+        default_class: 'Turma Alpha — Digitação Profissional',
+        description:
+          'Laboratório prático de digitação com teclado virtual ABNT2 e métricas em tempo real.',
+        is_published: false,
+        levels: DEFAULT_LAB_LEVELS,
+        config: DEFAULT_LAB_CONFIG_DATA,
+      }
+    }
+  }
+}
+
+export async function saveLabConfig(
+  id: string,
+  data: Partial<LabConfigRecord>,
+): Promise<LabConfigRecord> {
+  if (!id || id.startsWith('fallback_')) {
+    const created = await pb.collection('lab_configs').create<LabConfigRecord>(data)
+    return created
+  }
+  const updated = await pb.collection('lab_configs').update<LabConfigRecord>(id, data)
+  return updated
+}
+
+export async function listLabEventLogs(
+  labSlug = 'digitacao',
+  limit = 50,
+): Promise<LabEventLogRecord[]> {
+  try {
+    const result = await pb.collection('lab_event_logs').getList<LabEventLogRecord>(1, limit, {
+      filter: `lab_id = "${labSlug}" || lab_id = ""`,
+      sort: '-created',
+    })
+    return result.items
+  } catch (err) {
+    console.error('Falha ao listar lab_event_logs:', err)
+    return []
+  }
+}
+
+export async function clearLabEventLogs(labSlug = 'digitacao'): Promise<void> {
+  try {
+    const list = await listLabEventLogs(labSlug, 100)
+    for (const item of list) {
+      await pb.collection('lab_event_logs').delete(item.id)
+    }
+  } catch (err) {
+    console.error('Falha ao limpar lab_event_logs:', err)
+  }
+}
+
+export async function testLabWebhook(payload: {
+  lab_slug?: string
+  event?: string
+  simulated?: boolean
+  webhook_url?: string
+  payload?: any
+}): Promise<{
+  success: boolean
+  request_id: string
+  simulated: boolean
+  status_code: number
+  delivery_info: any
+  payload: any
+}> {
+  const backendBase = import.meta.env.VITE_POCKETBASE_URL || ''
+  const url = `${backendBase}/backend/v1/lab/test-webhook`
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(pb.authStore.token ? { Authorization: `Bearer ${pb.authStore.token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) {
+    throw new Error(`Falha ao testar webhook: HTTP ${res.status}`)
+  }
+  return res.json()
+}
+
+export interface LabRealtimeMetrics {
+  programas_count: number
+  modulos_count: number
+  licoes_count: number
+  recursos_ativos_count: number
+}
+
+export async function calculateLabRealtimeMetrics(
+  configData: LabConfigData,
+): Promise<LabRealtimeMetrics> {
+  let programas_count = configData.programas?.length || 4
+  let modulos_count = 0
+  let licoes_count = 0
+
+  if (configData.programas) {
+    for (const prog of configData.programas) {
+      modulos_count += prog.total_modules || 0
+      licoes_count += prog.lessons_count || 0
+    }
+  }
+
+  // Tenta sincronizar com as aulas reais cadastradas no PocketBase se houver
+  try {
+    const lessonsCount = await pb.collection('classroom_lessons').getList(1, 1)
+    if (lessonsCount.totalItems > 0 && licoes_count === 0) {
+      licoes_count = lessonsCount.totalItems
+    }
+  } catch {
+    /* intentionally ignored */
+  }
+
+  // Contagem de recursos ativos
+  let recursosAtivos = 0
+  const r = configData.recursos
+  if (r.cronometro?.enabled) recursosAtivos++
+  if (r.teclado_virtual?.enabled) recursosAtivos++
+  if (r.sons_audio?.enabled) recursosAtivos++
+  if (r.sessao_fluxo?.auto_advance) recursosAtivos++
+  if (r.acessibilidade?.high_contrast) recursosAtivos++
+  if (r.conectividade?.offline_mode) recursosAtivos++
+  if (configData.avancado?.lms_integration) recursosAtivos++
+  if (configData.avancado?.whatsapp_alerts) recursosAtivos++
+  if (configData.gamificacao?.badges_enabled) recursosAtivos++
+  if (configData.gamificacao?.streaks_enabled) recursosAtivos++
+
+  return {
+    programas_count,
+    modulos_count: modulos_count || 16,
+    licoes_count: licoes_count || 64,
+    recursos_ativos_count: recursosAtivos || 10,
+  }
+}

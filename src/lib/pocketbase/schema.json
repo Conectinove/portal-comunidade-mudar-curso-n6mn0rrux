@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T17:00:32.789Z",
+  "generatedAt": "2026-10-12T17:40:10.480Z",
   "collections": [
     {
       "name": "users",
@@ -7106,6 +7106,149 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_followup_seq_landing ON followup_sequences (landing)"]
+    },
+    {
+      "name": "lab_configs",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "lab_slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "default_class",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "levels",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "config",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_published",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_lab_configs_slug ON lab_configs (lab_slug)"]
+    },
+    {
+      "name": "lab_event_logs",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "lab_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "event",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "request_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "simulated",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status_code",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payload",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "delivery_info",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_lab_event_logs_event ON lab_event_logs (event)",
+        "CREATE INDEX idx_lab_event_logs_created ON lab_event_logs (created)"
+      ]
     }
   ]
 }

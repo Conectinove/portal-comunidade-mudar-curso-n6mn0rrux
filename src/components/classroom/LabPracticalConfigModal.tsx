@@ -1,0 +1,2377 @@
+// src/components/classroom/LabPracticalConfigModal.tsx
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import {
+  X,
+  Save,
+  RotateCcw,
+  Download,
+  Upload,
+  Sparkles,
+  Copy,
+  Check,
+  Send,
+  Layers,
+  Globe,
+  Settings,
+  Palette,
+  Sliders,
+  Award,
+  BookOpen,
+  GraduationCap,
+  ShieldAlert,
+  Search,
+  Trash2,
+  Plus,
+  RefreshCw,
+  ExternalLink,
+  Keyboard,
+  Timer,
+  Volume2,
+  Workflow,
+  Eye,
+  Wifi,
+  FileCode,
+  CheckCircle2,
+  AlertTriangle,
+  FileText,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Switch } from '@/components/ui/switch'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { toast } from 'sonner'
+import {
+  getLabConfig,
+  saveLabConfig,
+  listLabEventLogs,
+  clearLabEventLogs,
+  testLabWebhook,
+  calculateLabRealtimeMetrics,
+  DEFAULT_LAB_CONFIG_DATA,
+  DEFAULT_LAB_LEVELS,
+  LabConfigData,
+  LabConfigRecord,
+  LabEventLogRecord,
+  LabProgramItem,
+  LabPageItem,
+} from '@/services/labConfig'
+
+export type LabConfigTab =
+  | 'geral'
+  | 'programas'
+  | 'tema'
+  | 'recursos'
+  | 'avancado'
+  | 'gamificacao'
+  | 'downloads'
+  | 'pedagogico'
+  | 'professor'
+  | 'admin_master'
+  | 'publicacao'
+
+interface LabPracticalConfigModalProps {
+  open: boolean
+  onClose: () => void
+  onSaved?: () => void
+}
+
+export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPracticalConfigModalProps) {
+  const [activeTab, setActiveTab] = useState<LabConfigTab>('geral')
+  const [isLoading, setIsLoading] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isDirty, setIsDirty] = useState(false)
+
+  // Dados do laboratório
+  const [recordId, setRecordId] = useState<string>('')
+  const [name, setName] = useState('Lab de Digitação CtOnline')
+  const [labSlug, setLabSlug] = useState('digitacao')
+  const [defaultClass, setDefaultClass] = useState('Turma Alpha — Digitação Profissional')
+  const [description, setDescription] = useState(
+    'Laboratório prático de digitação com teclado virtual ABNT2, métricas em tempo real e gamificação.',
+  )
+  const [isPublished, setIsPublished] = useState(false)
+  const [config, setConfig] = useState<LabConfigData>(DEFAULT_LAB_CONFIG_DATA)
+
+  // Métricas calculadas em tempo real
+  const [metrics, setMetrics] = useState({
+    programas_count: 4,
+    modulos_count: 16,
+    licoes_count: 64,
+    recursos_ativos_count: 10,
+  })
+
+  // Event Logs do Laboratório
+  const [logs, setLogs] = useState<LabEventLogRecord[]>([])
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false)
+  const [logsSearch, setLogsSearch] = useState('')
+  const [logsFilterStatus, setLogsFilterStatus] = useState<string>('all')
+
+  // Estado de teste de Webhook
+  const [isTestingWebhook, setIsTestingWebhook] = useState(false)
+  const [copiedPayload, setCopiedPayload] = useState(false)
+  const [copiedLink, setCopiedLink] = useState(false)
+
+  // Criar nova página (na aba Publicação)
+  const [newPageTitle, setNewPageTitle] = useState('')
+  const [newPageSlug, setNewPageSlug] = useState('')
+  const [newPageSeo, setNewPageSeo] = useState('')
+
+  // Input file hidden para importar JSON
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  // Carregar dados ao abrir
+  useEffect(() => {
+    if (!open) return
+    loadInitialData()
+  }, [open])
+
+  const loadInitialData = async () => {
+    setIsLoading(true)
+    try {
+      const rec = await getLabConfig('digitacao')
+      if (rec) {
+        setRecordId(rec.id)
+        setName(rec.name || 'Lab de Digitação CtOnline')
+        setLabSlug(rec.lab_slug || 'digitacao')
+        setDefaultClass(rec.default_class || 'Turma Alpha — Digitação Profissional')
+        setDescription(rec.description || '')
+        setIsPublished(Boolean(rec.is_published))
+        if (rec.config) {
+          setConfig({
+            ...DEFAULT_LAB_CONFIG_DATA,
+            ...rec.config,
+            geral: { ...DEFAULT_LAB_CONFIG_DATA.geral, ...(rec.config.geral || {}) },
+            programas: rec.config.programas || DEFAULT_LAB_CONFIG_DATA.programas,
+            tema: { ...DEFAULT_LAB_CONFIG_DATA.tema, ...(rec.config.tema || {}) },
+            recursos: { ...DEFAULT_LAB_CONFIG_DATA.recursos, ...(rec.config.recursos || {}) },
+            avancado: { ...DEFAULT_LAB_CONFIG_DATA.avancado, ...(rec.config.avancado || {}) },
+            gamificacao: {
+              ...DEFAULT_LAB_CONFIG_DATA.gamificacao,
+              ...(rec.config.gamificacao || {}),
+            },
+            pedagogico: { ...DEFAULT_LAB_CONFIG_DATA.pedagogico, ...(rec.config.pedagogico || {}) },
+            professor: { ...DEFAULT_LAB_CONFIG_DATA.professor, ...(rec.config.professor || {}) },
+            admin_master: {
+              ...DEFAULT_LAB_CONFIG_DATA.admin_master,
+              ...(rec.config.admin_master || {}),
+            },
+            publicacao: { ...DEFAULT_LAB_CONFIG_DATA.publicacao, ...(rec.config.publicacao || {}) },
+          })
+        }
+        const m = await calculateLabRealtimeMetrics(rec.config || DEFAULT_LAB_CONFIG_DATA)
+        setMetrics(m)
+      }
+      await refreshLogs()
+      setIsDirty(false)
+    } catch (err) {
+      console.error('Falha ao carregar configuração do laboratório:', err)
+      toast.error('Erro ao carregar dados do laboratório.')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const refreshLogs = async () => {
+    setIsLoadingLogs(true)
+    try {
+      const list = await listLabEventLogs('digitacao', 50)
+      setLogs(list)
+    } finally {
+      setIsLoadingLogs(false)
+    }
+  }
+
+  const markDirty = () => {
+    if (!isDirty) setIsDirty(true)
+  }
+
+  // Atualizar métricas quando a config mudar
+  useEffect(() => {
+    calculateLabRealtimeMetrics(config).then(setMetrics)
+  }, [config])
+
+  // Payload de pré-visualização course.generated
+  const samplePayloadCourseGenerated = useMemo(() => {
+    return {
+      event: 'course.generated',
+      timestamp: new Date().toISOString(),
+      lab_id: labSlug,
+      lab_name: name,
+      simulation_mode: config.avancado.simulation_mode,
+      course: {
+        id: 'crs_typing_master',
+        slug: 'digitacao-profissional',
+        title: name,
+        level: 'Iniciante ao Avançado',
+        programs_count: config.programas?.length || 4,
+        total_modules: metrics.modulos_count,
+        total_lessons: metrics.licoes_count,
+        keyboard_layout: config.geral.keyboard_layout,
+        webhook_target: config.avancado.webhook_url,
+      },
+      institution: {
+        name: config.admin_master.institution_name,
+        cnpj: config.admin_master.cnpj,
+      },
+      triggered_by: 'admin_master@mudarcurso.com.br',
+    }
+  }, [name, labSlug, config, metrics])
+
+  // Salvar
+  const handleSave = async () => {
+    setIsSaving(true)
+    try {
+      const payloadToSave: Partial<LabConfigRecord> = {
+        lab_slug: labSlug,
+        name,
+        default_class: defaultClass,
+        description,
+        is_published: isPublished,
+        levels: DEFAULT_LAB_LEVELS,
+        config: {
+          ...config,
+          publicacao: {
+            ...config.publicacao,
+            is_published: isPublished,
+          },
+        },
+      }
+
+      await saveLabConfig(recordId, payloadToSave)
+      setIsDirty(false)
+      toast.success('Configurações do Laboratório salvas com sucesso! 🚀', {
+        description: 'Todas as preferências, regras e integrações foram persistidas.',
+      })
+      onSaved?.()
+    } catch (err) {
+      console.error('Falha ao salvar configuração:', err)
+      toast.error('Erro ao salvar as configurações do laboratório.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  // Restaurar aos padrões
+  const handleRestoreDefaults = () => {
+    if (
+      !window.confirm(
+        'Tem certeza que deseja restaurar todas as configurações do laboratório para os valores padrões de fábrica?',
+      )
+    ) {
+      return
+    }
+    setConfig(DEFAULT_LAB_CONFIG_DATA)
+    setName('Lab de Digitação CtOnline')
+    setDefaultClass('Turma Alpha — Digitação Profissional')
+    setDescription(
+      'Laboratório prático de digitação com teclado virtual ABNT2, métricas em tempo real e gamificação.',
+    )
+    setIsPublished(false)
+    markDirty()
+    toast.info('Configurações restauradas para os padrões.')
+  }
+
+  // Exportar JSON
+  const handleExportJson = () => {
+    const exportData = {
+      version: '2.0',
+      exported_at: new Date().toISOString(),
+      lab_slug: labSlug,
+      name,
+      default_class: defaultClass,
+      description,
+      is_published: isPublished,
+      config,
+    }
+    const dataStr =
+      'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(exportData, null, 2))
+    const downloadAnchor = document.createElement('a')
+    downloadAnchor.setAttribute('href', dataStr)
+    downloadAnchor.setAttribute('download', `lab-config-${labSlug}-${Date.now()}.json`)
+    document.body.appendChild(downloadAnchor)
+    downloadAnchor.click()
+    downloadAnchor.remove()
+    toast.success('Arquivo JSON exportado com sucesso!')
+  }
+
+  // Importar JSON
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      try {
+        const parsed = JSON.parse(event.target?.result as string)
+        if (parsed.config) {
+          setConfig(parsed.config)
+          if (parsed.name) setName(parsed.name)
+          if (parsed.default_class) setDefaultClass(parsed.default_class)
+          if (parsed.description) setDescription(parsed.description)
+          if (typeof parsed.is_published === 'boolean') setIsPublished(parsed.is_published)
+          markDirty()
+          toast.success('Configurações importadas com sucesso do arquivo JSON!')
+        } else {
+          toast.error('Formato de arquivo JSON inválido para configuração de Lab.')
+        }
+      } catch (err) {
+        toast.error('Erro ao processar arquivo JSON.')
+      }
+    }
+    reader.readAsText(file)
+    e.target.value = ''
+  }
+
+  // Testar Webhook
+  const handleTestWebhook = async () => {
+    setIsTestingWebhook(true)
+    try {
+      const res = await testLabWebhook({
+        lab_slug: labSlug,
+        event: 'course.generated',
+        simulated: config.avancado.simulation_mode,
+        webhook_url: config.avancado.webhook_url,
+        payload: samplePayloadCourseGenerated,
+      })
+      toast.success(
+        res.simulated
+          ? 'Teste simulado gerado e gravado no log! (200 OK)'
+          : `Webhook enviado com status ${res.status_code}!`,
+        {
+          description: `ID da Requisição: ${res.request_id}`,
+        },
+      )
+      await refreshLogs()
+    } catch (err: any) {
+      toast.error('Falha ao testar webhook: ' + (err.message || 'Erro desconhecido'))
+    } finally {
+      setIsTestingWebhook(false)
+    }
+  }
+
+  // Limpar logs
+  const handleClearLogs = async () => {
+    if (!window.confirm('Deseja limpar todo o histórico de logs auditáveis deste laboratório?')) {
+      return
+    }
+    await clearLabEventLogs(labSlug)
+    await refreshLogs()
+    toast.success('Histórico de logs limpo com sucesso.')
+  }
+
+  // Copiar Payload
+  const handleCopyPayload = () => {
+    navigator.clipboard.writeText(JSON.stringify(samplePayloadCourseGenerated, null, 2))
+    setCopiedPayload(true)
+    toast.info('Payload copiado para a área de transferência.')
+    setTimeout(() => setCopiedPayload(false), 2000)
+  }
+
+  // Copiar Link
+  const handleCopyLink = () => {
+    const link = `https://www.mudarcurso.com.br/typing-lab`
+    navigator.clipboard.writeText(link)
+    setCopiedLink(true)
+    toast.info('Link do laboratório copiado!')
+    setTimeout(() => setCopiedLink(false), 2000)
+  }
+
+  // Adicionar Página
+  const handleAddPage = () => {
+    if (!newPageTitle.trim()) {
+      toast.error('Informe o título da nova página.')
+      return
+    }
+    const cleanSlug = newPageSlug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '')
+    const pageItem: LabPageItem = {
+      id: 'page_' + Date.now().toString(36),
+      title: newPageTitle.trim(),
+      slug: cleanSlug,
+      seo_description: newPageSeo.trim() || newPageTitle.trim(),
+      published: true,
+    }
+    setConfig((prev) => ({
+      ...prev,
+      publicacao: {
+        ...prev.publicacao,
+        pages: [...(prev.publicacao.pages || []), pageItem],
+      },
+    }))
+    setNewPageTitle('')
+    setNewPageSlug('')
+    setNewPageSeo('')
+    markDirty()
+    toast.success(`Página "${pageItem.title}" criada com sucesso!`)
+  }
+
+  // Deletar Página
+  const handleDeletePage = (pageId: string) => {
+    setConfig((prev) => ({
+      ...prev,
+      publicacao: {
+        ...prev.publicacao,
+        pages: prev.publicacao.pages.filter((p) => p.id !== pageId),
+      },
+    }))
+    markDirty()
+  }
+
+  // Filtragem de Logs
+  const filteredLogs = useMemo(() => {
+    return logs.filter((log) => {
+      const matchSearch =
+        !logsSearch.trim() ||
+        log.event?.toLowerCase().includes(logsSearch.toLowerCase()) ||
+        log.request_id?.toLowerCase().includes(logsSearch.toLowerCase()) ||
+        JSON.stringify(log.payload || {})
+          .toLowerCase()
+          .includes(logsSearch.toLowerCase())
+
+      if (!matchSearch) return false
+
+      if (logsFilterStatus === 'simulated') return log.simulated
+      if (logsFilterStatus === 'real') return !log.simulated
+      if (logsFilterStatus === '200') return log.status_code === 200
+      if (logsFilterStatus === 'error') return log.status_code !== 200
+
+      return true
+    })
+  }, [logs, logsSearch, logsFilterStatus])
+
+  // Exportar Logs CSV / JSON
+  const handleExportLogs = (format: 'csv' | 'json') => {
+    if (format === 'json') {
+      const dataStr =
+        'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(filteredLogs, null, 2))
+      const anchor = document.createElement('a')
+      anchor.setAttribute('href', dataStr)
+      anchor.setAttribute('download', `lab-logs-${labSlug}-${Date.now()}.json`)
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+    } else {
+      const header = 'ID,Evento,Request_ID,Simulado,Status,Data\n'
+      const rows = filteredLogs
+        .map(
+          (l) =>
+            `"${l.id}","${l.event}","${l.request_id}","${l.simulated ? 'SIM' : 'NÃO'}","${l.status_code}","${l.created}"`,
+        )
+        .join('\n')
+      const dataStr = 'data:text/csv;charset=utf-8,' + encodeURIComponent(header + rows)
+      const anchor = document.createElement('a')
+      anchor.setAttribute('href', dataStr)
+      anchor.setAttribute('download', `lab-logs-${labSlug}-${Date.now()}.csv`)
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+    }
+    toast.success(`Logs exportados em formato ${format.toUpperCase()}!`)
+  }
+
+  if (!open) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl border border-violet-100 dark:border-violet-900/40 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden text-neutral-800 dark:text-neutral-100">
+        {/* ====================================================================
+            BARRA SUPERIOR: Admin Master / Painel administrativo avançado — acesso restrito
+            ==================================================================== */}
+        <div className="px-6 pt-5 pb-3 border-b border-neutral-100 dark:border-neutral-800 flex-shrink-0 bg-neutral-50/50 dark:bg-neutral-900/50">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shadow-violet-200">
+                ⚙️
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-400 bg-violet-100 dark:bg-violet-950/60 px-2 py-0.5 rounded-md">
+                    Admin Master
+                  </span>
+                  <h2 className="text-lg font-bold tracking-tight text-neutral-900 dark:text-white">
+                    Labs Prático — Configuração do Laboratório
+                  </h2>
+                  {isDirty && (
+                    <Badge
+                      variant="outline"
+                      className="bg-amber-100 text-amber-800 border-amber-300 font-semibold text-[11px] px-2 py-0.5 rounded-full"
+                    >
+                      Alterações não salvas
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                  Painel administrativo avançado — acesso restrito
+                </p>
+              </div>
+            </div>
+
+            {/* Ações da Barra: Restaurar, Exportar, Importar, Salvar */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRestoreDefaults}
+                className="text-xs h-9 border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl gap-1.5"
+                title="Voltar aos padrões de fábrica"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restaurar</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleExportJson}
+                className="text-xs h-9 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 rounded-xl gap-1.5"
+                title="Exportar configuração em JSON"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Exportar (JSON)</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                className="text-xs h-9 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 rounded-xl gap-1.5"
+                title="Importar arquivo JSON de configuração"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Importar (JSON)</span>
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json"
+                onChange={handleImportJson}
+                className="hidden"
+              />
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSave}
+                disabled={isSaving}
+                className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-sm shadow-violet-200 gap-1.5"
+              >
+                <Save className="w-4 h-4" />
+                <span>{isSaving ? 'Salvando...' : 'Salvar'}</span>
+              </Button>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 p-2 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
+                title="Fechar"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* ====================================================================
+              CARTÕES-RESUMO REAIS (Programas / Módulos / Lições / Recursos Ativos)
+              ==================================================================== */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+            <div className="bg-white dark:bg-neutral-800/80 p-3 rounded-xl border border-violet-100 dark:border-violet-900/30 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold text-neutral-500 uppercase">Programas</p>
+                <p className="text-lg font-black text-violet-700 dark:text-violet-400">
+                  {metrics.programas_count}
+                </p>
+              </div>
+              <span className="text-xl">📚</span>
+            </div>
+
+            <div className="bg-white dark:bg-neutral-800/80 p-3 rounded-xl border border-violet-100 dark:border-violet-900/30 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold text-neutral-500 uppercase">Módulos</p>
+                <p className="text-lg font-black text-neutral-900 dark:text-white">
+                  {metrics.modulos_count}
+                </p>
+              </div>
+              <span className="text-xl">🗂️</span>
+            </div>
+
+            <div className="bg-white dark:bg-neutral-800/80 p-3 rounded-xl border border-violet-100 dark:border-violet-900/30 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold text-neutral-500 uppercase">
+                  Lições Totais
+                </p>
+                <p className="text-lg font-black text-neutral-900 dark:text-white">
+                  {metrics.licoes_count}
+                </p>
+              </div>
+              <span className="text-xl">⌨️</span>
+            </div>
+
+            <div className="bg-white dark:bg-neutral-800/80 p-3 rounded-xl border border-violet-100 dark:border-violet-900/30 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold text-neutral-500 uppercase">
+                  Recursos Ativos
+                </p>
+                <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">
+                  {metrics.recursos_ativos_count}
+                </p>
+              </div>
+              <span className="text-xl">⚡</span>
+            </div>
+          </div>
+
+          {/* ====================================================================
+              BARRA DE ABAS (11 Abas: Geral, Programas, Tema, Recursos, Avançado, Gamificação, Downloads, Pedagógico, Professor, Admin Master, Publicação)
+              ==================================================================== */}
+          <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-semibold">
+            {[
+              { id: 'geral', label: 'Geral', icon: Sliders },
+              { id: 'programas', label: 'Programas', icon: Layers },
+              { id: 'tema', label: 'Tema', icon: Palette },
+              { id: 'recursos', label: 'Recursos', icon: Settings },
+              { id: 'avancado', label: 'Avançado', icon: FileCode },
+              { id: 'gamificacao', label: 'Gamificação', icon: Award },
+              { id: 'downloads', label: 'Downloads', icon: Download },
+              { id: 'pedagogico', label: 'Pedagógico', icon: BookOpen },
+              { id: 'professor', label: 'Professor', icon: GraduationCap },
+              { id: 'admin_master', label: 'Admin Master', icon: ShieldAlert },
+              { id: 'publicacao', label: 'Publicação e Páginas', icon: Globe },
+            ].map((tab) => {
+              const Icon = tab.icon
+              const isActive = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as LabConfigTab)}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full transition-all whitespace-nowrap text-xs font-semibold ${
+                    isActive
+                      ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-violet-700 text-white shadow-md shadow-violet-200 font-bold'
+                      : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{tab.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* ====================================================================
+            CORPO / CONTEÚDO DAS ABAS
+            ==================================================================== */}
+        <div className="p-6 overflow-y-auto flex-1 space-y-6">
+          {/* 1. ABA GERAL */}
+          {activeTab === 'geral' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span>⚙️</span> Identificação e Dados Principais do Laboratório
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Nome do Laboratório</Label>
+                    <Input
+                      value={name}
+                      onChange={(e) => {
+                        setName(e.target.value)
+                        markDirty()
+                      }}
+                      placeholder="Ex: Lab de Digitação CtOnline"
+                      className="text-xs h-10"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Identificador Único (Slug)</Label>
+                    <Input
+                      value={labSlug}
+                      onChange={(e) => {
+                        setLabSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
+                        markDirty()
+                      }}
+                      placeholder="Ex: digitacao"
+                      className="text-xs h-10 font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs font-bold">Turma Padrão Associada</Label>
+                    <Input
+                      value={defaultClass}
+                      onChange={(e) => {
+                        setDefaultClass(e.target.value)
+                        markDirty()
+                      }}
+                      placeholder="Ex: Turma Alpha — Digitação Profissional"
+                      className="text-xs h-10"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs font-bold">Descrição Geral do Lab</Label>
+                    <Textarea
+                      value={description}
+                      onChange={(e) => {
+                        setDescription(e.target.value)
+                        markDirty()
+                      }}
+                      rows={3}
+                      placeholder="Descreva a finalidade prática do laboratório..."
+                      className="text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Preferências de Sessão e Digitação */}
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span>⌨️</span> Preferências de Digitação e Feedback em Tempo Real
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Layout do Teclado</Label>
+                    <Select
+                      value={config.geral.keyboard_layout}
+                      onValueChange={(val: any) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          geral: { ...prev.geral, keyboard_layout: val },
+                        }))
+                        markDirty()
+                      }}
+                    >
+                      <SelectTrigger className="text-xs h-10">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ABNT2">ABNT2 (Brasil com tecla Ç)</SelectItem>
+                        <SelectItem value="US">US Internacional</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Tempo Padrão da Sessão (segundos)</Label>
+                    <Input
+                      type="number"
+                      value={config.geral.timer_seconds}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          geral: { ...prev.geral, timer_seconds: Number(e.target.value) },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Volume dos Sons (%)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={config.geral.sound_volume}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          geral: { ...prev.geral, sound_volume: Number(e.target.value) },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold cursor-pointer">
+                        Teclado Virtual Interativo
+                      </Label>
+                      <p className="text-[11px] text-neutral-500">
+                        Exibir teclado na tela com guia das mãos
+                      </p>
+                    </div>
+                    <Switch
+                      checked={config.geral.virtual_keyboard_visible}
+                      onCheckedChange={(val) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          geral: { ...prev.geral, virtual_keyboard_visible: val },
+                        }))
+                        markDirty()
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold cursor-pointer">
+                        Destacar Próxima Tecla
+                      </Label>
+                      <p className="text-[11px] text-neutral-500">
+                        Realce visual na tecla esperada
+                      </p>
+                    </div>
+                    <Switch
+                      checked={config.geral.highlight_key}
+                      onCheckedChange={(val) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          geral: { ...prev.geral, highlight_key: val },
+                        }))
+                        markDirty()
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold cursor-pointer">
+                        Métricas WPM em Tempo Real
+                      </Label>
+                      <p className="text-[11px] text-neutral-500">
+                        Calcular palavras por minuto ao digitar
+                      </p>
+                    </div>
+                    <Switch
+                      checked={config.geral.live_wpm}
+                      onCheckedChange={(val) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          geral: { ...prev.geral, live_wpm: val },
+                        }))
+                        markDirty()
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold cursor-pointer">
+                        Penalidade de Backspace
+                      </Label>
+                      <p className="text-[11px] text-neutral-500">
+                        Corrigir erros afeta índice de precisão
+                      </p>
+                    </div>
+                    <Switch
+                      checked={config.geral.backspace_penalty}
+                      onCheckedChange={(val) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          geral: { ...prev.geral, backspace_penalty: val },
+                        }))
+                        markDirty()
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. ABA PROGRAMAS */}
+          {activeTab === 'programas' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-base font-bold text-neutral-900 dark:text-white">
+                      Programas de Treinamento Estruturados
+                    </h3>
+                    <p className="text-xs text-neutral-500">
+                      Defina os módulos e lições de cada etapa da jornada de digitação.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const newProg: LabProgramItem = {
+                        id: 'prog_' + Date.now().toString(36),
+                        name: 'Novo Programa de Digitação',
+                        total_modules: 3,
+                        lessons_count: 12,
+                        active: true,
+                      }
+                      setConfig((prev) => ({
+                        ...prev,
+                        programas: [...(prev.programas || []), newProg],
+                      }))
+                      markDirty()
+                    }}
+                    className="bg-violet-600 hover:bg-violet-700 text-white text-xs rounded-xl"
+                  >
+                    <Plus className="w-4 h-4 mr-1" /> Adicionar Programa
+                  </Button>
+                </div>
+
+                <div className="space-y-3">
+                  {config.programas?.map((prog, idx) => (
+                    <div
+                      key={prog.id}
+                      className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 flex-1">
+                        <span className="w-8 h-8 rounded-xl bg-violet-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <div className="flex-1 space-y-1">
+                          <Input
+                            value={prog.name}
+                            onChange={(e) => {
+                              const updated = [...config.programas]
+                              updated[idx].name = e.target.value
+                              setConfig((prev) => ({ ...prev, programas: updated }))
+                              markDirty()
+                            }}
+                            className="font-bold text-xs h-8 bg-white dark:bg-neutral-900"
+                          />
+                          <div className="flex items-center gap-3 text-xs text-neutral-500">
+                            <span className="flex items-center gap-1">
+                              Módulos:
+                              <input
+                                type="number"
+                                min={1}
+                                value={prog.total_modules}
+                                onChange={(e) => {
+                                  const updated = [...config.programas]
+                                  updated[idx].total_modules = Number(e.target.value)
+                                  setConfig((prev) => ({ ...prev, programas: updated }))
+                                  markDirty()
+                                }}
+                                className="w-14 text-center border rounded bg-white dark:bg-neutral-900 px-1 py-0.5 text-xs font-bold"
+                              />
+                            </span>
+                            <span>·</span>
+                            <span className="flex items-center gap-1">
+                              Lições:
+                              <input
+                                type="number"
+                                min={1}
+                                value={prog.lessons_count}
+                                onChange={(e) => {
+                                  const updated = [...config.programas]
+                                  updated[idx].lessons_count = Number(e.target.value)
+                                  setConfig((prev) => ({ ...prev, programas: updated }))
+                                  markDirty()
+                                }}
+                                className="w-14 text-center border rounded bg-white dark:bg-neutral-900 px-1 py-0.5 text-xs font-bold"
+                              />
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2">
+                          <Label className="text-xs">Ativo</Label>
+                          <Switch
+                            checked={prog.active}
+                            onCheckedChange={(val) => {
+                              const updated = [...config.programas]
+                              updated[idx].active = val
+                              setConfig((prev) => ({ ...prev, programas: updated }))
+                              markDirty()
+                            }}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = config.programas.filter((_, i) => i !== idx)
+                            setConfig((prev) => ({ ...prev, programas: updated }))
+                            markDirty()
+                          }}
+                          className="text-neutral-400 hover:text-red-600 p-1"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 3. ABA TEMA */}
+          {activeTab === 'tema' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span>🎨</span> Identidade Visual e Cores do Portal (#8b5cf6)
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Cor Primária (Portal Roxo)</Label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={config.tema.primary_color || '#8b5cf6'}
+                        onChange={(e) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            tema: { ...prev.tema, primary_color: e.target.value },
+                          }))
+                          markDirty()
+                        }}
+                        className="w-10 h-10 rounded-lg cursor-pointer border-0 p-0"
+                      />
+                      <Input
+                        value={config.tema.primary_color}
+                        onChange={(e) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            tema: { ...prev.tema, primary_color: e.target.value },
+                          }))
+                          markDirty()
+                        }}
+                        className="text-xs font-mono h-10"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Cor Secundária</Label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={config.tema.secondary_color || '#a855f7'}
+                        onChange={(e) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            tema: { ...prev.tema, secondary_color: e.target.value },
+                          }))
+                          markDirty()
+                        }}
+                        className="w-10 h-10 rounded-lg cursor-pointer border-0 p-0"
+                      />
+                      <Input
+                        value={config.tema.secondary_color}
+                        onChange={(e) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            tema: { ...prev.tema, secondary_color: e.target.value },
+                          }))
+                          markDirty()
+                        }}
+                        className="text-xs font-mono h-10"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Cor de Destaque (Accent)</Label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={config.tema.accent_color || '#ec4899'}
+                        onChange={(e) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            tema: { ...prev.tema, accent_color: e.target.value },
+                          }))
+                          markDirty()
+                        }}
+                        className="w-10 h-10 rounded-lg cursor-pointer border-0 p-0"
+                      />
+                      <Input
+                        value={config.tema.accent_color}
+                        onChange={(e) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            tema: { ...prev.tema, accent_color: e.target.value },
+                          }))
+                          markDirty()
+                        }}
+                        className="text-xs font-mono h-10"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Tipografia Principal</Label>
+                    <Input
+                      value={config.tema.font_family}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          tema: { ...prev.tema, font_family: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Arredondamento dos Cards</Label>
+                    <Input
+                      value={config.tema.card_border_radius}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          tema: { ...prev.tema, card_border_radius: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+                </div>
+
+                {/* Demonstração visual do tema */}
+                <div
+                  className="p-5 rounded-2xl border flex items-center justify-between text-white"
+                  style={{
+                    backgroundColor: config.tema.primary_color || '#8b5cf6',
+                    borderRadius: config.tema.card_border_radius || '16px',
+                  }}
+                >
+                  <div>
+                    <h4 className="font-bold text-sm">Pré-visualização do Tema</h4>
+                    <p className="text-xs opacity-90">
+                      Roxo institucional do portal Comunidade MudarCurso com suporte claro e escuro.
+                    </p>
+                  </div>
+                  <span
+                    className="px-3 py-1 rounded-full text-xs font-black"
+                    style={{ backgroundColor: config.tema.accent_color || '#ec4899' }}
+                  >
+                    Destaque WPM
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 4. ABA RECURSOS */}
+          {activeTab === 'recursos' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-6">
+                <div>
+                  <h3 className="text-base font-bold text-neutral-900 dark:text-white">
+                    Recursos Técnicos do Laboratório Interativo
+                  </h3>
+                  <p className="text-xs text-neutral-500">
+                    Ative ou desative os módulos do laboratório conforme o perfil de aprendizagem.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Cronômetro e Tempo */}
+                  <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Timer className="w-4 h-4 text-violet-600" />
+                        <h4 className="text-xs font-bold">Cronômetro e Tempo</h4>
+                      </div>
+                      <Switch
+                        checked={config.recursos.cronometro.enabled}
+                        onCheckedChange={(val) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            recursos: {
+                              ...prev.recursos,
+                              cronometro: { ...prev.recursos.cronometro, enabled: val },
+                            },
+                          }))
+                          markDirty()
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-neutral-500">
+                      Contagem regressiva sonora e interrupção automática ao término da frase.
+                    </p>
+                  </div>
+
+                  {/* Teclado Virtual / ABNT2 */}
+                  <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Keyboard className="w-4 h-4 text-violet-600" />
+                        <h4 className="text-xs font-bold">Teclado Virtual / ABNT2</h4>
+                      </div>
+                      <Switch
+                        checked={config.recursos.teclado_virtual.enabled}
+                        onCheckedChange={(val) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            recursos: {
+                              ...prev.recursos,
+                              teclado_virtual: { ...prev.recursos.teclado_virtual, enabled: val },
+                            },
+                          }))
+                          markDirty()
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-neutral-500">
+                      Exibição dos dedos corretos para cada tecla na norma ABNT2 com a letra Ç.
+                    </p>
+                  </div>
+
+                  {/* Sons e Áudio */}
+                  <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Volume2 className="w-4 h-4 text-violet-600" />
+                        <h4 className="text-xs font-bold">Sons e Áudio</h4>
+                      </div>
+                      <Switch
+                        checked={config.recursos.sons_audio.enabled}
+                        onCheckedChange={(val) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            recursos: {
+                              ...prev.recursos,
+                              sons_audio: { ...prev.recursos.sons_audio, enabled: val },
+                            },
+                          }))
+                          markDirty()
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-neutral-500">
+                      Efeito de clique mecânico em cada tecla e alerta sonoro de erro.
+                    </p>
+                  </div>
+
+                  {/* Sessão e Fluxo de Estudo */}
+                  <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Workflow className="w-4 h-4 text-violet-600" />
+                        <h4 className="text-xs font-bold">Sessão e Fluxo de Estudo</h4>
+                      </div>
+                      <Switch
+                        checked={config.recursos.sessao_fluxo.auto_advance}
+                        onCheckedChange={(val) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            recursos: {
+                              ...prev.recursos,
+                              sessao_fluxo: { ...prev.recursos.sessao_fluxo, auto_advance: val },
+                            },
+                          }))
+                          markDirty()
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-neutral-500">
+                      Avanço automático de lição ao atingir o percentual mínimo de 90% de precisão.
+                    </p>
+                  </div>
+
+                  {/* Acessibilidade */}
+                  <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Eye className="w-4 h-4 text-violet-600" />
+                        <h4 className="text-xs font-bold">Acessibilidade</h4>
+                      </div>
+                      <Switch
+                        checked={config.recursos.acessibilidade.high_contrast}
+                        onCheckedChange={(val) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            recursos: {
+                              ...prev.recursos,
+                              acessibilidade: {
+                                ...prev.recursos.acessibilidade,
+                                high_contrast: val,
+                              },
+                            },
+                          }))
+                          markDirty()
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-neutral-500">
+                      Modo de alto contraste, foco ampliado e suporte para leitores de tela.
+                    </p>
+                  </div>
+
+                  {/* Conectividade */}
+                  <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Wifi className="w-4 h-4 text-violet-600" />
+                        <h4 className="text-xs font-bold">Conectividade & Modo Offline</h4>
+                      </div>
+                      <Switch
+                        checked={config.recursos.conectividade.offline_mode}
+                        onCheckedChange={(val) => {
+                          setConfig((prev) => ({
+                            ...prev,
+                            recursos: {
+                              ...prev.recursos,
+                              conectividade: {
+                                ...prev.recursos.conectividade,
+                                offline_mode: val,
+                              },
+                            },
+                          }))
+                          markDirty()
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-neutral-500">
+                      Cache local de lições e ressincronização automática com o servidor.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 5. ABA AVANÇADO (Webhook, LMS, WhatsApp, GA4, Payload & Logs) */}
+          {activeTab === 'avancado' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              {/* Card Webhook & Integrações */}
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                    <span>🔌</span> Webhook, LMS, WhatsApp & GA4
+                  </h3>
+                  <Badge className="bg-purple-100 text-purple-700 border-purple-200">
+                    Modo Simulação Disponível
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs font-bold">URL do Webhook do Laboratório</Label>
+                    <Input
+                      value={config.avancado.webhook_url}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          avancado: { ...prev.avancado, webhook_url: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      placeholder="https://api.exemplo.com/hooks/lab"
+                      className="text-xs h-10 font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Chave Secreta (Secret)</Label>
+                    <Input
+                      type="password"
+                      value={config.avancado.webhook_secret}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          avancado: { ...prev.avancado, webhook_secret: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10 font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">ID de Medição GA4</Label>
+                    <Input
+                      value={config.avancado.ga4_measurement_id}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          avancado: { ...prev.avancado, ga4_measurement_id: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      placeholder="G-XXXXXXXXXX"
+                      className="text-xs h-10 font-mono"
+                    />
+                  </div>
+                </div>
+
+                {/* Toggles das Integrações */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/40">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold cursor-pointer">Modo Simulação</Label>
+                      <p className="text-[10px] text-violet-700 dark:text-violet-300">
+                        Grava log sem tráfego externo
+                      </p>
+                    </div>
+                    <Switch
+                      checked={config.avancado.simulation_mode}
+                      onCheckedChange={(val) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          avancado: { ...prev.avancado, simulation_mode: val },
+                        }))
+                        markDirty()
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold cursor-pointer">Sincronização LMS</Label>
+                      <p className="text-[10px] text-neutral-500">Enviar notas e conclusão</p>
+                    </div>
+                    <Switch
+                      checked={config.avancado.lms_integration}
+                      onCheckedChange={(val) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          avancado: { ...prev.avancado, lms_integration: val },
+                        }))
+                        markDirty()
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold cursor-pointer">WhatsApp (Suri AI)</Label>
+                      <p className="text-[10px] text-neutral-500">Avisos e parabéns no WhatsApp</p>
+                    </div>
+                    <Switch
+                      checked={config.avancado.whatsapp_alerts}
+                      onCheckedChange={(val) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          avancado: { ...prev.avancado, whatsapp_alerts: val },
+                        }))
+                        markDirty()
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Pré-visualização do Payload e Botões de Teste */}
+                <div className="p-4 rounded-xl bg-neutral-900 text-neutral-100 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <FileCode className="w-4 h-4 text-violet-400" />
+                      <span className="text-xs font-bold">
+                        Pré-visualização do Payload (course.generated)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={handleCopyPayload}
+                        className="text-xs h-7 text-neutral-300 hover:text-white hover:bg-neutral-800 gap-1"
+                      >
+                        {copiedPayload ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>{copiedPayload ? 'Copiado!' : 'Copiar payload'}</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleTestWebhook}
+                        disabled={isTestingWebhook}
+                        className="bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold h-7 px-3 rounded-lg gap-1.5"
+                      >
+                        <Send className="w-3 h-3" />
+                        <span>
+                          {isTestingWebhook ? 'Enviando...' : 'Testar Webhook (conclusão de curso)'}
+                        </span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  <pre className="text-[11px] font-mono overflow-x-auto max-h-48 text-emerald-400 p-2 bg-neutral-950 rounded-lg">
+                    {JSON.stringify(samplePayloadCourseGenerated, null, 2)}
+                  </pre>
+                </div>
+              </div>
+
+              {/* Log do laboratório auditável */}
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                      <span>📜</span> Log do Laboratório (lab_event_logs)
+                    </h3>
+                    <p className="text-xs text-neutral-500">
+                      Auditoria completa de requisições, testes e disparos em tempo real.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleExportLogs('csv')}
+                      className="text-xs h-8 rounded-lg"
+                    >
+                      Exportar CSV
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleExportLogs('json')}
+                      className="text-xs h-8 rounded-lg"
+                    >
+                      Exportar JSON
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleClearLogs}
+                      className="text-xs h-8 rounded-lg text-red-600 hover:bg-red-50"
+                    >
+                      Limpar
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={refreshLogs}
+                      className="text-xs h-8 rounded-lg p-2"
+                      title="Atualizar logs"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isLoadingLogs ? 'animate-spin' : ''}`} />
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Filtros e Busca de Logs */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-neutral-400" />
+                    <Input
+                      value={logsSearch}
+                      onChange={(e) => setLogsSearch(e.target.value)}
+                      placeholder="Buscar por evento, request_id ou payload..."
+                      className="text-xs pl-8 h-9"
+                    />
+                  </div>
+                  <Select value={logsFilterStatus} onValueChange={setLogsFilterStatus}>
+                    <SelectTrigger className="text-xs h-9 w-44">
+                      <SelectValue placeholder="Filtrar status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos os logs</SelectItem>
+                      <SelectItem value="simulated">Somente simulados</SelectItem>
+                      <SelectItem value="real">Somente tráfego real</SelectItem>
+                      <SelectItem value="200">Sucesso (200 OK)</SelectItem>
+                      <SelectItem value="error">Erros</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Tabela de Logs */}
+                <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+                  {filteredLogs.length === 0 ? (
+                    <div className="p-10 text-center space-y-2">
+                      <p className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">
+                        Nenhum registro para os filtros atuais. Use os botões de teste para gerar
+                        registros auditáveis.
+                      </p>
+                      <p className="text-[11px] text-neutral-400">
+                        Disparos manuais ou via webhook são registrados automaticamente no banco de
+                        dados.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-neutral-100 dark:divide-neutral-800 max-h-72 overflow-y-auto">
+                      {filteredLogs.map((log) => (
+                        <div
+                          key={log.id}
+                          className="p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-neutral-50/50 dark:hover:bg-neutral-800/40"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <Badge
+                                className={
+                                  log.status_code === 200
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-red-600 text-white'
+                                }
+                              >
+                                {log.status_code || 200}
+                              </Badge>
+                              <span className="font-bold font-mono text-neutral-900 dark:text-white">
+                                {log.event}
+                              </span>
+                              {log.simulated && (
+                                <Badge variant="outline" className="text-[10px]">
+                                  Simulação
+                                </Badge>
+                              )}
+                              <span className="text-[11px] text-neutral-400 font-mono">
+                                {log.request_id}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-neutral-500">
+                              {log.delivery_info?.message ||
+                                log.delivery_info?.target_url ||
+                                'Log gerado pelo sistema'}
+                            </p>
+                          </div>
+                          <span className="text-[10px] text-neutral-400 font-mono shrink-0">
+                            {new Date(log.created).toLocaleString('pt-BR')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 6. ABA GAMIFICAÇÃO */}
+          {activeTab === 'gamificacao' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-6">
+                <div>
+                  <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                    <span>🏆</span> Gamificação e Recompensas
+                  </h3>
+                  <p className="text-xs text-neutral-500">
+                    Estimule a constância e velocidade com XP, Badges, Níveis e Streaks diários.
+                  </p>
+                </div>
+
+                {/* Cartões 0 Badges, 0 Recompensas, 0 Jogadores, 0 XP Total, 0 Nível Médio, 0 Streaks Ativos */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                  <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-xl border border-neutral-200 dark:border-neutral-800 text-center">
+                    <p className="text-[11px] font-semibold text-neutral-500 uppercase">Badges</p>
+                    <p className="text-lg font-black text-violet-700 dark:text-violet-400">
+                      0 Badges
+                    </p>
+                  </div>
+                  <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-xl border border-neutral-200 dark:border-neutral-800 text-center">
+                    <p className="text-[11px] font-semibold text-neutral-500 uppercase">
+                      Recompensas
+                    </p>
+                    <p className="text-lg font-black text-neutral-900 dark:text-white">
+                      0 Recompensas
+                    </p>
+                  </div>
+                  <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-xl border border-neutral-200 dark:border-neutral-800 text-center">
+                    <p className="text-[11px] font-semibold text-neutral-500 uppercase">
+                      Jogadores
+                    </p>
+                    <p className="text-lg font-black text-neutral-900 dark:text-white">
+                      0 Jogadores
+                    </p>
+                  </div>
+                  <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-xl border border-neutral-200 dark:border-neutral-800 text-center">
+                    <p className="text-[11px] font-semibold text-neutral-500 uppercase">XP Total</p>
+                    <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">
+                      0 XP Total
+                    </p>
+                  </div>
+                  <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-xl border border-neutral-200 dark:border-neutral-800 text-center">
+                    <p className="text-[11px] font-semibold text-neutral-500 uppercase">
+                      Nível Médio
+                    </p>
+                    <p className="text-lg font-black text-neutral-900 dark:text-white">
+                      0 Nível Médio
+                    </p>
+                  </div>
+                  <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-xl border border-neutral-200 dark:border-neutral-800 text-center">
+                    <p className="text-[11px] font-semibold text-neutral-500 uppercase">
+                      Streaks Ativos
+                    </p>
+                    <p className="text-lg font-black text-amber-600 dark:text-amber-400">
+                      0 Streaks Ativos
+                    </p>
+                  </div>
+                </div>
+
+                {/* Toggles e Configurações de XP */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">XP Base por Lição Concluída</Label>
+                    <Input
+                      type="number"
+                      value={config.gamificacao.xp_per_lesson}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          gamificacao: {
+                            ...prev.gamificacao,
+                            xp_per_lesson: Number(e.target.value),
+                          },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">
+                      Bônus de Velocidade (WPM acima da meta)
+                    </Label>
+                    <Input
+                      type="number"
+                      value={config.gamificacao.bonus_speed_xp}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          gamificacao: {
+                            ...prev.gamificacao,
+                            bonus_speed_xp: Number(e.target.value),
+                          },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Bônus de Ofensiva (Streak Diário)</Label>
+                    <Input
+                      type="number"
+                      value={config.gamificacao.bonus_streak_xp}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          gamificacao: {
+                            ...prev.gamificacao,
+                            bonus_streak_xp: Number(e.target.value),
+                          },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold cursor-pointer">
+                        Sistema de Badges & Conquistas
+                      </Label>
+                      <p className="text-[11px] text-neutral-500">
+                        Destravar medalhas por marcos de WPM
+                      </p>
+                    </div>
+                    <Switch
+                      checked={config.gamificacao.badges_enabled}
+                      onCheckedChange={(val) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          gamificacao: { ...prev.gamificacao, badges_enabled: val },
+                        }))
+                        markDirty()
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold cursor-pointer">
+                        Ranking e Leaderboard
+                      </Label>
+                      <p className="text-[11px] text-neutral-500">
+                        Listar os melhores digitadores no portal
+                      </p>
+                    </div>
+                    <Switch
+                      checked={config.gamificacao.leaderboard_enabled}
+                      onCheckedChange={(val) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          gamificacao: { ...prev.gamificacao, leaderboard_enabled: val },
+                        }))
+                        markDirty()
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 7. ABA DOWNLOADS */}
+          {activeTab === 'downloads' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span>📥</span> Pacotes de Download e Materiais Complementares
+                </h3>
+                <p className="text-xs text-neutral-500">
+                  Arquivos prontos para impressão, tabelas de atalhos e apostilas do aluno.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-bold">Guia de Teclado ABNT2 (PDF)</h4>
+                      <p className="text-[11px] text-neutral-500">
+                        Mapa anatômico dos dedos e teclas
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => toast.info('Download do mapa de teclado ABNT2 iniciado.')}
+                      className="text-xs"
+                    >
+                      Baixar PDF
+                    </Button>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-bold">Ficha de Acompanhamento de WPM</h4>
+                      <p className="text-[11px] text-neutral-500">
+                        Gráfico de evolução semanal para o aluno
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => toast.info('Download da ficha de acompanhamento iniciado.')}
+                      className="text-xs"
+                    >
+                      Baixar XLS
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 8. ABA PEDAGÓGICO */}
+          {activeTab === 'pedagogico' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span>📖</span> Parâmetros Pedagógicos do Laboratório
+                </h3>
+
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Avaliação e Critérios</Label>
+                    <Textarea
+                      value={config.pedagogico.avaliacao_criterios}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          pedagogico: { ...prev.pedagogico, avaliacao_criterios: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      rows={2}
+                      className="text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Ementa Oficial</Label>
+                    <Textarea
+                      value={config.pedagogico.ementa}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          pedagogico: { ...prev.pedagogico, ementa: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      rows={3}
+                      className="text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Bibliografia Recomendada</Label>
+                    <Textarea
+                      value={config.pedagogico.bibliografia}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          pedagogico: { ...prev.pedagogico, bibliografia: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      rows={2}
+                      className="text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Materiais Complementares</Label>
+                    <Textarea
+                      value={config.pedagogico.materiais}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          pedagogico: { ...prev.pedagogico, materiais: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      rows={2}
+                      className="text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Pré-requisitos Técnicos</Label>
+                    <Textarea
+                      value={config.pedagogico.pre_requisitos}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          pedagogico: { ...prev.pedagogico, pre_requisitos: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      rows={2}
+                      className="text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 9. ABA PROFESSOR */}
+          {activeTab === 'professor' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span>👨‍🏫</span> Orientações e Suporte do Professor / Instrutor
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Professor / Responsável Técnico</Label>
+                    <Input
+                      value={config.professor.responsavel}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          professor: { ...prev.professor, responsavel: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">E-mail de Suporte Pedagógico</Label>
+                    <Input
+                      value={config.professor.contato_suporte}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          professor: { ...prev.professor, contato_suporte: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs font-bold">
+                      Orientações aos Instrutores da Unidade
+                    </Label>
+                    <Textarea
+                      value={config.professor.orientacoes}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          professor: { ...prev.professor, orientacoes: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      rows={3}
+                      className="text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 10. ABA ADMIN MASTER (RBAC + Plataforma) */}
+          {activeTab === 'admin_master' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              {/* Configurações da Plataforma */}
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span>🏢</span> Configurações da Plataforma e Instituição
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Nome da Instituição</Label>
+                    <Input
+                      value={config.admin_master.institution_name}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          admin_master: { ...prev.admin_master, institution_name: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">CNPJ da Instituição</Label>
+                    <Input
+                      value={config.admin_master.cnpj}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          admin_master: { ...prev.admin_master, cnpj: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10 font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">URL do Logo</Label>
+                    <Input
+                      value={config.admin_master.logo_url}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          admin_master: { ...prev.admin_master, logo_url: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10 font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">URL do Favicon</Label>
+                    <Input
+                      value={config.admin_master.favicon_url}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          admin_master: { ...prev.admin_master, favicon_url: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10 font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs font-bold">Texto do Rodapé Oficial</Label>
+                    <Input
+                      value={config.admin_master.footer_text}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          admin_master: { ...prev.admin_master, footer_text: e.target.value },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Matriz RBAC */}
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span>🛡️</span> Matriz de Controle de Acesso (RBAC)
+                </h3>
+                <p className="text-xs text-neutral-500">
+                  Permissões por papel (admin_master, admin, instructor, pedagogico, student,
+                  visitor).
+                </p>
+
+                <div className="divide-y divide-neutral-100 dark:divide-neutral-800 border rounded-xl overflow-hidden">
+                  {config.admin_master.rbac_roles?.map((roleItem) => (
+                    <div
+                      key={roleItem.role}
+                      className="p-3.5 flex items-center justify-between text-xs hover:bg-neutral-50 dark:hover:bg-neutral-800/40"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-neutral-900 dark:text-white">
+                            {roleItem.label}
+                          </span>
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            {roleItem.role}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-neutral-500 mt-0.5">
+                          Permissões ativas: {roleItem.permissions.join(', ')}
+                        </p>
+                      </div>
+                      <Badge className="bg-emerald-600 text-white text-[10px]">Autorizado</Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 11. ABA PUBLICAÇÃO E PÁGINAS */}
+          {activeTab === 'publicacao' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              {/* Card de Publicação Oficial */}
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                      <span>🌐</span> Publicação e Disponibilidade do Laboratório
+                    </h3>
+                    <p className="text-xs text-neutral-500">
+                      Controle de visibilidade pública e link de acesso aos alunos.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setIsPublished(!isPublished)
+                        markDirty()
+                        toast.success(
+                          !isPublished
+                            ? 'Laboratório marcado como publicado!'
+                            : 'Laboratório despublicado (visível apenas para admins).',
+                        )
+                      }}
+                      className={
+                        isPublished
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white text-xs rounded-xl font-bold'
+                          : 'bg-violet-600 hover:bg-violet-700 text-white text-xs rounded-xl font-bold'
+                      }
+                    >
+                      {isPublished ? '✓ Publicado' : 'Publicar laboratório'}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleCopyLink}
+                      className="text-xs h-9 rounded-xl gap-1.5"
+                    >
+                      {copiedLink ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      <span>{copiedLink ? 'Link copiado!' : 'Copiar link'}</span>
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Status de Publicação Banner */}
+                <div
+                  className={`p-4 rounded-xl border flex items-center justify-between text-xs ${
+                    isPublished
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    {isPublished ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 text-amber-600" />
+                    )}
+                    <span className="font-semibold">
+                      {isPublished
+                        ? 'Laboratório publicado — acessível para os alunos matriculados.'
+                        : 'Ainda não publicado — visível apenas para administradores.'}
+                    </span>
+                  </div>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    /typing-lab
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Slug Público</Label>
+                    <Input
+                      value={config.publicacao.slug}
+                      onChange={(e) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          publicacao: {
+                            ...prev.publicacao,
+                            slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
+                          },
+                        }))
+                        markDirty()
+                      }}
+                      className="text-xs h-10 font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Regra de Visibilidade</Label>
+                    <Select
+                      value={config.publicacao.visibility}
+                      onValueChange={(val: any) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          publicacao: { ...prev.publicacao, visibility: val },
+                        }))
+                        markDirty()
+                      }}
+                    >
+                      <SelectTrigger className="text-xs h-10">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="authenticated_only">
+                          Somente alunos autenticados
+                        </SelectItem>
+                        <SelectItem value="public">Público aberto</SelectItem>
+                        <SelectItem value="private">Privado (supervisores)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bloco Criar Nova Página */}
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span>📄</span> Páginas do Laboratório ({config.publicacao.pages?.length || 0})
+                </h3>
+
+                {/* Lista de Páginas Existentes */}
+                <div className="divide-y divide-neutral-100 dark:divide-neutral-800 border rounded-xl overflow-hidden">
+                  {config.publicacao.pages?.map((p) => (
+                    <div
+                      key={p.id}
+                      className="p-3.5 flex items-center justify-between text-xs hover:bg-neutral-50 dark:hover:bg-neutral-800/40"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-neutral-900 dark:text-white">
+                            {p.title}
+                          </span>
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            /{p.slug || 'home'}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-neutral-500">{p.seo_description}</p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Badge className="bg-emerald-600 text-white text-[10px]">Ativa</Badge>
+                        {p.slug !== '' && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePage(p.id)}
+                            className="text-neutral-400 hover:text-red-600 p-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Formulário Criar Nova Página */}
+                <div className="p-4 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/40 space-y-3">
+                  <h4 className="text-xs font-bold text-violet-950 dark:text-violet-200">
+                    Criar nova página
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] font-bold">Título da Página</Label>
+                      <Input
+                        value={newPageTitle}
+                        onChange={(e) => setNewPageTitle(e.target.value)}
+                        placeholder="Ex: Tabela de Atalhos Rápidos"
+                        className="text-xs h-9 bg-white dark:bg-neutral-900"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px] font-bold">Endereço (slug)</Label>
+                      <Input
+                        value={newPageSlug}
+                        onChange={(e) => setNewPageSlug(e.target.value)}
+                        placeholder="Ex: atalhos"
+                        className="text-xs h-9 font-mono bg-white dark:bg-neutral-900"
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="text-[11px] font-bold">Descrição (SEO)</Label>
+                      <Input
+                        value={newPageSeo}
+                        onChange={(e) => setNewPageSeo(e.target.value)}
+                        placeholder="Descrição para buscadores e pré-visualização..."
+                        className="text-xs h-9 bg-white dark:bg-neutral-900"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleAddPage}
+                      className="bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-lg h-8 px-4"
+                    >
+                      <Plus className="w-3.5 h-3.5 mr-1" />
+                      Criar página
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

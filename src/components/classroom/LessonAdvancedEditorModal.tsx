@@ -92,7 +92,8 @@ import { LabTemplatesModal } from './LabTemplatesModal'
 import { LabSectionsEditor } from './LabSectionsEditor'
 import { CourseSetupWizardModal } from './CourseSetupWizardModal'
 import { MagicAuthorModal } from './MagicAuthorModal'
-import { GraduationCap, ArrowUpDown, Bot, Wand2 } from 'lucide-react'
+import { LabPracticalConfigModal } from './LabPracticalConfigModal'
+import { GraduationCap, ArrowUpDown, Bot, Wand2, Sliders } from 'lucide-react'
 import { CourseModuleRecord } from '@/types/community'
 
 export type AdvancedEditorTab =
@@ -141,6 +142,9 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   // Conexão MagicAuthor ↔ Editor Avançado de Aula
   const [magicAuthorOpen, setMagicAuthorOpen] = useState(false)
   const [editorModulesList, setEditorModulesList] = useState<CourseModuleRecord[]>([])
+
+  // Modal Labs Prático — Configuração do Laboratório (CtOnline)
+  const [labPracticalConfigOpen, setLabPracticalConfigOpen] = useState(false)
 
   // Aba Básico
   const [title, setTitle] = useState('')
@@ -1587,6 +1591,18 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
             </div>
 
             <div className="flex items-center gap-2">
+              {/* Botão de Configuração do Laboratório (Labs Prático CtOnline) */}
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setLabPracticalConfigOpen(true)}
+                className="bg-gradient-to-r from-purple-700 to-violet-600 hover:from-purple-800 hover:to-violet-700 text-white font-bold rounded-lg h-9 px-3.5 gap-1.5 shadow-sm shadow-purple-300 border border-purple-400/30"
+                title="Abrir Painel Admin Master do Lab de Digitação CtOnline (Labs Prático)"
+              >
+                <Sliders className="w-4 h-4 text-violet-200" />
+                <span className="hidden sm:inline">Configuração do Laboratório</span>
+              </Button>
+
               {/* Botão destacado para conectar com o MagicAuthor */}
               <Button
                 type="button"
@@ -2117,6 +2133,17 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
 
                     {/* 4 Botões da Barra: Gerar em lote | Auditoria | Templates | Histórico */}
                     <div className="flex items-center gap-1.5 flex-wrap">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setLabPracticalConfigOpen(true)}
+                        className="border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100 text-xs h-8 rounded-lg font-bold"
+                        title="Configuração do Laboratório CtOnline (Labs Prático)"
+                      >
+                        <Sliders className="w-3.5 h-3.5 mr-1 text-purple-600" />
+                        <span>Configuração do Laboratório</span>
+                      </Button>
                       <Button
                         type="button"
                         variant="outline"
@@ -4892,6 +4919,15 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
             setIsDirty(false)
             toast.success('Conteúdo do MagicAuthor importado com sucesso para o Editor!')
           }
+        }}
+      />
+
+      {/* Modal Labs Prático — Configuração do Laboratório */}
+      <LabPracticalConfigModal
+        open={labPracticalConfigOpen}
+        onClose={() => setLabPracticalConfigOpen(false)}
+        onSaved={() => {
+          setSuccessNotice('Configurações do Laboratório CtOnline salvas com sucesso!')
         }}
       />
     </div>
