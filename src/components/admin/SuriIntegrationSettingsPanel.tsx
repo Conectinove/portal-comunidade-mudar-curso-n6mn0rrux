@@ -156,7 +156,6 @@ export function SuriIntegrationSettingsPanel() {
       if (tokenInput.trim()) {
         payload.token = tokenInput.trim()
       }
-
       const res = await testSuriConnection(payload)
       const nowStr = new Date().toLocaleTimeString('pt-BR')
       setTestResult({

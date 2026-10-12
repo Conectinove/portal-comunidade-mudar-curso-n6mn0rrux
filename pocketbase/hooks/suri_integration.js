@@ -178,7 +178,6 @@ routerAdd(
     }
 
     const body = e.requestInfo().body || {}
-
     let identifier = ($os.getenv('SURI_IDENTIFIER') || '').trim()
     let token = ($os.getenv('SURI_TOKEN') || $os.getenv('SURI_API_TOKEN') || '').trim()
     let endpoint = ($os.getenv('SURI_ENDPOINT') || '').trim()
@@ -466,23 +465,24 @@ routerAdd(
     }
 
     // Registrar o disparo na coleção whatsapp_messages
+    let savedMsgRecord = null
     try {
       const msgCol = $app.findCollectionByNameOrId('whatsapp_messages')
-      const logRec = new Record(msgCol)
-      logRec.set('provider', 'suri')
-      logRec.set('direction', 'outbound')
-      logRec.set('sender', defaultPhone || 'Suri Portal')
-      logRec.set('recipient', cleanPhone)
-      logRec.set('text', messageText)
-      logRec.set('channel', 'WhatsApp')
-      logRec.set('event_type', 'message')
-      logRec.set('status', sendSuccess ? 'sent' : 'failed')
-      logRec.set('raw_payload', {
+      savedMsgRecord = new Record(msgCol)
+      savedMsgRecord.set('provider', 'suri')
+      savedMsgRecord.set('direction', 'outbound')
+      savedMsgRecord.set('sender', defaultPhone || 'Suri Portal')
+      savedMsgRecord.set('recipient', cleanPhone)
+      savedMsgRecord.set('text', messageText)
+      savedMsgRecord.set('channel', 'WhatsApp')
+      savedMsgRecord.set('event_type', 'message')
+      savedMsgRecord.set('status', sendSuccess ? 'sent' : 'failed')
+      savedMsgRecord.set('raw_payload', {
         endpoint: usedUrl,
         status_code: lastStatusCode,
         response: lastResponse,
       })
-      $app.save(logRec)
+      $app.save(savedMsgRecord)
     } catch (saveLogErr) {
       console.warn('Erro ao gravar log de whatsapp_messages:', saveLogErr)
     }
