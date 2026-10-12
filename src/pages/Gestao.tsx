@@ -37,6 +37,7 @@ import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoT
 import { CadastrosPorOrigemPanel } from '@/components/admin/CadastrosPorOrigemPanel'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AdminLogoSettingsPanel } from '@/components/admin/AdminLogoSettingsPanel'
+import { AdminMarketingAiToolsTab } from '@/components/admin/AdminMarketingAiToolsTab'
 import { AccessDenied } from '@/components/common/AccessDenied'
 import { getUserPermissions } from '@/lib/roles'
 import { ModuloPedagogicoIntegrado } from '@/components/admin/matriculas/ModuloPedagogicoTab'
@@ -137,6 +138,7 @@ export default function Gestao() {
         'funil',
         'origem-cadastros',
         'onboarding',
+        'marketing-ai-tools',
       ]
     }
     if (isProfessor) {
@@ -152,6 +154,7 @@ export default function Gestao() {
         'funil',
         'origem-cadastros',
         'importar-alunos',
+        'marketing-ai-tools',
       ]
     }
     return []
@@ -1150,6 +1153,15 @@ export default function Gestao() {
             >
               <MessageSquare className="h-4 w-4 text-pink-500 data-[state=active]:text-white" />
               Onboarding
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isVendedor) && (
+            <TabsTrigger
+              value="marketing-ai-tools"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Sparkles className="h-4 w-4 text-purple-400 data-[state=active]:text-white" />🤖
+              Ferramentas de Marketing IA
             </TabsTrigger>
           )}
         </TabsList>
@@ -2597,6 +2609,15 @@ export default function Gestao() {
               enrollments={financialEnrollments.length > 0 ? financialEnrollments : enrollments}
               users={allUsers}
             />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA FERRAMENTAS DE MARKETING IA (PARTE 2 PENDENTE) */}
+        {/* ============================================================== */}
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="marketing-ai-tools" className="space-y-6">
+            <AdminMarketingAiToolsTab />
           </TabsContent>
         )}
       </Tabs>

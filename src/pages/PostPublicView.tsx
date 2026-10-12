@@ -34,7 +34,7 @@ import { getPostBySlug, togglePostLike } from '@/services/community'
 import type { PostBlockItem, PostEmbedItem, PostRecord } from '@/types/community'
 import { InteractiveBlockRenderer } from '@/components/community/InteractiveBlockRenderer'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 export default function PostPublicView() {
   const { slug } = useParams<{ slug: string }>()

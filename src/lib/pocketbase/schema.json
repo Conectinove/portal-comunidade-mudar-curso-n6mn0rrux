@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T21:00:06.864Z",
+  "generatedAt": "2026-10-12T21:17:45.792Z",
   "collections": [
     {
       "name": "users",
@@ -7825,6 +7825,303 @@
       "indexes": [
         "CREATE INDEX idx_nps_responses_survey ON nps_responses (survey)",
         "CREATE INDEX idx_nps_responses_user ON nps_responses (user)"
+      ]
+    },
+    {
+      "name": "marketing_ai_reports",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "periodo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "resumo_executivo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "melhores_paginas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recomendacoes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metricas_resumo",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conteudo_completo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_ai_reports_created ON marketing_ai_reports (created DESC)"]
+    },
+    {
+      "name": "marketing_campaigns",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "objetivo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "plataforma",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "orcamento_diario",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "orcamento_total",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duracao_dias",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "publico_alvo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "headline",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cta",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "segmentacao",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "landing_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "clicks_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conversoes_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_campaigns_status ON marketing_campaigns (status)",
+        "CREATE INDEX idx_campaigns_created ON marketing_campaigns (created DESC)"
+      ]
+    },
+    {
+      "name": "marketing_social_posts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "titulo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "texto",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "arquetipo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_agendada",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "data_formatada",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "hashtags",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "landing_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "auto_generated",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_social_posts_date ON marketing_social_posts (data_agendada)",
+        "CREATE INDEX idx_social_posts_status ON marketing_social_posts (status)"
       ]
     }
   ]

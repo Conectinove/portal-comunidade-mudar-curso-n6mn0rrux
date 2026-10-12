@@ -573,6 +573,15 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Construtor avançado de landing pages com SEO IA, preview e régua de follow-up',
   },
   {
+    id: 'marketing-ai-tools',
+    label: 'Ferramentas de Marketing IA',
+    category: 'crescimento',
+    icon: Sparkles,
+    isDirectLink: '/comunidade/admin?tab=landing-pages',
+    description:
+      'Relatório IA, Testes A/B, Otimizador de Budget, Gerador de Campanhas e Automação de Redes',
+  },
+  {
     id: 'checkout-config',
     label: 'Checkout & Landing Page',
     category: 'configuracoes',
