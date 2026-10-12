@@ -31,6 +31,124 @@ export interface LabRolePermission {
   permissions: string[]
 }
 
+export interface LabAvaliacaoConfig {
+  grading_system: 'percentual' | 'notas_0_10' | 'letras_af'
+  min_grade: number
+  quiz_attempts: number
+  quiz_time_limit: number
+  attendance_required: boolean
+  min_attendance: number
+  auto_certificate: boolean
+  min_progress: number
+}
+
+export interface LabTrilhaConfig {
+  sequential_modules: boolean
+  prerequisites: boolean
+  drip_content: boolean
+}
+
+export interface LabMetodologiaConfig {
+  competency_tracks: boolean
+  skill_mapping: boolean
+  peer_review: boolean
+  laboratories: boolean
+}
+
+export interface LabPortalConfig {
+  name: string
+  route: string
+  description: string
+  meta_title: string
+  meta_description: string
+  og_image: string
+  keywords: string
+  canonical_url: string
+  published: boolean
+  featured_home: boolean
+  noindex: boolean
+  tagline: string
+  welcome_message: string
+  logo_url: string
+  favicon_url: string
+  whatsapp: string
+  contact_email: string
+  course_ids: string
+  max_students: number
+  timezone: string
+  language: string
+  maintenance_mode: boolean
+}
+
+export interface LabPortalTemaConfig {
+  palette: string
+  primary_color: string
+  accent_color: string
+  display_font: string
+  body_font: string
+  base_font_size: number
+}
+
+export interface LabPortalLayoutConfig {
+  border_radius: number
+  density: 'confortavel' | 'compacta'
+  hero_style: 'gradiente' | 'solido' | 'imagem'
+  card_style: 'elevado' | 'plano' | 'contorno'
+  nav_position: 'topo' | 'lateral'
+  dark_mode_default: boolean
+  animations: boolean
+}
+
+export interface LabPortalCodigoConfig {
+  custom_css: string
+  header_script: string
+  footer_script: string
+}
+
+export interface LabModulosConfig {
+  // Núcleo Educacional
+  quizzes_interativos: boolean
+  certificados: boolean
+  laboratorio_pratico: boolean
+  scorm_xapi: boolean
+  // Engajamento & Retenção
+  gamificacao: boolean
+  streaks_habitos: boolean
+  mentoria: boolean
+  portfolio: boolean
+  foruns: boolean
+  aulas_ao_vivo: boolean
+  // Operacional
+  pagamentos: boolean
+  chat: boolean
+  analytics: boolean
+  webhooks: boolean
+  notificacoes: boolean
+  assistente_ia: boolean
+  marketplace: boolean
+  blog_conteudo: boolean
+  calendario: boolean
+  // Segurança
+  two_fa_required: boolean
+  ip_whitelisting: boolean
+  session_timeout_min: number
+  upload_limit_mb: number
+  // Performance & Infraestrutura
+  rate_limiting_api: boolean
+  requests_per_min: number
+  cdn_ativo: boolean
+  cache_strategy: 'em_memoria' | 'redis' | 'arquivo'
+  backup_automatico: 'diario' | 'semanal' | 'desativado'
+  // Domínio & White Label
+  white_label: boolean
+  multi_tenant: boolean
+  custom_domain: string
+  // Modo Operacional
+  maintenance_mode_module: boolean
+  debug_mode: boolean
+  raw_json: string
+}
+
 export interface LabConfigData {
   geral: {
     timer_enabled: boolean
@@ -111,6 +229,14 @@ export interface LabConfigData {
     footer_text: string
     rbac_roles: LabRolePermission[]
   }
+  avaliacao: LabAvaliacaoConfig
+  trilha: LabTrilhaConfig
+  metodologia: LabMetodologiaConfig
+  portal: LabPortalConfig
+  portal_tema: LabPortalTemaConfig
+  portal_layout: LabPortalLayoutConfig
+  portal_codigo: LabPortalCodigoConfig
+  modulos: LabModulosConfig
   publicacao: {
     slug: string
     visibility: 'authenticated_only' | 'public' | 'private'
@@ -275,6 +401,109 @@ export const DEFAULT_LAB_CONFIG_DATA: LabConfigData = {
       { role: 'student', label: 'Aluno', permissions: ['run_lab', 'view_ranking'] },
       { role: 'visitor', label: 'Visitante', permissions: ['preview_only'] },
     ],
+  },
+  avaliacao: {
+    grading_system: 'percentual',
+    min_grade: 70,
+    quiz_attempts: 3,
+    quiz_time_limit: 30,
+    attendance_required: false,
+    min_attendance: 75,
+    auto_certificate: false,
+    min_progress: 100,
+  },
+  trilha: {
+    sequential_modules: false,
+    prerequisites: false,
+    drip_content: false,
+  },
+  metodologia: {
+    competency_tracks: false,
+    skill_mapping: false,
+    peer_review: false,
+    laboratories: true,
+  },
+  portal: {
+    name: 'CtLabs',
+    route: '/ctlabs',
+    description: 'Laboratório de cursos, editor avançado e certificação',
+    meta_title: '',
+    meta_description: '',
+    og_image: '',
+    keywords: 'cursos, ead, online',
+    canonical_url: '',
+    published: true,
+    featured_home: false,
+    noindex: false,
+    tagline: '',
+    welcome_message: '',
+    logo_url: '',
+    favicon_url: '',
+    whatsapp: '(69) 90000-0000',
+    contact_email: 'contato@mudarcurso.com.br',
+    course_ids: '',
+    max_students: 100,
+    timezone: 'America/Sao_Paulo',
+    language: 'pt-BR',
+    maintenance_mode: false,
+  },
+  portal_tema: {
+    palette: 'violet',
+    primary_color: '#8b5cf6',
+    accent_color: '#ec4899',
+    display_font: 'Plus Jakarta Sans',
+    body_font: 'DM Sans',
+    base_font_size: 16,
+  },
+  portal_layout: {
+    border_radius: 12,
+    density: 'confortavel',
+    hero_style: 'gradiente',
+    card_style: 'elevado',
+    nav_position: 'topo',
+    dark_mode_default: false,
+    animations: true,
+  },
+  portal_codigo: {
+    custom_css: '',
+    header_script: '',
+    footer_script: '',
+  },
+  modulos: {
+    quizzes_interativos: true,
+    certificados: true,
+    laboratorio_pratico: true,
+    scorm_xapi: false,
+    gamificacao: true,
+    streaks_habitos: true,
+    mentoria: false,
+    portfolio: true,
+    foruns: true,
+    aulas_ao_vivo: false,
+    pagamentos: true,
+    chat: true,
+    analytics: true,
+    webhooks: false,
+    notificacoes: true,
+    assistente_ia: true,
+    marketplace: false,
+    blog_conteudo: false,
+    calendario: true,
+    two_fa_required: false,
+    ip_whitelisting: false,
+    session_timeout_min: 30,
+    upload_limit_mb: 10,
+    rate_limiting_api: true,
+    requests_per_min: 60,
+    cdn_ativo: true,
+    cache_strategy: 'em_memoria',
+    backup_automatico: 'diario',
+    white_label: false,
+    multi_tenant: false,
+    custom_domain: '',
+    maintenance_mode_module: false,
+    debug_mode: false,
+    raw_json: '',
   },
   publicacao: {
     slug: 'typing-lab',

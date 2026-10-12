@@ -17,6 +17,7 @@ import {
   Sliders,
   Award,
   BookOpen,
+  Boxes,
   GraduationCap,
   ShieldAlert,
   Search,
@@ -50,6 +51,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
+import { LabPedagogicoExtras } from '@/components/classroom/LabPedagogicoExtras'
+import { LabPortalModulesTab, validateJsonRaw } from '@/components/classroom/LabPortalModulesTab'
 import {
   getLabConfig,
   saveLabConfig,
@@ -70,6 +73,33 @@ import {
   deleteLabPracticeMaterial,
 } from '@/services/labConfig'
 
+/** Normaliza qualquer config parcial (banco/importação) sobre os padrões completos. */
+function mergeLabConfig(incoming: Partial<LabConfigData> | null | undefined): LabConfigData {
+  const inc = incoming || {}
+  return {
+    ...DEFAULT_LAB_CONFIG_DATA,
+    ...inc,
+    geral: { ...DEFAULT_LAB_CONFIG_DATA.geral, ...(inc.geral || {}) },
+    programas: inc.programas || DEFAULT_LAB_CONFIG_DATA.programas,
+    tema: { ...DEFAULT_LAB_CONFIG_DATA.tema, ...(inc.tema || {}) },
+    recursos: { ...DEFAULT_LAB_CONFIG_DATA.recursos, ...(inc.recursos || {}) },
+    avancado: { ...DEFAULT_LAB_CONFIG_DATA.avancado, ...(inc.avancado || {}) },
+    gamificacao: { ...DEFAULT_LAB_CONFIG_DATA.gamificacao, ...(inc.gamificacao || {}) },
+    pedagogico: { ...DEFAULT_LAB_CONFIG_DATA.pedagogico, ...(inc.pedagogico || {}) },
+    professor: { ...DEFAULT_LAB_CONFIG_DATA.professor, ...(inc.professor || {}) },
+    admin_master: { ...DEFAULT_LAB_CONFIG_DATA.admin_master, ...(inc.admin_master || {}) },
+    avaliacao: { ...DEFAULT_LAB_CONFIG_DATA.avaliacao, ...(inc.avaliacao || {}) },
+    trilha: { ...DEFAULT_LAB_CONFIG_DATA.trilha, ...(inc.trilha || {}) },
+    metodologia: { ...DEFAULT_LAB_CONFIG_DATA.metodologia, ...(inc.metodologia || {}) },
+    portal: { ...DEFAULT_LAB_CONFIG_DATA.portal, ...(inc.portal || {}) },
+    portal_tema: { ...DEFAULT_LAB_CONFIG_DATA.portal_tema, ...(inc.portal_tema || {}) },
+    portal_layout: { ...DEFAULT_LAB_CONFIG_DATA.portal_layout, ...(inc.portal_layout || {}) },
+    portal_codigo: { ...DEFAULT_LAB_CONFIG_DATA.portal_codigo, ...(inc.portal_codigo || {}) },
+    modulos: { ...DEFAULT_LAB_CONFIG_DATA.modulos, ...(inc.modulos || {}) },
+    publicacao: { ...DEFAULT_LAB_CONFIG_DATA.publicacao, ...(inc.publicacao || {}) },
+  }
+}
+
 export type LabConfigTab =
   | 'geral'
   | 'programas'
@@ -80,6 +110,7 @@ export type LabConfigTab =
   | 'downloads'
   | 'pedagogico'
   | 'professor'
+  | 'portal_modulos'
   | 'admin_master'
   | 'publicacao'
 
@@ -160,26 +191,7 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
         setDescription(rec.description || '')
         setIsPublished(Boolean(rec.is_published))
         if (rec.config) {
-          setConfig({
-            ...DEFAULT_LAB_CONFIG_DATA,
-            ...rec.config,
-            geral: { ...DEFAULT_LAB_CONFIG_DATA.geral, ...(rec.config.geral || {}) },
-            programas: rec.config.programas || DEFAULT_LAB_CONFIG_DATA.programas,
-            tema: { ...DEFAULT_LAB_CONFIG_DATA.tema, ...(rec.config.tema || {}) },
-            recursos: { ...DEFAULT_LAB_CONFIG_DATA.recursos, ...(rec.config.recursos || {}) },
-            avancado: { ...DEFAULT_LAB_CONFIG_DATA.avancado, ...(rec.config.avancado || {}) },
-            gamificacao: {
-              ...DEFAULT_LAB_CONFIG_DATA.gamificacao,
-              ...(rec.config.gamificacao || {}),
-            },
-            pedagogico: { ...DEFAULT_LAB_CONFIG_DATA.pedagogico, ...(rec.config.pedagogico || {}) },
-            professor: { ...DEFAULT_LAB_CONFIG_DATA.professor, ...(rec.config.professor || {}) },
-            admin_master: {
-              ...DEFAULT_LAB_CONFIG_DATA.admin_master,
-              ...(rec.config.admin_master || {}),
-            },
-            publicacao: { ...DEFAULT_LAB_CONFIG_DATA.publicacao, ...(rec.config.publicacao || {}) },
-          })
+          setConfig(mergeLabConfig(rec.config))
         }
         const m = await calculateLabRealtimeMetrics(rec.config || DEFAULT_LAB_CONFIG_DATA)
         setMetrics(m)
@@ -302,6 +314,17 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
 
   // Salvar
   const handleSave = async () => {
+    const jsonRawCheck = validateJsonRaw(config.modulos?.raw_json || '')
+    if (!jsonRawCheck.ok) {
+      toast.error(
+        'Configuração JSON Raw inválida: ' + (jsonRawCheck.error || 'erro desconhecido'),
+        {
+          description: 'Corrija o JSON na aba Portal & Módulos antes de salvar.',
+        },
+      )
+      setActiveTab('portal_modulos')
+      return
+    }
     setIsSaving(true)
     try {
       const payloadToSave: Partial<LabConfigRecord> = {
@@ -386,7 +409,7 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
       try {
         const parsed = JSON.parse(event.target?.result as string)
         if (parsed.config) {
-          setConfig(parsed.config)
+          setConfig(mergeLabConfig(parsed.config))
           if (parsed.name) setName(parsed.name)
           if (parsed.default_class) setDefaultClass(parsed.default_class)
           if (parsed.description) setDescription(parsed.description)
@@ -724,6 +747,7 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
               { id: 'downloads', label: 'Downloads', icon: Download },
               { id: 'pedagogico', label: 'Pedagógico', icon: BookOpen },
               { id: 'professor', label: 'Professor', icon: GraduationCap },
+              { id: 'portal_modulos', label: 'Portal & Módulos', icon: Boxes },
               { id: 'admin_master', label: 'Admin Master', icon: ShieldAlert },
               { id: 'publicacao', label: 'Publicação e Páginas', icon: Globe },
             ].map((tab) => {
@@ -2544,6 +2568,56 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
             </div>
           )}
 
+          {/* 10.1 SEÇÕES PEDAGÓGICAS EXTRAS (Avaliação, Trilha, Metodologia — dentro da aba Pedagógico) */}
+          {activeTab === 'pedagogico' && (
+            <LabPedagogicoExtras
+              avaliacao={config.avaliacao}
+              trilha={config.trilha}
+              metodologia={config.metodologia}
+              onUpdate={(patch) => {
+                setConfig((prev) => ({
+                  ...prev,
+                  ...(patch.avaliacao
+                    ? { avaliacao: { ...prev.avaliacao, ...patch.avaliacao } }
+                    : {}),
+                  ...(patch.trilha ? { trilha: { ...prev.trilha, ...patch.trilha } } : {}),
+                  ...(patch.metodologia
+                    ? { metodologia: { ...prev.metodologia, ...patch.metodologia } }
+                    : {}),
+                }))
+                markDirty()
+              }}
+            />
+          )}
+
+          {/* 10.2 ABA PORTAL & MÓDULOS (Identidade/SEO, Informações, Tema, Tipografia, Layout, Código, Módulos) */}
+          {activeTab === 'portal_modulos' && (
+            <LabPortalModulesTab
+              portal={config.portal}
+              portalTema={config.portal_tema}
+              portalLayout={config.portal_layout}
+              portalCodigo={config.portal_codigo}
+              modulos={config.modulos}
+              onUpdate={(patch) => {
+                setConfig((prev) => ({
+                  ...prev,
+                  ...(patch.portal ? { portal: { ...prev.portal, ...patch.portal } } : {}),
+                  ...(patch.portal_tema
+                    ? { portal_tema: { ...prev.portal_tema, ...patch.portal_tema } }
+                    : {}),
+                  ...(patch.portal_layout
+                    ? { portal_layout: { ...prev.portal_layout, ...patch.portal_layout } }
+                    : {}),
+                  ...(patch.portal_codigo
+                    ? { portal_codigo: { ...prev.portal_codigo, ...patch.portal_codigo } }
+                    : {}),
+                  ...(patch.modulos ? { modulos: { ...prev.modulos, ...patch.modulos } } : {}),
+                }))
+                markDirty()
+              }}
+            />
+          )}
+
           {/* 11. ABA PUBLICAÇÃO E PÁGINAS */}
           {activeTab === 'publicacao' && (
             <div className="space-y-6 animate-in fade-in-50 duration-150">
@@ -2775,6 +2849,55 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
               </div>
             </div>
           )}
+        </div>
+
+        {/* ====================================================================
+            RODAPÉ DO PAINEL: Salvar Alterações / Visualizar
+            ==================================================================== */}
+        <div className="px-6 py-4 border-t border-neutral-100 dark:border-neutral-800 flex-shrink-0 bg-neutral-50/50 dark:bg-neutral-900/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-[11px] text-neutral-500 flex items-center gap-2">
+            {isDirty ? (
+              <>
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                <span className="font-semibold text-amber-600">
+                  Alterações não salvas — clique em Salvar Alterações para persistir.
+                </span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Todas as alterações estão salvas.</span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const route = (config.portal?.route || '').trim() || '/typing-lab'
+                const target = route.startsWith('/') ? route : `/${route}`
+                window.open(target, '_blank', 'noopener,noreferrer')
+              }}
+              className="text-xs h-9 rounded-xl border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 gap-1.5"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Visualizar</span>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSave}
+              disabled={isSaving}
+              className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-sm shadow-violet-200 gap-1.5"
+            >
+              <Save className="w-4 h-4" />
+              <span>{isSaving ? 'Salvando...' : 'Salvar Alterações'}</span>
+            </Button>
+          </div>
         </div>
       </div>
     </div>
