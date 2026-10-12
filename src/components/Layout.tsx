@@ -65,6 +65,7 @@ import type {
 import { MemberAvatar } from './community/CommunityUI'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 import { AccessibilityQuickControl } from '@/components/common/AccessibilityQuickControl'
+import { getStoredMenuLayout, type MenuLayoutPreference } from '@/services/portfolio'
 
 type NavItem = {
   label: string
@@ -115,9 +116,18 @@ export default function Layout() {
     const stored = localStorage.getItem('comunidade-tema')
     return stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
   })
+  const [menuLayout, setMenuLayout] = useState<MenuLayoutPreference>(getStoredMenuLayout)
   const [convidarModalOpen, setConvidarModalOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [fabOpen, setFabOpen] = useState(false)
+
+  useEffect(() => {
+    const handler = () => {
+      setMenuLayout(getStoredMenuLayout())
+    }
+    window.addEventListener('storage', handler)
+    return () => window.removeEventListener('storage', handler)
+  }, [])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -737,7 +747,54 @@ export default function Layout() {
       </header>
 
       <main id="main-content" className="app-main">
-        <Outlet />
+        <div className="flex w-full items-start">
+          {/* Menu Lateral Desktop quando layout "lateral" estiver ativo */}
+          <aside className="app-layout-sidebar-container" aria-label="Menu Lateral Vertical">
+            <div className="px-3 py-2 border-b border-violet-100/60 dark:border-violet-900/40 mb-2">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Navegação Principal
+              </span>
+            </div>
+            <div className="flex flex-col gap-1 max-h-[calc(100vh-140px)] overflow-y-auto scrollbar-none pr-1">
+              {navItems.map((item) => {
+                const Icon = item.icon
+                const active =
+                  !item.external && matchesPath(location.pathname, item.path, item.exact)
+                return item.external ? (
+                  <a
+                    key={item.label}
+                    href={item.path}
+                    className={cn(
+                      'flex items-center gap-3 rounded-2xl px-3 py-2 text-xs font-extrabold transition',
+                      'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
+                    )}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{item.label}</span>
+                  </a>
+                ) : (
+                  <Link
+                    key={item.label}
+                    to={item.path}
+                    className={cn(
+                      'flex items-center gap-3 rounded-2xl px-3 py-2 text-xs font-extrabold transition',
+                      active
+                        ? 'bg-violet-600 text-white shadow-xs font-black'
+                        : 'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
+                    )}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{item.label}</span>
+                  </Link>
+                )
+              })}
+            </div>
+          </aside>
+
+          <div className="flex-1 min-w-0">
+            <Outlet />
+          </div>
+        </div>
       </main>
 
       <footer className="mx-auto w-full max-w-[1500px] border-t border-violet-100 dark:border-[#2e285d] px-4 sm:px-6 py-6 text-xs text-muted-foreground">

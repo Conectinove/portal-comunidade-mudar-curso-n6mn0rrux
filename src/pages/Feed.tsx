@@ -30,10 +30,12 @@ import { RedditModerationQueueModal } from '@/components/community/RedditModerat
 import { RedditNavSidebar } from '@/components/community/RedditNavSidebar'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
 import { RedditRecentPostsSidebar } from '@/components/community/RedditRecentPostsSidebar'
+import { FeedPortfolioCard } from '@/components/community/FeedPortfolioCard'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
 import { getUserPermissions } from '@/lib/roles'
 import { listPendingPosts, listPosts, listWeeklyHighlights } from '@/services/community'
+import { getPortfolioByUserId, type PortfolioRecord } from '@/services/portfolio'
 import type { PostRecord } from '@/types/community'
 
 type SortOption = 'melhores' | 'recentes' | 'mais_comentados'
@@ -43,8 +45,10 @@ export default function Feed() {
   const { user } = useAuth()
   const perms = getUserPermissions(user)
   const isAdmin = perms.isAdminMaster
+  const isPremium = perms.isPremium
   const isVisitante = perms.role === 'visitante' || !user
 
+  const [userPortfolio, setUserPortfolio] = useState<PortfolioRecord | null>(null)
   const [searchParams] = useSearchParams()
   const [posts, setPosts] = useState<PostRecord[]>([])
   const [highlights, setHighlights] = useState<PostRecord[]>([])
@@ -85,7 +89,13 @@ export default function Feed() {
         .then((items) => setPendingCount(items.length))
         .catch(() => {})
     }
-  }, [isAdmin])
+
+    if (user?.id) {
+      getPortfolioByUserId(user.id)
+        .then((port) => setUserPortfolio(port))
+        .catch(() => {})
+    }
+  }, [isAdmin, user?.id])
 
   // Abrir modal de criação se URL vier com ?criar=1 e for admin
   useEffect(() => {
@@ -207,6 +217,8 @@ export default function Feed() {
         <aside className="hidden xl:block shrink-0 sticky top-20">
           <RedditNavSidebar
             isAdmin={isAdmin}
+            isPremium={isPremium}
+            userPortfolioUsername={userPortfolio?.username}
             onOpenCreatePost={() => setCreateModalOpen(true)}
             onOpenModeration={() => setModerationModalOpen(true)}
           />
@@ -398,6 +410,13 @@ export default function Feed() {
 
         {/* 3. Sidebar Direita de Informações da Comunidade & Posts Recentes (Desktop >= 1024px) */}
         <aside className="hidden lg:block w-80 shrink-0 space-y-4 sticky top-20">
+          {/* Card de Portfólio Profissional no Feed para Usuários Premium / CTA Upgrade Free */}
+          <FeedPortfolioCard
+            isPremium={isPremium}
+            isAdmin={isAdmin}
+            userPortfolio={userPortfolio}
+          />
+
           <RedditCommunitySidebar
             memberCount={1420}
             postsCount={posts.length}

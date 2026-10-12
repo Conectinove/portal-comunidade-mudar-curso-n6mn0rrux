@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T18:37:04.725Z",
+  "generatedAt": "2026-10-12T19:08:39.773Z",
   "collections": [
     {
       "name": "users",
@@ -7405,6 +7405,191 @@
         "CREATE UNIQUE INDEX idx_comm_members_unique ON community_members (community, user)",
         "CREATE INDEX idx_comm_members_user ON community_members (user)",
         "CREATE INDEX idx_comm_members_comm ON community_members (community)"
+      ]
+    },
+    {
+      "name": "portfolios",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
+        "delete": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "username",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "bio",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "profession",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "instagram",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "website",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "photo",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "share_to_community",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "theme_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "menu_layout",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_portfolios_user ON portfolios (user)",
+        "CREATE UNIQUE INDEX idx_portfolios_username ON portfolios (username)"
+      ]
+    },
+    {
+      "name": "portfolio_items",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "portfolio",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "portfolios"
+        },
+        {
+          "name": "course",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "courses"
+        },
+        {
+          "name": "course_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "image",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "link",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "position",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_portfolio_items_portfolio ON portfolio_items (portfolio)",
+        "CREATE INDEX idx_portfolio_items_course ON portfolio_items (course)"
       ]
     }
   ]

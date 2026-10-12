@@ -10,18 +10,24 @@ import {
   Sparkles,
   Trophy,
   Users,
+  Briefcase,
+  Crown,
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 
 export interface RedditNavSidebarProps {
   isAdmin?: boolean
+  isPremium?: boolean
+  userPortfolioUsername?: string
   onOpenCreatePost?: () => void
   onOpenModeration?: () => void
 }
 
 export function RedditNavSidebar({
   isAdmin = false,
+  isPremium = false,
+  userPortfolioUsername,
   onOpenCreatePost,
   onOpenModeration,
 }: RedditNavSidebarProps) {
@@ -96,6 +102,26 @@ export function RedditNavSidebar({
             </Link>
           )
         })}
+
+        {/* Atalho de Portfólio Profissional (Destaque Premium) */}
+        <Link
+          to={isPremium || isAdmin ? '/comunidade/perfil?aba=portfolio' : '/curso/serpro'}
+          className={cn(
+            'flex items-center justify-between rounded-2xl px-3 py-2 text-xs font-bold transition-all',
+            'bg-gradient-to-r from-amber-500/10 via-purple-500/10 to-pink-500/10 border border-amber-200/60 dark:border-amber-900/40 text-foreground hover:border-amber-400',
+          )}
+        >
+          <div className="flex items-center gap-2.5">
+            <Briefcase className="h-4 w-4 text-amber-500 dark:text-amber-400" />
+            <span className="font-black">
+              {userPortfolioUsername ? 'Meu Portfólio' : 'Criar Portfólio'}
+            </span>
+          </div>
+          <span className="flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 px-1.5 py-0.2 text-[9px] font-black text-amber-800 dark:text-amber-300">
+            <Crown className="h-2.5 w-2.5" />
+            PRO
+          </span>
+        </Link>
 
         {isAdmin && onOpenCreatePost && (
           <button

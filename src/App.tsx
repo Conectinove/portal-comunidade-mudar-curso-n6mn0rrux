@@ -56,6 +56,7 @@ function RouteTitleManager() {
     if (path === '/login') pageTitle = `Entrar · ${brand}`
     else if (path === '/catalogo') pageTitle = `Catálogo de Cursos — MudarCurso · ${brand}`
     else if (path.startsWith('/cursos/')) pageTitle = `Curso Oficial · ${brand}`
+    else if (path.startsWith('/portfolio/')) pageTitle = `Portfólio Profissional · ${brand}`
     else if (path.startsWith('/p/') || path.startsWith('/comunidade/post/'))
       pageTitle = `Artigo · ${brand}`
     else if (path.startsWith('/validar-contrato') || path.startsWith('/contrato/validar'))
@@ -97,9 +98,13 @@ function RouteTitleManager() {
   return null
 }
 
+import { initMenuLayout } from '@/services/portfolio'
+import PortfolioPublicView from '@/pages/PortfolioPublicView'
+
 export default function App() {
   useEffect(() => {
     initAccessibilitySettings()
+    initMenuLayout()
   }, [])
 
   return (
@@ -124,6 +129,7 @@ export default function App() {
             <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
             <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
             <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
+            <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
             <Route path="/lp/:slug" element={<LandingPagePublicView />} />
             <Route path="/p/:slug" element={<PostPublicView />} />
             <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
