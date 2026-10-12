@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T16:13:54.649Z",
+  "generatedAt": "2026-10-12T16:36:38.946Z",
   "collections": [
     {
       "name": "users",
@@ -6822,6 +6822,49 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_user_embeds_user ON user_embeds (user)"]
+    },
+    {
+      "name": "notification_preferences",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "preferences",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_notification_prefs_user ON notification_preferences (user)"
+      ]
     }
   ]
 }

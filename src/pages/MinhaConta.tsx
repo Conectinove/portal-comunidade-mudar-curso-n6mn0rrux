@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   BellRing,
@@ -111,6 +111,7 @@ const accents: Array<{
 export default function MinhaConta() {
   const { user, refreshUser } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const activeTab = searchParams.get('secao') || 'perfil'
 
   // Ref para input de avatar
@@ -396,8 +397,15 @@ export default function MinhaConta() {
           )}
         >
           <SlidersHorizontal className="h-4 w-4" />
-          Preferências
+          Canais & Alertas
         </button>
+
+        <Link
+          to="/comunidade/notificacoes"
+          className="shrink-0 flex items-center gap-2 rounded-2xl px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs font-black transition min-h-[40px] touch-target whitespace-nowrap border border-violet-200 bg-violet-50/70 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-300"
+        >
+          <BellRing className="h-4 w-4" />📬 Tipos de Notificações
+        </Link>
 
         <button
           onClick={() => setSearchParams({ secao: 'assinatura' })}

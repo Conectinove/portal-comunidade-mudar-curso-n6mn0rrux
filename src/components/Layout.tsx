@@ -63,6 +63,7 @@ import type {
 } from '@/types/community'
 import { MemberAvatar } from './community/CommunityUI'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
+import { AccessibilityQuickControl } from '@/components/common/AccessibilityQuickControl'
 
 type NavItem = {
   label: string
@@ -379,6 +380,9 @@ export default function Layout() {
             {/* Botão PWA no Header */}
             <PwaInstallButton variant="header" />
 
+            {/* Controle de Acessibilidade (Cores + Fonte) */}
+            <AccessibilityQuickControl />
+
             <button
               className="theme-button hidden xs:inline-flex"
               onClick={() => setDark((value) => !value)}
@@ -437,6 +441,18 @@ export default function Layout() {
                     )}
                   </div>
                   <div className="max-h-80 overflow-auto p-2">
+                    <div className="p-2 border-b border-violet-100/60 dark:border-violet-900/40">
+                      <Link
+                        to="/comunidade/notificacoes"
+                        className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-xs font-black text-violet-700 dark:text-violet-300 hover:bg-violet-100 transition"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Bell className="h-3.5 w-3.5" />
+                          Gerenciar tipos de notificações
+                        </span>
+                        <ChevronDown className="h-3.5 w-3.5 -rotate-90" />
+                      </Link>
+                    </div>
                     {notifications.length === 0 ? (
                       <p className="p-7 text-center text-sm text-muted-foreground">
                         Tudo tranquilo por aqui ✨
@@ -523,9 +539,20 @@ export default function Layout() {
                     </button>
                     <Link
                       className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
-                      to="/comunidade/minha-conta"
+                      to="/comunidade/perfil"
                     >
                       <User className="h-4 w-4" />
+                      Meu Perfil
+                    </Link>
+                    <Link
+                      className="popover-menu-item font-extrabold"
+                      to="/comunidade/notificacoes"
+                    >
+                      <Bell className="h-4 w-4 text-violet-500" />
+                      Tipos de Notificações
+                    </Link>
+                    <Link className="popover-menu-item" to="/comunidade/minha-conta">
+                      <ShieldCheck className="h-4 w-4 text-muted-foreground" />
                       Minha Conta
                     </Link>
                     {getUserPermissions(user).isAdminMaster && (
@@ -878,14 +905,22 @@ export default function Layout() {
                 <UsersRound />
                 Membros
               </Link>
-              <Link className="sheet-nav-item" to="/comunidade/minha-conta">
+              <Link className="sheet-nav-item" to="/comunidade/perfil">
                 <User />
+                Meu Perfil
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/notificacoes">
+                <Bell />
+                Tipos de Notificações
+              </Link>
+              <Link className="sheet-nav-item" to="/comunidade/minha-conta">
+                <ShieldCheck />
                 Minha Conta
               </Link>
               <Link className="sheet-nav-item" to="/comunidade/configuracoes">
                 <Settings />
                 Configurações
-              </Link>
+              </Link>{' '}
               <div className="col-span-2 my-2">
                 <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
               </div>

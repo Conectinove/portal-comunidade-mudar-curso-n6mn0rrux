@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { initAccessibilitySettings } from '@/lib/accessibility'
 
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
@@ -40,6 +41,8 @@ import CursoSerpro from '@/pages/CursoSerpro'
 import PostPublicView from '@/pages/PostPublicView'
 import CoursePublicLandingView from '@/pages/CoursePublicLandingView'
 import Catalogo from '@/pages/Catalogo'
+import Perfil from '@/pages/Perfil'
+import Notificacoes from '@/pages/Notificacoes'
 
 function RouteTitleManager() {
   const location = useLocation()
@@ -81,6 +84,8 @@ function RouteTitleManager() {
     else if (path === '/comunidade/recompensas') pageTitle = `Loja de Recompensas · ${brand}`
     else if (path === '/comunidade/conquistas') pageTitle = `Conquistas & Badges · ${brand}`
     else if (path === '/comunidade/assistente') pageTitle = `Donna Simpática (IA) · ${brand}`
+    else if (path === '/comunidade/perfil') pageTitle = `Meu Perfil · ${brand}`
+    else if (path === '/comunidade/notificacoes') pageTitle = `Tipos de Notificações · ${brand}`
     else if (path === '/comunidade/configuracoes') pageTitle = `Configurações da Conta · ${brand}`
     else if (path.includes('/minha-conta')) pageTitle = `Minha Conta · ${brand}`
     else if (path === '/comunidade/admin') pageTitle = `Painel Administrativo · ${brand}`
@@ -92,6 +97,10 @@ function RouteTitleManager() {
 }
 
 export default function App() {
+  useEffect(() => {
+    initAccessibilitySettings()
+  }, [])
+
   return (
     <BrowserRouter>
       <RouteTitleManager />
@@ -139,11 +148,18 @@ export default function App() {
               <Route path="/comunidade/assistente" element={<Assistente />} />
               <Route path="/comunidade/humor" element={<Humor />} />
               <Route path="/comunidade/membros" element={<Membros />} />
+              <Route path="/comunidade/perfil" element={<Perfil />} />
+              <Route path="/comunidade/notificacoes" element={<Notificacoes />} />
               <Route path="/comunidade/configuracoes" element={<Configuracoes />} />
               <Route path="/comunidade/minha-conta" element={<MinhaConta />} />
               <Route
                 path="/minha-conta"
                 element={<Navigate to="/comunidade/minha-conta" replace />}
+              />
+              <Route path="/perfil" element={<Navigate to="/comunidade/perfil" replace />} />
+              <Route
+                path="/notificacoes"
+                element={<Navigate to="/comunidade/notificacoes" replace />}
               />
               <Route path="/comunidade/admin" element={<Admin />} />
             </Route>

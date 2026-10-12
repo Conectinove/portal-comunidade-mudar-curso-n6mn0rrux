@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   BellRing,
   Check,
@@ -16,6 +17,8 @@ import {
   Share2,
   SlidersHorizontal,
   Sparkles,
+  Eye,
+  Type,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -41,6 +44,16 @@ import {
 import { cn } from '@/lib/utils'
 import { getSettings, saveSettings, updateUserPhone } from '@/services/community'
 import type { UserSettingsRecord } from '@/types/community'
+import {
+  COLOR_THEMES,
+  FONT_SIZES,
+  applyColorTheme,
+  applyFontSize,
+  getStoredColorTheme,
+  getStoredFontSize,
+  type ColorThemeKey,
+  type FontSizeKey,
+} from '@/lib/accessibility'
 
 const accents: Array<{
   key: UserSettingsRecord['accent']
@@ -105,6 +118,10 @@ export default function Configuracoes() {
     }
     return BRAND_SEASONAL_CONFIG.enabled ? BRAND_SEASONAL_CONFIG.glowTone : 'violet'
   })
+
+  // Acessibilidade: Esquema de Cores e Tamanho de Fonte
+  const [colorTheme, setColorTheme] = useState<ColorThemeKey>(() => getStoredColorTheme())
+  const [fontSize, setFontSize] = useState<FontSizeKey>(() => getStoredFontSize())
 
   useEffect(() => {
     setPushEnabled(isPushEnabledByUser())
@@ -360,6 +377,25 @@ export default function Configuracoes() {
                 <p>Escolha quais novidades quer acompanhar.</p>
               </div>
             </div>
+
+            <div className="p-3 my-2 rounded-xl bg-violet-50/80 dark:bg-violet-950/40 border border-violet-100 dark:border-violet-900/40 flex items-center justify-between gap-3">
+              <div className="text-xs">
+                <strong className="block text-foreground font-black">
+                  📬 Central de Tipos de Notificações
+                </strong>
+                <span className="text-muted-foreground text-[11px]">
+                  Configuração detalhada por categoria (Aprendizado, Fórum, Conquistas, etc).
+                </span>
+              </div>
+              <Button
+                asChild
+                size="sm"
+                className="gradient-button h-8 text-xs font-black rounded-xl"
+              >
+                <Link to="/comunidade/notificacoes">Abrir Central</Link>
+              </Button>
+            </div>
+
             <div className="settings-rows">
               <label>
                 <span>
@@ -550,31 +586,127 @@ export default function Configuracoes() {
             </div>
           </Surface>
 
-          <Surface id="personalizacao" className="settings-card">
+          {/* SEÇÃO PRINCIPAL DE ACESSIBILIDADE */}
+          <Surface
+            id="acessibilidade"
+            className="settings-card settings-wide border-violet-200/80 dark:border-violet-800/60 shadow-md"
+          >
             <div className="settings-title">
-              <Palette />
+              <Eye className="text-violet-600 dark:text-violet-400" />
               <div>
-                <h2>Personalização</h2>
-                <p>Defina a cor de destaque da sua experiência.</p>
+                <h2>Acessibilidade & Visual</h2>
+                <p>
+                  Esquema de cores alternável e opção de aumentar a letra para acessibilidade em
+                  todo o portal.
+                </p>
               </div>
             </div>
-            <div className="accent-options">
-              {accents.map((accent) => (
-                <button
-                  key={accent.key}
-                  onClick={() => {
-                    const next = { ...settings, accent: accent.key }
-                    setSettings(next)
-                    void persist(next)
-                  }}
-                  className={cn(settings.accent === accent.key && 'active')}
-                >
-                  <i style={{ background: accent.gradient }}>
-                    {settings.accent === accent.key && <Check />}
-                  </i>
-                  <strong>{accent.label}</strong>
-                </button>
-              ))}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
+              {/* 1. Cola Esquema de Cores */}
+              <div className="space-y-3 p-4 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40">
+                <div className="flex items-center gap-2">
+                  <Palette className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                  <div>
+                    <strong className="block text-xs font-black text-foreground uppercase tracking-wider">
+                      Esquema de Cores de Destaque
+                    </strong>
+                    <span className="text-[11px] text-muted-foreground">
+                      Reestiliza o portal globalmente (acentos, botões, links e destaques).
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-2 gap-2.5 pt-1">
+                  {COLOR_THEMES.map((theme) => {
+                    const active = colorTheme === theme.key
+                    return (
+                      <button
+                        key={theme.key}
+                        type="button"
+                        onClick={() => {
+                          setColorTheme(theme.key)
+                          applyColorTheme(theme.key)
+                          toast.success(`Esquema de cores alterado para ${theme.name}!`)
+                        }}
+                        className={cn(
+                          'flex items-center gap-2.5 p-3 rounded-xl border text-left transition relative',
+                          active
+                            ? 'border-violet-600 bg-white dark:bg-card text-foreground font-black shadow-xs ring-2 ring-violet-500/30'
+                            : 'border-border bg-card/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        )}
+                      >
+                        <span
+                          className="h-6 w-6 rounded-lg shadow-xs shrink-0 grid place-items-center text-white"
+                          style={{ background: theme.previewGradient }}
+                        >
+                          {active && <Check className="h-3.5 w-3.5" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <strong className="block text-xs truncate">
+                            {theme.name.split(' (')[0]}
+                          </strong>
+                          <span className="block text-[10px] text-muted-foreground truncate">
+                            {theme.primaryHex}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Aumento de Fonte para Acessibilidade */}
+              <div className="space-y-3 p-4 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40">
+                <div className="flex items-center gap-2">
+                  <Type className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                  <div>
+                    <strong className="block text-xs font-black text-foreground uppercase tracking-wider">
+                      Aumento de Fonte para Acessibilidade
+                    </strong>
+                    <span className="text-[11px] text-muted-foreground">
+                      Escala relativa em 3 níveis (100%, 112% e 125%) aplicada no root.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  {FONT_SIZES.map((f) => {
+                    const active = fontSize === f.key
+                    return (
+                      <button
+                        key={f.key}
+                        type="button"
+                        onClick={() => {
+                          setFontSize(f.key)
+                          applyFontSize(f.key)
+                          toast.success(`Tamanho de texto definido para ${f.label}!`)
+                        }}
+                        className={cn(
+                          'flex flex-col items-center justify-center p-3 rounded-xl border text-center transition min-h-[58px]',
+                          active
+                            ? 'border-violet-600 bg-violet-600 text-white font-black shadow-md'
+                            : 'border-border bg-card/60 text-muted-foreground font-bold hover:bg-muted/60 hover:text-foreground',
+                        )}
+                      >
+                        <span className="text-xs">{f.label.split(' (')[0]}</span>
+                        <span
+                          className={cn(
+                            'text-[11px] font-black',
+                            active ? 'text-violet-100' : 'text-foreground',
+                          )}
+                        >
+                          {f.percentage}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed pt-1">
+                  👁️ O aumento da letra facilita a leitura em monitores grandes e celulares com tela
+                  reduzida.
+                </p>
+              </div>
             </div>
           </Surface>
           {user?.role === 'admin' && (
