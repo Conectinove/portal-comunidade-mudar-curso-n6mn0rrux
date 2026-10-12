@@ -138,7 +138,7 @@ export function AdminPostsManagerModal({
   const handleTogglePin = async (post: PostRecord) => {
     setWorkingId(post.id)
     try {
-     const updated = await pinPost(post.id, !post.pin_to_top)
+      const updated = await pinPost(post.id, !post.pin_to_top)
       setPosts((current) => current.map((p) => (p.id === post.id ? { ...p, ...updated } : p)))
       toast.success(updated.pin_to_top ? 'Post fixado no topo do feed! 📌' : 'Post desafixado.')
       onPostsChanged?.()
@@ -182,8 +182,9 @@ export function AdminPostsManagerModal({
     }
     setWorkingId(deletingPost.id)
     try {
-     await deletePostAdmin(deletingPost.id)
-     toast.success('Publicação excluída definitivamente do portal.')      setDeletingPost(null)
+      await deletePostAdmin(deletingPost.id)
+      toast.success('Publicação excluída definitivamente do portal.')
+      setDeletingPost(null)
       setConfirmLabel('')
       refreshAfterChange()
     } catch (err) {
@@ -350,31 +351,31 @@ export function AdminPostsManagerModal({
                             </span>
                           )}
                         </div>
-
                         <h5 className="mt-1.5 text-sm font-black text-foreground line-clamp-1">
                           {title}
                         </h5>
                         <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">
-                         {post.summary || (post.content ? post.content.slice(0, 160) : '')}
+                          {post.summary || (post.content ? post.content.slice(0, 160) : '')}
                         </p>
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                         <MemberAvatar user={author} size="sm" className="!h-5 !w-5 text-[9px]" />
-                         <span className="font-bold text-foreground/80">
-                           {author?.name || 'Autor desconhecido'}
-                         </span>
-                         <span>•</span>
-                         <span>{new Date(post.created).toLocaleDateString('pt-BR')}</span>
-                         <span>•</span>
-                         <span className="inline-flex items-center gap-1">
-                           <Heart className="h-3 w-3 text-pink-500" />
-                           {post.likes_count || 0} curtidas
-                         </span>
-                         <span>•</span>
-                         <span className="inline-flex items-center gap-1">
-                           <MessageSquare className="h-3 w-3 text-violet-400" />
-                           {post.comments_count || 0} comentários
-                         </span>
-                       </div>                      </div>
+                          <MemberAvatar user={author} size="sm" className="!h-5 !w-5 text-[9px]" />
+                          <span className="font-bold text-foreground/80">
+                            {author?.name || 'Autor desconhecido'}
+                          </span>
+                          <span>•</span>
+                          <span>{new Date(post.created).toLocaleDateString('pt-BR')}</span>
+                          <span>•</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Heart className="h-3 w-3 text-pink-500" />
+                            {post.likes_count || 0} curtidas
+                          </span>
+                          <span>•</span>
+                          <span className="inline-flex items-center gap-1">
+                            <MessageSquare className="h-3 w-3 text-violet-400" />
+                            {post.comments_count || 0} comentários
+                          </span>
+                        </div>{' '}
+                      </div>
 
                       {/* Ações */}
                       <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-stretch">
@@ -480,18 +481,18 @@ export function AdminPostsManagerModal({
         </DialogContent>
       </Dialog>
 
-     {/* Editor completo existente (reaproveitado, funciona para post de qualquer autor) */}
-     {editingPost && (
-       <EditPostModal
-         open={Boolean(editingPost)}
-         onOpenChange={(o) => {
-           if (!o) setEditingPost(null)
-         }}
-         post={editingPost}
-         onPostUpdated={handlePostUpdated}
-         onPostDeleted={handlePostDeleted}
-       />
-     )}
+      {/* Editor completo existente (reaproveitado, funciona para post de qualquer autor) */}
+      {editingPost && (
+        <EditPostModal
+          open={Boolean(editingPost)}
+          onOpenChange={(o) => {
+            if (!o) setEditingPost(null)
+          }}
+          post={editingPost}
+          onPostUpdated={handlePostUpdated}
+          onPostDeleted={handlePostDeleted}
+        />
+      )}
       {/* Confirmação explícita de exclusão */}
       <Dialog
         open={Boolean(deletingPost)}
@@ -509,8 +510,8 @@ export function AdminPostsManagerModal({
             </DialogTitle>
             <DialogDescription className="mt-2 text-xs text-muted-foreground">
               A publicação
-              {deletingPost?.title ? ` “${deletingPost.title}”` : ''} será removida
-              definitivamente, junto com curtidas e comentários. Esta ação não pode ser desfeita.
+              {deletingPost?.title ? ` “${deletingPost.title}”` : ''} será removida definitivamente,
+              junto com curtidas e comentários. Esta ação não pode ser desfeita.
             </DialogDescription>
           </DialogHeader>
 
