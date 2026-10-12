@@ -423,6 +423,73 @@ export async function testLabWebhook(payload: {
   return res.json()
 }
 
+export interface LabPracticeMaterialRecord {
+  id: string
+  lab_slug: string
+  title: string
+  category?: string
+  program_name?: string
+  level: 'iniciante' | 'intermediario' | 'avancado' | string
+  content: string
+  min_wpm?: number
+  min_accuracy?: number
+  active?: boolean
+  order?: number
+  created?: string
+  updated?: string
+}
+
+export async function listLabPracticeMaterials(
+  labSlug = 'digitacao',
+  onlyActive = false,
+): Promise<LabPracticeMaterialRecord[]> {
+  try {
+    const filter = onlyActive
+      ? `lab_slug = '${labSlug}' && active = true`
+      : `lab_slug = '${labSlug}'`
+    const records = await pb
+      .collection('lab_practice_materials')
+      .getFullList<LabPracticeMaterialRecord>({
+        filter,
+        sort: 'order,created',
+        requestKey: null,
+      })
+    return records
+  } catch (err) {
+    console.warn('Erro ao listar materiais de prática do lab:', err)
+    return []
+  }
+}
+
+export async function saveLabPracticeMaterial(
+  data: Partial<LabPracticeMaterialRecord> & { title: string; content: string; level: string },
+): Promise<LabPracticeMaterialRecord> {
+  const labSlug = data.lab_slug || 'digitacao'
+  const payload = {
+    lab_slug: labSlug,
+    title: data.title.trim(),
+    category: data.category?.trim() || 'Material do Curso',
+    program_name: data.program_name?.trim() || 'Linha Guia',
+    level: data.level || 'iniciante',
+    content: data.content.trim(),
+    min_wpm: Number(data.min_wpm) || 20,
+    min_accuracy: Number(data.min_accuracy) || 90,
+    active: data.active !== false,
+    order: Number(data.order) || 1,
+  }
+
+  if (data.id) {
+    return await pb
+      .collection('lab_practice_materials')
+      .update<LabPracticeMaterialRecord>(data.id, payload)
+  }
+  return await pb.collection('lab_practice_materials').create<LabPracticeMaterialRecord>(payload)
+}
+
+export async function deleteLabPracticeMaterial(id: string): Promise<void> {
+  await pb.collection('lab_practice_materials').delete(id)
+}
+
 export interface LabRealtimeMetrics {
   programas_count: number
   modulos_count: number

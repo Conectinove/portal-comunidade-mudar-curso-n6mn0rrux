@@ -34,6 +34,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   FileText,
+  Edit,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -63,6 +64,10 @@ import {
   LabEventLogRecord,
   LabProgramItem,
   LabPageItem,
+  LabPracticeMaterialRecord,
+  listLabPracticeMaterials,
+  saveLabPracticeMaterial,
+  deleteLabPracticeMaterial,
 } from '@/services/labConfig'
 
 export type LabConfigTab =
@@ -125,6 +130,14 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
   const [newPageSlug, setNewPageSlug] = useState('')
   const [newPageSeo, setNewPageSeo] = useState('')
 
+  // Materiais para Prática (Textos / Exercícios do Lab)
+  const [materials, setMaterials] = useState<LabPracticeMaterialRecord[]>([])
+  const [isLoadingMaterials, setIsLoadingMaterials] = useState(false)
+  const [editingMaterial, setEditingMaterial] = useState<Partial<LabPracticeMaterialRecord> | null>(
+    null,
+  )
+  const [isSavingMaterial, setIsSavingMaterial] = useState(false)
+
   // Input file hidden para importar JSON
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -132,6 +145,7 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
   useEffect(() => {
     if (!open) return
     loadInitialData()
+    refreshMaterials()
   }, [open])
 
   const loadInitialData = async () => {
@@ -171,6 +185,7 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
         setMetrics(m)
       }
       await refreshLogs()
+      await refreshMaterials()
       setIsDirty(false)
     } catch (err) {
       console.error('Falha ao carregar configuração do laboratório:', err)
@@ -187,6 +202,65 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
       setLogs(list)
     } finally {
       setIsLoadingLogs(false)
+    }
+  }
+
+  const refreshMaterials = async () => {
+    setIsLoadingMaterials(true)
+    try {
+      const list = await listLabPracticeMaterials(labSlug, false)
+      setMaterials(list)
+    } catch (err) {
+      console.warn('Erro ao carregar materiais do laboratório:', err)
+    } finally {
+      setIsLoadingMaterials(false)
+    }
+  }
+
+  const handleSaveMaterial = async () => {
+    if (!editingMaterial?.title?.trim()) {
+      toast.error('Informe o título do material de prática.')
+      return
+    }
+    if (!editingMaterial?.content?.trim()) {
+      toast.error('Informe o texto para a prática de digitação.')
+      return
+    }
+
+    setIsSavingMaterial(true)
+    try {
+      await saveLabPracticeMaterial({
+        ...editingMaterial,
+        lab_slug: labSlug,
+        title: editingMaterial.title.trim(),
+        content: editingMaterial.content.trim(),
+        level: editingMaterial.level || 'iniciante',
+        category: editingMaterial.category || 'Material do Curso',
+        program_name: editingMaterial.program_name || 'Linha Guia',
+        min_wpm: Number(editingMaterial.min_wpm) || 20,
+        min_accuracy: Number(editingMaterial.min_accuracy) || 90,
+        order: Number(editingMaterial.order) || materials.length + 1,
+        active: editingMaterial.active !== false,
+      })
+      toast.success('Material de prática salvo com sucesso!')
+      setEditingMaterial(null)
+      await refreshMaterials()
+    } catch (err) {
+      console.error('Falha ao salvar material de prática:', err)
+      toast.error('Erro ao salvar material de prática.')
+    } finally {
+      setIsSavingMaterial(false)
+    }
+  }
+
+  const handleDeleteMaterial = async (id: string, title: string) => {
+    if (!window.confirm(`Excluir o texto "${title}" do material de prática?`)) return
+    try {
+      await deleteLabPracticeMaterial(id)
+      toast.success('Texto excluído do laboratório.')
+      await refreshMaterials()
+    } catch (err) {
+      toast.error('Erro ao excluir material.')
     }
   }
 
@@ -375,12 +449,16 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
     setTimeout(() => setCopiedPayload(false), 2000)
   }
 
-  // Copiar Link
+  // Copiar Link (aponta para a rota pública real no origin do app)
   const handleCopyLink = () => {
-    const link = `https://www.mudarcurso.com.br/typing-lab`
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://www.mudarcurso.com.br'
+    const link = `${origin}/typing-lab`
     navigator.clipboard.writeText(link)
     setCopiedLink(true)
-    toast.info('Link do laboratório copiado!')
+    toast.info('Link do laboratório copiado!', {
+      description: link,
+    })
     setTimeout(() => setCopiedLink(false), 2000)
   }
 
@@ -1347,6 +1425,317 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
                   </div>
                 </div>
               </div>
+
+              {/* SEÇÃO: Material para Prática (Textos e Exercícios de Digitação) */}
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <FileText className="w-5 h-5 text-violet-600" />
+                      <h3 className="text-base font-bold text-neutral-900 dark:text-white">
+                        Material para Prática de Digitação
+                      </h3>
+                      <Badge className="bg-violet-100 text-violet-800 border-violet-200 text-xs">
+                        {materials.length} cadastrados
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-neutral-500 mt-1">
+                      Textos e exercícios cadastrados aqui aparecem no seletor de prática na tela
+                      pública do laboratório (/typing-lab).
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setEditingMaterial({
+                        title: '',
+                        category: 'Material do Curso',
+                        program_name: config.programas[0]?.name || 'Linha Guia',
+                        level: 'iniciante',
+                        content: '',
+                        min_wpm: 25,
+                        min_accuracy: 90,
+                        active: true,
+                        order: materials.length + 1,
+                      })
+                    }}
+                    className="bg-violet-600 hover:bg-violet-700 text-white gap-2 rounded-xl h-9 text-xs font-bold"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Novo Material de Prática
+                  </Button>
+                </div>
+
+                {/* Formulário Inline / Modal de Criação e Edição de Material */}
+                {editingMaterial && (
+                  <div className="p-4 rounded-xl border-2 border-violet-300 dark:border-violet-700 bg-violet-50/50 dark:bg-violet-950/20 space-y-4 animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-bold text-violet-950 dark:text-violet-200 uppercase tracking-wider flex items-center gap-2">
+                        <Edit className="w-4 h-4" />
+                        {editingMaterial.id
+                          ? 'Editar Material de Prática'
+                          : 'Cadastrar Novo Material para Prática'}
+                      </h4>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setEditingMaterial(null)}
+                        className="h-7 w-7 p-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-xs font-semibold">Título do Exercício *</Label>
+                        <Input
+                          placeholder="Ex: Manifesto — Por que existimos"
+                          value={editingMaterial.title || ''}
+                          onChange={(e) =>
+                            setEditingMaterial((m) => ({ ...m, title: e.target.value }))
+                          }
+                          className="h-9 text-xs bg-white dark:bg-neutral-900"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold">Nível de Dificuldade</Label>
+                        <select
+                          value={editingMaterial.level || 'iniciante'}
+                          onChange={(e) =>
+                            setEditingMaterial((m) => ({ ...m, level: e.target.value }))
+                          }
+                          className="w-full h-9 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs px-2.5 font-medium"
+                        >
+                          <option value="iniciante">Iniciante (Teclas-base / Linha Guia)</option>
+                          <option value="intermediario">Intermediário (Fluência)</option>
+                          <option value="avancado">Avançado (Técnico / Símbolos)</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold">Programa Associado</Label>
+                        <select
+                          value={editingMaterial.program_name || 'Linha Guia'}
+                          onChange={(e) =>
+                            setEditingMaterial((m) => ({ ...m, program_name: e.target.value }))
+                          }
+                          className="w-full h-9 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs px-2.5 font-medium"
+                        >
+                          {config.programas.map((p) => (
+                            <option key={p.id} value={p.name}>
+                              {p.name}
+                            </option>
+                          ))}
+                          <option value="Linha Guia">Linha Guia (ASDF / JKLÇ)</option>
+                          <option value="Superior e Inferior">Linha Superior & Inferior</option>
+                          <option value="Números e Símbolos">Números e Símbolos ABNT2</option>
+                          <option value="Aceleração & Resistência">Aceleração & Resistência</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold">Categoria no Seletor</Label>
+                        <Input
+                          placeholder="Material do Curso"
+                          value={editingMaterial.category || 'Material do Curso'}
+                          onChange={(e) =>
+                            setEditingMaterial((m) => ({ ...m, category: e.target.value }))
+                          }
+                          className="h-9 text-xs bg-white dark:bg-neutral-900"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold">Meta de WPM (Mínimo)</Label>
+                        <Input
+                          type="number"
+                          min={10}
+                          max={200}
+                          value={editingMaterial.min_wpm ?? 25}
+                          onChange={(e) =>
+                            setEditingMaterial((m) => ({ ...m, min_wpm: Number(e.target.value) }))
+                          }
+                          className="h-9 text-xs bg-white dark:bg-neutral-900"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold">Meta de Precisão (%)</Label>
+                        <Input
+                          type="number"
+                          min={50}
+                          max={100}
+                          value={editingMaterial.min_accuracy ?? 90}
+                          onChange={(e) =>
+                            setEditingMaterial((m) => ({
+                              ...m,
+                              min_accuracy: Number(e.target.value),
+                            }))
+                          }
+                          className="h-9 text-xs bg-white dark:bg-neutral-900"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-6">
+                        <Switch
+                          checked={editingMaterial.active !== false}
+                          onCheckedChange={(val) =>
+                            setEditingMaterial((m) => ({ ...m, active: val }))
+                          }
+                        />
+                        <Label className="text-xs font-semibold">Ativo para os alunos</Label>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-semibold">Texto para Digitação *</Label>
+                        <span className="text-[11px] text-neutral-500 font-mono">
+                          {editingMaterial.content?.length || 0} caracteres
+                        </span>
+                      </div>
+                      <textarea
+                        rows={4}
+                        placeholder="Digite ou cole aqui o texto que o aluno irá digitar no laboratório..."
+                        value={editingMaterial.content || ''}
+                        onChange={(e) =>
+                          setEditingMaterial((m) => ({ ...m, content: e.target.value }))
+                        }
+                        className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-violet-500 font-sans"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditingMaterial(null)}
+                        className="rounded-xl h-8 text-xs"
+                      >
+                        Cancelar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isSavingMaterial}
+                        onClick={handleSaveMaterial}
+                        className="bg-violet-600 hover:bg-violet-700 text-white rounded-xl h-8 text-xs font-bold gap-1.5"
+                      >
+                        {isSavingMaterial ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Save className="w-3.5 h-3.5" />
+                        )}
+                        Salvar Material
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Lista de Materiais Cadastrados */}
+                {isLoadingMaterials ? (
+                  <div className="py-8 text-center text-xs text-neutral-500 flex items-center justify-center gap-2">
+                    <RefreshCw className="w-4 h-4 animate-spin text-violet-600" />
+                    Carregando materiais de prática...
+                  </div>
+                ) : materials.length === 0 ? (
+                  <div className="py-8 border border-dashed rounded-xl text-center text-xs text-neutral-500 space-y-2">
+                    <p className="font-semibold text-neutral-700 dark:text-neutral-300">
+                      Nenhum texto de prática cadastrado ainda.
+                    </p>
+                    <p className="text-[11px] text-neutral-400">
+                      Cadastre o primeiro texto para alimentar os exercícios do Laboratório de
+                      Digitação.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {materials.map((mat, idx) => (
+                      <div
+                        key={mat.id || idx}
+                        className="p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-800/40 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:border-violet-300 transition"
+                      >
+                        <div className="space-y-1 flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-xs text-neutral-900 dark:text-white">
+                              {mat.title}
+                            </span>
+                            <Badge
+                              className={`text-[10px] uppercase font-bold ${
+                                mat.level === 'iniciante'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : mat.level === 'intermediario'
+                                    ? 'bg-blue-100 text-blue-800'
+                                    : 'bg-purple-100 text-purple-800'
+                              }`}
+                            >
+                              {mat.level}
+                            </Badge>
+                            {mat.program_name && (
+                              <span className="text-[11px] text-neutral-500">
+                                · {mat.program_name}
+                              </span>
+                            )}
+                            {mat.category && (
+                              <span className="text-[10px] bg-neutral-200 dark:bg-neutral-700 px-2 py-0.5 rounded text-neutral-700 dark:text-neutral-300">
+                                {mat.category}
+                              </span>
+                            )}
+                            {!mat.active && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] text-amber-600 border-amber-300"
+                              >
+                                Inativo
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-1 italic">
+                            "{mat.content}"
+                          </p>
+                          <div className="flex items-center gap-3 text-[11px] text-neutral-400">
+                            <span>
+                              Meta WPM: <strong>{mat.min_wpm || 20}</strong>
+                            </span>
+                            <span>·</span>
+                            <span>
+                              Precisão: <strong>{mat.min_accuracy || 90}%</strong>
+                            </span>
+                            <span>·</span>
+                            <span>Tamanho: {mat.content?.length || 0} caracteres</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditingMaterial(mat)}
+                            className="h-8 px-2.5 text-xs rounded-lg gap-1"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                            Editar
+                          </Button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteMaterial(mat.id, mat.title)}
+                            className="text-neutral-400 hover:text-red-600 p-1.5 rounded transition"
+                            title="Excluir texto"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -2206,6 +2595,17 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
                       )}
                       <span>{copiedLink ? 'Link copiado!' : 'Copiar link'}</span>
                     </Button>
+
+                    <a
+                      href="/typing-lab"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 border border-violet-200 dark:border-violet-800 bg-white dark:bg-neutral-900 text-violet-700 dark:text-violet-300 hover:bg-violet-50 text-xs font-bold h-9 px-3 rounded-xl transition"
+                      title="Abrir o Laboratório Prático de Digitação na rota pública real"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-violet-600" />
+                      <span>Abrir laboratório</span>
+                    </a>
                   </div>
                 </div>
 
@@ -2225,13 +2625,18 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
                     )}
                     <span className="font-semibold">
                       {isPublished
-                        ? 'Laboratório publicado — acessível para os alunos matriculados.'
-                        : 'Ainda não publicado — visível apenas para administradores.'}
+                        ? 'Laboratório publicado — acessível na rota pública /typing-lab.'
+                        : 'Ainda não publicado — exibe página informativa aos visitantes.'}
                     </span>
                   </div>
-                  <Badge variant="outline" className="font-mono text-[10px]">
-                    /typing-lab
-                  </Badge>
+                  <a
+                    href="/typing-lab"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-[11px] underline text-violet-700 hover:text-violet-900 font-bold"
+                  >
+                    {typeof window !== 'undefined' ? window.location.origin : ''}/typing-lab ↗
+                  </a>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -91,6 +91,7 @@ function RouteTitleManager() {
     else if (path === '/comunidade/configuracoes') pageTitle = `Configurações da Conta · ${brand}`
     else if (path.includes('/minha-conta')) pageTitle = `Minha Conta · ${brand}`
     else if (path === '/comunidade/admin') pageTitle = `Painel Administrativo · ${brand}`
+    else if (path === '/typing-lab') pageTitle = `Laboratório Prático de Digitação · ${brand}`
 
     document.title = pageTitle
   }, [location.pathname])
@@ -100,6 +101,7 @@ function RouteTitleManager() {
 
 import { initMenuLayout } from '@/services/portfolio'
 import PortfolioPublicView from '@/pages/PortfolioPublicView'
+import TypingLabPage from '@/pages/TypingLab'
 
 export default function App() {
   useEffect(() => {
@@ -133,6 +135,7 @@ export default function App() {
             <Route path="/lp/:slug" element={<LandingPagePublicView />} />
             <Route path="/p/:slug" element={<PostPublicView />} />
             <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
+            <Route path="/typing-lab" element={<TypingLabPage />} />
             <Route element={<Layout />}>
               <Route path="/dashboard" element={<DashboardAluno />} />
               <Route path="/comunidade/dashboard" element={<DashboardAluno />} />
