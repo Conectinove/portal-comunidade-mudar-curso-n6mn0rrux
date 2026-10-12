@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T08:39:10.372Z",
+  "generatedAt": "2026-10-12T12:54:07.219Z",
   "collections": [
     {
       "name": "users",
@@ -6738,6 +6738,60 @@
         "CREATE INDEX idx_wa_messages_created ON whatsapp_messages (created DESC)",
         "CREATE INDEX idx_wa_messages_sender ON whatsapp_messages (sender)"
       ]
+    },
+    {
+      "name": "user_embeds",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && user = @request.auth.id",
+        "view": "@request.auth.id != \"\" && user = @request.auth.id",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\" && user = @request.auth.id",
+        "delete": "@request.auth.id != \"\" && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "source_url",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "embed_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["youtube", "vimeo", "spotify", "drive", "iframe", "generic"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_user_embeds_user ON user_embeds (user)"]
     }
   ]
 }

@@ -6230,6 +6230,191 @@ export interface UserIntegrationDataRecord<T = any> {
   updated: string
 }
 
+export type UserEmbedType = 'youtube' | 'vimeo' | 'spotify' | 'drive' | 'iframe' | 'generic'
+
+export interface UserEmbedRecord {
+  id: string
+  user: string
+  title: string
+  source_url: string
+  embed_type: UserEmbedType
+  created: string
+  updated: string
+}
+
+export interface ParsedEmbedResult {
+  valid: boolean
+  url: string | null
+  embedType: UserEmbedType
+  error?: string
+}
+
+export function parseAndSanitizeUserEmbed(rawInput: string): ParsedEmbedResult {
+  if (!rawInput || !rawInput.trim()) {
+    return {
+      valid: false,
+      url: null,
+      embedType: 'generic',
+      error: 'O link ou código do embed não pode estar vazio.',
+    }
+  }
+
+  const trimmed = rawInput.trim()
+
+  // 1. Extração de src de <iframe ... src="..." ...> ou [iframe src='...']
+  const iframeSrcMatch = trimmed.match(/src\s*=\s*["']([^"']+)["']/i)
+  if (iframeSrcMatch && iframeSrcMatch[1]) {
+    const src = iframeSrcMatch[1].trim()
+    if (!/^https:\/\//i.test(src)) {
+      return {
+        valid: false,
+        url: null,
+        embedType: 'iframe',
+        error: 'Por segurança, apenas iframes com protocolo HTTPS são permitidos.',
+      }
+    }
+    // Determinar o embedType refinado a partir do src
+    if (src.includes('youtube.com') || src.includes('youtu.be')) {
+      return { valid: true, url: src, embedType: 'youtube' }
+    }
+    if (src.includes('vimeo.com')) {
+      return { valid: true, url: src, embedType: 'vimeo' }
+    }
+    if (src.includes('spotify.com')) {
+      return { valid: true, url: src, embedType: 'spotify' }
+    }
+    if (src.includes('drive.google.com') || src.includes('docs.google.com')) {
+      return { valid: true, url: src, embedType: 'drive' }
+    }
+    return { valid: true, url: src, embedType: 'iframe' }
+  }
+
+  // Se colar tag com script ou outra tag HTML não permitida
+  if (/<script/i.test(trimmed) || /javascript:/i.test(trimmed) || /data:/i.test(trimmed)) {
+    return {
+      valid: false,
+      url: null,
+      embedType: 'generic',
+      error: 'Scripts e protocolos inseguros não são permitidos por segurança.',
+    }
+  }
+
+  // 2. YouTube
+  const ytMatch = trimmed.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([^"&?/\s]{11})/i,
+  )
+  if (ytMatch && ytMatch[1]) {
+    return {
+      valid: true,
+      url: `https://www.youtube.com/embed/${ytMatch[1]}`,
+      embedType: 'youtube',
+    }
+  }
+
+  // 3. Spotify
+  const spotifyTrackMatch = trimmed.match(
+    /open\.spotify\.com\/(track|album|playlist|episode|show)\/([a-zA-Z0-9]+)/i,
+  )
+  if (spotifyTrackMatch && spotifyTrackMatch[1] && spotifyTrackMatch[2]) {
+    return {
+      valid: true,
+      url: `https://open.spotify.com/embed/${spotifyTrackMatch[1]}/${spotifyTrackMatch[2]}?utm_source=generator`,
+      embedType: 'spotify',
+    }
+  }
+
+  // 4. Vimeo
+  const vimeoMatch = trimmed.match(
+    /vimeo\.com\/(?:channels\/(?:\w+\/)?|groups\/([^/]*)\/videos\/|album\/(\d+)\/video\/|video\/|)(\d+)/i,
+  )
+  if (vimeoMatch && (vimeoMatch[3] || vimeoMatch[1])) {
+    const id = vimeoMatch[3] || vimeoMatch[1]
+    return {
+      valid: true,
+      url: `https://player.vimeo.com/video/${id}`,
+      embedType: 'vimeo',
+    }
+  }
+
+  // 5. Google Drive público ou Docs/Sheets/Slides público
+  if (trimmed.includes('drive.google.com/file/d/')) {
+    const driveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i)
+    if (driveMatch && driveMatch[1]) {
+      return {
+        valid: true,
+        url: `https://drive.google.com/file/d/${driveMatch[1]}/preview`,
+        embedType: 'drive',
+      }
+    }
+  }
+
+  // 6. URL direta HTTPS genérica (SlideShare, H5P, etc.)
+  if (/^https:\/\/[^\s]+$/i.test(trimmed)) {
+    return {
+      valid: true,
+      url: trimmed,
+      embedType: 'generic',
+    }
+  }
+
+  if (/^http:\/\//i.test(trimmed)) {
+    return {
+      valid: false,
+      url: null,
+      embedType: 'generic',
+      error: 'Por segurança, informe um link com HTTPS seguro (não HTTP).',
+    }
+  }
+
+  return {
+    valid: false,
+    url: null,
+    embedType: 'generic',
+    error:
+      'Link ou código inválido. Cole a URL pública (YouTube, Spotify, Vimeo, Google Drive) ou o snippet <iframe src="https://...">.',
+  }
+}
+
+export async function listUserEmbeds(): Promise<UserEmbedRecord[]> {
+  try {
+    return await pb.collection('user_embeds').getFullList<UserEmbedRecord>({
+      sort: '-created',
+    })
+  } catch (err) {
+    console.warn('Erro ao listar embeds:', err)
+    return []
+  }
+}
+
+export async function createUserEmbed(data: {
+  title: string
+  source_url: string
+  embed_type?: UserEmbedType
+}): Promise<UserEmbedRecord> {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) {
+    const err = new Error('Você precisa estar autenticado para salvar recursos.')
+    ;(err as any).status = 401
+    throw err
+  }
+  return pb.collection('user_embeds').create<UserEmbedRecord>({
+    ...data,
+    embed_type: data.embed_type || 'generic',
+    user: currentUserId,
+  })
+}
+
+export async function updateUserEmbed(
+  id: string,
+  data: Partial<Pick<UserEmbedRecord, 'title' | 'source_url' | 'embed_type'>>,
+): Promise<UserEmbedRecord> {
+  return pb.collection('user_embeds').update<UserEmbedRecord>(id, data)
+}
+
+export async function deleteUserEmbed(id: string): Promise<boolean> {
+  return pb.collection('user_embeds').delete(id)
+}
+
 export async function generateTurboFlashcards(params: {
   module_id?: string
   module_title?: string
