@@ -24,6 +24,7 @@ import {
 import { EmptyState } from '@/components/community/CommunityUI'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
+import { CreateCommunityModal } from '@/components/community/CreateCommunityModal'
 import { RedditCommunityHeader } from '@/components/community/RedditCommunityHeader'
 import { RedditCommunitySidebar } from '@/components/community/RedditCommunitySidebar'
 import { RedditModerationQueueModal } from '@/components/community/RedditModerationQueueModal'
@@ -61,8 +62,12 @@ export default function Feed() {
   // Modais
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [moderationModalOpen, setModerationModalOpen] = useState(false)
+  const [createCommunityModalOpen, setCreateCommunityModalOpen] = useState(false)
   const [guestAuthOpen, setGuestAuthOpen] = useState(false)
   const [guestActionText, setGuestActionText] = useState('participar do Feed')
+  const [guestFeature, setGuestFeature] = useState<
+    'curtir' | 'comentar' | 'publicar' | 'comunidade' | 'geral'
+  >('geral')
 
   // Filtros / Visualização Reddit
   const [sortBy, setSortBy] = useState<SortOption>('melhores')
@@ -187,13 +192,25 @@ export default function Feed() {
     setPosts((current) => current.map((item) => (item.id === post.id ? post : item)))
   }
 
-  const handleInterceptGuestAction = (actionText: string): boolean => {
+  const handleInterceptGuestAction = (
+    actionText: string,
+    feature: 'curtir' | 'comentar' | 'publicar' | 'comunidade' | 'geral' = 'geral',
+  ): boolean => {
     if (isVisitante) {
       setGuestActionText(actionText)
+      setGuestFeature(feature)
       setGuestAuthOpen(true)
       return true
     }
     return false
+  }
+
+  const handleOpenCreateCommunity = () => {
+    if (isVisitante) {
+      handleInterceptGuestAction('criar sua própria comunidade', 'comunidade')
+      return
+    }
+    setCreateCommunityModalOpen(true)
   }
 
   // Ordenação dos posts no feed
@@ -218,20 +235,78 @@ export default function Feed() {
           <RedditNavSidebar
             isAdmin={isAdmin}
             isPremium={isPremium}
+            isGuest={isVisitante}
             userPortfolioUsername={userPortfolio?.username}
-            onOpenCreatePost={() => setCreateModalOpen(true)}
+            onOpenCreatePost={() => {
+              if (isVisitante) {
+                handleInterceptGuestAction('criar uma publicação', 'publicar')
+              } else {
+                setCreateModalOpen(true)
+              }
+            }}
             onOpenModeration={() => setModerationModalOpen(true)}
+            onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
+            onOpenCreateCommunity={handleOpenCreateCommunity}
           />
         </aside>
 
         {/* 2. Conteúdo Central: Header da Comunidade + Feed de Posts */}
         <main className="flex-1 min-w-0 space-y-4">
+          {/* Banner de Boas-Vindas & Cadastro Gratuito para Visitantes */}
+          {isVisitante && (
+            <div className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 p-4 sm:p-5 text-white shadow-lg">
+              <div
+                className="absolute inset-0 opacity-10"
+                style={{
+                  backgroundImage: `radial-gradient(circle at 15% 50%, #ffffff 0, transparent 40%), radial-gradient(circle at 85% 30%, #ffffff 0, transparent 45%)`,
+                }}
+              />
+              <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="space-y-1 max-w-xl">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-xs px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-pink-200">
+                    <Sparkles className="h-3 w-3" />
+                    Acesso Aberto ao Feed
+                  </div>
+                  <h2 className="text-base sm:text-lg font-black tracking-tight text-white leading-snug">
+                    Crie sua conta grátis para comentar, participar e criar sua comunidade
+                  </h2>
+                  <p className="text-xs text-violet-100 leading-relaxed">
+                    Você pode ler todas as publicações livremente. Cadastre-se em segundos para dar
+                    upvote, conversar com alunos, criar comunidades e disputar os Duelos de XP!
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 w-full md:w-auto shrink-0 flex-wrap sm:flex-nowrap">
+                  <Button
+                    type="button"
+                    onClick={() => handleInterceptGuestAction('entrar na sua conta', 'geral')}
+                    variant="outline"
+                    className="flex-1 sm:flex-none rounded-2xl border-white/30 bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs h-9 px-4 backdrop-blur-xs"
+                  >
+                    Já tenho conta
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => handleInterceptGuestAction('criar sua conta gratuita', 'geral')}
+                    className="flex-1 sm:flex-none rounded-2xl bg-white text-violet-900 hover:bg-violet-50 font-black text-xs h-9 px-4 shadow-md"
+                  >
+                    Criar conta grátis
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Cabeçalho da Comunidade r/mudarcurso */}
           <RedditCommunityHeader
             isAdmin={isAdmin}
+            isGuest={isVisitante}
             isJoined={isJoined}
             pendingCount={pendingCount}
             onToggleJoin={() => {
+              if (isVisitante) {
+                handleInterceptGuestAction('entrar na comunidade r/mudarcurso', 'comunidade')
+                return
+              }
               setIsJoined(!isJoined)
               toast.success(
                 !isJoined
@@ -239,8 +314,16 @@ export default function Feed() {
                   : 'Você saiu do r/mudarcurso.',
               )
             }}
-            onOpenCreatePost={() => setCreateModalOpen(true)}
+            onOpenCreatePost={() => {
+              if (isVisitante) {
+                handleInterceptGuestAction('criar uma publicação', 'publicar')
+              } else {
+                setCreateModalOpen(true)
+              }
+            }}
             onOpenModerationQueue={() => setModerationModalOpen(true)}
+            onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
+            onOpenCreateCommunity={handleOpenCreateCommunity}
           />
 
           {/* Barra de Filtros Estilo Reddit: Ordenação ("Melhores", etc) + Ícone de Visualização */}
@@ -297,8 +380,20 @@ export default function Feed() {
                   Postar
                 </Button>
               )}
-            </div>
 
+              {/* Botão de convite para visitante participar */}
+              {isVisitante && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleInterceptGuestAction('publicar no Feed', 'publicar')}
+                  className="hidden sm:inline-flex h-8 rounded-full text-xs font-extrabold border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5 gap-1"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Publicar
+                </Button>
+              )}
+            </div>
             {/* Alternador de Visualização Cards / Lista Compacta */}
             <div className="flex items-center gap-1">
               <button
@@ -389,9 +484,15 @@ export default function Feed() {
                   post={post}
                   compact={viewMode === 'compact'}
                   onChange={updatePost}
-                  onActionAttempt={handleInterceptGuestAction}
+                  onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
                   isJoined={isJoined}
-                  onToggleJoin={() => setIsJoined(!isJoined)}
+                  onToggleJoin={() => {
+                    if (isVisitante) {
+                      handleInterceptGuestAction('entrar na comunidade', 'comunidade')
+                      return
+                    }
+                    setIsJoined(!isJoined)
+                  }}
                 />
               ))}
             </div>
@@ -414,14 +515,18 @@ export default function Feed() {
           <FeedPortfolioCard
             isPremium={isPremium}
             isAdmin={isAdmin}
+            isGuest={isVisitante}
             userPortfolio={userPortfolio}
+            onActionAttempt={(act) => handleInterceptGuestAction(act, 'geral')}
           />
 
           <RedditCommunitySidebar
             memberCount={1420}
             postsCount={posts.length}
             isAdmin={isAdmin}
+            isGuest={isVisitante}
             onOpenModeration={() => setModerationModalOpen(true)}
+            onOpenCreateCommunity={handleOpenCreateCommunity}
           />
 
           <RedditRecentPostsSidebar
@@ -430,6 +535,17 @@ export default function Feed() {
           />
         </aside>
       </div>
+
+      {/* Modal de Criação de Comunidade (Apenas usuários autenticados) */}
+      {!isVisitante && (
+        <CreateCommunityModal
+          open={createCommunityModalOpen}
+          onOpenChange={setCreateCommunityModalOpen}
+          onCreated={(newComm) => {
+            toast.success(`Comunidade ${newComm.display_name || newComm.name} criada!`)
+          }}
+        />
+      )}
 
       {/* Modal de Publicação (Apenas Administrador) */}
       {isAdmin && (
@@ -460,8 +576,9 @@ export default function Feed() {
       <GuestAuthDialog
         open={guestAuthOpen}
         onOpenChange={setGuestAuthOpen}
-        customTitle="Crie sua conta para participar"
-        customDescription={`Para ${guestActionText}, votar nos posts e comentar com outros alunos da Comunidade MudarCurso, crie sua conta gratuita em poucos segundos.`}
+        feature={guestFeature}
+        customTitle="Crie sua conta grátis para participar"
+        customDescription={`Para ${guestActionText}, interagir com os colegas e criar sua própria comunidade no Portal MudarCurso, cadastre-se gratuitamente.`}
         actionLabel={guestActionText}
       />
     </div>

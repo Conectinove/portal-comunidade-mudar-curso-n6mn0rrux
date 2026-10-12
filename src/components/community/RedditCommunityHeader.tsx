@@ -9,6 +9,12 @@ export interface RedditCommunityHeaderProps {
   onToggleJoin?: () => void
   isJoined?: boolean
   pendingCount?: number
+  isGuest?: boolean
+  onActionAttempt?: (
+    actionText: string,
+    feature?: 'curtir' | 'comentar' | 'publicar' | 'comunidade' | 'geral',
+  ) => void
+  onOpenCreateCommunity?: () => void
 }
 
 export function RedditCommunityHeader({
@@ -18,6 +24,9 @@ export function RedditCommunityHeader({
   onToggleJoin,
   isJoined = false,
   pendingCount = 0,
+  isGuest = false,
+  onActionAttempt,
+  onOpenCreateCommunity,
 }: RedditCommunityHeaderProps) {
   return (
     <div className="overflow-hidden rounded-3xl border border-violet-100 bg-card shadow-xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
@@ -70,18 +79,46 @@ export function RedditCommunityHeader({
           {/* Botões de Ação estilo Reddit */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* Botão Unir-se / Entrar */}
-            <Button
-              type="button"
-              variant={isJoined ? 'outline' : 'default'}
-              onClick={onToggleJoin}
-              className={`rounded-full px-5 text-xs font-black shadow-xs transition ${
-                isJoined
-                  ? 'border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'
-                  : 'bg-black text-white hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/90'
-              }`}
-            >
-              {isJoined ? 'Membro' : 'Unir-se'}
-            </Button>
+            {isGuest ? (
+              <Button
+                type="button"
+                variant="default"
+                onClick={() => {
+                  if (onActionAttempt) {
+                    onActionAttempt('entrar como membro no r/mudarcurso', 'comunidade')
+                  }
+                }}
+                className="rounded-full bg-gradient-to-r from-[#7C3AED] to-[#F472B6] hover:opacity-95 text-white px-5 text-xs font-black shadow-xs"
+              >
+                Unir-se grátis
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant={isJoined ? 'outline' : 'default'}
+                onClick={onToggleJoin}
+                className={`rounded-full px-5 text-xs font-black shadow-xs transition ${
+                  isJoined
+                    ? 'border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'
+                    : 'bg-black text-white hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/90'
+                }`}
+              >
+                {isJoined ? 'Membro' : 'Unir-se'}
+              </Button>
+            )}
+
+            {/* Botão Criar Comunidade */}
+            {onOpenCreateCommunity && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onOpenCreateCommunity}
+                className="rounded-full border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5 text-xs font-black px-3.5 gap-1.5 shadow-2xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Criar comunidade
+              </Button>
+            )}
 
             {/* Apenas Admin Master: Botão Postar */}
             {isAdmin && (
@@ -115,6 +152,11 @@ export function RedditCommunityHeader({
             {/* Botão de Notificações / Sino */}
             <button
               type="button"
+              onClick={() => {
+                if (isGuest && onActionAttempt) {
+                  onActionAttempt('receber notificações do r/mudarcurso', 'geral')
+                }
+              }}
               aria-label="Notificações da comunidade"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-violet-100 bg-white/70 text-muted-foreground transition hover:text-foreground dark:border-white/10 dark:bg-white/5"
             >

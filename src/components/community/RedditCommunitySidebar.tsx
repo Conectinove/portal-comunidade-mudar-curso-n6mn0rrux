@@ -43,14 +43,18 @@ export interface RedditCommunitySidebarProps {
   memberCount?: number
   postsCount?: number
   isAdmin?: boolean
+  isGuest?: boolean
   onOpenModeration?: () => void
+  onOpenCreateCommunity?: () => void
 }
 
 export function RedditCommunitySidebar({
   memberCount = 1420,
   postsCount = 48,
   isAdmin = false,
+  isGuest = false,
   onOpenModeration,
+  onOpenCreateCommunity,
 }: RedditCommunitySidebarProps) {
   const [openRule, setOpenRule] = useState<number | null>(null)
 
@@ -81,7 +85,7 @@ export function RedditCommunitySidebar({
           </div>
         </div>
 
-        {/* Guias da Comunidade / Moderação */}
+        {/* Guias da Comunidade / Moderação / Criar Comunidade */}
         <div className="mt-4 space-y-1.5">
           {isAdmin && (
             <Button
@@ -93,6 +97,18 @@ export function RedditCommunitySidebar({
             >
               <Shield className="h-3.5 w-3.5 text-[#7C3AED]" />
               Fila da Moderação
+            </Button>
+          )}
+          {onOpenCreateCommunity && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onOpenCreateCommunity}
+              className="w-full justify-start rounded-xl text-xs font-bold border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5 gap-2"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#7C3AED]" />
+              {isGuest ? 'Criar sua comunidade (Grátis)' : 'Criar sua comunidade'}
             </Button>
           )}
           <Link

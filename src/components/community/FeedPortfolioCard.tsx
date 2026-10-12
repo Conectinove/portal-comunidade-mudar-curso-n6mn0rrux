@@ -26,23 +26,35 @@ import { cn } from '@/lib/utils'
 export interface FeedPortfolioCardProps {
   isPremium: boolean
   isAdmin: boolean
+  isGuest?: boolean
   userPortfolio?: PortfolioRecord | null
   className?: string
+  onActionAttempt?: (actionText: string) => void
 }
 
 export function FeedPortfolioCard({
   isPremium,
   isAdmin,
+  isGuest = false,
   userPortfolio,
   className,
+  onActionAttempt,
 }: FeedPortfolioCardProps) {
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false)
   const navigate = useNavigate()
 
-  const canUsePortfolio = isPremium || isAdmin
+  const canUsePortfolio = (isPremium || isAdmin) && !isGuest
   const hasPortfolio = Boolean(userPortfolio?.username)
 
   const handleAction = () => {
+    if (isGuest) {
+      if (onActionAttempt) {
+        onActionAttempt('acessar o Portfólio Profissional')
+      } else {
+        navigate('/login', { state: { from: '/comunidade/feed' } })
+      }
+      return
+    }
     if (!canUsePortfolio) {
       setUpgradeModalOpen(true)
       return
@@ -132,6 +144,21 @@ export function FeedPortfolioCard({
                 </Button>
               )}
             </>
+          ) : isGuest ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                if (onActionAttempt) {
+                  onActionAttempt('conhecer e criar seu Portfólio Profissional')
+                } else {
+                  navigate('/login', { state: { from: '/comunidade/feed' } })
+                }
+              }}
+              className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-xs font-black text-white shadow-xs hover:opacity-95 gap-1.5"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Criar conta e ativar Portfólio</span>
+            </Button>
           ) : (
             <Button
               size="sm"

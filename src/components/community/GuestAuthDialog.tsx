@@ -14,7 +14,15 @@ export interface GuestAuthDialogProps {
   onOpenChange: (open: boolean) => void
   actionLabel?: string
   action?: string
-  feature?: 'curtir' | 'comentar' | 'publicar' | 'compartilhar' | 'evento' | 'geral' | 'participar'
+  feature?:
+    | 'curtir'
+    | 'comentar'
+    | 'publicar'
+    | 'compartilhar'
+    | 'evento'
+    | 'geral'
+    | 'participar'
+    | 'comunidade'
   redirectPath?: string
   customTitle?: string
   customDescription?: string
@@ -59,6 +67,8 @@ export function GuestAuthDialog({
         return <Share2 className="h-6 w-6 text-blue-500" />
       case 'evento':
         return <CalendarDays className="h-6 w-6 text-pink-500" />
+      case 'comunidade':
+        return <UserPlus className="h-6 w-6 text-violet-500" />
       case 'publicar':
       default:
         return <Sparkles className="h-6 w-6 text-pink-500" />
@@ -79,6 +89,8 @@ export function GuestAuthDialog({
         return 'Convide mais amigos!'
       case 'evento':
         return 'Participe dos nossos Eventos!'
+      case 'comunidade':
+        return 'Crie ou participe de comunidades!'
       default:
         return 'Faça parte da nossa comunidade!'
     }
@@ -97,6 +109,8 @@ export function GuestAuthDialog({
               customDescription
             ) : feature === 'evento' ? (
               'A programação de eventos é pública para visualização, mas para confirmar presença, receber lembretes e participar ao vivo, você precisa de uma conta gratuita na MudarCurso.'
+            ) : feature === 'comunidade' ? (
+              'Crie sua conta grátis para criar novas comunidades, entrar como membro oficial e participar das conversas e duelos da plataforma.'
             ) : (
               <>
                 O feed da Comunidade MudarCurso é livre para leitura, mas para{' '}

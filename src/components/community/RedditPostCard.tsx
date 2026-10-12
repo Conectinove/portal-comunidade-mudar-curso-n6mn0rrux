@@ -46,8 +46,11 @@ function relativeTime(value: string) {
 export interface RedditPostCardProps {
   post: PostRecord
   compact?: boolean
-  onChange: (post: PostRecord) => void
-  onActionAttempt?: (actionText: string) => boolean
+  onChange: (updated: PostRecord) => void
+  onActionAttempt?: (
+    actionText: string,
+    feature?: 'curtir' | 'comentar' | 'publicar' | 'comunidade' | 'geral',
+  ) => boolean
   isJoined?: boolean
   onToggleJoin?: () => void
 }
@@ -62,7 +65,7 @@ export function RedditPostCard({
 }: RedditPostCardProps) {
   const { user } = useAuth()
   const perms = getUserPermissions(user)
-  const isVisitante = perms.role === 'visitante'
+  const isVisitante = !user || perms.role === 'visitante'
   const author = post.expand?.author
 
   // Votação vertical
@@ -87,7 +90,10 @@ export function RedditPostCard({
   const handleVote = async (direction: 'up' | 'down') => {
     if (!user || isVisitante) {
       if (onActionAttempt) {
-        onActionAttempt(direction === 'up' ? 'votar na publicação' : 'avaliar a publicação')
+        onActionAttempt(
+          direction === 'up' ? 'votar nesta publicação' : 'avaliar esta publicação',
+          'curtir',
+        )
       } else {
         setGuestActionText(direction === 'up' ? 'dar upvote' : 'votar')
         setGuestModalOpen(true)
@@ -176,7 +182,7 @@ export function RedditPostCard({
     e.preventDefault()
     if (!user || isVisitante) {
       if (onActionAttempt) {
-        onActionAttempt('comentar na publicação')
+        onActionAttempt('comentar nesta publicação', 'comentar')
       } else {
         setGuestActionText('comentar na publicação')
         setGuestModalOpen(true)
@@ -309,15 +315,26 @@ export function RedditPostCard({
           {/* Botão Pill Escuro "Unir-se" estilo Reddit */}
           <button
             type="button"
-            onClick={onToggleJoin}
+            onClick={() => {
+              if (isVisitante) {
+                if (onActionAttempt) {
+                  onActionAttempt('entrar como membro nesta comunidade', 'comunidade')
+                } else {
+                  setGuestActionText('entrar como membro nesta comunidade')
+                  setGuestModalOpen(true)
+                }
+                return
+              }
+              if (onToggleJoin) onToggleJoin()
+            }}
             className={cn(
               'rounded-full px-3 py-1 text-xs font-black transition-all shadow-xs shrink-0',
-              isJoined
+              isJoined && !isVisitante
                 ? 'bg-violet-100 text-[#7C3AED] hover:bg-violet-200 dark:bg-white/10 dark:text-white'
                 : 'bg-black text-white hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/90',
             )}
           >
-            {isJoined ? 'Membro' : 'Unir-se'}
+            {isJoined && !isVisitante ? 'Membro' : 'Unir-se'}
           </button>
         </div>
 
@@ -493,19 +510,44 @@ export function RedditPostCard({
               <input
                 type="text"
                 value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Adicionar um comentário amigável..."
+                onChange={(e) => {
+                  if (isVisitante) {
+                    if (onActionAttempt) {
+                      onActionAttempt('comentar nesta publicação', 'comentar')
+                    } else {
+                      setGuestModalOpen(true)
+                    }
+                    return
+                  }
+                  setCommentText(e.target.value)
+                }}
+                onFocus={() => {
+                  if (isVisitante) {
+                    if (onActionAttempt) {
+                      onActionAttempt('comentar nesta publicação', 'comentar')
+                    } else {
+                      setGuestModalOpen(true)
+                    }
+                  }
+                }}
+                placeholder={
+                  isVisitante
+                    ? 'Crie sua conta grátis para comentar...'
+                    : 'Adicionar um comentário amigável...'
+                }
                 maxLength={800}
                 className="flex-1 rounded-full border border-violet-100 bg-white px-3.5 py-2 text-xs focus:outline-hidden focus:ring-2 focus:ring-[#7C3AED] dark:border-white/10 dark:bg-card"
               />
               <Button
                 type="submit"
                 size="sm"
-                disabled={submittingComment || !commentText.trim()}
-                className="rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white px-3 h-8 font-bold"
+                disabled={submittingComment || (!isVisitante && !commentText.trim())}
+                className="rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white px-3.5 h-8 font-bold text-xs"
               >
                 {submittingComment ? (
                   <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                ) : isVisitante ? (
+                  'Entrar'
                 ) : (
                   <Send className="h-3.5 w-3.5" />
                 )}
@@ -518,7 +560,8 @@ export function RedditPostCard({
       <GuestAuthDialog
         open={guestModalOpen}
         onOpenChange={setGuestModalOpen}
-        customTitle="Crie sua conta para interagir"
+        feature="comentar"
+        customTitle="Crie sua conta grátis para participar"
         customDescription={`Para ${guestActionText}, votar e participar das conversas da Comunidade MudarCurso, crie sua conta gratuita em poucos segundos.`}
         actionLabel={guestActionText}
       />
