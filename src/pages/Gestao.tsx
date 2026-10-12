@@ -26,6 +26,7 @@ import {
   FileDown,
   MessageSquare,
 } from 'lucide-react'
+import { Store } from 'lucide-react'
 import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
@@ -41,6 +42,9 @@ import { getUserPermissions } from '@/lib/roles'
 import { ModuloPedagogicoIntegrado } from '@/components/admin/matriculas/ModuloPedagogicoTab'
 import { GestaoUnifiedNav } from '@/components/admin/GestaoUnifiedNav'
 import { PresencialNavSection } from '@/components/admin/matriculas/PresencialSidebar'
+import { PortalVendas } from '@/components/admin/matriculas/PortalVendas'
+import { DashboardConversaoView } from '@/components/admin/matriculas/DashboardConversaoView'
+import { ImportarAlunosModal } from '@/components/admin/matriculas/ImportarAlunosModal'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -116,6 +120,10 @@ export default function Gestao() {
   const allowedTabs = useMemo(() => {
     if (isAdminMaster) {
       return [
+        'portal-vendas',
+        'dashboard-conversao',
+        'roi-canal',
+        'nova-venda',
         'matriculas',
         'perfis-usuarios',
         'pedagogico',
@@ -135,17 +143,26 @@ export default function Gestao() {
       return ['pedagogico', 'turmas', 'painel', 'chat']
     }
     if (isVendedor) {
-      return ['matriculas', 'funil', 'origem-cadastros']
+      return [
+        'portal-vendas',
+        'dashboard-conversao',
+        'roi-canal',
+        'nova-venda',
+        'matriculas',
+        'funil',
+        'origem-cadastros',
+        'importar-alunos',
+      ]
     }
     return []
   }, [isAdminMaster, isProfessor, isVendedor])
 
   // Aba padrão inicial pelo papel:
-  // Professor começa em 'pedagogico' ou 'painel'; AdminMaster e Vendedor em 'matriculas'
+  // AdminMaster e Vendedor começam no Portal de Vendas ('portal-vendas')
   const defaultTab = useMemo(() => {
     if (isProfessor && !isAdminMaster) return 'pedagogico'
-    if (isVendedor || isAdminMaster) return 'matriculas'
-    return allowedTabs[0] || 'matriculas'
+    if (isVendedor || isAdminMaster) return 'portal-vendas'
+    return allowedTabs[0] || 'portal-vendas'
   }, [isProfessor, isAdminMaster, isVendedor, allowedTabs])
 
   // Resolver aba ativa validando contra as permitidas
@@ -829,7 +846,28 @@ export default function Gestao() {
   // Gerar breadcrumbs dinâmicos
   const breadcrumbs = useMemo(() => {
     const list: Array<{ label: string; onClick?: () => void; active?: boolean }> = []
-    if (activeTab === 'matriculas') {
+    if (
+      activeTab === 'portal-vendas' ||
+      activeTab === 'dashboard-conversao' ||
+      activeTab === 'roi-canal' ||
+      activeTab === 'nova-venda'
+    ) {
+      list.push({
+        label: 'Admin > Vendas e CRM',
+        onClick: () => {
+          setActiveTab('portal-vendas')
+          setActiveSubSection('visao-geral')
+          setSearchParams({ tab: 'portal-vendas', section: 'visao-geral' })
+        },
+      })
+      if (activeTab === 'dashboard-conversao') {
+        list.push({ label: 'Dashboard Conversão', active: true })
+      } else if (activeTab === 'roi-canal') {
+        list.push({ label: 'ROI por Canal', active: true })
+      } else {
+        list.push({ label: 'Nova Venda', active: true })
+      }
+    } else if (activeTab === 'matriculas') {
       list.push({
         label: 'Matrículas & Presencial',
         onClick: () => {
@@ -979,6 +1017,24 @@ export default function Gestao() {
         className="space-y-6"
       >
         <TabsList className="flex w-full overflow-x-auto rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 gap-1 scrollbar-none">
+          {(isAdminMaster || isVendedor) && (
+            <TabsTrigger
+              value="portal-vendas"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Store className="h-4 w-4" />
+              Portal de Vendas
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isVendedor) && (
+            <TabsTrigger
+              value="dashboard-conversao"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
+            >
+              <TrendingUp className="h-4 w-4" />
+              Dashboard Conversão
+            </TabsTrigger>
+          )}
           {isAdminMaster && (
             <TabsTrigger
               value="perfis-usuarios"
@@ -1097,6 +1153,52 @@ export default function Gestao() {
             </TabsTrigger>
           )}
         </TabsList>
+
+        {/* ============================================================== */}
+        {/* ABA PORTAL DE VENDAS (VISÃO GERAL & CRM) */}
+        {/* ============================================================== */}
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="portal-vendas" className="space-y-6">
+            <PortalVendas
+              courses={courses}
+              classes={classes}
+              enrollments={enrollments}
+              initialSection={activeSubSection || 'nova-venda'}
+              onSwitchToSection={(tab, sec) => {
+                handleSelectNavTab(tab, sec)
+              }}
+            />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA DASHBOARD CONVERSÃO & ROI POR CANAL */}
+        {/* ============================================================== */}
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="dashboard-conversao" className="space-y-6">
+            <DashboardConversaoView />
+          </TabsContent>
+        )}
+
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="roi-canal" className="space-y-6">
+            <DashboardConversaoView />
+          </TabsContent>
+        )}
+
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="nova-venda" className="space-y-6">
+            <PortalVendas
+              courses={courses}
+              classes={classes}
+              enrollments={enrollments}
+              initialSection="nova-venda"
+              onSwitchToSection={(tab, sec) => {
+                handleSelectNavTab(tab, sec)
+              }}
+            />
+          </TabsContent>
+        )}
 
         {/* ============================================================== */}
         {/* ABA PERFIS DE USUÁRIOS (ADMIN MASTER) */}
