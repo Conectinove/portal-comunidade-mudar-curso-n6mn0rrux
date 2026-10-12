@@ -1,6 +1,7 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
 import { type BrandGlowTone, BRAND_GLOW_STYLES, resolveActiveBrandGlow } from '@/config/brandTheme'
+import { usePortalLogo } from '@/hooks/usePortalLogo'
 
 // Assets oficiais salvos no projeto via save_uploaded_assets (Nova Marca Neon 2026)
 import logoAvatarNeon from '@/assets/mudarcurso-avatar-neon-2026-3-02e31.jpg'
@@ -175,6 +176,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     : ''
 
   const entranceAnimationClass = animateEntrance ? glowStyle.animateEntranceClass : ''
+  const { logo: customLogo } = usePortalLogo()
+  const customLogoUrl = customLogo?.url?.trim()
 
   const baseImageClasses = cn(
     'w-auto max-w-none object-contain select-none transition-all duration-300 ease-out',
@@ -184,7 +187,49 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     imgClassName,
   )
 
+  // Se houver logo customizada definida pelo admin_master e não for variante de símbolo puro
+  const renderCustomLogo = () => {
+    if (!customLogoUrl || variant === 'icon') return null
+    return (
+      <div className={cn('inline-flex items-center gap-2.5 shrink-0 select-none', sizeClasses.h)}>
+        <img
+          src={customLogoUrl}
+          alt={customLogo.alt || alt}
+          className={cn(baseImageClasses)}
+          style={{ maxHeight: '100%', maxWidth: '240px' }}
+          loading="eager"
+        />
+        {showTagline && (
+          <span
+            className={cn(
+              'hidden md:inline-flex flex-col text-left border-l pl-2.5 py-0.5 leading-none',
+              glowStyle.borderClass,
+            )}
+          >
+            <span
+              className={cn(
+                'text-[10px] font-black uppercase tracking-wider',
+                glowStyle.badgeTextClass,
+              )}
+            >
+              {activeToneKey === 'pink' ? 'Lançamento de Turmas' : 'Portal Oficial'}
+            </span>
+            <span className="text-[9px] font-semibold text-muted-foreground mt-0.5">
+              {BRAND_INFO.tagline}
+            </span>
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  const customLogoNode = renderCustomLogo()
+
   const content = (() => {
+    if (customLogoNode) {
+      return customLogoNode
+    }
+
     // 1. SÍMBOLO PURO (ícone SVG vetorial cristalino com seta neon roxa + pessoas da comunidade)
     if (variant === 'icon') {
       return (

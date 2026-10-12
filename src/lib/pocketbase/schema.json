@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T17:40:10.480Z",
+  "generatedAt": "2026-10-12T17:57:06.988Z",
   "collections": [
     {
       "name": "users",
@@ -396,6 +396,13 @@
           "type": "date",
           "required": false,
           "system": false
+        },
+        {
+          "name": "community",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "communities"
         }
       ],
       "indexes": [
@@ -7248,6 +7255,156 @@
       "indexes": [
         "CREATE INDEX idx_lab_event_logs_event ON lab_event_logs (event)",
         "CREATE INDEX idx_lab_event_logs_created ON lab_event_logs (created)"
+      ]
+    },
+    {
+      "name": "communities",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && (creator = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "delete": "@request.auth.id != '' && (creator = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "theme_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "icon",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "banner",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "avatar",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "creator",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "members_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_official",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_communities_slug ON communities (slug)",
+        "CREATE INDEX idx_communities_creator ON communities (creator)"
+      ]
+    },
+    {
+      "name": "community_members",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')"
+      },
+      "fields": [
+        {
+          "name": "community",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "communities"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_comm_members_unique ON community_members (community, user)",
+        "CREATE INDEX idx_comm_members_user ON community_members (user)",
+        "CREATE INDEX idx_comm_members_comm ON community_members (community)"
       ]
     }
   ]

@@ -411,7 +411,7 @@ export async function listPosts(
   const result = await pb.collection<PostRecord>('posts').getList(page, perPage, {
     filter,
     sort: '-created',
-    expand: 'author,certificate,duel_friend',
+    expand: 'author,certificate,duel_friend,community',
   })
   return { ...result, items: await enrichPosts(result.items) }
 }
@@ -420,7 +420,7 @@ export async function listPendingPosts(): Promise<PostRecord[]> {
   const items = await pb.collection<PostRecord>('posts').getFullList({
     filter: "status = 'pendente'",
     sort: '-created',
-    expand: 'author,certificate,duel_friend',
+    expand: 'author,certificate,duel_friend,community',
   })
   return enrichPosts(items)
 }
@@ -459,6 +459,8 @@ export async function createPost(
     slug?: string
     layout?: string
     summary?: string
+    community?: string
+    cover_image?: string
   },
 ): Promise<PostRecord> {
   const userId = pb.authStore.record?.id
@@ -484,10 +486,12 @@ export async function createPost(
   if (extra?.slug) data.append('slug', extra.slug)
   if (extra?.layout) data.append('layout', extra.layout)
   if (extra?.summary) data.append('summary', extra.summary)
+  if (extra?.community) data.append('community', extra.community)
+  if (extra?.cover_image) data.append('cover_image', extra.cover_image)
   if (image) data.append('image', image)
   return pb
     .collection<PostRecord>('posts')
-    .create(data, { expand: 'author,certificate,duel_friend' })
+    .create(data, { expand: 'author,certificate,duel_friend,community' })
 }
 
 export async function updatePostRecord(
@@ -859,6 +863,207 @@ export async function setAppSetting(key: string, value: boolean): Promise<void> 
   } catch {
     await pb.collection('app_settings').create({ key, value_bool: value })
   }
+}
+
+export async function getAppSettingRecord(key: string): Promise<AppSettingRecord | null> {
+  try {
+    return await pb.collection<AppSettingRecord>('app_settings').getFirstListItem(`key = "${key}"`)
+  } catch {
+    return null
+  }
+}
+
+export async function setAppSettingText(
+  key: string,
+  valueText: string,
+  description?: string,
+): Promise<void> {
+  try {
+    const record = await pb.collection('app_settings').getFirstListItem(`key = "${key}"`)
+    await pb.collection('app_settings').update(record.id, {
+      value_text: valueText,
+      ...(description ? { description } : {}),
+    })
+  } catch {
+    await pb.collection('app_settings').create({
+      key,
+      value_bool: true,
+      value_text: valueText,
+      description: description || '',
+    })
+  }
+}
+
+/* ========================================================================= */
+/* COMUNIDADES ESTILO REDDIT (r/mudarcurso e sub-comunidades criadas)        */
+/* ========================================================================= */
+
+export async function listCommunities(): Promise<CommunityRecord[]> {
+  try {
+    const items = await pb.collection<CommunityRecord>('communities').getFullList({
+      sort: '-is_official,-members_count,-created',
+      expand: 'creator',
+    })
+    return items
+  } catch (err) {
+    console.warn('Erro ao listar communities:', err)
+    return []
+  }
+}
+
+export async function getCommunityBySlug(slug: string): Promise<CommunityRecord | null> {
+  const sanitized = slug.trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  try {
+    return await pb
+      .collection<CommunityRecord>('communities')
+      .getFirstListItem(`slug = "${sanitized}"`, {
+        expand: 'creator',
+      })
+  } catch {
+    return null
+  }
+}
+
+export async function createCommunity(data: {
+  name: string
+  display_name?: string
+  slug: string
+  description?: string
+  theme_color?: string
+  icon?: string
+  bannerFile?: File
+  avatarFile?: File
+}): Promise<CommunityRecord> {
+  const userId = pb.authStore.record?.id
+  const form = new FormData()
+  form.append('name', data.name)
+  form.append('display_name', data.display_name || `r/${data.slug}`)
+  form.append('slug', data.slug)
+  if (data.description) form.append('description', data.description)
+  if (data.theme_color) form.append('theme_color', data.theme_color)
+  if (data.icon) form.append('icon', data.icon)
+  if (userId) form.append('creator', userId)
+  form.append('members_count', '1')
+  form.append('is_official', 'false')
+
+  if (data.bannerFile) form.append('banner', data.bannerFile)
+  if (data.avatarFile) form.append('avatar', data.avatarFile)
+
+  const created = await pb.collection<CommunityRecord>('communities').create(form, {
+    expand: 'creator',
+  })
+
+  // Criador já se torna membro automaticamente
+  if (userId) {
+    try {
+      await pb.collection('community_members').create({
+        community: created.id,
+        user: userId,
+        role: 'criador',
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  return created
+}
+
+export async function isCommunityMember(communityId: string, userId?: string): Promise<boolean> {
+  const uid = userId || pb.authStore.record?.id
+  if (!uid || !communityId) return false
+  try {
+    const record = await pb
+      .collection('community_members')
+      .getFirstListItem(`community = "${communityId}" && user = "${uid}"`)
+    return Boolean(record?.id)
+  } catch {
+    return false
+  }
+}
+
+export async function listUserJoinedCommunityIds(userId?: string): Promise<string[]> {
+  const uid = userId || pb.authStore.record?.id
+  if (!uid) return []
+  try {
+    const list = await pb.collection<CommunityMemberRecord>('community_members').getFullList({
+      filter: `user = "${uid}"`,
+      fields: 'community',
+    })
+    return list.map((item) => item.community)
+  } catch {
+    return []
+  }
+}
+
+export async function toggleJoinCommunity(
+  communityId: string,
+  joining: boolean,
+): Promise<{ joined: boolean; count: number }> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para entrar na comunidade.')
+
+  const comm = await pb.collection<CommunityRecord>('communities').getOne(communityId)
+  const currentCount = comm.members_count || 0
+
+  if (!joining) {
+    // Sair da comunidade
+    try {
+      const existing = await pb
+        .collection('community_members')
+        .getFirstListItem(`community = "${communityId}" && user = "${userId}"`)
+      await pb.collection('community_members').delete(existing.id)
+    } catch {
+      /* intentionally ignored */
+    }
+    const newCount = Math.max(0, currentCount - 1)
+    await pb.collection('communities').update(communityId, { members_count: newCount })
+    return { joined: false, count: newCount }
+  } else {
+    // Entrar na comunidade
+    try {
+      await pb.collection('community_members').create({
+        community: communityId,
+        user: userId,
+        role: 'membro',
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+    const newCount = currentCount + 1
+    await pb.collection('communities').update(communityId, { members_count: newCount })
+    return { joined: true, count: newCount }
+  }
+}
+
+/* ========================================================================= */
+/* CONFIGURAÇÃO DA LOGO DO PORTAL (CUSTOMIZÁVEL PELO ADMIN_MASTER)           */
+/* ========================================================================= */
+
+export async function getPortalLogo(): Promise<PortalLogoConfig | null> {
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem('key = "portal_logo_config"')
+    if (record?.value_text) {
+      return JSON.parse(record.value_text) as PortalLogoConfig
+    }
+  } catch {
+    /* intentionally ignored */
+  }
+  return null
+}
+
+export async function updatePortalLogo(logoConfig: PortalLogoConfig): Promise<void> {
+  const payload = JSON.stringify({
+    ...logoConfig,
+    updated_at: new Date().toISOString(),
+  })
+  await setAppSettingText(
+    'portal_logo_config',
+    payload,
+    'Configuração da Logo oficial do Portal (upload ou URL personalizada pelo admin_master)',
+  )
 }
 
 export async function listCertificates(): Promise<CertificateRecord[]> {

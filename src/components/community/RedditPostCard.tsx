@@ -262,17 +262,29 @@ export function RedditPostCard({
 
       {/* Conteúdo Principal do Card */}
       <div className="flex-1 p-3.5 sm:p-4 min-w-0">
-        {/* Cabeçalho do Post: Avatar + r/mudarcurso + Autor + Tempo + Botão "Unir-se" */}
+        {/* Cabeçalho do Post: Avatar + r/comunidade + Autor + Tempo + Botão "Unir-se" */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {/* Ícone da comunidade no post */}
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-[#7C3AED] to-[#F472B6] text-white font-black text-[11px] shadow-2xs">
-              MC
+            <div
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white font-black text-[11px] shadow-2xs"
+              style={{
+                backgroundColor: post.expand?.community?.theme_color || '#8b5cf6',
+              }}
+            >
+              {post.expand?.community?.icon || 'MC'}
             </div>
             <div className="min-w-0 flex items-center gap-1.5 text-xs flex-wrap">
-              <span className="font-black text-foreground hover:underline cursor-pointer">
-                r/mudarcurso
-              </span>
+              <Link
+                to={
+                  post.expand?.community?.slug
+                    ? `/comunidade/feed?comunidade=${post.expand.community.slug}`
+                    : '/comunidade/feed'
+                }
+                className="font-black text-foreground hover:underline cursor-pointer"
+              >
+                {post.expand?.community?.display_name || 'r/mudarcurso'}
+              </Link>
               <span className="text-muted-foreground">•</span>
               <span className="text-muted-foreground truncate max-w-[140px]">
                 u/{author?.name?.toLowerCase().replace(/\s+/g, '_') || 'aluno'}
@@ -371,13 +383,14 @@ export function RedditPostCard({
           </div>
         )}
 
-        {/* Imagem do Post quando houver */}
-        {post.image && (
+        {/* Imagem do Post quando houver (Upload de arquivo PB ou URL externa / cover_image) */}
+        {(post.image || post.cover_image) && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-violet-100/60 dark:border-white/5 bg-black/5 dark:bg-black/30">
             <img
-              src={fileUrl(post, post.image)}
+              src={post.image ? fileUrl(post, post.image) : post.cover_image}
               alt="Imagem do post"
               className="max-h-[500px] w-full object-contain mx-auto"
+              loading="lazy"
             />
           </div>
         )}

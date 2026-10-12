@@ -187,6 +187,39 @@ export interface PostBroadcastStatus {
   dispatched_at?: string
 }
 
+export type CommunityRecord = RecordModel & {
+  name: string
+  display_name?: string
+  slug: string
+  description?: string
+  theme_color?: string
+  icon?: string
+  banner?: string
+  avatar?: string
+  creator?: string
+  members_count?: number
+  is_official?: boolean
+  expand?: {
+    creator?: UserRecord
+  }
+}
+
+export type CommunityMemberRecord = RecordModel & {
+  community: string
+  user: string
+  role?: string
+  expand?: {
+    community?: CommunityRecord
+    user?: UserRecord
+  }
+}
+
+export interface PortalLogoConfig {
+  url?: string
+  alt?: string
+  updated_at?: string
+}
+
 export type PostRecord = RecordModel & {
   author: string
   content: string
@@ -219,6 +252,7 @@ export type PostRecord = RecordModel & {
   advanced_settings?: Record<string, unknown>
   published_at?: string
   image?: string
+  community?: string
   likes_count: number
   status?: PostStatus
   post_type?: 'regular' | 'certificate' | 'duel'
@@ -233,6 +267,7 @@ export type PostRecord = RecordModel & {
     author?: UserRecord
     certificate?: CertificateRecord
     duel_friend?: UserRecord
+    community?: CommunityRecord
   }
   liked?: boolean
   comments_count?: number

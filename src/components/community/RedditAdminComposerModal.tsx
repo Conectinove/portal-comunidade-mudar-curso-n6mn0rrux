@@ -1,5 +1,16 @@
-import { useState, type FormEvent, useEffect } from 'react'
-import { ImagePlus, LoaderCircle, Plus, Send, Sparkles, X, Shield, Eye } from 'lucide-react'
+import { useState, type FormEvent, useEffect, useRef } from 'react'
+import {
+  ImagePlus,
+  LoaderCircle,
+  Plus,
+  Send,
+  Sparkles,
+  X,
+  Shield,
+  Eye,
+  Link as LinkIcon,
+  Upload,
+} from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -20,20 +31,34 @@ export interface RedditAdminComposerModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (post: PostRecord) => void
+  communities?: Array<{ id: string; name: string; display_name?: string; slug: string }>
+  defaultCommunityId?: string
 }
 
 export function RedditAdminComposerModal({
   open,
   onOpenChange,
   onCreated,
+  communities = [],
+  defaultCommunityId,
 }: RedditAdminComposerModalProps) {
   const { user } = useAuth()
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
+  const [selectedCommunityId, setSelectedCommunityId] = useState(defaultCommunityId || '')
   const [image, setImage] = useState<File | undefined>()
+  const [imageUrl, setImageUrl] = useState('')
+  const [useUrlMode, setUseUrlMode] = useState(false)
   const [preview, setPreview] = useState('')
   const [publishing, setPublishing] = useState(false)
   const [publishDirectly, setPublishDirectly] = useState(true)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (defaultCommunityId) {
+      setSelectedCommunityId(defaultCommunityId)
+    }
+  }, [defaultCommunityId])
 
   useEffect(() => {
     return () => {
@@ -43,17 +68,26 @@ export function RedditAdminComposerModal({
 
   const chooseImage = (file?: File) => {
     if (!file) return
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      toast.error('Use uma imagem JPG, PNG ou WEBP.')
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      toast.error('Use uma imagem JPG, PNG, WEBP ou GIF.')
       return
     }
     if (file.size > 5 * 1024 * 1024) {
       toast.error('A imagem deve ter no máximo 5 MB.')
       return
     }
-    if (preview) URL.revokeObjectURL(preview)
+    if (preview && !useUrlMode) URL.revokeObjectURL(preview)
     setImage(file)
+    setImageUrl('')
+    setUseUrlMode(false)
     setPreview(URL.createObjectURL(file))
+  }
+
+  const handleApplyImageUrl = (url: string) => {
+    setImageUrl(url)
+    if (preview && !useUrlMode) URL.revokeObjectURL(preview)
+    setImage(undefined)
+    setPreview(url.trim())
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -85,6 +119,8 @@ export function RedditAdminComposerModal({
           title: postTitle,
           slug,
           layout: 'editorial',
+          community: selectedCommunityId || undefined,
+          cover_image: useUrlMode && imageUrl.trim() ? imageUrl.trim() : undefined,
         },
       )
 
@@ -97,14 +133,16 @@ export function RedditAdminComposerModal({
 
       toast.success(
         publishDirectly
-          ? 'Publicação no r/mudarcurso criada com sucesso! 🚀'
+          ? 'Publicação no Feed criada com sucesso! 🚀'
           : 'Publicação salva como pendente de aprovação! 📋',
       )
 
       setTitle('')
       setContent('')
       setImage(undefined)
-      if (preview) URL.revokeObjectURL(preview)
+      setImageUrl('')
+      setUseUrlMode(false)
+      if (preview && !useUrlMode) URL.revokeObjectURL(preview)
       setPreview('')
       onOpenChange(false)
     } catch (err: any) {
@@ -139,6 +177,26 @@ export function RedditAdminComposerModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          {communities.length > 0 && (
+            <div>
+              <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">
+                Publicar na Comunidade:
+              </label>
+              <select
+                value={selectedCommunityId}
+                onChange={(e) => setSelectedCommunityId(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-violet-100 bg-white dark:bg-black/20 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+              >
+                <option value="">Selecione uma comunidade...</option>
+                {communities.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.display_name || c.name} ({c.name})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">
               Título da Postagem *
@@ -173,37 +231,97 @@ export function RedditAdminComposerModal({
             </span>
           </div>
 
-          {/* Prévia da Imagem */}
-          {preview ? (
-            <div className="relative overflow-hidden rounded-2xl border border-violet-100 dark:border-white/10">
-              <img src={preview} alt="Prévia" className="max-h-64 w-full object-cover" />
-              <button
-                type="button"
-                onClick={() => {
-                  URL.revokeObjectURL(preview)
-                  setPreview('')
-                  setImage(undefined)
-                }}
-                className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white transition hover:bg-black"
-                title="Remover imagem"
-              >
-                <X className="h-4 w-4" />
-              </button>
+          {/* Anexar Imagem: Upload real ou Colar URL */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground">
+                Imagem do Post (Upload ou URL)
+              </label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setUseUrlMode(false)}
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-lg transition ${
+                    !useUrlMode
+                      ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Upload de Arquivo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUseUrlMode(true)}
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-lg transition ${
+                    useUrlMode
+                      ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Colar URL
+                </button>
+              </div>
             </div>
-          ) : (
-            <div>
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-violet-200 bg-violet-50/50 p-4 text-xs font-bold text-[#7C3AED] transition hover:bg-violet-100/60 dark:border-white/10 dark:bg-white/[.02] dark:hover:bg-white/[.05]">
-                <ImagePlus className="h-4 w-4" />
-                <span>Adicionar Imagem / Banner do Post</span>
+
+            {preview ? (
+              <div className="relative overflow-hidden rounded-2xl border border-violet-100 dark:border-white/10">
+                <img
+                  src={preview}
+                  alt="Prévia"
+                  className="max-h-64 w-full object-cover"
+                  onError={() => {
+                    toast.error('Não foi possível carregar a imagem desta URL.')
+                    setPreview('')
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!useUrlMode && preview) URL.revokeObjectURL(preview)
+                    setPreview('')
+                    setImage(undefined)
+                    setImageUrl('')
+                  }}
+                  className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white transition hover:bg-black"
+                  title="Remover imagem"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : useUrlMode ? (
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="url"
+                    placeholder="Cole a URL pública da imagem (https://...)"
+                    value={imageUrl}
+                    onChange={(e) => handleApplyImageUrl(e.target.value)}
+                    className="pl-9 h-10 rounded-xl text-xs font-medium"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
                 <input
+                  ref={fileInputRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="sr-only"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  className="hidden"
                   onChange={(e) => chooseImage(e.target.files?.[0])}
                 />
-              </label>
-            </div>
-          )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-violet-200 bg-violet-50/50 p-4 text-xs font-bold text-[#7C3AED] hover:bg-violet-100/60 dark:border-white/10 dark:bg-white/[.02] dark:hover:bg-white/[.05] h-auto"
+                >
+                  <Upload className="h-4 w-4" />
+                  <span>Clique para enviar foto/banner (JPG, PNG, WEBP, máx 5MB)</span>
+                </Button>
+              </div>
+            )}
+          </div>
 
           {/* Opção Publicar Direto vs Pendente */}
           <div className="flex items-center justify-between rounded-xl bg-violet-50/60 p-3 text-xs dark:bg-white/[.02]">

@@ -35,6 +35,7 @@ import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosT
 import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
 import { CadastrosPorOrigemPanel } from '@/components/admin/CadastrosPorOrigemPanel'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
+import { AdminLogoSettingsPanel } from '@/components/admin/AdminLogoSettingsPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
 import { getUserPermissions } from '@/lib/roles'
 import { ModuloPedagogicoIntegrado } from '@/components/admin/matriculas/ModuloPedagogicoTab'
@@ -1102,6 +1103,7 @@ export default function Gestao() {
         {/* ============================================================== */}
         {isAdminMaster && (
           <TabsContent value="perfis-usuarios" className="space-y-6">
+            <AdminLogoSettingsPanel />
             <RoleManagementPanel
               users={allUsers}
               onUsersUpdated={async () => {
