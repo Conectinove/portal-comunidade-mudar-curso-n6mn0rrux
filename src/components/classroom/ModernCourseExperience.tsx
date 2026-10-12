@@ -228,15 +228,40 @@ export function ModernCourseExperience({
 
   // Agrupamento de aulas por módulo: prioriza vinculação real por module_id;
   // para módulos legados sem module_id, usa mapeamento posicional sobre as aulas legadas
+  // É 100% resiliente a duplicatas de ID ou título
   const moduleLessonsMap = useMemo(() => {
     const map = new Map<number, ClassroomLessonRecord[]>()
-    const infLessons = lessons
-      .filter((l) => l.track === 'Informática')
-      .sort((a, b) => (a.order || 0) - (b.order || 0))
 
-    sortedModules.forEach((m, idx) => {
+    // Função auxiliar para desduplicar lista de aulas por ID e por Título canônico
+    const deduplicateLessons = (list: ClassroomLessonRecord[]) => {
+      const seenIds = new Set<string>()
+      const seenTitles = new Set<string>()
+      const result: ClassroomLessonRecord[] = []
+
+      for (const item of list) {
+        if (!item || !item.id) continue
+        const normTitle = (item.title || '').trim().toLowerCase()
+        if (seenIds.has(item.id)) continue
+        if (normTitle && seenTitles.has(normTitle)) continue
+
+        seenIds.add(item.id)
+        if (normTitle) seenTitles.add(normTitle)
+        result.push(item)
+      }
+      return result
+    }
+
+    const infLessons = deduplicateLessons(
+      lessons
+        .filter((l) => l.track === 'Informática')
+        .sort((a, b) => (a.order || 0) - (b.order || 0)),
+    )
+
+    sortedModules.forEach((m) => {
       // 1. Aulas explicitamente vinculadas pelo ID do módulo
-      const directLessons = infLessons.filter((l) => (l as any).module_id === m.id)
+      const directLessons = deduplicateLessons(
+        infLessons.filter((l) => (l as any).module_id === m.id),
+      )
 
       if (directLessons.length > 0) {
         map.set(m.order, directLessons)
@@ -259,7 +284,7 @@ export function ModernCourseExperience({
         modLessons = infLessons.slice(sliceStart, sliceStart + 2)
       }
 
-      map.set(m.order, modLessons)
+      map.set(m.order, deduplicateLessons(modLessons))
     })
     return map
   }, [sortedModules, lessons])
@@ -282,7 +307,7 @@ export function ModernCourseExperience({
 
     sortedModules.forEach((m) => {
       const modLessons = moduleLessonsMap.get(m.order) || []
-      const total = modLessons.length || 4
+      const total = modLessons.length
       const completed = modLessons.filter(
         (l) => progressMap.get(l.id)?.status === 'concluida',
       ).length
@@ -1698,19 +1723,25 @@ export function ModernCourseExperience({
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
                           className={cn(
-                            'text-xs font-bold tracking-tight truncate',
+                            'text-xs font-bold truncate tracking-tight',
                             isDone ? 'line-through text-muted-foreground' : 'text-foreground',
                           )}
                           title={lesson.title}
                         >
                           {lesson.title}
                         </span>
-
-                        {idx === 0 && (
-                          <span className="rounded bg-violet-100 dark:bg-violet-900/60 border border-violet-200 dark:border-violet-800 px-1 py-0.1 text-[8px] font-black text-violet-700 dark:text-violet-300 shrink-0">
-                            Mídia
+                        {Array.isArray(lesson.tags) && lesson.tags.includes('MagicAuthor') && (
+                          <span className="rounded bg-gradient-to-r from-violet-600/20 to-fuchsia-600/20 border border-violet-400/40 px-1.5 py-0.5 text-[8.5px] font-black text-violet-700 dark:text-violet-300 shrink-0 flex items-center gap-1">
+                            <Sparkles className="h-2.5 w-2.5 text-amber-500" />
+                            MagicAuthor
                           </span>
                         )}
+                        {idx === 0 &&
+                          (!Array.isArray(lesson.tags) || !lesson.tags.includes('MagicAuthor')) && (
+                            <span className="rounded bg-violet-100 dark:bg-violet-900/60 border border-violet-200 dark:border-violet-800 px-1 py-0.1 text-[8px] font-black text-violet-700 dark:text-violet-300 shrink-0">
+                              Mídia
+                            </span>
+                          )}{' '}
                       </div>
 
                       {hasCustomDesc && (

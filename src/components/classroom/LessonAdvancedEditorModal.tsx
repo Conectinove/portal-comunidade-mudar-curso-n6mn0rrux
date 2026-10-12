@@ -91,7 +91,9 @@ import { LabAuditModal } from './LabAuditModal'
 import { LabTemplatesModal } from './LabTemplatesModal'
 import { LabSectionsEditor } from './LabSectionsEditor'
 import { CourseSetupWizardModal } from './CourseSetupWizardModal'
-import { GraduationCap, ArrowUpDown, Bot } from 'lucide-react'
+import { MagicAuthorModal } from './MagicAuthorModal'
+import { GraduationCap, ArrowUpDown, Bot, Wand2 } from 'lucide-react'
+import { CourseModuleRecord } from '@/types/community'
 
 export type AdvancedEditorTab =
   | 'basico'
@@ -135,6 +137,10 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   const [courseLessonsList, setCourseLessonsList] = useState<ClassroomLessonRecord[]>([])
   const [isLoadingCourseLessons, setIsLoadingCourseLessons] = useState(false)
   const [courseSearchTerm, setCourseSearchTerm] = useState('')
+
+  // Conexão MagicAuthor ↔ Editor Avançado de Aula
+  const [magicAuthorOpen, setMagicAuthorOpen] = useState(false)
+  const [editorModulesList, setEditorModulesList] = useState<CourseModuleRecord[]>([])
 
   // Aba Básico
   const [title, setTitle] = useState('')
@@ -371,6 +377,24 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       setFootnotes(Array.isArray(lesson.footnotes) ? lesson.footnotes : [])
       setMaterials(Array.isArray(lesson.materials) ? lesson.materials : [])
       setIsPremium(Boolean(lesson.is_premium))
+
+      // Carregar lista de módulos do curso para contexto do MagicAuthor
+      const loadModulesForEditor = async () => {
+        try {
+          const courseId = (lesson as any).course || (lesson as any).course_id || 'rquat03qlyrt9pz'
+          const mods = await pb.collection('course_modules').getFullList<CourseModuleRecord>({
+            filter: `course = "${courseId}"`,
+            sort: 'order',
+            requestKey: null,
+          })
+          if (mods && mods.length > 0) {
+            setEditorModulesList(mods)
+          }
+        } catch (e) {
+          console.warn('Aviso ao carregar módulos para MagicAuthor:', e)
+        }
+      }
+      void loadModulesForEditor()
       setPremiumMinPlan(lesson.premium_min_plan || 'PRO')
       setPremiumMinXp(lesson.premium_min_xp || 0)
       setPremiumLockMessage(
@@ -1563,6 +1587,18 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
             </div>
 
             <div className="flex items-center gap-2">
+              {/* Botão destacado para conectar com o MagicAuthor */}
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setMagicAuthorOpen(true)}
+                className="bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white font-bold rounded-lg h-9 px-3.5 gap-1.5 shadow-sm shadow-violet-200"
+                title="Abrir estúdio visual MagicAuthor para montar blocos interativos desta aula"
+              >
+                <Wand2 className="w-4 h-4 text-amber-300" />
+                <span className="hidden sm:inline">MagicAuthor</span>
+              </Button>
+
               <Button
                 variant="outline"
                 size="sm"
@@ -3254,6 +3290,45 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               ================================================================== */}
           {activeTab === 'ia_import' && (
             <div className="space-y-6 animate-in fade-in-50 duration-150">
+              {/* Card de Conexão com o MagicAuthor */}
+              <div className="border-2 border-violet-300 bg-gradient-to-r from-violet-600/10 via-fuchsia-600/10 to-indigo-600/10 rounded-2xl p-5 shadow-sm space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-violet-600 to-fuchsia-600 text-white flex items-center justify-center font-bold shadow-md shadow-violet-500/25 shrink-0">
+                      <Wand2 className="w-5 h-5 text-amber-300" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-bold text-neutral-900">
+                          MagicAuthor — Estúdio Visual de Criação
+                        </h3>
+                        <Badge className="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
+                          Conectado
+                        </Badge>
+                        {Array.isArray(tags) && tags.includes('MagicAuthor') && (
+                          <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            ✓ Conteúdo MagicAuthor Ativo
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-neutral-600 mt-0.5 max-w-xl">
+                        Monte e estruture a aula com blocos visuais (teoria, divisores estilizados,
+                        mídias, quizzes e laboratórios). O conteúdo sincroniza diretamente nesta
+                        aula.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => setMagicAuthorOpen(true)}
+                    className="bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:opacity-95 text-white font-bold text-xs h-10 px-5 rounded-xl shadow-md shadow-violet-200 shrink-0 flex items-center gap-2"
+                  >
+                    <Wand2 className="w-4 h-4 text-amber-300" />
+                    Abrir no MagicAuthor
+                  </Button>
+                </div>
+              </div>
+
               {/* Card Roxo Claro com Ícone de Brilho e Badge PRO (Fiel ao design Planner 360) */}
               <div className="border border-violet-200 rounded-2xl p-6 bg-gradient-to-r from-violet-50/90 to-fuchsia-50/60 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
@@ -4785,6 +4860,38 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         onClose={() => setCourseWizardOpen(false)}
         onSaved={(updatedCourse) => {
           pushLabNotification('success', `Curso ${updatedCourse.title} configurado com sucesso!`)
+        }}
+      />
+
+      {/* Modal: Conexão Direta MagicAuthor */}
+      <MagicAuthorModal
+        open={magicAuthorOpen}
+        onClose={() => setMagicAuthorOpen(false)}
+        modules={editorModulesList}
+        lessons={allLessons.length > 0 ? allLessons : [lesson]}
+        courseSlug={
+          (lesson as any).course_slug ||
+          (lesson.track === 'Informática' ? 'domine-informatica' : 'microsoft-word')
+        }
+        targetLesson={lesson}
+        onSave={(payload) => {
+          // Atualiza os campos locais do Editor Avançado instantaneamente
+          if (payload) {
+            if (payload.contentHtml) {
+              setContentHtml(payload.contentHtml)
+            }
+            if (payload.labConfig) {
+              setLabConfig(payload.labConfig)
+            }
+            if (payload.quizConfig) {
+              setQuizConfig(payload.quizConfig)
+            }
+            if (!tags.includes('MagicAuthor')) {
+              setTags((prev) => [...prev, 'MagicAuthor'])
+            }
+            setIsDirty(false)
+            toast.success('Conteúdo do MagicAuthor importado com sucesso para o Editor!')
+          }
         }}
       />
     </div>

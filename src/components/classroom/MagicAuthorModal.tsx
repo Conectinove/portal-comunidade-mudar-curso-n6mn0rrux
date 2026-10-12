@@ -79,9 +79,20 @@ export interface MagicAuthorProps {
   lessons: ClassroomLessonRecord[]
   initialModuleIndex?: number
   courseSlug?: string
-  onSave?: () => void
+  onSave?: (savedPayload?: {
+    lessonId?: string
+    contentHtml?: string
+    title?: string
+    description?: string
+    labConfig?: any
+    quizConfig?: any
+  }) => void
   onOpenRealPlayer?: (lesson: ClassroomLessonRecord) => void
   enabledBlocksConfig?: CourseEnabledBlocksConfig
+  /**
+   * Aula de contexto quando aberto via Editor Avançado de Aula
+   */
+  targetLesson?: ClassroomLessonRecord | null
 }
 
 // Gera ID único estável
@@ -732,6 +743,7 @@ export function MagicAuthorModal({
   courseSlug = 'domine-informatica',
   onSave,
   enabledBlocksConfig,
+  targetLesson = null,
 }: MagicAuthorProps) {
   // Lista local de módulos permitindo adicionar novo módulo dinamicamente
   const [localModules, setLocalModules] = useState<CourseModuleRecord[]>(modules)
@@ -841,34 +853,53 @@ export function MagicAuthorModal({
         effectiveModules.forEach((mod) => {
           const modKey = mod.id || `mod-${mod.order}`
           if (!initialMap[modKey] || initialMap[modKey].length === 0) {
-            // Se existirem aulas do módulo com content em texto, retrocompatibilidade: converte em 1 bloco paragraph
-            const relatedLessons = lessons.filter(
-              (l) => l.course_id === mod.course || (l as any).module_id === mod.id,
-            )
-            const firstWithContent = relatedLessons.find((l) => !!l.content)
+            // Se houver targetLesson e pertencer a este módulo, prioriza o conteúdo da targetLesson
+            const isTargetInMod =
+              targetLesson &&
+              ((targetLesson as any).module_id === mod.id ||
+                targetLesson.id === (mod as any).lesson_id)
 
-            if (firstWithContent && firstWithContent.content) {
+            const lessonForContent = isTargetInMod
+              ? targetLesson
+              : lessons.find((l) => l.course_id === mod.course || (l as any).module_id === mod.id)
+
+            if (lessonForContent && lessonForContent.content) {
               initialMap[modKey] = [
                 {
                   id: generateBlockId(),
                   type: 'heading',
                   level: 1,
-                  title: mod.title,
-                  subtitle: mod.description,
+                  title: lessonForContent.title || mod.title,
+                  subtitle: lessonForContent.description || mod.description,
                 },
                 {
                   id: generateBlockId(),
                   type: 'paragraph',
                   content:
-                    firstWithContent.content.replace(/<[^>]*>?/gm, '').trim() ||
-                    firstWithContent.content,
+                    lessonForContent.content.replace(/<[^>]*>?/gm, '').trim() ||
+                    lessonForContent.content,
                 },
               ]
             } else {
-              initialMap[modKey] = createDefaultBlocksForModule(mod.title, mod.description)
+              initialMap[modKey] = createDefaultBlocksForModule(
+                isTargetInMod && targetLesson?.title ? targetLesson.title : mod.title,
+                isTargetInMod && targetLesson?.description
+                  ? targetLesson.description
+                  : mod.description,
+              )
             }
           }
         })
+
+        // Se o targetLesson foi passado mas o activeModuleIndex não foi alinhado, seleciona o módulo correspondente
+        if (targetLesson) {
+          const matchIdx = effectiveModules.findIndex(
+            (m) => m.id === (targetLesson as any).module_id,
+          )
+          if (matchIdx !== -1) {
+            setActiveModuleIndex(matchIdx)
+          }
+        }
 
         setModuleBlocksMap(initialMap)
       } catch (err) {
@@ -1125,9 +1156,94 @@ export function MagicAuthorModal({
   // Salvar no backend (Persistência real em course_customizations + classroom_lessons vinculadas + contadores reais)
   const handleSaveAll = async (closeOnComplete = true) => {
     setIsSaving(true)
+    let targetLessonSavedPayload: any = null
+
     try {
       // 1. Persistir o mapa de blocos dos módulos em course_customizations
       await saveCourseModuleBlocks(moduleBlocksMap, 'domine-informatica')
+
+      // Extrair blocos do módulo ativo ou da targetLesson
+      const currentActiveBlocks = moduleBlocksMap[activeModuleId] || []
+      const currentActiveHtml = buildBlocksHtml(currentActiveBlocks)
+
+      // Extrair possíveis tarefas de atividades/laboratório e questões de quiz inseridas nos blocos
+      const quizBlocks = currentActiveBlocks.filter((b) => b.type === 'quiz')
+      const assignmentBlocks = currentActiveBlocks.filter((b) => b.type === 'assignment')
+
+      let extractedQuizConfig: any = null
+      if (quizBlocks.length > 0) {
+        const questions: any[] = []
+        quizBlocks.forEach((qb) => {
+          if (Array.isArray(qb.quizQuestions)) {
+            qb.quizQuestions.forEach((q) => questions.push(q))
+          }
+        })
+        if (questions.length > 0) {
+          extractedQuizConfig = {
+            enabled: true,
+            passing_score_percent: 80,
+            questions,
+          }
+        }
+      }
+
+      let extractedLabConfig: any = null
+      if (assignmentBlocks.length > 0) {
+        const tasks = assignmentBlocks.map((ab, idx) => ({
+          id: `task_ma_${idx + 1}`,
+          title: ab.assignmentTitle || `Tarefa ${idx + 1}`,
+          instruction: ab.assignmentInstructions || (ab as any).assignmentDescription || '',
+          expected_result: 'Conclusão validada pelo MagicAuthor',
+          points: Math.round(100 / assignmentBlocks.length),
+        }))
+
+        extractedLabConfig = {
+          enabled: true,
+          title: assignmentBlocks[0].assignmentTitle || 'Laboratório Prático MagicAuthor',
+          description:
+            assignmentBlocks[0].assignmentInstructions ||
+            (assignmentBlocks[0] as any).assignmentDescription ||
+            '',
+          instructions: 'Execute os passos práticos descritos no laboratório do MagicAuthor.',
+          estimated_minutes: 25,
+          tasks,
+        }
+      }
+
+      // Se foi aberto com targetLesson específico, salva diretamente na aula alvo primeiro
+      if (targetLesson && targetLesson.id) {
+        try {
+          const updateData: any = {
+            content: currentActiveHtml || targetLesson.content || '',
+          }
+          if (extractedLabConfig) {
+            updateData.lab_config = extractedLabConfig
+          }
+          if (extractedQuizConfig) {
+            updateData.quiz_config = extractedQuizConfig
+          }
+
+          // Se a aula não tiver tags ou para registrar a procedência MagicAuthor
+          const existingTags = Array.isArray(targetLesson.tags) ? [...targetLesson.tags] : []
+          if (!existingTags.includes('MagicAuthor')) {
+            existingTags.push('MagicAuthor')
+            updateData.tags = existingTags
+          }
+
+          await updateClassroomLessonFull(targetLesson.id, updateData)
+
+          targetLessonSavedPayload = {
+            lessonId: targetLesson.id,
+            contentHtml: updateData.content,
+            labConfig: extractedLabConfig || targetLesson.lab_config,
+            quizConfig: extractedQuizConfig || targetLesson.quiz_config,
+            title: targetLesson.title,
+            description: targetLesson.description,
+          }
+        } catch (targetSaveErr) {
+          console.warn('Aviso ao sincronizar aula alvo no MagicAuthor:', targetSaveErr)
+        }
+      }
 
       // 2. PARA CADA módulo com blocos: garantir aula em classroom_lessons vinculada por module_id
       const defaultCourseId =
@@ -1156,23 +1272,30 @@ export function MagicAuthorModal({
           'Conteúdo didático estruturado no MagicAuthor.'
 
         // Localizar se já existe aula vinculada a este módulo
-        const existingLesson = lessons.find(
-          (l) =>
-            (l as any).module_id === mod.id ||
-            ((mod as any).order &&
-              l.track === 'Informática' &&
-              ((mod.order <= 10 &&
-                (l.order === (mod.order - 1) * 2 + 1 || l.order === (mod.order - 1) * 2 + 2)) ||
-                (mod.order === 11 && l.order >= 21 && l.order <= 24))),
-        )
+        const existingLesson =
+          (targetLesson && (targetLesson as any).module_id === mod.id ? targetLesson : null) ||
+          lessons.find(
+            (l) =>
+              (l as any).module_id === mod.id ||
+              ((mod as any).order &&
+                l.track === 'Informática' &&
+                ((mod.order <= 10 &&
+                  (l.order === (mod.order - 1) * 2 + 1 || l.order === (mod.order - 1) * 2 + 2)) ||
+                  (mod.order === 11 && l.order >= 21 && l.order <= 24))),
+          )
 
         if (existingLesson) {
           // Atualiza conteúdo consolidado, module_id garantido e duração
           try {
+            const currentTags = Array.isArray(existingLesson.tags) ? [...existingLesson.tags] : []
+            if (!currentTags.includes('MagicAuthor')) {
+              currentTags.push('MagicAuthor')
+            }
             await updateClassroomLessonFull(existingLesson.id, {
               content: consolidatedHtml || existingLesson.content || '',
               module_id: mod.id,
               duration_minutes: existingLesson.duration_minutes || estimatedDur,
+              tags: currentTags,
             })
           } catch (upErr) {
             console.warn(`Aviso ao atualizar aula existente ${existingLesson.id}:`, upErr)
@@ -1180,7 +1303,7 @@ export function MagicAuthorModal({
         } else {
           // Criar nova aula correspondente em classroom_lessons vinculada ao módulo
           try {
-            await createClassroomLessonForModule({
+            const newCreated = await createClassroomLessonForModule({
               title: derivedTitle,
               description: derivedDesc,
               duration_minutes: estimatedDur,
@@ -1189,6 +1312,11 @@ export function MagicAuthorModal({
               module_id: mod.id,
               content: consolidatedHtml,
             })
+            if (newCreated && newCreated.id) {
+              await updateClassroomLessonFull(newCreated.id, { tags: ['MagicAuthor'] }).catch(
+                () => {},
+              )
+            }
           } catch (crErr) {
             console.warn(`Aviso ao criar aula para o módulo ${mod.id}:`, crErr)
           }
@@ -1218,8 +1346,8 @@ export function MagicAuthorModal({
         console.warn('Aviso ao sincronizar contadores reais no cabeçalho:', headerErr)
       }
 
-      toast.success('Módulos, blocos e aulas sincronizados com sucesso!')
-      onSave?.()
+      toast.success('Módulos, blocos e aula sincronizados com o MagicAuthor com sucesso!')
+      onSave?.(targetLessonSavedPayload)
       if (closeOnComplete) {
         onClose()
       }
@@ -1498,7 +1626,7 @@ export function MagicAuthorModal({
               <h1 className="text-base sm:text-lg font-black tracking-tight text-white flex items-center gap-1.5">
                 <span>MagicAuthor</span>
                 <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                  Estúdio Visual
+                  {targetLesson ? `Aula: ${targetLesson.title}` : 'Estúdio Visual'}
                 </span>
               </h1>
             </div>
