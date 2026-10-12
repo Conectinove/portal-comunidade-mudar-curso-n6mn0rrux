@@ -1,0 +1,180 @@
+import {
+  Compass,
+  Flame,
+  Gamepad2,
+  GraduationCap,
+  Home,
+  MessageSquare,
+  PlusCircle,
+  Shield,
+  Sparkles,
+  Trophy,
+  Users,
+} from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { cn } from '@/lib/utils'
+
+export interface RedditNavSidebarProps {
+  isAdmin?: boolean
+  onOpenCreatePost?: () => void
+  onOpenModeration?: () => void
+}
+
+export function RedditNavSidebar({
+  isAdmin = false,
+  onOpenCreatePost,
+  onOpenModeration,
+}: RedditNavSidebarProps) {
+  const location = useLocation()
+
+  const mainLinks = [
+    {
+      label: 'Feed principal',
+      path: '/comunidade/feed',
+      icon: Home,
+      active: location.pathname === '/comunidade/feed',
+    },
+    {
+      label: 'Popular & Destaques',
+      path: '/comunidade/ranking',
+      icon: Flame,
+      active: location.pathname === '/comunidade/ranking',
+    },
+    {
+      label: 'Explorar Grupos',
+      path: '/comunidade/grupos',
+      icon: Users,
+      active: location.pathname === '/comunidade/grupos',
+    },
+    {
+      label: 'Sala de Aula EAD',
+      path: '/comunidade/sala-de-aula',
+      icon: GraduationCap,
+      active: location.pathname === '/comunidade/sala-de-aula',
+    },
+  ]
+
+  const studyActivities = [
+    {
+      label: 'Simulado Diário (XP)',
+      path: '/comunidade/simulado',
+      icon: Trophy,
+      badge: 'XP',
+    },
+    {
+      label: 'Eventos & Aulões',
+      path: '/comunidade/eventos',
+      icon: Sparkles,
+      badge: 'Ao vivo',
+    },
+    {
+      label: 'Carreiras (101 Guias)',
+      path: '/comunidade/carreiras',
+      icon: Compass,
+    },
+  ]
+
+  return (
+    <nav className="w-56 shrink-0 space-y-5 select-none" aria-label="Navegação Reddit MudarCurso">
+      {/* Seção Principal */}
+      <div className="space-y-1">
+        {mainLinks.map((item) => {
+          const Icon = item.icon
+          return (
+            <Link
+              key={item.label}
+              to={item.path}
+              className={cn(
+                'flex items-center gap-3 rounded-2xl px-3 py-2 text-xs font-bold transition-all',
+                item.active
+                  ? 'bg-violet-100/90 text-[#7C3AED] dark:bg-white/10 dark:text-white font-black shadow-2xs'
+                  : 'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
+              )}
+            >
+              <Icon className={cn('h-4 w-4', item.active && 'stroke-[2.5]')} />
+              <span>{item.label}</span>
+            </Link>
+          )
+        })}
+
+        {isAdmin && onOpenCreatePost && (
+          <button
+            type="button"
+            onClick={onOpenCreatePost}
+            className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-[#7C3AED] dark:hover:bg-white/5 transition"
+          >
+            <PlusCircle className="h-4 w-4 text-[#F472B6]" />
+            <span>Criar publicação</span>
+          </button>
+        )}
+      </div>
+
+      {/* Seção Atividades / Gamificação (estilo "Jogos no Reddit") */}
+      <div className="border-t border-violet-100/70 pt-4 dark:border-white/5 space-y-1">
+        <span className="block px-3 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+          ESTUDO & XP NO PORTAL
+        </span>
+
+        {studyActivities.map((act) => {
+          const Icon = act.icon
+          return (
+            <Link
+              key={act.label}
+              to={act.path}
+              className="flex items-center justify-between rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 transition"
+            >
+              <div className="flex items-center gap-2.5">
+                <Icon className="h-4 w-4 text-[#7C3AED]" />
+                <span>{act.label}</span>
+              </div>
+              {act.badge && (
+                <span className="rounded-full bg-pink-100 px-1.5 py-0.2 text-[9px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300">
+                  {act.badge}
+                </span>
+              )}
+            </Link>
+          )
+        })}
+      </div>
+
+      {/* Seção de Moderação se for admin (estilo "MODERAÇÃO" da captura) */}
+      {isAdmin && (
+        <div className="border-t border-violet-100/70 pt-4 dark:border-white/5 space-y-1">
+          <span className="block px-3 text-[10px] font-black uppercase tracking-wider text-[#7C3AED] dark:text-[#F472B6]">
+            MODERAÇÃO
+          </span>
+
+          <button
+            type="button"
+            onClick={onOpenModeration}
+            className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 transition"
+          >
+            <Shield className="h-4 w-4 text-blue-500" />
+            <span>Fila de moderação</span>
+          </button>
+
+          <Link
+            to="/comunidade/admin"
+            className="flex items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 transition"
+          >
+            <Sparkles className="h-4 w-4 text-[#7C3AED]" />
+            <span>Painel Admin Geral</span>
+          </Link>
+        </div>
+      )}
+
+      {/* Atalho fixo da comunidade r/mudarcurso */}
+      <div className="border-t border-violet-100/70 pt-4 dark:border-white/5">
+        <Link
+          to="/comunidade/feed"
+          className="flex items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-extrabold text-foreground bg-violet-50/50 hover:bg-violet-100 dark:bg-white/5 dark:hover:bg-white/10 transition"
+        >
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-[#7C3AED] to-[#F472B6] text-white text-[9px] font-black">
+            MC
+          </span>
+          <span className="truncate">r/mudarcurso</span>
+        </Link>
+      </div>
+    </nav>
+  )
+}

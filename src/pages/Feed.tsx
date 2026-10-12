@@ -1,46 +1,75 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Flame,
-  Heart,
+  LayoutGrid,
+  List,
   LoaderCircle,
-  MessageCircle,
   MessageSquareText,
+  Plus,
+  Shield,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { EmptyState, MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { EmptyState } from '@/components/community/CommunityUI'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
-import { PostCard, PostComposer } from '@/components/community/Posts'
-import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
+import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
+import { RedditCommunityHeader } from '@/components/community/RedditCommunityHeader'
+import { RedditCommunitySidebar } from '@/components/community/RedditCommunitySidebar'
+import { RedditModerationQueueModal } from '@/components/community/RedditModerationQueueModal'
+import { RedditNavSidebar } from '@/components/community/RedditNavSidebar'
+import { RedditPostCard } from '@/components/community/RedditPostCard'
+import { RedditRecentPostsSidebar } from '@/components/community/RedditRecentPostsSidebar'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
 import { getUserPermissions } from '@/lib/roles'
-import { listPosts, listWeeklyHighlights } from '@/services/community'
+import { listPendingPosts, listPosts, listWeeklyHighlights } from '@/services/community'
 import type { PostRecord } from '@/types/community'
+
+type SortOption = 'melhores' | 'recentes' | 'mais_comentados'
+type ViewMode = 'card' | 'compact'
 
 export default function Feed() {
   const { user } = useAuth()
   const perms = getUserPermissions(user)
-  const isVisitante = perms.role === 'visitante'
+  const isAdmin = perms.isAdminMaster
+  const isVisitante = perms.role === 'visitante' || !user
 
-  const [guestAuthOpen, setGuestAuthOpen] = useState(false)
-  const [guestActionText, setGuestActionText] = useState('participar do Feed')
   const [searchParams] = useSearchParams()
   const [posts, setPosts] = useState<PostRecord[]>([])
   const [highlights, setHighlights] = useState<PostRecord[]>([])
-  const [loadingHighlights, setLoadingHighlights] = useState(true)
-  const [page, setPage] = useState(1)
-  const [totalPages, setTotalPages] = useState(1)
+  const [pendingCount, setPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [newIds, setNewIds] = useState<Set<string>>(new Set())
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+
+  // Modais
+  const [createModalOpen, setCreateModalOpen] = useState(false)
+  const [moderationModalOpen, setModerationModalOpen] = useState(false)
+  const [guestAuthOpen, setGuestAuthOpen] = useState(false)
+  const [guestActionText, setGuestActionText] = useState('participar do Feed')
+
+  // Filtros / Visualização Reddit
+  const [sortBy, setSortBy] = useState<SortOption>('melhores')
+  const [viewMode, setViewMode] = useState<ViewMode>('card')
+  const [isJoined, setIsJoined] = useState(true)
+
   const sentinel = useRef<HTMLDivElement>(null)
 
+  // Carregar posts e destaques
   useEffect(() => {
-    Promise.all([listPosts(1), listWeeklyHighlights()])
+    Promise.all([listPosts(1, 15), listWeeklyHighlights()])
       .then(([result, highlightItems]) => {
         setPosts(result.items)
         setPage(1)
@@ -48,32 +77,52 @@ export default function Feed() {
         setHighlights(highlightItems)
       })
       .catch(() => toast.error('Não foi possível carregar o feed.'))
-      .finally(() => {
-        setLoading(false)
-        setLoadingHighlights(false)
-      })
-  }, [])
+      .finally(() => setLoading(false))
 
+    // Se for admin, carrega contador de pendentes da moderação
+    if (isAdmin) {
+      listPendingPosts()
+        .then((items) => setPendingCount(items.length))
+        .catch(() => {})
+    }
+  }, [isAdmin])
+
+  // Abrir modal de criação se URL vier com ?criar=1 e for admin
+  useEffect(() => {
+    if (searchParams.get('criar') === '1') {
+      if (isAdmin) {
+        setCreateModalOpen(true)
+      } else {
+        toast.info('Apenas administradores podem publicar no canal oficial r/mudarcurso.')
+      }
+    }
+  }, [searchParams, isAdmin])
+
+  // Rolar até post específico via param ?post=ID
+  useEffect(() => {
+    const targetPostId = searchParams.get('post')
+    if (targetPostId && posts.length > 0) {
+      setTimeout(() => {
+        const el = document.getElementById(`post-${targetPostId}`)
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          el.classList.add('ring-2', 'ring-[#7C3AED]')
+          setTimeout(() => el.classList.remove('ring-2', 'ring-[#7C3AED]'), 2500)
+        }
+      }, 300)
+    }
+  }, [searchParams, posts])
+
+  // Realtime de novos posts publicados
   useRealtime<PostRecord>(
     'posts',
     (event) => {
       if (event.action === 'create') {
-        // Feed público só exibe publicado
         if (event.record.status && event.record.status !== 'publicado') return
         setPosts((current) =>
           current.some((item) => item.id === event.record.id)
             ? current
             : [{ ...event.record, liked: false, comments_count: 0 }, ...current],
-        )
-        setNewIds((current) => new Set(current).add(event.record.id))
-        window.setTimeout(
-          () =>
-            setNewIds((current) => {
-              const next = new Set(current)
-              next.delete(event.record.id)
-              return next
-            }),
-          1400,
         )
       }
       if (event.action === 'update') {
@@ -91,13 +140,14 @@ export default function Feed() {
           ),
         )
       }
-      if (event.action === 'delete')
+      if (event.action === 'delete') {
         setPosts((current) => current.filter((item) => item.id !== event.record.id))
+      }
     },
-    // Subscrição em realtime ativa tanto para usuários autenticados quanto para visitantes
     true,
   )
 
+  // Infinite Scroll
   useEffect(() => {
     const node = sentinel.current
     if (!node) return
@@ -105,7 +155,7 @@ export default function Feed() {
       ([entry]) => {
         if (!entry.isIntersecting || loadingMore || page >= totalPages) return
         setLoadingMore(true)
-        listPosts(page + 1)
+        listPosts(page + 1, 15)
           .then((result) => {
             setPosts((current) => [
               ...current,
@@ -117,7 +167,7 @@ export default function Feed() {
           .catch(() => toast.error('Não foi possível carregar mais publicações.'))
           .finally(() => setLoadingMore(false))
       },
-      { rootMargin: '260px' },
+      { rootMargin: '300px' },
     )
     observer.observe(node)
     return () => observer.disconnect()
@@ -125,9 +175,6 @@ export default function Feed() {
 
   const updatePost = (post: PostRecord) => {
     setPosts((current) => current.map((item) => (item.id === post.id ? post : item)))
-    setHighlights((current) =>
-      current.map((item) => (item.id === post.id ? { ...item, ...post } : item)),
-    )
   }
 
   const handleInterceptGuestAction = (actionText: string): boolean => {
@@ -139,154 +186,263 @@ export default function Feed() {
     return false
   }
 
-  const scrollToPost = (postId: string) => {
-    const el = document.getElementById(`post-${postId}`)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      el.classList.add('ring-2', 'ring-pink-500', 'ring-offset-2')
-      window.setTimeout(() => {
-        el.classList.remove('ring-2', 'ring-pink-500', 'ring-offset-2')
-      }, 2500)
-    } else {
-      toast.info('Rolando até as conversas da comunidade...')
-      window.scrollTo({ top: 400, behavior: 'smooth' })
+  // Ordenação dos posts no feed
+  const sortedPosts = useMemo(() => {
+    const list = [...posts]
+    if (sortBy === 'melhores') {
+      return list.sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0))
     }
-  }
+    if (sortBy === 'mais_comentados') {
+      return list.sort((a, b) => (b.comments_count || 0) - (a.comments_count || 0))
+    }
+    // 'recentes'
+    return list.sort((a, b) => new Date(b.created).getTime() - new Date(a.created).getTime())
+  }, [posts, sortBy])
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      {/* Cabeçalho de Perfil do Aluno */}
-      <StudentProfileHeader />
+    <div className="mx-auto max-w-[1400px] px-2 sm:px-4 py-3 sm:py-5">
+      {/* Layout com 3 Colunas: Sidebar Esquerda | Feed Central | Sidebar Direita */}
+      <div className="flex gap-6 items-start">
+        {/* 1. Sidebar Esquerda de Navegação Estilo Reddit (Desktop >= 1200px) */}
+        <aside className="hidden xl:block shrink-0 sticky top-20">
+          <RedditNavSidebar
+            isAdmin={isAdmin}
+            onOpenCreatePost={() => setCreateModalOpen(true)}
+            onOpenModeration={() => setModerationModalOpen(true)}
+          />
+        </aside>
 
-      <PageHeader
-        eyebrow="CONVERSAS DA COMUNIDADE"
-        title="Feed da Comunidade"
-        description="Compartilhe sua jornada, troque experiências e celebre pequenas vitórias com quem entende esse momento."
-      />
+        {/* 2. Conteúdo Central: Header da Comunidade + Feed de Posts */}
+        <main className="flex-1 min-w-0 space-y-4">
+          {/* Cabeçalho da Comunidade r/mudarcurso */}
+          <RedditCommunityHeader
+            isAdmin={isAdmin}
+            isJoined={isJoined}
+            pendingCount={pendingCount}
+            onToggleJoin={() => {
+              setIsJoined(!isJoined)
+              toast.success(
+                !isJoined
+                  ? 'Você agora faz parte do r/mudarcurso! 🎉'
+                  : 'Você saiu do r/mudarcurso.',
+              )
+            }}
+            onOpenCreatePost={() => setCreateModalOpen(true)}
+            onOpenModerationQueue={() => setModerationModalOpen(true)}
+          />
 
-      {/* Seção Destaques da Semana */}
-      {!loadingHighlights && highlights.length > 0 && (
-        <Surface className="overflow-hidden border border-pink-200/60 bg-gradient-to-br from-violet-500/10 via-pink-500/5 to-transparent p-4 sm:p-5 dark:border-pink-900/40">
-          <div className="flex items-center justify-between gap-2 border-b border-pink-100/80 pb-3 dark:border-pink-950/60">
+          {/* Barra de Filtros Estilo Reddit: Ordenação ("Melhores", etc) + Ícone de Visualização */}
+          <div className="flex items-center justify-between rounded-2xl border border-violet-100/90 bg-card px-4 py-2.5 shadow-2xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-sm">
-                <Flame className="h-4 w-4" />
-              </span>
-              <div>
-                <h2 className="text-sm font-black tracking-tight text-foreground flex items-center gap-1.5">
-                  Destaques da Semana
-                  <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-2 py-0.5 text-[10px] font-extrabold text-pink-700 dark:bg-pink-950 dark:text-pink-300">
-                    <Sparkles className="h-3 w-3" /> Top mais curtidos
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 rounded-full text-xs font-black text-foreground hover:bg-violet-50 dark:hover:bg-white/5 gap-1.5 px-3"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-[#7C3AED]" />
+                    <span>
+                      {sortBy === 'melhores'
+                        ? 'Melhores'
+                        : sortBy === 'recentes'
+                          ? 'Recentes'
+                          : 'Mais comentados'}
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="rounded-2xl">
+                  <DropdownMenuItem
+                    onClick={() => setSortBy('melhores')}
+                    className="text-xs font-bold"
+                  >
+                    🔥 Melhores (Mais Upvotes)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setSortBy('recentes')}
+                    className="text-xs font-bold"
+                  >
+                    ⏱️ Recentes (Mais novos)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setSortBy('mais_comentados')}
+                    className="text-xs font-bold"
+                  >
+                    💬 Mais comentados
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              {/* Botão extra para Admin postar caso esteja na barra */}
+              {isAdmin && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setCreateModalOpen(true)}
+                  className="hidden sm:inline-flex h-8 rounded-full text-xs font-extrabold border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5 gap-1"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Postar
+                </Button>
+              )}
+            </div>
+
+            {/* Alternador de Visualização Cards / Lista Compacta */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setViewMode('card')}
+                aria-label="Visualização em cartões"
+                className={`p-1.5 rounded-lg transition ${
+                  viewMode === 'card'
+                    ? 'bg-violet-100 text-[#7C3AED] dark:bg-white/10 dark:text-white'
+                    : 'text-muted-foreground hover:bg-violet-50 dark:hover:bg-white/5'
+                }`}
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('compact')}
+                aria-label="Visualização compacta"
+                className={`p-1.5 rounded-lg transition ${
+                  viewMode === 'compact'
+                    ? 'bg-violet-100 text-[#7C3AED] dark:bg-white/10 dark:text-white'
+                    : 'text-muted-foreground hover:bg-violet-50 dark:hover:bg-white/5'
+                }`}
+              >
+                <List className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Destaques da Semana / Fixados */}
+          {highlights.length > 0 && (
+            <div className="rounded-2xl border border-pink-200/60 bg-gradient-to-r from-violet-500/10 via-pink-500/5 to-transparent p-3 sm:p-4 dark:border-pink-900/40">
+              <div className="flex items-center justify-between pb-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-tr from-violet-600 to-pink-500 text-white">
+                    <Flame className="h-3.5 w-3.5" />
                   </span>
-                </h2>
-                <p className="text-[11px] text-muted-foreground">
-                  As publicações mais inspiradoras e engajadas dos últimos 7 dias
-                </p>
+                  <span className="text-xs font-black text-foreground">
+                    Publicações em Alta na Semana
+                  </span>
+                </div>
+                <TrendingUp className="h-4 w-4 text-[#F472B6]" />
+              </div>
+              <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none">
+                {highlights.slice(0, 3).map((item) => {
+                  const title =
+                    item.title ||
+                    (item.content.length > 60 ? item.content.slice(0, 57) + '...' : item.content)
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        const el = document.getElementById(`post-${item.id}`)
+                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                      }}
+                      className="cursor-pointer shrink-0 w-64 rounded-xl border border-violet-100 bg-white/80 p-2.5 text-xs shadow-2xs hover:border-[#7C3AED] transition dark:border-white/5 dark:bg-[#1E1B4B]"
+                    >
+                      <strong className="block text-foreground font-black line-clamp-1">
+                        {title}
+                      </strong>
+                      <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>{item.likes_count || 0} upvotes</span>
+                        <span className="text-[#7C3AED] font-bold">Ver post →</span>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             </div>
-            <TrendingUp className="hidden h-5 w-5 text-pink-500 sm:block" />
-          </div>
+          )}
 
-          <div className="mt-3.5 flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible scrollbar-none">
-            {highlights.map((item, index) => {
-              const author = item.expand?.author
-              const excerpt =
-                item.content.length > 110 ? `${item.content.slice(0, 107)}...` : item.content
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => scrollToPost(item.id)}
-                  className="group relative flex min-w-[240px] sm:min-w-0 shrink-0 sm:shrink cursor-pointer flex-col justify-between rounded-2xl border border-violet-100/80 bg-white/80 p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-md dark:border-white/5 dark:bg-white/[.03] dark:hover:border-pink-700"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <MemberAvatar user={author} size="sm" />
-                        <span className="text-xs font-black truncate max-w-[110px]">
-                          {author?.name?.split(' ')[0] || 'Membro'}
-                        </span>
-                      </div>
-                      <span className="rounded-full bg-violet-50 px-1.5 py-0.5 text-[10px] font-black text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-                        #{index + 1}
-                      </span>
-                    </div>
-
-                    <p className="mt-2.5 text-xs text-foreground/90 line-clamp-3 leading-relaxed">
-                      "{excerpt}"
-                    </p>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between border-t border-violet-100/60 pt-2 text-[11px] text-muted-foreground dark:border-white/5">
-                    <span className="flex items-center gap-1 font-bold text-pink-600 dark:text-pink-400">
-                      <Heart className="h-3 w-3 fill-current" /> {item.likes_count || 0}
-                    </span>
-                    <span className="flex items-center gap-1 font-medium">
-                      <MessageCircle className="h-3 w-3" /> {item.comments_count || 0}
-                    </span>
-                    <span className="text-[10px] text-violet-600 font-bold group-hover:underline dark:text-violet-400">
-                      Ver post →
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </Surface>
-      )}
-
-      <PostComposer
-        autofocus={searchParams.get('criar') === '1'}
-        onCreated={(post) => {
-          setPosts((items) => [post, ...items])
-          setNewIds((ids) => new Set(ids).add(post.id))
-        }}
-        onActionAttempt={handleInterceptGuestAction}
-      />
-      {loading ? (
-        <div className="grid min-h-40 place-items-center">
-          <LoaderCircle className="animate-spin text-violet-500" />
-        </div>
-      ) : posts.length === 0 ? (
-        <EmptyState
-          icon={<MessageSquareText />}
-          title="O feed está esperando por você"
-          description="Compartilhe a primeira publicação e dê início à conversa."
-        />
-      ) : (
-        <div className="space-y-4">
-          {posts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              onChange={updatePost}
-              onDelete={(postId) => {
-                setPosts((items) => items.filter((p) => p.id !== postId))
-              }}
-              onDuplicate={(duplicated) => {
-                setPosts((items) => [duplicated, ...items])
-                setNewIds((ids) => new Set(ids).add(duplicated.id))
-              }}
-              isNew={newIds.has(post.id)}
-              onActionAttempt={handleInterceptGuestAction}
+          {/* Lista de Posts */}
+          {loading ? (
+            <div className="grid min-h-60 place-items-center">
+              <LoaderCircle className="animate-spin text-[#7C3AED] h-7 w-7" />
+            </div>
+          ) : sortedPosts.length === 0 ? (
+            <EmptyState
+              icon={<MessageSquareText />}
+              title="Ainda não há publicações no feed"
+              description="Aguarde os administradores publicarem novidades ou participe dos comentários."
             />
-          ))}
-        </div>
-      )}
-      <div ref={sentinel} className="grid h-12 place-items-center">
-        {loadingMore && <LoaderCircle className="h-5 w-5 animate-spin text-violet-500" />}
-        {!loadingMore && page >= totalPages && posts.length > 0 && (
-          <span className="text-xs font-bold text-muted-foreground">
-            Você chegou ao começo da história ✨
-          </span>
-        )}
+          ) : (
+            <div className="space-y-3 sm:space-y-4">
+              {sortedPosts.map((post) => (
+                <RedditPostCard
+                  key={post.id}
+                  post={post}
+                  compact={viewMode === 'compact'}
+                  onChange={updatePost}
+                  onActionAttempt={handleInterceptGuestAction}
+                  isJoined={isJoined}
+                  onToggleJoin={() => setIsJoined(!isJoined)}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Marcador de Carregamento Infinito */}
+          <div ref={sentinel} className="grid h-14 place-items-center">
+            {loadingMore && <LoaderCircle className="h-5 w-5 animate-spin text-[#7C3AED]" />}
+            {!loadingMore && page >= totalPages && posts.length > 0 && (
+              <span className="text-xs font-bold text-muted-foreground">
+                Você chegou ao início das conversas do r/mudarcurso ✨
+              </span>
+            )}
+          </div>
+        </main>
+
+        {/* 3. Sidebar Direita de Informações da Comunidade & Posts Recentes (Desktop >= 1024px) */}
+        <aside className="hidden lg:block w-80 shrink-0 space-y-4 sticky top-20">
+          <RedditCommunitySidebar
+            memberCount={1420}
+            postsCount={posts.length}
+            isAdmin={isAdmin}
+            onOpenModeration={() => setModerationModalOpen(true)}
+          />
+
+          <RedditRecentPostsSidebar
+            posts={posts}
+            onClear={() => toast.info('Histórico de leitura limpo.')}
+          />
+        </aside>
       </div>
 
-      {/* Modal de Conversão / Autenticação do Visitante */}
+      {/* Modal de Publicação (Apenas Administrador) */}
+      {isAdmin && (
+        <RedditAdminComposerModal
+          open={createModalOpen}
+          onOpenChange={setCreateModalOpen}
+          onCreated={(newPost) => {
+            setPosts((prev) => [newPost, ...prev])
+          }}
+        />
+      )}
+
+      {/* Modal de Moderação (Apenas Administrador) */}
+      {isAdmin && (
+        <RedditModerationQueueModal
+          open={moderationModalOpen}
+          onOpenChange={setModerationModalOpen}
+          onPostStatusChanged={() => {
+            listPendingPosts()
+              .then((items) => setPendingCount(items.length))
+              .catch(() => {})
+            listPosts(1, 15).then((r) => setPosts(r.items))
+          }}
+        />
+      )}
+
+      {/* Modal de Autenticação Suave para Visitantes */}
       <GuestAuthDialog
         open={guestAuthOpen}
         onOpenChange={setGuestAuthOpen}
         customTitle="Crie sua conta para participar"
-        customDescription={`Para ${guestActionText}, interagir com os outros alunos, publicar relatos e acumular XP nas trilhas, crie sua conta gratuita em poucos segundos na MudarCurso.`}
+        customDescription={`Para ${guestActionText}, votar nos posts e comentar com outros alunos da Comunidade MudarCurso, crie sua conta gratuita em poucos segundos.`}
         actionLabel={guestActionText}
       />
     </div>

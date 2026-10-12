@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T12:54:07.219Z",
+  "generatedAt": "2026-10-12T14:21:28.591Z",
   "collections": [
     {
       "name": "users",
@@ -128,8 +128,8 @@
         "list": "status = 'publicado' || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin'))",
         "view": "status = 'publicado' || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin'))",
         "create": "@request.auth.id != '' && author = @request.auth.id",
-        "update": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin')",
-        "delete": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin')"
+        "update": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "delete": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
       },
       "fields": [
         {
