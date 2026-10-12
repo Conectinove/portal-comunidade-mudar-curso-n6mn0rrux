@@ -466,6 +466,7 @@ export async function createPost(
     summary?: string
     community?: string
     cover_image?: string
+    blocks?: import('@/types/community').PostBlockItem[]
   },
 ): Promise<PostRecord> {
   const userId = pb.authStore.record?.id
@@ -493,6 +494,7 @@ export async function createPost(
   if (extra?.summary) data.append('summary', extra.summary)
   if (extra?.community) data.append('community', extra.community)
   if (extra?.cover_image) data.append('cover_image', extra.cover_image)
+  if (extra?.blocks) data.append('blocks', JSON.stringify(extra.blocks))
   if (image) data.append('image', image)
   return pb
     .collection<PostRecord>('posts')
@@ -8338,4 +8340,106 @@ export async function generateCarouselImagePrompt(params: {
     image_url: `https://img.usecurling.com/p/1200/675?q=${encodeURIComponent(safeTopic)}&sig=${Date.now() % 10000}`,
     caption: `Slide visual: ${params.topic}`,
   }
+}
+
+// ============================================================================
+// NPS SURVEYS & RESPONSES
+// ============================================================================
+
+export async function listNpsSurveys(
+  activeOnly = true,
+): Promise<import('@/types/community').NpsSurveyRecord[]> {
+  try {
+    const filter = activeOnly ? 'active = true' : ''
+    return await pb
+      .collection('nps_surveys')
+      .getFullList<import('@/types/community').NpsSurveyRecord>({
+        filter,
+        sort: '-created',
+        requestKey: null,
+      })
+  } catch (err) {
+    console.warn('Erro ao listar pesquisas NPS:', err)
+    return []
+  }
+}
+
+export async function getNpsSurvey(
+  id: string,
+): Promise<import('@/types/community').NpsSurveyRecord | null> {
+  try {
+    return await pb
+      .collection('nps_surveys')
+      .getOne<import('@/types/community').NpsSurveyRecord>(id, { requestKey: null })
+  } catch {
+    return null
+  }
+}
+
+export async function submitNpsResponse(data: {
+  survey: string
+  score: number
+  feedback?: string
+  visitor_identifier?: string
+}): Promise<import('@/types/community').NpsResponseRecord> {
+  const currentUserId = pb.authStore.record?.id || undefined
+
+  const created = await pb
+    .collection('nps_responses')
+    .create<import('@/types/community').NpsResponseRecord>({
+      survey: data.survey,
+      user: currentUserId,
+      score: data.score,
+      feedback: data.feedback?.trim() || '',
+      visitor_identifier: data.visitor_identifier || (!currentUserId ? 'visitante' : ''),
+    })
+
+  // Recalcular métricas da pesquisa silenciosamente
+  try {
+    const allResponses = await pb.collection('nps_responses').getFullList<{ score: number }>({
+      filter: `survey = "${data.survey}"`,
+      fields: 'score',
+      requestKey: null,
+    })
+    if (allResponses.length > 0) {
+      const sum = allResponses.reduce((acc, curr) => acc + (curr.score || 0), 0)
+      const avg = Number((sum / allResponses.length).toFixed(1))
+      await pb.collection('nps_surveys').update(data.survey, {
+        responses_count: allResponses.length,
+        avg_score: avg,
+      })
+    }
+  } catch {
+    // ignorar falha em recálculo secundário
+  }
+
+  return created
+}
+
+export async function getUserNpsResponse(
+  surveyId: string,
+  userId?: string,
+  visitorId?: string,
+): Promise<import('@/types/community').NpsResponseRecord | null> {
+  const currentUserId = userId || pb.authStore.record?.id
+  try {
+    if (currentUserId) {
+      return await pb
+        .collection('nps_responses')
+        .getFirstListItem<import('@/types/community').NpsResponseRecord>(
+          `survey = "${surveyId}" && user = "${currentUserId}"`,
+          { requestKey: null },
+        )
+    } else if (visitorId) {
+      return await pb
+        .collection('nps_responses')
+        .getFirstListItem<import('@/types/community').NpsResponseRecord>(
+          `survey = "${surveyId}" && visitor_identifier = "${visitorId}"`,
+          { requestKey: null },
+        )
+    }
+  } catch {
+    return null
+  }
+  return null
 }

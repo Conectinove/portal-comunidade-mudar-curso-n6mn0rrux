@@ -32,6 +32,9 @@ import { Input } from '@/components/ui/input'
 import { useAuth } from '@/contexts/AuthContext'
 import { getPostBySlug, togglePostLike } from '@/services/community'
 import type { PostBlockItem, PostEmbedItem, PostRecord } from '@/types/community'
+import { InteractiveBlockRenderer } from '@/components/community/InteractiveBlockRenderer'
+import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
+import { pb } from '@/lib/pocketbase/client'
 
 export default function PostPublicView() {
   const { slug } = useParams<{ slug: string }>()
@@ -43,6 +46,7 @@ export default function PostPublicView() {
   const [likesCount, setLikesCount] = useState(0)
   const [leadEmail, setLeadEmail] = useState('')
   const [leadCaptured, setLeadCaptured] = useState(false)
+  const [guestModalOpen, setGuestModalOpen] = useState(false)
 
   useEffect(() => {
     if (!slug) return
@@ -239,6 +243,19 @@ export default function PostPublicView() {
               </a>
             )}
           </div>
+        )
+      case 'quiz':
+      case 'nps':
+      case 'course':
+      case 'referral':
+      case 'iframe_tool':
+        return (
+          <InteractiveBlockRenderer
+            key={block.id}
+            block={block}
+            onRequireAuth={() => setGuestModalOpen(true)}
+            isGuest={!pb.authStore.isValid}
+          />
         )
       default:
         return (
@@ -628,6 +645,16 @@ export default function PostPublicView() {
       <footer className="border-t border-border/70 py-6 text-center text-xs text-muted-foreground">
         © {new Date().getFullYear()} Comunidade MudarCurso · Todos os direitos reservados.
       </footer>
+
+      {/* Dialog para visitantes interagirem com blocos */}
+      <GuestAuthDialog
+        open={guestModalOpen}
+        onOpenChange={setGuestModalOpen}
+        actionLabel="Interagir com Blocos e Enquetes"
+        feature="geral"
+        customTitle="Crie sua conta para participar da votação"
+        customDescription="O Portal MudarCurso é aberto para leitura, mas para votar nas enquetes e enviar respostas às pesquisas, cadastre-se gratuitamente."
+      />
     </div>
   )
 }

@@ -31,8 +31,12 @@ import {
   Type,
   Video,
   X,
+  HelpCircle,
+  BarChart3,
+  BookOpen,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { InteractiveBlockPicker } from './InteractiveBlockPicker'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -852,12 +856,20 @@ export function EditPostModal({
 
               {/* ================= ABA BLOCOS ================= */}
               <TabsContent value="blocos" className="m-0 space-y-4">
+                {/* Seção Superior: Inserir Blocos Interativos */}
+                <InteractiveBlockPicker
+                  onInsertBlock={(newBlock) => {
+                    setBlocks((prev) => [...prev, newBlock])
+                  }}
+                />
+
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-muted/40 border">
                   <div>
-                    <h3 className="text-sm font-black text-foreground">Composição por Blocos</h3>
+                    <h3 className="text-sm font-black text-foreground">
+                      Blocos Estruturais Básicos
+                    </h3>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Estruture o artigo adicionando parágrafos, subtítulos, citações, listas,
-                      imagens e CTAs.
+                      Adicione parágrafos, subtítulos, citações, listas, imagens e CTAs.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -947,7 +959,6 @@ export function EditPostModal({
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
-
                       {block.type === 'heading' && (
                         <Input
                           value={block.title || ''}
@@ -956,7 +967,6 @@ export function EditPostModal({
                           className="text-sm font-bold rounded-xl"
                         />
                       )}
-
                       {block.type === 'paragraph' && (
                         <Textarea
                           value={block.content || ''}
@@ -966,7 +976,6 @@ export function EditPostModal({
                           className="text-xs rounded-xl resize-none"
                         />
                       )}
-
                       {block.type === 'quote' && (
                         <div className="space-y-2">
                           <Textarea
@@ -984,7 +993,6 @@ export function EditPostModal({
                           />
                         </div>
                       )}
-
                       {block.type === 'list' && (
                         <div className="space-y-2">
                           <Label className="text-xs text-muted-foreground">
@@ -1002,7 +1010,6 @@ export function EditPostModal({
                           />
                         </div>
                       )}
-
                       {block.type === 'image' && (
                         <div className="space-y-2">
                           <Input
@@ -1026,13 +1033,11 @@ export function EditPostModal({
                           )}
                         </div>
                       )}
-
                       {block.type === 'divider' && (
                         <div className="py-2">
                           <hr className="border-t-2 border-dashed border-violet-200 dark:border-violet-900" />
                         </div>
                       )}
-
                       {block.type === 'cta' && (
                         <div className="space-y-2 p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-200/60 dark:border-violet-900/60">
                           <Input
@@ -1059,6 +1064,53 @@ export function EditPostModal({
                           </div>
                         </div>
                       )}
+                      {/* Preview/Configuração de Bloco Interativo no Editor */}
+                      {['quiz', 'nps', 'course', 'referral', 'iframe_tool'].includes(
+                        block.type,
+                      ) && (
+                        <div className="p-3 rounded-xl bg-violet-50/40 dark:bg-violet-950/20 border border-violet-200/60 dark:border-violet-800/40 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-black text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                              {block.type === 'quiz' && <HelpCircle className="h-3.5 w-3.5" />}
+                              {block.type === 'nps' && <BarChart3 className="h-3.5 w-3.5" />}
+                              {block.type === 'course' && <BookOpen className="h-3.5 w-3.5" />}
+                              {block.type === 'referral' && <Share2 className="h-3.5 w-3.5" />}
+                              {block.type === 'iframe_tool' && <Globe className="h-3.5 w-3.5" />}
+                              Bloco Interativo: {block.type.toUpperCase()}
+                            </span>
+                            <span className="text-[10px] font-mono text-muted-foreground">
+                              Configurado e ativo
+                            </span>
+                          </div>
+
+                          <Input
+                            value={block.title || ''}
+                            onChange={(e) => updateBlock(block.id, { title: e.target.value })}
+                            placeholder="Título exibido no bloco..."
+                            className="text-xs font-bold rounded-lg bg-white dark:bg-black/20"
+                          />
+
+                          {block.type === 'iframe_tool' && (
+                            <Input
+                              value={block.url || (block.config as any)?.url || ''}
+                              onChange={(e) => {
+                                const nextUrl = e.target.value
+                                updateBlock(block.id, {
+                                  url: nextUrl,
+                                  config: { ...(block.config || {}), url: nextUrl },
+                                })
+                              }}
+                              placeholder="URL do Iframe..."
+                              className="text-xs font-mono rounded-lg bg-white dark:bg-black/20"
+                            />
+                          )}
+
+                          <p className="text-[11px] text-muted-foreground italic">
+                            Este bloco será renderizado interativamente com suporte a votos,
+                            registros reais ou navegação responsiva direta no feed.
+                          </p>
+                        </div>
+                      )}{' '}
                     </div>
                   ))}
                 </div>

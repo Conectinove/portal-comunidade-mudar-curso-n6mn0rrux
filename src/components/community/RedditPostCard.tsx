@@ -28,7 +28,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { addComment, fileUrl, listComments, togglePostLike } from '@/services/community'
-import type { CommentRecord, PostRecord } from '@/types/community'
+import type { CommentRecord, PostRecord, PostBlockItem } from '@/types/community'
+import { InteractiveBlockRenderer } from '@/components/community/InteractiveBlockRenderer'
 
 function relativeTime(value: string) {
   const diff = Math.max(0, Date.now() - new Date(value).getTime())
@@ -348,6 +349,27 @@ export function RedditPostCard({
           <p className="mt-1.5 whitespace-pre-wrap text-xs sm:text-sm text-foreground/80 leading-relaxed font-normal">
             {displayBody}
           </p>
+        )}
+
+        {/* Blocos Interativos Incorporados no Post (Enquetes, NPS, Cursos, Indicação, Iframes) */}
+        {Array.isArray(post.blocks) && post.blocks.length > 0 && (
+          <div className="mt-3 space-y-3">
+            {post.blocks.map((block: PostBlockItem) => (
+              <InteractiveBlockRenderer
+                key={block.id}
+                block={block}
+                onRequireAuth={() => {
+                  if (onActionAttempt) {
+                    onActionAttempt('interagir com este bloco', 'comunidade')
+                  } else {
+                    setGuestActionText('interagir com este bloco')
+                    setGuestModalOpen(true)
+                  }
+                }}
+                isGuest={isVisitante}
+              />
+            ))}
+          </div>
         )}
 
         {/* Card Especial de Certificado */}

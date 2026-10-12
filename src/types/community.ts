@@ -148,6 +148,55 @@ export type DuelPostData = {
 export type PostLayoutType = 'editorial' | 'magazine' | 'minimal' | 'hero'
 export type PostVisibility = 'public' | 'members' | 'premium'
 
+export interface PostBlockQuizConfig {
+  quiz_id?: string
+  title?: string
+  description?: string
+  track?: string
+  difficulty?: string
+  xp_reward?: number
+  options?: Array<{ id: string; text: string; is_correct?: boolean }>
+  poll_id?: string // para enquetes rápidas com contagem de votos
+}
+
+export interface PostBlockNpsConfig {
+  survey_id?: string
+  title?: string
+  question?: string
+  category?: string
+  target_slug?: string
+  avg_score?: number
+  responses_count?: number
+}
+
+export interface PostBlockCourseConfig {
+  course_id?: string
+  course_slug: string
+  title: string
+  description?: string
+  price?: number
+  cover_image?: string
+  accent_color?: string
+  tag?: string
+}
+
+export interface PostBlockReferralConfig {
+  title?: string
+  description?: string
+  reward_text?: string
+  code_preview?: string
+  banner_url?: string
+  action_label?: string
+}
+
+export interface PostBlockIframeToolConfig {
+  tool: 'anki' | 'linkedin' | 'github' | 'gdrive' | 'gslides' | 'custom'
+  title: string
+  url: string
+  height?: number
+  description?: string
+}
+
 export interface PostBlockItem {
   id: string
   type:
@@ -161,6 +210,11 @@ export interface PostBlockItem {
     | 'cta'
     | 'code'
     | 'callout'
+    | 'quiz'
+    | 'nps'
+    | 'course'
+    | 'referral'
+    | 'iframe_tool'
   content?: string
   title?: string
   items?: string[]
@@ -169,6 +223,42 @@ export interface PostBlockItem {
   style?: string
   buttonText?: string
   buttonUrl?: string
+  config?:
+    | PostBlockQuizConfig
+    | PostBlockNpsConfig
+    | PostBlockCourseConfig
+    | PostBlockReferralConfig
+    | PostBlockIframeToolConfig
+    | Record<string, unknown>
+}
+
+export interface NpsSurveyRecord {
+  id: string
+  title: string
+  description?: string
+  question: string
+  category?: 'geral' | 'curso' | 'plataforma' | 'atendimento' | 'evento' | string
+  active?: boolean
+  target_slug?: string
+  responses_count?: number
+  avg_score?: number
+  created: string
+  updated: string
+}
+
+export interface NpsResponseRecord {
+  id: string
+  survey: string
+  user?: string
+  score: number
+  feedback?: string
+  visitor_identifier?: string
+  created: string
+  updated: string
+  expand?: {
+    survey?: NpsSurveyRecord
+    user?: UserRecord
+  }
 }
 
 export interface PostEmbedItem {
