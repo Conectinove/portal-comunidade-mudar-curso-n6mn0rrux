@@ -189,9 +189,14 @@
 @media (max-width: 800px) {
   .settings-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
   .settings-wide {
     grid-column: auto;
+  }
+  .settings-card {
+    padding: 16px;
+    border-radius: 18px;
   }
   .integration-grid {
     grid-template-columns: 1fr;
@@ -199,12 +204,17 @@
 }
 @media (max-width: 500px) {
   .accent-options {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
   }
   .accent-options button {
-    display: grid;
-    grid-template-columns: 70px 1fr;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    text-align: left;
+    text-align: center;
+    padding: 8px;
+  }
+  .settings-rows label {
+    padding: 9px 8px;
   }
 }

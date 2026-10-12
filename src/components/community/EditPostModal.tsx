@@ -440,20 +440,19 @@ export function EditPostModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-4xl p-0 overflow-hidden rounded-3xl border-violet-100 dark:border-violet-900 bg-background shadow-2xl flex flex-col max-h-[92vh]">
+        <DialogContent className="w-full max-w-4xl p-0 overflow-hidden rounded-none sm:rounded-3xl border-violet-100 dark:border-violet-900 bg-background shadow-2xl flex flex-col h-[100dvh] sm:h-auto sm:max-h-[92vh] inset-0 sm:inset-auto">
           {/* Header Superior */}
-          <div className="flex items-center justify-between border-b border-border/80 px-6 py-4 bg-muted/30">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-xs">
-                <FileEdit className="h-5 w-5" />
+          <div className="flex items-center justify-between border-b border-border/80 px-4 sm:px-6 py-3.5 sm:py-4 bg-muted/30 shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 pr-8">
+              <span className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-xs">
+                <FileEdit className="h-4 w-4 sm:h-5 sm:w-5" />
               </span>
-              <div>
-                <DialogTitle className="text-lg font-black tracking-tight text-foreground">
+              <div className="min-w-0">
+                <DialogTitle className="text-base sm:text-lg font-black tracking-tight text-foreground truncate">
                   Editar Post
                 </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
-                  Personalize layout, blocos de conteúdo, captação de leads e distribuição
-                  multicanal.
+                <DialogDescription className="text-[11px] sm:text-xs text-muted-foreground line-clamp-1">
+                  Personalize layout, blocos de conteúdo e distribuição.
                 </DialogDescription>
               </div>
             </div>
@@ -461,7 +460,7 @@ export function EditPostModal({
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-violet-100/80 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                {status === 'publicado' ? 'Publicado' : 'Rascunho / Pendente'}
+                {status === 'publicado' ? 'Publicado' : 'Rascunho'}
               </span>
               <a
                 href={`/p/${currentPublicSlug}`}
@@ -470,7 +469,7 @@ export function EditPostModal({
                 className="hidden md:inline-flex items-center gap-1 text-xs font-bold text-violet-600 hover:text-violet-700 dark:text-violet-400 p-2 hover:bg-violet-50 dark:hover:bg-white/5 rounded-xl transition"
                 title="Abrir página pública em nova aba"
               >
-                <Eye className="h-4 w-4" /> Visualizar público
+                <Eye className="h-4 w-4" /> Visualizar
               </a>
             </div>
           </div>
@@ -1417,14 +1416,14 @@ export function EditPostModal({
           </Tabs>
 
           {/* Footer com Ações: Salvar configurações, Excluir, Duplicar, Cancelar, Salvar, Publicar em canais */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 bg-muted/30 border-t border-border">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 px-4 sm:px-6 py-3 sm:py-4 bg-muted/30 border-t border-border pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0">
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <Button
                 type="button"
                 variant="destructive"
                 size="sm"
                 onClick={() => setShowDeleteConfirm(true)}
-                className="rounded-full text-xs font-bold gap-1 px-4"
+                className="rounded-full text-xs font-bold gap-1 px-3 sm:px-4 flex-1 sm:flex-none min-h-[40px] touch-target"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Excluir
               </Button>
@@ -1435,7 +1434,7 @@ export function EditPostModal({
                 size="sm"
                 disabled={duplicating}
                 onClick={handleDuplicatePost}
-                className="rounded-full text-xs font-bold gap-1 px-4"
+                className="rounded-full text-xs font-bold gap-1 px-3 sm:px-4 flex-1 sm:flex-none min-h-[40px] touch-target"
               >
                 {duplicating ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1446,39 +1445,23 @@ export function EditPostModal({
               </Button>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => onOpenChange(false)}
-                className="rounded-full text-xs font-bold px-4"
+                className="rounded-full text-xs font-bold px-3 sm:px-4 min-h-[40px] touch-target"
               >
                 Cancelar
               </Button>
 
               <Button
                 type="button"
-                variant="outline"
                 size="sm"
                 disabled={saving}
                 onClick={() => handleSave(true)}
-                className="rounded-full text-xs font-bold px-4 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300"
-              >
-                {saving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
-                ) : (
-                  <Check className="h-3.5 w-3.5 mr-1" />
-                )}
-                Salvar configurações
-              </Button>
-
-              <Button
-                type="button"
-                size="sm"
-                disabled={saving}
-                onClick={() => handleSave(true)}
-                className="rounded-full text-xs font-black px-5 bg-violet-600 text-white hover:bg-violet-700 shadow-sm"
+                className="rounded-full text-xs font-black px-4 sm:px-5 bg-violet-600 text-white hover:bg-violet-700 shadow-sm min-h-[40px] touch-target flex-1 sm:flex-none"
               >
                 Salvar
               </Button>
@@ -1490,10 +1473,10 @@ export function EditPostModal({
                   const saved = await handleSave(false)
                   if (saved) setShowChannelsModal(true)
                 }}
-                className="rounded-full text-xs font-black px-5 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 text-white shadow-md hover:opacity-95"
+                className="rounded-full text-xs font-black px-4 sm:px-5 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 text-white shadow-md hover:opacity-95 min-h-[40px] touch-target flex-1 sm:flex-none"
               >
                 <Share2 className="h-3.5 w-3.5 mr-1.5" />
-                Publicar em canais
+                Publicar
               </Button>
             </div>
           </div>

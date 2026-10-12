@@ -685,13 +685,14 @@ export default function Carreiras() {
           ========================================================= */}
       {selectedProfissao && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
           onClick={() => setSelectedProfissao(null)}
         >
           <Surface
+            className="w-full sm:max-w-lg p-4 sm:p-5 rounded-t-3xl sm:rounded-3xl border border-violet-200 dark:border-violet-800 bg-card shadow-2xl space-y-3.5 max-h-[85vh] sm:max-h-[90vh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-3xl border border-violet-200 dark:border-violet-800 p-6 shadow-2xl space-y-4 bg-background max-h-[90vh] overflow-y-auto"
           >
+            {' '}
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <Badge className="bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 text-[10px] font-extrabold uppercase">
@@ -709,11 +710,9 @@ export default function Carreiras() {
                 ✕
               </button>
             </div>
-
             <p className="text-xs text-muted-foreground leading-relaxed">
               {selectedProfissao.descricao}
             </p>
-
             <div className="p-3.5 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/50 space-y-2 text-xs">
               <div className="flex justify-between items-center pb-2 border-b border-violet-200/50 dark:border-violet-900/50">
                 <span className="font-bold text-foreground">Ticket Médio Estimado:</span>
@@ -738,7 +737,6 @@ export default function Carreiras() {
                 </span>
               </div>
             </div>
-
             <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 border-t border-violet-100 dark:border-violet-900/40">
               <Button
                 type="button"

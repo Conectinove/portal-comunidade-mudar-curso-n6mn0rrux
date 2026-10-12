@@ -302,9 +302,9 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl p-0 gap-0 rounded-3xl border border-neutral-200 bg-white">
+      <DialogContent className="h-[100dvh] sm:h-auto sm:max-h-[92vh] overflow-y-auto w-full sm:max-w-4xl p-0 gap-0 rounded-none sm:rounded-3xl border border-neutral-200 bg-white pb-[max(1rem,env(safe-area-inset-bottom))]">
         {/* Cabeçalho da Aula */}
-        <div className="p-6 border-b border-neutral-100 bg-neutral-50/50 rounded-t-3xl space-y-2">
+        <div className="p-4 sm:p-6 border-b border-neutral-100 bg-neutral-50/50 rounded-t-none sm:rounded-t-3xl space-y-2 pr-12">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#8031dc] text-white">
@@ -375,7 +375,7 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
           /* ================================================================
               CONTEÚDO DA AULA COMPLETO (VÍDEO / INCORPORAÇÕES / LAB / SCORM / LINKS)
               ================================================================ */
-          <div className="p-6 space-y-6">
+          <div className="p-4 sm:p-6 space-y-6">
             {/* Abas Superiores se houver Lab ou SCORM */}
             {(isLabActive || scormFileUrl || externalLinks.length > 0) && (
               <Tabs
@@ -383,7 +383,7 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
                 onValueChange={(v) => setActiveTab(v as any)}
                 className="w-full"
               >
-                <TabsList className="grid grid-cols-4 bg-neutral-100/80 p-1 rounded-2xl h-11">
+                <TabsList className="grid grid-cols-2 sm:grid-cols-4 bg-neutral-100/80 p-1 rounded-2xl h-auto gap-1">
                   <TabsTrigger
                     value="video"
                     className="rounded-xl text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#8031dc] data-[state=active]:shadow-xs gap-1.5"

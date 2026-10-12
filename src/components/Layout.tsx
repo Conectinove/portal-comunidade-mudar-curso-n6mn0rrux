@@ -329,6 +329,7 @@ export default function Layout() {
             <BrandLogo variant="horizontal" size="md" interactive={true} className="h-9 sm:h-10" />
           </Link>
 
+          {/* Navegação Desktop completa (>1024px) */}
           <nav className="desktop-nav" aria-label="Navegação principal">
             {navItems.map((item) => {
               const Icon = item.icon
@@ -343,6 +344,32 @@ export default function Layout() {
                 <Link key={item.label} to={item.path} className={className}>
                   <Icon />
                   {item.label}
+                </Link>
+              )
+            })}
+          </nav>
+
+          {/* Chips roláveis horizontalmente no tablet (640px - 1024px) */}
+          <nav
+            className="hidden sm:flex lg:hidden min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-2 py-1 scrollbar-none"
+            aria-label="Navegação tablet em chips"
+          >
+            {navItems.slice(0, 7).map((item) => {
+              const Icon = item.icon
+              const active = !item.external && matchesPath(location.pathname, item.path, item.exact)
+              return (
+                <Link
+                  key={item.label}
+                  to={item.path}
+                  className={cn(
+                    'flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition whitespace-nowrap',
+                    active
+                      ? 'bg-violet-600 text-white shadow-xs'
+                      : 'bg-white/70 text-muted-foreground hover:bg-white hover:text-foreground dark:bg-card/70 dark:hover:bg-card',
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
                 </Link>
               )
             })}

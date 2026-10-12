@@ -382,7 +382,9 @@
 }
 @media (max-width: 800px) {
   .page-grid-sidebar {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
   .cards-grid {
     grid-template-columns: 1fr;

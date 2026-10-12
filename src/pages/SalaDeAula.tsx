@@ -410,11 +410,11 @@ export default function SalaDeAula() {
 
         {/* Toggle superior com as visões da Sala de Aula e Trilhas com IA */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 pb-3 dark:border-violet-900/40">
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none sm:flex-wrap">
             <button
               onClick={() => setViewMode('tracks')}
               className={cn(
-                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target',
                 viewMode === 'tracks'
                   ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
                   : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
@@ -429,42 +429,42 @@ export default function SalaDeAula() {
             <button
               onClick={() => setViewMode('modern')}
               className={cn(
-                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target',
                 viewMode === 'modern'
                   ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
                   : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
               )}
             >
               <span>💻</span>
-              <span>Módulos & Conectinove</span>
+              <span>Módulos</span>
             </button>
             <button
               onClick={() => setViewMode('excel')}
               className={cn(
-                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target',
                 viewMode === 'excel'
                   ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
                   : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
               )}
             >
               <span>📖</span>
-              <span>Excel Essencial (Grade de Aulas)</span>
+              <span>Excel (Grade)</span>
             </button>
             <button
               onClick={() => setViewMode('all')}
               className={cn(
-                'rounded-full px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target',
                 viewMode === 'all'
                   ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
                   : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
               )}
             >
               <span>📚</span>
-              <span>Catálogo Geral ({lessons.length})</span>
+              <span>Catálogo ({lessons.length})</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none sm:flex-wrap">
             {canManageCourse && (
               <>
                 <Button

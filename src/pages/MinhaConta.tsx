@@ -372,11 +372,11 @@ export default function MinhaConta() {
       <PwaInstallButton variant="card" showWhenInstalled={true} />
 
       {/* Navegação por abas horizontais arredondadas (Planner 360) */}
-      <div className="flex flex-wrap gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/50">
+      <div className="flex gap-2 overflow-x-auto pb-2 border-b border-violet-100 dark:border-violet-900/50 scrollbar-none sm:flex-wrap">
         <button
           onClick={() => setSearchParams({ secao: 'perfil' })}
           className={cn(
-            'flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-black transition',
+            'shrink-0 flex items-center gap-2 rounded-2xl px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs font-black transition min-h-[40px] touch-target whitespace-nowrap',
             activeTab === 'perfil'
               ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-500/20'
               : 'border border-violet-100 bg-white/80 text-foreground/80 hover:border-violet-300 hover:text-violet-600 dark:border-violet-900/40 dark:bg-card/80',
@@ -389,27 +389,27 @@ export default function MinhaConta() {
         <button
           onClick={() => setSearchParams({ secao: 'preferencias' })}
           className={cn(
-            'flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-black transition',
+            'shrink-0 flex items-center gap-2 rounded-2xl px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs font-black transition min-h-[40px] touch-target whitespace-nowrap',
             activeTab === 'preferencias'
               ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-500/20'
               : 'border border-violet-100 bg-white/80 text-foreground/80 hover:border-violet-300 hover:text-violet-600 dark:border-violet-900/40 dark:bg-card/80',
           )}
         >
           <SlidersHorizontal className="h-4 w-4" />
-          Preferências & Notificações
+          Preferências
         </button>
 
         <button
           onClick={() => setSearchParams({ secao: 'assinatura' })}
           className={cn(
-            'flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-black transition',
+            'shrink-0 flex items-center gap-2 rounded-2xl px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs font-black transition min-h-[40px] touch-target whitespace-nowrap',
             activeTab === 'assinatura'
               ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-500/20'
               : 'border border-violet-100 bg-white/80 text-foreground/80 hover:border-violet-300 hover:text-violet-600 dark:border-violet-900/40 dark:bg-card/80',
           )}
         >
           <CreditCard className="h-4 w-4" />
-          Minha Assinatura & Matrícula
+          Assinatura & Matrícula
           {enrollments.some((e) => e.payment_status === 'paga') && (
             <span className="rounded-full bg-emerald-100 px-2 py-0.2 text-[9px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
               ATIVA
@@ -420,7 +420,7 @@ export default function MinhaConta() {
         <button
           onClick={() => setSearchParams({ secao: 'seguranca' })}
           className={cn(
-            'flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-black transition',
+            'shrink-0 flex items-center gap-2 rounded-2xl px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs font-black transition min-h-[40px] touch-target whitespace-nowrap',
             activeTab === 'seguranca'
               ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-500/20'
               : 'border border-violet-100 bg-white/80 text-foreground/80 hover:border-violet-300 hover:text-violet-600 dark:border-violet-900/40 dark:bg-card/80',

@@ -187,7 +187,7 @@ export default function Feed() {
             <TrendingUp className="hidden h-5 w-5 text-pink-500 sm:block" />
           </div>
 
-          <div className="mt-3.5 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3.5 flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible scrollbar-none">
             {highlights.map((item, index) => {
               const author = item.expand?.author
               const excerpt =
@@ -196,7 +196,7 @@ export default function Feed() {
                 <div
                   key={item.id}
                   onClick={() => scrollToPost(item.id)}
-                  className="group relative flex cursor-pointer flex-col justify-between rounded-2xl border border-violet-100/80 bg-white/80 p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-md dark:border-white/5 dark:bg-white/[.03] dark:hover:border-pink-700"
+                  className="group relative flex min-w-[240px] sm:min-w-0 shrink-0 sm:shrink cursor-pointer flex-col justify-between rounded-2xl border border-violet-100/80 bg-white/80 p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-md dark:border-white/5 dark:bg-white/[.03] dark:hover:border-pink-700"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
