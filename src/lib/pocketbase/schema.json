@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T22:24:11.574Z",
+  "generatedAt": "2026-10-12T22:40:12.800Z",
   "collections": [
     {
       "name": "users",
@@ -125,11 +125,11 @@
       "name": "posts",
       "type": "base",
       "apiRules": {
-        "list": "status = 'publicado' || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin'))",
-        "view": "status = 'publicado' || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin'))",
+        "list": "(hidden != true && status = 'publicado') || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin'))",
+        "view": "(hidden != true && status = 'publicado') || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin'))",
         "create": "@request.auth.id != '' && author = @request.auth.id",
-        "update": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
-        "delete": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin') || author = @request.auth.id",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin') || author = @request.auth.id"
       },
       "fields": [
         {
@@ -403,6 +403,12 @@
           "required": false,
           "system": false,
           "collectionRef": "communities"
+        },
+        {
+          "name": "hidden",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

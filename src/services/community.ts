@@ -45,6 +45,7 @@ import {
   AppSettingRecord,
   CommunityRecord,
   CommunityMemberRecord,
+  type PostStatus,
 } from '@/types/community'
 export type { PortalLogoConfig }
 const apiBase = (import.meta.env.VITE_POCKETBASE_URL || '').replace(/\/$/, '')
@@ -416,7 +417,7 @@ export async function listPosts(
 ): Promise<ListResult<PostRecord>> {
   const result = await pb.collection<PostRecord>('posts').getList(page, perPage, {
     filter,
-    sort: '-created',
+    sort: '-pin_to_top,-created',
     expand: 'author,certificate,duel_friend,community',
   })
   return { ...result, items: await enrichPosts(result.items) }
@@ -510,6 +511,58 @@ export async function updatePostRecord(
     expand: 'author,certificate,duel_friend',
   })
   return updated
+}
+
+/* ========================================================================= */
+/* ADMIN MASTER — GERENCIAR TODOS OS POSTS DO PORTAL                         */
+/* ========================================================================= */
+
+export interface AdminPostListParams {
+  page?: number
+  perPage?: number
+  search?: string
+  status?: 'todos' | PostStatus
+  communityId?: string
+}
+
+/**
+ * Listagem global de posts para o painel Admin Master: TODOS os autores,
+ * todos os status (incluindo ocultos e pendentes), com busca, filtros e paginação.
+ */
+export async function listAllPostsForAdmin({
+  page = 1,
+  perPage = 12,
+  search = '',
+  status = 'todos',
+  communityId = '',
+}: AdminPostListParams): Promise<ListResult<PostRecord>> {
+  const filters: string[] = []
+  if (status !== 'todos') filters.push(`status = '${status}'`)
+  if (communityId) filters.push(`community = "${communityId}"`)
+  const term = search.trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  if (term) filters.push(`(title ~ "${term}" || content ~ "${term}" || author.name ~ "${term}")`)
+
+  const result = await pb.collection<PostRecord>('posts').getList(page, perPage, {
+    filter: filters.join(' && '),
+    sort: '-pin_to_top,hidden,-created',
+    expand: 'author,certificate,duel_friend,community',
+  })
+  return { ...result, items: await enrichPosts(result.items) }
+}
+
+/** Fixa (ou desafixa) um post no topo do feed. */
+export async function pinPost(postId: string, pin: boolean): Promise<PostRecord> {
+  return pb.collection<PostRecord>('posts').update(postId, { pin_to_top: pin })
+}
+
+/** Oculta (ou reexibe) um post no feed público. Posts ocultos continuam visíveis aqui no painel. */
+export async function setHiddenPost(postId: string, hidden: boolean): Promise<PostRecord> {
+  return pb.collection<PostRecord>('posts').update(postId, { hidden })
+}
+
+/** Exclusão real do registro: curtidas e comentários são removidos em cascata pelo PocketBase. */
+export async function deletePostAdmin(postId: string): Promise<boolean> {
+  return pb.collection('posts').delete(postId)
 }
 
 export async function deletePostRecord(postId: string): Promise<boolean> {

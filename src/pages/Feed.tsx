@@ -6,7 +6,7 @@ import {
   LoaderCircle,
   MessageSquareText,
   Plus,
-  Shield,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   TrendingUp,
@@ -21,6 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { AdminPostsManagerModal } from '@/components/community/AdminPostsManagerModal'
 import { EmptyState } from '@/components/community/CommunityUI'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
@@ -62,6 +63,7 @@ export default function Feed() {
   // Modais
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [moderationModalOpen, setModerationModalOpen] = useState(false)
+  const [adminPostsOpen, setAdminPostsOpen] = useState(false)
   const [createCommunityModalOpen, setCreateCommunityModalOpen] = useState(false)
   const [guestAuthOpen, setGuestAuthOpen] = useState(false)
   const [guestActionText, setGuestActionText] = useState('participar do Feed')
@@ -213,17 +215,30 @@ export default function Feed() {
     setCreateCommunityModalOpen(true)
   }
 
-  // Ordenação dos posts no feed
+  // Ordenação dos posts no feed: fixados primeiro, depois o critério escolhido
   const sortedPosts = useMemo(() => {
     const list = [...posts]
+    list.sort((a, b) => Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top)))
     if (sortBy === 'melhores') {
-      return list.sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0))
+      list.sort((a, b) => {
+        if (Boolean(a.pin_to_top) !== Boolean(b.pin_to_top))
+          return Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top))
+        return (b.likes_count || 0) - (a.likes_count || 0)
+      })
+    } else if (sortBy === 'mais_comentados') {
+      list.sort((a, b) => {
+        if (Boolean(a.pin_to_top) !== Boolean(b.pin_to_top))
+          return Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top))
+        return (b.comments_count || 0) - (a.comments_count || 0)
+      })
+    } else {
+      list.sort((a, b) => {
+        if (Boolean(a.pin_to_top) !== Boolean(b.pin_to_top))
+          return Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top))
+        return new Date(b.created).getTime() - new Date(a.created).getTime()
+      })
     }
-    if (sortBy === 'mais_comentados') {
-      return list.sort((a, b) => (b.comments_count || 0) - (a.comments_count || 0))
-    }
-    // 'recentes'
-    return list.sort((a, b) => new Date(b.created).getTime() - new Date(a.created).getTime())
+    return list
   }, [posts, sortBy])
 
   return (
@@ -247,6 +262,7 @@ export default function Feed() {
             onOpenModeration={() => setModerationModalOpen(true)}
             onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
             onOpenCreateCommunity={handleOpenCreateCommunity}
+            onOpenAdminPosts={isAdmin ? () => setAdminPostsOpen(true) : undefined}
           />
         </aside>
 
@@ -570,6 +586,32 @@ export default function Feed() {
             listPosts(1, 15).then((r) => setPosts(r.items))
           }}
         />
+      )}
+
+      {/* Painel Admin Master — Gerenciar TODOS os posts do portal */}
+      {isAdmin && (
+        <AdminPostsManagerModal
+          open={adminPostsOpen}
+          onOpenChange={setAdminPostsOpen}
+          onPostsChanged={() => {
+            listPosts(1, 15)
+              .then((r) => setPosts(r.items))
+              .catch(() => {})
+          }}
+        />
+      )}
+
+      {/* Botão flutuante discreto (Admin Master) para abrir o gerenciador de posts */}
+      {isAdmin && (
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => setAdminPostsOpen(true)}
+          className="fixed bottom-4 left-4 z-40 hidden md:inline-flex h-10 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white shadow-lg hover:bg-violet-700 gap-1.5"
+        >
+          <ShieldCheck className="h-4 w-4" />
+          Gerenciar Posts
+        </Button>
       )}
 
       {/* Modal de Autenticação Suave para Visitantes */}

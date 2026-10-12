@@ -336,6 +336,7 @@ export type PostRecord = RecordModel & {
   lead_capture_config?: Record<string, unknown>
   visibility?: PostVisibility
   pin_to_top?: boolean
+  hidden?: boolean
   allow_comments?: boolean
   auto_broadcast_on_publish?: boolean
   broadcast_status?: PostBroadcastStatus

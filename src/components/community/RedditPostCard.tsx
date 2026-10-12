@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  EyeOff,
   ExternalLink,
   GraduationCap,
   Heart,
@@ -219,12 +220,26 @@ export function RedditPostCard({
   const displayTitle =
     post.title || (post.content.length > 80 ? post.content.slice(0, 77) + '...' : post.content)
   const displayBody = post.title ? post.content : ''
+  const isPinned = Boolean(post.pin_to_top)
+  const isHidden = Boolean(post.hidden)
 
   return (
     <article
       id={`post-${post.id}`}
-      className="group relative flex overflow-hidden rounded-2xl border border-violet-100/90 bg-white shadow-xs transition-all duration-200 hover:border-violet-300 dark:border-[#2e285d] dark:bg-[#1E1B4B] dark:hover:border-violet-600/60"
+      className={cn(
+        'group relative flex overflow-hidden rounded-2xl border bg-white shadow-xs transition-all duration-200 hover:border-violet-300 dark:bg-[#1E1B4B] dark:hover:border-violet-600/60',
+        isPinned
+          ? 'border-violet-300 ring-1 ring-violet-200 dark:border-violet-500/60 dark:ring-violet-900/60'
+          : 'border-violet-100/90 dark:border-[#2e285d]',
+      )}
     >
+      {/* Selo de post fixado (Admin Master) */}
+      {isPinned && (
+        <span className="absolute right-0 top-0 z-10 inline-flex items-center gap-1 rounded-bl-2xl bg-violet-600 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
+          📌 Fixado
+        </span>
+      )}
+
       {/* Coluna Lateral de Votação Estilo Reddit (Desktop / Tablet) */}
       <div className="hidden sm:flex w-11 shrink-0 flex-col items-center bg-violet-50/40 py-3 dark:bg-black/20 border-r border-violet-100/60 dark:border-white/5">
         <button
@@ -300,6 +315,11 @@ export function RedditPostCard({
               <span className="text-[11px] text-muted-foreground whitespace-nowrap">
                 {relativeTime(post.created)}
               </span>
+              {isHidden && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                  <EyeOff className="h-2.5 w-2.5" /> Oculto
+                </span>
+              )}
               {post.post_type === 'certificate' && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300">
                   <Sparkles className="h-2.5 w-2.5" /> Certificado
