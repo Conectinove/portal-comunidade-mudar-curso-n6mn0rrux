@@ -36,6 +36,7 @@ import {
   X,
   Zap,
   Mail,
+  Rocket,
 } from 'lucide-react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
@@ -556,13 +557,22 @@ export default function Layout() {
                       Minha Conta
                     </Link>
                     {getUserPermissions(user).isAdminMaster && (
-                      <Link
-                        className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
-                        to="/comunidade/admin"
-                      >
-                        <ShieldCheck className="h-4 w-4" />
-                        Painel Admin Master
-                      </Link>
+                      <>
+                        <Link
+                          className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                          to="/comunidade/admin?tab=landing-pages"
+                        >
+                          <Rocket className="h-4 w-4" />
+                          Páginas que Vendem
+                        </Link>
+                        <Link
+                          className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                          to="/comunidade/admin"
+                        >
+                          <ShieldCheck className="h-4 w-4" />
+                          Painel Admin Master
+                        </Link>
+                      </>
                     )}
                     <div className="px-2 py-1.5 my-1 border-t border-b border-violet-100 dark:border-violet-900/60">
                       <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
@@ -686,13 +696,22 @@ export default function Layout() {
                     <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
                   </div>
                   {getUserPermissions(user).isAdminMaster && (
-                    <Link
-                      className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
-                      to="/comunidade/admin"
-                    >
-                      <ShieldCheck />
-                      Painel Admin Master
-                    </Link>
+                    <>
+                      <Link
+                        className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
+                        to="/comunidade/admin?tab=landing-pages"
+                      >
+                        <Rocket />
+                        Páginas que Vendem
+                      </Link>
+                      <Link
+                        className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
+                        to="/comunidade/admin"
+                      >
+                        <ShieldCheck />
+                        Painel Admin Master
+                      </Link>
+                    </>
                   )}
                   {!user && (
                     <div className="mt-4 pt-4 border-t border-violet-100 dark:border-violet-900/60 flex flex-col gap-2">

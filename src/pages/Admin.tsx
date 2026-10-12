@@ -40,6 +40,7 @@ import {
   Mail,
   MessageCircle,
   Send,
+  Rocket,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
@@ -48,6 +49,7 @@ import { SuriIntegrationSettingsPanel } from '@/components/admin/SuriIntegration
 import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { AdminDivulgacaoKitTab } from '@/components/admin/AdminDivulgacaoKitTab'
 import { AdminCheckoutTab } from '@/components/admin/AdminCheckoutTab'
+import { AdminLandingPagesTab } from '@/components/admin/AdminLandingPagesTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
@@ -55,7 +57,7 @@ import { RoleBadge } from '@/components/common/RoleBadge'
 import { getUserPermissions } from '@/lib/roles'
 import { getNurtureStatus } from '@/services/community'
 import type { NurtureStatusResponse } from '@/types/community'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
@@ -120,7 +122,16 @@ export default function Admin() {
   const { user } = useAuth()
   const perms = getUserPermissions(user)
   const isAdmin = perms.isAdminMaster
-  const [activeTab, setActiveTab] = useState<string>('matriculas')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialTab = searchParams.get('tab') || 'matriculas'
+  const [activeTab, setActiveTab] = useState<string>(initialTab)
+
+  useEffect(() => {
+    const tabFromUrl = searchParams.get('tab')
+    if (tabFromUrl && tabFromUrl !== activeTab) {
+      setActiveTab(tabFromUrl)
+    }
+  }, [searchParams])
 
   // Métricas
   const [loadingStats, setLoadingStats] = useState(true)
@@ -980,7 +991,14 @@ export default function Admin() {
       </div>
 
       {/* Tabs Principais */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => {
+          setActiveTab(val)
+          setSearchParams({ tab: val }, { replace: true })
+        }}
+        className="space-y-4"
+      >
         <TabsList className="h-11 rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 overflow-x-auto max-w-full">
           <TabsTrigger
             value="matriculas"
@@ -1021,12 +1039,19 @@ export default function Admin() {
             Materiais de Apoio
           </TabsTrigger>
           <TabsTrigger
+            value="landing-pages"
+            className="rounded-xl font-black text-xs gap-1.5 text-violet-700 dark:text-violet-300"
+          >
+            <Rocket className="h-3.5 w-3.5" />
+            Páginas que Vendem
+          </TabsTrigger>
+          <TabsTrigger
             value="checkout"
             className="rounded-xl font-black text-xs gap-1.5 text-violet-700 dark:text-violet-300"
           >
             <CreditCard className="h-3.5 w-3.5" />
-            Checkout
-          </TabsTrigger>
+            Checkout & Landing Page
+          </TabsTrigger>{' '}
           <TabsTrigger
             value="divulgacao"
             className="rounded-xl font-black text-xs gap-1.5 text-pink-600 dark:text-pink-400"
@@ -1061,6 +1086,11 @@ export default function Admin() {
         {/* TAB: MATRÍCULAS PRESENCIAIS (WIZARD + SIDEBAR + LISTA CONFORME PRINTS) */}
         <TabsContent value="matriculas" className="space-y-4">
           <AdminMatriculasTab onNavigateToCheckoutEdit={() => setActiveTab('checkout')} />
+        </TabsContent>
+
+        {/* TAB: PÁGINAS QUE VENDEM (SISTEMA AVANÇADO DE LANDING PAGES) */}
+        <TabsContent value="landing-pages" className="space-y-4">
+          <AdminLandingPagesTab />
         </TabsContent>
 
         {/* TAB: CHECKOUT PERSONALIZADO & EDITÁVEL */}

@@ -39,6 +39,7 @@ import TelaPublicaAluno from '@/pages/TelaPublicaAluno'
 import CheckoutSerpro from '@/pages/CheckoutSerpro'
 import CursoSerpro from '@/pages/CursoSerpro'
 import PostPublicView from '@/pages/PostPublicView'
+import LandingPagePublicView from '@/pages/LandingPagePublicView'
 import CoursePublicLandingView from '@/pages/CoursePublicLandingView'
 import Catalogo from '@/pages/Catalogo'
 import Perfil from '@/pages/Perfil'
@@ -123,6 +124,7 @@ export default function App() {
             <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
             <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
             <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
+            <Route path="/lp/:slug" element={<LandingPagePublicView />} />
             <Route path="/p/:slug" element={<PostPublicView />} />
             <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
             <Route element={<Layout />}>

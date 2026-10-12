@@ -114,6 +114,7 @@ export const TRACK_TABS: TrackTabConfig[] = [
 export default function Catalogo() {
   const [courses, setCourses] = useState<CourseRecord[]>([])
   const [lessonsCountMap, setLessonsCountMap] = useState<Record<string, number>>({})
+  const [courseLandingsMap, setCourseLandingsMap] = useState<Record<string, string>>({})
   const [isLoading, setIsLoading] = useState(true)
 
   // Filtros
@@ -132,14 +133,28 @@ export default function Catalogo() {
       })
       setCourses(records)
 
-      // Carregar contagem de aulas por curso
+      // Carregar contagem de aulas por curso e landing pages vinculadas
       try {
-        const lessons = await pb
-          .collection('classroom_lessons')
-          .getFullList<ClassroomLessonRecord>({
+        const [lessons, landings] = await Promise.all([
+          pb.collection('classroom_lessons').getFullList<ClassroomLessonRecord>({
             fields: 'id,course_id',
             requestKey: null,
-          })
+          }),
+          pb
+            .collection('landing_pages')
+            .getFullList<{
+              id: string
+              slug: string
+              curso_id?: string
+              status: string
+            }>({
+              filter: "status = 'publicada' && curso_id != ''",
+              fields: 'id,slug,curso_id,status',
+              requestKey: null,
+            })
+            .catch(() => []),
+        ])
+
         const map: Record<string, number> = {}
         for (const l of lessons) {
           if (l.course_id) {
@@ -147,6 +162,14 @@ export default function Catalogo() {
           }
         }
         setLessonsCountMap(map)
+
+        const lMap: Record<string, string> = {}
+        for (const lp of landings) {
+          if (lp.curso_id && lp.slug) {
+            lMap[lp.curso_id] = `/lp/${lp.slug}`
+          }
+        }
+        setCourseLandingsMap(lMap)
       } catch {
         /* fallback silencioso */
       }
@@ -544,9 +567,10 @@ export default function Catalogo() {
                   const lessonsCount = lessonsCountMap[course.id] || 0
                   const isSpecialSerpro =
                     course.slug === 'serpro-capacitacao' || course.slug?.includes('serpro')
-                  const targetLandingUrl = isSpecialSerpro
-                    ? '/curso/serpro'
-                    : `/cursos/${course.slug}`
+                  const linkedLandingUrl = courseLandingsMap[course.id]
+                  const targetLandingUrl =
+                    linkedLandingUrl ||
+                    (isSpecialSerpro ? '/curso/serpro' : `/cursos/${course.slug}`)
 
                   // Imagem de capa com fallback robusto
                   const coverImage =
@@ -655,7 +679,11 @@ export default function Catalogo() {
                           }}
                         >
                           <span>
-                            {isSpecialSerpro ? 'Conhecer SERPRÓ 360' : 'Ver Detalhes do Curso'}
+                            {linkedLandingUrl
+                              ? 'Página de Vendas Oficial 🚀'
+                              : isSpecialSerpro
+                                ? 'Conhecer SERPRÓ 360'
+                                : 'Ver Detalhes do Curso'}
                           </span>
                           <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
                         </Link>

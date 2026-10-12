@@ -31,6 +31,7 @@ import {
   Menu,
   CheckCircle2,
   AlertTriangle,
+  Rocket,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
@@ -259,6 +260,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
   },
 
   // Configurações & Integrações
+  {
+    id: 'landing-pages',
+    label: 'Páginas que Vendem',
+    category: 'crescimento',
+    icon: Rocket,
+    isDirectLink: '/comunidade/admin?tab=landing-pages',
+    description: 'Construtor avançado de landing pages com SEO IA, preview e régua de follow-up',
+  },
   {
     id: 'checkout-config',
     label: 'Checkout & Landing Page',
