@@ -2212,6 +2212,61 @@ export interface LessonSubmissionRecord {
   }
 }
 
+export interface CourseLandingFormField {
+  id: string
+  label: string
+  field_type: 'text' | 'email' | 'phone' | 'choice' | 'textarea'
+  required?: boolean
+  placeholder?: string
+  choices?: string[]
+}
+
+export interface CourseLandingFormConfig {
+  enabled: boolean
+  title: string
+  description?: string
+  button_text: string
+  fields: CourseLandingFormField[]
+}
+
+export interface CourseLandingPollConfig {
+  enabled: boolean
+  title?: string
+  question: string
+  choices: Array<{ id: string; text: string }>
+}
+
+export interface CourseLandingFaqItem {
+  q: string
+  a: string
+}
+
+export interface CourseLandingPageConfig {
+  hero_title: string
+  hero_subtitle: string
+  cta_text: string
+  price_display?: string
+  theme_mode?: 'moderno' | 'classico' | 'gradiente' | 'minimalista'
+  highlights?: string[]
+  form_config?: CourseLandingFormConfig
+  poll_config?: CourseLandingPollConfig
+  faq_items?: CourseLandingFaqItem[]
+  blocks?: MagicAuthorBlock[]
+}
+
+export interface CourseOnboardingStepConfig {
+  step: number
+  title: string
+  desc: string
+  icon?: string
+}
+
+export interface CourseOnboardingConfig {
+  welcome_title: string
+  welcome_text: string
+  steps: CourseOnboardingStepConfig[]
+}
+
 export interface CourseCustomizationRecord {
   id?: string
   course_slug: string
@@ -2222,6 +2277,8 @@ export interface CourseCustomizationRecord {
   idcard_template?: CourseIdCardTemplate
   module_blocks?: Record<string, MagicAuthorBlock[]>
   enabled_blocks?: CourseEnabledBlocksConfig
+  onboarding_config?: CourseOnboardingConfig
+  landing_page_config?: CourseLandingPageConfig
   created?: string
   updated?: string
 }

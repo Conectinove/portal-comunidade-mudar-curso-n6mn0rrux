@@ -38,6 +38,7 @@ import TelaPublicaAluno from '@/pages/TelaPublicaAluno'
 import CheckoutSerpro from '@/pages/CheckoutSerpro'
 import CursoSerpro from '@/pages/CursoSerpro'
 import PostPublicView from '@/pages/PostPublicView'
+import CoursePublicLandingView from '@/pages/CoursePublicLandingView'
 
 function RouteTitleManager() {
   const location = useLocation()
@@ -48,6 +49,7 @@ function RouteTitleManager() {
 
     let pageTitle = brand
     if (path === '/login') pageTitle = `Entrar · ${brand}`
+    else if (path.startsWith('/cursos/')) pageTitle = `Curso Oficial · ${brand}`
     else if (path.startsWith('/p/') || path.startsWith('/comunidade/post/'))
       pageTitle = `Artigo · ${brand}`
     else if (path.startsWith('/validar-contrato') || path.startsWith('/contrato/validar'))
@@ -106,6 +108,7 @@ export default function App() {
             <Route path="/assinar-contrato/:token" element={<AssinarContratoPublico />} />
             <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
             <Route path="/curso/serpro" element={<CursoSerpro />} />
+            <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
             <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
             <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
             <Route path="/p/:slug" element={<PostPublicView />} />

@@ -90,6 +90,8 @@ import { LabBatchModal } from './LabBatchModal'
 import { LabAuditModal } from './LabAuditModal'
 import { LabTemplatesModal } from './LabTemplatesModal'
 import { LabSectionsEditor } from './LabSectionsEditor'
+import { CourseSetupWizardModal } from './CourseSetupWizardModal'
+import { GraduationCap, ArrowUpDown, Bot } from 'lucide-react'
 
 export type AdvancedEditorTab =
   | 'basico'
@@ -103,6 +105,7 @@ export type AdvancedEditorTab =
   | 'tags'
   | 'notas'
   | 'premium'
+  | 'sala_de_aula'
 
 interface LessonAdvancedEditorModalProps {
   open: boolean
@@ -126,6 +129,12 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   const [isSaving, setIsSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successNotice, setSuccessNotice] = useState<string | null>(null)
+
+  // Sub-estados da Aba Sala de Aula
+  const [courseWizardOpen, setCourseWizardOpen] = useState(false)
+  const [courseLessonsList, setCourseLessonsList] = useState<ClassroomLessonRecord[]>([])
+  const [isLoadingCourseLessons, setIsLoadingCourseLessons] = useState(false)
+  const [courseSearchTerm, setCourseSearchTerm] = useState('')
 
   // Aba Básico
   const [title, setTitle] = useState('')
@@ -407,6 +416,45 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       setActiveTab(initialTab)
     }
   }, [lesson, initialTab, open])
+
+  // Carregar aulas do curso para a aba Sala de Aula
+  useEffect(() => {
+    if (!open) return
+    let isMounted = true
+
+    const loadCourseLessons = async () => {
+      const cId = lesson?.course_id
+      if (!cId) {
+        setCourseLessonsList(allLessons || [])
+        return
+      }
+      setIsLoadingCourseLessons(true)
+      try {
+        const records = await pb
+          .collection('classroom_lessons')
+          .getFullList<ClassroomLessonRecord>({
+            filter: `course_id = "${cId}"`,
+            sort: 'posicao,order,created',
+            requestKey: null,
+          })
+        if (isMounted) {
+          setCourseLessonsList(records.length > 0 ? records : allLessons || [])
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar lista de aulas do curso na aba Sala de Aula:', err)
+        if (isMounted && allLessons.length > 0) {
+          setCourseLessonsList(allLessons)
+        }
+      } finally {
+        if (isMounted) setIsLoadingCourseLessons(false)
+      }
+    }
+
+    void loadCourseLessons()
+    return () => {
+      isMounted = false
+    }
+  }, [lesson?.course_id, open, allLessons])
 
   useEffect(() => {
     if (lesson?.id && open) {
@@ -1546,6 +1594,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               ==================================================================== */}
           <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-semibold">
             {[
+              { id: 'sala_de_aula', label: 'Sala de Aula', icon: GraduationCap },
               { id: 'basico', label: 'Básico', icon: FileText },
               { id: 'ia_import', label: 'IA & Import', icon: Sparkles },
               { id: 'lab', label: 'Lab', icon: FlaskConical },
@@ -1607,6 +1656,182 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
             CORPO / CONTEÚDO DAS ABAS
             ==================================================================== */}
         <div className="p-6 overflow-y-auto flex-1 space-y-6">
+          {/* ==================================================================
+              NOVA ABA: SALA DE AULA (Cronograma das 40 aulas + Atalho Wizard)
+              ================================================================== */}
+          {activeTab === 'sala_de_aula' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              {/* Card de Boas-vindas da Sala de Aula integrada */}
+              <div className="border border-indigo-200 dark:border-indigo-900 rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-indigo-50/70 via-purple-50/50 to-pink-50/30 dark:from-indigo-950/40 dark:to-purple-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xl shadow-md shadow-indigo-500/20 shrink-0">
+                    <GraduationCap className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-base font-black text-neutral-900 dark:text-white">
+                        Sala de Aula & Gestão Integrada do Curso
+                      </h3>
+                      <Badge className="bg-indigo-600 text-white font-bold text-[10px]">
+                        Tudo Junto
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-neutral-600 dark:text-neutral-300 mt-0.5">
+                      Cronograma completo com {courseLessonsList.length} aulas cadastradas, posição
+                      sequencial, Professor IA Treinado e atalho direto ao Wizard de Configuração.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    type="button"
+                    onClick={() => setCourseWizardOpen(true)}
+                    className="bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl h-10 px-4 shadow-md shadow-violet-500/20"
+                  >
+                    <Sparkles className="w-4 h-4 mr-1.5" />
+                    <span>Abrir Wizard do Curso</span>
+                  </Button>
+
+                  <a
+                    href="/comunidade/sala-de-aula"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-neutral-900 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 text-xs font-bold h-10 px-3.5 rounded-xl transition"
+                    title="Acessar visão do aluno"
+                  >
+                    <span>Ver Sala dos Alunos</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-neutral-400" />
+                  </a>
+                </div>
+              </div>
+
+              {/* Barra de Pesquisa e Métricas */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                  <span>Cronograma Oficial do Curso</span>
+                  <Badge variant="outline" className="font-semibold text-[11px]">
+                    {courseLessonsList.length} aulas registradas
+                  </Badge>
+                  <Badge className="bg-emerald-600 text-white font-bold text-[10px]">
+                    Professor IA Treinado
+                  </Badge>
+                </div>
+
+                <div className="w-full sm:w-72">
+                  <Input
+                    value={courseSearchTerm}
+                    onChange={(e) => setCourseSearchTerm(e.target.value)}
+                    placeholder="Buscar aula por ID ou título..."
+                    className="h-9 text-xs rounded-xl"
+                  />
+                </div>
+              </div>
+
+              {/* Tabela / Lista de Aulas */}
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl bg-white dark:bg-neutral-900/60 overflow-hidden shadow-sm">
+                {isLoadingCourseLessons ? (
+                  <div className="p-10 text-center text-xs text-neutral-500">
+                    Carregando cronograma das 40 aulas...
+                  </div>
+                ) : (
+                  <div className="divide-y divide-neutral-100 dark:divide-neutral-800 max-h-[460px] overflow-y-auto">
+                    {courseLessonsList
+                      .filter((cl) => {
+                        if (!courseSearchTerm.trim()) return true
+                        const term = courseSearchTerm.toLowerCase()
+                        return (
+                          cl.title?.toLowerCase().includes(term) ||
+                          String(cl.id_da_aula || '').includes(term) ||
+                          String(cl.posicao || '').includes(term) ||
+                          cl.description?.toLowerCase().includes(term)
+                        )
+                      })
+                      .map((cl, idx) => {
+                        const isCurrentLesson = cl.id === lesson.id
+                        return (
+                          <div
+                            key={cl.id}
+                            className={`p-3.5 sm:p-4 flex items-center justify-between gap-3 transition-colors ${
+                              isCurrentLesson
+                                ? 'bg-indigo-50/70 dark:bg-indigo-950/40 border-l-4 border-l-indigo-600'
+                                : 'hover:bg-neutral-50/80 dark:hover:bg-neutral-800/40'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="w-8 h-8 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-bold text-xs flex items-center justify-center shrink-0">
+                                {cl.posicao || idx + 1}
+                              </span>
+
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  {cl.id_da_aula && (
+                                    <Badge
+                                      variant="outline"
+                                      className="font-mono text-[10px] text-indigo-700 dark:text-indigo-300 border-indigo-200"
+                                    >
+                                      ID {cl.id_da_aula}
+                                    </Badge>
+                                  )}
+                                  <h4 className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
+                                    {cl.title}
+                                  </h4>
+                                  {isCurrentLesson && (
+                                    <Badge className="bg-indigo-600 text-white text-[10px] font-bold">
+                                      Aula Atual no Editor
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2 mt-0.5 text-[11px] text-neutral-500">
+                                  <span>{cl.duration_minutes || 15} min</span>
+                                  <span>·</span>
+                                  <span className="flex items-center gap-1 text-emerald-600 font-medium">
+                                    <Bot className="w-3 h-3" />
+                                    IA: {cl.professor_ia || 'TREINADO'}
+                                  </span>
+                                  {cl.lab_config?.enabled && (
+                                    <>
+                                      <span>·</span>
+                                      <span className="text-purple-600 font-medium">
+                                        Lab Ativo ({cl.lab_config.tasks?.length || 0} tarefas)
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {!isCurrentLesson && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    // Troca aula ativa no editor disparando recarga via onSaved ou atualização interna
+                                    setTitle(cl.title || '')
+                                    setDescription(cl.description || '')
+                                    setDurationMinutes(cl.duration_minutes || 15)
+                                    setTrack(cl.track || 'Informática')
+                                    setOrder(cl.order || 1)
+                                    setContentHtml(cl.content || '')
+                                    setActiveTab('basico')
+                                  }}
+                                  className="h-8 text-xs font-semibold text-neutral-600 hover:text-indigo-600 hover:bg-indigo-50"
+                                >
+                                  Carregar no Editor
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* ==================================================================
               ABA: MATERIAIS DE APOIO
               ================================================================== */}
@@ -4549,6 +4774,17 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           markDirty()
           setLabStep(2)
           pushLabNotification('info', `Template aplicado: ${templateName}`)
+        }}
+      />
+
+      {/* Modal: Wizard de Configuração do Curso em Sequência */}
+      <CourseSetupWizardModal
+        open={courseWizardOpen}
+        courseSlug="microsoft-word"
+        courseId={lesson.course_id}
+        onClose={() => setCourseWizardOpen(false)}
+        onSaved={(updatedCourse) => {
+          pushLabNotification('success', `Curso ${updatedCourse.title} configurado com sucesso!`)
         }}
       />
     </div>

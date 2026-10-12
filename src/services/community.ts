@@ -5546,6 +5546,138 @@ export async function saveCourseModuleBlocks(
   }
 }
 
+export async function getCourseCustomization(
+  courseSlug = 'domine-informatica',
+): Promise<import('@/types/community').CourseCustomizationRecord | null> {
+  try {
+    return await pb
+      .collection('course_customizations')
+      .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+        `course_slug = "${courseSlug}"`,
+        { requestKey: null },
+      )
+  } catch {
+    return null
+  }
+}
+
+export async function saveCourseCustomization(
+  courseSlug: string,
+  data: Partial<import('@/types/community').CourseCustomizationRecord>,
+): Promise<import('@/types/community').CourseCustomizationRecord> {
+  const existingCustom = await pb
+    .collection('course_customizations')
+    .getFirstListItem<import('@/types/community').CourseCustomizationRecord>(
+      `course_slug = "${courseSlug}"`,
+      { requestKey: null },
+    )
+    .catch(() => null)
+
+  if (existingCustom?.id) {
+    return await pb.collection('course_customizations').update(existingCustom.id, {
+      ...data,
+      course_slug: courseSlug,
+    })
+  } else {
+    return await pb.collection('course_customizations').create({
+      ...data,
+      course_slug: courseSlug,
+    })
+  }
+}
+
+export async function getCourseOnboardingConfig(
+  courseSlug = 'domine-informatica',
+): Promise<import('@/types/community').CourseOnboardingConfig | null> {
+  try {
+    const custom = await getCourseCustomization(courseSlug)
+    if (custom?.onboarding_config && typeof custom.onboarding_config === 'object') {
+      return custom.onboarding_config
+    }
+  } catch {
+    /* fallback */
+  }
+  return null
+}
+
+export async function saveCourseOnboardingConfig(
+  onboarding: import('@/types/community').CourseOnboardingConfig,
+  courseSlug = 'domine-informatica',
+): Promise<void> {
+  await saveCourseCustomization(courseSlug, { onboarding_config: onboarding })
+}
+
+export async function getCourseLandingPageConfig(
+  courseSlug = 'domine-informatica',
+): Promise<import('@/types/community').CourseLandingPageConfig | null> {
+  try {
+    const custom = await getCourseCustomization(courseSlug)
+    if (custom?.landing_page_config && typeof custom.landing_page_config === 'object') {
+      return custom.landing_page_config
+    }
+  } catch {
+    /* fallback */
+  }
+  return null
+}
+
+export async function saveCourseLandingPageConfig(
+  landingConfig: import('@/types/community').CourseLandingPageConfig,
+  courseSlug = 'domine-informatica',
+): Promise<void> {
+  await saveCourseCustomization(courseSlug, { landing_page_config: landingConfig })
+}
+
+export async function registerPublicCourseLead(payload: {
+  course_slug: string
+  nome: string
+  email: string
+  whatsapp?: string
+  motivo?: string
+  extra_fields?: Record<string, any>
+}): Promise<{ success: boolean; id?: string }> {
+  try {
+    const record = await pb.collection('checkout_leads').create({
+      email: payload.email,
+      nome: payload.nome,
+      course_slug: payload.course_slug,
+      visited_at: new Date().toISOString(),
+      matriculado: false,
+      notes: JSON.stringify({
+        whatsapp: payload.whatsapp || '',
+        motivo: payload.motivo || '',
+        origem: 'landing_curso_publica',
+        ...(payload.extra_fields || {}),
+      }),
+    })
+    return { success: true, id: record.id }
+  } catch (err: any) {
+    console.warn('Erro ao registrar lead público:', err)
+    // Tenta atualizar caso lead já exista pelo email unique index
+    try {
+      const existing = await pb
+        .collection('checkout_leads')
+        .getFirstListItem(`email = "${payload.email}"`, { requestKey: null })
+      if (existing?.id) {
+        await pb.collection('checkout_leads').update(existing.id, {
+          course_slug: payload.course_slug,
+          last_reminder_at: new Date().toISOString(),
+          notes: JSON.stringify({
+            whatsapp: payload.whatsapp || '',
+            motivo: payload.motivo || '',
+            origem: 'landing_curso_publica_update',
+            ...(payload.extra_fields || {}),
+          }),
+        })
+        return { success: true, id: existing.id }
+      }
+    } catch {
+      /* fallback */
+    }
+    return { success: false }
+  }
+}
+
 export async function getCourseEnabledBlocks(
   courseSlug = 'domine-informatica',
 ): Promise<import('@/types/community').CourseEnabledBlocksConfig> {
@@ -6614,23 +6746,19 @@ export async function submitPollVote(data: {
   course_slug?: string
   module_id?: string
 }): Promise<import('@/types/community').PollVoteRecord> {
-  const currentUserId = pb.authStore.record?.id
-  if (!currentUserId) {
-    const err = new Error('Você precisa estar conectado para votar.')
-    ;(err as any).status = 401
-    throw err
-  }
+  const currentUserId = pb.authStore.record?.id || null
 
-  // Verifica se já existe voto deste usuário para esta enquete
-  const existing = await getPollVote(data.poll_id, currentUserId)
-  if (existing) {
-    // Atualiza voto
-    return pb
-      .collection('poll_votes')
-      .update<import('@/types/community').PollVoteRecord>(existing.id, {
-        option_id: data.option_id,
-        option_text: data.option_text,
-      })
+  // Se o usuário estiver autenticado, tenta buscar voto existente
+  if (currentUserId) {
+    const existing = await getPollVote(data.poll_id, currentUserId)
+    if (existing) {
+      return pb
+        .collection('poll_votes')
+        .update<import('@/types/community').PollVoteRecord>(existing.id, {
+          option_id: data.option_id,
+          option_text: data.option_text,
+        })
+    }
   }
 
   return pb.collection('poll_votes').create<import('@/types/community').PollVoteRecord>({

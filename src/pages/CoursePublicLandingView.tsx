@@ -1,0 +1,826 @@
+import React, { useState, useEffect } from 'react'
+import { useParams, Link } from 'react-router-dom'
+import {
+  Sparkles,
+  BookOpen,
+  CheckCircle2,
+  Award,
+  CreditCard,
+  UserCheck,
+  Vote,
+  FileText,
+  ChevronRight,
+  HelpCircle,
+  Clock,
+  Laptop,
+  Check,
+  GraduationCap,
+  Layers,
+  ArrowRight,
+  ShieldCheck,
+  Share2,
+  AlertCircle,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import { toast } from '@/hooks/use-toast'
+import type {
+  CourseRecord,
+  CourseCustomizationRecord,
+  CourseLandingPageConfig,
+  ClassroomLessonRecord,
+} from '@/types/community'
+import {
+  getCourseCustomization,
+  registerPublicCourseLead,
+  listPollVotes,
+  submitPollVote,
+} from '@/services/community'
+import pb from '@/lib/pocketbase/client'
+
+export const CoursePublicLandingView: React.FC = () => {
+  const { slug: routeSlug } = useParams<{ slug?: string }>()
+  const effectiveSlug = routeSlug || 'microsoft-word'
+
+  const [isLoading, setIsLoading] = useState(true)
+  const [course, setCourse] = useState<CourseRecord | null>(null)
+  const [customization, setCustomization] = useState<CourseCustomizationRecord | null>(null)
+  const [lessons, setLessons] = useState<ClassroomLessonRecord[]>([])
+
+  // Formulário de Inscrição State
+  const [formData, setFormData] = useState<Record<string, string>>({
+    nome: '',
+    email: '',
+    whatsapp: '',
+    motivo: '',
+  })
+  const [isSubmittingForm, setIsSubmittingForm] = useState(false)
+  const [formSubmitted, setFormSubmitted] = useState(false)
+
+  // Enquete State
+  const [selectedPollOption, setSelectedPollOption] = useState<string | null>(null)
+  const [pollVotesMap, setPollVotesMap] = useState<Record<string, number>>({})
+  const [totalPollVotes, setTotalPollVotes] = useState(0)
+  const [isVoting, setIsVoting] = useState(false)
+  const [hasVoted, setHasVoted] = useState(false)
+
+  // FAQ State
+  const [expandedFaqIndex, setExpandedFaqIndex] = useState<number | null>(0)
+
+  // Carrega dados do curso, customização e aulas
+  useEffect(() => {
+    let isMounted = true
+
+    const loadLandingData = async () => {
+      setIsLoading(true)
+      try {
+        // 1. Busca curso
+        let courseRec: CourseRecord | null = null
+        try {
+          courseRec = await pb
+            .collection('courses')
+            .getFirstListItem<CourseRecord>(`slug = "${effectiveSlug}"`, { requestKey: null })
+        } catch {
+          // Fallback se não encontrar por slug exato
+          const allCourses = await pb.collection('courses').getList<CourseRecord>(1, 10, {
+            filter: `slug ~ "${effectiveSlug}" || title ~ "Word"`,
+            requestKey: null,
+          })
+          if (allCourses.items.length > 0) {
+            courseRec = allCourses.items[0]
+          }
+        }
+
+        // 2. Busca customização
+        const customRec = await getCourseCustomization(effectiveSlug)
+
+        // 3. Busca aulas do curso
+        let lessonsList: ClassroomLessonRecord[] = []
+        if (courseRec?.id) {
+          try {
+            lessonsList = await pb
+              .collection('classroom_lessons')
+              .getFullList<ClassroomLessonRecord>({
+                filter: `course_id = "${courseRec.id}"`,
+                sort: 'posicao,order,created',
+                requestKey: null,
+              })
+          } catch {
+            /* ignore */
+          }
+        }
+
+        // 4. Se tiver enquete, buscar votos
+        const pollId = `landing_poll_${effectiveSlug}`
+        try {
+          const votes = await listPollVotes(pollId)
+          const counts: Record<string, number> = {}
+          votes.forEach((v) => {
+            counts[v.option_id] = (counts[v.option_id] || 0) + 1
+          })
+          if (isMounted) {
+            setPollVotesMap(counts)
+            setTotalPollVotes(votes.length)
+            // Checar se usuário já votou
+            const currentUserId = pb.authStore.record?.id
+            if (currentUserId && votes.some((v) => v.user === currentUserId)) {
+              setHasVoted(true)
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+
+        if (isMounted) {
+          setCourse(courseRec)
+          setCustomization(customRec)
+          setLessons(lessonsList)
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar dados da landing page pública:', err)
+      } finally {
+        if (isMounted) setIsLoading(false)
+      }
+    }
+
+    void loadLandingData()
+    return () => {
+      isMounted = false
+    }
+  }, [effectiveSlug])
+
+  // Trilha Informática: cor padrão #6366f1, fonte Inter
+  const accentColor = course?.accent_color || '#6366f1'
+  const fontFamily = course?.font_family || 'Inter'
+  const lpConfig: Partial<CourseLandingPageConfig> = customization?.landing_page_config || {}
+  const certConfig = customization?.certificate_template
+  const idcardConfig = customization?.idcard_template
+  const onboardingConfig = customization?.onboarding_config
+
+  // Títulos e descrições com fallbacks sólidos da migração 0115
+  const heroTitle = lpConfig.hero_title || course?.title || 'Curso de Microsoft Word'
+  const heroSubtitle =
+    lpConfig.hero_subtitle ||
+    course?.description ||
+    'Domine o editor de textos do zero ao avançado com 40 aulas práticas, Professor IA Treinado, certificado e carteirinha digital.'
+  const ctaText = lpConfig.cta_text || 'Quero Me Inscrever Agora'
+  const priceDisplay = lpConfig.price_display || '100% Gratuito na Comunidade'
+  const highlights =
+    lpConfig.highlights && lpConfig.highlights.length > 0
+      ? lpConfig.highlights
+      : [
+          '40 Aulas práticas com cronograma passo a passo',
+          'Professor IA Treinado disponível 24 horas',
+          'Certificado oficial de conclusão (10h)',
+          'Carteirinha de estudante digital inclusa',
+          'Exercícios de fixação e templates prontos',
+        ]
+
+  const formConfig = lpConfig.form_config || {
+    enabled: true,
+    title: 'Formulário de Inscrição Oficial',
+    description: 'Preencha seus dados para garantir acesso imediato às 40 aulas.',
+    button_text: 'Confirmar Minha Inscrição',
+    fields: [
+      {
+        id: 'nome',
+        label: 'Nome Completo',
+        field_type: 'text',
+        required: true,
+        placeholder: 'Ex: Maria da Silva',
+      },
+      {
+        id: 'email',
+        label: 'E-mail Principal',
+        field_type: 'email',
+        required: true,
+        placeholder: 'Ex: maria@email.com',
+      },
+      {
+        id: 'whatsapp',
+        label: 'WhatsApp com DDD',
+        field_type: 'phone',
+        required: true,
+        placeholder: '(00) 00000-0000',
+      },
+      {
+        id: 'motivo',
+        label: 'Qual seu objetivo?',
+        field_type: 'choice',
+        choices: ['Mercado de Trabalho', 'Aprimoramento', 'Concursos', 'Acadêmico'],
+      },
+    ],
+  }
+
+  const pollConfig = lpConfig.poll_config || {
+    enabled: true,
+    title: 'Enquete Oficial da Turma',
+    question: 'Qual recurso do Microsoft Word você tem mais interesse em aprender?',
+    choices: [
+      { id: 'estilos', text: 'Estilos, Layout e Formatação Avançada' },
+      { id: 'mala_direta', text: 'Mala Direta para Impressão e E-mail' },
+      { id: 'formularios_vba', text: 'Formulários Automatizados & Macros VBA' },
+      { id: 'tabelas_indices', text: 'Tabelas, Sumários e Documentos Oficiais' },
+    ],
+  }
+
+  const faqItems =
+    lpConfig.faq_items && lpConfig.faq_items.length > 0
+      ? lpConfig.faq_items
+      : [
+          {
+            q: 'Preciso ter o Microsoft Word instalado no computador?',
+            a: 'Recomendamos ter qualquer versão do Word (2016, 2019, 2021, Office 365 ou até a versão gratuita Web) para aplicar os exercícios na prática.',
+          },
+          {
+            q: 'Como funciona o Certificado e a Carteirinha?',
+            a: 'Ao concluir as 40 aulas e avaliações, você gera o certificado oficial de 10 horas e a carteirinha de estudante digital com QR Code de autenticidade.',
+          },
+          {
+            q: 'O que é o Professor IA Treinado?',
+            a: 'Cada aula conta com um tutor de inteligência artificial dedicado, que responde dúvidas instantâneas sobre os comandos daquela etapa do Word.',
+          },
+        ]
+
+  // Envio do formulário de inscrição
+  const handleSubmitLead = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!formData.nome.trim() || !formData.email.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Preencha os campos obrigatórios',
+        description: 'Por favor, informe seu nome e e-mail para continuar.',
+      })
+      return
+    }
+
+    try {
+      setIsSubmittingForm(true)
+      const res = await registerPublicCourseLead({
+        course_slug: effectiveSlug,
+        nome: formData.nome.trim(),
+        email: formData.email.trim(),
+        whatsapp: formData.whatsapp?.trim(),
+        motivo: formData.motivo?.trim(),
+        extra_fields: formData,
+      })
+
+      if (res.success) {
+        setFormSubmitted(true)
+        toast({
+          title: 'Inscrição registrada com sucesso!',
+          description: 'Você já pode acessar as aulas da Comunidade MudarCurso.',
+        })
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Aviso na inscrição',
+          description: 'Seus dados já constavam na nossa lista ou houve uma oscilação na rede.',
+        })
+        setFormSubmitted(true)
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao registrar inscrição',
+        description: err?.message || 'Tente novamente em instantes.',
+      })
+    } finally {
+      setIsSubmittingForm(false)
+    }
+  }
+
+  // Voto na Enquete
+  const handleVotePoll = async (optionId: string, optionText: string) => {
+    try {
+      setIsVoting(true)
+      setSelectedPollOption(optionId)
+      const pollId = `landing_poll_${effectiveSlug}`
+
+      await submitPollVote({
+        poll_id: pollId,
+        option_id: optionId,
+        option_text: optionText,
+        course_slug: effectiveSlug,
+      })
+
+      setPollVotesMap((prev) => ({
+        ...prev,
+        [optionId]: (prev[optionId] || 0) + 1,
+      }))
+      setTotalPollVotes((prev) => prev + 1)
+      setHasVoted(true)
+
+      toast({
+        title: 'Voto registrado!',
+        description: 'Obrigado por participar da enquete da turma.',
+      })
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao votar',
+        description: err?.message || 'Não foi possível registrar seu voto.',
+      })
+    } finally {
+      setIsVoting(false)
+    }
+  }
+
+  return (
+    <div
+      className="min-h-screen bg-[#0F0B1F] text-neutral-100 flex flex-col selection:bg-indigo-500 selection:text-white"
+      style={{ fontFamily }}
+    >
+      {/* Barra Superior / Header de Navegação */}
+      <header className="sticky top-0 z-40 bg-[#0F0B1F]/90 backdrop-blur-md border-b border-indigo-950/80 px-4 sm:px-8 py-3.5 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Link to="/comunidade/sala-de-aula" className="flex items-center gap-2 group">
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-black text-sm shadow-md"
+              style={{ backgroundColor: accentColor }}
+            >
+              MC
+            </div>
+            <div className="flex flex-col">
+              <span className="text-xs font-black tracking-wider text-white group-hover:text-indigo-300 transition">
+                COMUNIDADE MUDARCURSO
+              </span>
+              <span className="text-[10px] text-neutral-400 font-medium">
+                Trilha Informática · Microsoft Word
+              </span>
+            </div>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Link
+            to="/comunidade/sala-de-aula"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-900 bg-indigo-950/40 text-indigo-300 text-xs font-bold hover:bg-indigo-900/60 transition"
+          >
+            <GraduationCap className="w-3.5 h-3.5" />
+            <span>Ir para a Sala de Aula</span>
+          </Link>
+          <a
+            href="#inscricao"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white shadow-md shadow-indigo-500/20 hover:opacity-95 transition"
+            style={{ backgroundColor: accentColor }}
+          >
+            <span>Inscrever-se</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      </header>
+
+      {/* Hero Principal com Identidade Visual da Trilha Informática */}
+      <section className="relative overflow-hidden pt-12 pb-20 px-4 sm:px-8 border-b border-indigo-950/60">
+        {/* Glow de fundo */}
+        <div
+          className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[350px] rounded-full blur-[120px] opacity-25 pointer-events-none"
+          style={{ backgroundColor: accentColor }}
+        />
+
+        <div className="max-w-5xl mx-auto relative z-10 flex flex-col items-center text-center space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-950/80 border border-indigo-800/60 text-indigo-300 text-xs font-bold shadow-inner">
+            <Sparkles className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
+            <span>Formação Completa com 40 Aulas · Professor IA Treinado</span>
+          </div>
+
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-white tracking-tight max-w-4xl leading-[1.15]">
+            {heroTitle}
+          </h1>
+
+          <p className="text-base sm:text-lg text-neutral-300 max-w-2xl leading-relaxed">
+            {heroSubtitle}
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <a
+              href="#inscricao"
+              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-sm font-bold text-white shadow-xl shadow-indigo-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all"
+              style={{ backgroundColor: accentColor }}
+            >
+              <span>{ctaText}</span>
+              <ArrowRight className="w-4 h-4" />
+            </a>
+
+            <a
+              href="#cronograma"
+              className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold border border-indigo-900 bg-indigo-950/40 text-neutral-200 hover:bg-indigo-900/40 transition"
+            >
+              <BookOpen className="w-4 h-4 text-indigo-400" />
+              <span>Ver 40 Aulas do Cronograma</span>
+            </a>
+          </div>
+
+          {priceDisplay && (
+            <p className="text-xs font-bold text-emerald-400 flex items-center gap-1.5 pt-1">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{priceDisplay}</span>
+            </p>
+          )}
+
+          {/* Destaques / Benefícios em Grade */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 w-full pt-8 text-left">
+            {highlights.map((hl, idx) => (
+              <div
+                key={idx}
+                className="p-4 rounded-2xl bg-[#1E1B4B]/50 border border-indigo-950 hover:border-indigo-800/80 transition-all flex items-start gap-3 backdrop-blur-sm"
+              >
+                <div
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 mt-0.5"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  <Check className="w-4 h-4" />
+                </div>
+                <span className="text-xs font-medium text-neutral-200 leading-snug">{hl}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Seção 2: Artefatos do Aluno (Certificado 10h + Carteirinha MC-WORD) */}
+      <section className="py-16 px-4 sm:px-8 bg-[#0D091B] border-b border-indigo-950/60">
+        <div className="max-w-5xl mx-auto space-y-10">
+          <div className="text-center space-y-2">
+            <Badge className="bg-indigo-950 text-indigo-300 border border-indigo-800 text-xs font-bold">
+              Comprovação Profissional
+            </Badge>
+            <h2 className="text-2xl sm:text-3xl font-black text-white">
+              Certificado Oficial e Carteirinha Digital
+            </h2>
+            <p className="text-xs sm:text-sm text-neutral-400 max-w-xl mx-auto">
+              Ao concluir o curso você emite documentos oficiais autenticados por QR Code e registro
+              nacional.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Card Certificado */}
+            <div className="p-6 rounded-3xl bg-[#1E1B4B]/40 border border-indigo-900/60 space-y-4 hover:border-indigo-700/60 transition">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
+                  <Award className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">
+                    {certConfig?.titleText || 'Certificado de Conclusão'}
+                  </h3>
+                  <p className="text-xs text-amber-400 font-semibold">
+                    Carga Horária Oficial: {certConfig?.durationHours || 10} horas
+                  </p>
+                </div>
+              </div>
+              <p className="text-xs text-neutral-300 leading-relaxed">
+                {certConfig?.completionText ||
+                  'Comprove seu domínio em 40 aulas práticas do Microsoft Word para enriquecer seu currículo e LinkedIn.'}
+              </p>
+              <div className="pt-2 flex items-center justify-between text-[11px] text-neutral-400 border-t border-indigo-950">
+                <span className="flex items-center gap-1 text-emerald-400 font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Validação com QR Code
+                </span>
+                <span>{certConfig?.instituteName || 'Comunidade MudarCurso'}</span>
+              </div>
+            </div>
+
+            {/* Card Carteirinha */}
+            <div className="p-6 rounded-3xl bg-[#1E1B4B]/40 border border-indigo-900/60 space-y-4 hover:border-indigo-700/60 transition">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center">
+                  <CreditCard className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">
+                    Carteirinha Digital de Estudante
+                  </h3>
+                  <p className="text-xs text-indigo-300 font-semibold">
+                    Matrícula: {idcardConfig?.matriculaPrefix || 'MC-WORD'}-XXXX
+                  </p>
+                </div>
+              </div>
+              <p className="text-xs text-neutral-300 leading-relaxed">
+                Acesso oficial à {idcardConfig?.turmaName || 'Turma Word 2026'}, com identificação
+                de nível, foto do aluno e registro em blockchain simulado na Comunidade.
+              </p>
+              <div className="pt-2 flex items-center justify-between text-[11px] text-neutral-400 border-t border-indigo-950">
+                <span className="flex items-center gap-1 text-indigo-400 font-semibold">
+                  <UserCheck className="w-3.5 h-3.5" />
+                  Aluno Reconhecido
+                </span>
+                <span>Válido em todo o território nacional</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Seção 3: Cronograma Completo das 40 Aulas */}
+      <section id="cronograma" className="py-16 px-4 sm:px-8 border-b border-indigo-950/60">
+        <div className="max-w-5xl mx-auto space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <Badge className="bg-indigo-950 text-indigo-300 border border-indigo-800 text-xs font-bold mb-2">
+                Grade Curricular Oficial
+              </Badge>
+              <h2 className="text-2xl sm:text-3xl font-black text-white">
+                Cronograma Completo: 40 Aulas Práticas
+              </h2>
+              <p className="text-xs sm:text-sm text-neutral-400">
+                Cada aula acompanha roteiro, laboratório prático e Professor IA Treinado dedicado.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-xs text-indigo-300 border-indigo-800">
+                {lessons.length} aulas ativas
+              </Badge>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[520px] overflow-y-auto pr-1">
+            {lessons.map((ls, idx) => (
+              <div
+                key={ls.id}
+                className="p-3.5 rounded-2xl bg-[#1E1B4B]/30 border border-indigo-950 hover:border-indigo-800/80 transition-all flex items-start gap-3"
+              >
+                <div
+                  className="w-8 h-8 rounded-xl flex items-center justify-center text-white font-bold text-xs shrink-0"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  {ls.posicao || idx + 1}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {ls.id_da_aula && (
+                      <span className="text-[10px] font-mono text-indigo-400">
+                        #{ls.id_da_aula}
+                      </span>
+                    )}
+                    <h4 className="text-xs font-bold text-white truncate">{ls.title}</h4>
+                  </div>
+                  <p className="text-[11px] text-neutral-400 line-clamp-1 mt-0.5">
+                    {ls.description || 'Aula prática com metodologia Conectinove e Professor IA.'}
+                  </p>
+                  <div className="flex items-center gap-2 mt-1 text-[10px] text-neutral-500">
+                    <span>{ls.duration_minutes || 15} min</span>
+                    <span>·</span>
+                    <span className="text-emerald-400 font-semibold">
+                      IA: {ls.professor_ia || 'TREINADO'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Seção 4: Enquete Interativa da Turma (Grava em poll_votes) */}
+      {pollConfig.enabled && (
+        <section className="py-16 px-4 sm:px-8 bg-[#0D091B] border-b border-indigo-950/60">
+          <div className="max-w-3xl mx-auto space-y-6">
+            <div className="text-center space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-800 text-xs font-bold">
+                <Vote className="w-3.5 h-3.5" />
+                <span>{pollConfig.title || 'Enquete Oficial'}</span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-black text-white">{pollConfig.question}</h2>
+              <p className="text-xs text-neutral-400">
+                Participe da votação da turma. Total de votos computados: {totalPollVotes}
+              </p>
+            </div>
+
+            <div className="space-y-3 pt-2">
+              {pollConfig.choices.map((choice) => {
+                const votesCount = pollVotesMap[choice.id] || 0
+                const percent =
+                  totalPollVotes > 0 ? Math.round((votesCount / totalPollVotes) * 100) : 0
+                const isSelected = selectedPollOption === choice.id
+
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    disabled={isVoting}
+                    onClick={() => handleVotePoll(choice.id, choice.text)}
+                    className={`w-full p-4 rounded-2xl border text-left transition-all relative overflow-hidden group ${
+                      isSelected
+                        ? 'border-indigo-500 bg-indigo-950/80 shadow-md ring-2 ring-indigo-500/40'
+                        : 'border-indigo-950 bg-[#1E1B4B]/40 hover:border-indigo-800 hover:bg-[#1E1B4B]/70'
+                    }`}
+                  >
+                    {/* Barra de progresso do percentual de votos */}
+                    <div
+                      className="absolute left-0 top-0 bottom-0 bg-indigo-600/20 rounded-2xl transition-all duration-500 pointer-events-none"
+                      style={{ width: `${percent}%` }}
+                    />
+
+                    <div className="relative z-10 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? 'border-indigo-400 bg-indigo-600 text-white'
+                              : 'border-neutral-600 group-hover:border-indigo-400'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3" />}
+                        </div>
+                        <span className="text-xs sm:text-sm font-semibold text-white">
+                          {choice.text}
+                        </span>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-bold text-indigo-300">{percent}%</span>
+                        <span className="text-[10px] text-neutral-500 ml-1.5">
+                          ({votesCount} votos)
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {hasVoted && (
+              <p className="text-center text-xs text-emerald-400 font-semibold pt-1">
+                ✓ Seu voto foi registrado e computado em poll_votes!
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Seção 5: Formulário de Inscrição Oficial (Grava em checkout_leads) */}
+      {formConfig.enabled && (
+        <section id="inscricao" className="py-16 px-4 sm:px-8 border-b border-indigo-950/60">
+          <div className="max-w-2xl mx-auto space-y-6">
+            <div className="text-center space-y-2">
+              <Badge className="bg-pink-950 text-pink-300 border border-pink-800 text-xs font-bold">
+                Garantir Acesso
+              </Badge>
+              <h2 className="text-2xl sm:text-3xl font-black text-white">
+                {formConfig.title || 'Inscrição no Curso'}
+              </h2>
+              <p className="text-xs sm:text-sm text-neutral-400">
+                {formConfig.description ||
+                  'Preencha seus dados para receber o link de acesso e entrar na turma oficial.'}
+              </p>
+            </div>
+
+            {formSubmitted ? (
+              <div className="p-8 rounded-3xl bg-[#1E1B4B]/80 border border-emerald-500/50 text-center space-y-4 animate-in zoom-in-95 duration-200">
+                <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-8 h-8" />
+                </div>
+                <h3 className="text-lg font-bold text-white">Inscrição Confirmada!</h3>
+                <p className="text-xs text-neutral-300 max-w-md mx-auto">
+                  Parabéns! Seus dados foram cadastrados na Comunidade MudarCurso. Você já pode
+                  acessar a Sala de Aula e iniciar a aula 1.
+                </p>
+                <Link
+                  to="/comunidade/sala-de-aula"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition"
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  <span>Acessar Sala de Aula Agora</span>
+                </Link>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSubmitLead}
+                className="p-6 sm:p-8 rounded-3xl bg-[#1E1B4B]/50 border border-indigo-900/60 space-y-4 shadow-xl backdrop-blur-md"
+              >
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-neutral-300">Nome Completo *</label>
+                  <Input
+                    required
+                    value={formData.nome || ''}
+                    onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
+                    placeholder="Ex: Maria da Silva"
+                    className="h-10 text-xs bg-[#0F0B1F]/80 border-indigo-950 text-white rounded-xl focus:border-indigo-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-neutral-300">E-mail Principal *</label>
+                    <Input
+                      type="email"
+                      required
+                      value={formData.email || ''}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      placeholder="maria@email.com"
+                      className="h-10 text-xs bg-[#0F0B1F]/80 border-indigo-950 text-white rounded-xl focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-neutral-300">WhatsApp com DDD</label>
+                    <Input
+                      value={formData.whatsapp || ''}
+                      onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
+                      placeholder="(11) 98765-4321"
+                      className="h-10 text-xs bg-[#0F0B1F]/80 border-indigo-950 text-white rounded-xl focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-neutral-300">
+                    Qual o seu principal objetivo com o Microsoft Word?
+                  </label>
+                  <select
+                    value={formData.motivo || ''}
+                    onChange={(e) => setFormData({ ...formData, motivo: e.target.value })}
+                    className="w-full h-10 text-xs bg-[#0F0B1F]/80 border border-indigo-950 text-white rounded-xl px-3 focus:border-indigo-500"
+                  >
+                    <option value="">Selecione uma opção...</option>
+                    <option value="Conquistar novo emprego">Conquistar novo emprego</option>
+                    <option value="Melhorar no trabalho atual">Melhorar no trabalho atual</option>
+                    <option value="Provas e Concursos Públicos">Provas e Concursos Públicos</option>
+                    <option value="Trabalhos acadêmicos e TCC">Trabalhos acadêmicos e TCC</option>
+                    <option value="Outro">Outro</option>
+                  </select>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={isSubmittingForm}
+                  className="w-full h-12 text-sm font-bold text-white rounded-xl shadow-lg shadow-indigo-600/30 transition-all hover:scale-[1.01]"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  {isSubmittingForm
+                    ? 'Registrando...'
+                    : formConfig.button_text || 'Confirmar Minha Inscrição'}
+                </Button>
+
+                <p className="text-[11px] text-neutral-500 text-center flex items-center justify-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Seus dados estão protegidos. Sem spam, apenas acesso ao curso.</span>
+                </p>
+              </form>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Seção 6: Perguntas Frequentes (FAQ) */}
+      <section className="py-16 px-4 sm:px-8 border-b border-indigo-950/60">
+        <div className="max-w-3xl mx-auto space-y-8">
+          <div className="text-center space-y-2">
+            <Badge className="bg-indigo-950 text-indigo-300 border border-indigo-800 text-xs font-bold">
+              Tire Suas Dúvidas
+            </Badge>
+            <h2 className="text-2xl sm:text-3xl font-black text-white">Perguntas Frequentes</h2>
+          </div>
+
+          <div className="space-y-3">
+            {faqItems.map((faq, idx) => {
+              const isExpanded = expandedFaqIndex === idx
+              return (
+                <div
+                  key={idx}
+                  className="rounded-2xl border border-indigo-950 bg-[#1E1B4B]/30 overflow-hidden transition"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setExpandedFaqIndex(isExpanded ? null : idx)}
+                    className="w-full p-4 text-left flex items-center justify-between gap-3 text-xs sm:text-sm font-bold text-white hover:text-indigo-300 transition"
+                  >
+                    <span>{faq.q}</span>
+                    <ChevronRight
+                      className={`w-4 h-4 text-neutral-400 transition-transform ${
+                        isExpanded ? 'rotate-90 text-indigo-400' : ''
+                      }`}
+                    />
+                  </button>
+                  {isExpanded && (
+                    <div className="px-4 pb-4 pt-1 text-xs text-neutral-300 leading-relaxed border-t border-indigo-950/60 bg-[#0F0B1F]/30">
+                      {faq.a}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Rodapé da Landing */}
+      <footer className="py-8 px-4 sm:px-8 text-center text-xs text-neutral-500 border-t border-indigo-950 space-y-2">
+        <p className="font-bold text-neutral-400">
+          Comunidade MudarCurso · Plataforma de Ensino com IA e Metodologia Conectinove
+        </p>
+        <p className="text-[11px]">
+          Trilha Informática · Microsoft Word (40 Aulas Práticas) · Certificado Oficial &
+          Carteirinha
+        </p>
+      </footer>
+    </div>
+  )
+}
+
+export default CoursePublicLandingView
