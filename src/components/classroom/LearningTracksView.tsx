@@ -329,7 +329,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
             className={cn(
               'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
               activeTab === 'create'
-                ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs'
+                ? 'bg-violet-600 text-white shadow-xs'
                 : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
             )}
           >
@@ -343,7 +343,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
             className={cn(
               'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
               activeTab === 'saved'
-                ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs'
+                ? 'bg-violet-600 text-white shadow-xs'
                 : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
             )}
           >
@@ -357,7 +357,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
             className={cn(
               'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
               activeTab === 'templates'
-                ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs'
+                ? 'bg-violet-600 text-white shadow-xs'
                 : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
             )}
           >
@@ -503,7 +503,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 <Button
                   type="submit"
                   disabled={isGenerating || !objective.trim()}
-                  className="w-full sm:w-auto h-9 px-5 rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white font-black text-xs shadow-xs gap-1.5 disabled:opacity-50"
+                  className="w-full sm:w-auto h-9 px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-black text-xs shadow-xs gap-1.5 disabled:opacity-50"
                 >
                   {isGenerating ? (
                     <>
@@ -603,7 +603,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
               <div className="pt-1">
                 <Button
                   onClick={() => setActiveTab('create')}
-                  className="h-8 rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black shadow-xs gap-1.5"
+                  className="h-8 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs gap-1.5"
                 >
                   <Sparkles className="h-3 w-3" />
                   Criar Minha Primeira Trilha
@@ -901,7 +901,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                     type="button"
                     disabled={actionLoadingId === previewTrack.id}
                     onClick={() => void handleUseTemplate(previewTrack)}
-                    className="rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black shadow-md gap-1.5"
+                    className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs gap-1.5"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     {actionLoadingId === previewTrack.id ? 'Salvando...' : 'Usar este template'}

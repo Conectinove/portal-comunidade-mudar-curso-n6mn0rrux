@@ -424,25 +424,25 @@ export default function SalaDeAula() {
             <button
               onClick={() => setViewMode('tracks')}
               className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target border',
                 viewMode === 'tracks'
-                  ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
-                  : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
+                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                  : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
               )}
             >
               <span>🧠</span>
               <span>Trilhas com IA</span>
-              <span className="rounded-full bg-white/20 px-1.5 py-0.2 text-[9px] font-black uppercase">
+              <span className="rounded-full bg-violet-500/20 px-1.5 py-0.2 text-[9px] font-black uppercase text-current">
                 Novo
               </span>
             </button>
             <button
               onClick={() => setViewMode('modern')}
               className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target border',
                 viewMode === 'modern'
-                  ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
-                  : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
+                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                  : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
               )}
             >
               <span>💻</span>
@@ -451,10 +451,10 @@ export default function SalaDeAula() {
             <button
               onClick={() => setViewMode('excel')}
               className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target border',
                 viewMode === 'excel'
-                  ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
-                  : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
+                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                  : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
               )}
             >
               <span>📖</span>
@@ -463,10 +463,10 @@ export default function SalaDeAula() {
             <button
               onClick={() => setViewMode('all')}
               className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target border',
                 viewMode === 'all'
-                  ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-md'
-                  : 'bg-violet-100/60 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900/50',
+                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                  : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
               )}
             >
               <span>📚</span>
@@ -480,7 +480,7 @@ export default function SalaDeAula() {
                 <Button
                   onClick={() => setLabPracticalConfigOpen(true)}
                   size="sm"
-                  className="rounded-full bg-gradient-to-r from-purple-700 to-violet-600 text-white text-xs font-black shadow-md hover:opacity-95 border border-purple-400/30"
+                  className="rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs border border-violet-500/30"
                   title="Configuração do Laboratório de Digitação CtOnline (Labs Prático)"
                 >
                   <span className="mr-1.5">⚙️</span>
@@ -489,7 +489,7 @@ export default function SalaDeAula() {
                 <Button
                   onClick={() => setCourseSettingsModalOpen(true)}
                   size="sm"
-                  className="rounded-full bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white text-xs font-black shadow-md hover:opacity-95"
+                  className="rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs"
                   title="Configurações do Curso"
                 >
                   <span className="mr-1.5">⚙️</span>
@@ -498,7 +498,7 @@ export default function SalaDeAula() {
                 <Button
                   onClick={() => setStandardizeCatalogOpen(true)}
                   size="sm"
-                  className="rounded-full bg-gradient-to-r from-violet-600 via-pink-600 to-amber-500 text-white text-xs font-black shadow-md hover:opacity-95"
+                  className="rounded-full bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-black shadow-xs"
                   title="Padronizar Catálogo de Cursos"
                 >
                   <span className="mr-1.5">🎨</span>

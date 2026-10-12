@@ -34,10 +34,10 @@ import {
   HelpCircle,
   BarChart3,
   BookOpen,
+  Wand2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { InteractiveBlockPicker } from './InteractiveBlockPicker'
-
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -64,6 +64,7 @@ import {
   runPostAiAssist,
   updatePostRecord,
 } from '@/services/community'
+import { uploadPostImage } from '@/services/community'
 import type {
   PostBlockItem,
   PostEmbedItem,
@@ -754,13 +755,50 @@ export function EditPostModal({
                     <Label className="text-xs font-bold text-muted-foreground">
                       URL da Imagem de Capa
                     </Label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Input
                         value={coverImage}
                         onChange={(e) => setCoverImage(e.target.value)}
                         placeholder="https://img.usecurling.com/p/1200/630?q=study"
-                        className="text-xs rounded-xl flex-1 font-mono"
+                        className="text-xs rounded-xl flex-1 min-w-[200px] font-mono"
                       />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={aiLoading === 'ia_cover'}
+                        onClick={async () => {
+                          // IA procedural: usa o título/tema do post (nome do curso quando houver)
+                          const theme =
+                            title.trim() ||
+                            post.course_name ||
+                            post.course_title ||
+                            'Comunidade MudarCurso'
+                          try {
+                            const generated = await generateImage({ theme })
+                            const uploaded = await uploadPostImage(generated.file)
+                            setCoverImage(uploaded)
+                            setOgImage((cur) => cur || uploaded)
+                            setTwitterImage((cur) => cur || uploaded)
+                            toast.success('Capa gerada com IA procedural! 🎨')
+                          } catch {
+                            // Fallback: capa por query (sem upload)
+                            const query = title ? title.slice(0, 30) : 'student laptop workspace'
+                            setCoverImage(
+                              `https://img.usecurling.com/p/1200/630?q=${encodeURIComponent(query)}&color=violet`,
+                            )
+                            toast.success('Imagem gerada!')
+                          }
+                        }}
+                        className="rounded-xl text-xs font-bold shrink-0 gap-1.5 border-fuchsia-200 text-fuchsia-600 hover:bg-fuchsia-50 hover:text-fuchsia-700 dark:border-fuchsia-900/50 dark:text-fuchsia-300"
+                      >
+                        {aiLoading === 'ia_cover' ? (
+                          <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Wand2 className="h-3.5 w-3.5" />
+                        )}
+                        Gerar Imagem com IA
+                      </Button>
                       <Button
                         type="button"
                         variant="outline"

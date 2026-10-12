@@ -366,17 +366,17 @@ export function ModernCourseExperience({
   const overallCoursePct =
     totalCourseLessons > 0 ? Math.round((completedCourseLessons / totalCourseLessons) * 100) : 0
 
-  // Seletor de gradiente de acordo com preset do cabeçalho
+  // Padrão clean do feed: superfície clara com borda suave (o preset mantém o tom da borda/badge)
   const headerGradientClass = useMemo(() => {
     switch (headerSettings.colorPreset) {
       case 'violeta-deep':
-        return 'from-[#3b0764] via-[#581c87] to-[#7e22ce]'
+        return 'border-violet-200 dark:border-violet-900/60'
       case 'rosa-pink':
-        return 'from-[#831843] via-[#db2777] to-[#f472b6]'
+        return 'border-pink-200 dark:border-pink-900/60'
       case 'indigo-azul':
-        return 'from-[#1e1b4b] via-[#3730a3] to-[#6366f1]'
+        return 'border-indigo-200 dark:border-indigo-900/60'
       default:
-        return 'from-[#2c4ecf] via-[#524be3] to-[#8031dc]'
+        return 'border-violet-100 dark:border-white/10'
     }
   }, [headerSettings.colorPreset])
 
@@ -727,7 +727,7 @@ export function ModernCourseExperience({
               <Button
                 type="submit"
                 disabled={savingModule}
-                className="rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black shadow-md"
+                className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs"
               >
                 {savingModule ? 'Salvando...' : 'Salvar Módulo'}
               </Button>
@@ -803,7 +803,7 @@ export function ModernCourseExperience({
               <Button
                 type="submit"
                 disabled={savingLesson}
-                className="rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black shadow-md"
+                className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs"
               >
                 {savingLesson ? 'Adicionando...' : 'Adicionar Aula'}
               </Button>
@@ -873,11 +873,11 @@ export function ModernCourseExperience({
         </BonusViewDialogContent>
       </BonusViewDialog>
       {/* ========================================================
-          CABEÇALHO EM GRADIENTE OFICIAL PLANNER 360
+          CABEÇALHO CLEAN (padrão do feed): superfície clara + borda suave
           ======================================================== */}
       <div
         className={cn(
-          'relative overflow-hidden rounded-3xl bg-gradient-to-r p-6 sm:p-8 text-white shadow-xl',
+          'relative overflow-hidden rounded-3xl bg-card p-6 sm:p-8 shadow-xs',
           headerGradientClass,
         )}
       >
@@ -885,10 +885,10 @@ export function ModernCourseExperience({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             {/* Badges do Programa */}
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-black backdrop-blur-md border border-white/20">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-xs font-black border border-violet-100 text-violet-700 dark:bg-white/5 dark:border-white/10 dark:text-violet-300">
               {headerSettings.badgeProgram || '🎓 Programa Completo'}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-black backdrop-blur-md border border-white/20">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-xs font-black border border-violet-100 text-violet-700 dark:bg-white/5 dark:border-white/10 dark:text-violet-300">
               {headerSettings.badgeTrack || '⭐ Freelancer Digital'}
             </span>
 
@@ -902,7 +902,7 @@ export function ModernCourseExperience({
                     if (onOpenMagicAuthor) onOpenMagicAuthor()
                     else setTurboGeneratorOpen(true)
                   }}
-                  className="h-8 rounded-full bg-fuchsia-600/80 hover:bg-fuchsia-600 text-white border border-fuchsia-400/40 text-xs font-black gap-1.5 px-3 shadow-xs"
+                  className="h-8 rounded-full bg-fuchsia-600 hover:bg-fuchsia-700 text-white border border-fuchsia-500/40 text-xs font-black gap-1.5 px-3 shadow-xs"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                   MagicAuthor
@@ -915,10 +915,10 @@ export function ModernCourseExperience({
                   size="sm"
                   variant="ghost"
                   onClick={handleOpenCourseSettings}
-                  className="h-8 rounded-full bg-white/20 hover:bg-white/35 text-white border border-white/30 text-xs font-black gap-1.5 px-3.5 shadow-md"
+                  className="h-8 rounded-full border border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5 text-xs font-black gap-1.5 px-3.5 shadow-xs"
                   title="Abrir tela completa de Configurações do Curso"
                 >
-                  <Settings className="h-3.5 w-3.5 text-pink-200" />
+                  <Settings className="h-3.5 w-3.5 text-pink-500" />
                   <span>⚙️ Configurações do Curso</span>
                 </Button>
 
@@ -926,7 +926,7 @@ export function ModernCourseExperience({
                   size="sm"
                   variant="ghost"
                   onClick={() => setHeaderEditOpen(true)}
-                  className="h-8 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold gap-1 px-3 shadow-xs"
+                  className="h-8 rounded-full border border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5 text-xs font-bold gap-1 px-3 shadow-xs"
                 >
                   <Settings className="h-3 w-3" />
                   Editar Cabeçalho
@@ -936,7 +936,7 @@ export function ModernCourseExperience({
                   size="sm"
                   variant="ghost"
                   onClick={() => setBonusModalOpen(true)}
-                  className="h-8 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold px-3 shadow-xs"
+                  className="h-8 rounded-full border border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5 text-xs font-bold px-3 shadow-xs"
                 >
                   🎁 Definir Bônus
                 </Button>
@@ -946,10 +946,10 @@ export function ModernCourseExperience({
 
           {/* Percentual grande à direita */}
           <div className="text-right shrink-0">
-            <span className="text-3xl sm:text-4xl font-black tracking-tight drop-shadow-sm">
+            <span className="text-3xl sm:text-4xl font-black tracking-tight text-violet-600 dark:text-violet-400">
               {overallCoursePct}%
             </span>
-            <span className="block text-xs font-semibold text-white/80 uppercase tracking-wider">
+            <span className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               progresso
             </span>
           </div>
@@ -958,18 +958,18 @@ export function ModernCourseExperience({
         {/* Hero do Curso com Capa 16:9 + Título + Metadados */}
         <div className="mt-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           <div className="md:col-span-8 space-y-2.5">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight flex items-center gap-3 text-foreground">
               <span>💻</span>
               <span>{headerSettings.title || 'Informática Essencial'}</span>
             </h1>
-            <p className="text-xs sm:text-sm text-white/90 max-w-2xl font-medium leading-relaxed">
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl font-medium leading-relaxed">
               {headerSettings.tagline ||
                 'Portfólio + rotinas digitais. Domine o computador do zero!'}
             </p>
 
             {/* Metadados: módulos reais · aulas reais · 6h (Contagens reais prevalecem quando houver módulos persistidos) */}
             {layoutConf.show_stats && (
-              <div className="flex items-center gap-3 text-xs text-white/85 font-bold pt-1">
+              <div className="flex items-center gap-3 text-xs text-muted-foreground font-bold pt-1">
                 <span className="flex items-center gap-1">
                   <BookOpen className="h-3.5 w-3.5" />
                   {effectiveModulesCount} módulos
@@ -989,7 +989,7 @@ export function ModernCourseExperience({
 
             {/* Mensagem de Boas-vindas Personalizada do Curso */}
             {headerSettings.welcomeMessage && (
-              <div className="pt-1 text-xs text-white/95 bg-white/10 backdrop-blur-md rounded-2xl p-2.5 border border-white/15">
+              <div className="pt-1 text-xs text-foreground bg-violet-50 rounded-2xl p-2.5 border border-violet-100 dark:bg-violet-950/30 dark:border-violet-900/50">
                 ✨ {headerSettings.welcomeMessage}
               </div>
             )}
@@ -997,7 +997,7 @@ export function ModernCourseExperience({
 
           {/* Capa do Curso configurada nas Configurações do Curso */}
           <div className="md:col-span-4 flex justify-center md:justify-end">
-            <div className="relative aspect-video w-full max-w-[280px] rounded-2xl overflow-hidden shadow-2xl border-2 border-white/30 group">
+            <div className="relative aspect-video w-full max-w-[280px] rounded-2xl overflow-hidden shadow-md border border-violet-100 dark:border-white/10 group">
               <img
                 src={courseCover}
                 alt={headerSettings.title}
@@ -1022,7 +1022,7 @@ export function ModernCourseExperience({
         {/* Barra de Progresso Fina 3px do Curso (Respeita toggle de navegação) */}
         {navConf.show_progress_bar && (
           <div className="mt-5 space-y-1.5">
-            <div className="w-full h-[3px] bg-white/20 rounded-full overflow-hidden">
+            <div className="w-full h-[3px] bg-violet-100 dark:bg-violet-950/60 rounded-full overflow-hidden">
               <div
                 className="h-full transition-all duration-500 rounded-full"
                 style={{
@@ -1031,7 +1031,7 @@ export function ModernCourseExperience({
                 }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] font-bold text-white/90">
+            <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
               <span>
                 {completedCourseLessons} de {totalCourseLessons} aulas concluídas
               </span>
@@ -1406,10 +1406,10 @@ export function ModernCourseExperience({
             type="button"
             size="sm"
             onClick={() => setAddModuleModalOpen(true)}
-            className="rounded-full bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-xs font-black shadow-md gap-1.5 px-3.5 h-8"
+            className="rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs gap-1.5 px-3.5 h-8"
           >
             <Plus className="h-3.5 w-3.5 stroke-[3]" />
-            Adicionar Módulo
+            Adicionar Módulo{' '}
           </Button>
         </div>
 

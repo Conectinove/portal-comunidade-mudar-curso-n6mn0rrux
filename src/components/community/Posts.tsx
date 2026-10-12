@@ -18,12 +18,12 @@ import {
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EditPostModal } from '@/components/community/EditPostModal'
-
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/contexts/AuthContext'
 import { extractFieldErrors } from '@/lib/pocketbase/errors'
 import { getUserPermissions } from '@/lib/roles'
+import { generateImage } from '@/lib/proceduralImageGenerator'
 import { cn } from '@/lib/utils'
 import { addComment, createPost, fileUrl, listComments, togglePostLike } from '@/services/community'
 import type { CommentRecord, PostRecord } from '@/types/community'
@@ -57,9 +57,37 @@ export function PostComposer({
   const [image, setImage] = useState<File | undefined>()
   const [preview, setPreview] = useState('')
   const [publishing, setPublishing] = useState(false)
+  const [generating, setGenerating] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [guestModalOpen, setGuestModalOpen] = useState(false)
 
+  // Gera a imagem com IA procedural usando o texto do post como tema.
+  const handleGenerateImage = async () => {
+    if (isVisitante) {
+      if (onActionAttempt) {
+        onActionAttempt('gerar imagem com IA')
+      } else {
+        setGuestModalOpen(true)
+      }
+      return
+    }
+    if (generating) return
+    setGenerating(true)
+    try {
+      const theme =
+        content.trim().split('\n')[0].slice(0, 80) || 'Novidades da Comunidade MudarCurso'
+      const generated = await generateImage({ theme })
+      setErrors((current) => ({ ...current, image: '' }))
+      if (preview) URL.revokeObjectURL(preview)
+      setImage(generated.file)
+      setPreview(URL.createObjectURL(generated.file))
+      toast.success(`Imagem gerada com IA! (${generated.emoji} tema: ${theme})`)
+    } catch {
+      toast.error('Não foi possível gerar a imagem agora. Tente novamente.')
+    } finally {
+      setGenerating(false)
+    }
+  }
   useEffect(
     () => () => {
       if (preview) URL.revokeObjectURL(preview)
@@ -225,17 +253,34 @@ export function PostComposer({
           </div>
         )}
         {errors.image && <p className="ml-0 mt-2 field-error sm:ml-[52px]">{errors.image}</p>}
-        <div className="ml-0 mt-4 flex items-center justify-between sm:ml-[52px]">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-xs font-extrabold text-violet-600 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-white/5">
-            <ImagePlus className="h-4 w-4" />
-            Adicionar imagem
-            <input
-              type="file"
-              accept="image/jpeg,image/png"
-              className="sr-only"
-              onChange={(event) => chooseImage(event.target.files?.[0])}
-            />
-          </label>
+        <div className="ml-0 mt-4 flex items-center justify-between gap-2 sm:ml-[52px]">
+          <div className="flex flex-wrap items-center gap-1">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-xs font-extrabold text-violet-600 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-white/5">
+              <ImagePlus className="h-4 w-4" />
+              Adicionar imagem
+              <input
+                type="file"
+                accept="image/jpeg,image/png"
+                className="sr-only"
+                onChange={(event) => chooseImage(event.target.files?.[0])}
+              />
+            </label>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={generating}
+              onClick={() => void handleGenerateImage()}
+              className="h-9 rounded-full px-3 text-xs font-extrabold text-fuchsia-600 hover:bg-fuchsia-50 hover:text-fuchsia-700 dark:text-fuchsia-300 dark:hover:bg-white/5 gap-1.5"
+              title="Gerar uma imagem de capa com IA a partir do tema do seu texto"
+            >
+              {generating ? (
+                <LoaderCircle className="h-4 w-4 animate-spin" />
+              ) : (
+                <Wand2 className="h-4 w-4" />
+              )}
+              Gerar Imagem com IA
+            </Button>
+          </div>
           <Button type="submit" disabled={publishing} className="gradient-button px-5">
             {publishing ? (
               <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />

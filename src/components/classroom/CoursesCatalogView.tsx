@@ -237,7 +237,7 @@ export function CoursesCatalogView({
           </div>
           <Progress
             value={overallProgressPct}
-            className="h-1.5 rounded-full bg-violet-100 dark:bg-violet-950/60 [&>div]:bg-gradient-to-r [&>div]:from-[#b332dc] [&>div]:via-[#9436ea] [&>div]:to-[#d63384]"
+            className="h-1.5 rounded-full bg-violet-100 dark:bg-violet-950/60 [&>div]:bg-violet-600"
           />
         </div>
 
@@ -272,11 +272,11 @@ export function CoursesCatalogView({
                 className={cn(
                   'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 shadow-2xs whitespace-nowrap',
                   statusFilter === 'todas'
-                    ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs'
+                    ? 'bg-violet-600 text-white shadow-xs'
                     : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
                 )}
               >
-                Todas ({totalLessons})
+                Todas ({totalLessons}){' '}
               </button>
 
               <button
@@ -285,12 +285,12 @@ export function CoursesCatalogView({
                 className={cn(
                   'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 shadow-2xs whitespace-nowrap',
                   statusFilter === 'em_andamento'
-                    ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs'
+                    ? 'bg-violet-600 text-white shadow-xs'
                     : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
                 )}
               >
                 <PlayCircle className="h-3 w-3 text-amber-500" />
-                Em Andamento ({inProgressLessons})
+                Em Andamento ({inProgressLessons}){' '}
               </button>
 
               <button
@@ -299,12 +299,12 @@ export function CoursesCatalogView({
                 className={cn(
                   'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 shadow-2xs whitespace-nowrap',
                   statusFilter === 'concluida'
-                    ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs'
+                    ? 'bg-violet-600 text-white shadow-xs'
                     : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
                 )}
               >
                 <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-                Concluídas ({completedLessons})
+                Concluídas ({completedLessons}){' '}
               </button>
 
               <button
@@ -313,11 +313,11 @@ export function CoursesCatalogView({
                 className={cn(
                   'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 shadow-2xs whitespace-nowrap',
                   statusFilter === 'nao_iniciada'
-                    ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs'
+                    ? 'bg-violet-600 text-white shadow-xs'
                     : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
                 )}
               >
-                Não Iniciadas
+                Não Iniciadas{' '}
               </button>
             </div>
           </div>
@@ -509,7 +509,7 @@ export function CoursesCatalogView({
                         size="sm"
                         disabled={issuingTrack === trackName}
                         onClick={() => void onIssueCertificate(trackName, trackLessons)}
-                        className="h-7 rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white text-[11px] font-black shadow-xs gap-1 px-2.5"
+                        className="h-7 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black shadow-xs gap-1 px-2.5"
                       >
                         <Award className="h-3 w-3" />
                         {certificates.some((c) => c.track === trackName)
@@ -739,7 +739,7 @@ export function CoursesCatalogView({
                                     size="sm"
                                     disabled={isBusy}
                                     onClick={() => void onStatusChange(lesson.id, 'concluida')}
-                                    className="h-7 px-2.5 rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white text-[10px] font-black shadow-2xs gap-1"
+                                    className="h-7 px-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[10px] font-black shadow-2xs gap-1"
                                   >
                                     <CheckCircle2 className="h-3 w-3" />
                                     Concluir
