@@ -791,7 +791,7 @@ export default function Layout() {
         })}
         <Sheet>
           <SheetTrigger asChild>
-            <button>
+            <button type="button">
               <Menu />
               <span>Mais</span>
             </button>

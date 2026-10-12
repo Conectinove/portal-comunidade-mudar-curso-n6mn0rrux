@@ -127,7 +127,7 @@ export function ConvidarAmigosModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      {React.isValidElement(trigger) ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
       <DialogContent className="max-w-lg rounded-3xl p-0 overflow-hidden border-violet-200 dark:border-violet-900 shadow-2xl">
         {/* Header com identidade visual Planner 360 */}
         <div className="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 text-white p-6 relative">
