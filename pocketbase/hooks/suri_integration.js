@@ -456,13 +456,15 @@ routerAdd(
   '/backend/v1/suri/send',
   (e) => {
     const authRecord = e.auth
-    if (!authRecord) return e.unauthorizedError('Autenticação necessária')
+    const body = e.requestInfo().body || {}
+
+    if (!authRecord) {
+      return e.unauthorizedError('Autenticação necessária')
+    }
     const userRole = authRecord.getString('role')
     if (userRole !== 'admin' && userRole !== 'admin_master') {
       return e.forbiddenError('Apenas administradores podem disparar mensagens via Suri')
     }
-
-    const body = e.requestInfo().body || {}
 
     let token = ($os.getenv('SURI_TOKEN') || $os.getenv('SURI_API_TOKEN') || '').trim()
     let endpoint = ($os.getenv('SURI_ENDPOINT') || '').trim()
@@ -520,85 +522,209 @@ routerAdd(
       }
     } catch (_) {}
 
-    const payloadCandidates = [
-      {
-        url: endpoint + '/flow/hook?type=1000&channelId=' + channelId,
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: {
-          phone: cleanPhone,
-          telefone: cleanPhone,
-          message: messageText,
-          mensagem: messageText,
-        },
-      },
-      {
-        url: endpoint + '/api/messages',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: 'Bearer ' + cleanToken,
-        },
-        body: {
-          phone: cleanPhone,
-          recipient: cleanPhone,
-          message: messageText,
-          text: messageText,
-          type: 'text',
-        },
-      },
-      {
-        url: endpoint + '/api/v1/messages',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: 'Bearer ' + cleanToken,
-        },
-        body: {
-          phone: cleanPhone,
-          message: messageText,
-        },
-      },
-    ]
-
+    const contactName = String(body.name || 'Aluno Comunidade').trim()
     let sendSuccess = false
     let lastResponse = null
     let lastStatusCode = 0
     let usedUrl = ''
+    let contactId = null
+    let readableErrorMessage = ''
+    const stepsLog = []
 
-    for (const candidate of payloadCandidates) {
-      usedUrl = candidate.url
+    function parseResponse(res) {
+      try {
+        return res.json
+      } catch (_) {
+        return { body: res.body }
+      }
+    }
+
+    function extractHumanError(data, status) {
+      if (!data) return status ? 'HTTP ' + status : 'Erro de comunicação com a Suri'
+      const strData = JSON.stringify(data)
+      if (
+        strData.includes('131047') ||
+        strData.toLowerCase().includes('24 hour') ||
+        strData.toLowerCase().includes('24h') ||
+        strData.toLowerCase().includes('window')
+      ) {
+        return 'Janela de 24 horas da Meta encerrada. O cliente deve enviar uma mensagem para o número conectado primeiro.'
+      }
+      if (strData.toLowerCase().includes('not a valid whatsapp') || strData.includes('131026')) {
+        return 'O número informado não possui WhatsApp ativo.'
+      }
+      if (data.error && typeof data.error === 'string') return data.error
+      if (data.message && typeof data.message === 'string') return data.message
+      if (data.errorMessage) return String(data.errorMessage)
+      return 'Código HTTP ' + status + ': ' + strData.slice(0, 160)
+    }
+
+    // ETAPA 1: Obter ou criar contato (POST /api/contacts)
+    try {
+      const contactUrl = endpoint + '/api/contacts'
+      const contactHeaders = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: 'Bearer ' + cleanToken,
+      }
+      const contactPayload = {
+        name: contactName,
+        phone: cleanPhone,
+        channelId: channelId,
+        channelType: 1,
+      }
+
+      const cRes = $http.send({
+        url: contactUrl,
+        method: 'POST',
+        headers: contactHeaders,
+        body: JSON.stringify(contactPayload),
+        timeout: 15,
+      })
+
+      const cData = parseResponse(cRes)
+      stepsLog.push({ step: 'import_contact', status: cRes.statusCode, data: cData })
+
+      if (cRes.statusCode >= 200 && cRes.statusCode < 300) {
+        if (cData && typeof cData === 'string') {
+          contactId = cData
+        } else if (cData && cData.data) {
+          contactId = typeof cData.data === 'string' ? cData.data : cData.data.id || cData.data.Id
+        } else if (cData && cData.id) {
+          contactId = cData.id
+        }
+      }
+    } catch (cErr) {
+      stepsLog.push({ step: 'import_contact', error: String(cErr) })
+    }
+
+    // Se não obteve contactId pela criação, tenta listar o contato por telefone
+    if (!contactId) {
+      try {
+        const queryUrl = endpoint + '/api/contacts?phone=' + cleanPhone
+        const qRes = $http.send({
+          url: queryUrl,
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            Authorization: 'Bearer ' + cleanToken,
+          },
+          timeout: 15,
+        })
+        const qData = parseResponse(qRes)
+        stepsLog.push({ step: 'get_contact_by_phone', status: qRes.statusCode, data: qData })
+        if (qRes.statusCode >= 200 && qRes.statusCode < 300 && qData) {
+          const list = Array.isArray(qData) ? qData : qData.data
+          if (Array.isArray(list) && list.length > 0) {
+            contactId = list[0].id || list[0].Id
+          }
+        }
+      } catch (qErr) {
+        stepsLog.push({ step: 'get_contact_by_phone', error: String(qErr) })
+      }
+    }
+
+    // ETAPA 2: Disparo de Mensagem Direta
+    const sendAttempts = []
+
+    if (contactId) {
+      // Endpoints oficiais de envio por contactId documentados na Suri
+      sendAttempts.push({
+        name: 'contacts_contactId_message',
+        url: endpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/message',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: 'Bearer ' + cleanToken,
+        },
+        body: { text: messageText, message: messageText },
+      })
+      sendAttempts.push({
+        name: 'contacts_contactId_messages',
+        url: endpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/messages',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: 'Bearer ' + cleanToken,
+        },
+        body: { text: messageText, message: messageText },
+      })
+      sendAttempts.push({
+        name: 'contacts_contactId_text',
+        url: endpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/text',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: 'Bearer ' + cleanToken,
+        },
+        body: { text: messageText },
+      })
+    }
+
+    // Fallback: Gatilho de fluxo conversacional /flow/hook da Suri
+    // Formato correto esperado pelo parser C# (.NET) do flow/hook:
+    // data.customer.phone e texto da mensagem
+    sendAttempts.push({
+      name: 'flow_hook_structured',
+      url: endpoint + '/flow/hook?type=1000&channelId=' + encodeURIComponent(channelId),
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: {
+        phone: cleanPhone,
+        telefone: cleanPhone,
+        message: messageText,
+        mensagem: messageText,
+        data: {
+          customer: {
+            phone: cleanPhone,
+            name: contactName,
+          },
+        },
+      },
+    })
+
+    for (const attempt of sendAttempts) {
+      usedUrl = attempt.url
       try {
         const res = $http.send({
-          url: candidate.url,
-          method: 'POST',
-          headers: candidate.headers,
-          body: JSON.stringify(candidate.body),
+          url: attempt.url,
+          method: attempt.method,
+          headers: attempt.headers,
+          body: JSON.stringify(attempt.body),
           timeout: 20,
         })
         lastStatusCode = res.statusCode
-        try {
-          lastResponse = res.json
-        } catch (_) {
-          lastResponse = { body: res.body }
-        }
+        lastResponse = parseResponse(res)
+        stepsLog.push({
+          step: attempt.name,
+          url: attempt.url,
+          status: res.statusCode,
+          response: lastResponse,
+        })
 
         if (res.statusCode >= 200 && res.statusCode < 300) {
           sendSuccess = true
           break
+        } else {
+          readableErrorMessage = extractHumanError(lastResponse, res.statusCode)
         }
       } catch (reqErr) {
         lastResponse = { error: String(reqErr) }
+        stepsLog.push({ step: attempt.name, error: String(reqErr) })
+        readableErrorMessage = 'Erro de requisição: ' + String(reqErr)
       }
     }
 
     // Registrar o disparo na coleção whatsapp_messages
-    let savedMsgRecord = null
     try {
       const msgCol = $app.findCollectionByNameOrId('whatsapp_messages')
-      savedMsgRecord = new Record(msgCol)
+      const savedMsgRecord = new Record(msgCol)
       savedMsgRecord.set('provider', 'suri')
       savedMsgRecord.set('direction', 'outbound')
       savedMsgRecord.set('sender', defaultPhone || 'Suri Portal')
@@ -610,6 +736,9 @@ routerAdd(
       savedMsgRecord.set('raw_payload', {
         endpoint: usedUrl,
         status_code: lastStatusCode,
+        contact_id: contactId,
+        readable_error: readableErrorMessage,
+        steps: stepsLog,
         response: lastResponse,
       })
       $app.save(savedMsgRecord)
@@ -622,24 +751,27 @@ routerAdd(
         success: true,
         configured: true,
         phone: cleanPhone,
+        contact_id: contactId,
         status_code: lastStatusCode,
         message: 'Mensagem enviada com sucesso via Suri AI!',
         suri_response: lastResponse,
       })
     } else {
+      const finalMsg = readableErrorMessage || 'Falha ao enviar mensagem pela Suri AI.'
       return e.json(200, {
         success: false,
         configured: true,
         phone: cleanPhone,
+        contact_id: contactId,
         status_code: lastStatusCode,
-        error: 'A API da Suri retornou falha ao enviar: ' + JSON.stringify(lastResponse || {}),
+        error: finalMsg,
         suri_response: lastResponse,
+        steps: stepsLog,
       })
     }
   },
   $apis.requireAuth(),
 )
-
 // 5. GET /backend/v1/suri/webhook - Handshake oficial da Suri
 // Retorna 200 com o Identificador no body texto
 routerAdd('GET', '/backend/v1/suri/webhook', (e) => {

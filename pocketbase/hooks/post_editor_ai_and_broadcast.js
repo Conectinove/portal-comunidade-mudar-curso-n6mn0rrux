@@ -338,6 +338,44 @@ routerAdd(
           let sentCount = 0
           let lastErr = null
 
+          let channelId = 'wp464492136747879'
+          try {
+            const sRec2 = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+            if (sRec2) {
+              const extra = JSON.parse(sRec2.getString('extra_config') || '{}')
+              if (extra && extra.channel_id) channelId = extra.channel_id
+            }
+          } catch (_) {}
+
+          // Fluxo oficial da Suri: (1) obter/criar contato via POST /api/contacts,
+          // (2) enviar a mensagem para o contactId retornado. Fallback: /flow/hook.
+          function parseSuriJson(res) {
+            try {
+              return res.json
+            } catch (_) {
+              return { body: res.body }
+            }
+          }
+
+          function extractSuriError(data, status) {
+            if (!data) return status ? 'HTTP ' + status : 'Erro de comunicação com a Suri'
+            const strData = JSON.stringify(data)
+            if (
+              strData.includes('131047') ||
+              strData.toLowerCase().includes('24 hour') ||
+              strData.toLowerCase().includes('24h') ||
+              strData.toLowerCase().includes('window')
+            ) {
+              return 'Janela de 24 horas da Meta encerrada — o cliente precisa mandar uma mensagem primeiro.'
+            }
+            if (strData.includes('131026') || strData.toLowerCase().includes('not a whatsapp')) {
+              return 'O número informado não possui WhatsApp ativo.'
+            }
+            if (data.error && typeof data.error === 'string') return data.error
+            if (data.message && typeof data.message === 'string') return data.message
+            return 'Código HTTP ' + status + ': ' + strData.slice(0, 160)
+          }
+
           for (const rawPhone of targetNumbers) {
             let cleanPhone = String(rawPhone).replace(/\D/g, '')
             if (cleanPhone.length === 10 || cleanPhone.length === 11) {
@@ -345,56 +383,134 @@ routerAdd(
             }
             if (!cleanPhone) continue
 
-            const postPayload = {
-              phone: cleanPhone,
-              recipient: cleanPhone,
-              message: waText,
-              text: waText,
-              type: 'text',
-            }
+            let isOk = false
+            let contactId = null
+            let readableError = ''
+            const steps = []
 
             try {
-              const res = $http.send({
-                url: suriEndpoint + '/api/messages',
+              // Etapa 1: obter/criar contato
+              const cRes = $http.send({
+                url: suriEndpoint + '/api/contacts',
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
                   Accept: 'application/json',
                   Authorization: 'Bearer ' + cleanToken,
                 },
-                body: JSON.stringify(postPayload),
+                body: JSON.stringify({
+                  name: 'Aluno Comunidade',
+                  phone: cleanPhone,
+                  channelId: channelId,
+                  channelType: 1,
+                }),
                 timeout: 15,
               })
-
-              const isOk = res.statusCode >= 200 && res.statusCode < 300
-              if (isOk) {
-                sentCount++
+              const cData = parseSuriJson(cRes)
+              steps.push({ step: 'import_contact', status: cRes.statusCode })
+              if (cRes.statusCode >= 200 && cRes.statusCode < 300) {
+                if (typeof cData === 'string') contactId = cData
+                else if (cData && cData.data)
+                  contactId =
+                    typeof cData.data === 'string' ? cData.data : cData.data.id || cData.data.Id
+                else if (cData && cData.id) contactId = cData.id
               } else {
-                lastErr = 'HTTP ' + res.statusCode
+                readableError = extractSuriError(cData, cRes.statusCode)
               }
-
-              // Registrar em whatsapp_messages
-              try {
-                const msgCol = $app.findCollectionByNameOrId('whatsapp_messages')
-                const logRec = new Record(msgCol)
-                logRec.set('provider', 'suri')
-                logRec.set('direction', 'outbound')
-                logRec.set('sender', suriPhone)
-                logRec.set('recipient', cleanPhone)
-                logRec.set('text', waText)
-                logRec.set('channel', 'WhatsApp')
-                logRec.set('event_type', isTest ? 'test_message' : 'broadcast_message')
-                logRec.set('status', isOk ? 'sent' : 'failed')
-                logRec.set('raw_payload', {
-                  post_id: post.id,
-                  is_test: isTest,
-                  status_code: res.statusCode,
-                })
-                $app.save(logRec)
-              } catch (_) {}
-            } catch (httpEx) {
-              lastErr = String(httpEx)
+            } catch (cEx) {
+              steps.push({ step: 'import_contact', error: String(cEx) })
+              readableError = 'Erro de requisição: ' + String(cEx)
             }
+
+            const sendAttempts = []
+            if (contactId) {
+              sendAttempts.push({
+                name: 'contacts_contactId_message',
+                url: suriEndpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/message',
+                body: { text: waText, message: waText },
+              })
+              sendAttempts.push({
+                name: 'contacts_contactId_messages',
+                url: suriEndpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/messages',
+                body: { text: waText, message: waText },
+              })
+              sendAttempts.push({
+                name: 'contacts_contactId_text',
+                url: suriEndpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/text',
+                body: { text: waText },
+              })
+            }
+            sendAttempts.push({
+              name: 'flow_hook_structured',
+              url: suriEndpoint + '/flow/hook?type=1000&channelId=' + encodeURIComponent(channelId),
+              body: {
+                phone: cleanPhone,
+                telefone: cleanPhone,
+                message: waText,
+                mensagem: waText,
+                data: { customer: { phone: cleanPhone, name: 'Aluno Comunidade' } },
+              },
+            })
+
+            for (const attempt of sendAttempts) {
+              try {
+                const res = $http.send({
+                  url: attempt.url,
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    Authorization: 'Bearer ' + cleanToken,
+                  },
+                  body: JSON.stringify(attempt.body),
+                  timeout: 20,
+                })
+                const data = parseSuriJson(res)
+                steps.push({
+                  step: attempt.name,
+                  url: attempt.url,
+                  status: res.statusCode,
+                  response: data,
+                })
+                if (res.statusCode >= 200 && res.statusCode < 300) {
+                  isOk = true
+                  break
+                } else {
+                  readableError = extractSuriError(data, res.statusCode)
+                }
+              } catch (reqEx) {
+                steps.push({ step: attempt.name, error: String(reqEx) })
+                readableError = 'Erro de requisição: ' + String(reqEx)
+              }
+            }
+
+            if (isOk) {
+              sentCount++
+            } else {
+              lastErr = readableError || 'erro desconhecido'
+            }
+
+            // Registrar em whatsapp_messages
+            try {
+              const msgCol = $app.findCollectionByNameOrId('whatsapp_messages')
+              const logRec = new Record(msgCol)
+              logRec.set('provider', 'suri')
+              logRec.set('direction', 'outbound')
+              logRec.set('sender', suriPhone)
+              logRec.set('recipient', cleanPhone)
+              logRec.set('text', waText)
+              logRec.set('channel', 'WhatsApp')
+              logRec.set('event_type', isTest ? 'test_message' : 'broadcast_message')
+              logRec.set('status', isOk ? 'sent' : 'failed')
+              logRec.set('raw_payload', {
+                post_id: post.id,
+                is_test: isTest,
+                contact_id: contactId,
+                readable_error: isOk ? '' : readableError,
+                steps: steps,
+              })
+              $app.save(logRec)
+            } catch (_) {}
           }
 
           whatsappResult.sent = sentCount > 0
