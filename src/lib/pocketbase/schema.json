@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T22:40:12.800Z",
+  "generatedAt": "2026-10-12T23:45:42.580Z",
   "collections": [
     {
       "name": "users",
@@ -8129,6 +8129,60 @@
         "CREATE INDEX idx_social_posts_date ON marketing_social_posts (data_agendada)",
         "CREATE INDEX idx_social_posts_status ON marketing_social_posts (status)"
       ]
+    },
+    {
+      "name": "attendance_records",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (@request.auth.role ?= \"admin_master\" || @request.auth.role ?= \"admin\" || @request.auth.role ?= \"professor\" || user = @request.auth.id)",
+        "view": "@request.auth.id != \"\" && (@request.auth.role ?= \"admin_master\" || @request.auth.role ?= \"admin\" || @request.auth.role ?= \"professor\" || user = @request.auth.id)",
+        "create": "@request.auth.id != \"\" && (@request.auth.role ?= \"admin_master\" || @request.auth.role ?= \"admin\" || @request.auth.role ?= \"professor\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.role ?= \"admin_master\" || @request.auth.role ?= \"admin\" || @request.auth.role ?= \"professor\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.role ?= \"admin_master\" || @request.auth.role ?= \"admin\" || @request.auth.role ?= \"professor\")"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "class",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "course_classes"
+        },
+        {
+          "name": "date",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["present", "absent", "late"]
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        }
+      ],
+      "indexes": []
     }
   ]
 }

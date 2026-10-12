@@ -71,8 +71,14 @@ import {
   listUserLessonProgress,
   listUserQuizAttempts,
   listMemberPosts,
+  getUserOnboarding,
+  dismissUserOnboarding,
+  evaluateUserOnboardingProgress,
+  completeUserOnboarding,
+  markWelcomeVideoWatched,
   type UpcomingLiveLessonItem,
 } from '@/services/community'
+import { OnboardingDashboardCard } from '@/components/community/OnboardingDashboardCard'
 import type {
   AchievementRecord,
   BadgeRecord,
@@ -87,6 +93,8 @@ import type {
   QuizAttemptRecord,
   QuizRecord,
   RewardRecord,
+  OnboardingStep,
+  UserOnboardingRecord,
 } from '@/types/community'
 
 export default function DashboardAluno() {
@@ -120,6 +128,38 @@ export default function DashboardAluno() {
   // Refresh animation para "Recomendado para você"
   const [recommendationSeed, setRecommendationSeed] = useState(0)
   const [isRefreshingRecs, setIsRefreshingRecs] = useState(false)
+
+  // Onboarding da comunidade (mesmo wiring do Index.tsx)
+  const [onboardingSteps, setOnboardingSteps] = useState<OnboardingStep[]>([])
+  const [onboardingPercent, setOnboardingPercent] = useState(0)
+  const [onboardingCompletedCount, setOnboardingCompletedCount] = useState(0)
+  const [onboardingRecord, setOnboardingRecord] = useState<UserOnboardingRecord | null>(null)
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false)
+  const [claimingOnboardingReward, setClaimingOnboardingReward] = useState(false)
+
+  const loadOnboardingData = async () => {
+    try {
+      const [evalResult, record] = await Promise.all([
+        evaluateUserOnboardingProgress(),
+        getUserOnboarding(),
+      ])
+      setOnboardingSteps(evalResult.steps)
+      setOnboardingCompletedCount(evalResult.completedCount)
+      setOnboardingPercent(evalResult.percent)
+      setOnboardingRecord(record)
+      if (record?.dismissed) {
+        setOnboardingDismissed(true)
+      }
+    } catch (onboardingErr) {
+      console.warn('Erro ao carregar onboarding:', onboardingErr)
+    }
+  }
+
+  useEffect(() => {
+    if (user?.id) {
+      void loadOnboardingData()
+    }
+  }, [user?.id])
 
   // Carregar dados
   const loadDashboardData = async () => {
@@ -437,6 +477,30 @@ export default function DashboardAluno() {
   // Verifica se o aluno é totalmente iniciante (estado vazio)
   const isFreshStudent = completedLessons.length === 0 && certificates.length === 0
 
+  // Dispensar onboarding (persistido em user_onboarding.dismissed, sem XP)
+  const handleDismissOnboarding = async () => {
+    setOnboardingDismissed(true)
+    await dismissUserOnboarding()
+    toast.info('Trilha de primeiros passos ocultada. Você pode visualizá-la a qualquer momento.')
+  }
+
+  // Resgatar bônus de +50 XP ao concluir a trilha
+  const handleClaimOnboardingReward = async () => {
+    setClaimingOnboardingReward(true)
+    try {
+      const completedIds = onboardingSteps.filter((s) => s.completed).map((s) => s.id)
+      const res = await completeUserOnboarding(completedIds)
+      toast.success(`Parabéns! Trilha de Onboarding concluída: +${res.xp_awarded} XP! 🚀`, {
+        icon: '🎉',
+      })
+      await loadOnboardingData()
+    } catch {
+      toast.error('Não foi possível resgatar o bônus de onboarding.')
+    } finally {
+      setClaimingOnboardingReward(false)
+    }
+  }
+
   // Cálculo da porcentagem global de conclusão do aluno
   const overallCompletedPct = useMemo(() => {
     if (lessons.length === 0) return 0
@@ -445,6 +509,28 @@ export default function DashboardAluno() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-28 md:pb-12">
+      {/* =========================================================================
+          0. TRILHA DE ONBOARDING (CARD EMBUTIDO)
+          Aparece ACIMA do perfil; oculto se dispensado ou concluído+resgatado.
+          ========================================================================= */}
+      {(!onboardingDismissed || !onboardingRecord?.reward_claimed) &&
+        onboardingSteps.length > 0 && (
+          <section aria-label="Trilha de Onboarding">
+            <OnboardingDashboardCard
+              steps={onboardingSteps}
+              percent={onboardingPercent}
+              completedCount={onboardingCompletedCount}
+              totalCount={onboardingSteps.length}
+              onboardingRecord={onboardingRecord}
+              claimingReward={claimingOnboardingReward}
+              userId={user?.id}
+              onDismiss={handleDismissOnboarding}
+              onClaimReward={handleClaimOnboardingReward}
+              onStepCompleted={() => void loadOnboardingData()}
+            />
+          </section>
+        )}
+
       {/* =========================================================================
           1. PERFIL DO ALUNO COMO CABEÇALHO PRINCIPAL
           Primeira coisa no topo do /dashboard: foto (avatar real ou iniciais em

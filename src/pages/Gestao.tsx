@@ -30,6 +30,7 @@ import { Store } from 'lucide-react'
 import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
+import { PainelPresencaTab } from '@/components/admin/PainelPresencaTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
@@ -138,11 +139,12 @@ export default function Gestao() {
         'funil',
         'origem-cadastros',
         'onboarding',
+        'presenca',
         'marketing-ai-tools',
       ]
     }
     if (isProfessor) {
-      return ['pedagogico', 'turmas', 'painel', 'chat']
+      return ['pedagogico', 'turmas', 'painel', 'presenca', 'chat']
     }
     if (isVendedor) {
       return [
@@ -907,6 +909,8 @@ export default function Gestao() {
       list.push({ label: 'Painel do Professor (Ao Vivo)', active: true })
     } else if (activeTab === 'pedagogico') {
       list.push({ label: 'Módulo Pedagógico', active: true })
+    } else if (activeTab === 'presenca') {
+      list.push({ label: 'Chamada & Presença', active: true })
     } else if (activeTab === 'funil') {
       list.push({ label: 'Funil de Conversão', active: true })
     } else if (activeTab === 'perfis-usuarios') {
@@ -1076,6 +1080,15 @@ export default function Gestao() {
           )}
           {(isAdminMaster || isProfessor) && (
             <TabsTrigger
+              value="presenca"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <UserCheck className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
+              Chamada & Presença
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isProfessor) && (
+            <TabsTrigger
               value="painel"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
             >
@@ -1239,6 +1252,15 @@ export default function Gestao() {
                 window.location.href = '/comunidade/admin?tab=checkout'
               }}
             />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA CHAMADA & PRESENÇA (FREQUÊNCIA POR TURMA/DATA) */}
+        {/* ============================================================== */}
+        {(isAdminMaster || isProfessor) && (
+          <TabsContent value="presenca" className="space-y-6">
+            <PainelPresencaTab classes={classes} />
           </TabsContent>
         )}
 
