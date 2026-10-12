@@ -2179,6 +2179,7 @@ routerAdd(
       const targetAudience =
         typeof body.target_audience === 'string' ? body.target_audience.trim() : ''
       const level = typeof body.level === 'string' ? body.level.trim() : 'Intermediário'
+      const categoryFromUser = typeof body.category === 'string' ? body.category.trim() : ''
       const saveDirectly = Boolean(body.save)
 
       if (!objective) {
@@ -2340,19 +2341,69 @@ routerAdd(
       let savedRecordId = null
       if (saveDirectly) {
         try {
-          const tracksCol = $app.findCollectionByNameOrId('learning_tracks')
-          const trackRec = new Record(tracksCol)
-          trackRec.set('title', parsedTrack.title || 'Nova Trilha de Aprendizagem')
-          trackRec.set('description', parsedTrack.description || objective)
-          trackRec.set('target_audience', parsedTrack.target_audience || targetAudience || '')
-          trackRec.set('level', parsedTrack.level || level || 'Intermediário')
-          trackRec.set('category', parsedTrack.category || 'Geral')
-          trackRec.set('courses', finalCourses)
-          trackRec.set('is_ai_generated', true)
-          trackRec.set('is_template', false)
-          trackRec.set('user', authUser.id)
-          $app.save(trackRec)
-          savedRecordId = trackRec.id
+          const targetTitle = String(parsedTrack.title || 'Nova Trilha de Aprendizagem').trim()
+          const normTargetTitle = targetTitle.toLowerCase()
+
+          // Proteção contra duplicação: verificar se já existe trilha ativa com mesmo user + title
+          let existingRec = null
+          try {
+            const userTracks = $app.findRecordsByFilter(
+              'learning_tracks',
+              'user = {:user} && is_template = false',
+              '-created',
+              100,
+              0,
+              { user: authUser.id },
+            )
+            for (let k = 0; k < userTracks.length; k++) {
+              const curTitle = String(userTracks[k].getString('title') || '')
+                .toLowerCase()
+                .trim()
+              if (curTitle === normTargetTitle) {
+                existingRec = userTracks[k]
+                break
+              }
+            }
+          } catch (findErr) {
+            console.log('Aviso na busca de trilha existente:', String(findErr))
+          }
+
+          if (existingRec) {
+            // Atualizar registro existente em vez de criar duplicado
+            existingRec.set('title', targetTitle)
+            existingRec.set('description', parsedTrack.description || objective)
+            existingRec.set('target_audience', parsedTrack.target_audience || targetAudience || '')
+            existingRec.set('level', parsedTrack.level || level || 'Intermediário')
+            const chosenCat =
+              categoryFromUser ||
+              (parsedTrack.category && parsedTrack.category !== 'Geral'
+                ? parsedTrack.category
+                : 'Tecnologia & Dados')
+            existingRec.set('category', chosenCat)
+            existingRec.set('courses', finalCourses)
+            existingRec.set('is_ai_generated', true)
+            $app.save(existingRec)
+            savedRecordId = existingRec.id
+          } else {
+            const tracksCol = $app.findCollectionByNameOrId('learning_tracks')
+            const trackRec = new Record(tracksCol)
+            trackRec.set('title', targetTitle)
+            trackRec.set('description', parsedTrack.description || objective)
+            trackRec.set('target_audience', parsedTrack.target_audience || targetAudience || '')
+            trackRec.set('level', parsedTrack.level || level || 'Intermediário')
+            const chosenCat =
+              categoryFromUser ||
+              (parsedTrack.category && parsedTrack.category !== 'Geral'
+                ? parsedTrack.category
+                : 'Tecnologia & Dados')
+            trackRec.set('category', chosenCat)
+            trackRec.set('courses', finalCourses)
+            trackRec.set('is_ai_generated', true)
+            trackRec.set('is_template', false)
+            trackRec.set('user', authUser.id)
+            $app.save(trackRec)
+            savedRecordId = trackRec.id
+          }
         } catch (saveErr) {
           console.log('Aviso ao salvar trilha no banco:', String(saveErr))
         }

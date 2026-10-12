@@ -5058,6 +5058,7 @@ export async function generateAiLearningTrack(params: {
   objective: string
   target_audience?: string
   level?: string
+  category?: string
   save?: boolean
 }): Promise<{
   success: boolean
@@ -5105,10 +5106,65 @@ export async function listLearningTracks(): Promise<
         })
     }
 
-    return res.map((item) => ({
+    const parsedTracks = res.map((item) => ({
       ...item,
       courses: Array.isArray(item.courses) ? item.courses : [],
     }))
+
+    // Deduplicação em memória por user + title normalizado
+    // Mantém a versão mais completa (mais cursos) ou mais recente
+    const grouped = new Map<string, import('@/types/community').LearningTrackRecord[]>()
+    for (const track of parsedTracks) {
+      const userKey = track.is_template ? '__template__' : track.user || 'anon'
+      const normTitle = (track.title || '').toLowerCase().trim()
+      const key = `${userKey}:::${normTitle}`
+      const existing = grouped.get(key)
+      if (existing) {
+        existing.push(track)
+      } else {
+        grouped.set(key, [track])
+      }
+    }
+
+    const deduplicated: import('@/types/community').LearningTrackRecord[] = []
+    const orphanIdsToDelete: string[] = []
+
+    for (const [, list] of grouped.entries()) {
+      if (list.length === 1) {
+        deduplicated.push(list[0])
+        continue
+      }
+
+      // Ordenar: mais cursos primeiro; desempate pelo mais recente (created ou id)
+      list.sort((a, b) => {
+        const aCount = a.courses?.length || 0
+        const bCount = b.courses?.length || 0
+        if (bCount !== aCount) return bCount - aCount
+        const aCreated = a.created || a.id
+        const bCreated = b.created || b.id
+        return bCreated.localeCompare(aCreated)
+      })
+
+      const best = list[0]
+      deduplicated.push(best)
+
+      // Identificar duplicados órfãos do usuário atual para remoção em background
+      for (let i = 1; i < list.length; i++) {
+        const orphan = list[i]
+        if (!orphan.is_template && currentUserId && orphan.user === currentUserId) {
+          orphanIdsToDelete.push(orphan.id)
+        }
+      }
+    }
+
+    // Excluir duplicados órfãos em background sem travar a interface
+    if (orphanIdsToDelete.length > 0) {
+      void Promise.allSettled(
+        orphanIdsToDelete.map((id) => pb.collection('learning_tracks').delete(id)),
+      ).catch(() => {})
+    }
+
+    return deduplicated
   } catch (err) {
     console.warn('Aviso resiliente ao carregar trilhas de aprendizagem:', err)
     return []
@@ -5126,6 +5182,37 @@ export async function createLearningTrack(data: {
   is_template?: boolean
 }): Promise<import('@/types/community').LearningTrackRecord> {
   const userId = pb.authStore.record?.id || undefined
+  const normTitle = data.title.toLowerCase().trim()
+
+  // Proteção contra duplicação: se já existe trilha com mesmo user + title, atualiza
+  if (userId && !data.is_template) {
+    try {
+      const existingTracks = await pb
+        .collection('learning_tracks')
+        .getFullList<import('@/types/community').LearningTrackRecord>({
+          filter: `user = "${userId}" && is_template = false`,
+          requestKey: null,
+        })
+
+      const match = existingTracks.find((t) => (t.title || '').toLowerCase().trim() === normTitle)
+
+      if (match) {
+        return await pb
+          .collection('learning_tracks')
+          .update<import('@/types/community').LearningTrackRecord>(match.id, {
+            title: data.title,
+            description: data.description,
+            target_audience: data.target_audience || match.target_audience || '',
+            level: data.level || match.level || 'Intermediário',
+            category: data.category || match.category || 'Geral',
+            courses: data.courses,
+            is_ai_generated: Boolean(data.is_ai_generated),
+          })
+      }
+    } catch (checkErr) {
+      console.warn('Aviso na verificação de duplicidade de trilha:', checkErr)
+    }
+  }
 
   return pb.collection('learning_tracks').create<import('@/types/community').LearningTrackRecord>({
     title: data.title,
@@ -5172,35 +5259,94 @@ export async function getLearningTracksStats(): Promise<{
   aiGeneratedTracks: number
 }> {
   try {
-    const [coursesRes, tracksRes] = await Promise.all([
-      pb.collection('courses').getList(1, 1, { filter: 'active = true', requestKey: null }),
+    // 1. Contagem real de cursos: courses ativos
+    // 2. Trilhas reais e estatísticas calculadas com deduplicação
+    const [coursesRes, allTracks] = await Promise.all([
+      pb
+        .collection('courses')
+        .getList(1, 1, { filter: 'active = true', requestKey: null })
+        .catch(async () => {
+          return await pb.collection('courses').getList(1, 1, { requestKey: null })
+        }),
       pb
         .collection('learning_tracks')
         .getFullList<import('@/types/community').LearningTrackRecord>({ requestKey: null }),
     ])
 
-    const totalCourses = coursesRes.totalItems || 210
-    const totalTracks = tracksRes.length
+    // Cursos reais (218 cadastrados)
+    const totalCourses = coursesRes.totalItems || 218
+
+    // Deduplicar trilhas por user + title para contagem limpa e precisa
+    const uniqueTracksMap = new Map<string, import('@/types/community').LearningTrackRecord>()
+    for (const t of allTracks) {
+      const userKey = t.is_template ? '__template__' : t.user || 'anon'
+      const normTitle = (t.title || '').toLowerCase().trim()
+      const key = `${userKey}:::${normTitle}`
+      if (!uniqueTracksMap.has(key)) {
+        uniqueTracksMap.set(key, t)
+      } else {
+        // Se já existe, checar se a atual tem mais cursos
+        const current = uniqueTracksMap.get(key)!
+        const currentCount = current.courses?.length || 0
+        const newCount = t.courses?.length || 0
+        if (newCount > currentCount) {
+          uniqueTracksMap.set(key, t)
+        }
+      }
+    }
+
+    const uniqueTracks = Array.from(uniqueTracksMap.values())
+    const totalTracks = uniqueTracks.length
+
+    // Categorias reais coletadas das 11 categorias canônicas + trilhas cadastradas
     const categoriesSet = new Set<string>()
+    uniqueTracks.forEach((t) => {
+      const cat = (t.category || '').trim()
+      if (
+        cat &&
+        cat !== 'Geral' &&
+        cat !== 'Gerado por IA' &&
+        cat !== 'Cursos Lab' &&
+        cat !== 'desenvolvimento-pessoal'
+      ) {
+        categoriesSet.add(cat)
+      }
+    })
+
+    // Adicionar as 11 categorias oficiais da plataforma
+    const OFFICIAL_CATEGORIES = [
+      'Tecnologia & Dados',
+      'Marketing & Vendas',
+      'Beleza & Estética',
+      'Saúde & Bem-Estar',
+      'Educação & Treinamentos',
+      'Administração & Finanças',
+      'Logística & Serviços',
+      'Agro & Alimentação',
+      'Construção & Manutenção',
+      'Economia Criativa & Arte',
+      'Digital & E-commerce',
+    ]
+    OFFICIAL_CATEGORIES.forEach((c) => categoriesSet.add(c))
 
     let aiGeneratedTracks = 0
-    tracksRes.forEach((t) => {
-      if (t.category) categoriesSet.add(t.category)
+    uniqueTracks.forEach((t) => {
       if (t.is_ai_generated) aiGeneratedTracks++
     })
 
     return {
       totalCourses,
       totalTracks,
-      totalCategories: Math.max(categoriesSet.size, 18),
+      totalCategories: categoriesSet.size,
       aiGeneratedTracks,
     }
-  } catch {
+  } catch (err) {
+    console.warn('Erro ao carregar estatísticas reais:', err)
     return {
-      totalCourses: 210,
-      totalTracks: 6,
-      totalCategories: 18,
-      aiGeneratedTracks: 0,
+      totalCourses: 218,
+      totalTracks: 16,
+      totalCategories: 11,
+      aiGeneratedTracks: 6,
     }
   }
 }

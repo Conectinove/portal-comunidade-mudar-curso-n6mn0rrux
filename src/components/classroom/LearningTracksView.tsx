@@ -57,6 +57,21 @@ const TARGET_AUDIENCES = [
 
 const LEVELS = ['Iniciante', 'Intermediário', 'Avançado', 'Completo']
 
+// Categorias oficiais reais da plataforma (sem 'Gerado por IA', 'Geral', 'Cursos Lab' ou 'desenvolvimento-pessoal')
+export const CATEGORIAS_TRILHAS_REAIS = [
+  'Tecnologia & Dados',
+  'Marketing & Vendas',
+  'Beleza & Estética',
+  'Saúde & Bem-Estar',
+  'Educação & Treinamentos',
+  'Administração & Finanças',
+  'Logística & Serviços',
+  'Agro & Alimentação',
+  'Construção & Manutenção',
+  'Economia Criativa & Arte',
+  'Digital & E-commerce',
+] as const
+
 export interface LearningTracksViewProps {
   onSelectCourse?: (courseId: string) => void
 }
@@ -77,11 +92,13 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
   const [confetti, setConfetti] = useState(false)
   const [completedLessonCourseIds, setCompletedLessonCourseIds] = useState<Set<string>>(new Set())
 
-  // Formulário da aba "Criar com IA"
+  // Formulário da aba "Criar com IA" / Configurar Nova Trilha
   const [objective, setObjective] = useState('')
   const [selectedAudience, setSelectedAudience] = useState('Jovem Primeiro Emprego')
   const [selectedLevel, setSelectedLevel] = useState('Intermediário')
+  const [selectedCategory, setSelectedCategory] = useState<string>('Tecnologia & Dados')
   const [isGenerating, setIsGenerating] = useState(false)
+  const [lastGeneratedAt, setLastGeneratedAt] = useState<number>(0)
   const [generationError, setGenerationError] = useState<string | null>(null)
 
   // Modais de Visualização e Confirmação
@@ -132,7 +149,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     void loadTracksData()
   }, [])
 
-  // Geração com IA
+  // Geração com IA com Debounce e proteção de duplo clique
   const handleGenerateTrack = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
     if (!objective.trim()) {
@@ -145,6 +162,13 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
       return
     }
 
+    // Debounce: impedir cliques repetidos em menos de 2.5 segundos ou se já estiver gerando
+    const now = Date.now()
+    if (isGenerating || (lastGeneratedAt && now - lastGeneratedAt < 2500)) {
+      return
+    }
+
+    setLastGeneratedAt(now)
     setIsGenerating(true)
     setGenerationError(null)
 
@@ -153,6 +177,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
         objective: objective.trim(),
         target_audience: selectedAudience,
         level: selectedLevel,
+        category: selectedCategory,
         save: true,
       })
 
@@ -425,6 +450,30 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 </div>
               </div>
 
+              {/* Categoria Oficial Higienizada (sem 'Geral', 'Gerado por IA', 'Cursos Lab' ou 'desenvolvimento-pessoal') */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <span className="text-sm">🏷️</span> Categoria da Trilha
+                </Label>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {CATEGORIAS_TRILHAS_REAIS.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={cn(
+                        'rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition-all border shadow-2xs',
+                        selectedCategory === cat
+                          ? 'border-purple-600 bg-purple-600 text-white'
+                          : 'border-violet-200 dark:border-violet-800 bg-card text-foreground/80 hover:border-purple-400',
+                      )}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Nível do Aluno */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
@@ -449,12 +498,12 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 </div>
               </div>
 
-              {/* Botão de Geração com Gradiente Oficial */}
+              {/* Botão de Geração com Gradiente Oficial e Proteção Debounce/Loading */}
               <div className="pt-1">
                 <Button
                   type="submit"
                   disabled={isGenerating || !objective.trim()}
-                  className="w-full sm:w-auto h-9 px-5 rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white font-black text-xs shadow-xs gap-1.5"
+                  className="w-full sm:w-auto h-9 px-5 rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white font-black text-xs shadow-xs gap-1.5 disabled:opacity-50"
                 >
                   {isGenerating ? (
                     <>
@@ -464,7 +513,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                   ) : (
                     <>
                       <Sparkles className="h-3.5 w-3.5" />
-                      Gerar Trilha com IA
+                      Gerar Trilha Inteligente
                     </>
                   )}
                 </Button>
@@ -566,24 +615,26 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
               {savedTracks.map((track) => (
                 <Surface
                   key={track.id}
-                  className="group relative p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/60 shadow-xs flex flex-col justify-between space-y-3 hover:border-violet-400 transition-all bg-card"
+                  className="group relative p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/60 shadow-xs h-full flex flex-col hover:border-violet-400 transition-all bg-card"
                 >
-                  <div className="space-y-2">
-                    {/* Faixa Superior: Ícone + Título + Ações em Hover */}
+                  <div className="space-y-2.5">
+                    {/* Faixa Superior: Ícone + Título + Ações */}
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="h-8 w-8 rounded-xl bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 flex items-center justify-center text-base shrink-0 shadow-2xs">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span className="h-8 w-8 rounded-xl bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 flex items-center justify-center text-base shrink-0 shadow-2xs mt-0.5">
                           🧠
                         </span>
                         <div className="min-w-0">
                           <h3
-                            className="text-xs font-black text-foreground tracking-tight truncate"
+                            className="text-xs font-black text-foreground tracking-tight line-clamp-2 min-h-[2.75rem] flex items-center leading-snug"
                             title={track.title}
                           >
                             {track.title}
                           </h3>
-                          <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-muted-foreground">
-                            <span>{track.courses?.length || 0} cursos</span>
+                          <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-muted-foreground pt-0.5">
+                            <span className="font-semibold">
+                              {track.courses?.length || 0} cursos
+                            </span>
                             {track.is_ai_generated && (
                               <>
                                 <span>·</span>
@@ -641,13 +692,13 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">
+                    <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2 min-h-[2.5rem]">
                       {track.description}
                     </p>
                   </div>
 
-                  {/* Sequência de Cursos em Pílulas Compactas Conectadas */}
-                  <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 space-y-1.5">
+                  {/* Sequência de Cursos em Pílulas Compactas Conectadas na base */}
+                  <div className="mt-auto pt-3 border-t border-violet-100 dark:border-violet-900/40 space-y-1.5">
                     <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <BookOpen className="h-2.5 w-2.5" />
@@ -697,25 +748,26 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
           {templateTracks.map((tpl) => (
             <Surface
               key={tpl.id}
-              className="group p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 shadow-xs flex flex-col justify-between space-y-3 hover:border-violet-400 transition-all bg-card"
+              className="group p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 shadow-xs h-full flex flex-col hover:border-violet-400 transition-all bg-card"
             >
-              <div className="space-y-2">
+              <div className="space-y-2.5">
+                {/* Topo: Ícone + Título com altura fixa de ~2.75rem e line-clamp-2 */}
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-2xl shrink-0">{getTemplateEmoji(tpl.title)}</span>
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span className="text-2xl shrink-0 mt-0.5">{getTemplateEmoji(tpl.title)}</span>
                     <div className="min-w-0">
                       <h3
-                        className="text-xs font-black text-foreground tracking-tight truncate"
+                        className="text-xs font-black text-foreground tracking-tight line-clamp-2 min-h-[2.75rem] flex items-center leading-snug"
                         title={tpl.title}
                       >
                         {tpl.title}
                       </h3>
-                      <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-muted-foreground">
-                        <span>{tpl.courses?.length || 0} cursos</span>
+                      <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-muted-foreground pt-0.5">
+                        <span className="font-semibold">{tpl.courses?.length || 0} cursos</span>
                         {tpl.category && (
                           <>
                             <span>·</span>
-                            <span>{tpl.category}</span>
+                            <span className="truncate max-w-[150px]">{tpl.category}</span>
                           </>
                         )}
                       </div>
@@ -727,12 +779,13 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                   </span>
                 </div>
 
-                <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">
+                {/* Descrição com altura padronizada e line-clamp-2 */}
+                <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2 min-h-[2.5rem]">
                   {tpl.description}
                 </p>
 
                 {/* Badges de Público e Nível compactos */}
-                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                <div className="flex items-center gap-1.5 flex-wrap min-h-[1.5rem]">
                   {tpl.target_audience && (
                     <span className="rounded-full bg-violet-600/10 text-violet-700 dark:bg-violet-950 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800 px-2 py-0.5 text-[9px] font-black truncate max-w-[140px]">
                       {tpl.target_audience}
@@ -746,20 +799,20 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 </div>
               </div>
 
-              {/* Botão Ver Preview compacto */}
-              <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40">
+              {/* Rodapé alinhado na base via mt-auto */}
+              <div className="mt-auto pt-3 border-t border-violet-100 dark:border-violet-900/40">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setPreviewTrack(tpl)}
-                  className="w-full rounded-xl border-violet-300 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 h-7 text-xs font-black gap-1 shadow-2xs"
+                  className="w-full rounded-xl border-violet-300 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 h-8 text-xs font-black gap-1 shadow-2xs"
                 >
-                  <Eye className="h-3 w-3" />
+                  <Eye className="h-3.5 w-3.5" />
                   Ver preview
                 </Button>
               </div>
             </Surface>
-          ))}
+          ))}{' '}
         </div>
       )}
 
