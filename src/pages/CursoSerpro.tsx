@@ -312,6 +312,13 @@ export default function CursoSerpro() {
 
           <div className="flex items-center gap-3">
             <Link
+              to="/catalogo"
+              className="hidden sm:inline-flex items-center gap-1 font-bold text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-violet-500" />
+              Catálogo de Cursos
+            </Link>
+            <Link
               to="/matricula/serpro"
               className="gradient-button hidden sm:inline-flex items-center gap-1.5 text-xs font-black py-2.5 px-4 rounded-xl shadow-md"
             >

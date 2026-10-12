@@ -721,6 +721,13 @@ export default function Layout() {
 
           <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-bold">
             <Link
+              to="/catalogo"
+              className="font-black text-[#7C3AED] dark:text-[#C4B5FD] hover:underline"
+            >
+              Catálogo de Cursos
+            </Link>
+            <span>·</span>
+            <Link
               to="/curso/serpro"
               className="font-black text-[#7C3AED] dark:text-[#C4B5FD] hover:underline"
             >
