@@ -100,7 +100,7 @@ export default function TelaPublicaAluno() {
       <header className="border-b bg-card/80 backdrop-blur sticky top-0 z-30">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <BrandLogo variant="horizontal" size="sm" className="h-8" />
+            <BrandLogo variant="responsive" size="sm" />
             <div className="hidden sm:block border-l pl-3 border-border/80">
               <span className="text-xs font-black tracking-tight block">Área Pública do Aluno</span>
               <span className="text-[10px] text-muted-foreground block -mt-0.5">
@@ -410,8 +410,8 @@ export default function TelaPublicaAluno() {
         <div className="flex justify-center mb-1">
           <BrandLogo
             variant="horizontal"
-            size="sm"
-            className="h-6 opacity-80 hover:opacity-100 transition-opacity"
+            size="xs"
+            className="opacity-80 hover:opacity-100 transition-opacity"
           />
         </div>
         <p className="font-semibold">{BRAND_INFO.legalEntity}</p>

@@ -323,10 +323,10 @@ export default function Layout() {
         <div className="header-inner">
           <Link
             to="/comunidade"
-            className="group flex items-center gap-2.5 transition focus:outline-hidden"
+            className="group flex shrink-0 items-center gap-2 transition focus:outline-hidden pr-2"
             aria-label="Portal MudarCurso.com.br"
           >
-            <BrandLogo variant="horizontal" size="md" interactive={true} className="h-9 sm:h-10" />
+            <BrandLogo variant="responsive" size="md" interactive={true} />
           </Link>
 
           {/* Navegação Desktop completa (>1024px) */}
@@ -380,16 +380,12 @@ export default function Layout() {
             <PwaInstallButton variant="header" />
 
             <button
-              className="theme-button"
+              className="theme-button hidden xs:inline-flex"
               onClick={() => setDark((value) => !value)}
               aria-label="Alternar Tema"
             >
               <span className="relative h-4 w-4">
-                {dark ? (
-                  <Sun className="absolute h-4 w-4" />
-                ) : (
-                  <Moon className="absolute h-4 w-4" />
-                )}
+                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </span>
               <span className="hidden xl:inline">Alternar Tema</span>
             </button>
@@ -481,7 +477,7 @@ export default function Layout() {
               <>
                 <Link
                   to="/comunidade/configuracoes"
-                  className="icon-button"
+                  className="icon-button hidden sm:inline-flex"
                   aria-label="Configurações"
                 >
                   <Settings />
@@ -489,7 +485,7 @@ export default function Layout() {
 
                 <Popover>
                   <PopoverTrigger asChild>
-                    <button className="profile-button">
+                    <button className="profile-button" aria-label="Menu do perfil">
                       <MemberAvatar user={user} size="sm" />
                       <span className="hidden xl:block">
                         {user.name?.split(' ')[0] || 'Perfil'}
@@ -702,7 +698,7 @@ export default function Layout() {
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3 text-center md:text-left">
             <Link to="/comunidade" className="inline-flex items-center focus:outline-hidden">
-              <BrandLogo variant="horizontal" size="sm" interactive={true} className="h-7" />
+              <BrandLogo variant="horizontal" size="sm" interactive={true} />
             </Link>
             <div className="flex items-center gap-2 pl-2 border-l border-violet-200 dark:border-[#38316c] font-semibold text-[11px]">
               <span className="font-display font-black text-foreground tracking-tight">

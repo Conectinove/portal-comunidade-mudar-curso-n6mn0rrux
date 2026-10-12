@@ -75,7 +75,7 @@ export default function ValidarCertificado() {
           </Link>
 
           <div className="flex flex-col items-center justify-center gap-2 pt-1">
-            <BrandLogo variant="horizontal" size="lg" className="h-10 sm:h-12" />
+            <BrandLogo variant="horizontal" size="lg" />
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 text-xs font-bold border border-violet-200 dark:border-violet-800">
               <ShieldCheck className="h-4 w-4" />
               Autenticação &amp; Verificação de Registro Acadêmico

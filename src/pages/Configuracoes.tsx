@@ -289,7 +289,6 @@ export default function Configuracoes() {
                       size="sm"
                       interactive={true}
                       glowTone={seasonalGlowTone}
-                      className="h-8"
                     />
                   </div>
                   <div className="text-xs">

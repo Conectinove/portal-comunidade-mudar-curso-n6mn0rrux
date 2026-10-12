@@ -185,7 +185,7 @@ export default function Login() {
         <div className="login-art">
           <div className="relative z-10 max-w-lg">
             <div className="flex items-center gap-3">
-              <BrandLogo variant="white" size="lg" interactive={true} className="h-14" />
+              <BrandLogo variant="white" size="lg" interactive={true} />
             </div>
             <p className="overline mt-12 !text-[#F472B6] font-bold tracking-widest">
               {BRAND_INFO.taglineUpper}
@@ -221,7 +221,7 @@ export default function Login() {
         <div className="login-form-panel">
           <div className="mx-auto w-full max-w-md">
             <div className="mb-8 flex items-center justify-between lg:hidden">
-              <BrandLogo variant="horizontal" size="md" interactive={true} className="h-9" />
+              <BrandLogo variant="responsive" size="md" interactive={true} />
             </div>
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-900/40">
               <GraduationCap />

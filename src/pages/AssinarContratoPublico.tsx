@@ -116,7 +116,7 @@ export function AssinarContratoPublico() {
         {/* Cabeçalho do Portal */}
         <div className="text-center space-y-2">
           <div className="flex justify-center">
-            <BrandLogo variant="horizontal" size="md" href="/" className="h-10" />
+            <BrandLogo variant="horizontal" size="md" href="/" />
           </div>
           <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
             Portal Oficial de Assinatura Eletrônica Segura de Contratos

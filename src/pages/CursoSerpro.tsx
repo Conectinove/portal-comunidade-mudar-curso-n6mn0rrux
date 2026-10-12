@@ -298,8 +298,8 @@ export default function CursoSerpro() {
       {/* 1. Header Fixo com Branding MudarCurso */}
       <header className="border-b bg-card/85 backdrop-blur sticky top-0 z-40 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link to="/comunidade" className="flex items-center gap-3">
-            <BrandLogo variant="horizontal" size="sm" className="h-8" />
+          <Link to="/comunidade" className="flex items-center gap-2 sm:gap-3">
+            <BrandLogo variant="responsive" size="sm" />
             <div className="hidden md:block border-l pl-3 border-border/80">
               <span className="text-[11px] font-black uppercase text-violet-700 dark:text-violet-300 block">
                 Formação SERPRÓ
@@ -1144,7 +1144,7 @@ export default function CursoSerpro() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <BrandLogo variant="horizontal" size="sm" className="h-7" />
+              <BrandLogo variant="horizontal" size="sm" />
               <div className="border-l pl-3 border-border/80">
                 <span className="font-bold text-foreground block">{BRAND_INFO.legalEntity}</span>
                 <span className="text-[11px] text-muted-foreground block">

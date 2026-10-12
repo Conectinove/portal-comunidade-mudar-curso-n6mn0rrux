@@ -32,16 +32,83 @@ export const BRAND_INFO = {
   legalEntity: 'MudarCurso · Comunidade & Plataforma Educacional',
 } as const
 
+/**
+ * Componente vetorial inline do Símbolo da Marca (Seta neon + pessoas)
+ * Renderizado de forma vetorial cristalina com proporção 1:1 e viewBox calibrado.
+ */
+export const BrandSymbolIcon: React.FC<{
+  className?: string
+  glow?: boolean
+}> = ({ className, glow = true }) => {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      className={cn('aspect-square shrink-0 select-none overflow-visible', className)}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="bsArrowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#9333EA" />
+          <stop offset="50%" stopColor="#7C3AED" />
+          <stop offset="100%" stopColor="#4F46E5" />
+        </linearGradient>
+        {glow && (
+          <filter id="bsNeonGlow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="2.5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        )}
+      </defs>
+
+      {/* Seta Chevron Neon */}
+      <path
+        d="M 20 12 L 52 12 L 90 50 L 52 88 L 20 88 L 58 50 Z"
+        fill="url(#bsArrowGrad)"
+        filter={glow ? 'url(#bsNeonGlow)' : undefined}
+        stroke="#C4B5FD"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+
+      {/* Círculo com pessoas da comunidade */}
+      <g transform="translate(34, 50)">
+        <circle cx="0" cy="0" r="24" fill="#0F0B1F" stroke="#C4B5FD" strokeWidth="2.6" />
+        {/* Pessoa central */}
+        <circle cx="0" cy="-5" r="5.2" fill="#FFFFFF" />
+        <path d="M -8.5 10.5 C -8.5 5.5 -4.2 3 0 3 C 4.2 3 8.5 5.5 8.5 10.5 Z" fill="#FFFFFF" />
+        {/* Pessoa esquerda */}
+        <circle cx="-10.5" cy="-2.5" r="3.6" fill="#C4B5FD" />
+        <path
+          d="M -15.5 10.5 C -15.5 7 -13 5 -10.5 5 C -8.8 5 -7.2 5.8 -6.3 7 C -7.5 8 -8.3 9.2 -8.6 10.5 Z"
+          fill="#C4B5FD"
+        />
+        {/* Pessoa direita */}
+        <circle cx="10.5" cy="-2.5" r="3.6" fill="#C4B5FD" />
+        <path
+          d="M 15.5 10.5 C 15.5 7 13 5 10.5 5 C 8.8 5 7.2 5.8 6.3 7 C 7.5 8 8.3 9.2 8.6 10.5 Z"
+          fill="#C4B5FD"
+        />
+      </g>
+    </svg>
+  )
+}
+
 export interface BrandLogoProps extends React.HTMLAttributes<HTMLElement> {
   /**
    * Variante da logo:
    * - 'horizontal': logo oficial horizontal (símbolo + mudar curso .com.br)
-   * - 'icon': apenas o símbolo/ícone (chevron "7" com o círculo de comunidade)
-   * - 'square': formato avatar/quadrado com fundo lilás oficial
+   * - 'icon': apenas o símbolo/ícone vetorial da seta neon + círculo
+   * - 'responsive': mostra o símbolo no mobile (<640px) e a logo completa no desktop (ou wordmark compacto)
+   * - 'square': formato avatar/quadrado com fundo escuro oficial #0F0B1F
    * - 'white': versão mono branca com transparência para fundos escuros / gradiente roxo→rosa
    * - 'stacked': símbolo acima com o texto mudarcurso.com.br centralizado
    */
-  variant?: 'horizontal' | 'icon' | 'square' | 'white' | 'stacked'
+  variant?: 'horizontal' | 'icon' | 'responsive' | 'square' | 'white' | 'stacked'
   /** Tamanho predefinido */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
   /** Exibe também a legenda/domínio complementar abaixo quando aplicável */
@@ -66,18 +133,19 @@ export interface BrandLogoProps extends React.HTMLAttributes<HTMLElement> {
    * Tom sazonal ou personalizado do glow de hover e da animação de entrada:
    * - 'violet' (ou 'default'): Tom padrão oficial da marca (rgba(109,40,217,0.35))
    * - 'pink' (ou 'rosa'): Tom sazonal de lançamento de turmas (rgba(219,39,119,0.38))
-   * Se omitido, consulta automaticamente a configuração central `BRAND_SEASONAL_CONFIG`
-   * (mantendo violeta por padrão, ativando rosa quando a temporada de lançamento estiver ligada).
    */
   glowTone?: BrandGlowTone
 }
 
-const SIZE_MAP: Record<NonNullable<BrandLogoProps['size']>, { h: string; imgH: string }> = {
-  xs: { h: 'h-6', imgH: 'h-6' },
-  sm: { h: 'h-8', imgH: 'h-8' },
-  md: { h: 'h-10', imgH: 'h-10' },
-  lg: { h: 'h-12', imgH: 'h-12' },
-  xl: { h: 'h-16', imgH: 'h-16' },
+const SIZE_MAP: Record<
+  NonNullable<BrandLogoProps['size']>,
+  { h: string; imgH: string; iconH: string }
+> = {
+  xs: { h: 'h-6', imgH: 'h-6', iconH: 'h-6 w-6' },
+  sm: { h: 'h-7 sm:h-8', imgH: 'h-7 sm:h-8', iconH: 'h-7 w-7' },
+  md: { h: 'h-8 sm:h-9 md:h-10', imgH: 'h-8 sm:h-9 md:h-10', iconH: 'h-8 w-8 sm:h-9 sm:w-9' },
+  lg: { h: 'h-10 sm:h-12', imgH: 'h-10 sm:h-12', iconH: 'h-10 w-10 sm:h-12 sm:w-12' },
+  xl: { h: 'h-12 sm:h-16', imgH: 'h-12 sm:h-16', iconH: 'h-12 w-12 sm:h-16 sm:w-16' },
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
@@ -102,16 +170,14 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   const glowStyle = BRAND_GLOW_STYLES[activeToneKey]
 
   // Micro-interação de hover profissional conforme o tom sazonal:
-  // - Violeta padrão: rgba(109,40,217,0.35)
-  // - Rosa lançamento: rgba(219,39,119,0.38)
   const interactiveEffectClasses = isInteractive
-    ? cn('cursor-pointer hover:scale-105 active:scale-95', glowStyle.hoverFilterClass)
+    ? cn('cursor-pointer hover:scale-[1.02] active:scale-[0.98]', glowStyle.hoverFilterClass)
     : ''
 
   const entranceAnimationClass = animateEntrance ? glowStyle.animateEntranceClass : ''
 
   const baseImageClasses = cn(
-    'w-auto object-contain select-none transition-all duration-300 ease-out',
+    'w-auto max-w-none object-contain select-none transition-all duration-300 ease-out',
     entranceAnimationClass,
     sizeClasses.imgH,
     interactiveEffectClasses,
@@ -119,58 +185,96 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   )
 
   const content = (() => {
-    // 1. SÍMBOLO PURO (ícone SVG vetorial com seta neon roxa + 3 pessoas da comunidade)
+    // 1. SÍMBOLO PURO (ícone SVG vetorial cristalino com seta neon roxa + pessoas da comunidade)
     if (variant === 'icon') {
       return (
         <div
           className={cn(
-            'relative inline-flex items-center justify-center shrink-0 aspect-square rounded-xl transition-all duration-300 ease-out overflow-hidden',
-            sizeClasses.h,
+            'relative inline-flex items-center justify-center shrink-0 aspect-square transition-all duration-300 ease-out',
+            sizeClasses.iconH,
             isInteractive && 'hover:scale-105 active:scale-95',
           )}
         >
-          <img
-            src={BRAND_ASSETS.avatarNeon}
-            alt={alt}
-            className={cn(
-              'w-full h-full object-cover rounded-xl transition-transform duration-300',
-              glowStyle.iconDropShadowClass,
-              entranceAnimationClass,
-              imgClassName,
-            )}
-            loading="eager"
-          />
+          <BrandSymbolIcon className={cn('w-full h-full', entranceAnimationClass, imgClassName)} />
         </div>
       )
     }
 
-    // 2. SQUARE (avatar com imagem oficial neon da seta + círculo de pessoas)
+    // 2. SQUARE (avatar com borda neon e fundo escuro oficial #0F0B1F)
     if (variant === 'square') {
       return (
         <div
           className={cn(
-            'relative inline-flex items-center justify-center shrink-0 overflow-hidden rounded-2xl shadow-xs border border-[#38316c] bg-[#0F0B1F] transition-all duration-300 ease-out',
+            'relative inline-flex items-center justify-center shrink-0 overflow-hidden rounded-2xl shadow-xs border border-[#38316c] bg-[#0F0B1F] p-1.5 transition-all duration-300 ease-out',
             glowStyle.borderClass,
             sizeClasses.h,
             'aspect-square',
             isInteractive && cn('hover:scale-105', glowStyle.squareHoverClass),
           )}
         >
-          <img
-            src={BRAND_ASSETS.avatarNeon}
-            alt={alt}
-            className={cn(
-              'w-full h-full object-cover transition-transform duration-300',
-              entranceAnimationClass,
-              imgClassName,
-            )}
-            loading="eager"
-          />
+          <BrandSymbolIcon className={cn('w-full h-full', entranceAnimationClass, imgClassName)} />
         </div>
       )
     }
 
-    // 3. BRANCO/DARK BG (vetor com wordmark branco + rosa para fundos escuros oficiais #0F0B1F)
+    // 3. RESPONSIVO: Ícone puro em telas ultra-compactas (<480px) ou Wordmark completo acima
+    if (variant === 'responsive') {
+      return (
+        <div className={cn('inline-flex items-center gap-2 shrink-0 select-none', sizeClasses.h)}>
+          {/* Versão Mobile Compacta (<540px): Símbolo vetorial nítido + wordmark estilizado ultra-legível */}
+          <div className="flex xs:hidden items-center gap-2">
+            <div className="relative inline-flex items-center justify-center h-8 w-8 shrink-0">
+              <BrandSymbolIcon className="w-full h-full" />
+            </div>
+            <div className="flex items-baseline font-display text-[15px] font-black tracking-tight leading-none">
+              <span className="text-[#6D28D9] dark:text-white">MUDAR</span>
+              <span className="text-[#DB2777] dark:text-[#F472B6]">CURSO</span>
+            </div>
+          </div>
+
+          {/* Versão normal para telas >= 480px / desktop */}
+          <div className="hidden xs:inline-flex items-center gap-2">
+            <img
+              src={BRAND_ASSETS.vectorSvg}
+              alt={alt}
+              className={cn(baseImageClasses, 'dark:hidden')}
+              style={{ maxHeight: '100%' }}
+              loading="eager"
+            />
+            <img
+              src={BRAND_ASSETS.vectorWhiteSvg}
+              alt={alt}
+              className={cn(baseImageClasses, 'hidden dark:inline-block')}
+              style={{ maxHeight: '100%' }}
+              loading="eager"
+            />
+          </div>
+
+          {showTagline && (
+            <span
+              className={cn(
+                'hidden md:inline-flex flex-col text-left border-l pl-2.5 py-0.5 leading-none',
+                glowStyle.borderClass,
+              )}
+            >
+              <span
+                className={cn(
+                  'text-[10px] font-black uppercase tracking-wider',
+                  glowStyle.badgeTextClass,
+                )}
+              >
+                {activeToneKey === 'pink' ? 'Lançamento de Turmas' : 'Portal Oficial'}
+              </span>
+              <span className="text-[9px] font-semibold text-muted-foreground mt-0.5">
+                {BRAND_INFO.tagline}
+              </span>
+            </span>
+          )}
+        </div>
+      )
+    }
+
+    // 4. BRANCO/DARK BG (vetor com wordmark branco + rosa para fundos escuros oficiais #0F0B1F)
     if (variant === 'white') {
       return (
         <div className={cn('inline-flex items-center gap-2.5 shrink-0', sizeClasses.h)}>
@@ -179,12 +283,12 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
               src={BRAND_ASSETS.vectorWhiteSvg}
               alt={alt}
               className={cn(
-                'w-auto object-contain select-none transition-all duration-300 ease-out',
+                'w-auto max-w-none object-contain select-none transition-all duration-300 ease-out',
                 entranceAnimationClass,
                 sizeClasses.imgH,
                 isInteractive &&
                   cn(
-                    'cursor-pointer hover:scale-105 active:scale-95',
+                    'cursor-pointer hover:scale-[1.02] active:scale-[0.98]',
                     glowStyle.whiteVariantHoverClass,
                   ),
                 imgClassName,
@@ -202,24 +306,22 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       )
     }
 
-    // 4. STACKED (Símbolo vertical oficial)
+    // 5. STACKED (Símbolo vertical oficial)
     if (variant === 'stacked') {
       return (
         <div className="inline-flex flex-col items-center text-center shrink-0">
-          <img
-            src={BRAND_ASSETS.avatarNeon}
-            alt={alt}
+          <div
             className={cn(
-              'rounded-2xl border border-[#38316c] shadow-lg object-contain transition-all duration-300 ease-out',
+              'rounded-2xl border border-[#38316c] bg-[#0F0B1F] p-3 shadow-lg transition-all duration-300 ease-out',
               glowStyle.borderClass,
-              sizeClasses.imgH,
-              'w-auto',
+              sizeClasses.iconH,
               isInteractive && cn('hover:scale-105', glowStyle.stackedHoverClass),
               entranceAnimationClass,
               imgClassName,
             )}
-            loading="eager"
-          />
+          >
+            <BrandSymbolIcon className="w-full h-full" />
+          </div>
           {showTagline && (
             <span className="mt-2 text-xs font-black tracking-tight text-white font-display">
               MUDARCURSO
@@ -229,7 +331,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       )
     }
 
-    // 5. HORIZONTAL COMPLETO (Padrão para Topbars, cabeçalhos, checkout e landing)
+    // 6. HORIZONTAL COMPLETO (Padrão para Topbars, cabeçalhos, checkout e landing)
     // Usa o SVG vetorial oficial (/logo-mudarcurso.svg ou /logo-mudarcurso-white.svg no dark mode)
     return (
       <div className={cn('inline-flex items-center gap-2.5 shrink-0 select-none', sizeClasses.h)}>

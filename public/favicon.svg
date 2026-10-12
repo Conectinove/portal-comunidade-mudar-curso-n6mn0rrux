@@ -1,52 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
   <defs>
-    <!-- Glow violeta de fundo -->
-    <filter id="neonGlow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="1.5" result="blur" />
+    <filter id="neonFaviconGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="1.2" result="blur" />
       <feMerge>
         <feMergeNode in="blur" />
         <feMergeNode in="SourceGraphic" />
       </feMerge>
     </filter>
-    <linearGradient id="arrowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#9055FF" />
+    <linearGradient id="favArrowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A855F7" />
       <stop offset="50%" stop-color="#7C3AED" />
-      <stop offset="100%" stop-color="#5B21E6" />
-    </linearGradient>
-    <linearGradient id="glowBorder" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#C4B5FD" />
-      <stop offset="100%" stop-color="#7C3AED" />
+      <stop offset="100%" stop-color="#4F46E5" />
     </linearGradient>
   </defs>
 
-  <!-- Fundo escuro oficial #0F0B1F -->
-  <rect width="64" height="64" rx="14" fill="#0F0B1F" />
+  <!-- Fundo escuro oficial #0F0B1F com cantos ligeiramente arredondados (squircle moderno) -->
+  <rect width="64" height="64" rx="16" fill="#0F0B1F" />
+  <!-- Borda sutil de profundidade -->
+  <rect width="64" height="64" rx="16" stroke="#312E81" stroke-width="1" />
 
   <!-- Símbolo: Seta chevron neon para a direita -->
-  <g filter="url(#neonGlow)">
-    <!-- Asa superior da seta -->
-    <path
-      d="M 18 10 L 34 10 L 53 32 L 34 54 L 18 54 L 37 32 Z"
-      fill="url(#arrowGrad)"
-      stroke="url(#glowBorder)"
-      stroke-width="1"
-    />
-  </g>
+  <path
+    d="M 17 9 L 34 9 L 53 32 L 34 55 L 17 55 L 36 32 Z"
+    fill="url(#favArrowGrad)"
+    filter="url(#neonFaviconGlow)"
+    stroke="#C4B5FD"
+    stroke-width="1.2"
+    stroke-linejoin="round"
+  />
 
   <!-- Círculo com comunidade humana -->
   <g transform="translate(23, 32)">
-    <!-- Círculo neon externo -->
-    <circle cx="0" cy="0" r="13" fill="#0F0B1F" stroke="#A78BFA" stroke-width="2" />
+    <!-- Círculo neon externo #0F0B1F -->
+    <circle cx="0" cy="0" r="13.5" fill="#0F0B1F" stroke="#C4B5FD" stroke-width="2" />
     
-    <!-- Pessoa central -->
+    <!-- Pessoa central (branca) -->
     <circle cx="0" cy="-3.5" r="3.2" fill="#FFFFFF" />
     <path d="M -5.2 6.5 C -5.2 3.2 -2.6 1.8 0 1.8 C 2.6 1.8 5.2 3.2 5.2 6.5 Z" fill="#FFFFFF" />
 
-    <!-- Pessoa esquerda -->
+    <!-- Pessoa esquerda (lilás claro) -->
     <circle cx="-6.2" cy="-1.5" r="2.2" fill="#C4B5FD" />
     <path d="M -9.5 6 C -9.5 4 -7.8 2.8 -6.2 2.8 C -5 2.8 -4 3.4 -3.4 4.4 C -4.2 5 -4.8 5.8 -5 6.8 Z" fill="#C4B5FD" />
 
-    <!-- Pessoa direita -->
+    <!-- Pessoa direita (lilás claro) -->
     <circle cx="6.2" cy="-1.5" r="2.2" fill="#C4B5FD" />
     <path d="M 9.5 6 C 9.5 4 7.8 2.8 6.2 2.8 C 5 2.8 4 3.4 3.4 4.4 C 4.2 5 4.8 5.8 5 6.8 Z" fill="#C4B5FD" />
   </g>

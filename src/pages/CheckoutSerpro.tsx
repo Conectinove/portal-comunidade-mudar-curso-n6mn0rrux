@@ -371,7 +371,7 @@ export default function CheckoutSerpro() {
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <BrandLogo variant="horizontal" size="sm" className="h-8" />
+            <BrandLogo variant="responsive" size="sm" />
             <div className="hidden sm:flex items-center gap-2 border-l pl-3 border-border/80">
               <span className="text-base font-black tracking-tight text-foreground">
                 {config.header_title || 'Checkout Seguro'}
@@ -1378,7 +1378,7 @@ export default function CheckoutSerpro() {
             <BrandLogo
               variant="horizontal"
               size="sm"
-              className="h-7 opacity-85 hover:opacity-100 transition-opacity"
+              className="opacity-85 hover:opacity-100 transition-opacity"
             />
           </div>
           <p className="font-semibold">{BRAND_INFO.legalEntity}</p>
