@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T14:21:28.591Z",
+  "generatedAt": "2026-10-12T15:01:52.235Z",
   "collections": [
     {
       "name": "users",
@@ -1419,6 +1419,24 @@
         },
         {
           "name": "module_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "id_da_aula",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "posicao",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "professor_ia",
           "type": "text",
           "required": false,
           "system": false
@@ -5982,6 +6000,18 @@
         },
         {
           "name": "enabled_blocks",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "onboarding_config",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "landing_page_config",
           "type": "json",
           "required": false,
           "system": false
