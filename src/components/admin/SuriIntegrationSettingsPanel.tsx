@@ -264,11 +264,11 @@ export function SuriIntegrationSettingsPanel() {
               <Badge
                 className={
                   hasStoredToken
-                    ? 'bg-emerald-600 text-white text-[10px] font-black uppercase'
-                    : 'bg-amber-500 text-white text-[10px] font-black uppercase'
+                    ? 'bg-emerald-600 text-white text-[10px] font-black uppercase shadow-xs'
+                    : 'bg-amber-500 text-white text-[10px] font-black uppercase shadow-xs'
                 }
               >
-                {hasStoredToken ? 'Token Cadastrado' : 'Token Pendente'}
+                {hasStoredToken ? 'Conectado (Token Ativo)' : 'Token Pendente'}
               </Badge>
               {isActive ? (
                 <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
@@ -385,7 +385,7 @@ export function SuriIntegrationSettingsPanel() {
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder="Ex: cb11960664"
-              className="rounded-2xl text-xs font-mono font-bold"
+              className="rounded-2xl text-xs font-mono font-bold bg-muted/20"
             />
             <span className="text-[11px] text-muted-foreground block">
               Identificador oficial gerado pelo painel da Suri (ex: <code>cb11960664</code>).
@@ -439,7 +439,7 @@ export function SuriIntegrationSettingsPanel() {
               value={endpoint}
               onChange={(e) => setEndpoint(e.target.value)}
               placeholder="https://cb11960664.api.suri.ai/"
-              className="rounded-2xl text-xs font-mono font-bold"
+              className="rounded-2xl text-xs font-mono font-bold bg-muted/20"
             />
             <span className="text-[11px] text-muted-foreground block">
               URL base padrão fornecida no seu painel (default:{' '}
@@ -457,7 +457,7 @@ export function SuriIntegrationSettingsPanel() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="556992680811"
-              className="rounded-2xl text-xs font-mono font-bold"
+              className="rounded-2xl text-xs font-mono font-bold bg-muted/20"
             />
             <span className="text-[11px] text-muted-foreground block">
               Telefone com DDI 55 e DDD (default: <code>556992680811</code> — canal "WhatsApp 01"

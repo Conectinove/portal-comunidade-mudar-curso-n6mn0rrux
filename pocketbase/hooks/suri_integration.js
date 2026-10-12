@@ -9,7 +9,8 @@ routerAdd(
   (e) => {
     const authRecord = e.auth
     if (!authRecord) return e.unauthorizedError('Autenticação necessária')
-    if (authRecord.getString('role') !== 'admin') {
+    const userRole = authRecord.getString('role')
+    if (userRole !== 'admin' && userRole !== 'admin_master') {
       return e.forbiddenError('Apenas administradores podem visualizar configurações de integração')
     }
 
@@ -91,7 +92,8 @@ routerAdd(
   (e) => {
     const authRecord = e.auth
     if (!authRecord) return e.unauthorizedError('Autenticação necessária')
-    if (authRecord.getString('role') !== 'admin') {
+    const userRole = authRecord.getString('role')
+    if (userRole !== 'admin' && userRole !== 'admin_master') {
       return e.forbiddenError('Apenas administradores podem alterar configurações de integração')
     }
 
@@ -170,7 +172,8 @@ routerAdd(
   (e) => {
     const authRecord = e.auth
     if (!authRecord) return e.unauthorizedError('Autenticação necessária')
-    if (authRecord.getString('role') !== 'admin') {
+    const userRole = authRecord.getString('role')
+    if (userRole !== 'admin' && userRole !== 'admin_master') {
       return e.forbiddenError('Apenas administradores podem testar a integração')
     }
 
@@ -324,7 +327,8 @@ routerAdd(
   (e) => {
     const authRecord = e.auth
     if (!authRecord) return e.unauthorizedError('Autenticação necessária')
-    if (authRecord.getString('role') !== 'admin') {
+    const userRole = authRecord.getString('role')
+    if (userRole !== 'admin' && userRole !== 'admin_master') {
       return e.forbiddenError('Apenas administradores podem disparar mensagens via Suri')
     }
 
@@ -377,12 +381,37 @@ routerAdd(
       cleanToken = cleanToken.slice(7).trim()
     }
 
-    // A Suri aceita envio de mensagem direta de texto:
-    // Conforme manual e Postman da Suri:
-    // POST /api/messages ou POST /api/v1/messages
+    // Tenta disparar via endpoint de mensagens da Suri e também via flow hook
+    let channelId = 'wp464492136747879'
+    try {
+      const rec = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+      if (rec) {
+        const extra = JSON.parse(rec.getString('extra_config') || '{}')
+        if (extra && extra.channel_id) channelId = extra.channel_id
+      }
+    } catch (_) {}
+
     const payloadCandidates = [
       {
+        url: endpoint + '/flow/hook?type=1000&channelId=' + channelId,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: {
+          phone: cleanPhone,
+          telefone: cleanPhone,
+          message: messageText,
+          mensagem: messageText,
+        },
+      },
+      {
         url: endpoint + '/api/messages',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: 'Bearer ' + cleanToken,
+        },
         body: {
           phone: cleanPhone,
           recipient: cleanPhone,
@@ -393,6 +422,11 @@ routerAdd(
       },
       {
         url: endpoint + '/api/v1/messages',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: 'Bearer ' + cleanToken,
+        },
         body: {
           phone: cleanPhone,
           message: messageText,
@@ -411,11 +445,7 @@ routerAdd(
         const res = $http.send({
           url: candidate.url,
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            Authorization: 'Bearer ' + cleanToken,
-          },
+          headers: candidate.headers,
           body: JSON.stringify(candidate.body),
           timeout: 20,
         })
