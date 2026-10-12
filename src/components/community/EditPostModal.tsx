@@ -61,10 +61,10 @@ import { Textarea } from '@/components/ui/textarea'
 import {
   deletePostRecord,
   duplicatePostRecord,
+  generatePostCoverImage,
   runPostAiAssist,
   updatePostRecord,
 } from '@/services/community'
-import { uploadPostImage } from '@/services/community'
 import type {
   PostBlockItem,
   PostEmbedItem,
@@ -180,6 +180,7 @@ export function EditPostModal({
 
   // Estados de Operação / Carregamento
   const [saving, setSaving] = useState(false)
+  const [generatingCover, setGeneratingCover] = useState(false)
   const [aiLoading, setAiLoading] = useState<string | null>(null)
   const [showChannelsModal, setShowChannelsModal] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -383,6 +384,36 @@ export function EditPostModal({
       )
     } finally {
       setDuplicating(false)
+    }
+  }
+
+  // Gerar capa com IA procedural: PNG gerado no browser, upload no PB (campo "image")
+  // e capa persistida (cover_image = URL do arquivo anexado).
+  const handleGenerateCoverImage = async () => {
+    setGeneratingCover(true)
+    try {
+      const theme =
+        title.trim() || summary.trim().slice(0, 60) || 'Novidades da Comunidade MudarCurso'
+      // Gera o PNG procedural e faz upload no campo "image" do post no PocketBase;
+      // a URL pública do arquivo volta como capa (cover_image) pronta para persistir.
+      const uploadedUrl = await generatePostCoverImage(post.id, theme)
+      setCoverImage(uploadedUrl)
+      setOgImage((current) => current || uploadedUrl)
+      setTwitterImage((current) => current || uploadedUrl)
+      toast.success('Capa gerada com IA e anexada ao post! 🎨', {
+        description: 'Clique em Salvar para confirmar a nova capa.',
+      })
+    } catch (err) {
+      console.error('Erro ao gerar/upload da capa com IA:', err)
+      // Fallback: capa por query (sem upload)
+      const query = title.trim() ? title.trim().slice(0, 30) : 'student laptop workspace'
+      const fallbackCover = `https://img.usecurling.com/p/1200/630?q=${encodeURIComponent(query)}&color=violet`
+      setCoverImage(fallbackCover)
+      setOgImage((current) => current || fallbackCover)
+      setTwitterImage((current) => current || fallbackCover)
+      toast.info('Imagem de capa sugerida sem upload. Tente novamente para anexar o arquivo.')
+    } finally {
+      setGeneratingCover(false)
     }
   }
 
@@ -766,34 +797,12 @@ export function EditPostModal({
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={aiLoading === 'ia_cover'}
-                        onClick={async () => {
-                          // IA procedural: usa o título/tema do post (nome do curso quando houver)
-                          const theme =
-                            title.trim() ||
-                            post.course_name ||
-                            post.course_title ||
-                            'Comunidade MudarCurso'
-                          try {
-                            const generated = await generateImage({ theme })
-                            const uploaded = await uploadPostImage(generated.file)
-                            setCoverImage(uploaded)
-                            setOgImage((cur) => cur || uploaded)
-                            setTwitterImage((cur) => cur || uploaded)
-                            toast.success('Capa gerada com IA procedural! 🎨')
-                          } catch {
-                            // Fallback: capa por query (sem upload)
-                            const query = title ? title.slice(0, 30) : 'student laptop workspace'
-                            setCoverImage(
-                              `https://img.usecurling.com/p/1200/630?q=${encodeURIComponent(query)}&color=violet`,
-                            )
-                            toast.success('Imagem gerada!')
-                          }
-                        }}
+                        disabled={generatingCover}
+                        onClick={() => void handleGenerateCoverImage()}
                         className="rounded-xl text-xs font-bold shrink-0 gap-1.5 border-fuchsia-200 text-fuchsia-600 hover:bg-fuchsia-50 hover:text-fuchsia-700 dark:border-fuchsia-900/50 dark:text-fuchsia-300"
                       >
-                        {aiLoading === 'ia_cover' ? (
-                          <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                        {generatingCover ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
                           <Wand2 className="h-3.5 w-3.5" />
                         )}

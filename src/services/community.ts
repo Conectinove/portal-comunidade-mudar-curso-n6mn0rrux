@@ -1,4 +1,5 @@
 import { ClientResponseError, type ListResult, type RecordModel } from 'pocketbase'
+import { generateImage } from '@/lib/proceduralImageGenerator'
 
 import pb from '@/lib/pocketbase/client'
 import {
@@ -513,6 +514,28 @@ export async function updatePostRecord(
 
 export async function deletePostRecord(postId: string): Promise<boolean> {
   return pb.collection('posts').delete(postId)
+}
+
+/**
+ * Faz upload de um arquivo gerado (ex.: imagem procedural de IA) para o campo
+ * file "image" do post e o torna a capa (cover_image = URL do arquivo no PB).
+ */
+export async function uploadPostImage(postId: string, file: File): Promise<string> {
+  const form = new FormData()
+  form.append('image', file)
+  const updated = await pb.collection<PostRecord>('posts').update(postId, form, {
+    expand: 'author,certificate,duel_friend',
+  })
+  return fileUrl(updated, updated.image)
+}
+
+/**
+ * Gera a imagem procedural de IA para o post e faz upload direto no registro,
+ * retornando a URL pública do arquivo anexado.
+ */
+export async function generatePostCoverImage(postId: string, theme: string): Promise<string> {
+  const generated = await generateImage({ theme })
+  return uploadPostImage(postId, generated.file)
 }
 
 export async function duplicatePostRecord(postId: string): Promise<PostRecord> {

@@ -23,9 +23,11 @@ import {
   User,
   AlertCircle,
   Bell,
+  Wand2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { generateImage } from '@/lib/proceduralImageGenerator'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -128,6 +130,7 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
   const [itemImagePreview, setItemImagePreview] = useState<string | null>(null)
   const [removeItemImage, setRemoveItemImage] = useState(false)
   const [savingItem, setSavingItem] = useState(false)
+  const [generatingItemImage, setGeneratingItemImage] = useState(false)
 
   // Carrega dados iniciais
   useEffect(() => {
@@ -402,6 +405,28 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
     } else {
       toast.error('Erro ao excluir trabalho.')
     }
+  }
+
+  // Gerar imagem do trabalho com IA procedural (mesmo gerador do feed).
+  // A imagem fica como arquivo selecionado do item e é persistida no campo
+  // "image" do portfolio_item ao salvar (create/update no PocketBase).
+  const handleGenerateItemImage = () => {
+    const theme = itemTitle.trim() || itemCourseTitle.trim() || 'Portfólio MudarCurso'
+    setGeneratingItemImage(true)
+    generateImage({ theme })
+      .then((generated) => {
+        setItemImageFile(generated.file)
+        setRemoveItemImage(false)
+        setItemImagePreview(generated.dataUrl)
+        toast.success('Imagem gerada com IA procedural! 🎨', {
+          description: 'Clique em "Salvar Trabalho" para anexar ao portfólio.',
+        })
+      })
+      .catch((err) => {
+        console.error('Erro ao gerar imagem procedural para o portfólio:', err)
+        toast.error('Não foi possível gerar a imagem com IA. Tente novamente.')
+      })
+      .finally(() => setGeneratingItemImage(false))
   }
 
   // Agrupa itens por curso
@@ -1256,6 +1281,21 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
                     className="h-16 w-24 rounded-lg object-cover border border-violet-100"
                   />
                 )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={generatingItemImage}
+                  onClick={handleGenerateItemImage}
+                  className="rounded-xl text-xs font-bold shrink-0 gap-1.5 border-fuchsia-200 text-fuchsia-600 hover:bg-fuchsia-50 hover:text-fuchsia-700 dark:border-fuchsia-900/50 dark:text-fuchsia-300"
+                >
+                  {generatingItemImage ? (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Wand2 className="h-3.5 w-3.5" />
+                  )}
+                  Gerar Imagem com IA
+                </Button>
                 <Button
                   type="button"
                   variant="outline"

@@ -13,6 +13,7 @@ import {
   Sparkles,
   Swords,
   Trophy,
+  Wand2,
   X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
