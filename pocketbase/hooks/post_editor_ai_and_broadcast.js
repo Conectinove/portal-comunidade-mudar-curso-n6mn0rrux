@@ -339,11 +339,14 @@ routerAdd(
           let lastErr = null
 
           let channelId = 'wp464492136747879'
+          let customWebhookUrl = ''
           try {
             const sRec2 = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
             if (sRec2) {
-              const extra = JSON.parse(sRec2.getString('extra_config') || '{}')
+              const extra = JSON.parse(sRec2.getString('extra_config') || '{}') || {}
               if (extra && extra.channel_id) channelId = extra.channel_id
+              if (extra && extra.custom_webhook_url)
+                customWebhookUrl = String(extra.custom_webhook_url).trim()
             }
           } catch (_) {}
 
@@ -423,16 +426,42 @@ routerAdd(
             }
 
             const sendAttempts = []
+
+            // PRIORIDADE 0 — URL do Webhook Customizado gerada pelo portal da Suri
+            if (customWebhookUrl) {
+              sendAttempts.push({
+                name: 'custom_webhook',
+                url: customWebhookUrl,
+                noAuth: true,
+                body: {
+                  phone: cleanPhone,
+                  telefone: cleanPhone,
+                  whatsapp: cleanPhone,
+                  number: cleanPhone,
+                  name: 'Aluno Comunidade',
+                  nome: 'Aluno Comunidade',
+                  message: waText,
+                  mensagem: waText,
+                  text: waText,
+                  data: {
+                    customer: { phone: cleanPhone, name: 'Aluno Comunidade' },
+                    phone: cleanPhone,
+                  },
+                  customer: { phone: cleanPhone, name: 'Aluno Comunidade' },
+                },
+              })
+            }
+
             if (contactId) {
               sendAttempts.push({
                 name: 'contacts_contactId_message',
                 url: suriEndpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/message',
-                body: { text: waText, message: waText },
+                body: { type: 'text', text: waText },
               })
               sendAttempts.push({
-                name: 'contacts_contactId_messages',
-                url: suriEndpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/messages',
-                body: { text: waText, message: waText },
+                name: 'messages_api',
+                url: suriEndpoint + '/api/messages',
+                body: { contactId: contactId, type: 'text', text: waText },
               })
               sendAttempts.push({
                 name: 'contacts_contactId_text',
@@ -443,25 +472,36 @@ routerAdd(
             sendAttempts.push({
               name: 'flow_hook_structured',
               url: suriEndpoint + '/flow/hook?type=1000&channelId=' + encodeURIComponent(channelId),
+              noAuth: true,
               body: {
                 phone: cleanPhone,
                 telefone: cleanPhone,
+                whatsapp: cleanPhone,
+                number: cleanPhone,
+                name: 'Aluno Comunidade',
+                nome: 'Aluno Comunidade',
                 message: waText,
                 mensagem: waText,
-                data: { customer: { phone: cleanPhone, name: 'Aluno Comunidade' } },
+                text: waText,
+                data: {
+                  customer: { phone: cleanPhone, name: 'Aluno Comunidade' },
+                  phone: cleanPhone,
+                },
+                customer: { phone: cleanPhone, name: 'Aluno Comunidade' },
               },
             })
 
             for (const attempt of sendAttempts) {
               try {
+                const attemptHeaders = {
+                  'Content-Type': 'application/json',
+                  Accept: 'application/json',
+                }
+                if (!attempt.noAuth) attemptHeaders['Authorization'] = 'Bearer ' + cleanToken
                 const res = $http.send({
                   url: attempt.url,
                   method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    Authorization: 'Bearer ' + cleanToken,
-                  },
+                  headers: attemptHeaders,
                   body: JSON.stringify(attempt.body),
                   timeout: 20,
                 })

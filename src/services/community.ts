@@ -656,10 +656,12 @@ export interface SuriSendMessageResponse {
   success: boolean
   configured: boolean
   phone?: string
+  contact_id?: string | null
   status_code?: number
   message?: string
   error?: string
   suri_response?: any
+  steps?: any[]
 }
 
 export interface WhatsappMessageItem {

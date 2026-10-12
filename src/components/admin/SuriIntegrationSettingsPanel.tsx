@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Globe,
+  Link as LinkIcon,
   Loader2,
   MessageCircle,
   Phone,
@@ -51,6 +52,9 @@ export function SuriIntegrationSettingsPanel() {
   const [phone, setPhone] = useState('556992680811')
   const [isActive, setIsActive] = useState(true)
   const [webhookUrl, setWebhookUrl] = useState('')
+  const [customWebhookUrl, setCustomWebhookUrl] = useState('')
+  const [savedCustomWebhookUrl, setSavedCustomWebhookUrl] = useState('')
+  const [savedExtraConfig, setSavedExtraConfig] = useState<Record<string, any>>({})
 
   // Estado do Teste
   const [testResult, setTestResult] = useState<{
@@ -89,6 +93,10 @@ export function SuriIntegrationSettingsPanel() {
         setHasStoredToken(d.has_token)
         setMaskedToken(d.masked_token || '')
         setWebhookUrl(d.webhook_url || '')
+        const extra = d.extra_config || {}
+        setSavedExtraConfig(extra)
+        setSavedCustomWebhookUrl(String(extra.custom_webhook_url || ''))
+        setCustomWebhookUrl(String(extra.custom_webhook_url || ''))
         if (d.phone) setTestMessagePhone(d.phone)
       }
     } catch (err) {
@@ -124,6 +132,7 @@ export function SuriIntegrationSettingsPanel() {
         endpoint,
         phone,
         is_active: isActive,
+        extra_config: { ...savedExtraConfig, custom_webhook_url: customWebhookUrl.trim() },
       }
       // Apenas envia token se o usuário digitou algo novo
       if (tokenInput.trim()) {
@@ -135,6 +144,7 @@ export function SuriIntegrationSettingsPanel() {
         toast.success('Configurações da Suri AI salvas com sucesso!')
         setTokenInput('')
         setShowToken(false)
+        setSavedCustomWebhookUrl(customWebhookUrl.trim())
         await loadSettings()
       } else {
         toast.error('Erro ao salvar configurações.')
@@ -217,6 +227,18 @@ export function SuriIntegrationSettingsPanel() {
           at: nowStr,
         })
         toast.error(res.error || 'Falha no disparo via Suri AI.')
+        if (
+          res.error &&
+          (res.error.includes('stringToEscape') || res.error.includes('Webhook Customizado'))
+        ) {
+          setTestResult({
+            success: false,
+            message:
+              'A Suri não encontrou o telefone no webhook Customizado. Siga o passo a passo na seção ' +
+              '“Webhook Customizado da Suri” desta página: crie o webhook em Fluxos → Webhooks → Customizado ' +
+              '(canal WhatsApp 01), defina o Caminho do telefone no JSON e cole a URL gerada no campo indicado.',
+          })
+        }
       }
     } catch (err: any) {
       setLastSendResult({
@@ -505,6 +527,55 @@ export function SuriIntegrationSettingsPanel() {
             mensagens chegam, a Suri envia requisições <code>POST</code> que são gravadas em{' '}
             <code>whatsapp_messages</code>.
           </p>
+        </div>
+      </div>
+
+      {/* Webhook Customizado da Suri (disparo de fluxo para o contato) */}
+      <div className="p-6 rounded-3xl border border-emerald-100 bg-card dark:border-white/5 shadow-xs space-y-3">
+        <div>
+          <h4 className="text-sm font-black text-foreground flex items-center gap-2">
+            <Radio className="h-4 w-4 text-emerald-600" />
+            Webhook Customizado da Suri (disparo de mensagens)
+          </h4>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Para o portal conseguir <strong>iniciar conversas</strong> no WhatsApp, a Suri exige um
+            Webhook do tipo <strong>Customizado</strong> criado no portal dela.
+          </p>
+        </div>
+
+        <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal pl-4">
+          <li>
+            No portal da Suri, abra <strong>Fluxos → Webhooks → Customizado</strong> e crie um
+            webhook com o canal <strong>WhatsApp 01</strong>.
+          </li>
+          <li>
+            Em <strong>“Caminho do telefone no JSON”</strong>, informe{' '}
+            <code className="font-mono text-[11px] bg-muted px-1 rounded">phone</code> — o portal
+            envia o telefone em vários caminhos do JSON, incluindo{' '}
+            <code className="font-mono text-[11px] bg-muted px-1 rounded">phone</code> na raiz.
+          </li>
+          <li>
+            Copie a <strong>URL completa</strong> que a Suri gera para o webhook (ela já contém o
+            tipo/canal corretos) e cole no campo abaixo. Depois clique em <strong>Salvar</strong>.
+          </li>
+        </ol>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+            <LinkIcon className="h-3.5 w-3.5 text-emerald-600" />
+            URL do Webhook Customizado (gerada pelo portal da Suri)
+          </label>
+          <Input
+            value={customWebhookUrl}
+            onChange={(e) => setCustomWebhookUrl(e.target.value)}
+            placeholder="Cole aqui a URL completa gerada pela Suri (ex.: https://.../flow/hook?type=XXXX...)"
+            className="rounded-2xl text-xs font-mono"
+          />
+          <span className="text-[11px] text-muted-foreground block">
+            {savedCustomWebhookUrl
+              ? '✅ URL salva — o portal vai usar esta URL inteira para disparar mensagens.'
+              : 'Sem esta URL, o disparo de mensagens cai no fallback padrão e pode falhar com o erro “stringToEscape”.'}
+          </span>
         </div>
       </div>
 

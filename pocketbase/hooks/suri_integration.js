@@ -514,11 +514,14 @@ routerAdd(
     }
 
     let channelId = 'wp464492136747879'
+    let customWebhookUrl = ''
     try {
       const rec = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
       if (rec) {
-        const extra = JSON.parse(rec.getString('extra_config') || '{}')
+        const extra = JSON.parse(rec.getString('extra_config') || '{}') || {}
         if (extra && extra.channel_id) channelId = extra.channel_id
+        if (extra && extra.custom_webhook_url)
+          customWebhookUrl = String(extra.custom_webhook_url).trim()
       }
     } catch (_) {}
 
@@ -627,75 +630,89 @@ routerAdd(
     // ETAPA 2: Disparo de Mensagem Direta
     const sendAttempts = []
 
+    // PRIORIDADE 0 — URL do Webhook Customizado gerada pelo portal da Suri
+    // (Fluxos → Webhooks → Customizado). A Suri valida o telefone no "Caminho do
+    // telefone no JSON" configurado no portal; enviamos o telefone em TODOS os
+    // caminhos plausíveis simultaneamente + nome e texto da mensagem.
+    if (customWebhookUrl) {
+      sendAttempts.push({
+        name: 'custom_webhook',
+        url: customWebhookUrl,
+        noAuth: true,
+        body: {
+          phone: cleanPhone,
+          telefone: cleanPhone,
+          whatsapp: cleanPhone,
+          number: cleanPhone,
+          name: contactName,
+          nome: contactName,
+          message: messageText,
+          mensagem: messageText,
+          text: messageText,
+          data: {
+            customer: { phone: cleanPhone, name: contactName },
+            phone: cleanPhone,
+          },
+          customer: { phone: cleanPhone, name: contactName },
+        },
+      })
+    }
+
     if (contactId) {
-      // Endpoints oficiais de envio por contactId documentados na Suri
+      // API oficial "Enviar mensagem" (por contactId): texto, mídia ou template.
       sendAttempts.push({
         name: 'contacts_contactId_message',
         url: endpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/message',
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: 'Bearer ' + cleanToken,
-        },
-        body: { text: messageText, message: messageText },
+        body: { type: 'text', text: messageText },
       })
       sendAttempts.push({
-        name: 'contacts_contactId_messages',
-        url: endpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/messages',
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: 'Bearer ' + cleanToken,
-        },
-        body: { text: messageText, message: messageText },
+        name: 'messages_api',
+        url: endpoint + '/api/messages',
+        body: { contactId: contactId, type: 'text', text: messageText },
       })
       sendAttempts.push({
         name: 'contacts_contactId_text',
         url: endpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/text',
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: 'Bearer ' + cleanToken,
-        },
         body: { text: messageText },
       })
     }
 
     // Fallback: Gatilho de fluxo conversacional /flow/hook da Suri
-    // Formato correto esperado pelo parser C# (.NET) do flow/hook:
-    // data.customer.phone e texto da mensagem
+    // (webhook Customizado criado no portal — telefone em todos os caminhos plausíveis)
     sendAttempts.push({
       name: 'flow_hook_structured',
       url: endpoint + '/flow/hook?type=1000&channelId=' + encodeURIComponent(channelId),
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
+      noAuth: true,
       body: {
         phone: cleanPhone,
         telefone: cleanPhone,
+        whatsapp: cleanPhone,
+        number: cleanPhone,
+        name: contactName,
+        nome: contactName,
         message: messageText,
         mensagem: messageText,
+        text: messageText,
         data: {
-          customer: {
-            phone: cleanPhone,
-            name: contactName,
-          },
+          customer: { phone: cleanPhone, name: contactName },
+          phone: cleanPhone,
         },
+        customer: { phone: cleanPhone, name: contactName },
       },
     })
 
     for (const attempt of sendAttempts) {
       usedUrl = attempt.url
       try {
+        const attemptHeaders = {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        }
+        if (!attempt.noAuth) attemptHeaders['Authorization'] = 'Bearer ' + cleanToken
         const res = $http.send({
           url: attempt.url,
-          method: attempt.method,
-          headers: attempt.headers,
+          method: 'POST',
+          headers: attemptHeaders,
           body: JSON.stringify(attempt.body),
           timeout: 20,
         })
@@ -719,6 +736,21 @@ routerAdd(
         stepsLog.push({ step: attempt.name, error: String(reqErr) })
         readableErrorMessage = 'Erro de requisição: ' + String(reqErr)
       }
+    }
+
+    // O erro "stringToEscape" indica que a Suri não encontrou o telefone no caminho
+    // configurado (ou que o Webhook Customizado ainda não existe no portal).
+    const responseStr = JSON.stringify(lastResponse || '') + JSON.stringify(stepsLog || [])
+    const needsWebhookSetup =
+      !sendSuccess &&
+      (responseStr.indexOf('stringToEscape') !== -1 ||
+        responseStr.indexOf('string to escape') !== -1)
+    if (needsWebhookSetup) {
+      readableErrorMessage =
+        'A Suri não encontrou o telefone no webhook Customizado. ' +
+        'Crie o Webhook Customizado no portal da Suri (Fluxos → Webhooks → Customizado, ' +
+        'canal WhatsApp 01), defina o Caminho do telefone no JSON (ex.: data.customer.phone) ' +
+        'e cole no painel a URL completa gerada pela Suri (campo "URL do Webhook Customizado").'
     }
 
     // Registrar o disparo na coleção whatsapp_messages
