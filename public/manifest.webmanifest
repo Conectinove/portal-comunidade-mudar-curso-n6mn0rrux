@@ -1,13 +1,13 @@
 {
-  "name": "Comunidade MudarCurso",
+  "name": "MudarCurso — Comunidade",
   "short_name": "MudarCurso",
-  "description": "Plataforma e Comunidade de Aprendizado e Cursos MudarCurso",
+  "description": "Descubra maneiras criativas de gerar renda. Plataforma e Comunidade MudarCurso.",
   "start_url": "/comunidade",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0d091a",
-  "theme_color": "#8b5cf6",
+  "background_color": "#0F0B1F",
+  "theme_color": "#0F0B1F",
   "lang": "pt-BR",
   "categories": ["education", "social"],
   "icons": [

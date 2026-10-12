@@ -671,18 +671,24 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="mx-auto w-full max-w-[1500px] border-t border-violet-100 dark:border-[#332943] px-4 sm:px-6 py-6 text-xs text-muted-foreground">
+      <footer className="mx-auto w-full max-w-[1500px] border-t border-violet-100 dark:border-[#2e285d] px-4 sm:px-6 py-6 text-xs text-muted-foreground">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3 text-center md:text-left">
             <Link to="/comunidade" className="inline-flex items-center focus:outline-hidden">
               <BrandLogo variant="horizontal" size="sm" interactive={true} className="h-7" />
             </Link>
-            <div className="flex items-center gap-2 pl-1 border-l border-violet-200 dark:border-violet-900/60 font-semibold text-[11px]">
-              <span>Portal MudarCurso.com.br</span>
+            <div className="flex items-center gap-2 pl-2 border-l border-violet-200 dark:border-[#38316c] font-semibold text-[11px]">
+              <span className="font-display font-black text-foreground tracking-tight">
+                MUDARCURSO
+              </span>
               <span>·</span>
+              <span className="text-[#C4B5FD] font-medium hidden sm:inline">
+                {BRAND_INFO.tagline}
+              </span>
+              <span className="hidden sm:inline">·</span>
               <a
                 href={`mailto:${BRAND_INFO.contactEmail}`}
-                className="inline-flex items-center gap-1 font-bold text-violet-600 dark:text-violet-400 hover:underline"
+                className="inline-flex items-center gap-1 font-bold text-[#7C3AED] dark:text-[#C4B5FD] hover:underline"
               >
                 <Mail className="h-3 w-3" />
                 {BRAND_INFO.contactEmail}
@@ -693,12 +699,12 @@ export default function Layout() {
           <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-bold">
             <Link
               to="/curso/serpro"
-              className="font-black text-violet-600 dark:text-violet-400 hover:underline"
+              className="font-black text-[#7C3AED] dark:text-[#C4B5FD] hover:underline"
             >
               Curso SERPRÓ (R$ 297)
             </Link>
             <span>·</span>
-            <Link to="/validar" className="hover:text-violet-600 hover:underline">
+            <Link to="/validar" className="hover:text-[#7C3AED] hover:underline">
               Validar Certificado
             </Link>
             <span>·</span>
@@ -706,7 +712,7 @@ export default function Layout() {
               href="https://www.mudarcurso.com.br/planner-360.html?v=0"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-violet-600 hover:underline"
+              className="hover:text-[#7C3AED] hover:underline"
             >
               Conheça o Planner 360
             </a>

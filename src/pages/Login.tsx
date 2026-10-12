@@ -185,29 +185,31 @@ export default function Login() {
         <div className="login-art">
           <div className="relative z-10 max-w-lg">
             <div className="flex items-center gap-3">
-              <BrandLogo variant="white" size="lg" interactive={true} className="h-12" />
+              <BrandLogo variant="white" size="lg" interactive={true} className="h-14" />
             </div>
-            <p className="overline mt-16 !text-white/70">SUA JORNADA, EM COMUNIDADE</p>
-            <h1>
-              Troque experiências.
+            <p className="overline mt-12 !text-[#F472B6] font-bold tracking-widest">
+              {BRAND_INFO.taglineUpper}
+            </p>
+            <h1 className="font-display font-black tracking-tight text-white mt-4">
+              Mudar é
               <br />
-              Descubra caminhos.
+              o verbo.
               <br />
-              <span>Cresça junto.</span>
+              <span className="text-[#F472B6]">Sua nova rota.</span>
             </h1>
-            <p className="mt-6 max-w-md text-base leading-relaxed text-white/80">
-              Um espaço acolhedor para planejar seus estudos, tirar dúvidas e celebrar cada passo da
-              sua mudança de curso.
+            <p className="mt-6 max-w-md text-base leading-relaxed text-[#C4B5FD]">
+              Descubra maneiras criativas de gerar renda. Formação prática, certificações e uma
+              comunidade ativa para acelerar a sua evolução profissional.
             </p>
             <div className="mt-10 grid gap-3 sm:grid-cols-3">
               {[
-                ['🏆', 'Ganhe XP'],
-                ['👥', 'Encontre apoio'],
-                ['✨', 'Planeje melhor'],
+                ['⚡', 'Renda Criativa'],
+                ['👥', 'Comunidade'],
+                ['🎯', 'Novas Rotas'],
               ].map(([icon, label]) => (
-                <div className="login-benefit" key={label}>
+                <div className="login-benefit border-white/10 bg-white/5 text-white" key={label}>
                   <span>{icon}</span>
-                  {label}
+                  <span className="font-bold text-xs">{label}</span>
                 </div>
               ))}
             </div>
@@ -392,12 +394,12 @@ export default function Login() {
               </button>
             </p>
 
-            <div className="mt-6 pt-4 border-t border-violet-100/80 dark:border-violet-900/40 text-center text-[11px] text-muted-foreground">
-              <span>{BRAND_INFO.legalEntity}</span>
-              <br />
+            <div className="mt-6 pt-4 border-t border-violet-100/80 dark:border-[#2e285d] text-center text-[11px] text-muted-foreground">
+              <span className="font-semibold text-foreground/80">{BRAND_INFO.legalEntity}</span>
+              <p className="text-[10px] text-[#C4B5FD] mt-1 font-medium">{BRAND_INFO.tagline}</p>
               <a
                 href={`mailto:${BRAND_INFO.contactEmail}`}
-                className="font-bold text-violet-600 dark:text-violet-400 hover:underline mt-0.5 inline-block"
+                className="font-bold text-[#7C3AED] dark:text-[#C4B5FD] hover:underline mt-1 inline-block"
               >
                 {BRAND_INFO.contactEmail}
               </a>
