@@ -1614,23 +1614,23 @@ export function MagicAuthorModal({
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950/80 backdrop-blur-md text-foreground animate-in fade-in duration-200 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex flex-col bg-slate-900/40 backdrop-blur-md text-foreground animate-in fade-in duration-200 overflow-hidden dark:bg-slate-950/80">
       {/* 1. BARRA SUPERIOR FIXA / STICKY: MagicAuthor + Botão Finalizar Edição */}
-      <header className="h-16 border-b border-violet-900/40 bg-slate-950/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shrink-0 z-30">
+      <header className="h-16 border-b border-violet-100 bg-white/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shrink-0 z-30 dark:border-violet-900/40 dark:bg-slate-950/90">
         <div className="flex items-center gap-3">
           <div className="flex items-center justify-center h-10 w-10 rounded-xl bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-lg shadow-purple-500/20">
             <Sparkles className="h-5 w-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-black tracking-tight text-white flex items-center gap-1.5">
+              <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-800 dark:text-white flex items-center gap-1.5">
                 <span>MagicAuthor</span>
-                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">
+                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200 dark:bg-violet-500/20 dark:text-violet-300 dark:border-violet-500/30">
                   {targetLesson ? `Aula: ${targetLesson.title}` : 'Estúdio Visual'}
                 </span>
               </h1>
             </div>
-            <p className="text-[11px] text-slate-400 hidden sm:block">
+            <p className="text-[11px] text-muted-foreground hidden sm:block">
               Editor imersivo de cursos e trilhas de aprendizagem
             </p>
           </div>
@@ -1641,7 +1641,7 @@ export function MagicAuthorModal({
             variant="outline"
             size="sm"
             onClick={() => setPreviewOpen(true)}
-            className="text-xs font-bold bg-violet-950/60 border-violet-700/70 text-violet-200 hover:bg-violet-900 hover:text-white rounded-xl shadow-sm gap-1.5 transition-all"
+            className="text-xs font-bold bg-violet-50 border-violet-200 text-violet-700 hover:bg-violet-100 hover:text-violet-800 rounded-xl shadow-xs gap-1.5 transition-all dark:bg-violet-950/60 dark:border-violet-700/70 dark:text-violet-200 dark:hover:bg-violet-900 dark:hover:text-white"
             title="Visualizar aula fiel como o aluno verá com barra flutuante de navegação"
           >
             <span>👁️</span>
@@ -1652,7 +1652,7 @@ export function MagicAuthorModal({
             variant="ghost"
             size="sm"
             onClick={onClose}
-            className="text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl"
+            className="text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-violet-50 rounded-xl dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800"
           >
             Cancelar
           </Button>
@@ -1672,9 +1672,9 @@ export function MagicAuthorModal({
       {/* ÁREA PRINCIPAL: Sidebar Esquerda de Módulos + Área Central com Hero Lilás e Conteúdo */}
       <div className="flex-1 flex overflow-hidden relative">
         {/* MENU LATERAL DE MÓDULOS À ESQUERDA (com navegação funcional e botão "+ Adicionar Módulo") */}
-        <aside className="w-64 sm:w-72 border-r border-violet-900/30 bg-slate-900/80 backdrop-blur-sm flex flex-col shrink-0 overflow-y-auto hidden md:flex">
-          <div className="p-4 border-b border-violet-900/30 flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-400">
+        <aside className="w-64 sm:w-72 border-r border-violet-100 bg-white/90 backdrop-blur-sm flex flex-col shrink-0 overflow-y-auto hidden md:flex dark:border-violet-900/30 dark:bg-slate-900/80">
+          <div className="p-4 border-b border-violet-100 dark:border-violet-900/30 flex items-center justify-between">
+            <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
               Módulos do Curso ({effectiveModules.length || 1})
             </span>
           </div>
@@ -1692,21 +1692,21 @@ export function MagicAuthorModal({
                   className={cn(
                     'w-full text-left p-3 rounded-xl transition-all flex items-start gap-3 select-none',
                     isActive
-                      ? 'bg-gradient-to-r from-violet-600/30 to-pink-500/20 border border-violet-500/50 text-white shadow-sm ring-1 ring-violet-500/50'
-                      : 'hover:bg-slate-800/60 text-slate-300 border border-transparent',
+                      ? 'bg-violet-100/90 border border-violet-300 text-violet-900 shadow-xs dark:bg-gradient-to-r dark:from-violet-600/30 dark:to-pink-500/20 dark:border-violet-500/50 dark:text-white dark:shadow-sm dark:ring-1 dark:ring-violet-500/50'
+                      : 'hover:bg-violet-50/70 text-slate-700 border border-transparent dark:hover:bg-slate-800/60 dark:text-slate-300',
                   )}
                 >
                   <span className="text-lg shrink-0 mt-0.5">{m.icon || '📚'}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[10px] font-bold text-violet-400 uppercase">
+                      <span className="text-[10px] font-bold text-violet-600 dark:text-violet-400 uppercase">
                         Módulo {idx + 1}
                       </span>
-                      <span className="text-[9px] font-medium text-slate-400 bg-slate-800/80 px-1.5 py-0.2 rounded">
+                      <span className="text-[9px] font-medium text-slate-500 bg-violet-50 border border-violet-100 px-1.5 py-0.2 rounded dark:text-slate-400 dark:bg-slate-800/80 dark:border-transparent">
                         {count} {count === 1 ? 'bloco' : 'blocos'}
                       </span>
                     </div>
-                    <p className="text-xs font-semibold truncate leading-tight text-white/90 mt-0.5">
+                    <p className="text-xs font-semibold truncate leading-tight text-slate-800 dark:text-white/90 mt-0.5">
                       {m.title}
                     </p>
                   </div>
@@ -1718,16 +1718,16 @@ export function MagicAuthorModal({
             <button
               type="button"
               onClick={handleAddNewModule}
-              className="w-full mt-2 p-3 rounded-xl border border-dashed border-violet-500/50 hover:border-violet-400 hover:bg-violet-950/40 text-violet-300 hover:text-white transition-all flex items-center justify-center gap-2 text-xs font-bold shadow-xs group"
+              className="w-full mt-2 p-3 rounded-xl border border-dashed border-violet-300 hover:border-violet-500 hover:bg-violet-50 text-violet-700 dark:border-violet-500/50 dark:hover:border-violet-400 dark:hover:bg-violet-950/40 dark:text-violet-300 dark:hover:text-white transition-all flex items-center justify-center gap-2 text-xs font-bold shadow-xs group"
             >
-              <Plus className="h-4 w-4 text-violet-400 group-hover:scale-110 transition-transform" />
+              <Plus className="h-4 w-4 text-violet-500 dark:text-violet-400 group-hover:scale-110 transition-transform" />
               <span>+ Adicionar Módulo</span>
             </button>
           </div>
         </aside>
 
         {/* ÁREA CENTRAL ROLÁVEL COM HERO LILÁS ONDULADO E BLOCOS */}
-        <main className="flex-1 flex flex-col overflow-y-auto bg-slate-950 pb-28 relative">
+        <main className="flex-1 flex flex-col overflow-y-auto bg-slate-50 dark:bg-slate-950 pb-28 relative">
           {/*
             ITEM 1: TÍTULO VISÍVEL COM COMPENSAÇÃO DE ALTURA (PADDING-TOP) E TRUNCAMENTO ELEGANTE
           */}
@@ -1781,13 +1781,13 @@ export function MagicAuthorModal({
 
           {/* ÁREA DE CONTEÚDO DOS BLOCOS REAIS EDITÁVEIS */}
           <div className="max-w-4xl w-full mx-auto px-4 sm:px-8 py-6 space-y-6 flex-1">
-            <div className="bg-slate-900/60 rounded-2xl border border-violet-900/40 p-5 space-y-4">
+            <div className="bg-white rounded-2xl border border-violet-100 p-5 space-y-4 shadow-sm dark:bg-slate-900/60 dark:border-violet-900/40">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black text-slate-200 flex items-center gap-2">
+                <h3 className="text-sm font-black text-slate-800 dark:text-slate-200 flex items-center gap-2">
                   <span>📝</span>
                   <span>Blocos do Módulo ({currentBlocks.length})</span>
                 </h3>
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-muted-foreground dark:text-slate-400">
                   {selectedBlockId
                     ? 'Novo bloco entrará abaixo do selecionado'
                     : 'Novo bloco entrará ao final do conteúdo'}

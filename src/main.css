@@ -104,12 +104,15 @@
   html {
     scroll-behavior: smooth;
     min-height: 100%;
-    background-color: #0f0b1f;
+    background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     transition: font-size 0.25s ease-in-out;
+  }
+  html.dark {
+    background-color: #0f0b1f;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -123,14 +126,21 @@
     line-height: 1.5;
     min-height: 100%;
     min-height: -webkit-fill-available;
-    background-color: #0f0b1f;
+    background-color: hsl(var(--background));
     overflow-x: hidden;
+  }
+  body.dark,
+  .dark body {
+    background-color: #0f0b1f;
   }
   #root {
     min-height: 100%;
     min-height: -webkit-fill-available;
-    background-color: #0f0b1f;
+    background-color: hsl(var(--background));
     overflow-x: hidden;
+  }
+  .dark #root {
+    background-color: #0f0b1f;
   }
 
   h1,
@@ -406,22 +416,22 @@
     @apply h-4 w-4 text-violet-500;
   }
   .mobile-nav {
-    @apply fixed inset-x-0 bottom-0 z-50 grid grid-cols-6 border-t border-violet-200/40 bg-[#0F0B1F]/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(0,0,0,0.5)] backdrop-blur-xl dark:border-violet-900/60 dark:bg-[#0F0B1F]/95 sm:hidden;
+    @apply fixed inset-x-0 bottom-0 z-50 grid grid-cols-6 border-t border-violet-200/80 bg-white/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(124,58,237,0.1)] backdrop-blur-xl dark:border-violet-900/60 dark:bg-[#0F0B1F]/95 sm:hidden;
   }
   .mobile-nav > a,
   .mobile-nav > button,
   .mobile-nav > [data-state] {
-    @apply flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[9px] font-extrabold text-violet-300/70 transition-colors touch-target;
+    @apply flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[9px] font-extrabold text-muted-foreground transition-colors touch-target dark:text-violet-300/70;
   }
   .mobile-nav a svg,
   .mobile-nav button svg {
     @apply h-[20px] w-[20px] transition-transform;
   }
   .mobile-nav a.active {
-    @apply bg-violet-900/40 text-violet-200 shadow-sm;
+    @apply bg-violet-100 text-violet-700 shadow-sm dark:bg-violet-900/40 dark:text-violet-200;
   }
   .mobile-nav a.active svg {
-    @apply scale-110 text-pink-400;
+    @apply scale-110 text-violet-600 dark:text-pink-400;
   }
   .field-label {
     @apply block space-y-2 text-sm font-extrabold;

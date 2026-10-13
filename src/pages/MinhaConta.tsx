@@ -214,12 +214,13 @@ export default function MinhaConta() {
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (!file.type.startsWith('image/')) {
-      toast.error('Por favor, selecione um arquivo de imagem válido (PNG, JPEG, WebP).')
+    const validMimes = ['image/jpeg', 'image/png', 'image/webp']
+    if (!validMimes.includes(file.type)) {
+      toast.error('Formato não suportado. Por favor, utilize uma imagem JPEG, PNG ou WebP.')
       return
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error('A imagem deve ter no máximo 5MB.')
+      toast.error('A imagem excede o limite de 5MB.')
       return
     }
     setAvatarFile(file)

@@ -79,15 +79,6 @@ export const ExitIntentPopup: React.FC<ExitIntentPopupProps> = ({ forceShow = fa
     if (settings.popup_frequency === 'once_per_visitor') {
       const seen = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_SEEN) : null
       if (seen) return false
-    } else if (settings.popup_frequency === 'once_per_day') {
-      const seen = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_SEEN) : null
-      if (seen) {
-        const seenTime = parseInt(seen, 10)
-        // 24 horas = 86.400.000 ms
-        if (!isNaN(seenTime) && Date.now() - seenTime < 24 * 60 * 60 * 1000) {
-          return false
-        }
-      }
     }
 
     return isRouteMatching(location.pathname, settings.popup_routes)
@@ -101,7 +92,7 @@ export const ExitIntentPopup: React.FC<ExitIntentPopupProps> = ({ forceShow = fa
 
   const handleClose = () => {
     setIsOpen(false)
-    if (settings.popup_frequency !== 'always') {
+    if ((settings.popup_frequency as string) !== 'always') {
       try {
         localStorage.setItem(STORAGE_KEY_SEEN, Date.now().toString())
       } catch {

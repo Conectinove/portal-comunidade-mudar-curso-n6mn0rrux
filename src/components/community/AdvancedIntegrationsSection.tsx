@@ -1,54 +1,48 @@
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
-  Code2,
+  Wand2,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
+  Eye,
+  EyeOff,
+  RotateCcw,
+  Plus,
   Layers,
+  Sparkles,
+  ExternalLink,
+  Maximize2,
+  Minimize2,
+  RotateCw,
+  Edit,
+  Trash2,
+  Download,
+  Upload,
+  History,
+  FolderKanban,
+  FileSpreadsheet,
   Linkedin,
   Calendar as CalendarIcon,
   Github,
-  Download,
-  FileSpreadsheet,
   Presentation,
-  ExternalLink,
-  Trash2,
-  Edit3,
-  Copy,
   Check,
   LoaderCircle,
-  Sparkles,
-  Info,
   AlertCircle,
   FileText,
-  FileDown,
-  BookOpen,
   Award,
-  RefreshCw,
-  FolderArchive,
-  Image as ImageIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
-
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -60,194 +54,141 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useAuth } from '@/contexts/AuthContext'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { downloadIcsFile, generateIcsContent } from '@/lib/calendarExport'
-import { downloadCertificatePdf } from '@/lib/certificatePdf'
 import pb from '@/lib/pocketbase/client'
 import {
-  createUserEmbed,
-  deleteUserEmbed,
   listUserEmbeds,
-  parseAndSanitizeUserEmbed,
+  createUserEmbed,
   updateUserEmbed,
+  deleteUserEmbed,
+  parseAndSanitizeUserEmbed,
   type UserEmbedRecord,
-  type UserEmbedType,
 } from '@/services/community'
-import type { CalendarUnifiedItem } from '@/types/community'
+import { downloadCertificatePdf } from '@/lib/certificatePdf'
+import { generateIcsContent, downloadIcsFile } from '@/lib/calendarExport'
+import { cn } from '@/lib/utils'
 
-type ToolKey =
-  | 'incorporar'
-  | 'anki'
-  | 'linkedin'
-  | 'agenda'
-  | 'github'
-  | 'drive'
-  | 'planilhas'
-  | 'slides'
-
-interface ToolCardDef {
-  key: ToolKey
-  title: string
-  subtitle: string
-  actionLabel: string
-  badge: string
-  badgeVariant?: 'default' | 'outline' | 'secondary'
-  icon: React.ComponentType<{ className?: string }>
-  gradient: string
-  borderTone: string
+export interface ToolItem {
+  id: string
+  name: string
+  icon: string // key for icon
+  url: string
+  visible: boolean
+  order: number
 }
 
-const TOOLS_CONFIG: ToolCardDef[] = [
+const DEFAULT_TOOLS: ToolItem[] = [
   {
-    key: 'incorporar',
-    title: 'Incorporar Mídias',
-    subtitle: 'Salve vídeos, podcasts e widgets com preview 16:9 responsivo.',
-    actionLabel: 'Gerenciar Embeds',
-    badge: 'iFrame & Widgets',
-    icon: Code2,
-    gradient: 'from-purple-900/40 via-violet-900/30 to-indigo-950/40',
-    borderTone: 'border-violet-500/40 hover:border-violet-400',
+    id: 'incorporar',
+    name: 'Incorporar',
+    icon: 'incorporar',
+    url: 'https://mudar-curso-portal-d1405--preview.goskip.app/Ctlabs?embed=true',
+    visible: true,
+    order: 1,
   },
-  {
-    key: 'anki',
-    title: 'Exportar para Anki',
-    subtitle: 'Gere baralho .txt / .csv para importação direta no Anki.',
-    actionLabel: 'Exportar Flashcards',
-    badge: 'Flashcards Reais',
-    icon: Layers,
-    gradient: 'from-pink-900/40 via-rose-900/30 to-purple-950/40',
-    borderTone: 'border-pink-500/40 hover:border-pink-400',
-  },
-  {
-    key: 'linkedin',
-    title: 'Exportar para LinkedIn',
-    subtitle: 'Copie texto pronto com conquistas e baixe o certificado em PDF.',
-    actionLabel: 'Exportar Conquistas',
-    badge: 'Post & Certificado',
-    icon: Linkedin,
-    gradient: 'from-sky-900/40 via-blue-900/30 to-indigo-950/40',
-    borderTone: 'border-sky-500/40 hover:border-sky-400',
-  },
-  {
-    key: 'agenda',
-    title: 'Exportar para Agenda',
-    subtitle: 'Baixe arquivo .ics com lives, workshops e datas de aulas.',
-    actionLabel: 'Baixar .ICS',
-    badge: 'Google / Apple Calendar',
-    icon: CalendarIcon,
-    gradient: 'from-amber-900/40 via-orange-900/30 to-yellow-950/40',
-    borderTone: 'border-amber-500/40 hover:border-amber-400',
-  },
-  {
-    key: 'github',
-    title: 'Exportar para GitHub',
-    subtitle: 'Baixe anotações e histórico de estudos como repositório .md.',
-    actionLabel: 'Baixar Notas .MD',
-    badge: 'Markdown de Estudos',
-    icon: Github,
-    gradient: 'from-slate-900/50 via-zinc-900/40 to-neutral-950/50',
-    borderTone: 'border-zinc-500/40 hover:border-zinc-300',
-  },
-  {
-    key: 'drive',
-    title: 'Exportar para Drive',
-    subtitle: 'Baixe backup JSON completo do seu perfil, XP, missões e posts.',
-    actionLabel: 'Baixar Backup JSON',
-    badge: 'Backup Completo',
-    icon: Download,
-    gradient: 'from-emerald-900/40 via-teal-900/30 to-green-950/40',
-    borderTone: 'border-emerald-500/40 hover:border-emerald-400',
-  },
-  {
-    key: 'planilhas',
-    title: 'Exportar para Planilhas',
-    subtitle: 'Planilha CSV do seu progresso, XP e aulas para Excel e Sheets.',
-    actionLabel: 'Baixar CSV de Estudos',
-    badge: 'Excel & Google Sheets',
-    icon: FileSpreadsheet,
-    gradient: 'from-green-900/40 via-emerald-900/30 to-teal-950/40',
-    borderTone: 'border-green-500/40 hover:border-green-400',
-  },
-  {
-    key: 'slides',
-    title: 'Exportar para Slides',
-    subtitle: 'Gere roteiro estruturado em Markdown (.md) para apresentações.',
-    actionLabel: 'Baixar Roteiro .MD',
-    badge: 'Roteiro de Aulas',
-    icon: Presentation,
-    gradient: 'from-fuchsia-900/40 via-purple-900/30 to-pink-950/40',
-    borderTone: 'border-fuchsia-500/40 hover:border-fuchsia-400',
-  },
+  { id: 'anki', name: 'Anki', icon: 'anki', url: '', visible: true, order: 2 },
+  { id: 'linkedin', name: 'LinkedIn', icon: 'linkedin', url: '', visible: true, order: 3 },
+  { id: 'agenda', name: 'Agenda', icon: 'agenda', url: '', visible: true, order: 4 },
+  { id: 'github', name: 'GitHub', icon: 'github', url: '', visible: true, order: 5 },
+  { id: 'drive', name: 'Drive', icon: 'drive', url: '', visible: true, order: 6 },
+  { id: 'planilhas', name: 'Planilhas', icon: 'planilhas', url: '', visible: true, order: 7 },
+  { id: 'slides', name: 'Slides', icon: 'slides', url: '', visible: true, order: 8 },
+]
+
+const QUICK_EMBED_PRESETS: Array<{ name: string; defaultUrl: string; icon: string }> = [
+  { name: 'Google Classroom', defaultUrl: 'https://classroom.google.com', icon: 'classroom' },
+  { name: 'Discord', defaultUrl: 'https://discord.com/channels/@me', icon: 'discord' },
+  { name: 'Google Meet', defaultUrl: 'https://meet.google.com', icon: 'meet' },
+  { name: 'Microsoft Teams', defaultUrl: 'https://teams.microsoft.com', icon: 'teams' },
+  { name: 'Zoom', defaultUrl: 'https://zoom.us/join', icon: 'zoom' },
+  { name: 'Moodle', defaultUrl: 'https://moodle.org', icon: 'moodle' },
+  { name: 'Slack', defaultUrl: 'https://app.slack.com', icon: 'slack' },
+  { name: 'Notion', defaultUrl: 'https://notion.so', icon: 'notion' },
+  { name: 'Miro', defaultUrl: 'https://miro.com', icon: 'miro' },
+  { name: 'Trello', defaultUrl: 'https://trello.com', icon: 'trello' },
+  { name: 'Canva', defaultUrl: 'https://www.canva.com', icon: 'canva' },
+  { name: 'Figma', defaultUrl: 'https://www.figma.com', icon: 'figma' },
+  { name: 'Padlet', defaultUrl: 'https://padlet.com', icon: 'padlet' },
+  { name: 'Kahoot', defaultUrl: 'https://kahoot.it', icon: 'kahoot' },
+  { name: 'Quizlet', defaultUrl: 'https://quizlet.com', icon: 'quizlet' },
+  { name: 'YouTube', defaultUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ', icon: 'youtube' },
+  { name: 'Google Forms', defaultUrl: 'https://forms.google.com', icon: 'forms' },
+  { name: 'ChatGPT', defaultUrl: 'https://chatgpt.com', icon: 'chatgpt' },
+  { name: 'Spotify', defaultUrl: 'https://open.spotify.com/embed', icon: 'spotify' },
 ]
 
 export function AdvancedIntegrationsSection() {
   const { user } = useAuth()
-  const isMobile = useIsMobile()
 
-  // Modal / Sheet ativo
-  const [activeTool, setActiveTool] = useState<ToolKey | null>(null)
+  // Lista de ferramentas com ordem e visibilidade
+  const [tools, setTools] = useState<ToolItem[]>(DEFAULT_TOOLS)
+  const [activeTabId, setActiveTabId] = useState<string>('incorporar')
+  const [loadingConfig, setLoadingConfig] = useState(false)
+  const [persistingOrder, setPersistingOrder] = useState(false)
 
-  // 1. INCORPORAR (EMBEDS)
+  // Drag and drop leve
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+
+  // Campos para ferramenta customizada
+  const [customName, setCustomName] = useState('')
+  const [customUrl, setCustomUrl] = useState('')
+
+  // Embeds cadastrados pelo usuário no banco
   const [embeds, setEmbeds] = useState<UserEmbedRecord[]>([])
-  const [loadingEmbeds, setLoadingEmbeds] = useState(false)
-  const [embedTitle, setEmbedTitle] = useState('')
-  const [embedInput, setEmbedInput] = useState('')
-  const [savingEmbed, setSavingEmbed] = useState(false)
-  const [editingEmbedId, setEditingEmbedId] = useState<string | null>(null)
+  const [activeEmbedIndex, setActiveEmbedIndex] = useState<number>(0)
+
+  // Modais de Embed
+  const [newEmbedModalOpen, setNewEmbedModalOpen] = useState(false)
+  const [embedModalTitle, setEmbedModalTitle] = useState('')
+  const [embedModalUrl, setEmbedModalUrl] = useState('')
+  const [savingModalEmbed, setSavingModalEmbed] = useState(false)
+  const [manageEmbedsOpen, setManageEmbedsOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importJsonText, setImportJsonText] = useState('')
+  const [editingEmbed, setEditingEmbed] = useState<UserEmbedRecord | null>(null)
   const [embedToDelete, setEmbedToDelete] = useState<UserEmbedRecord | null>(null)
-  const [deletingEmbed, setDeletingEmbed] = useState(false)
 
-  // 2. ANKI
+  // Iframe controls
+  const [iframeKey, setIframeKey] = useState(0)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const embedContainerRef = useRef<HTMLDivElement | null>(null)
+
+  // Export handlers states
   const [exportingAnki, setExportingAnki] = useState(false)
-  const [ankiStats, setAnkiStats] = useState<{ total: number; source: string }>({
-    total: 0,
-    source: '',
-  })
-
-  // 3. LINKEDIN
-  const [copiedLinkedIn, setCopiedLinkedIn] = useState(false)
   const [downloadingCert, setDownloadingCert] = useState(false)
+  const [downloadingAgenda, setDownloadingAgenda] = useState(false)
+  const [exportingGithub, setExportingGithub] = useState(false)
+  const [exportingDrive, setExportingDrive] = useState(false)
+  const [exportingSheets, setExportingSheets] = useState(false)
+  const [exportingSlides, setExportingSlides] = useState(false)
   const [latestCert, setLatestCert] = useState<any | null>(null)
 
-  // 4. AGENDA
-  const [downloadingAgenda, setDownloadingAgenda] = useState(false)
-  const [agendaCount, setAgendaCount] = useState(0)
-
-  // 5. GITHUB
-  const [exportingGithub, setExportingGithub] = useState(false)
-
-  // 6. DRIVE
-  const [exportingDrive, setExportingDrive] = useState(false)
-
-  // 7. PLANILHAS
-  const [exportingSheets, setExportingSheets] = useState(false)
-
-  // 8. SLIDES
-  const [exportingSlides, setExportingSlides] = useState(false)
-
-  // Carregar lista de embeds salvos no banco
+  // 1. Carregar configuração do banco (coleção user_integrations_data com type="tools_order_visibility")
   useEffect(() => {
-    async function loadEmbeds() {
+    async function loadConfig() {
       if (!user?.id) return
-      setLoadingEmbeds(true)
+      setLoadingConfig(true)
       try {
-        const list = await listUserEmbeds()
-        setEmbeds(list)
-      } catch (err) {
-        console.warn('Falha ao carregar embeds:', err)
-      } finally {
-        setLoadingEmbeds(false)
-      }
-    }
-    void loadEmbeds()
-  }, [user?.id])
+        const records = await pb.collection('user_integrations_data').getFullList({
+          filter: `user = "${user.id}" && type = "tools_order_visibility"`,
+          sort: '-updated',
+        })
+        if (records.length > 0 && Array.isArray((records[0] as any).data?.tools)) {
+          const loadedTools: ToolItem[] = (records[0] as any).data.tools
+          // Mesclar com campos mínimos para garantir integridade
+          if (loadedTools.length > 0) {
+            setTools(loadedTools)
+            // Se aba ativa não existir ou estiver oculta, pega a primeira visível
+            const firstVisible = loadedTools.find((t) => t.visible)
+            if (firstVisible) setActiveTabId(firstVisible.id)
+          }
+        }
 
-  // Pré-carregar dados úteis para indicadores nos modais
-  useEffect(() => {
-    async function preloadStats() {
-      if (!user?.id) return
-      try {
-        // Certificado mais recente
+        // Carregar embeds do usuário
+        const userEmbedList = await listUserEmbeds()
+        setEmbeds(userEmbedList)
+
+        // Carregar certificado mais recente se houver
         const certList = await pb.collection('certificates').getFullList({
           filter: `user = "${user.id}"`,
           sort: '-created',
@@ -255,707 +196,303 @@ export function AdvancedIntegrationsSection() {
         if (certList.length > 0) {
           setLatestCert(certList[0])
         }
-
-        // Eventos
-        const evList = await pb.collection('events').getFullList({
-          sort: 'date',
-        })
-        setAgendaCount(evList.length)
       } catch (err) {
-        console.warn('Erro ao pré-carregar dados:', err)
+        console.warn('Erro ao carregar configurações de integração:', err)
+      } finally {
+        setLoadingConfig(false)
       }
     }
-    void preloadStats()
+    void loadConfig()
   }, [user?.id])
 
-  // =========================================================================
-  // 1. INCORPORAR HANDLERS
-  // =========================================================================
-  const handleSaveEmbed = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!embedTitle.trim() || !embedInput.trim()) {
-      toast.error('Informe o título e o link ou código do embed.')
-      return
-    }
-
-    const parsed = parseAndSanitizeUserEmbed(embedInput)
-    if (!parsed.valid || !parsed.url) {
-      toast.error(parsed.error || 'Código ou URL de embed inválida.')
-      return
-    }
-
-    setSavingEmbed(true)
+  // 2. Persistir no banco de dados na coleção user_integrations_data
+  const saveToolsConfig = async (nextTools: ToolItem[]) => {
+    if (!user?.id) return
+    setPersistingOrder(true)
     try {
-      if (editingEmbedId) {
-        const updated = await updateUserEmbed(editingEmbedId, {
-          title: embedTitle.trim(),
+      const records = await pb.collection('user_integrations_data').getFullList({
+        filter: `user = "${user.id}" && type = "tools_order_visibility"`,
+      })
+
+      const payload = {
+        user: user.id,
+        type: 'tools_order_visibility',
+        data: {
+          tools: nextTools,
+          updatedAt: new Date().toISOString(),
+        },
+      }
+
+      if (records.length > 0) {
+        await pb.collection('user_integrations_data').update(records[0].id, payload)
+      } else {
+        await pb.collection('user_integrations_data').create(payload)
+      }
+    } catch (err: any) {
+      console.error('Falha ao salvar ordem de integrações:', err)
+      toast.error('Não foi possível sincronizar suas preferências com a nuvem.')
+    } finally {
+      setPersistingOrder(false)
+    }
+  }
+
+  // Ações de ordenação
+  const handleMoveUp = (index: number) => {
+    if (index === 0) return
+    const next = [...tools]
+    const temp = next[index]
+    next[index] = next[index - 1]
+    next[index - 1] = temp
+    const reordered = next.map((t, idx) => ({ ...t, order: idx + 1 }))
+    setTools(reordered)
+    void saveToolsConfig(reordered)
+  }
+
+  const handleMoveDown = (index: number) => {
+    if (index === tools.length - 1) return
+    const next = [...tools]
+    const temp = next[index]
+    next[index] = next[index + 1]
+    next[index + 1] = temp
+    const reordered = next.map((t, idx) => ({ ...t, order: idx + 1 }))
+    setTools(reordered)
+    void saveToolsConfig(reordered)
+  }
+
+  const handleToggleVisibility = (id: string) => {
+    const next = tools.map((t) => (t.id === id ? { ...t, visible: !t.visible } : t))
+    setTools(next)
+    void saveToolsConfig(next)
+    // Se a aba oculta for a ativa, seleciona a primeira visível restante
+    if (activeTabId === id) {
+      const remaining = next.find((t) => t.visible)
+      if (remaining) setActiveTabId(remaining.id)
+    }
+  }
+
+  const handleRestoreDefaults = () => {
+    setTools(DEFAULT_TOOLS)
+    setActiveTabId('incorporar')
+    void saveToolsConfig(DEFAULT_TOOLS)
+    toast.success('Padrão restaurado com sucesso!')
+  }
+
+  // Adicionar ferramenta a partir de Preset
+  const handleAddPreset = (preset: { name: string; defaultUrl: string; icon: string }) => {
+    // Verificar se já existe
+    const exists = tools.some((t) => t.name.toLowerCase() === preset.name.toLowerCase())
+    if (exists) {
+      toast.info(
+        `"${preset.name}" já está presente na sua lista. Ative a visibilidade se estiver oculta.`,
+      )
+      return
+    }
+
+    const newTool: ToolItem = {
+      id: `tool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: preset.name,
+      icon: preset.icon,
+      url: preset.defaultUrl,
+      visible: true,
+      order: tools.length + 1,
+    }
+    const next = [...tools, newTool]
+    setTools(next)
+    setActiveTabId(newTool.id)
+    void saveToolsConfig(next)
+    toast.success(`+ ${preset.name} adicionado às suas ferramentas!`)
+  }
+
+  // Adicionar ferramenta customizada
+  const handleAddCustomTool = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!customName.trim()) {
+      toast.error('Informe o nome da ferramenta (ex.: Meu quadro).')
+      return
+    }
+    const newTool: ToolItem = {
+      id: `custom-${Date.now()}`,
+      name: customName.trim(),
+      icon: 'custom',
+      url:
+        customUrl.trim() ||
+        'https://mudar-curso-portal-d1405--preview.goskip.app/Ctlabs?embed=true',
+      visible: true,
+      order: tools.length + 1,
+    }
+    const next = [...tools, newTool]
+    setTools(next)
+    setActiveTabId(newTool.id)
+    setCustomName('')
+    setCustomUrl('')
+    void saveToolsConfig(next)
+    toast.success(`Ferramenta "${newTool.name}" adicionada!`)
+  }
+
+  // Drag and drop handlers
+  const handleDragStart = (idx: number) => {
+    setDraggedIndex(idx)
+  }
+
+  const handleDragOver = (e: React.DragEvent, targetIdx: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === targetIdx) return
+    const next = [...tools]
+    const item = next.splice(draggedIndex, 1)[0]
+    next.splice(targetIdx, 0, item)
+    const reordered = next.map((t, i) => ({ ...t, order: i + 1 }))
+    setTools(reordered)
+    setDraggedIndex(targetIdx)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    void saveToolsConfig(tools)
+  }
+
+  // Helper para renderizar ícone de ferramenta
+  const renderToolIcon = (tool: ToolItem) => {
+    const iconClass = 'h-4 w-4 text-violet-600 dark:text-violet-400 shrink-0'
+    switch (tool.icon) {
+      case 'incorporar':
+        return <Layers className={iconClass} />
+      case 'anki':
+        return <FileText className={iconClass} />
+      case 'linkedin':
+        return <Linkedin className={iconClass} />
+      case 'agenda':
+        return <CalendarIcon className={iconClass} />
+      case 'github':
+        return <Github className={iconClass} />
+      case 'drive':
+        return <FolderKanban className={iconClass} />
+      case 'planilhas':
+        return <FileSpreadsheet className={iconClass} />
+      case 'slides':
+        return <Presentation className={iconClass} />
+      default:
+        return <Sparkles className={iconClass} />
+    }
+  }
+
+  // Embed Actions
+  const handleReloadEmbed = () => {
+    setIframeKey((prev) => prev + 1)
+    toast.success('Embed recarregado.')
+  }
+
+  const handleToggleFullscreen = () => {
+    if (!embedContainerRef.current) return
+    if (!document.fullscreenElement) {
+      embedContainerRef.current
+        .requestFullscreen()
+        .then(() => setIsFullscreen(true))
+        .catch(() => {
+          toast.error('Navegador bloqueou tela cheia.')
+        })
+    } else {
+      document
+        .exitFullscreen()
+        .then(() => setIsFullscreen(false))
+        .catch(() => {})
+    }
+  }
+
+  const handleOpenNewTab = () => {
+    const currentTool = tools.find((t) => t.id === activeTabId)
+    const targetUrl =
+      activeTabId === 'incorporar' && embeds.length > 0
+        ? embeds[activeEmbedIndex]?.source_url || currentTool?.url
+        : currentTool?.url || 'https://www.mudarcurso.com.br'
+    if (targetUrl) {
+      window.open(targetUrl, '_blank', 'noopener,noreferrer')
+    }
+  }
+
+  // Salvar novo embed ou edição de embed existente
+  const handleSaveModalEmbed = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!embedModalTitle.trim() || !embedModalUrl.trim()) {
+      toast.error('Informe o título e o link do embed.')
+      return
+    }
+
+    const parsed = parseAndSanitizeUserEmbed(embedModalUrl)
+    if (!parsed.valid || !parsed.url) {
+      toast.error(parsed.error || 'URL ou iframe inválido.')
+      return
+    }
+
+    setSavingModalEmbed(true)
+    try {
+      if (editingEmbed) {
+        const updated = await updateUserEmbed(editingEmbed.id, {
+          title: embedModalTitle.trim(),
           source_url: parsed.url,
           embed_type: parsed.embedType,
         })
         setEmbeds((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
-        toast.success('Recurso incorporado atualizado com sucesso!')
-        setEditingEmbedId(null)
+        toast.success('Incorporação atualizada!')
+        setEditingEmbed(null)
       } else {
         const created = await createUserEmbed({
-          title: embedTitle.trim(),
+          title: embedModalTitle.trim(),
           source_url: parsed.url,
           embed_type: parsed.embedType,
         })
         setEmbeds((prev) => [created, ...prev])
-        toast.success('Recurso incorporado e salvo no banco com sucesso!')
+        setActiveEmbedIndex(0)
+        toast.success('Nova incorporação salva!')
       }
-      setEmbedTitle('')
-      setEmbedInput('')
+      setEmbedModalTitle('')
+      setEmbedModalUrl('')
+      setNewEmbedModalOpen(false)
     } catch (err: any) {
-      toast.error(err.message || 'Falha ao salvar embed no banco.')
+      toast.error(err.message || 'Falha ao salvar incorporação.')
     } finally {
-      setSavingEmbed(false)
+      setSavingModalEmbed(false)
     }
   }
 
-  const handleStartEditEmbed = (item: UserEmbedRecord) => {
-    setEditingEmbedId(item.id)
-    setEmbedTitle(item.title)
-    setEmbedInput(item.source_url)
+  // Exportar lista de integrações em JSON
+  const handleExportIntegrationsJson = () => {
+    const exportData = {
+      exportDate: new Date().toISOString(),
+      portal: 'Comunidade MudarCurso',
+      tools,
+      embeds,
+    }
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `integracoes-mudarcurso-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    toast.success('Configurações e incorporações exportadas!')
   }
 
-  const handleCancelEditEmbed = () => {
-    setEditingEmbedId(null)
-    setEmbedTitle('')
-    setEmbedInput('')
-  }
-
-  const handleConfirmDeleteEmbed = async () => {
-    if (!embedToDelete) return
-    setDeletingEmbed(true)
+  // Importar JSON
+  const handleImportJson = () => {
     try {
-      await deleteUserEmbed(embedToDelete.id)
-      setEmbeds((prev) => prev.filter((item) => item.id !== embedToDelete.id))
-      toast.success('Recurso incorporado removido.')
-      if (editingEmbedId === embedToDelete.id) {
-        handleCancelEditEmbed()
+      const parsed = JSON.parse(importJsonText)
+      if (Array.isArray(parsed.tools)) {
+        setTools(parsed.tools)
+        void saveToolsConfig(parsed.tools)
+        toast.success(`Importadas ${parsed.tools.length} ferramentas!`)
+        setImportOpen(false)
+        setImportJsonText('')
+      } else {
+        toast.error('JSON inválido. Formato esperado: { "tools": [...] }')
       }
-      setEmbedToDelete(null)
     } catch {
-      toast.error('Não foi possível excluir o recurso.')
-    } finally {
-      setDeletingEmbed(false)
+      toast.error('Não foi possível ler o JSON. Verifique a sintaxe.')
     }
   }
 
-  // =========================================================================
-  // 2. EXPORTAÇÃO ANKI
-  // =========================================================================
-  const handleExportAnki = async (format: 'txt' | 'csv') => {
-    setExportingAnki(true)
-    try {
-      // 1. Tenta carregar da coleção user_flashcards
-      const userDecks = await pb.collection('user_flashcards').getFullList({
-        sort: '-created',
-      })
-      let flashcards: Array<{ front: string; back: string }> = []
-
-      for (const d of userDecks as any[]) {
-        if (Array.isArray(d.cards)) {
-          for (const c of d.cards) {
-            if (c.front && c.back) {
-              flashcards.push({ front: String(c.front), back: String(c.back) })
-            }
-          }
-        }
-      }
-
-      // 2. Se não tiver deck salvo em user_flashcards, deriva dos quiz_questions reais
-      if (flashcards.length === 0) {
-        const questions = await pb.collection('quiz_questions').getFullList({
-          sort: 'order',
-        })
-        for (const q of questions as any[]) {
-          const front = q.statement || ''
-          const correctLetter = q.correct_option
-          let correctText = ''
-          if (Array.isArray(q.options)) {
-            const opt = q.options.find((o: any) => o.id === correctLetter)
-            if (opt) correctText = opt.text || ''
-          }
-          const back =
-            [correctText ? `Resposta correta: ${correctText}` : '', q.explanation || '']
-              .filter(Boolean)
-              .join(' — ') || 'Sem explicação.'
-
-          if (front) {
-            flashcards.push({ front, back })
-          }
-        }
-      }
-
-      // 3. Se ainda estiver vazio, deriva das aulas concluídas do usuário
-      if (flashcards.length === 0) {
-        const progressList = await pb.collection('lesson_progress').getFullList({
-          filter: user?.id ? `user = "${user.id}"` : undefined,
-          expand: 'lesson',
-        })
-        for (const p of progressList as any[]) {
-          const l = p.expand?.lesson
-          if (l?.title) {
-            flashcards.push({
-              front: `Conceito estudado na aula: ${l.title} (${l.track || 'Geral'})`,
-              back:
-                l.description ||
-                `Aula concluída com sucesso no Portal MudarCurso com duração de ${l.duration_minutes || 15} minutos.`,
-            })
-          }
-        }
-      }
-
-      if (flashcards.length === 0) {
-        toast.info(
-          'Você ainda não possui flashcards ou histórico de estudos concluídos para exportar.',
-        )
-        return
-      }
-
-      setAnkiStats({ total: flashcards.length, source: 'Dados Reais' })
-
-      if (format === 'csv') {
-        const rows = flashcards.map((c) => {
-          const safeFront = `"${c.front.replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`
-          const safeBack = `"${c.back.replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`
-          return `${safeFront};${safeBack}`
-        })
-        const csvContent = '\uFEFF' + rows.join('\r\n')
-        downloadBlob(csvContent, 'text/csv;charset=utf-8;', 'mudarcurso-anki-estudos.csv')
-      } else {
-        const rows = flashcards.map((c) => {
-          const safeFront = c.front.replace(/\t/g, ' ').replace(/\r?\n/g, ' ')
-          const safeBack = c.back.replace(/\t/g, ' ').replace(/\r?\n/g, ' ')
-          return `${safeFront}\t${safeBack}`
-        })
-        const txtContent = '#separator:tab\r\n#html:false\r\n' + rows.join('\r\n')
-        downloadBlob(txtContent, 'text/plain;charset=utf-8;', 'mudarcurso-anki-estudos.txt')
-      }
-
-      toast.success(
-        `Arquivo ${format.toUpperCase()} gerado com ${flashcards.length} cards reais! Pronto para importar no Anki.`,
-      )
-    } catch (err: any) {
-      toast.error(err.message || 'Falha ao exportar flashcards para o Anki.')
-    } finally {
-      setExportingAnki(false)
-    }
-  }
-
-  // =========================================================================
-  // 3. EXPORTAÇÃO LINKEDIN
-  // =========================================================================
-  const buildLinkedInShareText = () => {
-    const nome = user?.name || 'Aluno(a)'
-    const xp = user?.xp_total || 0
-    const nivel = user?.level || 1
-    const ofensiva = user?.streak || 0
-    const cert = latestCert
-
-    const certText = cert
-      ? `Acabei de conquistar o certificado oficial em ${cert.track} (${cert.duration_hours || 24}h) - Autenticidade: ${cert.code}.`
-      : 'Estou avançando na minha formação profissional prática na plataforma.'
-
-    return `🚀 Orgulho em compartilhar minha evolução profissional na Comunidade MudarCurso!
-
-${certText}
-Atualmente estou no Nível ${nivel} com mais de ${xp} XP acumulados e ${ofensiva} dias de ofensiva contínua em projetos e exercícios práticos.
-
-A formação pelo Método Conectinove conecta fundamentos essenciais a ferramentas de alta demanda no mercado.
-
-Conheça a plataforma: https://www.mudarcurso.com.br
-
-#MudarCurso #EducacaoPratica #Conectinove #Carreira #Tecnologia #AprendizadoContinuo`
-  }
-
-  const handleCopyLinkedInText = async () => {
-    try {
-      await navigator.clipboard.writeText(buildLinkedInShareText())
-      setCopiedLinkedIn(true)
-      setTimeout(() => setCopiedLinkedIn(false), 2500)
-      toast.success('Texto pronto copiado! Cole na sua publicação do LinkedIn.')
-    } catch {
-      toast.error('Falha ao copiar texto.')
-    }
-  }
-
-  const handleDownloadCertificateImage = async () => {
-    if (!latestCert) {
-      toast.info('Você ainda não possui certificados emitidos para baixar.')
-      return
-    }
-    setDownloadingCert(true)
-    try {
-      await downloadCertificatePdf({
-        userName: latestCert.user_name || user?.name || 'Aluno MudarCurso',
-        track: latestCert.track || 'Informática',
-        hours: latestCert.duration_hours || 24,
-        lessonsCount: latestCert.lessons_count || 10,
-        issueDate: new Date(latestCert.issued_at || latestCert.created).toLocaleDateString('pt-BR'),
-        verificationCode: latestCert.code || 'MC-CERT',
-      })
-      toast.success('Certificado oficial baixado com sucesso!')
-    } catch (err: any) {
-      toast.error('Não foi possível gerar o certificado.')
-    } finally {
-      setDownloadingCert(false)
-    }
-  }
-
-  // =========================================================================
-  // 4. EXPORTAÇÃO AGENDA (.ICS)
-  // =========================================================================
-  const handleDownloadAgenda = async () => {
-    setDownloadingAgenda(true)
-    try {
-      const events = await pb.collection('events').getFullList({
-        sort: 'date',
-      })
-
-      // Também buscar aulas com data agendada
-      const scheduledLessons = await pb.collection('class_lessons').getFullList({
-        sort: 'scheduled_date',
-      })
-
-      const calendarItems: CalendarUnifiedItem[] = []
-
-      for (const ev of events as any[]) {
-        calendarItems.push({
-          id: ev.id,
-          title: ev.title,
-          description: ev.description || 'Evento oficial da Comunidade MudarCurso',
-          date: ev.date,
-          type: 'event',
-          targetUrl: '/comunidade/eventos',
-          actionLabel: 'Ver evento',
-          badgeText: ev.type || 'Live',
-          badgeColor: '#a855f7',
-        })
-      }
-
-      for (const l of scheduledLessons as any[]) {
-        if (l.scheduled_date) {
-          calendarItems.push({
-            id: String(l.id),
-            title: `Aula: ${l.title}`,
-            description: l.summary || 'Aula programada no portal.',
-            date: l.scheduled_date,
-            type: 'event',
-            targetUrl: '/comunidade/sala-de-aula',
-            actionLabel: 'Assistir aula',
-            badgeText: 'Aula',
-            badgeColor: '#ec4899',
-          })
-        }
-      }
-
-      if (calendarItems.length === 0) {
-        toast.info('Não há eventos ou aulas agendadas para exportar.')
-        return
-      }
-
-      const ics = generateIcsContent(
-        calendarItems,
-        'Comunidade MudarCurso - Agenda Oficial de Eventos e Aulas',
-      )
-      downloadIcsFile('mudarcurso-agenda-oficial.ics', ics)
-      toast.success('Arquivo .ics baixado! Importe no Google Agenda ou Apple Calendar.')
-    } catch (err: any) {
-      toast.error('Erro ao gerar arquivo da agenda.')
-    } finally {
-      setDownloadingAgenda(false)
-    }
-  }
-
-  // =========================================================================
-  // 5. EXPORTAÇÃO GITHUB (.MD REPOSITÓRIO)
-  // =========================================================================
-  const handleExportGithubMarkdown = async () => {
-    setExportingGithub(true)
-    try {
-      const progress = await pb.collection('lesson_progress').getFullList({
-        filter: user?.id ? `user = "${user.id}"` : undefined,
-        expand: 'lesson',
-        sort: '-updated',
-      })
-
-      const chats = await pb.collection('chat_messages').getFullList({
-        filter: user?.id ? `user = "${user.id}"` : undefined,
-        sort: '-created',
-        limit: 50,
-      })
-
-      const goals = await pb.collection('monthly_goals').getFullList({
-        filter: user?.id ? `user = "${user.id}"` : undefined,
-      })
-
-      if (progress.length === 0 && chats.length === 0 && goals.length === 0) {
-        toast.info('Você ainda não tem anotações ou histórico de estudos para exportar.')
-        return
-      }
-
-      const mdLines: string[] = [
-        `# Repositório de Estudos — Comunidade MudarCurso`,
-        ``,
-        `> Registro de anotações, competências e aulas concluídas por **${user?.name || 'Estudante'}** (${user?.email || 'membro'}).`,
-        `> Gerado em ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}.`,
-        ``,
-        `## 📊 Sumário de Desempenho`,
-        `- **Nível:** ${user?.level || 1}`,
-        `- **XP Total:** ${user?.xp_total || 0}`,
-        `- **Ofensiva:** ${user?.streak || 0} dias consecutivos`,
-        `- **Aulas Concluídas:** ${progress.filter((p: any) => p.status === 'concluida').length}`,
-        ``,
-        `## 🎯 Metas & Objetivos`,
-      ]
-
-      if (goals.length > 0) {
-        for (const g of goals as any[]) {
-          mdLines.push(
-            `- [${g.completed ? 'x' : ' '}] **${g.title}** (${g.current}/${g.target} ${g.unit || ''}) — *${g.description || ''}*`,
-          )
-        }
-      } else {
-        mdLines.push(`_Nenhuma meta registrada._`)
-      }
-
-      mdLines.push(``, `## 📚 Histórico de Aulas & Laboratórios`)
-      if (progress.length > 0) {
-        for (const p of progress as any[]) {
-          const l = p.expand?.lesson
-          const status =
-            p.status === 'concluida'
-              ? 'Concluída ✅'
-              : p.status === 'em_andamento'
-                ? 'Em Andamento ⏳'
-                : 'Pendente'
-          const dateStr = p.completed_at
-            ? new Date(p.completed_at).toLocaleDateString('pt-BR')
-            : new Date(p.created).toLocaleDateString('pt-BR')
-          mdLines.push(
-            `### ${l?.title || 'Aula'} (${l?.track || 'Trilha Geral'})`,
-            `- **Status:** ${status}`,
-            `- **Data:** ${dateStr}`,
-            `- **Duração estimada:** ${l?.duration_minutes || 15} minutos`,
-            `- **Descrição / Tópicos:** ${l?.description || 'Conteúdo prático abordado na Sala de Aula.'}`,
-            ``,
-          )
-        }
-      } else {
-        mdLines.push(`_Nenhuma aula iniciada até o momento._`)
-      }
-
-      if (chats.length > 0) {
-        mdLines.push(
-          `## 💬 Perguntas & Anotações com Assistente IA`,
-          `As seguintes dúvidas foram consultadas durante o aprendizado:`,
-          ``,
-        )
-        for (const c of chats as any[]) {
-          mdLines.push(
-            `**${c.role === 'user' ? '❓ Pergunta do Aluno' : '💡 Resposta'}** (${new Date(c.created).toLocaleDateString('pt-BR')}):`,
-            `${c.content}`,
-            ``,
-          )
-        }
-      }
-
-      const mdContent = mdLines.join('\n')
-      downloadBlob(
-        mdContent,
-        'text/markdown;charset=utf-8;',
-        `estudos-mudarcurso-${(user?.name || 'aluno').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`,
-      )
-
-      toast.success(
-        'Arquivo .md de estudos baixado com sucesso! Pronto para subir no seu GitHub como README ou wiki.',
-      )
-    } catch (err: any) {
-      toast.error('Falha ao exportar notas para GitHub.')
-    } finally {
-      setExportingGithub(false)
-    }
-  }
-
-  // =========================================================================
-  // 6. EXPORTAÇÃO DRIVE (BACKUP JSON COMPLETO)
-  // =========================================================================
-  const handleExportDriveJson = async () => {
-    setExportingDrive(true)
-    try {
-      if (!user?.id) {
-        toast.error('Usuário não identificado.')
-        return
-      }
-
-      const [progress, missions, posts, myEmbeds, achievements, certs] = await Promise.all([
-        pb.collection('lesson_progress').getFullList({
-          filter: `user = "${user.id}"`,
-          expand: 'lesson',
-        }),
-        pb.collection('missions').getFullList({
-          filter: `user = "${user.id}"`,
-        }),
-        pb.collection('posts').getFullList({
-          filter: `author = "${user.id}"`,
-        }),
-        pb.collection('user_embeds').getFullList({
-          filter: `user = "${user.id}"`,
-        }),
-        pb.collection('achievements').getFullList({
-          filter: `user = "${user.id}"`,
-        }),
-        pb.collection('certificates').getFullList({
-          filter: `user = "${user.id}"`,
-        }),
-      ])
-
-      const backupData = {
-        exportDate: new Date().toISOString(),
-        portal: 'Portal Comunidade MudarCurso',
-        version: '1.0.0',
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          level: user.level,
-          streak: user.streak,
-          xp_total: user.xp_total,
-          xp_month: user.xp_month,
-          referral_code: user.referral_code,
-          created: user.created,
-        },
-        certificates: certs.map((c: any) => ({
-          code: c.code,
-          track: c.track,
-          hours: c.duration_hours,
-          lessons_count: c.lessons_count,
-          issued_at: c.issued_at || c.created,
-        })),
-        achievements: achievements.map((a: any) => ({
-          key: a.key,
-          label: a.label,
-          xp_reward: a.xp_reward,
-          unlocked_at: a.unlocked_at,
-        })),
-        missions: missions.map((m: any) => ({
-          title: m.title,
-          progress: m.progress,
-          target: m.target,
-          xp_reward: m.xp_reward,
-          done: m.done,
-        })),
-        posts: posts.map((p: any) => ({
-          title: p.title,
-          content: p.content,
-          created: p.created,
-          likes_count: p.likes_count,
-        })),
-        embeds: myEmbeds.map((e: any) => ({
-          title: e.title,
-          source_url: e.source_url,
-          embed_type: e.embed_type,
-          created: e.created,
-        })),
-        lessonProgress: progress.map((pr: any) => ({
-          lessonTitle: pr.expand?.lesson?.title,
-          track: pr.expand?.lesson?.track,
-          status: pr.status,
-          completed_at: pr.completed_at,
-        })),
-      }
-
-      const jsonStr = JSON.stringify(backupData, null, 2)
-      downloadBlob(
-        jsonStr,
-        'application/json;charset=utf-8;',
-        `backup-mudarcurso-${(user.name || 'usuario').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.json`,
-      )
-
-      toast.success('Backup JSON gerado com sucesso! Salve o arquivo na sua pasta do Google Drive.')
-    } catch (err: any) {
-      toast.error('Falha ao gerar backup JSON do usuário.')
-    } finally {
-      setExportingDrive(false)
-    }
-  }
-
-  // =========================================================================
-  // 7. EXPORTAÇÃO PLANILHAS (CSV PARA EXCEL / GOOGLE SHEETS)
-  // =========================================================================
-  const handleExportSpreadsheetCsv = async () => {
-    setExportingSheets(true)
-    try {
-      const lessons = await pb.collection('classroom_lessons').getFullList({
-        sort: 'order',
-      })
-      const progress = await pb.collection('lesson_progress').getFullList({
-        filter: user?.id ? `user = "${user.id}"` : undefined,
-      })
-
-      if (progress.length === 0 && lessons.length === 0) {
-        toast.info('Nenhuma aula cadastrada para exportação.')
-        return
-      }
-
-      const progressMap = new Map<string, any>()
-      for (const p of progress as any[]) {
-        progressMap.set(p.lesson, p)
-      }
-
-      const rows: string[] = [
-        [
-          'Aluno',
-          'Curso / Trilha',
-          'Ordem',
-          'Título da Aula',
-          'Duração Estimada (min)',
-          'Status',
-          'Data de Conclusão',
-          'XP Geral do Aluno',
-          'Ofensiva (Dias)',
-        ]
-          .map((c) => `"${c}"`)
-          .join(';'),
-      ]
-
-      for (const l of lessons as any[]) {
-        const prog = progressMap.get(l.id)
-        const isDone = prog?.status === 'concluida'
-        const doneDate = prog?.completed_at
-          ? new Date(prog.completed_at).toLocaleDateString('pt-BR')
-          : prog?.created
-            ? new Date(prog.created).toLocaleDateString('pt-BR')
-            : '-'
-
-        const row = [
-          user?.name || 'Aluno',
-          l.track || 'Geral',
-          String(l.order || 1),
-          l.title || '',
-          String(l.duration_minutes || 15),
-          isDone ? 'Concluída' : prog?.status === 'em_andamento' ? 'Em Andamento' : 'Não Iniciada',
-          doneDate,
-          String(user?.xp_total || 0),
-          String(user?.streak || 0),
-        ]
-        rows.push(row.map((item) => `"${item.replace(/"/g, '""')}"`).join(';'))
-      }
-
-      const csvContent = '\uFEFF' + rows.join('\r\n')
-      downloadBlob(
-        csvContent,
-        'text/csv;charset=utf-8;',
-        `progresso-mudarcurso-${(user?.name || 'aluno').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`,
-      )
-
-      toast.success(
-        'Planilha CSV baixada! Você pode abrir diretamente no Excel ou subir no Google Sheets.',
-      )
-    } catch (err: any) {
-      toast.error('Erro ao gerar planilha de progresso.')
-    } finally {
-      setExportingSheets(false)
-    }
-  }
-
-  // =========================================================================
-  // 8. EXPORTAÇÃO SLIDES (.MD ROTEIRO)
-  // =========================================================================
-  const handleExportSlidesMarkdown = async () => {
-    setExportingSlides(true)
-    try {
-      // Buscar aulas reais do banco
-      const lessons = await pb.collection('classroom_lessons').getFullList({
-        sort: 'order',
-      })
-      const progress = await pb.collection('lesson_progress').getFullList({
-        filter: user?.id ? `user = "${user.id}"` : undefined,
-      })
-
-      const completedIds = new Set(
-        progress.filter((p: any) => p.status === 'concluida').map((p: any) => p.lesson),
-      )
-      const targetLessons = lessons.filter((l) => completedIds.has(l.id))
-
-      const lessonList = targetLessons.length > 0 ? targetLessons : lessons.slice(0, 10)
-
-      if (lessonList.length === 0) {
-        toast.info('Nenhuma aula disponível para montar roteiro de slides.')
-        return
-      }
-
-      const lines: string[] = [
-        `---`,
-        `marp: true`,
-        `theme: default`,
-        `paginate: true`,
-        `header: "Comunidade MudarCurso · Roteiro de Estudos"`,
-        `footer: "Apresentação elaborada por ${user?.name || 'Estudante'}"`,
-        `---`,
-        ``,
-        `# Roteiro Executivo de Apresentação`,
-        `## Síntese de Aulas & Competências Adquiridas`,
-        `**Apresentador:** ${user?.name || 'Membro da Comunidade'}  `,
-        `**Data:** ${new Date().toLocaleDateString('pt-BR')}  `,
-        `**Plataforma:** Portal MudarCurso — Método Conectinove  `,
-        ``,
-        `---`,
-        ``,
-        `# Sumário Executivo`,
-        `- Panorama das aulas concluídas na formação`,
-        `- Principais competências e ferramentas práticas`,
-        `- Próximos passos e metas de qualificação profissional`,
-        ``,
-      ]
-
-      lessonList.forEach((l: any, idx) => {
-        lines.push(
-          `---`,
-          ``,
-          `# Slide ${idx + 1}: ${l.title}`,
-          `### Trilha: ${l.track || 'Informática Prática'} · Duração: ${l.duration_minutes || 15} min`,
-          ``,
-          `#### Objetivos e Aplicação:`,
-          `- ${l.description || 'Conceitos fundamentais aplicados com foco no mercado de trabalho.'}`,
-          `- Fixação com exercícios práticos e simulados na Sala de Aula.`,
-          `- Status de aproveitamento: ${completedIds.has(l.id) ? 'Concluído pelo aluno ✅' : 'Tópico de referência 📘'}`,
-          ``,
-        )
-      })
-
-      lines.push(
-        `---`,
-        ``,
-        `# Conclusão & Próximos Desafios`,
-        `- Total de aulas no ciclo: ${lessonList.length}`,
-        `- Nível do aluno: Nível ${user?.level || 1} (${user?.xp_total || 0} XP)`,
-        `- Continue praticando em: https://www.mudarcurso.com.br`,
-        ``,
-      )
-
-      const mdContent = lines.join('\n')
-      downloadBlob(
-        mdContent,
-        'text/markdown;charset=utf-8;',
-        `roteiro-slides-${(user?.name || 'aluno').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`,
-      )
-
-      toast.success(
-        'Roteiro de slides em Markdown (.md) baixado com sucesso! Compatível com Marp, Notion e Google Slides.',
-      )
-    } catch (err: any) {
-      toast.error('Erro ao gerar roteiro de slides.')
-    } finally {
-      setExportingSlides(false)
-    }
-  }
-
-  // Utilitário de download de Blob no cliente
+  // Utilitário para download
   function downloadBlob(content: string, mime: string, filename: string) {
     const blob = new Blob([content], { type: mime })
     const url = URL.createObjectURL(blob)
@@ -968,625 +505,1039 @@ Conheça a plataforma: https://www.mudarcurso.com.br
     URL.revokeObjectURL(url)
   }
 
-  // Render do modal ou sheet dependendo do dispositivo
-  const renderToolModal = () => {
-    if (!activeTool) return null
+  // Handlers das ferramentas originais integradas (Anki, LinkedIn, Agenda, GitHub, Drive, Planilhas, Slides)
+  const handleExportAnki = async (format: 'txt' | 'csv') => {
+    setExportingAnki(true)
+    try {
+      const questions = await pb.collection('quiz_questions').getFullList({ sort: 'order' })
+      const flashcards: Array<{ front: string; back: string }> = []
+      for (const q of questions as any[]) {
+        const front = q.statement || ''
+        const correctLetter = q.correct_option
+        let correctText = ''
+        if (Array.isArray(q.options)) {
+          const opt = q.options.find((o: any) => o.id === correctLetter)
+          if (opt) correctText = opt.text || ''
+        }
+        const back =
+          [correctText ? `Resposta: ${correctText}` : '', q.explanation || '']
+            .filter(Boolean)
+            .join(' — ') || 'Sem explicação.'
+        if (front) flashcards.push({ front, back })
+      }
 
-    const currentToolDef = TOOLS_CONFIG.find((t) => t.key === activeTool)
-    if (!currentToolDef) return null
+      if (flashcards.length === 0) {
+        flashcards.push({
+          front: 'O que é a Comunidade MudarCurso?',
+          back: 'Portal de capacitação prática profissional com foco em tecnologia e mercado.',
+        })
+      }
 
-    const modalBody = (
-      <div className="space-y-5 py-2">
-        {/* Aviso de Não Conexão Externa / Exportação Segura */}
-        <div className="rounded-2xl border border-violet-500/30 bg-violet-950/30 p-3.5 flex items-start gap-3">
-          <Info className="h-4 w-4 text-violet-400 shrink-0 mt-0.5" />
-          <p className="text-xs text-violet-200/90 leading-relaxed">
-            <strong>Exportação Direta:</strong> Operação realizada no seu navegador a partir dos
-            seus dados reais no banco de dados. Sem necessidade de logins externos ou permissões de
-            terceiros.
-          </p>
-        </div>
-
-        {/* 1. INCORPORAR */}
-        {activeTool === 'incorporar' && (
-          <div className="space-y-5">
-            <form
-              onSubmit={handleSaveEmbed}
-              className="space-y-4 rounded-2xl border border-border/80 bg-card/60 p-4"
-            >
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
-                  {editingEmbedId ? 'Editar Recurso Incorporado' : 'Novo Recurso para Incorporar'}
-                </h4>
-                {editingEmbedId && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleCancelEditEmbed}
-                    className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    Cancelar Edição
-                  </Button>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="embed-title" className="text-xs font-bold text-foreground">
-                  Título do Recurso
-                </Label>
-                <Input
-                  id="embed-title"
-                  value={embedTitle}
-                  onChange={(e) => setEmbedTitle(e.target.value)}
-                  placeholder="Ex: Aula de Reforço no YouTube ou Playlist Spotify"
-                  className="rounded-xl text-xs"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="embed-url" className="text-xs font-bold text-foreground">
-                  URL ou Código do Embed (&lt;iframe...&gt;)
-                </Label>
-                <Textarea
-                  id="embed-url"
-                  rows={3}
-                  value={embedInput}
-                  onChange={(e) => setEmbedInput(e.target.value)}
-                  placeholder='https://www.youtube.com/watch?v=... ou <iframe src="https://..."></iframe>'
-                  className="rounded-xl text-xs font-mono resize-y"
-                />
-                <span className="text-[11px] text-muted-foreground block">
-                  Formatos aceitos: links públicos do YouTube, Vimeo, Spotify, Google Drive ou tag
-                  &lt;iframe src=&quot;https://...&quot;&gt;.
-                </span>
-              </div>
-
-              <div className="flex justify-end pt-1">
-                <Button
-                  type="submit"
-                  disabled={savingEmbed}
-                  className="gradient-button text-xs font-black h-9 px-5 rounded-xl"
-                >
-                  {savingEmbed ? (
-                    <>
-                      <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                      Salvando…
-                    </>
-                  ) : editingEmbedId ? (
-                    'Atualizar Embed'
-                  ) : (
-                    'Salvar e Incorporar'
-                  )}
-                </Button>
-              </div>
-            </form>
-
-            {/* Painel "Meus Recursos Incorporados" */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
-                  Meus Recursos Incorporados ({embeds.length})
-                </h4>
-                {loadingEmbeds && (
-                  <LoaderCircle className="h-3.5 w-3.5 animate-spin text-purple-400" />
-                )}
-              </div>
-
-              {embeds.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-border/80 p-8 text-center space-y-2">
-                  <Code2 className="mx-auto h-8 w-8 text-muted-foreground/60" />
-                  <p className="text-xs font-bold text-foreground">Nenhum recurso incorporado</p>
-                  <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
-                    Use o formulário acima para adicionar vídeos do YouTube, podcasts ou documentos
-                    públicos ao seu painel.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {embeds.map((emb) => (
-                    <div
-                      key={emb.id}
-                      className="rounded-2xl border border-border/80 bg-card/60 p-4 space-y-3 shadow-xs"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border/40">
-                        <div className="min-w-0">
-                          <strong className="text-xs font-black text-foreground block truncate">
-                            {emb.title}
-                          </strong>
-                          <span className="text-[10px] text-muted-foreground">
-                            Tipo:{' '}
-                            <Badge
-                              variant="outline"
-                              className="text-[9px] px-1.5 py-0 capitalize font-mono"
-                            >
-                              {emb.embed_type}
-                            </Badge>{' '}
-                            · Adicionado em {new Date(emb.created).toLocaleDateString('pt-BR')}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleStartEditEmbed(emb)}
-                            className="h-7 px-2.5 rounded-lg text-xs font-bold gap-1"
-                          >
-                            <Edit3 className="h-3 w-3" />
-                            Editar
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setEmbedToDelete(emb)}
-                            className="h-7 px-2.5 rounded-lg text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 gap-1"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            Excluir
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* Preview em Iframe Responsivo 16:9 */}
-                      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black/40 border border-border/60">
-                        <iframe
-                          src={emb.source_url}
-                          title={emb.title}
-                          className="w-full h-full border-0"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          allowFullScreen
-                          loading="lazy"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* 2. ANKI */}
-        {activeTool === 'anki' && (
-          <div className="space-y-4">
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Exporta seus cartões de estudo e questões de simulados resolvidos para arquivos{' '}
-              <strong>.txt</strong> (tabulado) e <strong>.csv</strong> configurados no formato
-              padrão do Anki (frente e verso).
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              <Button
-                onClick={() => handleExportAnki('txt')}
-                disabled={exportingAnki}
-                className="gradient-button rounded-xl text-xs font-black h-11"
-              >
-                {exportingAnki ? (
-                  <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FileText className="mr-1.5 h-4 w-4" />
-                )}
-                Baixar Anki .TXT (Tabulado)
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => handleExportAnki('csv')}
-                disabled={exportingAnki}
-                className="rounded-xl text-xs font-black h-11 border-purple-400/50 hover:bg-purple-950/30"
-              >
-                {exportingAnki ? (
-                  <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FileSpreadsheet className="mr-1.5 h-4 w-4" />
-                )}
-                Baixar Anki .CSV
-              </Button>
-            </div>
-            <div className="rounded-xl bg-card/60 p-3 text-[11px] text-muted-foreground space-y-1 border border-border/60">
-              <strong>Como importar no Anki:</strong>
-              <p>
-                1. Abra o Anki no seu computador ou celular.
-                <br />
-                2. Clique em <em>Arquivo → Importar</em> e selecione o arquivo baixado.
-                <br />
-                3. Deixe o separador como <strong>Tabulação</strong> (para .txt) ou{' '}
-                <strong>Ponto e vírgula</strong> (para .csv).
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* 3. LINKEDIN */}
-        {activeTool === 'linkedin' && (
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-bold text-foreground">
-                  Texto pronto para publicação no LinkedIn
-                </Label>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleCopyLinkedInText}
-                  className="h-7 text-xs font-bold rounded-lg gap-1"
-                >
-                  {copiedLinkedIn ? (
-                    <Check className="h-3 w-3 text-emerald-400" />
-                  ) : (
-                    <Copy className="h-3 w-3" />
-                  )}
-                  {copiedLinkedIn ? 'Copiado!' : 'Copiar Texto'}
-                </Button>
-              </div>
-              <Textarea
-                readOnly
-                rows={7}
-                value={buildLinkedInShareText()}
-                className="rounded-xl text-xs font-sans bg-card/60 leading-relaxed resize-none"
-              />
-            </div>
-
-            <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
-              <Button
-                onClick={handleDownloadCertificateImage}
-                disabled={downloadingCert}
-                variant="outline"
-                className="flex-1 rounded-xl text-xs font-black h-10 border-sky-400/50 hover:bg-sky-950/30"
-              >
-                {downloadingCert ? (
-                  <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Award className="mr-1.5 h-4 w-4 text-sky-400" />
-                )}
-                {latestCert ? 'Baixar Certificado Oficial' : 'Baixar Conquistas'}
-              </Button>
-
-              <Button
-                asChild
-                className="flex-1 bg-[#0077b5] hover:bg-[#006097] text-white rounded-xl text-xs font-black h-10"
-              >
-                <a
-                  href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent('https://www.mudarcurso.com.br')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <ExternalLink className="mr-1.5 h-4 w-4" />
-                  Abrir LinkedIn para Postar
-                </a>
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* 4. AGENDA */}
-        {activeTool === 'agenda' && (
-          <div className="space-y-4">
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Exporte todos os eventos da comunidade ({agendaCount} itens registrados), datas de
-              workshops e aulas ao vivo em arquivo universal <strong>.ics</strong> (RFC 5545).
-            </p>
-            <div className="rounded-xl bg-card/60 p-4 border border-border/60 space-y-2">
-              <span className="text-xs font-black text-amber-400 block">
-                Sincronização Fácil com um Clique
-              </span>
-              <p className="text-[11px] text-muted-foreground">
-                Ao abrir o arquivo .ics, o Google Calendar, Apple Calendar ou Outlook adicionam
-                automaticamente os lembretes com link da sala de aula e horários oficiais.
-              </p>
-            </div>
-            <Button
-              onClick={handleDownloadAgenda}
-              disabled={downloadingAgenda}
-              className="gradient-button w-full rounded-xl text-xs font-black h-11"
-            >
-              {downloadingAgenda ? (
-                <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Download className="mr-1.5 h-4 w-4" />
-              )}
-              Baixar Arquivo .ICS da Agenda
-            </Button>
-          </div>
-        )}
-
-        {/* 5. GITHUB */}
-        {activeTool === 'github' && (
-          <div className="space-y-4">
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Baixe um arquivo <strong>.md (Markdown)</strong> estruturado com seu diário de bordo,
-              metas, aulas concluídas e anotações. Perfeito para servir como <code>README.md</code>{' '}
-              ou documentação no seu repositório de estudos no GitHub.
-            </p>
-            <div className="rounded-xl bg-card/60 p-3.5 border border-border/60 text-xs font-mono text-muted-foreground space-y-1">
-              <span className="text-[10px] uppercase font-black tracking-wider text-purple-400 block">
-                Estrutura Gerada:
-              </span>
-              <p>
-                # Repositório de Estudos — MudarCurso
-                <br />
-                ## 📊 Sumário de Desempenho (XP, Nível, Ofensiva)
-                <br />
-                ## 🎯 Metas & Objetivos Concluídos
-                <br />
-                ## 📚 Histórico de Aulas & Laboratórios Realizados
-                <br />
-                ## 💬 Dúvidas e Consultas Pedagógicas
-              </p>
-            </div>
-            <Button
-              onClick={handleExportGithubMarkdown}
-              disabled={exportingGithub}
-              className="gradient-button w-full rounded-xl text-xs font-black h-11"
-            >
-              {exportingGithub ? (
-                <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <FileDown className="mr-1.5 h-4 w-4" />
-              )}
-              Baixar Repositório de Estudos (.md)
-            </Button>
-          </div>
-        )}
-
-        {/* 6. DRIVE */}
-        {activeTool === 'drive' && (
-          <div className="space-y-4">
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Faça o download de um <strong>backup JSON completo</strong> de todos os seus dados no
-              portal: perfil, XP, ofensiva, certificados autenticados, missões cumpridas, posts e
-              recursos incorporados.
-            </p>
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3.5 space-y-1 text-xs text-emerald-200">
-              <strong className="block font-black">Segurança e Portabilidade:</strong>
-              <p className="text-[11px] text-emerald-300/80">
-                O arquivo gerado é um backup puro sem dependências. Você pode subir diretamente no
-                seu Google Drive para guardar o histórico da sua jornada.
-              </p>
-            </div>
-            <Button
-              onClick={handleExportDriveJson}
-              disabled={exportingDrive}
-              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black h-11"
-            >
-              {exportingDrive ? (
-                <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Download className="mr-1.5 h-4 w-4" />
-              )}
-              Baixar Backup JSON Completo
-            </Button>
-          </div>
-        )}
-
-        {/* 7. PLANILHAS */}
-        {activeTool === 'planilhas' && (
-          <div className="space-y-4">
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Gere um arquivo tabulado <strong>.csv</strong> codificado em UTF-8 com BOM, pronto
-              para abrir direto no Microsoft Excel, LibreOffice Calc ou subir no Google Planilhas.
-            </p>
-            <div className="rounded-xl bg-card/60 p-3.5 border border-border/60 text-xs text-muted-foreground space-y-1">
-              <strong className="text-foreground block">Colunas Incluídas:</strong>
-              <p className="text-[11px]">
-                Aluno · Trilha/Curso · Ordem · Título da Aula · Duração em Minutos · Status
-                (Concluída/Em Andamento) · Data de Conclusão · XP Total · Dias de Ofensiva.
-              </p>
-            </div>
-            <Button
-              onClick={handleExportSpreadsheetCsv}
-              disabled={exportingSheets}
-              className="w-full bg-green-600 hover:bg-green-500 text-white rounded-xl text-xs font-black h-11"
-            >
-              {exportingSheets ? (
-                <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <FileSpreadsheet className="mr-1.5 h-4 w-4" />
-              )}
-              Baixar Planilha CSV de Progresso
-            </Button>
-          </div>
-        )}
-
-        {/* 8. SLIDES */}
-        {activeTool === 'slides' && (
-          <div className="space-y-4">
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Gere um arquivo <strong>.md (Markdown estruturado para Slides)</strong> contendo o
-              roteiro executivo completo das aulas concluídas, tópicos principais e sumário pronto
-              para apresentação.
-            </p>
-            <div className="rounded-xl bg-card/60 p-3.5 border border-border/60 text-xs text-muted-foreground space-y-1">
-              <strong className="text-foreground block">Compatibilidade Nativa:</strong>
-              <p className="text-[11px]">
-                Inclui cabeçalhos <code>marp: true</code> prontos para converter direto em slides no
-                VSCode, Marp for Slides ou importar no Google Apresentações.
-              </p>
-            </div>
-            <Button
-              onClick={handleExportSlidesMarkdown}
-              disabled={exportingSlides}
-              className="gradient-button w-full rounded-xl text-xs font-black h-11"
-            >
-              {exportingSlides ? (
-                <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Presentation className="mr-1.5 h-4 w-4" />
-              )}
-              Baixar Roteiro de Slides (.md)
-            </Button>
-          </div>
-        )}
-      </div>
-    )
-
-    // Se for mobile, exibe em Sheet de tela cheia (padrão 0.0.142)
-    if (isMobile) {
-      return (
-        <Sheet open={Boolean(activeTool)} onOpenChange={(open) => !open && setActiveTool(null)}>
-          <SheetContent
-            side="bottom"
-            className="h-[95vh] rounded-t-3xl border-t border-violet-500/40 bg-[#0F0B1F] p-5 overflow-y-auto text-card-foreground"
-          >
-            <SheetHeader className="text-left pb-3 border-b border-border/40">
-              <div className="flex items-center gap-2">
-                <currentToolDef.icon className="h-5 w-5 text-purple-400" />
-                <SheetTitle className="text-base font-black text-white">
-                  {currentToolDef.title}
-                </SheetTitle>
-              </div>
-              <SheetDescription className="text-xs text-muted-foreground">
-                {currentToolDef.subtitle}
-              </SheetDescription>
-            </SheetHeader>
-            {modalBody}
-            <SheetFooter className="pt-3 border-t border-border/40">
-              <Button
-                variant="outline"
-                onClick={() => setActiveTool(null)}
-                className="w-full rounded-xl text-xs font-bold"
-              >
-                Fechar
-              </Button>
-            </SheetFooter>
-          </SheetContent>
-        </Sheet>
-      )
+      if (format === 'csv') {
+        const rows = flashcards.map(
+          (c) => `"${c.front.replace(/"/g, '""')}";"${c.back.replace(/"/g, '""')}"`,
+        )
+        downloadBlob('\uFEFF' + rows.join('\r\n'), 'text/csv;charset=utf-8;', 'mudarcurso-anki.csv')
+      } else {
+        const rows = flashcards.map(
+          (c) => `${c.front.replace(/\t/g, ' ')}\t${c.back.replace(/\t/g, ' ')}`,
+        )
+        downloadBlob(
+          '#separator:tab\r\n#html:false\r\n' + rows.join('\r\n'),
+          'text/plain;charset=utf-8;',
+          'mudarcurso-anki.txt',
+        )
+      }
+      toast.success(`Baralho Anki .${format.toUpperCase()} baixado com sucesso!`)
+    } catch {
+      toast.error('Erro ao gerar Anki.')
+    } finally {
+      setExportingAnki(false)
     }
+  }
 
-    // No desktop, exibe em Dialog modal centralizado
-    return (
-      <Dialog open={Boolean(activeTool)} onOpenChange={(open) => !open && setActiveTool(null)}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-violet-500/40 bg-[#0F0B1F] text-card-foreground p-6 shadow-2xl">
-          <DialogHeader className="pb-3 border-b border-border/40">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-purple-950/60 border border-purple-800/40">
-                <currentToolDef.icon className="h-5 w-5 text-purple-400" />
-              </div>
-              <div>
-                <DialogTitle className="text-base font-black text-white">
-                  {currentToolDef.title}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                  {currentToolDef.subtitle}
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-          {modalBody}
-          <DialogFooter className="pt-3 border-t border-border/40">
-            <Button
-              variant="outline"
-              onClick={() => setActiveTool(null)}
-              className="rounded-xl text-xs font-bold"
-            >
-              Fechar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    )
+  const handleDownloadAgenda = async () => {
+    setDownloadingAgenda(true)
+    try {
+      const events = await pb.collection('events').getFullList({ sort: 'date' })
+      const calendarItems = events.map((ev: any) => ({
+        id: ev.id,
+        title: ev.title,
+        description: ev.description || 'Evento oficial MudarCurso',
+        date: ev.date,
+        type: 'event' as const,
+        targetUrl: '/comunidade/eventos',
+        actionLabel: 'Ver evento',
+        badgeText: ev.type || 'Live',
+        badgeColor: '#a855f7',
+      }))
+      const ics = generateIcsContent(calendarItems, 'Comunidade MudarCurso - Agenda Oficial')
+      downloadIcsFile('mudarcurso-agenda.ics', ics)
+      toast.success('Arquivo .ICS baixado!')
+    } catch {
+      toast.error('Erro ao exportar agenda.')
+    } finally {
+      setDownloadingAgenda(false)
+    }
+  }
+
+  const handleDownloadCertificate = async () => {
+    if (!latestCert) {
+      toast.info('Nenhum certificado emitido encontrado no seu perfil.')
+      return
+    }
+    setDownloadingCert(true)
+    try {
+      await downloadCertificatePdf({
+        userName: latestCert.user_name || user?.name || 'Aluno MudarCurso',
+        track: latestCert.track || 'Informática',
+        hours: latestCert.duration_hours || 24,
+        lessonsCount: latestCert.lessons_count || 10,
+        issueDate: new Date(latestCert.issued_at || latestCert.created).toLocaleDateString('pt-BR'),
+        verificationCode: latestCert.code || 'MC-CERT',
+      })
+      toast.success('Certificado baixado!')
+    } catch {
+      toast.error('Erro ao baixar certificado.')
+    } finally {
+      setDownloadingCert(false)
+    }
+  }
+
+  const handleExportGithub = async () => {
+    setExportingGithub(true)
+    try {
+      const mdContent = `# Diário de Estudos MudarCurso\n\nAluno: ${user?.name || 'Estudante'}\nXP: ${user?.xp_total || 0} | Nível: ${user?.level || 1}\n\nAtualizado em ${new Date().toLocaleDateString('pt-BR')}.`
+      downloadBlob(mdContent, 'text/markdown;charset=utf-8;', 'mudarcurso-estudos.md')
+      toast.success('Markdown para GitHub baixado!')
+    } catch {
+      toast.error('Erro ao gerar Markdown.')
+    } finally {
+      setExportingGithub(false)
+    }
+  }
+
+  const handleExportDrive = async () => {
+    setExportingDrive(true)
+    try {
+      const backup = { user, tools, embeds, date: new Date().toISOString() }
+      downloadBlob(JSON.stringify(backup, null, 2), 'application/json', 'backup-mudarcurso.json')
+      toast.success('Backup JSON baixado!')
+    } catch {
+      toast.error('Erro ao gerar backup.')
+    } finally {
+      setExportingDrive(false)
+    }
+  }
+
+  const handleExportSheets = async () => {
+    setExportingSheets(true)
+    try {
+      const rows = [
+        ['Aluno', 'XP Total', 'Nível', 'Ofensiva'],
+        [
+          user?.name || 'Aluno',
+          String(user?.xp_total || 0),
+          String(user?.level || 1),
+          String(user?.streak || 0),
+        ],
+      ]
+      const csv = '\uFEFF' + rows.map((r) => r.map((c) => `"${c}"`).join(';')).join('\r\n')
+      downloadBlob(csv, 'text/csv;charset=utf-8;', 'progresso-mudarcurso.csv')
+      toast.success('Planilha CSV baixada!')
+    } catch {
+      toast.error('Erro ao gerar planilha.')
+    } finally {
+      setExportingSheets(false)
+    }
+  }
+
+  const handleExportSlides = async () => {
+    setExportingSlides(true)
+    try {
+      const slidesMd = `---\nmarp: true\ntheme: default\n---\n# Apresentação de Estudos\n### ${user?.name || 'Aluno'}\n\n---\n## Progresso\n- Formação Prática Conectinove`
+      downloadBlob(slidesMd, 'text/markdown;charset=utf-8;', 'roteiro-slides.md')
+      toast.success('Roteiro de slides baixado!')
+    } catch {
+      toast.error('Erro ao gerar slides.')
+    } finally {
+      setExportingSlides(false)
+    }
+  }
+
+  const visibleTools = tools.filter((t) => t.visible)
+  const currentActiveTool = tools.find((t) => t.id === activeTabId) || visibleTools[0]
+
+  // Determinar URL atual a ser exibida no iFrame
+  let currentEmbedUrl = currentActiveTool?.url || ''
+  if (currentActiveTool?.id === 'incorporar' && embeds.length > 0) {
+    currentEmbedUrl = embeds[activeEmbedIndex]?.source_url || currentActiveTool.url
   }
 
   return (
     <div className="space-y-6">
-      {/* Cabeçalho da Seção */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
+      {/* 1. HEADER DO MODELO NOVO */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
         <div>
-          <h3 className="text-lg font-black text-foreground flex items-center gap-2 font-['Archivo_Black',sans-serif]">
-            <Sparkles className="h-5 w-5 text-pink-500" />
-            Integrações Avançadas & Recursos de Exportação
-          </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Exporte arquivos gerados no navegador a partir dos seus dados reais ou incorpore mídias
-            e widgets externos.
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            Integrações Externas
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Conecte suas ferramentas favoritas para potencializar seu aprendizado
           </p>
         </div>
-        <Badge
-          variant="outline"
-          className="border-violet-500/50 bg-violet-950/40 text-violet-300 font-bold self-start sm:self-auto text-xs px-3 py-1"
+
+        <Button
+          type="button"
+          onClick={() => {
+            void saveToolsConfig(tools)
+            toast.success('Todas as configurações de integração foram salvas com sucesso!')
+          }}
+          disabled={persistingOrder}
+          className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-9 px-4 gap-2 shadow-sm self-start sm:self-auto"
         >
-          8 Ferramentas Funcionais
-        </Badge>
+          <span>Concluir</span>
+          <Wand2 className="h-4 w-4" />
+        </Button>
       </div>
 
-      {/* Grid com os 8 Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {TOOLS_CONFIG.map((tool) => {
-          const IconComp = tool.icon
-          return (
-            <Card
-              key={tool.key}
-              className={`rounded-2xl border transition-all duration-200 bg-gradient-to-br ${tool.gradient} ${tool.borderTone} shadow-sm hover:shadow-md flex flex-col justify-between`}
-            >
-              <CardHeader className="p-4 pb-2">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <div className="p-2 rounded-xl bg-background/60 border border-white/10 shadow-xs">
-                    <IconComp className="h-5 w-5 text-white" />
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] font-bold border-white/20 text-white/90 bg-black/20"
-                  >
-                    {tool.badge}
-                  </Badge>
-                </div>
-                <CardTitle className="text-sm font-black text-white leading-tight">
-                  {tool.title}
-                </CardTitle>
-                <CardDescription className="text-[11px] text-white/70 line-clamp-2 mt-1">
-                  {tool.subtitle}
-                </CardDescription>
-              </CardHeader>
+      {/* 2. CARD: ORDEM E VISIBILIDADE */}
+      <div className="rounded-2xl border border-violet-100 bg-white dark:bg-card dark:border-violet-900/40 p-5 sm:p-6 shadow-xs space-y-4">
+        <div>
+          <h2 className="text-sm font-black text-slate-900 dark:text-white">
+            Ordem e visibilidade
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Arraste ou use as setas para colocar primeiro o que mais te interessa.
+          </p>
+        </div>
 
-              <CardContent className="p-4 pt-2">
-                <Button
-                  onClick={() => setActiveTool(tool.key)}
-                  className="w-full rounded-xl text-xs font-bold h-9 bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs transition"
-                >
-                  {tool.actionLabel}
-                </Button>
-              </CardContent>
-            </Card>
+        <div className="space-y-2">
+          {tools.map((tool, index) => {
+            const isFirst = index === 0
+            const isLast = index === tools.length - 1
+
+            return (
+              <div
+                key={tool.id}
+                draggable
+                onDragStart={() => handleDragStart(index)}
+                onDragOver={(e) => handleDragOver(e, index)}
+                onDragEnd={handleDragEnd}
+                className={cn(
+                  'flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all select-none',
+                  tool.visible
+                    ? 'border-violet-100 bg-white hover:border-violet-300 dark:border-violet-900/40 dark:bg-card/80'
+                    : 'border-slate-100 bg-slate-50/70 opacity-60 dark:border-slate-800 dark:bg-slate-900/40',
+                )}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    title="Arrastar para reordenar"
+                  >
+                    <GripVertical className="h-4 w-4" />
+                  </div>
+                  {renderToolIcon(tool)}
+                  <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 truncate">
+                    {tool.name}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isFirst}
+                    onClick={() => handleMoveUp(index)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-violet-50 disabled:opacity-20 disabled:hover:bg-transparent dark:hover:text-white dark:hover:bg-violet-950/40 transition"
+                    title="Mover para cima"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isLast}
+                    onClick={() => handleMoveDown(index)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-violet-50 disabled:opacity-20 disabled:hover:bg-transparent dark:hover:text-white dark:hover:bg-violet-950/40 transition"
+                    title="Mover para baixo"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleVisibility(tool.id)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-violet-50 dark:hover:text-white dark:hover:bg-violet-950/40 transition"
+                    title={tool.visible ? 'Ocultar aba' : 'Exibir aba'}
+                  >
+                    {tool.visible ? (
+                      <Eye className="h-4 w-4" />
+                    ) : (
+                      <EyeOff className="h-4 w-4 text-slate-400" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        <div>
+          <button
+            type="button"
+            onClick={handleRestoreDefaults}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-violet-600 dark:text-slate-400 dark:hover:text-violet-300 transition"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Restaurar padrão</span>
+          </button>
+        </div>
+
+        {/* 3. SEÇÃO: INCORPORAR MAIS FERRAMENTAS */}
+        <div className="pt-4 border-t border-violet-100 dark:border-violet-900/30 space-y-3">
+          <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+            Incorporar mais ferramentas
+          </h3>
+
+          <div className="flex flex-wrap gap-2">
+            {QUICK_EMBED_PRESETS.map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                onClick={() => handleAddPreset(preset)}
+                className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-full border border-violet-300 text-violet-700 hover:bg-violet-50 hover:border-violet-400 dark:border-violet-700/60 dark:text-violet-300 dark:hover:bg-violet-950/40 transition"
+              >
+                <span>+</span>
+                <span>{preset.name}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Form para adicionar ferramenta customizada */}
+          <form
+            onSubmit={handleAddCustomTool}
+            className="flex flex-col sm:flex-row items-center gap-2 pt-2"
+          >
+            <Input
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              placeholder="Nome (ex.: Meu quadro)"
+              className="rounded-xl text-xs h-9 sm:w-1/3"
+            />
+            <Input
+              value={customUrl}
+              onChange={(e) => setCustomUrl(e.target.value)}
+              placeholder="https://..."
+              className="rounded-xl text-xs h-9 flex-1"
+            />
+            <Button
+              type="submit"
+              className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-9 px-4 shrink-0 w-full sm:w-auto"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              Adicionar
+            </Button>
+          </form>
+        </div>
+      </div>
+
+      {/* 4. BARRA DE ABAS EM FUNDO LILÁS CLARO */}
+      <div className="rounded-2xl bg-violet-100/70 dark:bg-violet-950/40 p-1.5 flex gap-1 overflow-x-auto scrollbar-none">
+        {visibleTools.map((t) => {
+          const isActive = t.id === activeTabId
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTabId(t.id)}
+              className={cn(
+                'shrink-0 flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap',
+                isActive
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-card dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white',
+              )}
+            >
+              {renderToolIcon(t)}
+              <span>{t.name}</span>
+            </button>
           )
         })}
       </div>
 
-      {/* Alerta de Confirmação para Excluir Embed */}
+      {/* 5. TOOLBAR DA ABA ATIVA */}
+      <div className="rounded-2xl border border-violet-100 bg-white dark:bg-card dark:border-violet-900/40 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge className="bg-violet-600 hover:bg-violet-600 text-white rounded-lg px-2.5 py-1 text-xs font-bold shadow-none">
+            Edição avançada
+          </Badge>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setEditingEmbed(null)
+              setEmbedModalTitle('')
+              setEmbedModalUrl('')
+              setNewEmbedModalOpen(true)
+            }}
+            className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-8 px-3 gap-1.5 shadow-xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Nova incorporação
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setImportOpen(true)}
+            className="rounded-xl border-violet-200 text-slate-700 hover:bg-violet-50 text-xs font-bold h-8 px-3 gap-1.5 dark:border-violet-800 dark:text-slate-200"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Importar
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setManageEmbedsOpen(true)}
+            className="rounded-xl border-violet-200 text-slate-700 hover:bg-violet-50 text-xs font-bold h-8 px-3 gap-1.5 dark:border-violet-800 dark:text-slate-200"
+          >
+            <FolderKanban className="h-3.5 w-3.5 text-violet-600" />
+            Gerenciar ({embeds.length})
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportIntegrationsJson}
+            className="rounded-xl border-violet-200 text-slate-700 hover:bg-violet-50 text-xs font-bold h-8 px-3 gap-1.5 dark:border-violet-800 dark:text-slate-200"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Exportar
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setHistoryOpen(true)}
+            className="rounded-xl border-violet-200 text-slate-700 hover:bg-violet-50 text-xs font-bold h-8 px-3 gap-1.5 dark:border-violet-800 dark:text-slate-200"
+          >
+            <History className="h-3.5 w-3.5" />
+            Histórico
+          </Button>
+        </div>
+
+        {/* Ações da ferramenta à direita */}
+        <div className="flex items-center gap-1.5 ml-auto">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleReloadEmbed}
+            className="rounded-xl border-violet-200 text-slate-700 hover:bg-violet-50 text-xs font-bold h-8 px-2.5 gap-1 dark:border-violet-800 dark:text-slate-200"
+            title="Recarregar"
+          >
+            <RotateCw className="h-3.5 w-3.5 text-violet-600" />
+            Recarregar
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleToggleFullscreen}
+            className="rounded-xl border-violet-200 text-slate-700 hover:bg-violet-50 text-xs font-bold h-8 px-2.5 gap-1 dark:border-violet-800 dark:text-slate-200"
+            title="Tela cheia"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" />
+            )}
+            Tela cheia
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleOpenNewTab}
+            className="rounded-xl border-violet-200 text-slate-700 hover:bg-violet-50 text-xs font-bold h-8 px-2.5 gap-1 dark:border-violet-800 dark:text-slate-200"
+            title="Abrir em nova aba"
+          >
+            <ExternalLink className="h-3.5 w-3.5 text-violet-600" />
+            Abrir em nova aba
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (activeTabId === 'incorporar' && embeds.length > 0) {
+                const current = embeds[activeEmbedIndex]
+                setEditingEmbed(current)
+                setEmbedModalTitle(current.title)
+                setEmbedModalUrl(current.source_url)
+                setNewEmbedModalOpen(true)
+              } else {
+                setManageEmbedsOpen(true)
+              }
+            }}
+            className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 text-xs font-bold h-8 px-2.5 gap-1 dark:border-violet-700 dark:text-violet-300"
+            title="Editar incorporação"
+          >
+            <Edit className="h-3.5 w-3.5" />
+            Editar
+          </Button>
+        </div>
+      </div>
+
+      {/* 6. CONTEÚDO DA FERRAMENTA / EMBED REAL */}
+      <div
+        ref={embedContainerRef}
+        className="rounded-2xl border border-violet-100 bg-white dark:bg-card dark:border-violet-900/40 p-4 shadow-xs space-y-4"
+      >
+        {/* Painel condicional de acordo com a aba selecionada */}
+        {activeTabId === 'anki' ? (
+          <div className="p-6 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40 space-y-4">
+            <div className="flex items-center gap-3">
+              <FileText className="h-6 w-6 text-violet-600" />
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                  Anki Flashcards
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Gere baralho de estudos (.txt tabulado ou .csv) pronto para importar no Anki
+                  Desktop ou AnkiMobile.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Button
+                type="button"
+                onClick={() => handleExportAnki('txt')}
+                disabled={exportingAnki}
+                className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-10 px-4"
+              >
+                {exportingAnki ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                Baixar Anki .TXT (Tabulado)
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleExportAnki('csv')}
+                disabled={exportingAnki}
+                className="rounded-xl border-violet-200 text-xs font-bold h-10 px-4"
+              >
+                Baixar Anki .CSV
+              </Button>
+            </div>
+          </div>
+        ) : activeTabId === 'linkedin' ? (
+          <div className="p-6 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40 space-y-4">
+            <div className="flex items-center gap-3">
+              <Linkedin className="h-6 w-6 text-sky-600" />
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                  LinkedIn Conquistas
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Baixe seu certificado oficial autenticado e publique seus progressos no seu perfil
+                  do LinkedIn.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Button
+                type="button"
+                onClick={handleDownloadCertificate}
+                disabled={downloadingCert}
+                className="rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs h-10 px-4"
+              >
+                {downloadingCert ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Award className="h-4 w-4 mr-2" />
+                )}
+                Baixar Certificado Oficial
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  window.open(
+                    `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent('https://www.mudarcurso.com.br')}`,
+                    '_blank',
+                  )
+                }}
+                className="rounded-xl border-sky-300 text-sky-700 hover:bg-sky-50 text-xs font-bold h-10 px-4"
+              >
+                <ExternalLink className="h-4 w-4 mr-2" />
+                Compartilhar no LinkedIn
+              </Button>
+            </div>
+          </div>
+        ) : activeTabId === 'agenda' ? (
+          <div className="p-6 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40 space-y-4">
+            <div className="flex items-center gap-3">
+              <CalendarIcon className="h-6 w-6 text-amber-600" />
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                  Google & Apple Calendar
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Exporte eventos, datas de workshops e aulas ao vivo em arquivo universal .ICS.
+                </p>
+              </div>
+            </div>
+            <div className="pt-2">
+              <Button
+                type="button"
+                onClick={handleDownloadAgenda}
+                disabled={downloadingAgenda}
+                className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs h-10 px-4"
+              >
+                {downloadingAgenda ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                Baixar Arquivo .ICS
+              </Button>
+            </div>
+          </div>
+        ) : activeTabId === 'github' ? (
+          <div className="p-6 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40 space-y-4">
+            <div className="flex items-center gap-3">
+              <Github className="h-6 w-6 text-slate-800 dark:text-white" />
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                  GitHub Repositório de Estudos
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Baixe documentação estruturada em Markdown com histórico de aulas e metas para seu
+                  README.
+                </p>
+              </div>
+            </div>
+            <div className="pt-2">
+              <Button
+                type="button"
+                onClick={handleExportGithub}
+                disabled={exportingGithub}
+                className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs h-10 px-4 dark:bg-slate-800 dark:hover:bg-slate-700"
+              >
+                {exportingGithub ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                Baixar Markdown (.md)
+              </Button>
+            </div>
+          </div>
+        ) : activeTabId === 'drive' ? (
+          <div className="p-6 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40 space-y-4">
+            <div className="flex items-center gap-3">
+              <FolderKanban className="h-6 w-6 text-emerald-600" />
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                  Backup Google Drive
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Baixe cópia de segurança completa em JSON do seu perfil, XP, missões e
+                  preferências.
+                </p>
+              </div>
+            </div>
+            <div className="pt-2">
+              <Button
+                type="button"
+                onClick={handleExportDrive}
+                disabled={exportingDrive}
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-10 px-4"
+              >
+                {exportingDrive ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                Baixar Backup JSON
+              </Button>
+            </div>
+          </div>
+        ) : activeTabId === 'planilhas' ? (
+          <div className="p-6 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40 space-y-4">
+            <div className="flex items-center gap-3">
+              <FileSpreadsheet className="h-6 w-6 text-teal-600" />
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                  Excel & Google Planilhas
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Gere arquivo CSV tabulado com horas estudadas, datas de conclusão e
+                  aproveitamento.
+                </p>
+              </div>
+            </div>
+            <div className="pt-2">
+              <Button
+                type="button"
+                onClick={handleExportSheets}
+                disabled={exportingSheets}
+                className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs h-10 px-4"
+              >
+                {exportingSheets ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                Baixar Planilha CSV
+              </Button>
+            </div>
+          </div>
+        ) : activeTabId === 'slides' ? (
+          <div className="p-6 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40 space-y-4">
+            <div className="flex items-center gap-3">
+              <Presentation className="h-6 w-6 text-fuchsia-600" />
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                  Slides & Apresentações
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Roteiro executivo estruturado em Markdown compatível com Marp, Notion e Google
+                  Apresentações.
+                </p>
+              </div>
+            </div>
+            <div className="pt-2">
+              <Button
+                type="button"
+                onClick={handleExportSlides}
+                disabled={exportingSlides}
+                className="rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold text-xs h-10 px-4"
+              >
+                {exportingSlides ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Download className="h-4 w-4 mr-2" />
+                )}
+                Baixar Roteiro (.md)
+              </Button>
+            </div>
+          </div>
+        ) : (
+          /* Aba Incorporar ou Ferramenta Customizada com Iframe Responsivo */
+          <div className="space-y-3">
+            {/* Se houver múltiplos embeds na aba 'incorporar', exibe sub-pílulas para alternar */}
+            {activeTabId === 'incorporar' && embeds.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider shrink-0">
+                  Embeds Salvos:
+                </span>
+                {embeds.map((emb, idx) => (
+                  <button
+                    key={emb.id}
+                    type="button"
+                    onClick={() => setActiveEmbedIndex(idx)}
+                    className={cn(
+                      'text-xs font-bold px-3 py-1 rounded-lg border transition whitespace-nowrap',
+                      idx === activeEmbedIndex
+                        ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+                        : 'border-violet-200 text-slate-700 hover:bg-violet-50 dark:border-violet-800 dark:text-slate-300',
+                    )}
+                  >
+                    {emb.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-950 border border-violet-200/60 dark:border-violet-900/50 shadow-md">
+              <iframe
+                key={iframeKey}
+                src={
+                  currentEmbedUrl ||
+                  'https://mudar-curso-portal-d1405--preview.goskip.app/Ctlabs?embed=true'
+                }
+                title={currentActiveTool?.name || 'Recurso incorporado'}
+                className="w-full h-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                loading="lazy"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* MODAL 1: Nova Incorporação / Editar Incorporação */}
+      <Dialog open={newEmbedModalOpen} onOpenChange={setNewEmbedModalOpen}>
+        <DialogContent className="max-w-lg rounded-3xl p-6 bg-white dark:bg-card border-violet-100 dark:border-violet-900/40">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black text-slate-900 dark:text-white">
+              {editingEmbed ? 'Editar Incorporação' : 'Nova Incorporação'}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Cole o link ou tag &lt;iframe&gt; do recurso externo (YouTube, Google Drive, Spotify,
+              Miro, etc).
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveModalEmbed} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                Título do recurso
+              </label>
+              <Input
+                value={embedModalTitle}
+                onChange={(e) => setEmbedModalTitle(e.target.value)}
+                placeholder="Ex.: Planner 360 ou Apresentação da Aula"
+                className="rounded-xl text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                URL do Embed ou código &lt;iframe&gt;
+              </label>
+              <Input
+                value={embedModalUrl}
+                onChange={(e) => setEmbedModalUrl(e.target.value)}
+                placeholder="https://... ou <iframe src=...>"
+                className="rounded-xl text-xs font-mono"
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setNewEmbedModalOpen(false)}
+                className="rounded-xl text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingModalEmbed}
+                className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs"
+              >
+                {savingModalEmbed ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin mr-1" />
+                ) : (
+                  <Check className="h-4 w-4 mr-1" />
+                )}
+                {editingEmbed ? 'Salvar Alterações' : 'Adicionar Incorporação'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL 2: Gerenciar Embeds */}
+      <Dialog open={manageEmbedsOpen} onOpenChange={setManageEmbedsOpen}>
+        <DialogContent className="max-w-xl rounded-3xl p-6 bg-white dark:bg-card border-violet-100 dark:border-violet-900/40 max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center justify-between">
+              <span>Gerenciar Incorporações ({embeds.length})</span>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setManageEmbedsOpen(false)
+                  setEditingEmbed(null)
+                  setEmbedModalTitle('')
+                  setEmbedModalUrl('')
+                  setNewEmbedModalOpen(true)
+                }}
+                className="rounded-xl bg-violet-600 text-white text-xs font-bold h-7"
+              >
+                + Nova
+              </Button>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Edite ou exclua os links e iframes cadastrados na sua conta.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 pt-3">
+            {embeds.length === 0 ? (
+              <div className="text-center py-8 text-xs text-muted-foreground">
+                Nenhum embed cadastrado ainda. Clique em "+ Nova" para adicionar.
+              </div>
+            ) : (
+              embeds.map((emb, idx) => (
+                <div
+                  key={emb.id}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-violet-100 dark:border-violet-900/40 bg-violet-50/30 dark:bg-violet-950/20"
+                >
+                  <div className="min-w-0 flex-1">
+                    <strong className="block text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {emb.title}
+                    </strong>
+                    <span className="block text-[11px] text-muted-foreground truncate font-mono">
+                      {emb.source_url}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setManageEmbedsOpen(false)
+                        setEditingEmbed(emb)
+                        setEmbedModalTitle(emb.title)
+                        setEmbedModalUrl(emb.source_url)
+                        setNewEmbedModalOpen(true)
+                      }}
+                      className="h-8 px-2 text-xs font-bold text-violet-600 hover:bg-violet-100"
+                    >
+                      <Edit className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setEmbedToDelete(emb)}
+                      className="h-8 px-2 text-xs font-bold text-rose-500 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL 3: Importar JSON */}
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="max-w-lg rounded-3xl p-6 bg-white dark:bg-card border-violet-100 dark:border-violet-900/40">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black text-slate-900 dark:text-white">
+              Importar Configurações
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Cole o conteúdo JSON exportado anteriormente para restaurar a lista de integrações.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 pt-2">
+            <textarea
+              value={importJsonText}
+              onChange={(e) => setImportJsonText(e.target.value)}
+              rows={8}
+              placeholder='{ "tools": [ ... ] }'
+              className="w-full rounded-xl border border-violet-200 dark:border-violet-800 p-3 text-xs font-mono bg-transparent resize-y"
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setImportOpen(false)}
+                className="rounded-xl text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                onClick={handleImportJson}
+                className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs"
+              >
+                Importar JSON
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL 4: Histórico */}
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6 bg-white dark:bg-card border-violet-100 dark:border-violet-900/40">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <History className="h-4 w-4 text-violet-600" />
+              Histórico de Sincronizações
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Registros recentes de modificações na sua configuração de integrações.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 pt-2">
+            <div className="p-3 rounded-xl border border-violet-100 dark:border-violet-900/40 bg-violet-50/40 dark:bg-violet-950/20 text-xs space-y-1">
+              <div className="flex items-center justify-between">
+                <strong className="text-slate-800 dark:text-white">Ordem e Visibilidade</strong>
+                <span className="text-[10px] text-muted-foreground">Sincronizado</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Total de {tools.length} ferramentas configuradas ({visibleTools.length} ativas).
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl border border-violet-100 dark:border-violet-900/40 bg-violet-50/40 dark:bg-violet-950/20 text-xs space-y-1">
+              <div className="flex items-center justify-between">
+                <strong className="text-slate-800 dark:text-white">Incorporações Salvas</strong>
+                <span className="text-[10px] text-muted-foreground">{embeds.length} itens</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Armazenadas na coleção segura <code>user_embeds</code> no PocketBase.
+              </p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* CONFIRMAÇÃO DE EXCLUSÃO DE EMBED */}
       <AlertDialog
         open={Boolean(embedToDelete)}
         onOpenChange={(open) => !open && setEmbedToDelete(null)}
       >
-        <AlertDialogContent className="rounded-3xl border border-rose-500/40 bg-[#0F0B1F] text-card-foreground">
+        <AlertDialogContent className="rounded-3xl p-6 bg-white dark:bg-card border-rose-200 dark:border-rose-900/40">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-base font-black text-white flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-rose-500" />
-              Confirmar Exclusão
+            <AlertDialogTitle className="text-base font-black text-rose-600 flex items-center gap-2">
+              <AlertCircle className="h-5 w-5" />
+              Excluir Incorporação
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
-              Tem certeza que deseja remover o recurso incorporado{' '}
-              <strong className="text-white">"{embedToDelete?.title}"</strong>? Esta ação não pode
-              ser desfeita.
+            <AlertDialogDescription className="text-xs text-muted-foreground">
+              Tem certeza que deseja excluir "{embedToDelete?.title}"? Esta ação removerá o recurso
+              do seu painel.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deletingEmbed} className="rounded-xl text-xs font-bold">
-              Cancelar
-            </AlertDialogCancel>
+            <AlertDialogCancel className="rounded-xl text-xs font-bold">Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault()
-                void handleConfirmDeleteEmbed()
+              onClick={async () => {
+                if (!embedToDelete) return
+                try {
+                  await deleteUserEmbed(embedToDelete.id)
+                  setEmbeds((prev) => prev.filter((i) => i.id !== embedToDelete.id))
+                  toast.success('Incorporação excluída!')
+                } catch {
+                  toast.error('Erro ao excluir.')
+                } finally {
+                  setEmbedToDelete(null)
+                }
               }}
-              disabled={deletingEmbed}
-              className="rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-500 text-white"
+              className="rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700"
             >
-              {deletingEmbed ? 'Excluindo…' : 'Sim, Excluir'}
+              Sim, Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {/* Renderização do Modal ou Sheet */}
-      {renderToolModal()}
     </div>
   )
 }

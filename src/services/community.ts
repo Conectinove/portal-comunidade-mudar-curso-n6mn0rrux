@@ -4454,12 +4454,27 @@ export async function updateUserProfile(data: {
   if (!currentUserId) throw new Error('Usuário não autenticado.')
 
   if (data.avatar instanceof File) {
+    // Validar tipo e tamanho no cliente antes de enviar
+    const validMimes = ['image/jpeg', 'image/png', 'image/webp']
+    if (!validMimes.includes(data.avatar.type)) {
+      throw new Error('Formato inválido. Selecione uma imagem JPEG, PNG ou WebP.')
+    }
+    const maxSizeBytes = 5 * 1024 * 1024 // 5MB
+    if (data.avatar.size > maxSizeBytes) {
+      throw new Error('Tamanho máximo permitido é de 5MB.')
+    }
+
+    // FormData limpo apenas com campos que de fato foram informados
     const formData = new FormData()
+    formData.append('avatar', data.avatar)
     if (data.name !== undefined) formData.append('name', data.name)
     if (data.bio !== undefined) formData.append('bio', data.bio)
     if (data.phone !== undefined) formData.append('phone', data.phone)
-    if (data.topics !== undefined) formData.append('topics', JSON.stringify(data.topics))
-    formData.append('avatar', data.avatar)
+    // Se topics for informado junto ao avatar, serializa apenas se array presente
+    if (data.topics !== undefined && Array.isArray(data.topics)) {
+      formData.append('topics', JSON.stringify(data.topics))
+    }
+
     return pb
       .collection('users')
       .update<import('@/types/community').UserRecord>(currentUserId, formData)

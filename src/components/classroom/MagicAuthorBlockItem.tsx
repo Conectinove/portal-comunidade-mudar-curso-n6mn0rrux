@@ -197,24 +197,24 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
       className={cn(
         'group relative rounded-2xl p-4 transition-all duration-150 border',
         isSelected
-          ? 'bg-slate-900/90 border-violet-500 shadow-lg shadow-violet-500/10 ring-1 ring-violet-500/30'
-          : 'bg-slate-900/50 border-violet-900/30 hover:bg-slate-900/80 hover:border-violet-700/50',
+          ? 'bg-card border-violet-500 shadow-md ring-1 ring-violet-500/40 dark:bg-slate-900/90 dark:border-violet-500 dark:shadow-violet-500/10 dark:ring-violet-500/30'
+          : 'bg-card/90 border-violet-100 hover:bg-card hover:border-violet-300 dark:bg-slate-900/50 dark:border-violet-900/30 dark:hover:bg-slate-900/80 dark:hover:border-violet-700/50',
       )}
     >
       {/* Barra de Ações Superior do Bloco (mover, tipo e excluir) */}
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-violet-900/20 text-slate-400">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-violet-100 text-muted-foreground dark:border-violet-900/20 dark:text-slate-400">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-950/70 text-violet-300 border border-violet-800/40">
+          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200 dark:bg-violet-950/70 dark:text-violet-300 dark:border-violet-800/40">
             #{index + 1} · {getBlockLabel(block.type)}
           </span>
           {isDisabled && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300 bg-amber-950/70 border border-amber-500/40 px-2 py-0.5 rounded-full shadow-xs">
-              <AlertCircle className="h-3 w-3 text-amber-400" />
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full shadow-xs dark:text-amber-300 dark:bg-amber-950/70 dark:border-amber-500/40">
+              <AlertCircle className="h-3 w-3 text-amber-500 dark:text-amber-400" />
               ⚠️ Tipo desabilitado neste curso
             </span>
           )}
           {isSelected && (
-            <span className="text-[9px] font-bold text-pink-400 bg-pink-950/50 px-1.5 py-0.2 rounded">
+            <span className="text-[9px] font-bold text-pink-600 bg-pink-100 px-1.5 py-0.2 rounded dark:text-pink-400 dark:bg-pink-950/50">
               Ponto de inserção ativo
             </span>
           )}
@@ -233,18 +233,18 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
               className={cn(
                 'h-7 px-2 rounded-lg text-xs font-bold gap-1 transition-all',
                 isRegenerating
-                  ? 'bg-purple-950/80 text-purple-300 border border-purple-700/50'
-                  : 'text-purple-300 hover:text-white hover:bg-purple-900/50',
+                  ? 'bg-purple-100 text-purple-700 border border-purple-300 dark:bg-purple-950/80 dark:text-purple-300 dark:border-purple-700/50'
+                  : 'text-purple-600 hover:text-purple-800 hover:bg-purple-100 dark:text-purple-300 dark:hover:text-white dark:hover:bg-purple-900/50',
               )}
             >
               {isRegenerating ? (
                 <>
-                  <Loader2 className="h-3 w-3 animate-spin text-purple-400" />
+                  <Loader2 className="h-3 w-3 animate-spin text-purple-500 dark:text-purple-400" />
                   <span className="text-[10px]">Regenerando...</span>
                 </>
               ) : (
                 <>
-                  <RotateCw className="h-3 w-3 text-purple-400" />
+                  <RotateCw className="h-3 w-3 text-purple-500 dark:text-purple-400" />
                   <span className="text-[10px] hidden sm:inline">Regenerar IA</span>
                 </>
               )}
@@ -261,7 +261,7 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
               onMoveUp()
             }}
             title="Mover para cima"
-            className="h-7 w-7 rounded-lg text-slate-300 hover:text-white hover:bg-violet-900/40 disabled:opacity-30"
+            className="h-7 w-7 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-violet-100 disabled:opacity-30 dark:text-slate-300 dark:hover:text-white dark:hover:bg-violet-900/40"
           >
             <ChevronUp className="h-3.5 w-3.5" />
           </Button>
@@ -276,7 +276,7 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
               onMoveDown()
             }}
             title="Mover para baixo"
-            className="h-7 w-7 rounded-lg text-slate-300 hover:text-white hover:bg-violet-900/40 disabled:opacity-30"
+            className="h-7 w-7 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-violet-100 disabled:opacity-30 dark:text-slate-300 dark:hover:text-white dark:hover:bg-violet-900/40"
           >
             <ChevronDown className="h-3.5 w-3.5" />
           </Button>
@@ -290,7 +290,7 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
               onDelete()
             }}
             title="Excluir bloco"
-            className="h-7 w-7 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-rose-950/50"
+            className="h-7 w-7 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-100 dark:text-rose-400 dark:hover:text-rose-200 dark:hover:bg-rose-950/50"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
@@ -326,7 +326,7 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
             onChange={(e) => onChange({ content: e.target.value })}
             placeholder="Clique para digitar o texto deste parágrafo..."
             rows={3}
-            className="w-full bg-slate-950/60 border-slate-800 text-slate-200 text-sm leading-relaxed rounded-xl focus:border-violet-500 focus:ring-1 focus:ring-violet-500/50 resize-y"
+            className="w-full bg-white border-violet-100 text-slate-800 text-sm leading-relaxed rounded-xl focus:border-violet-500 focus:ring-1 focus:ring-violet-500/50 resize-y dark:bg-slate-950/60 dark:border-slate-800 dark:text-slate-200"
           />
         )}
 

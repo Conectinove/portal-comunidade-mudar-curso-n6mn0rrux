@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useRef } from 'react'
 import {
   BellRing,
+  Camera,
   Check,
   CheckCircle2,
   Clipboard,
@@ -19,10 +21,13 @@ import {
   Sparkles,
   Eye,
   Type,
+  Upload,
+  User,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { AdvancedIntegrationsSection } from '@/components/community/AdvancedIntegrationsSection'
+import { MemberAvatar } from '@/components/community/CommunityUI'
 import { SuriIntegrationSettingsPanel } from '@/components/admin/SuriIntegrationSettingsPanel'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 
@@ -119,6 +124,13 @@ export default function Configuracoes() {
     return BRAND_SEASONAL_CONFIG.enabled ? BRAND_SEASONAL_CONFIG.glowTone : 'violet'
   })
 
+  // Foto de Perfil com upload instantâneo e refreshUser
+  const { refreshUser } = useAuth()
+  const avatarInputRef = useRef<HTMLInputElement | null>(null)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const [savingAvatar, setSavingAvatar] = useState(false)
+
   // Acessibilidade: Esquema de Cores e Tamanho de Fonte
   const [colorTheme, setColorTheme] = useState<ColorThemeKey>(() => getStoredColorTheme())
   const [fontSize, setFontSize] = useState<FontSizeKey>(() => getStoredFontSize())
@@ -166,6 +178,54 @@ export default function Configuracoes() {
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const formatted = formatBrazilianPhone(e.target.value)
     setPhoneInput(formatted)
+  }
+
+  const handleAvatarFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    const validMimes = ['image/jpeg', 'image/png', 'image/webp']
+    if (!validMimes.includes(file.type)) {
+      toast.error('Formato não suportado. Por favor, utilize uma imagem JPEG, PNG ou WebP.')
+      return
+    }
+    const maxSizeBytes = 5 * 1024 * 1024 // 5MB
+    if (file.size > maxSizeBytes) {
+      toast.error('A imagem excede o limite de 5MB.')
+      return
+    }
+
+    setAvatarFile(file)
+    setAvatarPreview(URL.createObjectURL(file))
+    toast.info('Prévia carregada! Clique em "Salvar foto" para atualizar seu perfil.')
+  }
+
+  const handleSaveAvatar = async () => {
+    if (!avatarFile) {
+      toast.error('Nenhum arquivo de imagem selecionado.')
+      return
+    }
+    setSavingAvatar(true)
+    try {
+      const { updateUserProfile } = await import('@/services/community')
+      await updateUserProfile({ avatar: avatarFile })
+      await refreshUser()
+      setAvatarFile(null)
+      toast.success('Foto de perfil atualizada com sucesso!')
+    } catch (err: any) {
+      console.error('Erro ao atualizar foto de perfil:', err)
+      toast.error(err?.message || 'Não foi possível salvar a foto de perfil.')
+    } finally {
+      setSavingAvatar(false)
+    }
+  }
+
+  const handleCancelAvatar = () => {
+    setAvatarFile(null)
+    setAvatarPreview(null)
+    if (avatarInputRef.current) {
+      avatarInputRef.current.value = ''
+    }
   }
 
   const handleSavePhone = async () => {
@@ -284,6 +344,106 @@ export default function Configuracoes() {
         </div>
       ) : (
         <div className="settings-grid">
+          {/* SEÇÃO FOTO DE PERFIL */}
+          <Surface
+            id="foto-perfil"
+            className="settings-card settings-wide border-violet-100 dark:border-violet-900/60 shadow-xs"
+          >
+            <div className="settings-title">
+              <Camera className="text-violet-600 dark:text-violet-400" />
+              <div>
+                <h2>Foto de Perfil</h2>
+                <p>Personalize seu avatar visível na comunidade, salas de aula e ranking.</p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center gap-6 p-4 rounded-2xl bg-violet-50/40 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40">
+              <div className="relative">
+                {avatarPreview ? (
+                  <img
+                    src={avatarPreview}
+                    alt="Pré-visualização da foto"
+                    className="h-24 w-24 rounded-full object-cover ring-4 ring-violet-500 shadow-md"
+                  />
+                ) : (
+                  <MemberAvatar user={user} size="lg" />
+                )}
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full bg-violet-600 text-white shadow-md hover:bg-violet-700 transition"
+                  title="Selecionar foto de perfil"
+                >
+                  <Upload className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2 text-center sm:text-left flex-1">
+                <div>
+                  <strong className="block text-sm font-black text-foreground">
+                    {user?.name || user?.username || 'Aluno MudarCurso'}
+                  </strong>
+                  <span className="text-xs text-muted-foreground block">
+                    Formatos aceitos: JPG, PNG ou WebP. Tamanho máximo: 5MB.
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="rounded-xl border-violet-200 text-xs font-bold hover:bg-violet-50 dark:border-violet-800"
+                  >
+                    <Upload className="mr-1.5 h-3.5 w-3.5" /> Escolher nova foto
+                  </Button>
+
+                  {avatarFile && (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={savingAvatar}
+                        onClick={handleSaveAvatar}
+                        className="rounded-xl bg-violet-600 text-white text-xs font-black hover:bg-violet-700 shadow-xs"
+                      >
+                        {savingAvatar ? (
+                          <>
+                            <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                            Salvando...
+                          </>
+                        ) : (
+                          <>
+                            <Check className="mr-1.5 h-3.5 w-3.5" />
+                            Salvar foto
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleCancelAvatar}
+                        className="rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      >
+                        Cancelar
+                      </Button>
+                    </>
+                  )}
+                </div>
+
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleAvatarFileSelect}
+                  className="hidden"
+                />
+              </div>
+            </div>
+          </Surface>
+
           {/* SEÇÃO VISUAL: IDENTIDADE DA MARCA & VARIAÇÃO SAZONAL DO GLOW */}
           <Surface id="sazonalidade" className="settings-card settings-wide">
             <div className="settings-title">
@@ -735,18 +895,9 @@ export default function Configuracoes() {
             </Surface>
           )}
 
-          <Surface id="integracoes" className="settings-card settings-wide">
-            <div className="settings-title">
-              <PlugZap />
-              <div>
-                <h2>Integrações de Estudos & Calendário</h2>
-                <p>Conecte ferramentas externas e exporte dados reais de estudo.</p>
-              </div>
-            </div>
-            <div className="pt-2">
-              <AdvancedIntegrationsSection />
-            </div>
-          </Surface>
+          <div id="integracoes" className="settings-wide">
+            <AdvancedIntegrationsSection />
+          </div>
           <Surface id="compartilhar" className="settings-card">
             <div className="settings-title">
               <Share2 />
