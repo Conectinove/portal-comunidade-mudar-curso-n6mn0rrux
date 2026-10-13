@@ -27,6 +27,7 @@ import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
 import { CreateCommunityModal } from '@/components/community/CreateCommunityModal'
 import { RedditCommunityHeader } from '@/components/community/RedditCommunityHeader'
+import { ThematicSeriesSection } from '@/components/series/ThematicSeriesSection'
 import { RedditCommunitySidebar } from '@/components/community/RedditCommunitySidebar'
 import { RedditModerationQueueModal } from '@/components/community/RedditModerationQueueModal'
 import { RedditNavSidebar } from '@/components/community/RedditNavSidebar'
@@ -437,6 +438,11 @@ export default function Feed() {
                 <List className="h-4 w-4" />
               </button>
             </div>
+          </div>
+
+          {/* Séries Temáticas em Destaque no Feed */}
+          <div className="rounded-3xl border border-purple-200/60 bg-gradient-to-r from-purple-500/10 via-violet-500/5 to-transparent p-4 sm:p-5 dark:border-purple-900/40">
+            <ThematicSeriesSection isPublicView={false} />
           </div>
 
           {/* Destaques da Semana / Fixados */}

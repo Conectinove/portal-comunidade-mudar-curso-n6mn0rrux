@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-13T03:43:20.712Z",
+  "generatedAt": "2026-10-13T04:08:26.802Z",
   "collections": [
     {
       "name": "users",
@@ -8425,6 +8425,123 @@
         "CREATE INDEX idx_newsletter_leads_email ON newsletter_leads (email)",
         "CREATE INDEX idx_newsletter_leads_source ON newsletter_leads (source)",
         "CREATE INDEX idx_newsletter_leads_created ON newsletter_leads (created DESC)"
+      ]
+    },
+    {
+      "name": "thematic_series",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "subtitle",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "badge",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "icon",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "level",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gradient",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "featured",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "articles",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cta",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "image",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "published",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_thematic_series_featured ON thematic_series (featured)",
+        "CREATE INDEX idx_thematic_series_published ON thematic_series (published)",
+        "CREATE INDEX idx_thematic_series_category ON thematic_series (category)",
+        "CREATE INDEX idx_thematic_series_order ON thematic_series (order)"
       ]
     }
   ]

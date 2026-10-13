@@ -40,6 +40,7 @@ import CheckoutSerpro from '@/pages/CheckoutSerpro'
 import CursoSerpro from '@/pages/CursoSerpro'
 import PostPublicView from '@/pages/PostPublicView'
 import LandingPagePublicView from '@/pages/LandingPagePublicView'
+import SeriesPublicView from '@/pages/SeriesPublicView'
 import CoursePublicLandingView from '@/pages/CoursePublicLandingView'
 import Catalogo from '@/pages/Catalogo'
 import Perfil from '@/pages/Perfil'
@@ -136,6 +137,9 @@ export default function App() {
             <Route path="/p/:slug" element={<PostPublicView />} />
             <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
             <Route path="/typing-lab" element={<TypingLabPage />} />
+            <Route path="/series" element={<SeriesPublicView />} />
+            <Route path="/blog/series" element={<SeriesPublicView />} />
+            <Route path="/comunidade/series" element={<SeriesPublicView />} />
             <Route element={<Layout />}>
               <Route path="/dashboard" element={<DashboardAluno />} />
               <Route path="/comunidade/dashboard" element={<DashboardAluno />} />

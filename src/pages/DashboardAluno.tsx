@@ -43,6 +43,7 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { MemberAvatar, Surface } from '@/components/community/CommunityUI'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
+import { ThematicSeriesSection } from '@/components/series/ThematicSeriesSection'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
@@ -542,6 +543,13 @@ export default function DashboardAluno() {
         rankingPosition={studentRank}
         activeEnrollment={activeEnrollment}
       />
+
+      {/* =========================================================================
+          1.5 SÉRIES TEMÁTICAS COM EDIÇÃO AVANÇADA, GERADOR IA E BANNERS
+          ========================================================================= */}
+      <section aria-label="Séries Temáticas" className="pt-2">
+        <ThematicSeriesSection isPublicView={false} />
+      </section>
 
       {/* =========================================================================
           2. AÇÃO IMEDIATA: CONTINUAÇÃO DE ESTUDO

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { NewsletterBand } from '@/components/common/NewsletterBand'
 import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
+import { ThematicSeriesRecord } from '@/types/thematicSeries'
+import { listThematicSeries } from '@/services/thematicSeries'
 import {
   Sparkles,
   BookOpen,
@@ -65,6 +67,7 @@ export const CoursePublicLandingView: React.FC = () => {
   const [selectedPollOption, setSelectedPollOption] = useState<string | null>(null)
   const [pollVotesMap, setPollVotesMap] = useState<Record<string, number>>({})
   const [totalPollVotes, setTotalPollVotes] = useState(0)
+  const [linkedSeries, setLinkedSeries] = useState<ThematicSeriesRecord[]>([])
   const [isVoting, setIsVoting] = useState(false)
   const [hasVoted, setHasVoted] = useState(false)
 
@@ -139,6 +142,18 @@ export const CoursePublicLandingView: React.FC = () => {
           setCourse(courseRec)
           setCustomization(customRec)
           setLessons(lessonsList)
+
+          // Buscar séries temáticas vinculadas a este curso
+          try {
+            const allSeries = await listThematicSeries({ onlyPublished: true })
+            const matching = allSeries.filter(
+              (s) =>
+                s.course_id === effectiveSlug || (courseRec?.id && s.course_id === courseRec.id),
+            )
+            setLinkedSeries(matching)
+          } catch {
+            /* ignore */
+          }
         }
       } catch (err) {
         console.warn('Erro ao carregar dados da landing page pública:', err)
@@ -765,6 +780,52 @@ export const CoursePublicLandingView: React.FC = () => {
                 </p>
               </form>
             )}
+          </div>
+        </section>
+      )}
+
+      {/* Seção 5.5: Séries Temáticas Vinculadas ao Curso */}
+      {linkedSeries.length > 0 && (
+        <section className="py-16 px-4 sm:px-8 border-b border-indigo-950/60 bg-[#0F0B1F]">
+          <div className="max-w-5xl mx-auto space-y-6">
+            <div className="text-center space-y-2">
+              <Badge className="bg-purple-950 text-purple-300 border border-purple-800 text-xs font-bold">
+                Coleções Complementares
+              </Badge>
+              <h2 className="text-2xl sm:text-3xl font-black text-white">
+                Séries Temáticas Recomendadas
+              </h2>
+              <p className="text-xs sm:text-sm text-neutral-400">
+                Aprofunde seus conhecimentos com artigos curados vinculados a esta formação.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {linkedSeries.map((s) => (
+                <div
+                  key={s.id}
+                  className="p-5 rounded-3xl bg-[#1E1B4B]/60 border border-indigo-900/60 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-purple-300 uppercase tracking-wide">
+                      {s.badge || 'SÉRIE RECOMENDADA'}
+                    </span>
+                    <Link
+                      to="/series"
+                      className="text-xs font-bold text-indigo-400 hover:underline flex items-center gap-1"
+                    >
+                      <span>Ver série</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                  <h3 className="text-base font-bold text-white">{s.title}</h3>
+                  <p className="text-xs text-neutral-300 line-clamp-2">{s.subtitle}</p>
+                  <div className="text-[11px] text-neutral-400 font-semibold">
+                    {s.articles?.length || 0} artigos curados
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
       )}
