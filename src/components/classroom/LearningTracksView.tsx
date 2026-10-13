@@ -22,6 +22,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   AlertDialog,
@@ -41,8 +48,10 @@ import {
   listLearningTracks,
   getLearningTracksStats,
   listUserLessonProgress,
+  toggleLearningTrackChoices,
+  updateLearningTrack,
 } from '@/services/community'
-import type { LearningTrackRecord, LearningTrackCourseItem } from '@/types/community'
+import type { LearningTrackRecord } from '@/types/community'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -78,7 +87,7 @@ export interface LearningTracksViewProps {
 
 export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps = {}) {
   const { user } = useAuth()
-  const [activeTab, setActiveTab] = useState<'create' | 'saved' | 'templates'>('saved')
+  const [activeTab, setActiveTab] = useState<'create' | 'saved' | 'templates'>('create')
 
   // Dados das trilhas e estatísticas
   const [tracks, setTracks] = useState<LearningTrackRecord[]>([])
@@ -88,9 +97,9 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     totalCategories: 18,
     aiGeneratedTracks: 16,
   })
-  const [loading, setLoading] = useState(false)
+  const [_loading, setLoading] = useState(false)
   const [confetti, setConfetti] = useState(false)
-  const [completedLessonCourseIds, setCompletedLessonCourseIds] = useState<Set<string>>(new Set())
+  const [_completedLessonCourseIds, setCompletedLessonCourseIds] = useState<Set<string>>(new Set())
 
   // Formulário da aba "Criar com IA" / Configurar Nova Trilha
   const [objective, setObjective] = useState('')
@@ -105,6 +114,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
   const [previewTrack, setPreviewTrack] = useState<LearningTrackRecord | null>(null)
   const [trackToDelete, setTrackToDelete] = useState<LearningTrackRecord | null>(null)
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
+  const [togglingChoicesId, setTogglingChoicesId] = useState<string | null>(null)
 
   // Carregar lista de trilhas, stats e progresso
   const loadTracksData = async () => {
@@ -233,6 +243,142 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     }
   }
 
+  // Alternar a conclusão das escolhas da trilha/série
+  const handleToggleChoices = async (track: LearningTrackRecord, forceValue?: boolean) => {
+    if (!user) {
+      toast.error('Faça login para salvar o status das suas escolhas.')
+      return
+    }
+    const nextValue = forceValue !== undefined ? forceValue : !track.choices_confirmed
+    setTogglingChoicesId(track.id)
+    try {
+      // Se for concluir tudo, garantir que todos os cursos fiquem marcados como confirmed
+      const updatedCourses = Array.isArray(track.courses)
+        ? track.courses.map((c) => ({
+            ...c,
+            confirmed: nextValue ? true : c.confirmed,
+            confirmed_at: nextValue ? c.confirmed_at || new Date().toISOString() : c.confirmed_at,
+          }))
+        : []
+
+      const updated = await toggleLearningTrackChoices(track.id, nextValue, updatedCourses)
+
+      setTracks((prev) =>
+        prev.map((t) =>
+          t.id === track.id
+            ? {
+                ...t,
+                choices_confirmed: updated.choices_confirmed,
+                status: updated.status,
+                courses: updated.courses,
+              }
+            : t,
+        ),
+      )
+
+      if (previewTrack && previewTrack.id === track.id) {
+        setPreviewTrack((prev) =>
+          prev
+            ? {
+                ...prev,
+                choices_confirmed: updated.choices_confirmed,
+                status: updated.status,
+                courses: updated.courses,
+              }
+            : null,
+        )
+      }
+
+      if (nextValue) {
+        setConfetti(true)
+        toast.success('Escolhas concluídas com sucesso!', {
+          description: `A trilha "${track.title}" teve suas escolhas confirmadas e salvas.`,
+        })
+      } else {
+        toast.info('Trilha reaberta para edições de cursos.')
+      }
+    } catch (err) {
+      console.error(err)
+      toast.error('Não foi possível atualizar o status de conclusão das escolhas.')
+    } finally {
+      setTogglingChoicesId(null)
+    }
+  }
+
+  // Alternar um curso individual como confirmado dentro de uma trilha
+  const handleToggleCourseConfirmed = async (track: LearningTrackRecord, courseIndex: number) => {
+    if (!user) {
+      toast.error('Faça login para salvar suas escolhas de curso.')
+      return
+    }
+    const courses = Array.isArray(track.courses) ? [...track.courses] : []
+    if (!courses[courseIndex]) return
+
+    const currentConfirmed = Boolean(courses[courseIndex].confirmed)
+    const nextConfirmed = !currentConfirmed
+
+    courses[courseIndex] = {
+      ...courses[courseIndex],
+      confirmed: nextConfirmed,
+      confirmed_at: nextConfirmed ? new Date().toISOString() : undefined,
+    }
+
+    // Se todos os cursos agora estão confirmados, podemos auto-confirmar a trilha
+    const allConfirmed = courses.length > 0 && courses.every((c) => Boolean(c.confirmed))
+    const choicesConfirmed = allConfirmed ? true : track.choices_confirmed
+
+    setTogglingChoicesId(track.id)
+    try {
+      const updated = await updateLearningTrack(track.id, {
+        courses,
+        choices_confirmed: choicesConfirmed,
+        status: choicesConfirmed ? 'concluida' : 'em_andamento',
+      })
+
+      setTracks((prev) =>
+        prev.map((t) =>
+          t.id === track.id
+            ? {
+                ...t,
+                courses: updated.courses,
+                choices_confirmed: updated.choices_confirmed,
+                status: updated.status,
+              }
+            : t,
+        ),
+      )
+
+      if (previewTrack && previewTrack.id === track.id) {
+        setPreviewTrack((prev) =>
+          prev
+            ? {
+                ...prev,
+                courses: updated.courses,
+                choices_confirmed: updated.choices_confirmed,
+                status: updated.status,
+              }
+            : null,
+        )
+      }
+
+      if (allConfirmed && !track.choices_confirmed) {
+        setConfetti(true)
+        toast.success('Todos os cursos confirmados!', {
+          description: `Você completou todas as escolhas da trilha "${track.title}".`,
+        })
+      } else if (nextConfirmed) {
+        toast.success(`Curso "${courses[courseIndex].title}" confirmado na sua trilha!`)
+      } else {
+        toast.info(`Confirmação do curso desmarcada.`)
+      }
+    } catch (err) {
+      console.error(err)
+      toast.error('Erro ao atualizar escolha do curso.')
+    } finally {
+      setTogglingChoicesId(null)
+    }
+  }
+
   // Duplicar Trilha
   const handleDuplicate = async (track: LearningTrackRecord) => {
     if (!user) {
@@ -287,53 +433,59 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     <div className="space-y-4">
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
 
-      {/* CABEÇALHO OFICIAL EM FAIXA ÚNICA REFINADA */}
-      <Surface className="p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 bg-gradient-to-r from-violet-500/5 via-fuchsia-500/5 to-transparent shadow-xs space-y-3">
+      {/* CABEÇALHO OFICIAL EM ESTILO CLEAN DO PORTAL */}
+      <Surface className="p-4 sm:p-5 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 bg-card shadow-xs space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white flex items-center justify-center text-lg shadow-2xs shrink-0">
+            <span className="h-10 w-10 rounded-xl bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 flex items-center justify-center text-xl shrink-0 shadow-2xs">
               🧠
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-base sm:text-lg font-black tracking-tight text-foreground truncate">
-                  Trilhas Completas de Aprendizado
+                  Gerenciador de Trilhas de Cursos
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800 shrink-0">
-                  <Sparkles className="h-2.5 w-2.5" /> IA
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-950/60 px-2.5 py-0.5 text-[10px] font-bold text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800">
+                  <Sparkles className="h-2.5 w-2.5" /> IA Curadoria
                 </span>
+                {savedTracks.filter((t) => t.choices_confirmed).length > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <CheckCircle2 className="h-2.5 w-2.5" />
+                    {savedTracks.filter((t) => t.choices_confirmed).length} série(s) concluída(s)
+                  </span>
+                )}
               </div>
               <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
-                Crie trilhas personalizadas com IA · {stats.totalCourses} cursos disponíveis ·{' '}
-                {tracks.length} trilhas no sistema
+                Crie trilhas personalizadas com IA, gerencie suas séries e conclua a seleção de
+                cursos.
               </p>
             </div>
           </div>
 
           {/* Quick Stats Compactos na Faixa */}
           <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-violet-50/80 dark:bg-violet-950/60 border border-violet-200/60 dark:border-violet-800 px-2 py-1 text-[10px] font-bold text-violet-700 dark:text-violet-300">
+            <span className="inline-flex items-center gap-1 rounded-xl bg-violet-50/80 dark:bg-violet-950/60 border border-violet-200/60 dark:border-violet-800 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:text-violet-300">
               <span>📚</span> {stats.totalCourses} cursos
             </span>
-            <span className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-50/80 dark:bg-fuchsia-950/60 border border-fuchsia-200/60 dark:border-fuchsia-800 px-2 py-1 text-[10px] font-bold text-fuchsia-700 dark:text-fuchsia-300">
+            <span className="inline-flex items-center gap-1 rounded-xl bg-violet-50/80 dark:bg-violet-950/60 border border-violet-200/60 dark:border-violet-800 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:text-violet-300">
               <Sparkles className="h-3 w-3" /> {stats.aiGeneratedTracks || 16} por IA
             </span>
           </div>
         </div>
 
-        {/* NAVEGAÇÃO DE 3 ABAS COM PÍLULAS COMPACTAS */}
+        {/* NAVEGAÇÃO DE 3 ABAS COM PÍLULAS COMPACTAS (Igual à imagem anexada) */}
         <div className="flex items-center gap-1.5 pt-2 border-t border-violet-100 dark:border-violet-900/50">
           <button
             type="button"
             onClick={() => setActiveTab('create')}
             className={cn(
-              'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+              'px-3.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
               activeTab === 'create'
                 ? 'bg-violet-600 text-white shadow-xs'
                 : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
             )}
           >
-            <Sparkles className="h-3 w-3" />
+            <Sparkles className="h-3.5 w-3.5" />
             Criar com IA
           </button>
 
@@ -341,13 +493,13 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
             type="button"
             onClick={() => setActiveTab('saved')}
             className={cn(
-              'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+              'px-3.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
               activeTab === 'saved'
                 ? 'bg-violet-600 text-white shadow-xs'
                 : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
             )}
           >
-            <Layers className="h-3 w-3" />
+            <Layers className="h-3.5 w-3.5" />
             Trilhas Salvas ({savedTracks.length})
           </button>
 
@@ -355,13 +507,13 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
             type="button"
             onClick={() => setActiveTab('templates')}
             className={cn(
-              'px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
+              'px-3.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs',
               activeTab === 'templates'
                 ? 'bg-violet-600 text-white shadow-xs'
                 : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
             )}
           >
-            <BookOpen className="h-3 w-3" />
+            <BookOpen className="h-3.5 w-3.5" />
             Templates ({templateTracks.length})
           </button>
         </div>
@@ -426,7 +578,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 />
               </div>
 
-              {/* Público-Alvo (Chips compactos) */}
+              {/* Público-Alvo com pílulas + campo aberto opcional */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                   <span className="text-sm">👥</span> Público-Alvo
@@ -448,12 +600,65 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                     </button>
                   ))}
                 </div>
+                <Input
+                  type="text"
+                  placeholder="Ou descreva um público específico..."
+                  value={selectedAudience}
+                  onChange={(e) => setSelectedAudience(e.target.value)}
+                  className="h-8 rounded-xl text-xs mt-1 border-violet-200 dark:border-violet-800"
+                />
               </div>
 
-              {/* Categoria Oficial Higienizada (sem 'Geral', 'Gerado por IA', 'Cursos Lab' ou 'desenvolvimento-pessoal') */}
+              {/* Nível de Dificuldade e Duração Estimada lado a lado */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <span className="text-sm">📈</span> Nível de Dificuldade
+                  </Label>
+                  <Select value={selectedLevel} onValueChange={(val) => setSelectedLevel(val)}>
+                    <SelectTrigger className="h-9 rounded-xl text-xs border-violet-200 dark:border-violet-800">
+                      <SelectValue placeholder="Selecione o nível" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-violet-200 dark:border-violet-800">
+                      {LEVELS.map((lvl) => (
+                        <SelectItem key={lvl} value={lvl} className="text-xs">
+                          {lvl}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-violet-600" /> Duração Estimada
+                  </Label>
+                  <Select defaultValue="3 meses">
+                    <SelectTrigger className="h-9 rounded-xl text-xs border-violet-200 dark:border-violet-800">
+                      <SelectValue placeholder="Selecione a duração" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-violet-200 dark:border-violet-800">
+                      <SelectItem value="1 mês" className="text-xs">
+                        1 mês (intensivo)
+                      </SelectItem>
+                      <SelectItem value="3 meses" className="text-xs">
+                        3 meses (recomendado)
+                      </SelectItem>
+                      <SelectItem value="6 meses" className="text-xs">
+                        6 meses (completo)
+                      </SelectItem>
+                      <SelectItem value="1 ano" className="text-xs">
+                        12 meses (formação contínua)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Categorias Preferidas (opcional com pílulas) */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <span className="text-sm">🏷️</span> Categoria da Trilha
+                  <span className="text-sm">🎓</span> Categorias Preferidas (opcional)
                 </Label>
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
                   {CATEGORIAS_TRILHAS_REAIS.map((cat) => (
@@ -464,35 +669,11 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                       className={cn(
                         'rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition-all border shadow-2xs',
                         selectedCategory === cat
-                          ? 'border-purple-600 bg-purple-600 text-white'
-                          : 'border-violet-200 dark:border-violet-800 bg-card text-foreground/80 hover:border-purple-400',
+                          ? 'border-violet-600 bg-violet-600 text-white'
+                          : 'border-violet-200 dark:border-violet-800 bg-card text-foreground/80 hover:border-violet-400',
                       )}
                     >
                       {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Nível do Aluno */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <span className="text-sm">📈</span> Nível de Proficiência
-                </Label>
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {LEVELS.map((lvl) => (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => setSelectedLevel(lvl)}
-                      className={cn(
-                        'rounded-full px-3 py-0.5 text-[11px] font-bold transition-all border shadow-2xs',
-                        selectedLevel === lvl
-                          ? 'border-fuchsia-600 bg-fuchsia-600 text-white'
-                          : 'border-violet-200 dark:border-violet-800 bg-card text-foreground/80 hover:border-fuchsia-400',
-                      )}
-                    >
-                      {lvl}
                     </button>
                   ))}
                 </div>
@@ -520,18 +701,17 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
               </div>
             </form>
           </Surface>
-
-          {/* ESTATÍSTICAS REAIS (CARD LATERAL COMPACTO) */}
+          {/* ESTATÍSTICAS REAIS E DICAS DE SUCESSO (Visual idêntico à imagem de referência) */}
           <div className="space-y-3">
-            <Surface className="p-4 sm:p-5 rounded-2xl border border-violet-200 dark:border-violet-900/50 space-y-3.5 shadow-xs">
+            <Surface className="p-4 sm:p-5 rounded-2xl border border-violet-200 dark:border-violet-900/50 space-y-4 shadow-xs">
               <div className="flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-violet-600" />
                 <h3 className="text-sm font-black text-foreground">Estatísticas</h3>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {/* 1. Cursos Disponíveis */}
-                <div className="p-2.5 rounded-xl bg-violet-50/60 dark:bg-violet-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
+                <div className="p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
                   <div className="text-xl font-black text-violet-700 dark:text-violet-300">
                     {stats.totalCourses}
                   </div>
@@ -541,8 +721,8 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 </div>
 
                 {/* 2. Trilhas Criadas */}
-                <div className="p-2.5 rounded-xl bg-fuchsia-50/60 dark:bg-fuchsia-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
-                  <div className="text-xl font-black text-fuchsia-700 dark:text-fuchsia-300">
+                <div className="p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
+                  <div className="text-xl font-black text-violet-700 dark:text-violet-300">
                     {stats.totalTracks}
                   </div>
                   <div className="text-[10px] font-bold text-muted-foreground leading-tight">
@@ -551,8 +731,8 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 </div>
 
                 {/* 3. Categorias */}
-                <div className="p-2.5 rounded-xl bg-purple-50/60 dark:bg-purple-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
-                  <div className="text-xl font-black text-purple-700 dark:text-purple-300">
+                <div className="p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
+                  <div className="text-xl font-black text-violet-700 dark:text-violet-300">
                     {stats.totalCategories}
                   </div>
                   <div className="text-[10px] font-bold text-muted-foreground leading-tight">
@@ -561,8 +741,8 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 </div>
 
                 {/* 4. Geradas por IA */}
-                <div className="p-2.5 rounded-xl bg-pink-50/60 dark:bg-pink-950/40 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
-                  <div className="text-xl font-black text-pink-700 dark:text-pink-300">
+                <div className="p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
+                  <div className="text-xl font-black text-violet-700 dark:text-violet-300">
                     {stats.aiGeneratedTracks || 16}
                   </div>
                   <div className="text-[10px] font-bold text-muted-foreground leading-tight">
@@ -571,17 +751,32 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl border border-violet-100 dark:border-violet-900/40 bg-card space-y-1">
-                <span className="text-[10px] font-black text-foreground block">
-                  💡 Como funciona a geração?
+              {/* Dicas para Melhores Resultados */}
+              <div className="p-3.5 rounded-xl border border-violet-100 dark:border-violet-900/40 bg-card space-y-2">
+                <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                  <span>✨</span> Dicas para Melhores Resultados
                 </span>
-                <p className="text-[10px] text-muted-foreground leading-relaxed">
-                  A IA analisa o objetivo pedagógico, cruza com a matriz de cursos e monta a ordem
-                  cronológica ideal para máxima empregabilidade.
-                </p>
+                <ul className="text-[11px] text-muted-foreground space-y-1.5 leading-relaxed">
+                  <li className="flex items-start gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
+                    <span>Seja específico no objetivo da formação</span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
+                    <span>Defina bem o público-alvo pretendido</span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
+                    <span>Escolha a categoria principal da série</span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
+                    <span>Ao revisar, clique em &quot;Concluir Escolhas&quot; para registrar</span>
+                  </li>
+                </ul>
               </div>
             </Surface>
-          </div>
+          </div>{' '}
         </div>
       )}
 
@@ -612,129 +807,227 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
             </Surface>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {savedTracks.map((track) => (
-                <Surface
-                  key={track.id}
-                  className="group relative p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/60 shadow-xs h-full flex flex-col hover:border-violet-400 transition-all bg-card"
-                >
-                  <div className="space-y-2.5">
-                    {/* Faixa Superior: Ícone + Título + Ações */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <span className="h-8 w-8 rounded-xl bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 flex items-center justify-center text-base shrink-0 shadow-2xs mt-0.5">
-                          🧠
-                        </span>
-                        <div className="min-w-0">
-                          <h3
-                            className="text-xs font-black text-foreground tracking-tight line-clamp-2 min-h-[2.75rem] flex items-center leading-snug"
-                            title={track.title}
+              {savedTracks.map((track) => {
+                const totalCourses = track.courses?.length || 0
+                const confirmedCoursesCount = (track.courses || []).filter((c) =>
+                  Boolean(c.confirmed),
+                ).length
+                const isConfirmed = Boolean(track.choices_confirmed)
+                const isTogglingThis = togglingChoicesId === track.id
+
+                return (
+                  <Surface
+                    key={track.id}
+                    className={cn(
+                      'group relative p-3.5 sm:p-4 rounded-2xl border shadow-xs h-full flex flex-col transition-all bg-card',
+                      isConfirmed
+                        ? 'border-emerald-300/80 dark:border-emerald-800/70 bg-gradient-to-b from-emerald-500/5 via-transparent to-transparent ring-1 ring-emerald-500/20'
+                        : 'border-violet-200/80 dark:border-violet-900/60 hover:border-violet-400',
+                    )}
+                  >
+                    <div className="space-y-2.5">
+                      {/* Faixa Superior: Ícone + Título + Ações */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className={cn(
+                              'h-8 w-8 rounded-xl flex items-center justify-center text-base shrink-0 shadow-2xs mt-0.5',
+                              isConfirmed
+                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                                : 'bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300',
+                            )}
                           >
-                            {track.title}
-                          </h3>
-                          <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-muted-foreground pt-0.5">
-                            <span className="font-semibold">
-                              {track.courses?.length || 0} cursos
-                            </span>
-                            {track.is_ai_generated && (
-                              <>
-                                <span>·</span>
-                                <span className="inline-flex items-center gap-0.5 text-violet-600 dark:text-violet-400 font-bold">
-                                  <Sparkles className="h-2.5 w-2.5" /> IA
-                                </span>
-                              </>
-                            )}
-                            {track.level && (
-                              <>
-                                <span>·</span>
-                                <span>{track.level}</span>
-                              </>
-                            )}
+                            {isConfirmed ? '✅' : '🧠'}
+                          </span>
+                          <div className="min-w-0">
+                            <h3
+                              className="text-xs font-black text-foreground tracking-tight line-clamp-2 min-h-[2.75rem] flex items-center leading-snug"
+                              title={track.title}
+                            >
+                              {track.title}
+                            </h3>
+                            <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-muted-foreground pt-0.5">
+                              <span className="font-semibold">{totalCourses} cursos</span>
+                              {track.is_ai_generated && (
+                                <>
+                                  <span>·</span>
+                                  <span className="inline-flex items-center gap-0.5 text-violet-600 dark:text-violet-400 font-bold">
+                                    <Sparkles className="h-2.5 w-2.5" /> IA
+                                  </span>
+                                </>
+                              )}
+                              {track.level && (
+                                <>
+                                  <span>·</span>
+                                  <span>{track.level}</span>
+                                </>
+                              )}
+                            </div>
                           </div>
+                        </div>
+
+                        {/* Botões de Ação: Ícones discretos */}
+                        <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-90 sm:group-hover:opacity-100 transition-opacity">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setPreviewTrack(track)}
+                            className="h-7 w-7 p-0 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/50"
+                            title="Ver detalhes da trilha"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </Button>
+
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={actionLoadingId === track.id}
+                            onClick={() => void handleDuplicate(track)}
+                            className="h-7 w-7 p-0 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/50"
+                            title="Duplicar trilha"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={actionLoadingId === track.id}
+                            onClick={() => setTrackToDelete(track)}
+                            className="h-7 w-7 p-0 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            title="Excluir trilha"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
                         </div>
                       </div>
 
-                      {/* Botões de Ação: Ícones discretos visíveis no hover (sempre visíveis no mobile) */}
-                      <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      {/* Selo de Escolhas Concluídas / Status */}
+                      <div className="flex items-center justify-between gap-1.5 flex-wrap pt-0.5">
+                        {isConfirmed ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                            Escolhas concluídas
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-950/40 border border-violet-200/60 dark:border-violet-800/60 px-2.5 py-0.5 text-[10px] font-bold text-violet-700 dark:text-violet-300">
+                            <Clock className="h-3 w-3" />
+                            {confirmedCoursesCount > 0
+                              ? `${confirmedCoursesCount} de ${totalCourses} escolhidos`
+                              : 'Em definição'}
+                          </span>
+                        )}
+
+                        {track.category && (
+                          <span className="text-[10px] font-medium text-muted-foreground truncate max-w-[130px]">
+                            {track.category}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2 min-h-[2.5rem]">
+                        {track.description}
+                      </p>
+                    </div>
+
+                    {/* Sequência de Cursos em Pílulas Compactas Conectadas na base */}
+                    <div className="mt-auto pt-3 border-t border-violet-100 dark:border-violet-900/40 space-y-2">
+                      <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <BookOpen className="h-2.5 w-2.5" />
+                          Sequência da série
+                        </span>
+                        {track.target_audience && (
+                          <span className="truncate max-w-[120px]" title={track.target_audience}>
+                            {track.target_audience}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {(track.courses || []).slice(0, 3).map((c, idx) => (
+                          <React.Fragment key={c.id || idx}>
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold truncate max-w-[120px] border',
+                                c.confirmed || isConfirmed
+                                  ? 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border-emerald-300/60 dark:border-emerald-800/60'
+                                  : 'bg-violet-600/10 text-violet-700 dark:bg-violet-950/80 dark:text-violet-300 border-violet-200/60 dark:border-violet-800/60',
+                              )}
+                              title={c.title}
+                            >
+                              {(c.confirmed || isConfirmed) && (
+                                <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              )}
+                              <span>
+                                {idx + 1}. {c.title}
+                              </span>
+                            </span>
+                            {idx < Math.min(2, totalCourses - 1) && (
+                              <ArrowRight className="h-2.5 w-2.5 text-muted-foreground/60 shrink-0" />
+                            )}
+                          </React.Fragment>
+                        ))}
+
+                        {totalCourses > 3 && (
+                          <span className="rounded-md border border-violet-200 dark:border-violet-800 bg-card px-1.5 py-0.5 text-[9px] font-bold text-muted-foreground">
+                            +{totalCourses - 3}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Botões de Ação na base do Card: Ver e Concluir Escolhas */}
+                      <div className="grid grid-cols-2 gap-1.5 pt-1.5">
                         <Button
                           type="button"
+                          variant="outline"
                           size="sm"
-                          variant="ghost"
                           onClick={() => setPreviewTrack(track)}
-                          className="h-7 w-7 p-0 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/50"
-                          title="Ver detalhes da trilha"
+                          className="h-8 rounded-xl border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-bold gap-1 shadow-2xs"
                         >
-                          <Eye className="h-3.5 w-3.5" />
+                          <Eye className="h-3 w-3 text-violet-600" />
+                          <span>Ver</span>
                         </Button>
 
                         <Button
                           type="button"
                           size="sm"
-                          variant="ghost"
-                          disabled={actionLoadingId === track.id}
-                          onClick={() => void handleDuplicate(track)}
-                          className="h-7 w-7 p-0 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/50"
-                          title="Duplicar trilha"
+                          disabled={isTogglingThis}
+                          onClick={() => void handleToggleChoices(track)}
+                          className={cn(
+                            'h-8 rounded-xl text-xs font-black shadow-2xs gap-1 transition-all',
+                            isConfirmed
+                              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                              : 'bg-violet-600 hover:bg-violet-700 text-white',
+                          )}
+                          title={
+                            isConfirmed
+                              ? 'Clique para reabrir escolhas e alterar cursos'
+                              : 'Concluir e confirmar as escolhas desta série'
+                          }
                         >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={actionLoadingId === track.id}
-                          onClick={() => setTrackToDelete(track)}
-                          className="h-7 w-7 p-0 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                          title="Excluir trilha"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          {isTogglingThis ? (
+                            <RefreshCw className="h-3 w-3 animate-spin" />
+                          ) : isConfirmed ? (
+                            <>
+                              <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                              <span>Concluída</span>
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="h-3 w-3" />
+                              <span>Concluir</span>
+                            </>
+                          )}
                         </Button>
                       </div>
                     </div>
-
-                    <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2 min-h-[2.5rem]">
-                      {track.description}
-                    </p>
-                  </div>
-
-                  {/* Sequência de Cursos em Pílulas Compactas Conectadas na base */}
-                  <div className="mt-auto pt-3 border-t border-violet-100 dark:border-violet-900/40 space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <BookOpen className="h-2.5 w-2.5" />
-                        Sequência sugerida
-                      </span>
-                      {track.target_audience && (
-                        <span className="truncate max-w-[120px]" title={track.target_audience}>
-                          {track.target_audience}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1 flex-wrap">
-                      {(track.courses || []).slice(0, 3).map((c, idx) => (
-                        <React.Fragment key={c.id || idx}>
-                          <span
-                            className="inline-flex items-center rounded-md bg-violet-600/10 text-violet-700 dark:bg-violet-950/80 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60 px-1.5 py-0.5 text-[10px] font-bold truncate max-w-[120px]"
-                            title={c.title}
-                          >
-                            {idx + 1}. {c.title}
-                          </span>
-                          {idx < Math.min(2, (track.courses?.length || 0) - 1) && (
-                            <ArrowRight className="h-2.5 w-2.5 text-muted-foreground/60 shrink-0" />
-                          )}
-                        </React.Fragment>
-                      ))}
-
-                      {(track.courses?.length || 0) > 3 && (
-                        <span className="rounded-md border border-violet-200 dark:border-violet-800 bg-card px-1.5 py-0.5 text-[9px] font-bold text-muted-foreground">
-                          +{(track.courses?.length || 0) - 3}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </Surface>
-              ))}
+                  </Surface>
+                )
+              })}
             </div>
           )}
         </div>
@@ -804,8 +1097,18 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setPreviewTrack(tpl)}
-                  className="w-full rounded-xl border-violet-300 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 h-8 text-xs font-black gap-1 shadow-2xs"
+                  onClick={() => {
+                    const clonedForPreview: LearningTrackRecord = {
+                      ...tpl,
+                      id: tpl.id,
+                      courses: (tpl.courses || []).map((c) => ({
+                        ...c,
+                        confirmed: Boolean(c.confirmed),
+                      })),
+                    }
+                    setPreviewTrack(clonedForPreview)
+                  }}
+                  className="w-full rounded-xl border-violet-300 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 h-8 text-xs font-black gap-1.5 shadow-2xs"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   Ver preview
@@ -856,57 +1159,194 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 )}
               </div>
 
-              {/* Sequência detalhada de Cursos */}
+              {/* Painel de Status das Escolhas e Sequência */}
               <div className="space-y-3">
-                <h4 className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
-                  <FolderKanban className="h-3.5 w-3.5" />
-                  Sequência Cronológica dos Cursos ({previewTrack.courses?.length || 0})
-                </h4>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl bg-violet-50/60 dark:bg-violet-950/40 border border-violet-200/60 dark:border-violet-800/60">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <FolderKanban className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                      <span className="text-xs font-black text-foreground">
+                        Sequência e Escolhas de Cursos ({previewTrack.courses?.length || 0})
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {previewTrack.is_template
+                        ? 'Você pode visualizar a sequência curricular sugerida neste template.'
+                        : 'Marque cada curso individualmente ou conclua as escolhas da série de uma vez.'}
+                    </p>
+                  </div>
 
-                <div className="space-y-2 max-h-[40vh] overflow-y-auto pr-1">
-                  {(previewTrack.courses || []).map((c, idx) => (
-                    <div
-                      key={c.id || idx}
-                      className="p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-card/70 flex items-center justify-between gap-3 shadow-2xs"
+                  {!previewTrack.is_template && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={togglingChoicesId === previewTrack.id}
+                      onClick={() => void handleToggleChoices(previewTrack)}
+                      className={cn(
+                        'h-8 px-3 rounded-xl text-xs font-black shadow-xs gap-1.5 shrink-0 transition-all',
+                        previewTrack.choices_confirmed
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                          : 'bg-violet-600 hover:bg-violet-700 text-white',
+                      )}
                     >
-                      <div className="flex items-center gap-3">
-                        <span className="h-7 w-7 rounded-full bg-violet-600 text-white font-black text-xs flex items-center justify-center shrink-0">
-                          {idx + 1}
-                        </span>
-                        <div>
-                          <div className="text-xs font-black text-foreground">{c.title}</div>
-                          <div className="text-[10px] text-muted-foreground">
-                            Etapa {idx + 1} de {previewTrack.courses?.length || 0}
+                      {togglingChoicesId === previewTrack.id ? (
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      ) : previewTrack.choices_confirmed ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>✅ Escolhas Concluídas (Reabrir)</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Concluir Escolhas da Série</span>
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+
+                {/* Lista Interativa de Cursos com Checkbox / Botão de Conclusão */}
+                <div className="space-y-2 max-h-[42vh] overflow-y-auto pr-1">
+                  {(previewTrack.courses || []).map((c, idx) => {
+                    const isCourseConfirmed = Boolean(c.confirmed || previewTrack.choices_confirmed)
+                    return (
+                      <div
+                        key={c.id || idx}
+                        className={cn(
+                          'p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 shadow-2xs',
+                          isCourseConfirmed
+                            ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/60 ring-1 ring-emerald-500/10'
+                            : 'bg-card border-violet-100 dark:border-violet-900/40 hover:border-violet-300',
+                        )}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={cn(
+                              'h-7 w-7 rounded-full font-black text-xs flex items-center justify-center shrink-0 transition-colors',
+                              isCourseConfirmed
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-violet-600 text-white',
+                            )}
+                          >
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-black text-foreground truncate">
+                                {c.title}
+                              </span>
+                              {isCourseConfirmed && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.2 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+                                  Confirmado
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground">
+                              Etapa {idx + 1} de {previewTrack.courses?.length || 0}
+                              {c.duration_hours ? ` · ${c.duration_hours}h estimadas` : ''}
+                            </div>
                           </div>
                         </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {onSelectCourse && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                onSelectCourse(c.id)
+                                setPreviewTrack(null)
+                              }}
+                              className="h-7 px-2 text-[10px] font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-100/60"
+                            >
+                              Ver no Catálogo
+                            </Button>
+                          )}
+
+                          {!previewTrack.is_template ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={isCourseConfirmed ? 'default' : 'outline'}
+                              disabled={togglingChoicesId === previewTrack.id}
+                              onClick={() => void handleToggleCourseConfirmed(previewTrack, idx)}
+                              className={cn(
+                                'h-7 px-2.5 rounded-xl text-[11px] font-black transition-all gap-1',
+                                isCourseConfirmed
+                                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                  : 'border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300',
+                              )}
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              <span>{isCourseConfirmed ? 'Escolhido' : 'Escolher'}</span>
+                            </Button>
+                          ) : (
+                            <CheckCircle2 className="h-4 w-4 text-violet-400 shrink-0" />
+                          )}
+                        </div>
                       </div>
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
 
-              {/* Ação: se for template, oferece botão 'Usar este template' */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-violet-100 dark:border-violet-900/40">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPreviewTrack(null)}
-                  className="rounded-xl text-xs font-bold"
-                >
-                  Fechar
-                </Button>
-                {previewTrack.is_template && (
+              {/* Rodapé do Modal */}
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-violet-100 dark:border-violet-900/40">
+                <div className="text-[11px] text-muted-foreground">
+                  {!previewTrack.is_template && (
+                    <span>
+                      {previewTrack.choices_confirmed ? (
+                        <strong className="text-emerald-600 dark:text-emerald-400">
+                          ✅ Escolhas finalizadas nesta série
+                        </strong>
+                      ) : (
+                        <span>
+                          {(previewTrack.courses || []).filter((c) => Boolean(c.confirmed)).length}{' '}
+                          de {previewTrack.courses?.length || 0} cursos confirmados
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
                   <Button
                     type="button"
-                    disabled={actionLoadingId === previewTrack.id}
-                    onClick={() => void handleUseTemplate(previewTrack)}
-                    className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs gap-1.5"
+                    variant="outline"
+                    onClick={() => setPreviewTrack(null)}
+                    className="rounded-xl text-xs font-bold"
                   >
-                    <Copy className="h-3.5 w-3.5" />
-                    {actionLoadingId === previewTrack.id ? 'Salvando...' : 'Usar este template'}
+                    Fechar
                   </Button>
-                )}
+                  {previewTrack.is_template ? (
+                    <Button
+                      type="button"
+                      disabled={actionLoadingId === previewTrack.id}
+                      onClick={() => void handleUseTemplate(previewTrack)}
+                      className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs gap-1.5"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      {actionLoadingId === previewTrack.id ? 'Salvando...' : 'Usar este template'}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      disabled={togglingChoicesId === previewTrack.id}
+                      onClick={() => void handleToggleChoices(previewTrack)}
+                      className={cn(
+                        'rounded-xl text-xs font-black shadow-xs gap-1.5',
+                        previewTrack.choices_confirmed
+                          ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                          : 'bg-violet-600 hover:bg-violet-700 text-white',
+                      )}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {previewTrack.choices_confirmed ? 'Reabrir Escolhas' : 'Concluir Escolhas'}
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
           )}

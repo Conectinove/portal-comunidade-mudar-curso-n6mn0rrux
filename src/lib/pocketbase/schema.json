@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-13T04:40:20.304Z",
+  "generatedAt": "2026-10-13T05:06:55.760Z",
   "collections": [
     {
       "name": "users",
@@ -6131,6 +6131,19 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "choices_confirmed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["em_andamento", "concluida", "rascunho"]
         }
       ],
       "indexes": []

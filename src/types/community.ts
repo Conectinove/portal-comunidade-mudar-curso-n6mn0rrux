@@ -1947,6 +1947,8 @@ export interface LearningTrackCourseItem {
   title: string
   duration_hours?: number
   order?: number
+  confirmed?: boolean
+  confirmed_at?: string
 }
 
 export interface LearningTrackRecord {
@@ -1960,6 +1962,8 @@ export interface LearningTrackRecord {
   is_ai_generated?: boolean
   is_template?: boolean
   category?: string
+  choices_confirmed?: boolean
+  status?: 'em_andamento' | 'concluida' | 'rascunho'
   created?: string
   updated?: string
 }

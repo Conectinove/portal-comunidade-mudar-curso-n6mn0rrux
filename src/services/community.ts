@@ -5325,6 +5325,8 @@ export async function createLearningTrack(data: {
   courses: import('@/types/community').LearningTrackCourseItem[]
   is_ai_generated?: boolean
   is_template?: boolean
+  choices_confirmed?: boolean
+  status?: 'em_andamento' | 'concluida' | 'rascunho'
 }): Promise<import('@/types/community').LearningTrackRecord> {
   const userId = pb.authStore.record?.id || undefined
   const normTitle = data.title.toLowerCase().trim()
@@ -5352,6 +5354,11 @@ export async function createLearningTrack(data: {
             category: data.category || match.category || 'Geral',
             courses: data.courses,
             is_ai_generated: Boolean(data.is_ai_generated),
+            choices_confirmed:
+              data.choices_confirmed !== undefined
+                ? Boolean(data.choices_confirmed)
+                : Boolean(match.choices_confirmed),
+            status: data.status || match.status || 'em_andamento',
           })
       }
     } catch (checkErr) {
@@ -5368,8 +5375,36 @@ export async function createLearningTrack(data: {
     courses: data.courses,
     is_ai_generated: Boolean(data.is_ai_generated),
     is_template: Boolean(data.is_template),
+    choices_confirmed: Boolean(data.choices_confirmed),
+    status: data.status || 'em_andamento',
     user: userId,
   })
+}
+
+export async function updateLearningTrack(
+  trackId: string,
+  data: Partial<import('@/types/community').LearningTrackRecord>,
+): Promise<import('@/types/community').LearningTrackRecord> {
+  return pb
+    .collection('learning_tracks')
+    .update<import('@/types/community').LearningTrackRecord>(trackId, data)
+}
+
+export async function toggleLearningTrackChoices(
+  trackId: string,
+  confirmed: boolean,
+  coursesUpdate?: import('@/types/community').LearningTrackCourseItem[],
+): Promise<import('@/types/community').LearningTrackRecord> {
+  const payload: Record<string, any> = {
+    choices_confirmed: confirmed,
+    status: confirmed ? 'concluida' : 'em_andamento',
+  }
+  if (coursesUpdate) {
+    payload.courses = coursesUpdate
+  }
+  return pb
+    .collection('learning_tracks')
+    .update<import('@/types/community').LearningTrackRecord>(trackId, payload)
 }
 
 export async function duplicateLearningTrack(
@@ -5389,6 +5424,8 @@ export async function duplicateLearningTrack(
     courses: Array.isArray(original.courses) ? original.courses : [],
     is_ai_generated: Boolean(original.is_ai_generated),
     is_template: false,
+    choices_confirmed: false,
+    status: 'em_andamento',
     user: userId,
   })
 }

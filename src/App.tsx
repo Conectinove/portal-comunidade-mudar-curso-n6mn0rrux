@@ -7,44 +7,50 @@ import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import Layout from '@/components/Layout'
 import { AuthProvider } from '@/contexts/AuthContext'
-import Assistente from '@/pages/Assistente'
-import Configuracoes from '@/pages/Configuracoes'
-import Conquistas from '@/pages/Conquistas'
-import Eventos from '@/pages/Eventos'
-import Feed from '@/pages/Feed'
-import Grupos from '@/pages/Grupos'
-import Humor from '@/pages/Humor'
-import Index from '@/pages/Index'
-import Admin from '@/pages/Admin'
+import { lazy, Suspense } from 'react'
 import Login from '@/pages/Login'
-import Membros from '@/pages/Membros'
-import NotFound from '@/pages/NotFound'
-import Metas from '@/pages/Metas'
-import Ranking from '@/pages/Ranking'
-import Recompensas from '@/pages/Recompensas'
+import Index from '@/pages/Index'
 import SalaDeAula from '@/pages/SalaDeAula'
-import Simulado from '@/pages/Simulado'
-import Certificados from '@/pages/Certificados'
-import ValidarCertificado from '@/pages/ValidarCertificado'
-import { ValidarContratoPublico } from '@/pages/ValidarContratoPublico'
-import { AssinarContratoPublico } from '@/pages/AssinarContratoPublico'
-import Materiais from '@/pages/Materiais'
-import Carreiras from '@/pages/Carreiras'
-import Calendario from '@/pages/Calendario'
-import Indicacoes from '@/pages/Indicacoes'
-import Gestao from '@/pages/Gestao'
-import DashboardAluno from '@/pages/DashboardAluno'
-import MinhaConta from '@/pages/MinhaConta'
-import TelaPublicaAluno from '@/pages/TelaPublicaAluno'
-import CheckoutSerpro from '@/pages/CheckoutSerpro'
-import CursoSerpro from '@/pages/CursoSerpro'
-import PostPublicView from '@/pages/PostPublicView'
-import LandingPagePublicView from '@/pages/LandingPagePublicView'
-import SeriesPublicView from '@/pages/SeriesPublicView'
-import CoursePublicLandingView from '@/pages/CoursePublicLandingView'
-import Catalogo from '@/pages/Catalogo'
-import Perfil from '@/pages/Perfil'
-import Notificacoes from '@/pages/Notificacoes'
+import NotFound from '@/pages/NotFound'
+
+const Admin = lazy(() => import('@/pages/Admin'))
+const Gestao = lazy(() => import('@/pages/Gestao'))
+const Assistente = lazy(() => import('@/pages/Assistente'))
+const Configuracoes = lazy(() => import('@/pages/Configuracoes'))
+const Conquistas = lazy(() => import('@/pages/Conquistas'))
+const Eventos = lazy(() => import('@/pages/Eventos'))
+const Feed = lazy(() => import('@/pages/Feed'))
+const Grupos = lazy(() => import('@/pages/Grupos'))
+const Humor = lazy(() => import('@/pages/Humor'))
+const Membros = lazy(() => import('@/pages/Membros'))
+const Metas = lazy(() => import('@/pages/Metas'))
+const Ranking = lazy(() => import('@/pages/Ranking'))
+const Recompensas = lazy(() => import('@/pages/Recompensas'))
+const Simulado = lazy(() => import('@/pages/Simulado'))
+const Certificados = lazy(() => import('@/pages/Certificados'))
+const ValidarCertificado = lazy(() => import('@/pages/ValidarCertificado'))
+const ValidarContratoPublico = lazy(() =>
+  import('@/pages/ValidarContratoPublico').then((m) => ({ default: m.ValidarContratoPublico })),
+)
+const AssinarContratoPublico = lazy(() =>
+  import('@/pages/AssinarContratoPublico').then((m) => ({ default: m.AssinarContratoPublico })),
+)
+const Materiais = lazy(() => import('@/pages/Materiais'))
+const Carreiras = lazy(() => import('@/pages/Carreiras'))
+const Calendario = lazy(() => import('@/pages/Calendario'))
+const Indicacoes = lazy(() => import('@/pages/Indicacoes'))
+const DashboardAluno = lazy(() => import('@/pages/DashboardAluno'))
+const MinhaConta = lazy(() => import('@/pages/MinhaConta'))
+const TelaPublicaAluno = lazy(() => import('@/pages/TelaPublicaAluno'))
+const CheckoutSerpro = lazy(() => import('@/pages/CheckoutSerpro'))
+const CursoSerpro = lazy(() => import('@/pages/CursoSerpro'))
+const PostPublicView = lazy(() => import('@/pages/PostPublicView'))
+const LandingPagePublicView = lazy(() => import('@/pages/LandingPagePublicView'))
+const SeriesPublicView = lazy(() => import('@/pages/SeriesPublicView'))
+const CoursePublicLandingView = lazy(() => import('@/pages/CoursePublicLandingView'))
+const Catalogo = lazy(() => import('@/pages/Catalogo'))
+const Perfil = lazy(() => import('@/pages/Perfil'))
+const Notificacoes = lazy(() => import('@/pages/Notificacoes'))
 
 function RouteTitleManager() {
   const location = useLocation()
@@ -101,8 +107,8 @@ function RouteTitleManager() {
 }
 
 import { initMenuLayout } from '@/services/portfolio'
-import PortfolioPublicView from '@/pages/PortfolioPublicView'
-import TypingLabPage from '@/pages/TypingLab'
+const PortfolioPublicView = lazy(() => import('@/pages/PortfolioPublicView'))
+const TypingLabPage = lazy(() => import('@/pages/TypingLab'))
 
 export default function App() {
   useEffect(() => {
@@ -117,70 +123,78 @@ export default function App() {
         <AuthProvider>
           <Toaster />
           <Sonner position="bottom-right" richColors closeButton />
-          <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route path="/validar/:codigo" element={<ValidarCertificado />} />
-            <Route path="/validar" element={<ValidarCertificado />} />
-            <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
-            <Route path="/contrato/validar/:codigo" element={<ValidarContratoPublico />} />
-            <Route path="/validar-contrato/:codigo" element={<ValidarContratoPublico />} />
-            <Route path="/contrato/assinar/:token" element={<AssinarContratoPublico />} />
-            <Route path="/assinar-contrato/:token" element={<AssinarContratoPublico />} />
-            <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
-            <Route path="/catalogo" element={<Catalogo />} />
-            <Route path="/curso/serpro" element={<CursoSerpro />} />
-            <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
-            <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
-            <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
-            <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
-            <Route path="/lp/:slug" element={<LandingPagePublicView />} />
-            <Route path="/p/:slug" element={<PostPublicView />} />
-            <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
-            <Route path="/typing-lab" element={<TypingLabPage />} />
-            <Route path="/series" element={<SeriesPublicView />} />
-            <Route path="/blog/series" element={<SeriesPublicView />} />
-            <Route path="/comunidade/series" element={<SeriesPublicView />} />
-            <Route element={<Layout />}>
-              <Route path="/dashboard" element={<DashboardAluno />} />
-              <Route path="/comunidade/dashboard" element={<DashboardAluno />} />
-              <Route path="/comunidade" element={<Index />} />
-              <Route path="/gestao" element={<Gestao />} />
-              <Route path="/comunidade/gestao" element={<Gestao />} />
-              <Route path="/comunidade/feed" element={<Feed />} />
-              <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
-              <Route path="/comunidade/carreiras" element={<Carreiras />} />
-              <Route path="/comunidade/metas" element={<Metas />} />
-              <Route path="/comunidade/simulado" element={<Simulado />} />
-              <Route path="/comunidade/certificados" element={<Certificados />} />
-              <Route path="/comunidade/eventos" element={<Eventos />} />
-              <Route path="/comunidade/materiais" element={<Materiais />} />
-              <Route path="/comunidade/calendario" element={<Calendario />} />
-              <Route path="/comunidade/indicacoes" element={<Indicacoes />} />
-              <Route path="/comunidade/grupos" element={<Grupos />} />
-              <Route path="/comunidade/ranking" element={<Ranking />} />
-              <Route path="/comunidade/recompensas" element={<Recompensas />} />
-              <Route path="/comunidade/conquistas" element={<Conquistas />} />
-              <Route path="/comunidade/assistente" element={<Assistente />} />
-              <Route path="/comunidade/humor" element={<Humor />} />
-              <Route path="/comunidade/membros" element={<Membros />} />
-              <Route path="/comunidade/perfil" element={<Perfil />} />
-              <Route path="/comunidade/notificacoes" element={<Notificacoes />} />
-              <Route path="/comunidade/configuracoes" element={<Configuracoes />} />
-              <Route path="/comunidade/minha-conta" element={<MinhaConta />} />
-              <Route
-                path="/minha-conta"
-                element={<Navigate to="/comunidade/minha-conta" replace />}
-              />
-              <Route path="/perfil" element={<Navigate to="/comunidade/perfil" replace />} />
-              <Route
-                path="/notificacoes"
-                element={<Navigate to="/comunidade/notificacoes" replace />}
-              />
-              <Route path="/comunidade/admin" element={<Admin />} />
-            </Route>
-            <Route path="/" element={<Navigate to="/comunidade" replace />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          <Suspense
+            fallback={
+              <div className="flex min-h-screen items-center justify-center bg-background text-sm font-bold text-muted-foreground">
+                Carregando...
+              </div>
+            }
+          >
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route path="/validar/:codigo" element={<ValidarCertificado />} />
+              <Route path="/validar" element={<ValidarCertificado />} />
+              <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
+              <Route path="/contrato/validar/:codigo" element={<ValidarContratoPublico />} />
+              <Route path="/validar-contrato/:codigo" element={<ValidarContratoPublico />} />
+              <Route path="/contrato/assinar/:token" element={<AssinarContratoPublico />} />
+              <Route path="/assinar-contrato/:token" element={<AssinarContratoPublico />} />
+              <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
+              <Route path="/catalogo" element={<Catalogo />} />
+              <Route path="/curso/serpro" element={<CursoSerpro />} />
+              <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
+              <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
+              <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
+              <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
+              <Route path="/lp/:slug" element={<LandingPagePublicView />} />
+              <Route path="/p/:slug" element={<PostPublicView />} />
+              <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
+              <Route path="/typing-lab" element={<TypingLabPage />} />
+              <Route path="/series" element={<SeriesPublicView />} />
+              <Route path="/blog/series" element={<SeriesPublicView />} />
+              <Route path="/comunidade/series" element={<SeriesPublicView />} />
+              <Route element={<Layout />}>
+                <Route path="/dashboard" element={<DashboardAluno />} />
+                <Route path="/comunidade/dashboard" element={<DashboardAluno />} />
+                <Route path="/comunidade" element={<Index />} />
+                <Route path="/gestao" element={<Gestao />} />
+                <Route path="/comunidade/gestao" element={<Gestao />} />
+                <Route path="/comunidade/feed" element={<Feed />} />
+                <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
+                <Route path="/comunidade/carreiras" element={<Carreiras />} />
+                <Route path="/comunidade/metas" element={<Metas />} />
+                <Route path="/comunidade/simulado" element={<Simulado />} />
+                <Route path="/comunidade/certificados" element={<Certificados />} />
+                <Route path="/comunidade/eventos" element={<Eventos />} />
+                <Route path="/comunidade/materiais" element={<Materiais />} />
+                <Route path="/comunidade/calendario" element={<Calendario />} />
+                <Route path="/comunidade/indicacoes" element={<Indicacoes />} />
+                <Route path="/comunidade/grupos" element={<Grupos />} />
+                <Route path="/comunidade/ranking" element={<Ranking />} />
+                <Route path="/comunidade/recompensas" element={<Recompensas />} />
+                <Route path="/comunidade/conquistas" element={<Conquistas />} />
+                <Route path="/comunidade/assistente" element={<Assistente />} />
+                <Route path="/comunidade/humor" element={<Humor />} />
+                <Route path="/comunidade/membros" element={<Membros />} />
+                <Route path="/comunidade/perfil" element={<Perfil />} />
+                <Route path="/comunidade/notificacoes" element={<Notificacoes />} />
+                <Route path="/comunidade/configuracoes" element={<Configuracoes />} />
+                <Route path="/comunidade/minha-conta" element={<MinhaConta />} />
+                <Route
+                  path="/minha-conta"
+                  element={<Navigate to="/comunidade/minha-conta" replace />}
+                />
+                <Route path="/perfil" element={<Navigate to="/comunidade/perfil" replace />} />
+                <Route
+                  path="/notificacoes"
+                  element={<Navigate to="/comunidade/notificacoes" replace />}
+                />
+                <Route path="/comunidade/admin" element={<Admin />} />
+              </Route>
+              <Route path="/" element={<Navigate to="/comunidade" replace />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
         </AuthProvider>
       </TooltipProvider>
     </BrowserRouter>
