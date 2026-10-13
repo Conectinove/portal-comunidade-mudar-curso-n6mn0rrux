@@ -41,6 +41,7 @@ import {
   MessageCircle,
   Send,
   Rocket,
+  LayoutTemplate,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
@@ -50,6 +51,7 @@ import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { AdminDivulgacaoKitTab } from '@/components/admin/AdminDivulgacaoKitTab'
 import { AdminCheckoutTab } from '@/components/admin/AdminCheckoutTab'
 import { AdminLandingPagesTab } from '@/components/admin/AdminLandingPagesTab'
+import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
@@ -1060,6 +1062,13 @@ export default function Admin() {
             Kit de Divulgação
           </TabsTrigger>
           <TabsTrigger
+            value="popups-lead-capture"
+            className="rounded-xl font-black text-xs gap-1.5 text-fuchsia-600 dark:text-fuchsia-400"
+          >
+            <LayoutTemplate className="h-3.5 w-3.5" />
+            Popups & Captura de Leads
+          </TabsTrigger>
+          <TabsTrigger
             value="roles"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/10 to-pink-600/10 data-[state=active]:from-violet-600 data-[state=active]:to-pink-600 data-[state=active]:text-white"
           >
@@ -1101,6 +1110,11 @@ export default function Admin() {
         {/* TAB: KIT DE DIVULGAÇÃO SERPRÓ */}
         <TabsContent value="divulgacao" className="space-y-4">
           <AdminDivulgacaoKitTab />
+        </TabsContent>
+
+        {/* TAB: POPUPS & CAPTURA DE LEADS (NEWSLETTER + EXIT INTENT) */}
+        <TabsContent value="popups-lead-capture" className="space-y-4">
+          <AdminLeadCapturePanel />
         </TabsContent>
 
         {/* TAB: SAÚDE DA COMUNIDADE */}
