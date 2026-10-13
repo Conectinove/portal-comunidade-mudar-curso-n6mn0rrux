@@ -5101,6 +5101,31 @@ export async function createCourseModule(data: {
 }
 
 export async function deleteCourseModule(id: string): Promise<boolean> {
+  // 1. Remover ou desvincular aulas vinculadas a este módulo
+  try {
+    const linkedLessons = await pb
+      .collection<ClassroomLessonRecord>('classroom_lessons')
+      .getFullList({
+        filter: `module_id = "${id}"`,
+        requestKey: null,
+      })
+    for (const lesson of linkedLessons) {
+      await pb
+        .collection('classroom_lessons')
+        .delete(lesson.id)
+        .catch(async () => {
+          // Se a deleção direta falhar, desvincula o module_id
+          await pb
+            .collection('classroom_lessons')
+            .update(lesson.id, { module_id: '' })
+            .catch(() => {})
+        })
+    }
+  } catch (err) {
+    console.warn('Aviso ao remover aulas vinculadas ao módulo:', err)
+  }
+
+  // 2. Excluir o registro do módulo
   return pb.collection('course_modules').delete(id)
 }
 
@@ -7723,11 +7748,32 @@ export interface MagicCastLine {
   text: string
 }
 
+export type MagicCastOutputType =
+  | 'podcast' // Podcast clássico em dupla
+  | 'narrada' // Aula Narrada em tópicos
+  | 'quiz' // Quiz de Fixação
+  | 'resumo' // Resumo Executivo
+  | 'mapa_mental' // Estrutura de Mapa Mental da Aula
+  | 'flashcards' // Flashcards de Memorização
+  | 'exercicios' // Exercícios Práticos com Gabarito
+  | 'storyboard' // Storyboard de Vídeo/Cenas
+  | 'post_feed' // Post pronto para Feed da Comunidade
+
+export interface MagicCastOutputOption {
+  type: MagicCastOutputType
+  label: string
+  description: string
+  icon: string
+  badge?: string
+}
+
 export interface MagicCastScript {
   title: string
   hosts: MagicCastSpeaker[]
   dialogue: MagicCastLine[]
   audio_url?: string
+  output_type?: MagicCastOutputType
+  extra_content?: string
 }
 
 export async function generateMagicCastScript(params: {
@@ -7740,6 +7786,7 @@ export async function generateMagicCastScript(params: {
   host_ana_voice?: string
   host_pedro_name?: string
   host_pedro_voice?: string
+  output_type?: MagicCastOutputType
 }): Promise<{ success: boolean; script: MagicCastScript }> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -7764,16 +7811,342 @@ export async function generateMagicCastScript(params: {
     )
   }
 
-  // Fallback resiliente estruturado com base no tom, duração e apresentadores configurados
+  // Fallback resiliente estruturado com base no tipo de saída, tom, duração e apresentadores configurados
   const cTitle = params.course_title || 'Informática Essencial'
+  const mTitle = params.module_title || 'Módulo Principal'
   const tone = params.tone || 'descontraido'
   const duration = params.duration_minutes || 10
+  const outputType = params.output_type || 'podcast'
   const host1Name = params.host_ana_name || 'Ana'
   const host2Name = params.host_pedro_name || 'Pedro'
   const host1Voice = params.host_ana_voice || 'pt-BR-FranciscaNeural'
   const host2Voice = params.host_pedro_voice || 'pt-BR-AntonioNeural'
 
   const linesCount = duration >= 12 ? 8 : duration >= 8 ? 6 : 4
+
+  // GERAÇÃO BASEADA NO FORMATO SOLICITADO
+  if (outputType === 'narrada') {
+    return {
+      success: true,
+      script: {
+        title: `Aula Narrada — ${cTitle}: ${mTitle}`,
+        output_type: 'narrada',
+        hosts: [{ id: 'narrador', name: host1Name, avatar: host1Name[0] || 'A', role: host1Voice }],
+        dialogue: [
+          {
+            id: 'line-1',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Sejam bem-vindos à aula narrada de ${cTitle}. Hoje mergulhamos nos pontos determinantes de ${mTitle}. Prepare seu bloco de anotações.`,
+          },
+          {
+            id: 'line-2',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Tópico 1: Fundamentos essenciais. Compreender a base estrutural poupa até 80% do tempo na fase de execução prática do trabalho.`,
+          },
+          {
+            id: 'line-3',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Tópico 2: Aplicação guiada no mercado. Cada conceito visto aqui responde diretamente aos problemas cotidianos enfrentados por profissionais da área.`,
+          },
+          {
+            id: 'line-4',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Tópico 3: Checklist de validação. Antes de finalizar o exercício, revise consistência, clareza e conformidade com o padrão exigido.`,
+          },
+          {
+            id: 'line-5',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Conclusão da aula: Pratique agora mesmo no laboratório da plataforma. Até nosso próximo módulo!`,
+          },
+        ],
+      },
+    }
+  }
+
+  if (outputType === 'quiz') {
+    return {
+      success: true,
+      script: {
+        title: `Quiz de Fixação — ${cTitle}: ${mTitle}`,
+        output_type: 'quiz',
+        hosts: [
+          { id: 'ana', name: host1Name, avatar: host1Name[0] || 'A', role: host1Voice },
+          { id: 'pedro', name: host2Name, avatar: host2Name[0] || 'P', role: host2Voice },
+        ],
+        dialogue: [
+          {
+            id: 'line-1',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Hora do Quiz de Fixação de ${cTitle}! Eu faço as perguntas e você tem 5 segundos para pensar na resposta correta!`,
+          },
+          {
+            id: 'line-2',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Pergunta 1: Qual é o primeiro passo obrigatório ao iniciar o trabalho prático em ${mTitle}?`,
+          },
+          {
+            id: 'line-3',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `Resposta: Mapear os requisitos básicos e organizar os recursos antes de executar! Se você acertou, ponto para você!`,
+          },
+          {
+            id: 'line-4',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Pergunta 2: O que garante a retenção a longo prazo das competências adquiridas?`,
+          },
+          {
+            id: 'line-5',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `Resposta: A prática deliberada com repetição espaçada e aplicação no portfólio real! Excelente desempenho no quiz!`,
+          },
+        ],
+      },
+    }
+  }
+
+  if (outputType === 'resumo') {
+    return {
+      success: true,
+      script: {
+        title: `Resumo Executivo — ${cTitle}`,
+        output_type: 'resumo',
+        hosts: [
+          { id: 'ana', name: host1Name, avatar: host1Name[0] || 'A', role: host1Voice },
+          { id: 'pedro', name: host2Name, avatar: host2Name[0] || 'P', role: host2Voice },
+        ],
+        dialogue: [
+          {
+            id: 'line-1',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Resumo Executivo em 3 minutos sobre ${cTitle} (${mTitle}). Direto ao ponto para tomada de decisão.`,
+          },
+          {
+            id: 'line-2',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `Ponto-chave 1: Estrutura central otimizada com foco em produtividade real e redução de retrabalho operacional.`,
+          },
+          {
+            id: 'line-3',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Ponto-chave 2: Competências mais demandadas: clareza na execução, domínio técnico das ferramentas e entrega consistente.`,
+          },
+          {
+            id: 'line-4',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `Próximo passo recomendado: Concluir o laboratório prático da aula e salvar o comprovante de evolução no perfil.`,
+          },
+        ],
+      },
+    }
+  }
+
+  if (outputType === 'mapa_mental') {
+    return {
+      success: true,
+      script: {
+        title: `Estrutura de Mapa Mental — ${cTitle}: ${mTitle}`,
+        output_type: 'mapa_mental',
+        hosts: [
+          { id: 'ana', name: host1Name, avatar: host1Name[0] || 'A', role: host1Voice },
+          { id: 'pedro', name: host2Name, avatar: host2Name[0] || 'P', role: host2Voice },
+        ],
+        dialogue: [
+          {
+            id: 'line-1',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Nó Raiz: [${cTitle}] — Centro irradiador de competências pedagógicas do curso.`,
+          },
+          {
+            id: 'line-2',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `Ramo Principal 1: [${mTitle}] → Sub-ramos: Fundamentos Teóricos, Ferramentas Essenciais e Boas Práticas.`,
+          },
+          {
+            id: 'line-3',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Ramo Principal 2: [Execução em Laboratório] → Sub-ramos: Atividade Guiada, Desafio Autônomo e Autoavaliação.`,
+          },
+          {
+            id: 'line-4',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `Ramo Principal 3: [Portfólio & Comunidade] → Sub-ramos: Projeto Final, Post no Feed e Certificação.`,
+          },
+        ],
+      },
+    }
+  }
+
+  if (outputType === 'flashcards') {
+    return {
+      success: true,
+      script: {
+        title: `Flashcards de Memorização — ${cTitle}`,
+        output_type: 'flashcards',
+        hosts: [
+          { id: 'ana', name: host1Name, avatar: host1Name[0] || 'A', role: host1Voice },
+          { id: 'pedro', name: host2Name, avatar: host2Name[0] || 'P', role: host2Voice },
+        ],
+        dialogue: [
+          {
+            id: 'line-1',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Card 1 — Frente: O que define o sucesso no módulo ${mTitle}?`,
+          },
+          {
+            id: 'line-2',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `Card 1 — Verso: Aplicação imediata do conteúdo em exercícios reais e repetição até a fluência completa.`,
+          },
+          {
+            id: 'line-3',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Card 2 — Frente: Qual o erro mais comum de estudantes iniciantes?`,
+          },
+          {
+            id: 'line-4',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `Card 2 — Verso: Pular os passos de validação prévia antes de testar a solução final.`,
+          },
+        ],
+      },
+    }
+  }
+
+  if (outputType === 'exercicios') {
+    return {
+      success: true,
+      script: {
+        title: `Exercícios Práticos com Gabarito — ${cTitle}`,
+        output_type: 'exercicios',
+        hosts: [
+          { id: 'ana', name: host1Name, avatar: host1Name[0] || 'A', role: host1Voice },
+          { id: 'pedro', name: host2Name, avatar: host2Name[0] || 'P', role: host2Voice },
+        ],
+        dialogue: [
+          {
+            id: 'line-1',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Exercício 1 (Prático): Abra a ferramenta de estudo e reproduza o fluxo básico demonstrado em ${mTitle}. Registre o tempo gasto.`,
+          },
+          {
+            id: 'line-2',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `Gabarito Comentado 1: O tempo esperado é inferior a 15 minutos sem erros de configuração básica.`,
+          },
+          {
+            id: 'line-3',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `Exercício 2 (Desafio): Adapte o exemplo visto na aula para um caso real do seu trabalho ou interesse pessoal.`,
+          },
+          {
+            id: 'line-4',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `Gabarito Comentado 2: A adaptação deve conter justificativa do problema, etapas cumpridas e resultado final verificado.`,
+          },
+        ],
+      },
+    }
+  }
+
+  if (outputType === 'storyboard') {
+    return {
+      success: true,
+      script: {
+        title: `Storyboard de Vídeo — ${cTitle}: ${mTitle}`,
+        output_type: 'storyboard',
+        hosts: [
+          { id: 'ana', name: host1Name, avatar: host1Name[0] || 'A', role: host1Voice },
+          { id: 'pedro', name: host2Name, avatar: host2Name[0] || 'P', role: host2Voice },
+        ],
+        dialogue: [
+          {
+            id: 'line-1',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `[Cena 1 - Abertura 00:00 - 00:15] Plano médio com vinheta suave do portal. Narração de boas-vindas ao módulo ${mTitle}.`,
+          },
+          {
+            id: 'line-2',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `[Cena 2 - Demonstração 00:15 - 01:30] Captura de tela com zoom no cursor. Apresentação do passo a passo prático com destaque visual em cada comando.`,
+          },
+          {
+            id: 'line-3',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `[Cena 3 - Armadilhas Comuns 01:30 - 02:15] Caixa de alerta em amarelo com os 2 erros mais frequentes e como contorná-los rapidamente.`,
+          },
+          {
+            id: 'line-4',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `[Cena 4 - Call to Action 02:15 - 02:45] Tela final com botões de próximo laboratório e convite para publicar o projeto no feed.`,
+          },
+        ],
+      },
+    }
+  }
+
+  if (outputType === 'post_feed') {
+    return {
+      success: true,
+      script: {
+        title: `Post para Feed da Comunidade — ${cTitle}`,
+        output_type: 'post_feed',
+        hosts: [
+          { id: 'ana', name: host1Name, avatar: host1Name[0] || 'A', role: host1Voice },
+          { id: 'pedro', name: host2Name, avatar: host2Name[0] || 'P', role: host2Voice },
+        ],
+        dialogue: [
+          {
+            id: 'line-1',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `🔥 Dica rápida da semana sobre ${cTitle}!\n\nAcabei de passar pelo módulo de "${mTitle}" e separei os 3 maiores aprendizados para vocês:`,
+          },
+          {
+            id: 'line-2',
+            speaker: host2Name,
+            avatar: host2Name[0] || 'P',
+            text: `1️⃣ Menos teoria solta, mais foco no exercício real.\n2️⃣ O segredo é validar cada etapa antes de avançar.\n3️⃣ Compartilhar as dúvidas aqui no grupo acelera o aprendizado em 2x!`,
+          },
+          {
+            id: 'line-3',
+            speaker: host1Name,
+            avatar: host1Name[0] || 'A',
+            text: `E você, já aplicou essa técnica no seu dia a dia? Deixa aqui nos comentários como foi o resultado! 👇🚀 #Aprendizado #${cTitle.replace(/\s+/g, '')}`,
+          },
+        ],
+      },
+    }
+  }
 
   const baseDialogue: MagicCastLine[] = []
 

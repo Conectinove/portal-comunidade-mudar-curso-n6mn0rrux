@@ -37,8 +37,13 @@ import {
   saveMagicCastScript,
   getMagicCastScript,
   generateMagicCastAudio,
+  saveCourseMindMap,
+  createPost,
   MagicCastScript,
+  MagicCastOutputType,
+  MagicCastOutputOption,
 } from '@/services/community'
+import { FileText, HelpCircle, Brain, Layers, CheckSquare, Film, Share2, Copy } from 'lucide-react'
 
 export interface MagicCastModalProps {
   isOpen: boolean
@@ -63,6 +68,66 @@ const AVAILABLE_VOICES: VoiceOption[] = [
   { id: 'pt-BR-DonatoNeural', label: 'Donato (Didático e calmo)', gender: 'male' },
 ]
 
+const OUTPUT_OPTIONS: MagicCastOutputOption[] = [
+  {
+    type: 'podcast',
+    label: 'Podcast Duplo',
+    description: 'Diálogo dinâmico com 2 apresentadores com áudio falado',
+    icon: '🎙️',
+    badge: 'Mais Popular',
+  },
+  {
+    type: 'narrada',
+    label: 'Aula Narrada',
+    description: 'Roteiro com narração estruturada em tópicos para estudo',
+    icon: '🎧',
+  },
+  {
+    type: 'quiz',
+    label: 'Quiz de Fixação',
+    description: 'Perguntas e respostas para testar e fixar o conhecimento',
+    icon: '❓',
+  },
+  {
+    type: 'resumo',
+    label: 'Resumo Executivo',
+    description: 'Síntese objetiva em tópicos diretos para consulta rápida',
+    icon: '📑',
+  },
+  {
+    type: 'mapa_mental',
+    label: 'Mapa Mental',
+    description: 'Gera a estrutura de mapa mental e envia direto para o mapa da aula',
+    icon: '🧠',
+    badge: 'Integrado',
+  },
+  {
+    type: 'flashcards',
+    label: 'Flashcards',
+    description: 'Cards frente e verso para memorização ativa espaçada',
+    icon: '📇',
+  },
+  {
+    type: 'exercicios',
+    label: 'Exercícios Práticos',
+    description: 'Atividades mão na massa com gabarito comentado passo a passo',
+    icon: '✏️',
+  },
+  {
+    type: 'storyboard',
+    label: 'Storyboard de Vídeo',
+    description: 'Cenas, tomadas de câmera e roteiro visual prontos para gravação',
+    icon: '🎬',
+  },
+  {
+    type: 'post_feed',
+    label: 'Post para o Feed',
+    description: 'Resumo formatado pronto para compartilhar na comunidade',
+    icon: '📢',
+    badge: 'Comunidade',
+  },
+]
+
 export function MagicCastModal({
   isOpen,
   onClose,
@@ -72,14 +137,17 @@ export function MagicCastModal({
 }: MagicCastModalProps) {
   const { toast } = useToast()
 
-  // Etapa do fluxo: 'config' (tela 1 do mockup com seleção de tom, duração, apresentadores)
+  // Etapa do fluxo: 'config' (tela 1 do mockup com seleção de tom, formato, duração, apresentadores)
   // ou 'editor' (tela 2 de revisão do script, edição linha a linha e reprodução de áudio)
   const [currentStep, setCurrentStep] = useState<'config' | 'editor'>('config')
+
+  // Formato de saída selecionado (podcast, narrada, quiz, resumo, mapa_mental, flashcards, etc)
+  const [selectedOutputType, setSelectedOutputType] = useState<MagicCastOutputType>('podcast')
 
   // Configurações da Tela 1
   const [tone, setTone] = useState<ToneType>('descontraido')
   const [estimatedDuration, setEstimatedDuration] = useState<number>(10)
-  const [showAdvanced, setShowAdvanced] = useState<boolean>(true)
+  const [showAdvanced, setShowAdvanced] = useState<boolean>(false)
 
   // Apresentadora 1
   const [host1Name, setHost1Name] = useState<string>('Ana')
@@ -239,14 +307,16 @@ export function MagicCastModal({
         host_ana_voice: host1Voice,
         host_pedro_name: host2Name,
         host_pedro_voice: host2Voice,
+        output_type: selectedOutputType,
       })
 
       if (res.success && res.script) {
         setScriptData(res.script)
         setCurrentStep('editor')
+        const opt = OUTPUT_OPTIONS.find((o) => o.type === selectedOutputType)
         toast({
-          title: '✨ Roteiro Gerado com Sucesso!',
-          description: `Podcast com tom ${tone} gerado para ${host1Name} e ${host2Name}.`,
+          title: `✨ ${opt?.label || 'Conteúdo'} Gerado com Sucesso!`,
+          description: `Formato ${opt?.label} estruturado a partir de ${courseTitle}.`,
         })
       }
     } catch (err: any) {
@@ -259,6 +329,86 @@ export function MagicCastModal({
     } finally {
       setLoading(false)
     }
+  }
+
+  // Enviar estrutura de mapa mental direto para o mapa mental do curso
+  const handleSendToMindMap = async () => {
+    if (!scriptData) return
+    try {
+      await saveCourseMindMap({
+        course_slug: courseSlug,
+        course_title: courseTitle,
+        title: scriptData.title,
+        central_node: {
+          id: 'root',
+          title: courseTitle,
+          type: 'central',
+          summary: `Gerado automaticamente via MagicCast a partir do conteúdo de ${moduleTitle || 'Módulo Principal'}.`,
+        },
+        nodes: scriptData.dialogue.map((line, idx) => ({
+          id: `concept-${idx + 1}`,
+          title: line.text.split(/[:\n—]/)[0]?.slice(0, 40) || `Tópico ${idx + 1}`,
+          type: 'concept' as const,
+          parentId: 'root',
+          sourceModule: moduleTitle || courseTitle,
+          summary: line.text,
+          details: [
+            {
+              id: `detail-${idx + 1}-1`,
+              title: `Execução prática de ${line.speaker}`,
+              type: 'detail' as const,
+              parentId: `concept-${idx + 1}`,
+              sourceModule: moduleTitle,
+              summary: line.text,
+            },
+          ],
+        })),
+      })
+      toast({
+        title: '🧠 Enviado para o Mapa Mental!',
+        description: 'Estrutura sincronizada com sucesso no mapa interativo deste curso.',
+      })
+    } catch (err) {
+      console.error(err)
+      toast({
+        title: 'Erro ao enviar',
+        description: 'Falha ao sincronizar com o mapa mental.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Publicar post direto no feed da comunidade
+  const handlePublishToFeed = async () => {
+    if (!scriptData) return
+    try {
+      const fullContent = scriptData.dialogue.map((l) => `${l.text}`).join('\n\n')
+      await createPost(
+        `🎙️ **${scriptData.title}**\n\n${fullContent}\n\n*Gerado com IA via MagicCast na Sala de Aula.*`,
+      )
+      toast({
+        title: '📢 Publicado no Feed!',
+        description: 'Seu resumo do MagicCast já está visível para a comunidade.',
+      })
+    } catch (err) {
+      console.error(err)
+      toast({
+        title: 'Erro ao publicar',
+        description: 'Não foi possível enviar o post para a comunidade.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Copiar todo o conteúdo gerado para a área de transferência
+  const handleCopyAll = () => {
+    if (!scriptData) return
+    const text = scriptData.dialogue.map((l) => `${l.speaker}: ${l.text}`).join('\n\n')
+    void navigator.clipboard?.writeText(text)
+    toast({
+      title: '📋 Copiado!',
+      description: 'Conteúdo copiado para a área de transferência.',
+    })
   }
 
   // Salvar script no banco (PocketBase coleção magic_casts)
@@ -426,31 +576,31 @@ export function MagicCastModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-6 animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-6 animate-in fade-in"
     >
-      <div className="relative w-full max-w-lg max-h-[92vh] bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
-        {/* Cabeçalho MagicCast com ícone roxo arredondado fiel à captura */}
-        <div className="pt-6 pb-4 px-6 text-center relative border-b border-slate-100 dark:border-slate-800/80">
+      <div className="relative w-full max-w-2xl max-h-[92vh] bg-card rounded-3xl border border-violet-200/80 dark:border-violet-900/60 shadow-2xl flex flex-col overflow-hidden">
+        {/* Cabeçalho MagicCast fiel ao padrão clean roxo/violeta */}
+        <div className="pt-5 pb-4 px-6 text-center relative border-b border-violet-100 dark:border-violet-900/40">
           <Button
             variant="ghost"
             size="icon"
             onClick={onClose}
-            className="absolute top-4 right-4 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            className="absolute top-4 right-4 rounded-full text-muted-foreground hover:text-foreground"
           >
             <X className="w-5 h-5" />
           </Button>
 
           <div className="inline-flex items-center gap-2 mb-1">
-            <span className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-purple-600 via-purple-500 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-purple-500/20">
+            <span className="w-9 h-9 rounded-2xl bg-violet-600 flex items-center justify-center text-white shadow-xs">
               <Radio className="w-5 h-5" />
             </span>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              MagicCast
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
+              MagicCast Studio
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-xs sm:text-sm text-muted-foreground">
             {currentStep === 'config'
-              ? 'Transforme seu curso em um MagicCast'
+              ? 'Escolha o formato e transforme o conteúdo da aula com IA'
               : 'Revise e edite o script do MagicCast'}
           </p>
 
@@ -470,17 +620,67 @@ export function MagicCastModal({
         {currentStep === 'config' && (
           <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
             {/* Box Curso Selecionado */}
-            <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-300 flex items-center justify-center shrink-0">
-                <BookOpen className="w-4 h-4" />
+            <div className="p-3.5 rounded-2xl border border-violet-200/70 dark:border-violet-900/40 bg-muted/30 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0 font-bold">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
+                    Origem do Conteúdo
+                  </span>
+                  <span className="text-xs sm:text-sm font-black text-foreground truncate block">
+                    {courseTitle || 'Novo Curso'} {moduleTitle ? `· ${moduleTitle}` : ''}
+                  </span>
+                </div>
               </div>
-              <div className="min-w-0">
-                <span className="text-[11px] font-medium text-slate-500 block">
-                  Curso selecionado
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300 shrink-0">
+                IA Ativa
+              </span>
+            </div>
+
+            {/* Galeria de Opções do MagicCast */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-black text-foreground">
+                  Tipo de Saída / Formato MagicCast
+                </Label>
+                <span className="text-[10px] font-bold text-violet-600 dark:text-violet-400">
+                  {OUTPUT_OPTIONS.length} formatos disponíveis
                 </span>
-                <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate block">
-                  {courseTitle || 'Novo Curso'}
-                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {OUTPUT_OPTIONS.map((opt) => {
+                  const isSelected = selectedOutputType === opt.type
+                  return (
+                    <button
+                      key={opt.type}
+                      type="button"
+                      onClick={() => setSelectedOutputType(opt.type)}
+                      className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between relative ${
+                        isSelected
+                          ? 'border-violet-600 bg-violet-50/80 dark:bg-violet-950/60 ring-2 ring-violet-500/30 shadow-xs'
+                          : 'border-border/60 hover:border-violet-300 dark:hover:border-violet-800 bg-card'
+                      }`}
+                    >
+                      {opt.badge && (
+                        <span className="absolute top-2 right-2 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded-full bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-200">
+                          {opt.badge}
+                        </span>
+                      )}
+                      <div>
+                        <span className="text-xl block mb-1">{opt.icon}</span>
+                        <h4 className="text-xs font-black text-foreground leading-tight">
+                          {opt.label}
+                        </h4>
+                        <p className="text-[10px] text-muted-foreground leading-snug mt-1 line-clamp-2">
+                          {opt.description}
+                        </p>
+                      </div>
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
@@ -493,10 +693,10 @@ export function MagicCastModal({
                 <button
                   type="button"
                   onClick={() => setTone('descontraido')}
-                  className={`p-3 rounded-2xl border text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-2 transition-all ${
+                  className={`p-2.5 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
                     tone === 'descontraido'
-                      ? 'border-purple-600 bg-purple-50/70 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 shadow-sm ring-1 ring-purple-600'
-                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-950'
+                      ? 'border-violet-600 bg-violet-50/80 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300 ring-1 ring-violet-600'
+                      : 'border-border/60 hover:border-border text-foreground bg-card'
                   }`}
                 >
                   <span className="text-base">😁</span>
@@ -506,10 +706,10 @@ export function MagicCastModal({
                 <button
                   type="button"
                   onClick={() => setTone('formal')}
-                  className={`p-3 rounded-2xl border text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-2 transition-all ${
+                  className={`p-2.5 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
                     tone === 'formal'
-                      ? 'border-purple-600 bg-purple-50/70 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 shadow-sm ring-1 ring-purple-600'
-                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-950'
+                      ? 'border-violet-600 bg-violet-50/80 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300 ring-1 ring-violet-600'
+                      : 'border-border/60 hover:border-border text-foreground bg-card'
                   }`}
                 >
                   <span className="text-base">👔</span>
@@ -519,10 +719,10 @@ export function MagicCastModal({
                 <button
                   type="button"
                   onClick={() => setTone('educativo')}
-                  className={`p-3 rounded-2xl border text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-2 transition-all ${
+                  className={`p-2.5 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
                     tone === 'educativo'
-                      ? 'border-purple-600 bg-purple-50/70 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 shadow-sm ring-1 ring-purple-600'
-                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-950'
+                      ? 'border-violet-600 bg-violet-50/80 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300 ring-1 ring-violet-600'
+                      : 'border-border/60 hover:border-border text-foreground bg-card'
                   }`}
                 >
                   <span className="text-base">📚</span>
@@ -713,21 +913,26 @@ export function MagicCastModal({
 
         {/* Botão de Ação do Passo 1: "✨ Gerar script com IA" */}
         {currentStep === 'config' && (
-          <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80">
+          <div className="p-4 sm:p-5 border-t border-border/50 bg-muted/20">
             <Button
               onClick={handleGenerateScriptWithAI}
               disabled={loading}
-              className="w-full bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-700 hover:to-indigo-700 text-white rounded-2xl py-3 font-semibold text-sm gap-2 shadow-lg shadow-purple-500/25 active:scale-[0.99] transition-transform"
+              className="w-full bg-violet-600 hover:bg-violet-700 text-white rounded-2xl py-3 font-black text-sm gap-2 shadow-xs transition-colors"
             >
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Gerando roteiro com IA...</span>
+                  <span>
+                    Gerando {OUTPUT_OPTIONS.find((o) => o.type === selectedOutputType)?.label} com
+                    IA...
+                  </span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Gerar script com IA</span>
+                  <span>
+                    Gerar {OUTPUT_OPTIONS.find((o) => o.type === selectedOutputType)?.label} com IA
+                  </span>
                 </>
               )}
             </Button>
@@ -813,26 +1018,68 @@ export function MagicCastModal({
               <div className="h-4" />
             </div>
 
+            {/* Ações Especiais de Integração (Enviar para Mapa Mental / Publicar no Feed / Copiar) */}
+            <div className="px-6 py-2.5 bg-muted/40 border-t border-border/50 flex items-center justify-between gap-2 flex-wrap text-xs">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleCopyAll}
+                  className="h-8 px-2.5 text-xs font-bold rounded-xl gap-1.5"
+                  title="Copiar todo o conteúdo gerado"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copiar Tudo
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handlePublishToFeed}
+                  className="h-8 px-2.5 text-xs font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-950/60 rounded-xl gap-1.5"
+                  title="Publicar resumo no Feed da Comunidade"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Postar no Feed
+                </Button>
+              </div>
+
+              {(selectedOutputType === 'mapa_mental' ||
+                scriptData?.output_type === 'mapa_mental') && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSendToMindMap}
+                  className="h-8 px-3 text-xs font-black rounded-xl bg-violet-600 hover:bg-violet-700 text-white gap-1.5 shadow-xs"
+                >
+                  <Brain className="h-3.5 w-3.5" />
+                  Enviar ao Mapa Mental da Aula
+                </Button>
+              )}
+            </div>
+
             {/* Rodapé com Salvar Script, Gerar Áudio, Voltar e Novo MagicCast */}
-            <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 space-y-2.5">
+            <div className="p-4 sm:p-5 border-t border-border/50 bg-card space-y-2.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <Button
                   onClick={handleSaveScript}
                   disabled={saving || loading || !scriptData}
-                  className="w-full bg-purple-600 hover:bg-purple-700 text-white rounded-xl py-2.5 font-medium text-xs sm:text-sm gap-2 shadow-sm"
+                  className="w-full bg-violet-600 hover:bg-violet-700 text-white rounded-xl py-2.5 font-bold text-xs sm:text-sm gap-2 shadow-xs"
                 >
                   {saving ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <Save className="w-4 h-4" />
                   )}
-                  Salvar script
+                  Salvar Roteiro
                 </Button>
 
                 <Button
                   onClick={handleGenerateAndPlayAudio}
                   disabled={generatingAudio || loading || !scriptData}
-                  className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl py-2.5 font-medium text-xs sm:text-sm gap-2 shadow-md shadow-purple-500/20"
+                  className="w-full bg-violet-950 hover:bg-violet-900 text-white dark:bg-violet-800 dark:hover:bg-violet-700 rounded-xl py-2.5 font-bold text-xs sm:text-sm gap-2 shadow-xs"
                 >
                   {generatingAudio ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -841,7 +1088,7 @@ export function MagicCastModal({
                   ) : (
                     <Headphones className="w-4 h-4" />
                   )}
-                  {isPlaying ? 'Pausar áudio' : 'Gerar áudio'}
+                  {isPlaying ? 'Pausar áudio' : 'Ouvir / Gerar áudio'}
                 </Button>
               </div>
 
@@ -849,19 +1096,19 @@ export function MagicCastModal({
                 <Button
                   variant="outline"
                   onClick={() => setCurrentStep('config')}
-                  className="w-full rounded-xl py-2.5 text-xs sm:text-sm border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="w-full rounded-xl py-2.5 text-xs sm:text-sm font-bold border-border/70 hover:bg-muted"
                 >
-                  Ajustar tom e duração
+                  Trocar formato ou tom
                 </Button>
 
                 <Button
                   variant="outline"
                   onClick={handleGenerateScriptWithAI}
                   disabled={loading}
-                  className="w-full rounded-xl py-2.5 text-xs sm:text-sm border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 gap-2"
+                  className="w-full rounded-xl py-2.5 text-xs sm:text-sm font-bold border-border/70 hover:bg-muted gap-2"
                 >
                   <RotateCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                  Novo MagicCast
+                  Regenerar Conteúdo
                 </Button>
               </div>
             </div>

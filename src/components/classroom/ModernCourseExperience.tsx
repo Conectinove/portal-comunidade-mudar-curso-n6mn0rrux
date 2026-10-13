@@ -15,6 +15,8 @@ import {
   Video,
   FileText,
   UserCheck,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react'
 import { Surface, Confetti } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
@@ -48,6 +50,7 @@ import { CourseIdCardEditorModal } from './CourseIdCardEditorModal'
 import {
   getCourseBonuses,
   createCourseModule,
+  deleteCourseModule,
   createClassroomLessonForModule,
 } from '@/services/community'
 import {
@@ -186,13 +189,17 @@ export function ModernCourseExperience({
   const [lessonToEdit, setLessonToEdit] = useState<ClassroomLessonRecord | null>(null)
   const [lessonEditorOpen, setLessonEditorOpen] = useState(false)
 
-  // Modais de Criação Rápida de Módulo e Aula
+  // Modais de Criação e Exclusão de Módulo
   const [addModuleModalOpen, setAddModuleModalOpen] = useState(false)
   const [moduleFormTitle, setModuleFormTitle] = useState('')
   const [moduleFormIcon, setModuleFormIcon] = useState('📚')
   const [moduleFormBadge, setModuleFormBadge] = useState('')
   const [moduleFormDescription, setModuleFormDescription] = useState('')
   const [savingModule, setSavingModule] = useState(false)
+
+  // Estado para confirmação de exclusão de módulo
+  const [moduleToDelete, setModuleToDelete] = useState<CourseModuleRecord | null>(null)
+  const [deletingModule, setDeletingModule] = useState(false)
 
   const [addLessonModalOpen, setAddLessonModalOpen] = useState(false)
   const [lessonFormTitle, setLessonFormTitle] = useState('')
@@ -439,6 +446,25 @@ export function ModernCourseExperience({
     }
   }
 
+  const handleConfirmDeleteModule = async () => {
+    if (!moduleToDelete) return
+    setDeletingModule(true)
+    try {
+      await deleteCourseModule(moduleToDelete.id)
+      toast.success(`Módulo "${moduleToDelete.title}" excluído com sucesso!`)
+      if (activeModuleId === moduleToDelete.id) {
+        setActiveModuleId('')
+      }
+      setModuleToDelete(null)
+      onReloadLessons()
+    } catch (err) {
+      console.error(err)
+      toast.error('Erro ao excluir o módulo. Verifique suas permissões.')
+    } finally {
+      setDeletingModule(false)
+    }
+  }
+
   const handleCreateLessonSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!lessonFormTitle.trim()) {
@@ -663,6 +689,67 @@ export function ModernCourseExperience({
           toast.success('Template da carteirinha atualizado!')
         }}
       />
+      {/* MODAL DE CONFIRMAÇÃO PARA EXCLUIR MÓDULO */}
+      <ModalDialog open={!!moduleToDelete} onOpenChange={(v) => !v && setModuleToDelete(null)}>
+        <ModalDialogContent className="max-w-md rounded-3xl border border-red-200 bg-card p-6 shadow-2xl dark:border-red-900/60">
+          <ModalDialogHeader>
+            <ModalDialogTitle className="text-base font-black text-red-600 dark:text-red-400 flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5" />
+              Excluir Módulo
+            </ModalDialogTitle>
+          </ModalDialogHeader>
+
+          {moduleToDelete && (
+            <div className="space-y-3 pt-2">
+              <p className="text-xs text-foreground/90 leading-relaxed font-medium">
+                Tem certeza de que deseja remover permanentemente o módulo{' '}
+                <strong className="text-foreground font-black">"{moduleToDelete.title}"</strong>?
+              </p>
+
+              {(() => {
+                const count = (moduleLessonsMap.get(moduleToDelete.order) || []).length
+                return count > 0 ? (
+                  <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-200 space-y-1">
+                    <p className="font-bold flex items-center gap-1.5">
+                      <span>⚠️</span> Atenção: Este módulo possui {count}{' '}
+                      {count === 1 ? 'aula' : 'aulas'}.
+                    </p>
+                    <p className="text-[11px] opacity-90">
+                      Ao confirmar, as aulas associadas serão removidas da estrutura do curso. Esta
+                      ação não pode ser desfeita.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground">
+                    Este módulo não possui aulas cadastradas no momento.
+                  </p>
+                )
+              })()}
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border/50">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setModuleToDelete(null)}
+                  disabled={deletingModule}
+                  className="rounded-xl text-xs font-bold"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleConfirmDeleteModule}
+                  disabled={deletingModule}
+                  className="rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black shadow-xs gap-1.5"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {deletingModule ? 'Excluindo...' : 'Sim, Excluir Módulo'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </ModalDialogContent>
+      </ModalDialog>
       {/* MODAL PARA ADICIONAR MÓDULO */}
       <ModalDialog open={addModuleModalOpen} onOpenChange={setAddModuleModalOpen}>
         <ModalDialogContent className="max-w-md rounded-3xl border border-violet-200 bg-card p-6 shadow-2xl dark:border-violet-800">
@@ -1486,7 +1573,22 @@ export function ModernCourseExperience({
                             </span>
                           </div>
                         </div>
-                        <ChevronRight className="h-4 w-4 text-violet-500 shrink-0 mt-0.5" />
+                        <div className="flex items-center gap-1 shrink-0 mt-0.5">
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setModuleToDelete(mod)
+                              }}
+                              className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors"
+                              title={`Excluir ${mod.title}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          <ChevronRight className="h-4 w-4 text-violet-500" />
+                        </div>
                       </div>
                     )}
 
@@ -1579,6 +1681,19 @@ export function ModernCourseExperience({
                         anterior
                       </p>
                     </div>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setModuleToDelete(mod)
+                        }}
+                        className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors shrink-0"
+                        title={`Excluir ${mod.title}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1628,8 +1743,18 @@ export function ModernCourseExperience({
                 <span className="text-xs font-medium text-muted-foreground shrink-0">
                   · {activeLessons.length} aulas · {activeModuleStatus?.completed || 0} concluídas
                 </span>
-              </div>
 
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setModuleToDelete(currentActiveModule)}
+                    className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors shrink-0"
+                    title={`Excluir este módulo (${currentActiveModule.title})`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
               {/* Lado Direito: "N% PROGRESSO" e botão compacto "＋ Adicionar Aula" */}
               <div className="flex items-center gap-3 shrink-0 self-end md:self-center">
                 <div className="flex items-baseline gap-1">

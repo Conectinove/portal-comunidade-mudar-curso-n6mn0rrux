@@ -14,6 +14,9 @@ import {
   Save,
   Check,
   BookOpen,
+  RotateCcw,
+  Move,
+  Eye,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -64,6 +67,21 @@ export function CourseMindMapModal({
   const [isPanning, setIsPanning] = useState(false)
   const [startPan, setStartPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const containerRef = useRef<HTMLDivElement>(null)
+
+  // Offsets arrastáveis por nó (id -> { x, y })
+  const [nodeOffsets, setNodeOffsets] = useState<Record<string, { x: number; y: number }>>({})
+  const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null)
+  const nodeDragStartRef = useRef<{
+    clientX: number
+    clientY: number
+    initX: number
+    initY: number
+  }>({
+    clientX: 0,
+    clientY: 0,
+    initX: 0,
+    initY: 0,
+  })
 
   // Carrega ou gera o Mapa Mental
   useEffect(() => {
@@ -153,11 +171,30 @@ export function CourseMindMapModal({
 
   if (!isOpen) return null
 
-  const handleZoomIn = () => setZoom((prev) => Math.min(prev + 0.15, 2.0))
-  const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.15, 0.5))
+  const handleZoomIn = () => setZoom((prev) => Math.min(prev + 0.15, 2.2))
+  const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.15, 0.4))
   const handleResetZoom = () => {
     setZoom(1)
     setPan({ x: 0, y: 0 })
+  }
+  const handleFitToScreen = () => {
+    if (!containerRef.current) {
+      setZoom(0.85)
+      setPan({ x: 0, y: 0 })
+      return
+    }
+    const rect = containerRef.current.getBoundingClientRect()
+    // Ajuste proporcional inteligente considerando dimensões do canvas
+    const targetScale = rect.width < 768 ? 0.65 : rect.width < 1200 ? 0.8 : 0.95
+    setZoom(targetScale)
+    setPan({ x: 0, y: 0 })
+  }
+  const handleResetPositions = () => {
+    setNodeOffsets({})
+    toast({
+      title: 'Posições restauradas',
+      description: 'Nós retornaram à disposição automática padrão.',
+    })
   }
 
   const toggleConcept = (conceptId: string) => {
@@ -232,7 +269,22 @@ export function CourseMindMapModal({
     }
   }
 
-  // Pan com mouse
+  // Arrasto individual de nós
+  const handleNodeMouseDown = (e: React.MouseEvent, nodeId: string) => {
+    // Não inicia drag se clicou em um botão dentro do nó (ex: toggle expand)
+    if ((e.target as HTMLElement).closest('button')) return
+    e.stopPropagation()
+    const currentOffset = nodeOffsets[nodeId] || { x: 0, y: 0 }
+    nodeDragStartRef.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      initX: currentOffset.x,
+      initY: currentOffset.y,
+    }
+    setDraggingNodeId(nodeId)
+  }
+
+  // Pan com mouse ou continuação do arrasto do nó
   const handleMouseDown = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('button, .interactive-node')) return
     setIsPanning(true)
@@ -240,11 +292,37 @@ export function CourseMindMapModal({
   }
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isPanning) return
-    setPan({ x: e.clientX - startPan.x, y: e.clientY - startPan.y })
+    if (draggingNodeId) {
+      const deltaX = (e.clientX - nodeDragStartRef.current.clientX) / zoom
+      const deltaY = (e.clientY - nodeDragStartRef.current.clientY) / zoom
+      setNodeOffsets((prev) => ({
+        ...prev,
+        [draggingNodeId]: {
+          x: Math.round(nodeDragStartRef.current.initX + deltaX),
+          y: Math.round(nodeDragStartRef.current.initY + deltaY),
+        },
+      }))
+      return
+    }
+
+    if (isPanning) {
+      setPan({ x: e.clientX - startPan.x, y: e.clientY - startPan.y })
+    }
   }
 
-  const handleMouseUp = () => setIsPanning(false)
+  const handleMouseUp = () => {
+    setIsPanning(false)
+    setDraggingNodeId(null)
+  }
+
+  // Suporte a zoom pela roda do mouse (Ctrl + Wheel ou Wheel puro no canvas)
+  const handleWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault()
+      const delta = e.deltaY > 0 ? -0.1 : 0.1
+      setZoom((prev) => Math.min(Math.max(prev + delta, 0.4), 2.2))
+    }
+  }
 
   // Navegar de fato para o módulo
   const handleNavigateModule = (moduleId?: string) => {
@@ -270,40 +348,40 @@ export function CourseMindMapModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in p-2 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs animate-in fade-in p-2 sm:p-4"
     >
-      <div className="relative w-full h-[96vh] max-w-[98vw] bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
+      <div className="relative w-full h-[96vh] max-w-[98vw] bg-card rounded-3xl border border-violet-200/80 dark:border-violet-900/60 shadow-2xl flex flex-col overflow-hidden">
         {/* Topo / Barra Superior */}
-        <header className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur z-20">
+        <header className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-violet-200/60 dark:border-violet-900/50 bg-card/90 backdrop-blur-sm z-20">
           <div className="flex items-center gap-4 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm">
+            <div className="flex items-center gap-2.5">
+              <span className="p-2 rounded-xl bg-violet-600 text-white shadow-xs">
                 <Sparkles className="w-4 h-4" />
               </span>
               <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
+                <h2 className="text-sm sm:text-base font-black text-foreground line-clamp-1">
                   Mapa Mental do Curso
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs font-medium text-muted-foreground">
                   {courseTitle || 'Estrutura Cognitiva do Conhecimento'}
                 </p>
               </div>
             </div>
 
             {/* Legenda visual (Central, Conceito, Detalhe) */}
-            <div className="hidden md:flex items-center gap-2 text-xs bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700">
-              <span className="inline-flex items-center gap-1.5 font-medium text-purple-700 dark:text-purple-300">
-                <span className="w-2.5 h-2.5 rounded-full bg-purple-500 ring-2 ring-purple-200" />
+            <div className="hidden md:flex items-center gap-2 text-xs bg-muted/60 px-3 py-1.5 rounded-full border border-violet-200/50 dark:border-violet-900/40">
+              <span className="inline-flex items-center gap-1.5 font-bold text-violet-700 dark:text-violet-300">
+                <span className="w-2.5 h-2.5 rounded-full bg-violet-600 ring-2 ring-violet-200 dark:ring-violet-900" />
                 Central
               </span>
-              <span className="text-slate-300">|</span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-sky-700 dark:text-sky-300">
-                <span className="w-2.5 h-2.5 rounded-full bg-sky-400 ring-2 ring-sky-200" />
+              <span className="text-border">|</span>
+              <span className="inline-flex items-center gap-1.5 font-bold text-sky-700 dark:text-sky-300">
+                <span className="w-2.5 h-2.5 rounded-full bg-sky-500 ring-2 ring-sky-200 dark:ring-sky-900" />
                 Conceito
               </span>
-              <span className="text-slate-300">|</span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-300">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-emerald-200" />
+              <span className="text-border">|</span>
+              <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-900" />
                 Detalhe
               </span>
             </div>
@@ -355,6 +433,8 @@ export function CourseMindMapModal({
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseUp}
+            onWheel={handleWheel}
             className="flex-1 relative overflow-hidden select-none cursor-grab active:cursor-grabbing bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:20px_20px]"
           >
             {loading && (
@@ -403,53 +483,67 @@ export function CourseMindMapModal({
                 {/* Visualização Horizontal em Árvore/Nós */}
                 <div className="flex items-center gap-12 sm:gap-16">
                   {/* Nó Central */}
-                  <div
-                    onClick={() =>
-                      setSelectedNode({
-                        id: mindmapData.central_node.id || 'root',
-                        title: mindmapData.central_node.title,
-                        type: 'central',
-                        summary:
-                          mindmapData.central_node.summary ||
-                          'Tema central do curso englobando todos os módulos e pilares de capacitação.',
-                      })
-                    }
-                    className={`interactive-node relative group cursor-pointer px-5 py-4 rounded-xl border-2 transition-all duration-200 shadow-lg ${
-                      selectedNode?.id === (mindmapData.central_node.id || 'root')
-                        ? 'border-purple-600 bg-purple-50 dark:bg-purple-950/50 ring-4 ring-purple-100 dark:ring-purple-900/40 scale-105'
-                        : 'border-purple-300 bg-purple-50/70 dark:bg-purple-900/20 hover:border-purple-500'
-                    }`}
-                    style={{ maxWidth: '240px', minWidth: '180px' }}
-                    title={mindmapData.central_node.title}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-purple-950 dark:text-purple-200 truncate block">
-                        {mindmapData.central_node.title}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          toggleExpandAll()
+                  {(() => {
+                    const cId = mindmapData.central_node.id || 'root'
+                    const offset = nodeOffsets[cId] || { x: 0, y: 0 }
+                    return (
+                      <div
+                        onMouseDown={(e) => handleNodeMouseDown(e, cId)}
+                        onClick={() =>
+                          setSelectedNode({
+                            id: cId,
+                            title: mindmapData.central_node.title,
+                            type: 'central',
+                            summary:
+                              mindmapData.central_node.summary ||
+                              'Tema central do curso englobando todos os módulos e pilares de capacitação.',
+                          })
+                        }
+                        className={`interactive-node relative group cursor-move px-5 py-4 rounded-2xl border-2 transition-shadow duration-200 shadow-md ${
+                          selectedNode?.id === cId
+                            ? 'border-violet-600 bg-violet-50/90 dark:bg-violet-950/70 ring-4 ring-violet-200/60 dark:ring-violet-900/50'
+                            : 'border-violet-300 bg-card hover:border-violet-500 dark:border-violet-800'
+                        }`}
+                        style={{
+                          maxWidth: '250px',
+                          minWidth: '190px',
+                          transform: `translate(${offset.x}px, ${offset.y}px)`,
+                          cursor: draggingNodeId === cId ? 'grabbing' : 'grab',
                         }}
-                        className="p-1 rounded-md hover:bg-purple-200 dark:hover:bg-purple-800 text-purple-700 dark:text-purple-300"
-                        title="Expandir/Recolher todos"
+                        title={`${mindmapData.central_node.title} (Arraste para reposicionar)`}
                       >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-black text-violet-950 dark:text-violet-100 truncate block">
+                            {mindmapData.central_node.title}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              toggleExpandAll()
+                            }}
+                            className="p-1 rounded-md hover:bg-violet-200 dark:hover:bg-violet-800 text-violet-700 dark:text-violet-300 shrink-0"
+                            title="Expandir/Recolher todos"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })()}
 
                   {/* Coluna de Conceitos */}
                   <div className="flex flex-col gap-4 relative">
                     {mindmapData.concepts.map((concept) => {
                       const isExpanded = !!expandedConceptIds[concept.id]
                       const isSelected = selectedNode?.id === concept.id
+                      const offsetConcept = nodeOffsets[concept.id] || { x: 0, y: 0 }
 
                       return (
                         <div key={concept.id} className="flex items-center gap-6 relative">
-                          {/* Botão de Conceito (Nó Azul) */}
+                          {/* Botão de Conceito (Nó Azul/Índigo - Clean Card) */}
                           <div
+                            onMouseDown={(e) => handleNodeMouseDown(e, concept.id)}
                             onClick={() =>
                               setSelectedNode({
                                 id: concept.id,
@@ -460,15 +554,20 @@ export function CourseMindMapModal({
                                 moduleId: concept.moduleId,
                               })
                             }
-                            className={`interactive-node cursor-pointer px-4 py-3 rounded-xl border-2 transition-all duration-200 shadow-sm flex items-center justify-between gap-3 ${
+                            className={`interactive-node cursor-move px-4 py-3 rounded-2xl border-2 transition-shadow duration-200 shadow-xs flex items-center justify-between gap-3 ${
                               isSelected
-                                ? 'border-sky-600 bg-sky-50 dark:bg-sky-950/60 ring-3 ring-sky-200 dark:ring-sky-900/50 scale-102'
-                                : 'border-sky-300 bg-sky-100/90 dark:bg-sky-900/30 hover:border-sky-500'
+                                ? 'border-sky-600 bg-sky-50/90 dark:bg-sky-950/70 ring-3 ring-sky-200 dark:ring-sky-900/50'
+                                : 'border-sky-200 bg-card hover:border-sky-400 dark:border-sky-800/80'
                             }`}
-                            style={{ minWidth: '220px', maxWidth: '280px' }}
-                            title={concept.title}
+                            style={{
+                              minWidth: '220px',
+                              maxWidth: '280px',
+                              transform: `translate(${offsetConcept.x}px, ${offsetConcept.y}px)`,
+                              cursor: draggingNodeId === concept.id ? 'grabbing' : 'grab',
+                            }}
+                            title={`${concept.title} (Arraste para reposicionar)`}
                           >
-                            <span className="text-xs sm:text-sm font-semibold text-sky-950 dark:text-sky-100 truncate">
+                            <span className="text-xs sm:text-sm font-bold text-sky-950 dark:text-sky-100 truncate">
                               {concept.title}
                             </span>
                             <button
@@ -477,7 +576,7 @@ export function CourseMindMapModal({
                                 e.stopPropagation()
                                 toggleConcept(concept.id)
                               }}
-                              className="p-1 rounded-md hover:bg-sky-200 dark:hover:bg-sky-800 text-sky-700 dark:text-sky-300 transition-transform"
+                              className="p-1 rounded-md hover:bg-sky-100 dark:hover:bg-sky-800 text-sky-700 dark:text-sky-300 transition-transform shrink-0"
                               title={isExpanded ? 'Recolher detalhes' : 'Expandir detalhes'}
                             >
                               {isExpanded ? (
@@ -488,14 +587,16 @@ export function CourseMindMapModal({
                             </button>
                           </div>
 
-                          {/* Sub-coluna de Detalhes (Nós Verdes) */}
+                          {/* Sub-coluna de Detalhes (Nós Verdes/Esmeralda - Clean Card) */}
                           {isExpanded && concept.details && concept.details.length > 0 && (
                             <div className="flex flex-col gap-2.5 animate-in fade-in slide-in-from-left-2 duration-200">
                               {concept.details.map((detail) => {
                                 const isDetailSelected = selectedNode?.id === detail.id
+                                const offsetDetail = nodeOffsets[detail.id] || { x: 0, y: 0 }
                                 return (
                                   <div
                                     key={detail.id}
+                                    onMouseDown={(e) => handleNodeMouseDown(e, detail.id)}
                                     onClick={() =>
                                       setSelectedNode({
                                         id: detail.id,
@@ -506,15 +607,20 @@ export function CourseMindMapModal({
                                         moduleId: detail.moduleId || concept.moduleId,
                                       })
                                     }
-                                    className={`interactive-node cursor-pointer px-4 py-2.5 rounded-lg border-2 transition-all duration-200 shadow-xs ${
+                                    className={`interactive-node cursor-move px-4 py-2.5 rounded-xl border-2 transition-shadow duration-200 shadow-2xs ${
                                       isDetailSelected
-                                        ? 'border-emerald-600 border-dashed bg-emerald-50 dark:bg-emerald-950/60 ring-3 ring-emerald-200 dark:ring-emerald-900/50 scale-102'
-                                        : 'border-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/30 hover:border-emerald-500'
+                                        ? 'border-emerald-600 bg-emerald-50/90 dark:bg-emerald-950/70 ring-3 ring-emerald-200 dark:ring-emerald-900/50'
+                                        : 'border-emerald-200/90 bg-card hover:border-emerald-400 dark:border-emerald-800/80'
                                     }`}
-                                    style={{ minWidth: '200px', maxWidth: '260px' }}
-                                    title={detail.title}
+                                    style={{
+                                      minWidth: '200px',
+                                      maxWidth: '260px',
+                                      transform: `translate(${offsetDetail.x}px, ${offsetDetail.y}px)`,
+                                      cursor: draggingNodeId === detail.id ? 'grabbing' : 'grab',
+                                    }}
+                                    title={`${detail.title} (Arraste para reposicionar)`}
                                   >
-                                    <span className="text-xs font-medium text-emerald-950 dark:text-emerald-100 truncate block">
+                                    <span className="text-xs font-semibold text-emerald-950 dark:text-emerald-100 truncate block">
                                       {detail.title}
                                     </span>
                                   </div>
@@ -530,8 +636,56 @@ export function CourseMindMapModal({
               </div>
             )}
 
+            {/* Minimapa e Indicador de Navegação no Canto Inferior Esquerdo */}
+            {mindmapData && (
+              <div className="absolute bottom-4 left-4 z-20 hidden sm:flex items-center gap-2 bg-card/90 dark:bg-slate-900/90 backdrop-blur-md px-3 py-2 rounded-2xl border border-violet-200/80 dark:border-slate-800 shadow-lg text-[11px] text-muted-foreground">
+                <Move className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                <span>Arraste o fundo para mover · Arraste os nós para reorganizar</span>
+                {Object.keys(nodeOffsets).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleResetPositions}
+                    className="ml-1 text-violet-600 dark:text-violet-400 hover:underline font-bold flex items-center gap-1"
+                    title="Restaurar posições automáticas"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Resetar posições
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Minimapa Gráfico Compacto no Canto Superior Direito do Canvas */}
+            {mindmapData && (
+              <div className="absolute top-4 right-4 z-20 hidden md:block bg-card/95 dark:bg-slate-900/95 backdrop-blur-md p-2 rounded-xl border border-violet-200/70 dark:border-slate-800 shadow-md">
+                <div className="flex items-center gap-1.5 mb-1.5 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                  <Eye className="w-3 h-3 text-violet-600" />
+                  <span>Minimapa</span>
+                </div>
+                <div className="w-24 h-16 bg-muted/40 rounded-lg relative overflow-hidden flex items-center justify-center border border-border/50">
+                  {/* Ponto central */}
+                  <span className="w-2.5 h-2.5 rounded-full bg-violet-600 shadow-xs" />
+                  {/* Pontos de conceitos */}
+                  <div className="absolute right-2 flex flex-col gap-1">
+                    {mindmapData.concepts.slice(0, 4).map((c) => (
+                      <span key={c.id} className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+                    ))}
+                  </div>
+                  {/* Janela de visão proporcional */}
+                  <div
+                    className="absolute border border-violet-500/80 rounded bg-violet-500/10 transition-all pointer-events-none"
+                    style={{
+                      width: `${Math.min(100, Math.max(30, 100 / zoom))}%`,
+                      height: `${Math.min(100, Math.max(30, 100 / zoom))}%`,
+                      transform: `translate(${-pan.x / 30}px, ${-pan.y / 30}px)`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
             {/* Barra Flutuante de Zoom no Rodapé do Canvas */}
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 shadow-xl z-20">
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-card/95 dark:bg-slate-900/95 backdrop-blur-md px-3 py-1.5 rounded-full border border-violet-200/80 dark:border-slate-800 shadow-xl z-20">
               <Button
                 variant="ghost"
                 size="icon"
@@ -539,10 +693,10 @@ export function CourseMindMapModal({
                 className="h-8 w-8 rounded-full"
                 title="Reduzir zoom (-)"
               >
-                <ZoomOut className="w-4 h-4 text-slate-700 dark:text-slate-300" />
+                <ZoomOut className="w-4 h-4 text-foreground/80" />
               </Button>
 
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 px-1 w-12 text-center">
+              <span className="text-xs font-black text-foreground px-1 w-12 text-center select-none">
                 {Math.round(zoom * 100)}%
               </span>
 
@@ -553,38 +707,48 @@ export function CourseMindMapModal({
                 className="h-8 w-8 rounded-full"
                 title="Aumentar zoom (+)"
               >
-                <ZoomIn className="w-4 h-4 text-slate-700 dark:text-slate-300" />
+                <ZoomIn className="w-4 h-4 text-foreground/80" />
               </Button>
 
-              <div className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-1" />
+              <div className="w-px h-4 bg-border mx-1" />
+
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleFitToScreen}
+                className="h-8 w-8 rounded-full"
+                title="Ajustar à tela (Fit-to-screen)"
+              >
+                <Maximize2 className="w-4 h-4 text-foreground/80" />
+              </Button>
 
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={handleResetZoom}
                 className="h-8 w-8 rounded-full"
-                title="Ajustar à tela"
+                title="Zoom padrão 100% e centralizar"
               >
-                <Maximize2 className="w-4 h-4 text-slate-700 dark:text-slate-300" />
+                <RotateCcw className="w-3.5 h-3.5 text-foreground/80" />
               </Button>
             </div>
           </div>
 
-          {/* Painel Lateral Direito com Margem de Respiro Segura (Sem cortes nem encosto na borda) */}
+          {/* Painel Lateral Direito com Margem de Respiro Segura (Clean Card) */}
           {selectedNode && (
-            <aside className="w-80 sm:w-96 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between overflow-y-auto z-20 shadow-xl animate-in slide-in-from-right duration-200">
+            <aside className="w-80 sm:w-96 border-l border-violet-200/80 dark:border-violet-900/50 bg-card p-5 flex flex-col justify-between overflow-y-auto z-20 shadow-xl animate-in slide-in-from-right duration-200">
               <div className="space-y-4">
                 {/* Cabeçalho do Card */}
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
+                    <span className="text-[10px] font-black tracking-wider uppercase text-violet-600 dark:text-violet-400">
                       {selectedNode.type === 'central'
                         ? 'TEMA CENTRAL'
                         : selectedNode.type === 'concept'
                           ? 'CONCEITO PRINCIPAL'
                           : 'DETALHE OPERACIONAL'}
                     </span>
-                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5 leading-snug">
+                    <h3 className="text-base sm:text-lg font-black text-foreground mt-0.5 leading-snug">
                       {selectedNode.title}
                     </h3>
                   </div>
@@ -592,7 +756,7 @@ export function CourseMindMapModal({
                     variant="ghost"
                     size="icon"
                     onClick={() => setSelectedNode(null)}
-                    className="h-7 w-7 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0"
+                    className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground shrink-0"
                     title="Fechar painel"
                   >
                     <X className="w-4 h-4" />
@@ -600,17 +764,15 @@ export function CourseMindMapModal({
                 </div>
 
                 {/* Texto Explicativo Rico */}
-                <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
+                <div className="text-xs sm:text-sm text-foreground/90 leading-relaxed bg-muted/40 p-4 rounded-2xl border border-violet-200/50 dark:border-violet-900/40">
                   {selectedNode.summary}
                 </div>
 
                 {/* Fonte e Módulo de Origem */}
                 {selectedNode.sourceModule && (
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        Fonte:
-                      </span>{' '}
+                  <div className="pt-2 border-t border-border/50">
+                    <p className="text-xs text-muted-foreground">
+                      <span className="font-bold text-foreground">Fonte:</span>{' '}
                       {selectedNode.sourceModule}
                     </p>
                   </div>
@@ -618,10 +780,10 @@ export function CourseMindMapModal({
               </div>
 
               {/* Botão de Ação: Abrir módulo no curso de verdade */}
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 mt-6">
+              <div className="pt-4 border-t border-border/50 mt-6">
                 <Button
                   onClick={() => handleNavigateModule(selectedNode.moduleId)}
-                  className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-medium text-xs sm:text-sm py-2 gap-2 shadow-sm"
+                  className="w-full bg-violet-600 hover:bg-violet-700 text-white font-black text-xs sm:text-sm py-2 rounded-xl gap-2 shadow-xs"
                 >
                   <BookOpen className="w-4 h-4" />
                   Abrir módulo no curso
