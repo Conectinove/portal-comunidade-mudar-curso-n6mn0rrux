@@ -8875,7 +8875,7 @@ export async function generateCarouselImagePrompt(params: {
 // ============================================================================
 
 export async function listNpsSurveys(
-  activeOnly = true,
+  activeOnly = false,
 ): Promise<import('@/types/community').NpsSurveyRecord[]> {
   try {
     const filter = activeOnly ? 'active = true' : ''
@@ -8901,6 +8901,45 @@ export async function getNpsSurvey(
       .getOne<import('@/types/community').NpsSurveyRecord>(id, { requestKey: null })
   } catch {
     return null
+  }
+}
+
+export async function createNpsSurvey(data: {
+  title: string
+  description?: string
+  question: string
+  category?: 'geral' | 'curso' | 'plataforma' | 'atendimento' | 'evento' | string
+  active?: boolean
+  target_slug?: string
+}): Promise<import('@/types/community').NpsSurveyRecord> {
+  return await pb.collection('nps_surveys').create<import('@/types/community').NpsSurveyRecord>({
+    title: data.title.trim(),
+    description: data.description?.trim() || '',
+    question: data.question.trim(),
+    category: data.category || 'geral',
+    active: data.active ?? true,
+    target_slug: data.target_slug?.trim() || '',
+    responses_count: 0,
+    avg_score: 0,
+  })
+}
+
+export async function updateNpsSurvey(
+  id: string,
+  data: Partial<import('@/types/community').NpsSurveyRecord>,
+): Promise<import('@/types/community').NpsSurveyRecord> {
+  return await pb
+    .collection('nps_surveys')
+    .update<import('@/types/community').NpsSurveyRecord>(id, data)
+}
+
+export async function deleteNpsSurvey(id: string): Promise<boolean> {
+  try {
+    await pb.collection('nps_surveys').delete(id)
+    return true
+  } catch (err) {
+    console.error('Erro ao deletar pesquisa NPS:', err)
+    return false
   }
 }
 

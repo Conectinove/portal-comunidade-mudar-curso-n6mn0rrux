@@ -297,26 +297,26 @@ export function LandingPageBuilderModal({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-[96vw] w-[1500px] h-[92vh] max-h-[92vh] p-0 overflow-hidden rounded-3xl border-2 border-violet-100 shadow-2xl bg-white dark:bg-card flex flex-col">
-          {/* CABEÇALHO FIEL ÀS CAPTURAS 2 E 3 */}
-          <div className="px-6 py-4 border-b border-violet-100 bg-white dark:bg-card dark:border-white/10 flex flex-wrap items-center justify-between gap-4 shrink-0">
+          {/* CABEÇALHO FIEL À CAPTURA 1 */}
+          <div className="px-6 py-4 border-b border-purple-100 bg-white dark:bg-card dark:border-white/10 flex flex-wrap items-center justify-between gap-4 shrink-0">
             <div>
-              <DialogTitle className="text-xl font-black text-foreground flex items-center gap-2">
-                <span className="text-violet-600">+</span>
-                <span>{initialLanding ? 'Editar Landing Page' : 'Nova Landing Page'}</span>
+              <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
+                <Edit className="w-5 h-5 text-purple-600" />
+                <span>Editar Landing Page</span>
               </DialogTitle>
-              <p className="text-xs text-muted-foreground mt-0.5 font-medium">
-                Configure sua nova página de conversão
+              <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                Atualize as configurações da sua página
               </p>
             </div>
 
-            {/* BOTÕES À DIREITA FIÉIS ÀS CAPTURAS */}
+            {/* BOTÕES À DIREITA FIÉIS À CAPTURA 1 */}
             <div className="flex items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => handleApplyTemplate('empreste-lucres')}
-                className="rounded-full text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-900/50 dark:text-violet-300 gap-1.5"
+                className="rounded-lg text-xs font-semibold border-purple-300 text-purple-700 hover:bg-purple-50 gap-1.5 h-9"
               >
                 <Palette className="h-3.5 w-3.5" />
                 Templates
@@ -324,19 +324,13 @@ export function LandingPageBuilderModal({
 
               <Button
                 type="button"
+                variant="outline"
                 size="sm"
                 onClick={() => setShowPreview(!showPreview)}
-                className="rounded-full text-xs font-black bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-500/25 gap-1.5"
+                className="rounded-lg text-xs font-semibold border-purple-300 text-purple-700 hover:bg-purple-50 gap-1.5 h-9"
               >
-                {showPreview ? (
-                  <>
-                    <EyeOff className="h-3.5 w-3.5" />▦ Esconder Preview
-                  </>
-                ) : (
-                  <>
-                    <Eye className="h-3.5 w-3.5" />▦ Mostrar Preview
-                  </>
-                )}
+                <Eye className="h-3.5 w-3.5" />
+                Preview Ao Vivo
               </Button>
 
               <Button
@@ -344,9 +338,19 @@ export function LandingPageBuilderModal({
                 variant="outline"
                 size="sm"
                 onClick={handleExportHtml}
-                className="rounded-full text-xs font-bold border-gray-200 text-foreground hover:bg-gray-50 dark:border-white/10 gap-1.5"
+                className="rounded-lg text-xs font-semibold border-purple-200 text-purple-600 hover:bg-purple-50 gap-1.5 h-9"
               >
-                <Download className="h-3.5 w-3.5" />⬇ Exportar
+                <Download className="h-3.5 w-3.5" />
+                Exportar
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => handleApplyTemplate('empreste-lucres')}
+                className="rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm gap-1.5 h-9"
+              >
+                <Rocket className="h-3.5 w-3.5" />🚀 Promoção de Curso
               </Button>
             </div>
           </div>
@@ -1034,26 +1038,37 @@ export function LandingPageBuilderModal({
                 )}
               </div>
 
-              {/* RODAPÉ DO EDITOR FIEL À CAPTURA 3: Salvar Rascunho e Publicar Agora */}
-              <div className="px-6 py-4 border-t border-violet-100 bg-white dark:bg-card dark:border-white/10 flex items-center justify-end gap-3 shrink-0">
+              {/* RODAPÉ DO EDITOR FIEL À CAPTURA 1 */}
+              <div className="px-6 py-4 border-t border-slate-200 bg-white flex items-center justify-between gap-3 shrink-0">
                 <Button
                   type="button"
-                  variant="outline"
-                  disabled={isSaving}
-                  onClick={() => handleSave('rascunho')}
-                  className="rounded-full px-5 text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-900/50 dark:text-violet-300 gap-1.5"
+                  variant="ghost"
+                  onClick={() => onOpenChange(false)}
+                  className="text-xs font-medium text-slate-600 hover:text-slate-900"
                 >
-                  <Save className="h-3.5 w-3.5" />💾 Salvar Rascunho
+                  Cancelar
                 </Button>
 
-                <Button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={() => handleSave('publicada')}
-                  className="rounded-full px-6 text-xs font-black bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white shadow-md shadow-violet-500/25 gap-1.5"
-                >
-                  <Rocket className="h-3.5 w-3.5" />🚀 Publicar Agora
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSaving}
+                    onClick={() => handleSave('rascunho')}
+                    className="rounded-lg px-5 text-xs font-bold border-purple-300 text-purple-700 hover:bg-purple-50 gap-1.5 h-10"
+                  >
+                    <Save className="h-4 w-4" /> Salvar Rascunho
+                  </Button>
+
+                  <Button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={() => handleSave('publicada')}
+                    className="rounded-lg px-6 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm gap-1.5 h-10"
+                  >
+                    <Rocket className="h-4 w-4" /> Publicar Agora
+                  </Button>
+                </div>
               </div>
             </div>
 

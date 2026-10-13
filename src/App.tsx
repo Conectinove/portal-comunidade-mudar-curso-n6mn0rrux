@@ -46,6 +46,7 @@ const CheckoutSerpro = lazy(() => import('@/pages/CheckoutSerpro'))
 const CursoSerpro = lazy(() => import('@/pages/CursoSerpro'))
 const PostPublicView = lazy(() => import('@/pages/PostPublicView'))
 const LandingPagePublicView = lazy(() => import('@/pages/LandingPagePublicView'))
+const PesquisaPublicaView = lazy(() => import('@/pages/PesquisaPublicaView'))
 const SeriesPublicView = lazy(() => import('@/pages/SeriesPublicView'))
 const CoursePublicLandingView = lazy(() => import('@/pages/CoursePublicLandingView'))
 const Catalogo = lazy(() => import('@/pages/Catalogo'))
@@ -147,6 +148,7 @@ export default function App() {
               <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
               <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
               <Route path="/lp/:slug" element={<LandingPagePublicView />} />
+              <Route path="/pesquisa/:id" element={<PesquisaPublicaView />} />
               <Route path="/p/:slug" element={<PostPublicView />} />
               <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
               <Route path="/typing-lab" element={<TypingLabPage />} />

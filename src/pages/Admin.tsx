@@ -51,6 +51,8 @@ import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { AdminDivulgacaoKitTab } from '@/components/admin/AdminDivulgacaoKitTab'
 import { AdminCheckoutTab } from '@/components/admin/AdminCheckoutTab'
 import { AdminLandingPagesTab } from '@/components/admin/AdminLandingPagesTab'
+import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
+import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
 import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
@@ -1039,6 +1041,20 @@ export default function Admin() {
             Materiais de Apoio
           </TabsTrigger>
           <TabsTrigger
+            value="hub-comunicacao"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-purple-600/10 to-indigo-600/10 text-purple-700 dark:text-purple-300"
+          >
+            <MessageSquare className="h-3.5 w-3.5 text-purple-600" />
+            Hub de Comunicação
+          </TabsTrigger>
+          <TabsTrigger
+            value="regua-atendimento"
+            className="rounded-xl font-black text-xs gap-1.5 text-purple-700 dark:text-purple-300"
+          >
+            <Layers className="h-3.5 w-3.5 text-purple-600" />
+            Régua de Atendimento
+          </TabsTrigger>
+          <TabsTrigger
             value="landing-pages"
             className="rounded-xl font-black text-xs gap-1.5 text-violet-700 dark:text-violet-300"
           >
@@ -1093,6 +1109,16 @@ export default function Admin() {
         {/* TAB: MATRÍCULAS PRESENCIAIS (WIZARD + SIDEBAR + LISTA CONFORME PRINTS) */}
         <TabsContent value="matriculas" className="space-y-4">
           <AdminMatriculasTab onNavigateToCheckoutEdit={() => setActiveTab('checkout')} />
+        </TabsContent>
+
+        {/* TAB: HUB DE COMUNICAÇÃO 360 */}
+        <TabsContent value="hub-comunicacao" className="space-y-4">
+          <HubComunicacaoPanel />
+        </TabsContent>
+
+        {/* TAB: RÉGUA DE ATENDIMENTO AUTOMATIZADA */}
+        <TabsContent value="regua-atendimento" className="space-y-4">
+          <AdminReguasAtendimentoTab />
         </TabsContent>
 
         {/* TAB: PÁGINAS QUE VENDEM (SISTEMA AVANÇADO DE LANDING PAGES) */}

@@ -35,6 +35,7 @@ import {
   Store,
   RefreshCw,
   LayoutTemplate,
+  HeartHandshake,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
@@ -207,6 +208,29 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
   },
 
   // Crescimento & Marketing (estrutura detalhada: Profissões, Vida boa além da CLT, Marketing & SEO, IA & Automação, IA Centro, API Docs, Admin Interno, Roles (Admin Master), Leads Analytics, Novo Relatório, UX Audit, Gerenciar Menus, Configurações Globais, Developer)
+  {
+    id: 'hub-comunicacao',
+    label: 'Hub de Comunicação',
+    category: 'crescimento',
+    icon: MessageSquare,
+    badgeColor: 'violet',
+    description: 'Central unificada: Réguas de atendimento, Landing Pages, NPS e WhatsApp',
+  },
+  {
+    id: 'regua-atendimento',
+    label: 'Régua de Atendimento',
+    category: 'crescimento',
+    icon: Layers,
+    badgeColor: 'violet',
+    description: 'Fluxos automatizados multi-canal por segmento com gatilhos inteligentes',
+  },
+  {
+    id: 'pesquisas-nps',
+    label: 'Pesquisas NPS & CSAT',
+    category: 'crescimento',
+    icon: HeartHandshake,
+    description: 'Nível de recomendação, feedbacks reais e score médio de satisfação',
+  },
   {
     id: 'origem-cadastros',
     label: 'Cadastros por Origem',

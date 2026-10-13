@@ -41,6 +41,9 @@ import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AdminLogoSettingsPanel } from '@/components/admin/AdminLogoSettingsPanel'
 import { AdminMarketingAiToolsTab } from '@/components/admin/AdminMarketingAiToolsTab'
+import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
+import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
+import AdminPesquisasPanel from '@/components/admin/AdminPesquisasPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
 import { getUserPermissions } from '@/lib/roles'
 import { ModuloPedagogicoIntegrado } from '@/components/admin/matriculas/ModuloPedagogicoTab'
@@ -2664,6 +2667,33 @@ export default function Gestao() {
         {(isAdmin || isVendedor) && (
           <TabsContent value="marketing-ai-tools" className="space-y-6">
             <AdminMarketingAiToolsTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA HUB DE COMUNICAÇÃO UNIFICADO (COMUNICAÇÃO 360) */}
+        {/* ============================================================== */}
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="hub-comunicacao" className="space-y-6">
+            <HubComunicacaoPanel />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA RÉGUA DE ATENDIMENTO (DIRETA DO MENU) */}
+        {/* ============================================================== */}
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="regua-atendimento" className="space-y-6">
+            <AdminReguasAtendimentoTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA PESQUISAS NPS & CSAT (DIRETA DO MENU) */}
+        {/* ============================================================== */}
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="pesquisas-nps" className="space-y-6">
+            <AdminPesquisasPanel />
           </TabsContent>
         )}
       </Tabs>

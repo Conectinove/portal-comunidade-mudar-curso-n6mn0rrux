@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-13T06:02:31.126Z",
+  "generatedAt": "2026-10-13T06:29:44.738Z",
   "collections": [
     {
       "name": "users",
@@ -8739,6 +8739,215 @@
         "CREATE INDEX idx_typing_sessions_created ON typing_sessions (created DESC)",
         "CREATE INDEX idx_typing_sessions_wpm ON typing_sessions (wpm DESC)",
         "CREATE INDEX idx_typing_sessions_turma ON typing_sessions (turma)"
+      ]
+    },
+    {
+      "name": "attendance_rules",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'vendedor')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'vendedor')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "canal_principal",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["whatsapp", "email", "in_app", "multicanal"]
+        },
+        {
+          "name": "gatilho_tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "tag_adicionada",
+            "lead_captado",
+            "carrinho_abandonado",
+            "falta_registrada",
+            "matricula_concluida",
+            "tempo_inativo",
+            "manual"
+          ]
+        },
+        {
+          "name": "gatilho_rotulo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "segmento_alvo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "etapas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "mensagens_enviadas",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conversoes_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "receita_gerada",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_attendance_rules_ativo ON attendance_rules (ativo)",
+        "CREATE INDEX idx_attendance_rules_canal ON attendance_rules (canal_principal)",
+        "CREATE INDEX idx_attendance_rules_gatilho ON attendance_rules (gatilho_tipo)"
+      ]
+    },
+    {
+      "name": "attendance_rule_logs",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "regua",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "attendance_rules"
+        },
+        {
+          "name": "etapa_ordem",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "etapa_titulo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "canal",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["whatsapp", "email", "in_app"]
+        },
+        {
+          "name": "destinatario_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "destinatario_contato",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["enviado", "falha", "aguardando", "convertido"]
+        },
+        {
+          "name": "mensagem_snapshot",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resposta_provedor",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_rule_logs_regua ON attendance_rule_logs (regua)",
+        "CREATE INDEX idx_rule_logs_status ON attendance_rule_logs (status)"
       ]
     }
   ]
