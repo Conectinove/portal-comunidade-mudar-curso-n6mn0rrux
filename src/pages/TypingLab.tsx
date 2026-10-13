@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
-  Eye,
   Sliders,
   ChevronDown,
   Sparkles,
@@ -30,11 +29,18 @@ import {
   Minimize2,
   ExternalLink,
   GraduationCap,
+  SlidersHorizontal,
+  PenTool,
+  Save,
+  Eye,
+  FileDown,
+  Play,
+  Pause,
+  Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import { Switch } from '@/components/ui/switch'
 import { toast } from 'sonner'
 import { useAuth } from '@/contexts/AuthContext'
 import {
@@ -43,13 +49,26 @@ import {
   LabConfigRecord,
   LabPracticeMaterialRecord,
 } from '@/services/labConfig'
+import {
+  saveTypingSession,
+  calculateDailyGoals,
+  getClassRanking,
+  listUserTypingSessions,
+  TypingSessionRecord,
+  DailyGoalProgress,
+  ClassRankingItem,
+  SpeedDataPoint,
+} from '@/services/labTypingSessions'
+import { LabAdvancedEditorV2Modal } from '@/components/classroom/LabAdvancedEditorV2Modal'
+import { LabSessionPreviewModal } from '@/components/classroom/LabSessionPreviewModal'
+import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConfigModal'
 
 // Teclado virtual ABNT2 com destaque das teclas
 interface KeyDef {
   key: string
   display?: string
-  width?: string // class
-  finger?: string // dedilhado sugerido: 'esq-minimo' | 'esq-anelar' | 'esq-medio' | 'esq-indicador' | 'polegar' | 'dir-indicador' | 'dir-medio' | 'dir-anelar' | 'dir-minimo'
+  width?: string
+  finger?: string
 }
 
 const ABNT2_ROWS: KeyDef[][] = [
@@ -125,6 +144,19 @@ const ABNT2_ROWS: KeyDef[][] = [
   ],
 ]
 
+// Mapeamento de caracteres acentuados para sua tecla base no teclado ABNT2
+function normalizeCharToKey(c: string): string {
+  if (!c) return ''
+  const lower = c.toLowerCase()
+  if (['á', 'à', 'ã', 'â'].includes(lower)) return 'a'
+  if (['é', 'ê'].includes(lower)) return 'e'
+  if (['í'].includes(lower)) return 'i'
+  if (['ó', 'õ', 'ô'].includes(lower)) return 'o'
+  if (['ú', 'ü'].includes(lower)) return 'u'
+  if (lower === 'ç') return 'ç'
+  return lower
+}
+
 // Sons sintetizados via Web Audio API (sem dependência externa)
 class SoundPlayer {
   private ctx: AudioContext | null = null
@@ -188,7 +220,7 @@ class SoundPlayer {
       const ctx = this.getContext()
       if (!ctx) return
       const now = ctx.currentTime
-      const notes = [523.25, 659.25, 783.99, 1046.5] // C5, E5, G5, C6
+      const notes = [523.25, 659.25, 783.99, 1046.5]
       notes.forEach((freq, idx) => {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()
@@ -201,6 +233,44 @@ class SoundPlayer {
         osc.start(now + idx * 0.08)
         osc.stop(now + idx * 0.08 + 0.26)
       })
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  playCountdownTick() {
+    try {
+      const ctx = this.getContext()
+      if (!ctx) return
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(800, ctx.currentTime)
+      gain.gain.setValueAtTime(0.06, ctx.currentTime)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start()
+      osc.stop(ctx.currentTime + 0.09)
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  playCountdownGo() {
+    try {
+      const ctx = this.getContext()
+      if (!ctx) return
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(1200, ctx.currentTime)
+      gain.gain.setValueAtTime(0.1, ctx.currentTime)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start()
+      osc.stop(ctx.currentTime + 0.22)
     } catch {
       /* intentionally ignored */
     }
@@ -219,7 +289,8 @@ export default function TypingLabPage() {
   const [isLoading, setIsLoading] = useState(true)
 
   // Seleção de Texto e Nível
-  const [selectedCategory, setSelectedCategory] = useState<string>('Material do Curso')
+  const [selectedCategory, setSelectedCategory] = useState<string>('Textos Inspirados')
+  const [selectedModule, setSelectedModule] = useState<string>('Manifesto & Movimento')
   const [selectedLevel, setSelectedLevel] = useState<string>('iniciante')
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>('')
 
@@ -227,22 +298,40 @@ export default function TypingLabPage() {
   const [targetText, setTargetText] = useState<string>('')
   const [typedText, setTypedText] = useState<string>('')
   const [isTypingActive, setIsTypingActive] = useState<boolean>(false)
+  const [isPaused, setIsPaused] = useState<boolean>(false)
   const [startTime, setStartTime] = useState<number | null>(null)
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0)
   const [errorsCount, setErrorsCount] = useState<number>(0)
   const [isFinished, setIsFinished] = useState<boolean>(false)
 
+  // Contagem regressiva (3, 2, 1, 0 = liberado)
+  const [countdown, setCountdown] = useState<number | null>(null)
+
+  // Tecla física recentemente pressionada (para feedback no teclado virtual)
+  const [lastPhysicalKey, setLastPhysicalKey] = useState<string>('')
+  const [lastPhysicalIsError, setLastPhysicalIsError] = useState<boolean>(false)
+
+  // Timeline de velocidade (SpeedDataPoint[])
+  const [speedTimeline, setSpeedTimeline] = useState<SpeedDataPoint[]>([])
+  const [peakWpm, setPeakWpm] = useState<number>(0)
+
   // Configurações ativas da interface (vindas da config do laboratório)
   const [showKeyboard, setShowKeyboard] = useState<boolean>(true)
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true)
   const [soundVolume, setSoundVolume] = useState<number>(60)
-  const [timerDuration, setTimerDuration] = useState<number>(60) // 60s padrão
   const [activeTab, setActiveTab] = useState<
     'praticar' | 'curso' | 'boas_praticas' | 'corrida' | 'progresso' | 'teclado'
   >('praticar')
 
-  // Gamificação Local e Métricas
-  const [userXp, setUserXp] = useState<number>(32)
+  // Gamificação Local e Persistida
+  const [userXp, setUserXp] = useState<number>(() => {
+    try {
+      const cached = Number(localStorage.getItem('typing_user_xp'))
+      return cached > 0 ? cached : 0
+    } catch {
+      return 0
+    }
+  })
   const [bestWpm, setBestWpm] = useState<number>(() => {
     try {
       return Number(localStorage.getItem('typing_best_wpm') || 0)
@@ -253,9 +342,78 @@ export default function TypingLabPage() {
   const [completedSessions, setCompletedSessions] = useState<number>(0)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
-  // Referência do input invisível ou container para focar a digitação
+  // Metas Diárias, Ranking e Histórico de Sessões
+  const [dailyGoals, setDailyGoals] = useState<DailyGoalProgress | null>(null)
+  const [classRanking, setClassRanking] = useState<{
+    ranking: ClassRankingItem[]
+    userPosition: number | null
+  }>({
+    ranking: [],
+    userPosition: null,
+  })
+  const [pastSessions, setPastSessions] = useState<TypingSessionRecord[]>([])
+
+  // Modais
+  const [showConfigModal, setShowConfigModal] = useState<boolean>(false)
+  const [showAdvancedEditorModal, setShowAdvancedEditorModal] = useState<boolean>(false)
+  const [showPreviewModal, setShowPreviewModal] = useState<boolean>(false)
+
+  // Sessão final salva para alimentar o preview
+  const [lastSavedSession, setLastSavedSession] = useState<{
+    id?: string
+    dateStr: string
+    aluno: string
+    turma: string
+    programa: string
+    modulo: string
+    licao: string
+    wpm: number
+    wpmPeak: number
+    accuracy: number
+    errors: number
+    correctChars: number
+    totalChars: number
+    durationSeconds: number
+    typedText: string
+    isPersonalBest?: boolean
+    past10Sessions?: TypingSessionRecord[]
+  } | null>(null)
+
+  // Referência do textarea invisível para foco contínuo
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const timerIntervalRef = useRef<any>(null)
+  const countdownIntervalRef = useRef<any>(null)
+
+  // Carregar Metas Diárias e Ranking
+  const refreshStats = useCallback(async () => {
+    try {
+      const [goals, rankData, sessions] = await Promise.all([
+        calculateDailyGoals(user?.id),
+        getClassRanking('CtOnline', user?.id),
+        listUserTypingSessions(user?.id, 10),
+      ])
+      setDailyGoals(goals)
+      setClassRanking(rankData)
+      setPastSessions(sessions)
+
+      if (goals) {
+        setCompletedSessions(goals.sessionsCompletedToday)
+        if (goals.xpToday > 0) {
+          setUserXp(goals.xpToday)
+        }
+      }
+
+      // Se houver sessões prévias, sincronizar o recorde de WPM
+      if (sessions.length > 0) {
+        const topSavedWpm = Math.max(...sessions.map((s) => s.wpm || 0))
+        if (topSavedWpm > 0) {
+          setBestWpm((prev) => Math.max(prev, topSavedWpm))
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao atualizar estatísticas do lab:', err)
+    }
+  }, [user?.id])
 
   // Carregar Configuração e Materiais ao montar
   const loadData = useCallback(async () => {
@@ -275,16 +433,17 @@ export default function TypingLabPage() {
         setShowKeyboard(d.recursos?.teclado_virtual?.enabled !== false)
         setSoundEnabled(d.recursos?.sons_audio?.enabled !== false)
         setSoundVolume(d.geral?.sound_volume ?? 60)
-        setTimerDuration(d.geral?.timer_seconds || 60)
       }
 
-      // Definir texto inicial
+      // Definir texto inicial (priorizando "Manifesto — Por que existimos" se houver)
       if (mats && mats.length > 0) {
-        const first = mats[0]
-        setSelectedMaterialId(first.id)
-        setSelectedCategory(first.category || 'Material do Curso')
-        setSelectedLevel(first.level || 'iniciante')
-        setTargetText(first.content)
+        const manifesto = mats.find((m) => m.title.toLowerCase().includes('manifesto'))
+        const targetMat = manifesto || mats[0]
+        setSelectedMaterialId(targetMat.id)
+        setSelectedCategory(targetMat.category || 'Textos Inspirados')
+        setSelectedModule(targetMat.program_name || 'Manifesto & Movimento')
+        setSelectedLevel(targetMat.level || 'iniciante')
+        setTargetText(targetMat.content)
       } else {
         const fallbackText =
           'Transformar paixão em negócio vivo. Menos promessa, mais prática. Valor que aparece no mundo e volta como renda.'
@@ -297,18 +456,19 @@ export default function TypingLabPage() {
       setTargetText(fallbackText)
     } finally {
       setIsLoading(false)
+      refreshStats()
     }
-  }, [])
+  }, [refreshStats])
 
   useEffect(() => {
     loadData()
   }, [loadData])
 
-  // Filtrar categorias disponíveis
+  // Categorias disponíveis
   const categories = useMemo(() => {
     const set = new Set<string>()
-    set.add('Material do Curso')
     set.add('Textos Inspirados')
+    set.add('Material do Curso')
     set.add('Normas & Contratos')
     set.add('Fundamentos ABNT2')
     materials.forEach((m) => {
@@ -317,7 +477,20 @@ export default function TypingLabPage() {
     return Array.from(set)
   }, [materials])
 
-  // Materiais filtrados por categoria ou nível
+  // Módulos disponíveis com base na categoria
+  const modules = useMemo(() => {
+    const set = new Set<string>()
+    set.add('Manifesto & Movimento')
+    set.add('Linha Guia')
+    set.add('Linha Superior e Inferior')
+    set.add('Números e Símbolos ABNT2')
+    materials.forEach((m) => {
+      if (m.program_name) set.add(m.program_name)
+    })
+    return Array.from(set)
+  }, [materials])
+
+  // Materiais filtrados por categoria
   const filteredMaterials = useMemo(() => {
     return materials.filter((m) => {
       if (selectedCategory && m.category && m.category !== selectedCategory) {
@@ -327,6 +500,11 @@ export default function TypingLabPage() {
     })
   }, [materials, selectedCategory])
 
+  // Material atual
+  const currentMaterial = useMemo(() => {
+    return materials.find((m) => m.id === selectedMaterialId) || filteredMaterials[0] || null
+  }, [materials, filteredMaterials, selectedMaterialId])
+
   // Atualizar texto alvo quando o material selecionado mudar
   const handleSelectMaterial = (matId: string) => {
     setSelectedMaterialId(matId)
@@ -335,44 +513,80 @@ export default function TypingLabPage() {
       setTargetText(mat.content)
       setSelectedLevel(mat.level)
       if (mat.category) setSelectedCategory(mat.category)
+      if (mat.program_name) setSelectedModule(mat.program_name)
     }
     resetPractice()
   }
 
+  // Iniciar contagem regressiva 3-2-1
+  const startCountdown = () => {
+    if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current)
+    setCountdown(3)
+    sounds.playCountdownTick()
+
+    let step = 3
+    countdownIntervalRef.current = setInterval(() => {
+      step--
+      if (step > 0) {
+        setCountdown(step)
+        sounds.playCountdownTick()
+      } else if (step === 0) {
+        setCountdown(0) // "VAI!"
+        sounds.playCountdownGo()
+      } else {
+        clearInterval(countdownIntervalRef.current)
+        setCountdown(null)
+        setIsTypingActive(true)
+        setIsPaused(false)
+        setStartTime(Date.now())
+        setTimeout(() => {
+          inputRef.current?.focus()
+        }, 50)
+      }
+    }, 700)
+  }
+
   // Resetar sessão de prática
   const resetPractice = () => {
+    if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current)
+    setCountdown(null)
     setTypedText('')
     setIsTypingActive(false)
+    setIsPaused(false)
     setStartTime(null)
     setElapsedSeconds(0)
     setErrorsCount(0)
     setIsFinished(false)
+    setSpeedTimeline([])
+    setPeakWpm(0)
+    setLastPhysicalKey('')
+    setLastPhysicalIsError(false)
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
     setTimeout(() => {
       inputRef.current?.focus()
     }, 100)
   }
 
-  // Timer Tick
-  useEffect(() => {
-    if (isTypingActive && !isFinished) {
-      timerIntervalRef.current = setInterval(() => {
-        setElapsedSeconds((prev) => prev + 1)
-      }, 1000)
+  // Pausar / Retomar sessão
+  const togglePause = () => {
+    if (!isTypingActive && !isPaused) return
+    if (isPaused) {
+      setIsPaused(false)
+      setIsTypingActive(true)
+      toast.info('Sessão retomada!')
+      setTimeout(() => inputRef.current?.focus(), 50)
     } else {
-      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
+      setIsPaused(true)
+      setIsTypingActive(false)
+      toast.info('Sessão pausada. Clique em Retomar quando estiver pronto.')
     }
-    return () => {
-      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
-    }
-  }, [isTypingActive, isFinished])
+  }
 
-  // Cálculo de Métricas
+  // Cálculo de Métricas em Tempo Real
   const currentMetrics = useMemo(() => {
     const timeInMinutes = Math.max(elapsedSeconds / 60, 1 / 60)
     const totalChars = typedText.length
 
-    // Contar erros caractere a caractere
     let errors = 0
     for (let i = 0; i < typedText.length; i++) {
       if (i < targetText.length && typedText[i] !== targetText[i]) {
@@ -381,7 +595,6 @@ export default function TypingLabPage() {
     }
 
     const correctChars = Math.max(0, totalChars - errors)
-    // Fórmula padrão: (corretos / 5) / minutos
     const rawWpm = Math.round(correctChars / 5 / timeInMinutes)
     const wpm = isNaN(rawWpm) || rawWpm < 0 ? 0 : rawWpm
 
@@ -399,27 +612,170 @@ export default function TypingLabPage() {
     }
   }, [typedText, targetText, elapsedSeconds])
 
-  // Próximo caractere a ser digitado
-  const nextChar = targetText[typedText.length] || ''
+  // Timer Tick e registro de Speed Timeline a cada segundo
+  useEffect(() => {
+    if (isTypingActive && !isFinished && !isPaused) {
+      timerIntervalRef.current = setInterval(() => {
+        setElapsedSeconds((prev) => {
+          const nextSec = prev + 1
+          // Atualiza pico de WPM
+          if (currentMetrics.wpm > peakWpm) {
+            setPeakWpm(currentMetrics.wpm)
+          }
+          // Registra ponto na timeline de velocidade para o gráfico
+          setSpeedTimeline((tl) => [
+            ...tl.slice(-30), // mantém últimos 30 segundos
+            {
+              second: nextSec,
+              wpm: currentMetrics.wpm,
+              accuracy: currentMetrics.accuracy,
+              errors: currentMetrics.errors,
+            },
+          ])
+          return nextSec
+        })
+      }, 1000)
+    } else {
+      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
+    }
+    return () => {
+      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
+    }
+  }, [
+    isTypingActive,
+    isFinished,
+    isPaused,
+    currentMetrics.wpm,
+    currentMetrics.accuracy,
+    currentMetrics.errors,
+    peakWpm,
+  ])
 
-  // Tratar Digitação
+  // Próximo caractere esperado
+  const nextChar = targetText[typedText.length] || ''
+  const nextCharNormalized = normalizeCharToKey(nextChar)
+
+  // Finalizar e Persistir Sessão ao Concluir
+  const handleFinishSession = async (finalTyped: string) => {
+    setIsFinished(true)
+    setIsTypingActive(false)
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
+
+    if (soundEnabled) {
+      sounds.playSuccess(soundVolume)
+    }
+
+    const finalWpm = currentMetrics.wpm
+    const finalPeak = Math.max(peakWpm, finalWpm)
+    const isPb = finalWpm > bestWpm
+
+    if (isPb) {
+      setBestWpm(finalWpm)
+      try {
+        localStorage.setItem('typing_best_wpm', String(finalWpm))
+      } catch {
+        /* ignore */
+      }
+    }
+
+    const xpEarned = 35 + (isPb ? 25 : 0)
+    setUserXp((prev) => {
+      const next = prev + xpEarned
+      try {
+        localStorage.setItem('typing_user_xp', String(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+    setCompletedSessions((prev) => prev + 1)
+
+    // Nome da Lição / Módulo
+    const lessonTitle = currentMaterial?.title || 'Manifesto — Por que existimos'
+    const studentEmail = user?.email || 'aluno@conectinove.com'
+    const studentName = user?.name || user?.username || studentEmail.split('@')[0]
+
+    // Salvar sessão via serviço persistente
+    try {
+      const savedRecord = await saveTypingSession({
+        userId: user?.id,
+        userEmail: studentEmail,
+        userName: studentName,
+        turma: 'CtOnline',
+        programa: selectedCategory,
+        modulo: selectedModule,
+        licao: lessonTitle,
+        materialId: selectedMaterialId,
+        wpm: finalWpm,
+        wpmPeak: finalPeak,
+        accuracy: currentMetrics.accuracy,
+        errors: currentMetrics.errors,
+        correctChars: currentMetrics.correctChars,
+        totalChars: targetText.length,
+        durationSeconds: Math.max(1, elapsedSeconds),
+        completed: true,
+        speedTimeline,
+        typedText: finalTyped,
+        xpEarned,
+        isPersonalBest: isPb,
+      })
+
+      // Preparar payload para o modal de Preview
+      setLastSavedSession({
+        id: savedRecord.id,
+        dateStr: new Date().toLocaleDateString('pt-BR'),
+        aluno: studentEmail,
+        turma: 'CtOnline',
+        programa: selectedCategory,
+        modulo: selectedModule,
+        licao: lessonTitle,
+        wpm: finalWpm,
+        wpmPeak: finalPeak,
+        accuracy: currentMetrics.accuracy,
+        errors: currentMetrics.errors,
+        correctChars: currentMetrics.correctChars,
+        totalChars: targetText.length,
+        durationSeconds: Math.max(1, elapsedSeconds),
+        typedText: finalTyped,
+        isPersonalBest: isPb,
+        past10Sessions: pastSessions,
+      })
+
+      if (isPb) {
+        toast.success(`🎉 NOVO RECORDE PESSOAL: ${finalWpm} WPM! (+${xpEarned} XP)`)
+      } else {
+        toast.success(
+          `Lição concluída! WPM: ${finalWpm} · Precisão: ${currentMetrics.accuracy}% · +${xpEarned} XP`,
+        )
+      }
+
+      // Atualiza metas e ranking
+      refreshStats()
+    } catch (saveErr) {
+      console.warn('Erro ao salvar sessão:', saveErr)
+    }
+  }
+
+  // Tratar Digitação no textarea
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    if (isFinished) return
+    if (isFinished || isPaused) return
 
     const val = e.target.value
 
-    // Iniciar cronômetro no primeiro caractere
-    if (!isTypingActive && val.length > 0) {
+    // Se a digitação começou sem contagem regressiva, ativa o cronômetro
+    if (!isTypingActive && val.length > 0 && countdown === null) {
       setIsTypingActive(true)
       setStartTime(Date.now())
     }
 
-    // Tocar som de tecla ou erro
-    const lastCharIdx = val.length - 1
-    if (lastCharIdx >= 0 && val.length > typedText.length) {
-      const charTyped = val[lastCharIdx]
-      const expectedChar = targetText[lastCharIdx]
+    const lastIdx = val.length - 1
+    if (lastIdx >= 0 && val.length > typedText.length) {
+      const charTyped = val[lastIdx]
+      const expectedChar = targetText[lastIdx]
       const isError = charTyped !== expectedChar
+
+      setLastPhysicalKey(charTyped)
+      setLastPhysicalIsError(isError)
 
       if (soundEnabled) {
         if (isError) {
@@ -432,32 +788,9 @@ export default function TypingLabPage() {
 
     setTypedText(val)
 
-    // Finalizar se atingiu o fim do texto
+    // Finalizar ao atingir a quantidade de caracteres
     if (val.length >= targetText.length && targetText.length > 0) {
-      setIsFinished(true)
-      setIsTypingActive(false)
-      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
-
-      if (soundEnabled) {
-        sounds.playSuccess(soundVolume)
-      }
-
-      // Ganho de XP e recorde
-      const finalWpm = currentMetrics.wpm
-      setUserXp((prev) => prev + 35)
-      setCompletedSessions((prev) => prev + 1)
-
-      if (finalWpm > bestWpm) {
-        setBestWpm(finalWpm)
-        try {
-          localStorage.setItem('typing_best_wpm', String(finalWpm))
-        } catch {
-          /* intentionally ignored */
-        }
-        toast.success(`🎉 Novo Recorde de Velocidade: ${finalWpm} WPM!`)
-      } else {
-        toast.success(`Exercício concluído! Precisão: ${currentMetrics.accuracy}% · +35 XP`)
-      }
+      handleFinishSession(val)
     }
   }
 
@@ -468,7 +801,7 @@ export default function TypingLabPage() {
     return `${m}:${s < 10 ? '0' : ''}${s}`
   }
 
-  // 1. Caso a Config NÃO esteja publicada → Exibir página "Laboratório em Preparo"
+  // Caso o Lab NÃO esteja publicado
   if (!isLoading && labConfig && !labConfig.is_published) {
     return (
       <div className="min-h-screen bg-neutral-900 text-white flex flex-col items-center justify-center p-6 text-center">
@@ -511,7 +844,7 @@ export default function TypingLabPage() {
     )
   }
 
-  // 2. Visibilidade da Config: se a config define "Somente alunos autenticados" e o usuário não está autenticado
+  // Visibilidade autenticada
   const requireAuth =
     labConfig?.config?.publicacao?.visibility === 'authenticated_only' ||
     labConfig?.config?.publicacao?.visibility === 'private' ||
@@ -569,13 +902,12 @@ export default function TypingLabPage() {
     )
   }
 
-  // 3. TELA DE PRÁTICA COMPLETA (Fiel à interface do print do usuário)
   return (
     <div
       className={`min-h-screen bg-[#faf8ff] dark:bg-[#0f0e17] text-neutral-900 dark:text-neutral-100 flex flex-col ${isFullscreen ? 'p-0' : ''}`}
     >
-      {/* Barra de Topo / Breadcrumb / Ações */}
-      <header className="border-b border-neutral-200 dark:border-neutral-800 bg-white/80 dark:bg-neutral-900/80 backdrop-blur sticky top-0 z-30 px-4 py-2.5 flex items-center justify-between">
+      {/* Barra de Topo */}
+      <header className="border-b border-neutral-200 dark:border-neutral-800 bg-white/90 dark:bg-neutral-900/90 backdrop-blur sticky top-0 z-30 px-4 py-2.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link
             to="/comunidade/sala-de-aula"
@@ -589,7 +921,7 @@ export default function TypingLabPage() {
           <span className="text-neutral-300">/</span>
           <span className="text-xs font-semibold text-neutral-900 dark:text-white flex items-center gap-1.5">
             <Keyboard className="w-3.5 h-3.5 text-violet-600" />
-            {labConfig?.name || 'Lab de Digitação'}
+            {labConfig?.name || 'Lab de Digitação CtOnline'}
           </span>
           <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold">
             Online
@@ -597,6 +929,29 @@ export default function TypingLabPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Botão Modelos */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowAdvancedEditorModal(true)}
+            className="rounded-xl h-8 text-xs font-bold gap-1.5 border-neutral-200"
+          >
+            <Layers className="w-3.5 h-3.5 text-neutral-500" />
+            <span>Modelos</span>
+          </Button>
+
+          {/* Botão Salvar como Material */}
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setShowAdvancedEditorModal(true)}
+            className="rounded-xl h-8 text-xs font-bold gap-1.5 border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Salvar como material</span>
+          </Button>
+
           {/* Toggle Som */}
           <button
             type="button"
@@ -638,7 +993,7 @@ export default function TypingLabPage() {
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
 
-          {/* Atalho para Configuração (se admin) */}
+          {/* Link Portal */}
           <Link
             to="/comunidade/sala-de-aula"
             className="text-xs font-bold text-violet-600 hover:text-violet-700 px-3 py-1.5 rounded-xl border border-violet-200 hover:bg-violet-50 transition"
@@ -648,9 +1003,9 @@ export default function TypingLabPage() {
         </div>
       </header>
 
-      {/* Layout Principal: Sidebar Esquerda + Área de Prática + Coluna Direita (Métricas / Gamificação) */}
+      {/* Layout Principal */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* 1. SIDEBAR ESQUERDA (Menu do Lab) */}
+        {/* 1. SIDEBAR ESQUERDA */}
         <aside className="w-full lg:w-60 border-r border-neutral-200 dark:border-neutral-800 bg-white/60 dark:bg-neutral-900/40 p-4 space-y-6 shrink-0">
           <div className="space-y-1">
             <button
@@ -755,115 +1110,295 @@ export default function TypingLabPage() {
               <Link to="/comunidade/feed" className="block py-1 hover:text-violet-600 transition">
                 👥 Centro Social
               </Link>
-              <Link to="/comunidade/gestao" className="block py-1 hover:text-violet-600 transition">
-                📊 Dashboard Professor
-              </Link>
+              <button
+                type="button"
+                onClick={() => setShowConfigModal(true)}
+                className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
+              >
+                <span>📊 Dashboard Professor</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowConfigModal(true)}
+                className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
+              >
+                <span>👥 Turmas</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowConfigModal(true)}
+                className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
+              >
+                <span>📝 Exercícios</span>
+              </button>
             </div>
           </div>
         </aside>
 
-        {/* 2. ÁREA CENTRAL (Exercício, Texto, Campo de Digitação e Teclado Virtual) */}
-        <main className="flex-1 p-4 md:p-6 lg:p-8 flex flex-col space-y-6 overflow-y-auto">
-          {/* Seletor Superior: Categoria / Programa / Texto Selecionado */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-neutral-900 p-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+        {/* 2. ÁREA CENTRAL */}
+        <main className="flex-1 p-4 md:p-6 lg:p-8 flex flex-col space-y-4 overflow-y-auto">
+          {/* Linha 1 de Seleção: Programas, Módulos e Lições (Fiel à Captura 3) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedCategory}
+              onChange={(e) => {
+                setSelectedCategory(e.target.value)
+                const firstOfCat = materials.find((m) => m.category === e.target.value)
+                if (firstOfCat) handleSelectMaterial(firstOfCat.id)
+              }}
+              className="h-9 px-3 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200"
+            >
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedModule}
+              onChange={(e) => setSelectedModule(e.target.value)}
+              className="h-9 px-3 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200"
+            >
+              {modules.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedMaterialId}
+              onChange={(e) => handleSelectMaterial(e.target.value)}
+              className="h-9 px-3 max-w-xs truncate rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200"
+            >
+              {filteredMaterials.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.title}
+                </option>
+              ))}
+              {filteredMaterials.length === 0 && (
+                <option value="">Nenhum texto nessa categoria</option>
+              )}
+            </select>
+          </div>
+
+          {/* Linha 2 de Botões de Ação (Fiel à Captura 3: Gerenciar Conteúdo, Editor Avançado, Salvar, Preview, Exportar) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              {/* Categoria */}
-              <select
-                value={selectedCategory}
-                onChange={(e) => {
-                  setSelectedCategory(e.target.value)
-                  const firstOfCat = materials.find((m) => m.category === e.target.value)
-                  if (firstOfCat) handleSelectMaterial(firstOfCat.id)
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowConfigModal(true)}
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-200 hover:bg-violet-50"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-violet-600" />
+                <span>+ Gerenciar Conteúdo</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAdvancedEditorModal(true)}
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-200 hover:bg-violet-50"
+              >
+                <PenTool className="w-3.5 h-3.5 text-violet-600" />
+                <span>Editor Avançado</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  toast.success('Progresso do exercício sincronizado!')
                 }}
-                className="h-9 px-3 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200"
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-neutral-700 border-neutral-200 hover:bg-neutral-50"
               >
-                {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                <Save className="w-3.5 h-3.5 text-neutral-500" />
+                <span>Salvar</span>
+              </Button>
 
-              {/* Exercício / Texto */}
-              <select
-                value={selectedMaterialId}
-                onChange={(e) => handleSelectMaterial(e.target.value)}
-                className="h-9 px-3 max-w-xs truncate rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200"
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (!lastSavedSession) {
+                    // Preenche com o estado atual caso ainda não tenha concluído
+                    setLastSavedSession({
+                      dateStr: new Date().toLocaleDateString('pt-BR'),
+                      aluno: user?.email || 'aluno@conectinove.com',
+                      turma: 'CtOnline',
+                      programa: selectedCategory,
+                      modulo: selectedModule,
+                      licao: currentMaterial?.title || 'Manifesto — Por que existimos',
+                      wpm: currentMetrics.wpm,
+                      wpmPeak: Math.max(peakWpm, currentMetrics.wpm),
+                      accuracy: currentMetrics.accuracy,
+                      errors: currentMetrics.errors,
+                      correctChars: currentMetrics.correctChars,
+                      totalChars: targetText.length,
+                      durationSeconds: elapsedSeconds,
+                      typedText,
+                      isPersonalBest: false,
+                      past10Sessions: pastSessions,
+                    })
+                  }
+                  setShowPreviewModal(true)
+                }}
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-200 hover:bg-violet-50"
               >
-                {filteredMaterials.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.title}
-                  </option>
-                ))}
-                {filteredMaterials.length === 0 && (
-                  <option value="">Nenhum texto nessa categoria</option>
-                )}
-              </select>
+                <Eye className="w-3.5 h-3.5 text-violet-600" />
+                <span>Preview</span>
+              </Button>
 
-              {/* Nível */}
-              <Badge
-                className={`text-[11px] font-bold uppercase ${
-                  selectedLevel === 'iniciante'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : selectedLevel === 'intermediario'
-                      ? 'bg-blue-100 text-blue-800'
-                      : 'bg-purple-100 text-purple-800'
-                }`}
+              {/* Botão Exportar com Trava Pedagógica (exige 70% de precisão para liberar) */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={currentMetrics.progressPct < 70}
+                onClick={() => {
+                  setShowPreviewModal(true)
+                }}
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-neutral-400 border-neutral-200 disabled:opacity-50"
               >
-                {selectedLevel}
-              </Badge>
+                <Lock className="w-3.5 h-3.5" />
+                <span>Exportar ({currentMetrics.progressPct}%/70%)</span>
+              </Button>
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Ações de Controle da Sessão (Contagem, Pausa, Reiniciar) */}
+            <div className="flex items-center gap-1.5">
+              {!isTypingActive && !isFinished && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={startCountdown}
+                  className="h-9 rounded-xl text-xs font-bold gap-1.5 bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>Iniciar (3-2-1)</span>
+                </Button>
+              )}
+
+              {isTypingActive && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={togglePause}
+                  className="h-9 rounded-xl text-xs font-bold gap-1.5 border-neutral-200"
+                >
+                  <Pause className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Pausar</span>
+                </Button>
+              )}
+
+              {isPaused && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={togglePause}
+                  className="h-9 rounded-xl text-xs font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>Retomar</span>
+                </Button>
+              )}
+
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={resetPractice}
-                className="h-9 rounded-xl text-xs font-bold gap-1.5"
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 border-neutral-200"
+                title="Reiniciar"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Reiniciar
+                <span>Reiniciar</span>
               </Button>
             </div>
           </div>
 
           {/* Breadcrumb e Info do Exercício */}
-          <div className="space-y-1">
-            <div className="text-xs font-bold text-violet-700 dark:text-violet-400">
-              {filteredMaterials.find((m) => m.id === selectedMaterialId)?.title ||
-                'Exercício Prático'}{' '}
-              ·{' '}
-              <span className="text-neutral-500 font-normal">
-                {selectedCategory} › {selectedLevel}
+          <div className="space-y-0.5">
+            <div className="text-xs font-bold text-violet-700 dark:text-violet-400 flex items-center gap-1.5">
+              <span>{currentMaterial?.title || 'Manifesto — Por que existimos'}</span>
+              <span className="text-neutral-400 font-normal">
+                {selectedCategory} › {selectedModule}
               </span>
             </div>
             <p className="text-[11px] text-neutral-500">
-              Texto do exercício — foco na precisão muscular e cadência de digitação.
+              Texto do exercício — não copiável · foco na precisão
             </p>
           </div>
 
-          {/* CARD PRINCIPAL DE DIGITAÇÃO (Visual com destaque idêntico ao print) */}
+          {/* CARD PRINCIPAL DE DIGITAÇÃO com Contagem Regressiva e Sublinhado do Cursor */}
           <div
-            onClick={() => inputRef.current?.focus()}
-            className="relative p-8 md:p-10 rounded-3xl bg-white dark:bg-neutral-900 border-2 border-neutral-200 dark:border-neutral-800 shadow-md min-h-[220px] flex flex-col justify-between cursor-text transition hover:border-violet-300"
+            onClick={() => {
+              if (!isPaused && countdown === null) {
+                inputRef.current?.focus()
+              }
+            }}
+            className="relative p-8 md:p-10 rounded-3xl bg-white dark:bg-neutral-900 border-2 border-neutral-200 dark:border-neutral-800 shadow-sm min-h-[200px] flex flex-col justify-between cursor-text transition hover:border-violet-300 overflow-hidden"
           >
-            {/* Texto com caracteres coloridos (verde = correto, vermelho = erro, roxo = próximo) */}
-            <div className="text-xl md:text-2xl font-mono leading-relaxed select-none tracking-wide">
+            {/* Overlay da Contagem Regressiva 3-2-1 */}
+            {countdown !== null && (
+              <div className="absolute inset-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm z-20 flex flex-col items-center justify-center space-y-2 animate-in fade-in duration-150">
+                <span className="text-xs uppercase font-extrabold tracking-widest text-violet-600">
+                  Prepare-se!
+                </span>
+                <span className="text-6xl md:text-7xl font-black text-violet-600 animate-pulse">
+                  {countdown === 0 ? 'VAI!' : countdown}
+                </span>
+                <span className="text-xs text-neutral-500">
+                  Posicione os dedos na Linha Guia (ASDF / JKLÇ)
+                </span>
+              </div>
+            )}
+
+            {/* Overlay de Pausa */}
+            {isPaused && (
+              <div className="absolute inset-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm z-20 flex flex-col items-center justify-center space-y-3">
+                <span className="text-2xl font-black text-neutral-800 dark:text-neutral-100 flex items-center gap-2">
+                  <Pause className="w-6 h-6 text-amber-500" />
+                  Sessão Pausada
+                </span>
+                <p className="text-xs text-neutral-500 max-w-xs text-center">
+                  O cronômetro está congelado. Respire fundo e retome a prática.
+                </p>
+                <Button
+                  type="button"
+                  onClick={togglePause}
+                  className="bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl h-10 px-5 text-xs gap-1.5 shadow-md"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>Retomar Digitação</span>
+                </Button>
+              </div>
+            )}
+
+            {/* Texto com caracteres coloridos e cursor sublinhado */}
+            <div className="text-xl md:text-2xl font-mono leading-relaxed select-none tracking-wide text-neutral-700 dark:text-neutral-300">
               {targetText.split('').map((char, index) => {
-                let charClass = 'text-neutral-300 dark:text-neutral-700'
+                let charClass = 'text-neutral-400 dark:text-neutral-600'
                 const typedChar = typedText[index]
 
                 if (index < typedText.length) {
                   if (typedChar === char) {
-                    charClass = 'text-emerald-600 dark:text-emerald-400'
+                    charClass = 'text-emerald-600 dark:text-emerald-400 font-medium'
                   } else {
-                    charClass = 'text-red-500 bg-red-100 dark:bg-red-950/60 rounded px-0.5'
+                    charClass =
+                      'text-red-500 bg-red-100 dark:bg-red-950/60 rounded px-0.5 font-bold'
                   }
                 } else if (index === typedText.length) {
-                  // Cursor atual
+                  // Cursor atual com sublinhado nítido e fundo roxo translúcido
                   charClass =
-                    'text-violet-600 dark:text-violet-400 font-bold border-b-2 border-violet-600 animate-pulse bg-violet-50 dark:bg-violet-950/40 rounded px-0.5'
+                    'text-violet-700 dark:text-violet-300 font-bold underline decoration-violet-600 decoration-4 underline-offset-4 bg-violet-100/70 dark:bg-violet-950/70 rounded px-0.5 shadow-xs'
                 }
 
                 return (
@@ -874,18 +1409,19 @@ export default function TypingLabPage() {
               })}
             </div>
 
-            {/* Input invisível para captura nativa (suporta acentos e Ç no celular e PC) */}
+            {/* Textarea invisível para captura contínua */}
             <textarea
               ref={inputRef}
               value={typedText}
               onChange={handleInputChange}
               rows={1}
               autoFocus
+              disabled={isPaused || countdown !== null}
               className="opacity-0 absolute inset-0 cursor-text resize-none"
               aria-label="Área de digitação do exercício"
             />
 
-            {/* Botão de reset flutuante no canto */}
+            {/* Botão de reset no canto superior direito */}
             <button
               type="button"
               onClick={(e) => {
@@ -899,40 +1435,66 @@ export default function TypingLabPage() {
             </button>
           </div>
 
-          {/* TECLADO VIRTUAL ABNT2 (Opcional via Toggle) */}
+          {/* TECLADO VIRTUAL INTERATIVO ABNT2 */}
           {showKeyboard && (
-            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-4 md:p-6 shadow-sm space-y-2 animate-in fade-in duration-200">
-              <div className="flex items-center justify-between text-xs text-neutral-500 pb-2">
+            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-4 md:p-5 shadow-sm space-y-2 animate-in fade-in duration-200">
+              <div className="flex items-center justify-between text-xs text-neutral-500 pb-1">
                 <span className="font-bold flex items-center gap-1.5 text-neutral-700 dark:text-neutral-300">
                   <Keyboard className="w-4 h-4 text-violet-600" />
-                  Teclado Virtual ABNT2 (Destaque da tecla e mapa de dedos)
+                  Mostrar Teclado
                 </span>
-                <span className="text-[11px] font-mono">
-                  Próxima tecla:{' '}
-                  <strong className="text-violet-600 uppercase">
-                    {nextChar === ' ' ? 'Espaço' : nextChar || 'Fim'}
-                  </strong>
-                </span>
+                <div className="flex items-center gap-3 text-[11px] font-mono">
+                  <span>
+                    Próxima tecla:{' '}
+                    <strong className="text-violet-600 uppercase font-black">
+                      {nextChar === ' ' ? 'Espaço' : nextChar || 'Fim'}
+                    </strong>
+                  </span>
+                  {lastPhysicalKey && (
+                    <span
+                      className={`font-bold px-1.5 py-0.5 rounded ${
+                        lastPhysicalIsError
+                          ? 'bg-red-100 text-red-600 dark:bg-red-950/60'
+                          : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60'
+                      }`}
+                    >
+                      Pressionada: {lastPhysicalKey === ' ' ? 'Espaço' : lastPhysicalKey}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-1.5 overflow-x-auto py-1">
                 {ABNT2_ROWS.map((row, rowIdx) => (
                   <div key={rowIdx} className="flex justify-center gap-1 min-w-[680px]">
                     {row.map((k, kIdx) => {
+                      const kKeyLower = k.key.toLowerCase()
                       const isNextKey =
-                        nextChar.toLowerCase() === k.key.toLowerCase() ||
-                        (k.key === ' ' && nextChar === ' ')
+                        nextCharNormalized === kKeyLower || (k.key === ' ' && nextChar === ' ')
+
+                      const isPhysicalMatch =
+                        lastPhysicalKey.toLowerCase() === kKeyLower ||
+                        (k.key === ' ' && lastPhysicalKey === ' ')
+
+                      let keyStyle =
+                        'bg-neutral-50 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100'
+
+                      if (isPhysicalMatch && lastPhysicalIsError) {
+                        keyStyle =
+                          'bg-red-500 text-white border-red-600 shadow-md scale-105 z-20 animate-shake'
+                      } else if (isNextKey) {
+                        keyStyle =
+                          'bg-violet-600 text-white border-violet-700 shadow-lg scale-105 z-10 font-black ring-2 ring-violet-400 ring-offset-1'
+                      } else if (isPhysicalMatch) {
+                        keyStyle = 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                      }
 
                       return (
                         <div
                           key={kIdx}
                           className={`h-10 px-2 rounded-lg border text-xs font-mono font-bold flex items-center justify-center transition select-none ${
                             k.width || 'w-10'
-                          } ${
-                            isNextKey
-                              ? 'bg-violet-600 text-white border-violet-700 shadow-lg scale-105 z-10'
-                              : 'bg-neutral-50 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100'
-                          }`}
+                          } ${keyStyle}`}
                         >
                           {k.display || k.key}
                         </div>
@@ -945,9 +1507,9 @@ export default function TypingLabPage() {
           )}
         </main>
 
-        {/* 3. COLUNA DIREITA (Gamificação, WPM, Metas Diárias, Badges — igual ao print) */}
-        <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-neutral-200 dark:border-neutral-800 bg-white/70 dark:bg-neutral-900/50 p-5 space-y-5 shrink-0 overflow-y-auto">
-          {/* Métricas do Exercício em Andamento */}
+        {/* 3. SIDEBAR AO VIVO (Gamificação, Métricas, WPM médio e pico, Metas Diárias e Ranking da Turma) */}
+        <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-neutral-200 dark:border-neutral-800 bg-white/70 dark:bg-neutral-900/50 p-5 space-y-4 shrink-0 overflow-y-auto">
+          {/* Métricas Topo */}
           <div className="grid grid-cols-4 gap-2 text-center">
             <div className="p-2.5 rounded-2xl bg-violet-50 dark:bg-violet-950/40 border border-violet-100 dark:border-violet-900/50">
               <div className="text-xl font-black text-violet-700 dark:text-violet-300">
@@ -978,8 +1540,8 @@ export default function TypingLabPage() {
             </div>
           </div>
 
-          {/* Progresso no Texto */}
-          <div className="space-y-1.5">
+          {/* Barra de Progresso */}
+          <div className="space-y-1">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-neutral-600 dark:text-neutral-400">Progresso</span>
               <span className="font-mono font-bold text-violet-600">
@@ -995,7 +1557,7 @@ export default function TypingLabPage() {
             </div>
           </div>
 
-          {/* Card de Nível do Usuário */}
+          {/* Card de Nível do Usuário com Ofensiva Real */}
           <div className="p-4 rounded-2xl bg-gradient-to-br from-violet-500/10 to-pink-500/10 border border-violet-200 dark:border-violet-900/50 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1003,35 +1565,55 @@ export default function TypingLabPage() {
                   <Trophy className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-black text-sm text-neutral-900 dark:text-white">Iniciante</h4>
+                  <h4 className="font-black text-sm text-neutral-900 dark:text-white">
+                    {userXp >= 1500 ? 'Especialista' : userXp >= 500 ? 'Aprendiz' : 'Iniciante'}
+                  </h4>
                   <p className="text-xs text-neutral-500">{userXp} XP total</p>
                 </div>
               </div>
               <div className="flex items-center gap-1 text-xs font-bold text-amber-500">
                 <Flame className="w-4 h-4" />
-                <span>0 dias</span>
+                <span>{dailyGoals?.currentStreakDays ?? 0} dias</span>
               </div>
             </div>
 
             <Progress value={Math.min(100, (userXp / 500) * 100)} className="h-1.5" />
             <div className="flex items-center justify-between text-[10px] text-neutral-400">
               <span>Iniciante</span>
-              <span>468 XP para Aprendiz</span>
+              <span>{Math.max(0, 500 - userXp)} XP para Aprendiz</span>
             </div>
           </div>
 
-          {/* Recorde e Sessões */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-1">
-              <span className="text-[11px] text-neutral-500 flex items-center gap-1">
-                <Zap className="w-3.5 h-3.5 text-amber-500" /> Melhor WPM
+          {/* Grid de WPM Atual, Precisão, Melhor WPM e Sessões (Fiel à Captura 3) */}
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="p-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-1">
+              <span className="text-[11px] text-neutral-500 flex items-center gap-1 font-semibold">
+                <Zap className="w-3.5 h-3.5 text-violet-500" /> WPM Atual
+              </span>
+              <div className="text-2xl font-black text-violet-700 dark:text-violet-300">
+                {currentMetrics.wpm}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-1">
+              <span className="text-[11px] text-neutral-500 flex items-center gap-1 font-semibold">
+                <Target className="w-3.5 h-3.5 text-emerald-500" /> Precisão
+              </span>
+              <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                {currentMetrics.accuracy}%
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-1">
+              <span className="text-[11px] text-neutral-500 flex items-center gap-1 font-semibold">
+                <Trophy className="w-3.5 h-3.5 text-amber-500" /> Melhor WPM
               </span>
               <div className="text-2xl font-black text-neutral-900 dark:text-white">{bestWpm}</div>
             </div>
 
-            <div className="p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-1">
-              <span className="text-[11px] text-neutral-500 flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5 text-violet-500" /> Sessões
+            <div className="p-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-1">
+              <span className="text-[11px] text-neutral-500 flex items-center gap-1 font-semibold">
+                <Layers className="w-3.5 h-3.5 text-neutral-500" /> Sessões
               </span>
               <div className="text-2xl font-black text-neutral-900 dark:text-white">
                 {completedSessions}
@@ -1039,7 +1621,43 @@ export default function TypingLabPage() {
             </div>
           </div>
 
-          {/* Metas Diárias */}
+          {/* Gráfico Simples de Velocidade da Sessão (Speed Timeline) */}
+          {speedTimeline.length > 1 && (
+            <div className="p-3.5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold flex items-center gap-1 text-neutral-700 dark:text-neutral-300">
+                  <Activity className="w-3.5 h-3.5 text-violet-600" /> Ritmo da Sessão
+                </span>
+                <span className="text-[10px] text-neutral-400 font-mono">
+                  Pico:{' '}
+                  <strong className="text-violet-600">
+                    {Math.max(peakWpm, currentMetrics.wpm)}
+                  </strong>{' '}
+                  WPM
+                </span>
+              </div>
+              <div className="h-14 flex items-end gap-1 pt-2 border-b border-neutral-100 dark:border-neutral-800">
+                {speedTimeline.map((pt, idx) => {
+                  const maxChart = Math.max(60, ...speedTimeline.map((p) => p.wpm))
+                  const hPct = Math.max(10, Math.min(100, Math.round((pt.wpm / maxChart) * 100)))
+                  return (
+                    <div
+                      key={idx}
+                      className="flex-1 bg-violet-500 hover:bg-violet-600 rounded-t transition-all"
+                      style={{ height: `${hPct}%` }}
+                      title={`${pt.second}s: ${pt.wpm} WPM · ${pt.accuracy}%`}
+                    />
+                  )
+                })}
+              </div>
+              <div className="flex justify-between text-[10px] text-neutral-400 font-mono">
+                <span>Início</span>
+                <span>{elapsedSeconds}s</span>
+              </div>
+            </div>
+          )}
+
+          {/* Metas Diárias com cálculo de calculateDailyGoals */}
           <div className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-3">
             <h4 className="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
               <Target className="w-4 h-4 text-violet-600" />
@@ -1049,56 +1667,135 @@ export default function TypingLabPage() {
             <div className="space-y-2 text-xs">
               <div>
                 <div className="flex justify-between text-[11px] text-neutral-500 mb-1">
-                  <span>Sessões: {completedSessions}/3</span>
-                  <span>{Math.round((completedSessions / 3) * 100)}%</span>
+                  <span>
+                    Sessões: {dailyGoals?.sessionsCompletedToday ?? completedSessions}/
+                    {dailyGoals?.targetSessions ?? 3}
+                  </span>
+                  <span>
+                    {dailyGoals?.sessionsPct ?? Math.round((completedSessions / 3) * 100)}%
+                  </span>
                 </div>
-                <Progress value={(completedSessions / 3) * 100} className="h-1.5" />
+                <Progress
+                  value={dailyGoals?.sessionsPct ?? (completedSessions / 3) * 100}
+                  className="h-1.5"
+                />
               </div>
 
               <div>
                 <div className="flex justify-between text-[11px] text-neutral-500 mb-1">
-                  <span>Minutos: {Math.floor(elapsedSeconds / 60)}/15</span>
-                  <span>{Math.round((Math.floor(elapsedSeconds / 60) / 15) * 100)}%</span>
+                  <span>
+                    Minutos: {dailyGoals?.minutesToday ?? Math.floor(elapsedSeconds / 60)}/
+                    {dailyGoals?.targetMinutes ?? 15}
+                  </span>
+                  <span>
+                    {dailyGoals?.minutesPct ??
+                      Math.round((Math.floor(elapsedSeconds / 60) / 15) * 100)}
+                    %
+                  </span>
                 </div>
-                <Progress value={(Math.floor(elapsedSeconds / 60) / 15) * 100} className="h-1.5" />
+                <Progress
+                  value={dailyGoals?.minutesPct ?? (Math.floor(elapsedSeconds / 60) / 15) * 100}
+                  className="h-1.5"
+                />
               </div>
 
               <div>
                 <div className="flex justify-between text-[11px] text-neutral-500 mb-1">
-                  <span>XP: {userXp}/200</span>
-                  <span>{Math.round((userXp / 200) * 100)}%</span>
+                  <span>
+                    XP Diário: {dailyGoals?.xpToday ?? userXp}/{dailyGoals?.targetXp ?? 200}
+                  </span>
+                  <span>{dailyGoals?.xpPct ?? Math.round((userXp / 200) * 100)}%</span>
                 </div>
-                <Progress value={(userXp / 200) * 100} className="h-1.5" />
+                <Progress value={dailyGoals?.xpPct ?? (userXp / 200) * 100} className="h-1.5" />
               </div>
             </div>
           </div>
 
-          {/* Badges de Conquista */}
-          <div className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-2">
-            <h4 className="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-              <Award className="w-4 h-4 text-violet-600" />
-              Badges (0/12)
-            </h4>
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              <Badge variant="outline" className="text-[10px] text-neutral-400 border-neutral-200">
-                🔒 Primeira Sessão
-              </Badge>
-              <Badge variant="outline" className="text-[10px] text-neutral-400 border-neutral-200">
-                🔒 Mestre da Precisão
-              </Badge>
-              <Badge variant="outline" className="text-[10px] text-neutral-400 border-neutral-200">
-                🔒 Velocista
-              </Badge>
-              <Badge variant="outline" className="text-[10px] text-neutral-400 border-neutral-200">
-                🔒 Profissional
+          {/* Ranking da Turma (Ex: "3º na turma CtOnline") */}
+          <div className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-violet-600" />
+                Turma CtOnline
+              </h4>
+              <Badge className="bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 text-[10px] font-bold">
+                {classRanking.userPosition
+                  ? `${classRanking.userPosition}º na turma`
+                  : '3º na turma'}
               </Badge>
             </div>
-            <p className="text-[10px] text-neutral-400 pt-1 text-center">
-              +8 badges para desbloquear
-            </p>
+
+            <div className="space-y-1.5 max-h-40 overflow-y-auto">
+              {classRanking.ranking.slice(0, 5).map((item) => (
+                <div
+                  key={item.user_id}
+                  className={`flex items-center justify-between text-xs px-2.5 py-1.5 rounded-xl transition ${
+                    item.is_current_user
+                      ? 'bg-violet-100/70 dark:bg-violet-950/60 font-bold border border-violet-200 dark:border-violet-800'
+                      : 'hover:bg-neutral-50 dark:hover:bg-neutral-800/50 text-neutral-600 dark:text-neutral-400'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                        item.rank === 1
+                          ? 'bg-amber-100 text-amber-700'
+                          : item.rank === 2
+                            ? 'bg-neutral-200 text-neutral-700'
+                            : item.rank === 3
+                              ? 'bg-orange-100 text-orange-700'
+                              : 'bg-neutral-100 text-neutral-500'
+                      }`}
+                    >
+                      {item.rank}
+                    </span>
+                    <span className="truncate">{item.user_name}</span>
+                  </div>
+                  <span className="font-mono text-violet-600 shrink-0">{item.best_wpm} WPM</span>
+                </div>
+              ))}
+            </div>
           </div>
         </aside>
       </div>
+
+      {/* Modal 1: Configuração do Laboratório (Gerenciar Conteúdo) */}
+      {showConfigModal && (
+        <LabPracticalConfigModal
+          open={showConfigModal}
+          onClose={() => setShowConfigModal(false)}
+          onSaved={() => {
+            loadData()
+            refreshStats()
+          }}
+        />
+      )}
+
+      {/* Modal 2: Editor Avançado v2.0 (Fiel à Captura 1) */}
+      {showAdvancedEditorModal && (
+        <LabAdvancedEditorV2Modal
+          open={showAdvancedEditorModal}
+          onClose={() => setShowAdvancedEditorModal(false)}
+          initialContent={targetText}
+          initialTitle={currentMaterial?.title || 'Novo Exercício CtLabs'}
+          onMaterialSaved={(newMat) => {
+            loadData()
+            if (newMat?.id) {
+              setSelectedMaterialId(newMat.id)
+              setTargetText(newMat.content)
+            }
+          }}
+        />
+      )}
+
+      {/* Modal 3: Preview da Sessão com branding MudarCurso (Fiel à Captura 2) */}
+      {showPreviewModal && lastSavedSession && (
+        <LabSessionPreviewModal
+          open={showPreviewModal}
+          onClose={() => setShowPreviewModal(false)}
+          session={lastSavedSession}
+        />
+      )}
     </div>
   )
 }

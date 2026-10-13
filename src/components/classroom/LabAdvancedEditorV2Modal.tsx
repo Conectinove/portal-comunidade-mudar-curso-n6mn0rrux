@@ -53,7 +53,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { toast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import { saveLabPracticeMaterial, LabPracticeMaterialRecord } from '@/services/labConfig'
 
 export type LabContextTab =

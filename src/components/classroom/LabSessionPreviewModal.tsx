@@ -24,7 +24,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { toast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import { TypingSessionRecord, sendSessionToTeacher } from '@/services/labTypingSessions'
 
 interface LabSessionPreviewModalProps {
