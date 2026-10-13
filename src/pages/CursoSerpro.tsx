@@ -42,6 +42,8 @@ import pb from '@/lib/pocketbase/client'
 import { getSerproBatchInfo, SerproBatchInfo, listVideoTestimonials } from '@/services/community'
 import type { VideoTestimonialRecord } from '@/types/community'
 import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
+import { NewsletterBand } from '@/components/common/NewsletterBand'
+import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
 
 interface Testimonial {
   name: string
@@ -1198,6 +1200,10 @@ export default function CursoSerpro() {
           </div>
         </div>
       </footer>
+
+      {/* Faixa de Newsletter e Popup de Captura / Exit Intent */}
+      <NewsletterBand />
+      <ExitIntentPopup />
     </div>
   )
 }

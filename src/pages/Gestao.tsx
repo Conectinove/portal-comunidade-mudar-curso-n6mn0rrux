@@ -25,6 +25,7 @@ import {
   RefreshCw,
   FileDown,
   MessageSquare,
+  Mail,
 } from 'lucide-react'
 import { Store } from 'lucide-react'
 import { downloadFinancialReportPdf } from '@/lib/financialPdf'
@@ -920,6 +921,8 @@ export default function Gestao() {
       list.push({ label: 'Gestão de Perfis de Usuários', active: true })
     } else if (activeTab === 'origem-cadastros') {
       list.push({ label: 'Cadastros por Origem', active: true })
+    } else if (activeTab === 'popups-lead-capture') {
+      list.push({ label: 'Popups & Captação de Leads', active: true })
     } else if (activeTab === 'onboarding') {
       list.push({ label: 'Onboarding de Alunos', active: true })
     } else if (activeTab === 'asaas') {
@@ -1160,6 +1163,15 @@ export default function Gestao() {
             >
               <TrendingUp className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
               Cadastros por Origem
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isVendedor) && (
+            <TabsTrigger
+              value="popups-lead-capture"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Mail className="h-4 w-4 text-pink-400 data-[state=active]:text-white" />
+              Popups & Leads
             </TabsTrigger>
           )}
           {isAdminMaster && (

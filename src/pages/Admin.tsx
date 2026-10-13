@@ -128,12 +128,17 @@ export default function Admin() {
   const initialTab = searchParams.get('tab') || 'matriculas'
   const [activeTab, setActiveTab] = useState<string>(initialTab)
 
+  const handleTabChange = (nextTab: string) => {
+    setActiveTab(nextTab)
+    setSearchParams({ tab: nextTab }, { replace: true })
+  }
+
   useEffect(() => {
     const tabFromUrl = searchParams.get('tab')
     if (tabFromUrl && tabFromUrl !== activeTab) {
       setActiveTab(tabFromUrl)
     }
-  }, [searchParams])
+  }, [searchParams, activeTab])
 
   // Métricas
   const [loadingStats, setLoadingStats] = useState(true)
@@ -993,14 +998,7 @@ export default function Admin() {
       </div>
 
       {/* Tabs Principais */}
-      <Tabs
-        value={activeTab}
-        onValueChange={(val) => {
-          setActiveTab(val)
-          setSearchParams({ tab: val }, { replace: true })
-        }}
-        className="space-y-4"
-      >
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
         <TabsList className="h-11 rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 overflow-x-auto max-w-full">
           <TabsTrigger
             value="matriculas"

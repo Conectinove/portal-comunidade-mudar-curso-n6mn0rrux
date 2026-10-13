@@ -8,14 +8,28 @@ import type {
 export const DEFAULT_LEAD_CAPTURE_SETTINGS: LeadCaptureSettingsRecord = {
   id: '',
   band_enabled: true,
-  band_routes: ['/catalogo', '/comunidade', '/comunidade/feed', '/cursos/:slug', '/lp/:slug'],
+  band_routes: [
+    '/catalogo',
+    '/comunidade',
+    '/comunidade/feed',
+    '/cursos/:slug',
+    '/lp/:slug',
+    '/curso/serpro',
+  ],
   band_title: 'Receba os melhores conteúdos sobre Carreiras e Tecnologia.',
   band_subtitle:
     'Inscreva-se e receba com exclusividade toda semana a MudarCurso News no seu e-mail.',
   band_button_text: 'INSCREVA–SE',
 
   popup_enabled: true,
-  popup_routes: ['/catalogo', '/comunidade', '/comunidade/feed', '/cursos/:slug', '/lp/:slug'],
+  popup_routes: [
+    '/catalogo',
+    '/comunidade',
+    '/comunidade/feed',
+    '/cursos/:slug',
+    '/lp/:slug',
+    '/curso/serpro',
+  ],
   popup_trigger: 'exit_intent',
   popup_delay_seconds: 15,
   popup_scroll_percent: 50,
@@ -151,12 +165,13 @@ export async function captureNewsletterLead(
     utm_content: utms.utm_content || '',
   }
 
-  // Tenta criar normalmente. Se o e-mail já existir, ou falhar, atualiza se possível ou registra
+  // Tenta criar normalmente com a regra de criação pública (createRule: '')
   try {
-    const created = await pb.collection('newsletter_leads').create<NewsletterLeadRecord>(recordData)
+    const created = await pb
+      .collection('newsletter_leads')
+      .create<NewsletterLeadRecord>(recordData, { requestKey: null })
     return created
   } catch (err: any) {
-    // Se e-mail já existe ou validação bateu, tenta buscar se tem sessão admin ou retorna existente
     console.warn('Tentando registrar lead:', err?.message)
     throw err
   }
@@ -198,6 +213,35 @@ export async function listNewsletterLeads(options?: {
     totalItems: result.totalItems,
     totalPages: result.totalPages,
   }
+}
+
+/**
+ * Buscar TODOS os leads capturados sem limite de paginação para exportação CSV completa,
+ * respeitando os filtros de busca e origem passados.
+ */
+export async function getAllNewsletterLeadsForExport(options?: {
+  source?: string
+  search?: string
+}): Promise<NewsletterLeadRecord[]> {
+  const filters: string[] = []
+
+  if (options?.source && options.source !== 'todos') {
+    filters.push(`source = '${options.source}'`)
+  }
+  if (options?.search && options.search.trim()) {
+    const q = options.search.trim().replace(/'/g, "\\'")
+    filters.push(
+      `(name ~ '${q}' || email ~ '${q}' || whatsapp ~ '${q}' || area_interesse ~ '${q}')`,
+    )
+  }
+
+  const result = await pb.collection('newsletter_leads').getFullList<NewsletterLeadRecord>({
+    filter: filters.length > 0 ? filters.join(' && ') : undefined,
+    sort: '-created',
+    requestKey: null,
+  })
+
+  return result
 }
 
 /**

@@ -27,6 +27,7 @@ import {
   saveLeadCaptureSettings,
   listNewsletterLeads,
   deleteNewsletterLead,
+  getAllNewsletterLeadsForExport,
   DEFAULT_LEAD_CAPTURE_SETTINGS,
 } from '@/services/leadCapture'
 import {
@@ -167,61 +168,99 @@ export const AdminLeadCapturePanel: React.FC = () => {
     }
   }
 
-  // Exportar para CSV
-  const handleExportCsv = () => {
-    if (leads.length === 0) {
-      toast({
-        title: 'Sem dados para exportar',
-        description: 'Não há leads capturados nesta visualização.',
+  const [exportingCsv, setExportingCsv] = useState(false)
+
+  // Exportar para CSV com BOM UTF-8 e colunas em português
+  const handleExportCsv = async () => {
+    setExportingCsv(true)
+    try {
+      // Busca a totalidade dos leads correspondentes aos filtros atuais (sem teto de paginação)
+      const allMatchingLeads = await getAllNewsletterLeadsForExport({
+        search: leadSearch,
+        source: sourceFilter,
       })
-      return
+
+      if (allMatchingLeads.length === 0) {
+        toast({
+          title: 'Sem dados para exportar',
+          description: 'Não há leads capturados correspondentes aos filtros ativos.',
+        })
+        return
+      }
+
+      // Colunas em português solicitadas pelo usuário:
+      // Nome, E-mail, WhatsApp, Área de Interesse, Origem, Página, Referrer, UTM Source, UTM Medium, UTM Campaign, UTM Content, UTM Term, Data
+      const headers = [
+        'Nome',
+        'E-mail',
+        'WhatsApp',
+        'Área de Interesse',
+        'Origem',
+        'Página',
+        'Referrer',
+        'UTM Source',
+        'UTM Medium',
+        'UTM Campaign',
+        'UTM Content',
+        'UTM Term',
+        'Data',
+      ]
+
+      const escapeCsvCell = (val: string | null | undefined) => {
+        if (!val) return '""'
+        const clean = String(val).replace(/"/g, '""')
+        return `"${clean}"`
+      }
+
+      const rows = allMatchingLeads.map((l) => [
+        escapeCsvCell(l.name),
+        escapeCsvCell(l.email),
+        escapeCsvCell(l.whatsapp),
+        escapeCsvCell(l.area_interesse),
+        escapeCsvCell(
+          l.source === 'faixa'
+            ? 'Faixa Newsletter'
+            : l.source === 'popup'
+              ? 'Popup Modal'
+              : l.source,
+        ),
+        escapeCsvCell(l.page),
+        escapeCsvCell(l.referrer),
+        escapeCsvCell(l.utm_source),
+        escapeCsvCell(l.utm_medium),
+        escapeCsvCell(l.utm_campaign),
+        escapeCsvCell(l.utm_content),
+        escapeCsvCell(l.utm_term),
+        escapeCsvCell(new Date(l.created).toLocaleString('pt-BR')),
+      ])
+
+      // BOM UTF-8 (\uFEFF) para abrir com acentuação correta no Microsoft Excel
+      const csvContent =
+        '\uFEFF' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n')
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.setAttribute('href', url)
+      link.setAttribute('download', `leads-mudarcurso-${new Date().toISOString().slice(0, 10)}.csv`)
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+
+      toast({
+        title: '🎉 Exportação CSV concluída!',
+        description: `${allMatchingLeads.length} leads baixados com sucesso (formato UTF-8 com separador e acentos corretos para Excel/Sheets).`,
+      })
+    } catch (err: any) {
+      console.error('Erro ao exportar CSV:', err)
+      toast({
+        title: 'Erro na exportação',
+        description: 'Não foi possível gerar o arquivo CSV dos leads.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExportingCsv(false)
     }
-
-    const headers = [
-      'Data de Captura',
-      'Nome',
-      'E-mail',
-      'WhatsApp',
-      'Canal Escolhido',
-      'Área de Interesse',
-      'Origem (Formato)',
-      'Página / Rota',
-      'UTM Source',
-      'UTM Medium',
-      'UTM Campaign',
-      'Referrer',
-    ]
-
-    const rows = leads.map((l) => [
-      new Date(l.created).toLocaleString('pt-BR'),
-      `"${(l.name || '').replace(/"/g, '""')}"`,
-      `"${(l.email || '').replace(/"/g, '""')}"`,
-      `"${(l.whatsapp || '').replace(/"/g, '""')}"`,
-      l.channel || 'email',
-      `"${(l.area_interesse || '').replace(/"/g, '""')}"`,
-      l.source || 'popup',
-      `"${(l.page || '').replace(/"/g, '""')}"`,
-      `"${(l.utm_source || '').replace(/"/g, '""')}"`,
-      `"${(l.utm_medium || '').replace(/"/g, '""')}"`,
-      `"${(l.utm_campaign || '').replace(/"/g, '""')}"`,
-      `"${(l.referrer || '').replace(/"/g, '""')}"`,
-    ])
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n')
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.setAttribute('href', url)
-    link.setAttribute('download', `leads-mudarcurso-${new Date().toISOString().slice(0, 10)}.csv`)
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
-
-    toast({
-      title: 'Exportação concluída!',
-      description: `${leads.length} leads baixados em arquivo CSV compatível com Excel/Google Sheets.`,
-    })
   }
 
   // Estatísticas calculadas
@@ -399,11 +438,16 @@ export const AdminLeadCapturePanel: React.FC = () => {
 
                 <Button
                   size="sm"
+                  disabled={exportingCsv || loadingLeads}
                   onClick={handleExportCsv}
                   className="gradient-button rounded-xl text-xs font-black gap-1.5 shadow-sm"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Exportar CSV</span>
+                  {exportingCsv ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" />
+                  )}
+                  <span>{exportingCsv ? 'Exportando...' : 'Exportar CSV'}</span>
                 </Button>
               </div>
             </div>

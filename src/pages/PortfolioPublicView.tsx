@@ -29,6 +29,8 @@ import {
   type PortfolioItemRecord,
 } from '@/services/portfolio'
 import { BrandLogo } from '@/components/common/BrandLogo'
+import { NewsletterBand } from '@/components/common/NewsletterBand'
+import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
 
 export default function PortfolioPublicView() {
   const { username } = useParams<{ username: string }>()
@@ -459,6 +461,10 @@ export default function PortfolioPublicView() {
           </div>
         </footer>
       </main>
+
+      {/* Faixa e Popup de Captação de Leads */}
+      <NewsletterBand />
+      <ExitIntentPopup />
     </div>
   )
 }
