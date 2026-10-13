@@ -29,6 +29,8 @@ import { Surface } from '@/components/community/CommunityUI'
 import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 import { MetodoMudarSection } from '@/components/classroom/MetodoMudarSection'
 import { detectTrackForCourse } from '@/components/classroom/StandardizeCatalogModal'
+import { NewsletterBand } from '@/components/common/NewsletterBand'
+import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
 import pb from '@/lib/pocketbase/client'
 import type { CourseRecord, ClassroomLessonRecord } from '@/types/community'
 import { cn } from '@/lib/utils'
@@ -734,6 +736,10 @@ export default function Catalogo() {
           </div>
         </section>
       </main>
+
+      {/* Faixa de Newsletter e Popup de Saída (Renderizados nas rotas configuradas) */}
+      <NewsletterBand />
+      <ExitIntentPopup />
 
       {/* 6. Footer Oficial do Catálogo */}
       <footer className="border-t bg-card py-10 text-xs text-muted-foreground">

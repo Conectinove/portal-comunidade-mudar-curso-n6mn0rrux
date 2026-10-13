@@ -2,6 +2,8 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link, useSearchParams } from 'react-router-dom'
 import type { LandingPageRecord } from '@/types/landingPages'
+import { NewsletterBand } from '@/components/common/NewsletterBand'
+import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
 import {
   getLandingPageBySlug,
   captureLandingLead,
@@ -422,6 +424,10 @@ export default function LandingPagePublicView() {
           </section>
         )}
       </main>
+
+      {/* Faixa de Newsletter e Popup de Saída */}
+      <NewsletterBand />
+      <ExitIntentPopup />
 
       {/* RODAPÉ PÚBLICO */}
       <footer className="py-8 text-center text-xs text-violet-800/80 border-t border-violet-100 bg-white mt-12">

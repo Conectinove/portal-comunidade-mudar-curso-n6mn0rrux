@@ -39,6 +39,8 @@ import {
   Rocket,
 } from 'lucide-react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NewsletterBand } from '@/components/common/NewsletterBand'
+import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
 import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
 import { Button } from '@/components/ui/button'
@@ -796,6 +798,12 @@ export default function Layout() {
           </div>
         </div>
       </main>
+
+      {/* Faixa de Newsletter Inserida pelo Admin Master nas Rotas Configuradas */}
+      <NewsletterBand />
+
+      {/* Popup de Captura / Exit Intent para Visitantes nas Rotas Configuradas */}
+      <ExitIntentPopup />
 
       <footer className="mx-auto w-full max-w-[1500px] border-t border-violet-100 dark:border-[#2e285d] px-4 sm:px-6 py-6 text-xs text-muted-foreground">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">

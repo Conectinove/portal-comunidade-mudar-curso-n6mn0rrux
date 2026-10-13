@@ -36,6 +36,7 @@ import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
 import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
 import { CadastrosPorOrigemPanel } from '@/components/admin/CadastrosPorOrigemPanel'
+import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AdminLogoSettingsPanel } from '@/components/admin/AdminLogoSettingsPanel'
 import { AdminMarketingAiToolsTab } from '@/components/admin/AdminMarketingAiToolsTab'
@@ -138,6 +139,7 @@ export default function Gestao() {
         'importar-alunos',
         'funil',
         'origem-cadastros',
+        'popups-lead-capture',
         'onboarding',
         'presenca',
         'marketing-ai-tools',
@@ -155,6 +157,7 @@ export default function Gestao() {
         'matriculas',
         'funil',
         'origem-cadastros',
+        'popups-lead-capture',
         'importar-alunos',
         'marketing-ai-tools',
       ]
@@ -2619,6 +2622,15 @@ export default function Gestao() {
         {(isAdmin || isVendedor) && (
           <TabsContent value="origem-cadastros" className="space-y-6">
             <CadastrosPorOrigemPanel />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA POPUPS & CAPTURA DE LEADS (ADMIN MASTER / MARKETING) */}
+        {/* ============================================================== */}
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="popups-lead-capture" className="space-y-6">
+            <AdminLeadCapturePanel />
           </TabsContent>
         )}
 

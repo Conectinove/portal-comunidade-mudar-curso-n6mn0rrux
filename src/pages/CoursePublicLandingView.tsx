@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import { NewsletterBand } from '@/components/common/NewsletterBand'
+import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
 import {
   Sparkles,
   BookOpen,
@@ -808,6 +810,10 @@ export const CoursePublicLandingView: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Faixa de Newsletter e Popup de Saída */}
+      <NewsletterBand />
+      <ExitIntentPopup />
 
       {/* Rodapé da Landing */}
       <footer className="py-8 px-4 sm:px-8 text-center text-xs text-neutral-500 border-t border-indigo-950 space-y-2">

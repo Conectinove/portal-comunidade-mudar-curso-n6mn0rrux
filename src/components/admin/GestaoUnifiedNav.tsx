@@ -34,6 +34,7 @@ import {
   Rocket,
   Store,
   RefreshCw,
+  LayoutTemplate,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
@@ -272,6 +273,13 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     category: 'crescimento',
     icon: ShieldAlert,
     description: 'Gerenciamento hierárquico dos 6 níveis de acesso de usuários',
+  },
+  {
+    id: 'popups-lead-capture',
+    label: 'Popups & Captura de Leads',
+    category: 'crescimento',
+    icon: LayoutTemplate,
+    description: 'Configuração da Faixa de Newsletter, Popup de Saída, rotas e lista de leads',
   },
   {
     id: 'leads-analytics',

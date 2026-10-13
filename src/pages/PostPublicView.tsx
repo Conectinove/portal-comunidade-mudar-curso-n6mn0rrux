@@ -26,6 +26,8 @@ import {
 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { NewsletterBand } from '@/components/common/NewsletterBand'
+import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -640,6 +642,10 @@ export default function PostPublicView() {
           </div>
         )}
       </main>
+
+      {/* Faixa de Newsletter e Popup de Saída */}
+      <NewsletterBand />
+      <ExitIntentPopup />
 
       {/* Footer simples */}
       <footer className="border-t border-border/70 py-6 text-center text-xs text-muted-foreground">

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-12T23:45:42.580Z",
+  "generatedAt": "2026-10-13T02:21:07.980Z",
   "collections": [
     {
       "name": "users",
@@ -8183,6 +8183,249 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "lead_capture_settings",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "band_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "band_routes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "band_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "band_subtitle",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "band_button_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "popup_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "popup_routes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "popup_trigger",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["exit_intent", "delay", "scroll"]
+        },
+        {
+          "name": "popup_delay_seconds",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "popup_scroll_percent",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "popup_frequency",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["once_per_visitor", "every_visit"]
+        },
+        {
+          "name": "popup_badge",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "popup_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "popup_subtitle",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "popup_card_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "popup_card_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "popup_button_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "newsletter_leads",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "email",
+          "type": "email",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "whatsapp",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "channel",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["email", "whatsapp"]
+        },
+        {
+          "name": "area_interesse",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "page",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "referrer",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "utm_source",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "utm_medium",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "utm_campaign",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "utm_term",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "utm_content",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_newsletter_leads_email ON newsletter_leads (email)",
+        "CREATE INDEX idx_newsletter_leads_source ON newsletter_leads (source)",
+        "CREATE INDEX idx_newsletter_leads_created ON newsletter_leads (created DESC)"
+      ]
     }
   ]
 }
