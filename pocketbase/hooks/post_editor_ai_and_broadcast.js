@@ -242,6 +242,20 @@ routerAdd(
       const post = $app.findRecordById('posts', postId)
       if (!post) return e.notFoundError('Post não encontrado.')
 
+      // Sanitização defensiva da capa antes de processar o broadcast
+      // Se cover_image começar com data:image/ ou exceder 5.000 caracteres, descarta para não abortar
+      const currentCover = post.getString('cover_image') || ''
+      if (currentCover.startsWith('data:image/') || currentCover.length > 5000) {
+        console.warn(
+          'capa data-URI descartada, broadcast segue sem imagem (post: ' +
+            postId +
+            ', length: ' +
+            currentCover.length +
+            ')',
+        )
+        post.set('cover_image', '')
+      }
+
       // Se auto_broadcast ativado, salva a preferência no post
       post.set('auto_broadcast_on_publish', autoBroadcast)
 
@@ -350,6 +364,26 @@ routerAdd(
             }
           } catch (_) {}
 
+          // Validação obrigatória da Suri: o disparo só funciona via Webhook Customizado
+          // Se custom_webhook_url não estiver preenchido, não tenta disparos REST inválidos
+          const isWebhookConfigured = Boolean(
+            customWebhookUrl &&
+            customWebhookUrl.length > 10 &&
+            (customWebhookUrl.startsWith('http://') || customWebhookUrl.startsWith('https://')),
+          )
+
+          if (!isWebhookConfigured) {
+            console.warn(
+              'WhatsApp não enviado: Webhook Customizado da Suri pendente de configuração (extra_config.custom_webhook_url vazio ou inválido)',
+            )
+            whatsappResult.sent = false
+            whatsappResult.configured = false
+            whatsappResult.status_note =
+              'WhatsApp não enviado: Webhook Customizado da Suri pendente de configuração'
+            whatsappResult.manual_delivery_note =
+              'WhatsApp não enviado: Webhook Customizado da Suri pendente de configuração. Configure a URL gerada no portal da Suri em Gestão → Integrações.'
+          }
+
           // Fluxo oficial da Suri: (1) obter/criar contato via POST /api/contacts,
           // (2) enviar a mensagem para o contactId retornado. Fallback: /flow/hook.
           function parseSuriJson(res) {
@@ -379,56 +413,56 @@ routerAdd(
             return 'Código HTTP ' + status + ': ' + strData.slice(0, 160)
           }
 
-          for (const rawPhone of targetNumbers) {
-            let cleanPhone = String(rawPhone).replace(/\D/g, '')
-            if (cleanPhone.length === 10 || cleanPhone.length === 11) {
-              cleanPhone = '55' + cleanPhone
-            }
-            if (!cleanPhone) continue
-
-            let isOk = false
-            let contactId = null
-            let readableError = ''
-            const steps = []
-
-            try {
-              // Etapa 1: obter/criar contato
-              const cRes = $http.send({
-                url: suriEndpoint + '/api/contacts',
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Accept: 'application/json',
-                  Authorization: 'Bearer ' + cleanToken,
-                },
-                body: JSON.stringify({
-                  name: 'Aluno Comunidade',
-                  phone: cleanPhone,
-                  channelId: channelId,
-                  channelType: 1,
-                }),
-                timeout: 15,
-              })
-              const cData = parseSuriJson(cRes)
-              steps.push({ step: 'import_contact', status: cRes.statusCode })
-              if (cRes.statusCode >= 200 && cRes.statusCode < 300) {
-                if (typeof cData === 'string') contactId = cData
-                else if (cData && cData.data)
-                  contactId =
-                    typeof cData.data === 'string' ? cData.data : cData.data.id || cData.data.Id
-                else if (cData && cData.id) contactId = cData.id
-              } else {
-                readableError = extractSuriError(cData, cRes.statusCode)
+          if (isWebhookConfigured) {
+            for (const rawPhone of targetNumbers) {
+              let cleanPhone = String(rawPhone).replace(/\D/g, '')
+              if (cleanPhone.length === 10 || cleanPhone.length === 11) {
+                cleanPhone = '55' + cleanPhone
               }
-            } catch (cEx) {
-              steps.push({ step: 'import_contact', error: String(cEx) })
-              readableError = 'Erro de requisição: ' + String(cEx)
-            }
+              if (!cleanPhone) continue
 
-            const sendAttempts = []
+              let isOk = false
+              let contactId = null
+              let readableError = ''
+              const steps = []
 
-            // PRIORIDADE 0 — URL do Webhook Customizado gerada pelo portal da Suri
-            if (customWebhookUrl) {
+              try {
+                // Etapa 1: obter/criar contato
+                const cRes = $http.send({
+                  url: suriEndpoint + '/api/contacts',
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    Authorization: 'Bearer ' + cleanToken,
+                  },
+                  body: JSON.stringify({
+                    name: 'Aluno Comunidade',
+                    phone: cleanPhone,
+                    channelId: channelId,
+                    channelType: 1,
+                  }),
+                  timeout: 15,
+                })
+                const cData = parseSuriJson(cRes)
+                steps.push({ step: 'import_contact', status: cRes.statusCode })
+                if (cRes.statusCode >= 200 && cRes.statusCode < 300) {
+                  if (typeof cData === 'string') contactId = cData
+                  else if (cData && cData.data)
+                    contactId =
+                      typeof cData.data === 'string' ? cData.data : cData.data.id || cData.data.Id
+                  else if (cData && cData.id) contactId = cData.id
+                } else {
+                  readableError = extractSuriError(cData, cRes.statusCode)
+                }
+              } catch (cEx) {
+                steps.push({ step: 'import_contact', error: String(cEx) })
+                readableError = 'Erro de requisição: ' + String(cEx)
+              }
+
+              const sendAttempts = []
+
+              // Disparo via Webhook Customizado gerado no portal da Suri
               sendAttempts.push({
                 name: 'custom_webhook',
                 url: customWebhookUrl,
@@ -450,115 +484,76 @@ routerAdd(
                   customer: { phone: cleanPhone, name: 'Aluno Comunidade' },
                 },
               })
-            }
 
-            if (contactId) {
-              sendAttempts.push({
-                name: 'contacts_contactId_message',
-                url: suriEndpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/message',
-                body: { type: 'text', text: waText },
-              })
-              sendAttempts.push({
-                name: 'messages_api',
-                url: suriEndpoint + '/api/messages',
-                body: { contactId: contactId, type: 'text', text: waText },
-              })
-              sendAttempts.push({
-                name: 'contacts_contactId_text',
-                url: suriEndpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/text',
-                body: { text: waText },
-              })
-            }
-            sendAttempts.push({
-              name: 'flow_hook_structured',
-              url: suriEndpoint + '/flow/hook?type=1000&channelId=' + encodeURIComponent(channelId),
-              noAuth: true,
-              body: {
-                phone: cleanPhone,
-                telefone: cleanPhone,
-                whatsapp: cleanPhone,
-                number: cleanPhone,
-                name: 'Aluno Comunidade',
-                nome: 'Aluno Comunidade',
-                message: waText,
-                mensagem: waText,
-                text: waText,
-                data: {
-                  customer: { phone: cleanPhone, name: 'Aluno Comunidade' },
-                  phone: cleanPhone,
-                },
-                customer: { phone: cleanPhone, name: 'Aluno Comunidade' },
-              },
-            })
-
-            for (const attempt of sendAttempts) {
-              try {
-                const attemptHeaders = {
-                  'Content-Type': 'application/json',
-                  Accept: 'application/json',
+              for (const attempt of sendAttempts) {
+                try {
+                  const attemptHeaders = {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                  }
+                  if (!attempt.noAuth) attemptHeaders['Authorization'] = 'Bearer ' + cleanToken
+                  const res = $http.send({
+                    url: attempt.url,
+                    method: 'POST',
+                    headers: attemptHeaders,
+                    body: JSON.stringify(attempt.body),
+                    timeout: 20,
+                  })
+                  const data = parseSuriJson(res)
+                  steps.push({
+                    step: attempt.name,
+                    url: attempt.url,
+                    status: res.statusCode,
+                    response: data,
+                  })
+                  if (res.statusCode >= 200 && res.statusCode < 300) {
+                    isOk = true
+                    break
+                  } else {
+                    readableError = extractSuriError(data, res.statusCode)
+                  }
+                } catch (reqEx) {
+                  steps.push({ step: attempt.name, error: String(reqEx) })
+                  readableError = 'Erro de requisição: ' + String(reqEx)
                 }
-                if (!attempt.noAuth) attemptHeaders['Authorization'] = 'Bearer ' + cleanToken
-                const res = $http.send({
-                  url: attempt.url,
-                  method: 'POST',
-                  headers: attemptHeaders,
-                  body: JSON.stringify(attempt.body),
-                  timeout: 20,
-                })
-                const data = parseSuriJson(res)
-                steps.push({
-                  step: attempt.name,
-                  url: attempt.url,
-                  status: res.statusCode,
-                  response: data,
-                })
-                if (res.statusCode >= 200 && res.statusCode < 300) {
-                  isOk = true
-                  break
-                } else {
-                  readableError = extractSuriError(data, res.statusCode)
-                }
-              } catch (reqEx) {
-                steps.push({ step: attempt.name, error: String(reqEx) })
-                readableError = 'Erro de requisição: ' + String(reqEx)
               }
+
+              if (isOk) {
+                sentCount++
+              } else {
+                lastErr = readableError || 'erro desconhecido'
+              }
+
+              // Registrar em whatsapp_messages
+              try {
+                const msgCol = $app.findCollectionByNameOrId('whatsapp_messages')
+                const logRec = new Record(msgCol)
+                logRec.set('provider', 'suri')
+                logRec.set('direction', 'outbound')
+                logRec.set('sender', suriPhone)
+                logRec.set('recipient', cleanPhone)
+                logRec.set('text', waText)
+                logRec.set('channel', 'WhatsApp')
+                logRec.set('event_type', isTest ? 'test_message' : 'broadcast_message')
+                logRec.set('status', isOk ? 'sent' : 'failed')
+                logRec.set('raw_payload', {
+                  post_id: post.id,
+                  is_test: isTest,
+                  contact_id: contactId,
+                  readable_error: isOk ? '' : readableError,
+                  steps: steps,
+                })
+                $app.save(logRec)
+              } catch (_) {}
             }
 
-            if (isOk) {
-              sentCount++
+            whatsappResult.sent = sentCount > 0
+            whatsappResult.dispatched_count = sentCount
+            if (sentCount > 0) {
+              whatsappResult.status_note = `Enviado com sucesso via Suri AI para ${sentCount} destinatário(s).`
             } else {
-              lastErr = readableError || 'erro desconhecido'
+              whatsappResult.status_note = `Falha no envio via Suri AI (${lastErr || 'erro desconhecido'}). O texto foi copiado.`
             }
-
-            // Registrar em whatsapp_messages
-            try {
-              const msgCol = $app.findCollectionByNameOrId('whatsapp_messages')
-              const logRec = new Record(msgCol)
-              logRec.set('provider', 'suri')
-              logRec.set('direction', 'outbound')
-              logRec.set('sender', suriPhone)
-              logRec.set('recipient', cleanPhone)
-              logRec.set('text', waText)
-              logRec.set('channel', 'WhatsApp')
-              logRec.set('event_type', isTest ? 'test_message' : 'broadcast_message')
-              logRec.set('status', isOk ? 'sent' : 'failed')
-              logRec.set('raw_payload', {
-                post_id: post.id,
-                is_test: isTest,
-                contact_id: contactId,
-                readable_error: isOk ? '' : readableError,
-                steps: steps,
-              })
-              $app.save(logRec)
-            } catch (_) {}
-          }
-
-          whatsappResult.sent = sentCount > 0
-          whatsappResult.dispatched_count = sentCount
-          if (sentCount > 0) {
-            whatsappResult.status_note = `Enviado com sucesso via Suri AI para ${sentCount} destinatário(s).`
-          } else {
-            whatsappResult.status_note = `Falha no envio via Suri AI (${lastErr || 'erro desconhecido'}). O texto foi copiado.`
           }
         } else {
           whatsappResult.sent = false
@@ -682,12 +677,30 @@ routerAdd(
       if (!isTest) {
         post.set('status', 'publicado')
         post.set('published_at', new Date().toISOString())
+
+        let finalBroadcastStatus = 'concluido'
+        let finalStatusNote = 'Broadcast disparado com sucesso nos canais ativos.'
+
+        if (enableWhatsapp && !whatsappResult.sent) {
+          finalBroadcastStatus = 'concluido_parcial'
+          finalStatusNote =
+            whatsappResult.status_note ||
+            'WhatsApp não enviado: Webhook Customizado da Suri pendente de configuração'
+        }
+
         const currentBroadcast = {
+          status: finalBroadcastStatus,
+          status_note: finalStatusNote,
           email_sent: emailResult.sent > 0,
           email_count: emailResult.sent,
+          email_status: emailResult.status,
           push_sent: pushResult.sent > 0,
           push_count: pushResult.sent,
           whatsapp_ready: whatsappResult.ready,
+          whatsapp_sent: whatsappResult.sent,
+          whatsapp_note:
+            whatsappResult.status_note ||
+            'WhatsApp não enviado: Webhook Customizado da Suri pendente de configuração',
           dispatched_at: new Date().toISOString(),
         }
         post.set('broadcast_status', currentBroadcast)

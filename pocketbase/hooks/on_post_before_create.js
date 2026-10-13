@@ -1,6 +1,20 @@
 onRecordCreate((e) => {
   const post = e.record
   try {
+    // Sanitização defensiva de imagens com data-URI muito longas
+    // Se exceder 400.000 caracteres, remove ou trunca com segurança para não abortar
+    const cover = post.getString('cover_image')
+    if (cover && cover.length > 400000) {
+      console.warn(
+        'Aviso: cover_image excessivamente longa (> 400k chars), ajustando para prevenir erro de validação.',
+      )
+      post.set('cover_image', '')
+    }
+    const ogImg = post.getString('og_image')
+    if (ogImg && ogImg.length > 400000) {
+      post.set('og_image', '')
+    }
+
     // Se o status já foi definido (ex: via admin), mantém
     const currentStatus = post.getString('status')
     if (currentStatus) {
