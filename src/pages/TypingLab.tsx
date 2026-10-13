@@ -37,6 +37,10 @@ import {
   Play,
   Pause,
   Users,
+  Copy,
+  Download,
+  Palette,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -59,9 +63,14 @@ import {
   ClassRankingItem,
   SpeedDataPoint,
 } from '@/services/labTypingSessions'
-import { LabAdvancedEditorV2Modal } from '@/components/classroom/LabAdvancedEditorV2Modal'
+import {
+  LabAdvancedEditorV2Modal,
+  TEMPLATES_GALLERY,
+  EditorTemplate,
+} from '@/components/classroom/LabAdvancedEditorV2Modal'
 import { LabSessionPreviewModal } from '@/components/classroom/LabSessionPreviewModal'
 import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConfigModal'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 // Teclado virtual ABNT2 com destaque das teclas
 interface KeyDef {
@@ -342,6 +351,78 @@ export default function TypingLabPage() {
   const [completedSessions, setCompletedSessions] = useState<number>(0)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
+  // Cores do Lab (--lab-accent)
+  const LAB_PALETTES = useMemo(
+    () => [
+      { id: 'violeta', label: 'Violeta Elétrico', hex: '#8b5cf6', ring: 'ring-violet-400' },
+      { id: 'azul', label: 'Azul Conexão', hex: '#3b82f6', ring: 'ring-blue-400' },
+      { id: 'verde', label: 'Verde Esmeralda', hex: '#10b981', ring: 'ring-emerald-400' },
+      { id: 'ambar', label: 'Âmbar Dourado', hex: '#f59e0b', ring: 'ring-amber-400' },
+      { id: 'rosa', label: 'Rosa Pink', hex: '#ec4899', ring: 'ring-pink-400' },
+      { id: 'ciano', label: 'Ciano Vibrante', hex: '#06b6d4', ring: 'ring-cyan-400' },
+    ],
+    [],
+  )
+
+  const [activeColor, setActiveColor] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem('typing_lab_accent')
+      return saved || '#8b5cf6'
+    } catch {
+      return '#8b5cf6'
+    }
+  })
+
+  // Aplicar --lab-accent no elemento raiz e persistir
+  const applyLabColor = useCallback((hex: string) => {
+    setActiveColor(hex)
+    try {
+      document.documentElement.style.setProperty('--lab-accent', hex)
+      localStorage.setItem('typing_lab_accent', hex)
+    } catch (err) {
+      console.warn('Erro ao persistir paleta do lab:', err)
+    }
+  }, [])
+
+  // Sincronizar cor no mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('typing_lab_accent') || '#8b5cf6'
+      document.documentElement.style.setProperty('--lab-accent', saved)
+    } catch {
+      /* ignore */
+    }
+  }, [])
+
+  // Fullscreen API nativa sincronizada com o state
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsFullscreen(!!document.fullscreenElement)
+    }
+    document.addEventListener('fullscreenchange', handleFsChange)
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange)
+    }
+  }, [])
+
+  const toggleNativeFullscreen = useCallback(async () => {
+    try {
+      if (!document.fullscreenElement) {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen()
+        }
+      } else {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen()
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao alternar tela cheia nativa:', err)
+      // fallback gracioso caso rejeitado pelo browser
+      setIsFullscreen((prev) => !prev)
+    }
+  }, [])
+
   // Metas Diárias, Ranking e Histórico de Sessões
   const [dailyGoals, setDailyGoals] = useState<DailyGoalProgress | null>(null)
   const [classRanking, setClassRanking] = useState<{
@@ -357,6 +438,9 @@ export default function TypingLabPage() {
   const [showConfigModal, setShowConfigModal] = useState<boolean>(false)
   const [showAdvancedEditorModal, setShowAdvancedEditorModal] = useState<boolean>(false)
   const [showPreviewModal, setShowPreviewModal] = useState<boolean>(false)
+  const [showGalleryModal, setShowGalleryModal] = useState<boolean>(false)
+  const [editorPreloadContent, setEditorPreloadContent] = useState<string>('')
+  const [editorPreloadTitle, setEditorPreloadTitle] = useState<string>('')
 
   // Sessão final salva para alimentar o preview
   const [lastSavedSession, setLastSavedSession] = useState<{
@@ -565,6 +649,68 @@ export default function TypingLabPage() {
     setTimeout(() => {
       inputRef.current?.focus()
     }, 100)
+  }
+
+  // Ações da Galeria de Modelos
+  const handleUseTemplate = (tpl: EditorTemplate) => {
+    setTargetText(tpl.content)
+    setSelectedCategory(tpl.category || 'Textos Inspirados')
+    setSelectedModule(tpl.context || 'Manifesto & Movimento')
+    setShowGalleryModal(false)
+    resetPractice()
+    toast.success(`Modelo "${tpl.title}" carregado na sessão de digitação! 🚀`, {
+      description: 'Pronto para praticar. Clique em Iniciar ou comece a digitar.',
+    })
+  }
+
+  const handleCreateFromTemplate = (tpl: EditorTemplate) => {
+    setEditorPreloadTitle(tpl.title)
+    setEditorPreloadContent(tpl.content)
+    setShowGalleryModal(false)
+    setShowAdvancedEditorModal(true)
+    toast.info(`Abrindo editor a partir do modelo "${tpl.title}"...`)
+  }
+
+  // Ações de Copiar / Baixar documento da lição
+  const handleCopyDocument = async () => {
+    if (currentMetrics.progressPct < 70) {
+      toast.warning('Bloqueado: atinja ao menos 70% de digitação para copiar o documento.')
+      return
+    }
+    try {
+      const docText = targetText || typedText
+      await navigator.clipboard.writeText(docText)
+      toast.success('Documento copiado com sucesso para a área de transferência! 📋', {
+        description: `${docText.length} caracteres prontos para colar.`,
+      })
+    } catch (err) {
+      console.warn('Erro ao copiar documento:', err)
+      toast.error('Não foi possível copiar automaticamente para a área de transferência.')
+    }
+  }
+
+  const handleDownloadDocument = () => {
+    if (currentMetrics.progressPct < 70) {
+      toast.warning('Bloqueado: atinja ao menos 70% de digitação para baixar o documento.')
+      return
+    }
+    const docText = targetText || typedText
+    const blob = new Blob([docText], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    const safeTitle = (currentMaterial?.title || 'documento_licao')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/gi, '_')
+      .replace(/_+/g, '_')
+    a.download = `${safeTitle}_ctlabs.txt`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    toast.success('Download do documento da lição concluído (.txt)! 📄', {
+      description: `Arquivo salvo: ${safeTitle}_ctlabs.txt`,
+    })
   }
 
   // Pausar / Retomar sessão
@@ -929,12 +1075,32 @@ export default function TypingLabPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Botão Modelos */}
+          {/* Seletor rápido de tema/paleta do lab no Header */}
+          <div className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-xl bg-neutral-100 dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700">
+            <Palette className="w-3 h-3 text-neutral-400 mr-1" />
+            {LAB_PALETTES.map((pal) => (
+              <button
+                key={pal.id}
+                type="button"
+                onClick={() => applyLabColor(pal.hex)}
+                className={`w-4 h-4 rounded-full transition-transform hover:scale-125 ${
+                  activeColor === pal.hex
+                    ? `ring-2 ring-offset-1 ${pal.ring} scale-110 shadow-xs`
+                    : 'opacity-70 hover:opacity-100'
+                }`}
+                style={{ backgroundColor: pal.hex }}
+                title={`Tema ${pal.label}`}
+                aria-label={`Selecionar cor ${pal.label}`}
+              />
+            ))}
+          </div>
+
+          {/* Botão Galeria de Modelos */}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setShowAdvancedEditorModal(true)}
+            onClick={() => setShowGalleryModal(true)}
             className="rounded-xl h-8 text-xs font-bold gap-1.5 border-neutral-200"
           >
             <Layers className="w-3.5 h-3.5 text-neutral-500" />
@@ -983,14 +1149,18 @@ export default function TypingLabPage() {
             <span>{showKeyboard ? 'Ocultar Teclado' : 'Mostrar Teclado'}</span>
           </button>
 
-          {/* Tela cheia */}
+          {/* Tela cheia nativa */}
           <button
             type="button"
-            onClick={() => setIsFullscreen(!isFullscreen)}
-            className="p-2 rounded-xl border border-neutral-200 dark:border-neutral-800 text-neutral-600 hover:text-neutral-900 text-xs"
-            title="Alternar tela cheia"
+            onClick={toggleNativeFullscreen}
+            className="p-2 rounded-xl border border-neutral-200 dark:border-neutral-800 text-neutral-600 hover:text-neutral-900 text-xs transition hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            title={isFullscreen ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}
           >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            {isFullscreen ? (
+              <Minimize2 className="w-4 h-4 text-violet-600" />
+            ) : (
+              <Maximize2 className="w-4 h-4" />
+            )}
           </button>
 
           {/* Link Portal */}
@@ -1005,8 +1175,12 @@ export default function TypingLabPage() {
 
       {/* Layout Principal */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* 1. SIDEBAR ESQUERDA */}
-        <aside className="w-full lg:w-60 border-r border-neutral-200 dark:border-neutral-800 bg-white/60 dark:bg-neutral-900/40 p-4 space-y-6 shrink-0">
+        {/* 1. SIDEBAR ESQUERDA (Colapsada em fullscreen para maximizar o card de digitação) */}
+        <aside
+          className={`${
+            isFullscreen ? 'hidden' : 'w-full lg:w-60'
+          } border-r border-neutral-200 dark:border-neutral-800 bg-white/60 dark:bg-neutral-900/40 p-4 space-y-6 shrink-0 transition-all`}
+        >
           <div className="space-y-1">
             <button
               type="button"
@@ -1255,7 +1429,7 @@ export default function TypingLabPage() {
                 <span>Preview</span>
               </Button>
 
-              {/* Botão Exportar com Trava Pedagógica (exige 70% de precisão para liberar) */}
+              {/* Botão Exportar com Trava Pedagógica (exige 70% de progresso para liberar) */}
               <Button
                 type="button"
                 variant="outline"
@@ -1264,14 +1438,80 @@ export default function TypingLabPage() {
                 onClick={() => {
                   setShowPreviewModal(true)
                 }}
-                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-neutral-400 border-neutral-200 disabled:opacity-50"
+                className={`h-9 rounded-xl text-xs font-bold gap-1.5 ${
+                  currentMetrics.progressPct >= 70
+                    ? 'text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700'
+                    : 'text-neutral-400 border-neutral-200 disabled:opacity-50'
+                }`}
+                title={
+                  currentMetrics.progressPct < 70
+                    ? 'Disponível ao atingir 70% de progresso'
+                    : 'Ver relatório de exportação'
+                }
               >
-                <Lock className="w-3.5 h-3.5" />
+                {currentMetrics.progressPct < 70 ? (
+                  <Lock className="w-3.5 h-3.5" />
+                ) : (
+                  <Eye className="w-3.5 h-3.5 text-violet-600" />
+                )}
                 <span>Exportar ({currentMetrics.progressPct}%/70%)</span>
               </Button>
+
+              {/* Cluster de Cópia e Download com trava de 70% */}
+              <div className="flex items-center gap-1 pl-1 border-l border-neutral-200 dark:border-neutral-700">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={currentMetrics.progressPct < 70}
+                  onClick={handleCopyDocument}
+                  className={`h-9 rounded-xl text-xs font-bold gap-1.5 transition ${
+                    currentMetrics.progressPct >= 70
+                      ? 'text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700'
+                      : 'text-neutral-400 border-neutral-200 opacity-60 cursor-not-allowed'
+                  }`}
+                  title={
+                    currentMetrics.progressPct < 70
+                      ? 'Disponível ao atingir 70%'
+                      : 'Copiar texto completo do documento da lição'
+                  }
+                >
+                  {currentMetrics.progressPct < 70 ? (
+                    <Lock className="w-3.5 h-3.5 text-neutral-400" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5 text-violet-600" />
+                  )}
+                  <span>Copiar Documento</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={currentMetrics.progressPct < 70}
+                  onClick={handleDownloadDocument}
+                  className={`h-9 rounded-xl text-xs font-bold gap-1.5 transition ${
+                    currentMetrics.progressPct >= 70
+                      ? 'text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700'
+                      : 'text-neutral-400 border-neutral-200 opacity-60 cursor-not-allowed'
+                  }`}
+                  title={
+                    currentMetrics.progressPct < 70
+                      ? 'Disponível ao atingir 70%'
+                      : 'Baixar texto do exercício (.txt)'
+                  }
+                >
+                  {currentMetrics.progressPct < 70 ? (
+                    <Lock className="w-3.5 h-3.5 text-neutral-400" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 text-violet-600" />
+                  )}
+                  <span>Baixar Documento</span>
+                </Button>
+              </div>
             </div>
 
-            {/* Ações de Controle da Sessão (Contagem, Pausa, Reiniciar) */}
+            {/* Ações de Controle da Sessão (Contagem, Pausa, Reiniciar e Tela Cheia) */}
             <div className="flex items-center gap-1.5">
               {!isTypingActive && !isFinished && (
                 <Button
@@ -1320,6 +1560,32 @@ export default function TypingLabPage() {
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reiniciar</span>
+              </Button>
+
+              {/* Botão de Tela Cheia nativa no cluster de controle */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={toggleNativeFullscreen}
+                className={`h-9 rounded-xl text-xs font-bold gap-1.5 border-neutral-200 ${
+                  isFullscreen
+                    ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40'
+                    : ''
+                }`}
+                title={isFullscreen ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}
+              >
+                {isFullscreen ? (
+                  <>
+                    <Minimize2 className="w-3.5 h-3.5 text-violet-600" />
+                    <span className="hidden sm:inline">Minimizar</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Tela Cheia</span>
+                  </>
+                )}
               </Button>
             </div>
           </div>
@@ -1507,8 +1773,12 @@ export default function TypingLabPage() {
           )}
         </main>
 
-        {/* 3. SIDEBAR AO VIVO (Gamificação, Métricas, WPM médio e pico, Metas Diárias e Ranking da Turma) */}
-        <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-neutral-200 dark:border-neutral-800 bg-white/70 dark:bg-neutral-900/50 p-5 space-y-4 shrink-0 overflow-y-auto">
+        {/* 3. SIDEBAR AO VIVO (Gamificação, Métricas, WPM médio e pico, Metas Diárias e Ranking da Turma - Colapsada em fullscreen) */}
+        <aside
+          className={`${
+            isFullscreen ? 'hidden' : 'w-full lg:w-80'
+          } border-t lg:border-t-0 lg:border-l border-neutral-200 dark:border-neutral-800 bg-white/70 dark:bg-neutral-900/50 p-5 space-y-4 shrink-0 overflow-y-auto transition-all`}
+        >
           {/* Métricas Topo */}
           <div className="grid grid-cols-4 gap-2 text-center">
             <div className="p-2.5 rounded-2xl bg-violet-50 dark:bg-violet-950/40 border border-violet-100 dark:border-violet-900/50">
