@@ -58,6 +58,9 @@
     --mc-white: #ffffff;
     --mc-font-display: 'Archivo Black', -apple-system, BlinkMacSystemFont, sans-serif;
     --mc-font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+
+    /* Lab de Digitação - Cor de destaque dinâmica */
+    --lab-accent: #8b5cf6;
   }
 
   .dark {

@@ -16,6 +16,8 @@ import {
   Tablet,
   Smartphone,
   Eye,
+  Maximize2,
+  Minimize2,
   Type,
   FileText,
   FileVideo,
@@ -93,7 +95,7 @@ interface LabAdvancedEditorV2ModalProps {
   onOpenTemplates?: () => void
 }
 
-interface EditorTemplate {
+export interface EditorTemplate {
   id: string
   title: string
   category: string
@@ -102,7 +104,7 @@ interface EditorTemplate {
   content: string
 }
 
-const TEMPLATES_GALLERY: EditorTemplate[] = [
+export const TEMPLATES_GALLERY: EditorTemplate[] = [
   {
     id: 'tpl-manifesto',
     title: 'Manifesto CtLabs & Movimento',
@@ -175,6 +177,36 @@ export function LabAdvancedEditorV2Modal({
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop')
   const [showPreviewModal, setShowPreviewModal] = useState(false)
   const [showTemplatesModal, setShowTemplatesModal] = useState(false)
+  const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false)
+  const previewContainerRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsPreviewFullscreen(!!document.fullscreenElement)
+    }
+    document.addEventListener('fullscreenchange', handleFsChange)
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange)
+    }
+  }, [])
+
+  const togglePreviewFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        if (previewContainerRef.current?.requestFullscreen) {
+          await previewContainerRef.current.requestFullscreen()
+        } else if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen()
+        }
+      } else {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen()
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao alternar tela cheia no preview:', err)
+    }
+  }
   const [isSaving, setIsSaving] = useState(false)
   const [fontFamily, setFontFamily] = useState('sans')
   const [fontSize, setFontSize] = useState('16')
@@ -949,16 +981,55 @@ export function LabAdvancedEditorV2Modal({
 
       {/* Modal de Pré-visualização */}
       {showPreviewModal && (
-        <Dialog open={showPreviewModal} onOpenChange={setShowPreviewModal}>
-          <DialogContent className="max-w-3xl bg-white dark:bg-neutral-900 rounded-3xl p-6 border border-neutral-200 dark:border-neutral-800">
-            <DialogHeader>
+        <Dialog
+          open={showPreviewModal}
+          onOpenChange={(open) => {
+            if (!open && document.fullscreenElement) {
+              document.exitFullscreen?.().catch(() => {})
+            }
+            setShowPreviewModal(open)
+          }}
+        >
+          <DialogContent
+            ref={previewContainerRef}
+            className={`transition-all ${
+              isPreviewFullscreen
+                ? 'max-w-none w-screen h-screen rounded-none p-8 m-0 border-0 flex flex-col justify-between'
+                : 'max-w-3xl bg-white dark:bg-neutral-900 rounded-3xl p-6 border border-neutral-200 dark:border-neutral-800'
+            }`}
+          >
+            <DialogHeader className="flex-row items-center justify-between space-y-0 pb-2">
               <DialogTitle className="text-base font-bold flex items-center gap-2">
                 <Eye className="w-4 h-4 text-violet-600" />
                 <span>Pré-visualização do Material ({previewDevice})</span>
               </DialogTitle>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={togglePreviewFullscreen}
+                className="rounded-xl h-8 px-2.5 text-xs font-bold gap-1 text-neutral-700 dark:text-neutral-300"
+                title={isPreviewFullscreen ? 'Sair da tela cheia' : 'Visualizar em tela cheia'}
+              >
+                {isPreviewFullscreen ? (
+                  <>
+                    <Minimize2 className="w-3.5 h-3.5" />
+                    <span>Sair da Tela Cheia</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    <span>Tela Cheia</span>
+                  </>
+                )}
+              </Button>
             </DialogHeader>
 
-            <div className="p-6 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 my-2 max-h-[60vh] overflow-y-auto">
+            <div
+              className={`p-6 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 my-2 overflow-y-auto ${
+                isPreviewFullscreen ? 'flex-1 max-h-none' : 'max-h-[60vh]'
+              }`}
+            >
               <h2 className="text-xl font-bold text-neutral-900 dark:text-white mb-3">
                 {projectName}
               </h2>
@@ -967,12 +1038,17 @@ export function LabAdvancedEditorV2Modal({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setShowPreviewModal(false)}
+                onClick={() => {
+                  if (document.fullscreenElement) {
+                    document.exitFullscreen?.().catch(() => {})
+                  }
+                  setShowPreviewModal(false)
+                }}
                 className="rounded-xl"
               >
                 Voltar ao Editor
