@@ -323,6 +323,9 @@ export type PostRecord = RecordModel & {
   embeds?: PostEmbedItem[]
   seo_title?: string
   seo_description?: string
+  meta_title?: string
+  meta_description?: string
+  keywords?: string
   og_title?: string
   og_description?: string
   og_image?: string

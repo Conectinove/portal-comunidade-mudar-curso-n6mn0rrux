@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-13T04:30:53.328Z",
+  "generatedAt": "2026-10-13T04:40:20.304Z",
   "collections": [
     {
       "name": "users",
@@ -407,6 +407,24 @@
         {
           "name": "hidden",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "keywords",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_description",
+          "type": "text",
           "required": false,
           "system": false
         }

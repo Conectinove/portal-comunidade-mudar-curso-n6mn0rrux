@@ -10,6 +10,14 @@ import {
   Eye,
   Link as LinkIcon,
   Upload,
+  Search,
+  Wand2,
+  Image as ImageIcon,
+  Check,
+  Globe,
+  Tag,
+  FileText,
+  Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -24,8 +32,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/contexts/AuthContext'
-import { createPost } from '@/services/community'
+import { createPost, runPostAiAssist } from '@/services/community'
+import { generateImage } from '@/lib/proceduralImageGenerator'
 import type { PostBlockItem, PostRecord } from '@/types/community'
 import { InteractiveBlockPicker } from './InteractiveBlockPicker'
 
@@ -46,17 +56,33 @@ export function RedditAdminComposerModal({
 }: RedditAdminComposerModalProps) {
   const { user } = useAuth()
   const [title, setTitle] = useState('')
+  const [subtitle, setSubtitle] = useState('')
   const [content, setContent] = useState('')
   const [selectedCommunityId, setSelectedCommunityId] = useState(defaultCommunityId || '')
+
+  // Capa / Thumbnail
   const [image, setImage] = useState<File | undefined>()
-  const [imageUrl, setImageUrl] = useState('')
-  const [useUrlMode, setUseUrlMode] = useState(false)
-  const [preview, setPreview] = useState('')
-  const [composerTab, setComposerTab] = useState<'geral' | 'blocos'>('geral')
+  const [coverUrl, setCoverUrl] = useState('')
+  const [coverMode, setCoverMode] = useState<'upload' | 'url'>('upload')
+  const [coverPreview, setCoverPreview] = useState('')
+  const [generatingAiCover, setGeneratingAiCover] = useState(false)
+
+  // SEO & Metadados
+  const [slug, setSlug] = useState('')
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false)
+  const [metaTitle, setMetaTitle] = useState('')
+  const [metaDescription, setMetaDescription] = useState('')
+  const [keywords, setKeywords] = useState('')
+  const [ogImage, setOgImage] = useState('')
+  const [ogImageMode, setOgImageMode] = useState<'cover' | 'custom'>('cover')
+
+  // Abas do compositor
+  const [composerTab, setComposerTab] = useState<'geral' | 'capa' | 'blocos' | 'seo'>('geral')
   const [blocks, setBlocks] = useState<PostBlockItem[]>([])
   const [publishing, setPublishing] = useState(false)
   const [publishDirectly, setPublishDirectly] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const ogFileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (defaultCommunityId) {
@@ -66,9 +92,40 @@ export function RedditAdminComposerModal({
 
   useEffect(() => {
     return () => {
-      if (preview) URL.revokeObjectURL(preview)
+      if (coverPreview && coverPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(coverPreview)
+      }
     }
-  }, [preview])
+  }, [coverPreview])
+
+  // Normalização de Slug automática ao digitar o Título
+  const normalizeSlug = (text: string) => {
+    return text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60)
+  }
+
+  useEffect(() => {
+    if (!slugManuallyEdited && title.trim()) {
+      setSlug(normalizeSlug(title))
+    }
+    // Auto-preencher Meta Title se ainda não foi editado
+    if (!metaTitle || metaTitle === title.slice(0, metaTitle.length)) {
+      setMetaTitle(title.slice(0, 60))
+    }
+  }, [title, slugManuallyEdited])
+
+  useEffect(() => {
+    // Auto-preencher Meta Description a partir de subtitle ou content se vazio
+    if (!metaDescription && (subtitle || content)) {
+      const source = subtitle || content
+      setMetaDescription(source.slice(0, 160))
+    }
+  }, [subtitle, content])
 
   const chooseImage = (file?: File) => {
     if (!file) return
@@ -80,18 +137,47 @@ export function RedditAdminComposerModal({
       toast.error('A imagem deve ter no máximo 5 MB.')
       return
     }
-    if (preview && !useUrlMode) URL.revokeObjectURL(preview)
+    if (coverPreview && coverPreview.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
     setImage(file)
-    setImageUrl('')
-    setUseUrlMode(false)
-    setPreview(URL.createObjectURL(file))
+    setCoverUrl('')
+    setCoverMode('upload')
+    const blobUrl = URL.createObjectURL(file)
+    setCoverPreview(blobUrl)
   }
 
   const handleApplyImageUrl = (url: string) => {
-    setImageUrl(url)
-    if (preview && !useUrlMode) URL.revokeObjectURL(preview)
+    setCoverUrl(url)
+    if (coverPreview && coverPreview.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
     setImage(undefined)
-    setPreview(url.trim())
+    setCoverPreview(url.trim())
+  }
+
+  const handleGenerateAiCover = async () => {
+    const promptTheme = title.trim() || subtitle.trim() || content.trim() || 'Comunidade MudarCurso'
+    setGeneratingAiCover(true)
+    try {
+      const generated = await generateImage({
+        theme: promptTheme,
+      })
+      setImage(generated.file)
+      setCoverUrl(generated.dataUrl)
+      if (coverPreview && coverPreview.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
+      setCoverPreview(generated.dataUrl)
+      toast.success('Imagem de capa gerada com sucesso via IA! 🎨')
+    } catch (err: any) {
+      console.error('Erro ao gerar imagem de capa:', err)
+      toast.error('Não foi possível gerar a capa por IA. Tente novamente.')
+    } finally {
+      setGeneratingAiCover(false)
+    }
+  }
+
+  const handleClearCover = () => {
+    if (coverPreview && coverPreview.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
+    setImage(undefined)
+    setCoverUrl('')
+    setCoverPreview('')
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -105,15 +191,25 @@ export function RedditAdminComposerModal({
     try {
       const fullContent = content.trim() || title.trim()
       const postTitle = title.trim() || undefined
-      const baseSlug = (postTitle || fullContent.slice(0, 40))
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 50)
-      const randomSuffix = Math.random().toString(36).substring(2, 8)
-      const slug = `${baseSlug || 'post'}-${randomSuffix}`
+      const postSubtitle = subtitle.trim() || undefined
+
+      // Slug final
+      const rawSlug = slug.trim() || normalizeSlug(title || fullContent.slice(0, 40))
+      const randomSuffix = Math.random().toString(36).substring(2, 7)
+      const finalSlug = rawSlug ? `${rawSlug}-${randomSuffix}` : `post-${randomSuffix}`
+
+      // Imagem de capa URL (quando colar URL ou data-URI gerado pela IA)
+      const finalCoverImage = coverMode === 'url' && coverUrl.trim() ? coverUrl.trim() : undefined
+
+      // Metadados de SEO
+      const finalMetaTitle = metaTitle.trim() || postTitle || undefined
+      const finalMetaDesc =
+        metaDescription.trim() || postSubtitle || fullContent.slice(0, 160) || undefined
+      const finalKeywords = keywords.trim() || undefined
+      const finalOgImage =
+        ogImageMode === 'cover'
+          ? coverPreview || finalCoverImage || undefined
+          : ogImage.trim() || undefined
 
       const post = await createPost(
         fullContent,
@@ -121,11 +217,25 @@ export function RedditAdminComposerModal({
         !publishDirectly, // requireApproval: true se não publicar diretamente
         {
           title: postTitle,
-          slug,
+          subtitle: postSubtitle,
+          slug: finalSlug,
           layout: 'editorial',
           community: selectedCommunityId || undefined,
-          cover_image: useUrlMode && imageUrl.trim() ? imageUrl.trim() : undefined,
+          cover_image:
+            finalCoverImage ||
+            (coverPreview && coverPreview.startsWith('data:') ? coverPreview : undefined),
           blocks: blocks.length > 0 ? blocks : undefined,
+          seo_title: finalMetaTitle,
+          seo_description: finalMetaDesc,
+          meta_title: finalMetaTitle,
+          meta_description: finalMetaDesc,
+          keywords: finalKeywords,
+          og_title: finalMetaTitle,
+          og_description: finalMetaDesc,
+          og_image: finalOgImage,
+          twitter_title: finalMetaTitle,
+          twitter_description: finalMetaDesc,
+          twitter_image: finalOgImage,
         },
       )
 
@@ -143,14 +253,21 @@ export function RedditAdminComposerModal({
       )
 
       setTitle('')
+      setSubtitle('')
       setContent('')
+      setSlug('')
+      setSlugManuallyEdited(false)
+      setMetaTitle('')
+      setMetaDescription('')
+      setKeywords('')
+      setOgImage('')
       setBlocks([])
       setImage(undefined)
-      setImageUrl('')
-      setUseUrlMode(false)
+      setCoverUrl('')
+      setCoverMode('upload')
       setComposerTab('geral')
-      if (preview && !useUrlMode) URL.revokeObjectURL(preview)
-      setPreview('')
+      if (coverPreview && coverPreview.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
+      setCoverPreview('')
       onOpenChange(false)
     } catch (err: any) {
       console.error('Erro ao criar post de admin:', err)
@@ -162,23 +279,25 @@ export function RedditAdminComposerModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl rounded-3xl border border-violet-100 bg-card p-6 shadow-2xl dark:border-[#2e285d] dark:bg-[#1E1B4B]">
+      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto rounded-3xl border border-violet-100 bg-card p-6 shadow-2xl dark:border-[#2e285d] dark:bg-[#1E1B4B]">
         <DialogHeader className="border-b border-violet-100 pb-4 dark:border-white/10">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#7C3AED] to-[#F472B6] text-white shadow-xs">
-              <Plus className="h-5 w-5" />
-            </span>
-            <div>
-              <DialogTitle className="text-lg font-black text-foreground flex items-center gap-2">
-                Criar Publicação Oficial
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black text-[#7C3AED] dark:bg-violet-950 dark:text-violet-300">
-                  <Shield className="h-3 w-3" /> Apenas Admins
-                </span>
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                Publicar diretamente no canal oficial{' '}
-                <span className="font-bold text-foreground">r/mudarcurso</span>
-              </DialogDescription>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#7C3AED] to-[#F472B6] text-white shadow-md">
+                <FileText className="h-5 w-5" />
+              </span>
+              <div>
+                <DialogTitle className="text-lg font-black text-foreground flex items-center gap-2">
+                  Editor Oficial de Publicação
+                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black text-[#7C3AED] dark:bg-violet-950 dark:text-violet-300">
+                    <Shield className="h-3 w-3" /> Admin Master
+                  </span>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  Compositor editorial rico: título, subtítulo, capa IA, blocos interativos e SEO
+                  avançado.
+                </DialogDescription>
+              </div>
             </div>
           </div>
         </DialogHeader>
@@ -186,37 +305,52 @@ export function RedditAdminComposerModal({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <Tabs
             value={composerTab}
-            onValueChange={(val) => setComposerTab(val as 'geral' | 'blocos')}
+            onValueChange={(val) => setComposerTab(val as 'geral' | 'capa' | 'blocos' | 'seo')}
             className="w-full"
           >
-            <TabsList className="grid grid-cols-2 mb-3 bg-muted/50 rounded-xl h-10 p-1">
-              <TabsTrigger value="geral" className="text-xs font-bold rounded-lg">
-                Texto & Mídia
+            <TabsList className="grid grid-cols-4 mb-4 bg-muted/50 rounded-2xl h-11 p-1">
+              <TabsTrigger value="geral" className="text-xs font-bold rounded-xl">
+                ✍️ Conteúdo
+              </TabsTrigger>
+              <TabsTrigger
+                value="capa"
+                className="text-xs font-bold rounded-xl flex items-center gap-1.5"
+              >
+                <ImageIcon className="h-3.5 w-3.5 text-violet-600" />
+                Capa {coverPreview ? '✓' : ''}
               </TabsTrigger>
               <TabsTrigger
                 value="blocos"
-                className="text-xs font-bold rounded-lg flex items-center gap-1.5"
+                className="text-xs font-bold rounded-xl flex items-center gap-1.5"
               >
                 <Sparkles className="h-3.5 w-3.5 text-violet-600" />
-                Blocos Interativos ({blocks.length})
+                Blocos ({blocks.length})
+              </TabsTrigger>
+              <TabsTrigger
+                value="seo"
+                className="text-xs font-bold rounded-xl flex items-center gap-1.5"
+              >
+                <Search className="h-3.5 w-3.5 text-violet-600" />
+                SEO & Metadados
               </TabsTrigger>
             </TabsList>
 
+            {/* ================= ABA 1: CONTEÚDO ================= */}
             <TabsContent value="geral" className="space-y-4 m-0">
               {communities.length > 0 && (
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">
-                    Publicar na Comunidade:
+                    Publicar na Comunidade
                   </label>
                   <select
                     value={selectedCommunityId}
                     onChange={(e) => setSelectedCommunityId(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-violet-100 bg-white dark:bg-black/20 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    className="w-full h-10 px-3 rounded-xl border border-violet-100 bg-white dark:bg-black/20 text-xs font-bold text-foreground focus:outline-hidden focus:ring-2 focus:ring-violet-500"
                   >
-                    <option value="">Selecione uma comunidade...</option>
+                    <option value="">Comunidade Principal (r/mudarcurso)</option>
                     {communities.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.display_name || c.name} ({c.name})
+                        {c.display_name || c.name} ({c.slug})
                       </option>
                     ))}
                   </select>
@@ -225,7 +359,7 @@ export function RedditAdminComposerModal({
 
               <div>
                 <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">
-                  Título da Postagem *
+                  Título da Publicação *
                 </label>
                 <Input
                   value={title}
@@ -242,114 +376,182 @@ export function RedditAdminComposerModal({
 
               <div>
                 <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">
+                  Subtítulo / Linha de Apoio
+                </label>
+                <Input
+                  value={subtitle}
+                  onChange={(e) => setSubtitle(e.target.value)}
+                  placeholder="Ex.: Conheça os 6 novos agentes e a automação de rotinas semanais para estudantes."
+                  maxLength={300}
+                  className="h-10 rounded-xl border-violet-100 bg-white/70 text-xs font-medium focus-visible:ring-violet-500 dark:border-white/10 dark:bg-black/20"
+                />
+                <span className="block text-right text-[10px] text-muted-foreground mt-1">
+                  {subtitle.length}/300
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">
                   Corpo / Texto da Publicação
                 </label>
                 <Textarea
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Compartilhe os detalhes, links, orientações para os alunos da comunidade..."
-                  rows={4}
-                  maxLength={4000}
+                  rows={5}
+                  maxLength={5000}
                   className="resize-none rounded-xl border-violet-100 bg-white/70 font-normal focus-visible:ring-violet-500 dark:border-white/10 dark:bg-black/20"
                 />
                 <span className="block text-right text-[10px] text-muted-foreground mt-1">
-                  {content.length}/4000
+                  {content.length}/5000
                 </span>
-              </div>
-
-              {/* Anexar Imagem: Upload real ou Colar URL */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground">
-                    Imagem do Post (Upload ou URL)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setUseUrlMode(false)}
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-lg transition ${
-                        !useUrlMode
-                          ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      Upload de Arquivo
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setUseUrlMode(true)}
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-lg transition ${
-                        useUrlMode
-                          ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      Colar URL
-                    </button>
-                  </div>
-                </div>
-
-                {preview ? (
-                  <div className="relative overflow-hidden rounded-2xl border border-violet-100 dark:border-white/10">
-                    <img
-                      src={preview}
-                      alt="Prévia"
-                      className="max-h-64 w-full object-cover"
-                      onError={() => {
-                        toast.error('Não foi possível carregar a imagem desta URL.')
-                        setPreview('')
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!useUrlMode && preview) URL.revokeObjectURL(preview)
-                        setPreview('')
-                        setImage(undefined)
-                        setImageUrl('')
-                      }}
-                      className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white transition hover:bg-black"
-                      title="Remover imagem"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                ) : useUrlMode ? (
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
-                      <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        type="url"
-                        placeholder="Cole a URL pública da imagem (https://...)"
-                        value={imageUrl}
-                        onChange={(e) => handleApplyImageUrl(e.target.value)}
-                        className="pl-9 h-10 rounded-xl text-xs font-medium"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="hidden"
-                      onChange={(e) => chooseImage(e.target.files?.[0])}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-violet-200 bg-violet-50/50 p-4 text-xs font-bold text-[#7C3AED] hover:bg-violet-100/60 dark:border-white/10 dark:bg-white/[.02] dark:hover:bg-white/[.05] h-auto"
-                    >
-                      <Upload className="h-4 w-4" />
-                      <span>Clique para enviar foto/banner (JPG, PNG, WEBP, máx 5MB)</span>
-                    </Button>
-                  </div>
-                )}
               </div>
             </TabsContent>
 
+            {/* ================= ABA 2: GERENCIAR CAPA ================= */}
+            <TabsContent value="capa" className="space-y-4 m-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-violet-100 dark:border-white/10 pb-3">
+                <div>
+                  <h4 className="text-xs font-black text-foreground uppercase tracking-wider">
+                    Capa e Miniatura da Publicação
+                  </h4>
+                  <p className="text-[11px] text-muted-foreground">
+                    Gere uma capa procedural com IA ou envie uma foto personalizada.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  onClick={handleGenerateAiCover}
+                  disabled={generatingAiCover}
+                  size="sm"
+                  className="rounded-xl bg-gradient-to-r from-violet-600 to-pink-600 text-white font-bold text-xs gap-1.5 shadow-xs"
+                >
+                  {generatingAiCover ? (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Wand2 className="h-3.5 w-3.5" />
+                  )}
+                  Gerar Imagem com IA
+                </Button>
+              </div>
+
+              {coverPreview ? (
+                <div className="space-y-3">
+                  <div className="relative overflow-hidden rounded-2xl border border-violet-200 dark:border-white/10 max-h-72 bg-muted/20">
+                    <img
+                      src={coverPreview}
+                      alt="Prévia da capa"
+                      className="max-h-72 w-full object-cover"
+                    />
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5 bg-black/60 backdrop-blur-xs p-1 rounded-xl">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={handleClearCover}
+                        className="h-7 text-xs font-bold text-white hover:bg-red-600 hover:text-white px-2 gap-1 rounded-lg"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Remover Capa
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground bg-muted/30 p-2.5 rounded-xl">
+                    <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold">
+                      <Check className="h-3.5 w-3.5" /> Capa selecionada e pronta para publicação
+                    </span>
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      onClick={() => {
+                        setOgImage(coverPreview)
+                        setOgImageMode('cover')
+                        toast.success('Capa sincronizada com a imagem de OpenGraph (OG)!')
+                      }}
+                      className="text-xs h-auto p-0 font-bold text-violet-600"
+                    >
+                      Usar no SEO / OG
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-muted-foreground">Origem da Capa:</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCoverMode('upload')}
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-lg transition ${
+                          coverMode === 'upload'
+                            ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        Upload de Arquivo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCoverMode('url')}
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-lg transition ${
+                          coverMode === 'url'
+                            ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        Colar URL
+                      </button>
+                    </div>
+                  </div>
+
+                  {coverMode === 'upload' ? (
+                    <div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="hidden"
+                        onChange={(e) => chooseImage(e.target.files?.[0])}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-full flex items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-200 bg-violet-50/50 p-8 text-xs font-bold text-[#7C3AED] hover:bg-violet-100/60 dark:border-white/10 dark:bg-white/[.02] dark:hover:bg-white/[.05] h-auto"
+                      >
+                        <Upload className="h-5 w-5" />
+                        <div className="text-center">
+                          <span className="block font-black">
+                            Clique para enviar imagem do seu computador
+                          </span>
+                          <span className="text-[10px] text-muted-foreground font-normal">
+                            JPG, PNG, WEBP ou GIF (máximo 5 MB)
+                          </span>
+                        </div>
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="relative">
+                        <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                          type="url"
+                          placeholder="https://exemplo.com/imagem-capa.jpg"
+                          value={coverUrl}
+                          onChange={(e) => handleApplyImageUrl(e.target.value)}
+                          className="pl-9 h-11 rounded-xl text-xs"
+                        />
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Cole uma URL pública acessível de imagem na web.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* ================= ABA 3: BLOCOS INTERATIVOS ================= */}
             <TabsContent value="blocos" className="space-y-4 m-0">
               <InteractiveBlockPicker
                 onInsertBlock={(newBlock) => {
@@ -382,7 +584,7 @@ export function RedditAdminComposerModal({
                             #{idx + 1} [{b.type.toUpperCase()}]: {b.title || 'Bloco incorporado'}
                           </span>
                           <span className="text-[10px] text-muted-foreground truncate block">
-                            ID: {b.id}
+                            ID: {b.id} {b.url ? `· ${b.url.slice(0, 30)}...` : ''}
                           </span>
                         </div>
                         <Button
@@ -401,6 +603,217 @@ export function RedditAdminComposerModal({
                   </div>
                 </div>
               )}
+            </TabsContent>
+
+            {/* ================= ABA 4: SEO & METADADOS ================= */}
+            <TabsContent value="seo" className="space-y-4 m-0">
+              <div className="border-b border-violet-100 dark:border-white/10 pb-2">
+                <h4 className="text-xs font-black text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <Search className="h-3.5 w-3.5 text-violet-600" />
+                  Otimização para Mecanismos de Busca (SEO) & Redes Sociais
+                </h4>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Controle a URL amigável (slug), meta títulos, descrições e a prévia nos resultados
+                  do Google.
+                </p>
+              </div>
+
+              {/* Slug */}
+              <div>
+                <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">
+                  Slug da URL (Endereço Público)
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground font-mono bg-muted/50 px-2.5 py-2 rounded-xl border">
+                    /post/
+                  </span>
+                  <Input
+                    value={slug}
+                    onChange={(e) => {
+                      setSlugManuallyEdited(true)
+                      setSlug(normalizeSlug(e.target.value))
+                    }}
+                    placeholder="meu-artigo-educacional"
+                    className="h-10 rounded-xl font-mono text-xs"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSlugManuallyEdited(false)
+                      setSlug(normalizeSlug(title || 'post'))
+                    }}
+                    className="h-10 text-xs shrink-0 rounded-xl font-bold"
+                  >
+                    Auto-sugerir
+                  </Button>
+                </div>
+                <span className="block text-[10px] text-muted-foreground mt-1">
+                  Acentos e caracteres especiais são normalizados automaticamente.
+                </span>
+              </div>
+
+              {/* Meta Title */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground">
+                    Meta Title (Título SEO)
+                  </label>
+                  <span
+                    className={`text-[10px] font-mono font-bold ${
+                      metaTitle.length > 60
+                        ? 'text-red-500'
+                        : metaTitle.length >= 40
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-amber-500'
+                    }`}
+                  >
+                    {metaTitle.length}/60 caracteres {metaTitle.length > 60 ? '(extenso)' : ''}
+                  </span>
+                </div>
+                <Input
+                  value={metaTitle}
+                  onChange={(e) => setMetaTitle(e.target.value)}
+                  placeholder="Título para o Google e aba do navegador..."
+                  maxLength={100}
+                  className="h-10 rounded-xl text-xs font-semibold"
+                />
+              </div>
+
+              {/* Meta Description */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground">
+                    Meta Description (Descrição SEO)
+                  </label>
+                  <span
+                    className={`text-[10px] font-mono font-bold ${
+                      metaDescription.length > 160
+                        ? 'text-red-500'
+                        : metaDescription.length >= 100
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-amber-500'
+                    }`}
+                  >
+                    {metaDescription.length}/160 caracteres{' '}
+                    {metaDescription.length > 160 ? '(extenso)' : ''}
+                  </span>
+                </div>
+                <Textarea
+                  value={metaDescription}
+                  onChange={(e) => setMetaDescription(e.target.value)}
+                  placeholder="Resumo que aparecerá nos resultados de busca do Google e prévias..."
+                  rows={3}
+                  maxLength={250}
+                  className="resize-none rounded-xl text-xs"
+                />
+              </div>
+
+              {/* Keywords */}
+              <div>
+                <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-violet-600" />
+                  Palavras-chave (Keywords)
+                </label>
+                <Input
+                  value={keywords}
+                  onChange={(e) => setKeywords(e.target.value)}
+                  placeholder="educação, informática, inteligência artificial, carreira, mudarcurso"
+                  className="h-10 rounded-xl text-xs"
+                />
+                <span className="block text-[10px] text-muted-foreground mt-1">
+                  Tags separadas por vírgula para indexação interna e motores de busca.
+                </span>
+              </div>
+
+              {/* Imagem OG (OpenGraph) */}
+              <div className="space-y-2 p-3.5 rounded-2xl border bg-muted/20">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                    <Globe className="h-3.5 w-3.5 text-violet-600" />
+                    Imagem de Compartilhamento (OG Image)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const targetImg = coverPreview || coverUrl
+                        if (targetImg) {
+                          setOgImage(targetImg)
+                          setOgImageMode('cover')
+                          toast.success('Imagem da capa aplicada no OG Image! 🖼')
+                        } else {
+                          toast.error('Nenhuma capa definida ainda. Defina uma capa na aba "Capa".')
+                        }
+                      }}
+                      className="h-7 text-[11px] font-bold rounded-lg"
+                    >
+                      Usar capa do post
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={ogImage}
+                    onChange={(e) => {
+                      setOgImage(e.target.value)
+                      setOgImageMode('custom')
+                    }}
+                    placeholder="https://exemplo.com/og-banner.jpg"
+                    className="h-9 text-xs rounded-xl"
+                  />
+                  {ogImage && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setOgImage('')}
+                      className="h-9 text-xs text-red-500"
+                    >
+                      Limpar
+                    </Button>
+                  )}
+                </div>
+
+                {(ogImage || coverPreview) && (
+                  <div className="flex items-center gap-3 pt-1">
+                    <img
+                      src={ogImage || coverPreview}
+                      alt="Prévia OG"
+                      className="h-12 w-20 object-cover rounded-lg border"
+                    />
+                    <span className="text-[11px] text-muted-foreground">
+                      {ogImageMode === 'cover' ? 'Usando a capa do post' : 'Imagem personalizada'}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Preview do Google Snippet */}
+              <div className="p-4 rounded-2xl border border-violet-100 bg-white dark:bg-black/30 space-y-1.5 shadow-2xs">
+                <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <Globe className="h-3 w-3 text-emerald-600" />
+                  Prévia do Resultado no Google
+                </span>
+                <div className="space-y-0.5 pt-1">
+                  <div className="text-[11px] text-emerald-700 dark:text-emerald-400 truncate font-sans">
+                    https://mudarcurso.com.br/post/{slug || 'titulo-do-artigo'}
+                  </div>
+                  <div className="text-sm font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer line-clamp-1">
+                    {metaTitle || title || 'Título da Publicação · MudarCurso'}
+                  </div>
+                  <div className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                    {metaDescription ||
+                      subtitle ||
+                      content.slice(0, 160) ||
+                      'Descrição completa da publicação para mecanismos de busca e redes sociais.'}
+                  </div>
+                </div>
+              </div>
             </TabsContent>
           </Tabs>
 
@@ -445,7 +858,7 @@ export function RedditAdminComposerModal({
             <Button
               type="submit"
               disabled={publishing || (!title.trim() && !content.trim())}
-              className="rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#F472B6] px-5 font-black text-white shadow-md hover:opacity-95"
+              className="rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#F472B6] px-6 font-black text-white shadow-md hover:opacity-95"
             >
               {publishing ? (
                 <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />

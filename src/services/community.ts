@@ -469,6 +469,18 @@ export async function createPost(
     community?: string
     cover_image?: string
     blocks?: import('@/types/community').PostBlockItem[]
+    seo_title?: string
+    seo_description?: string
+    meta_title?: string
+    meta_description?: string
+    keywords?: string
+    og_title?: string
+    og_description?: string
+    og_image?: string
+    twitter_title?: string
+    twitter_description?: string
+    twitter_image?: string
+    pin_to_top?: boolean
   },
 ): Promise<PostRecord> {
   const userId = pb.authStore.record?.id
@@ -496,6 +508,18 @@ export async function createPost(
   if (extra?.summary) data.append('summary', extra.summary)
   if (extra?.community) data.append('community', extra.community)
   if (extra?.cover_image) data.append('cover_image', extra.cover_image)
+  if (extra?.seo_title) data.append('seo_title', extra.seo_title)
+  if (extra?.seo_description) data.append('seo_description', extra.seo_description)
+  if (extra?.meta_title) data.append('meta_title', extra.meta_title)
+  if (extra?.meta_description) data.append('meta_description', extra.meta_description)
+  if (extra?.keywords) data.append('keywords', extra.keywords)
+  if (extra?.og_title) data.append('og_title', extra.og_title)
+  if (extra?.og_description) data.append('og_description', extra.og_description)
+  if (extra?.og_image) data.append('og_image', extra.og_image)
+  if (extra?.twitter_title) data.append('twitter_title', extra.twitter_title)
+  if (extra?.twitter_description) data.append('twitter_description', extra.twitter_description)
+  if (extra?.twitter_image) data.append('twitter_image', extra.twitter_image)
+  if (extra?.pin_to_top !== undefined) data.append('pin_to_top', String(extra.pin_to_top))
   if (extra?.blocks) data.append('blocks', JSON.stringify(extra.blocks))
   if (image) data.append('image', image)
   return pb
@@ -613,6 +637,9 @@ export async function duplicatePostRecord(postId: string): Promise<PostRecord> {
     embeds: original.embeds || [],
     seo_title: original.seo_title || '',
     seo_description: original.seo_description || '',
+    meta_title: original.meta_title || original.seo_title || '',
+    meta_description: original.meta_description || original.seo_description || '',
+    keywords: original.keywords || '',
     og_title: original.og_title || '',
     og_description: original.og_description || '',
     og_image: original.og_image || '',

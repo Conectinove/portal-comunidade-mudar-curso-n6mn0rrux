@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   HelpCircle,
   BarChart3,
@@ -13,6 +13,9 @@ import {
   Layers,
   Sparkles,
   Link as LinkIcon,
+  Image as ImageIcon,
+  Upload,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
@@ -33,7 +36,7 @@ export interface InteractiveBlockPickerProps {
   className?: string
 }
 
-type TabCategory = 'todos' | 'enquetes' | 'formularios' | 'indicacao' | 'cursos' | 'nps'
+type TabCategory = 'todos' | 'imagem' | 'enquetes' | 'formularios' | 'indicacao' | 'cursos' | 'nps'
 
 interface PresetIframeTool {
   id: string
@@ -127,6 +130,14 @@ export function InteractiveBlockPicker({
   const [customIframeTitle, setCustomIframeTitle] = useState('')
   const [selectedIframeTool, setSelectedIframeTool] = useState<PresetIframeTool | null>(null)
 
+  // Inserção de Imagem inline (Upload do computador ou URL)
+  const [showImageInserter, setShowImageInserter] = useState(false)
+  const [imageMode, setImageMode] = useState<'upload' | 'url'>('upload')
+  const [imageBlockUrl, setImageBlockUrl] = useState('')
+  const [imageBlockCaption, setImageBlockCaption] = useState('')
+  const [imageBlockPreview, setImageBlockPreview] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
   useEffect(() => {
     let isMounted = true
     async function loadData() {
@@ -163,10 +174,16 @@ export function InteractiveBlockPicker({
     const coursesCount = courses.length // catálogo ~52 cursos
     const npsCount = npsSurveys.length
     const total =
-      enquetesCount + formulariosCount + indicacaoCount + coursesCount + PRESET_IFRAME_TOOLS.length
+      enquetesCount +
+      formulariosCount +
+      indicacaoCount +
+      coursesCount +
+      PRESET_IFRAME_TOOLS.length +
+      1
 
     return {
       todos: total,
+      imagem: 1,
       enquetes: enquetesCount,
       formularios: formulariosCount,
       indicacao: indicacaoCount,
@@ -262,6 +279,17 @@ export function InteractiveBlockPicker({
         title: 'Diagnóstico Vocacional de Rotina & Estudos',
         subtitle: 'Questionário interativo para nivelamento de turmas e indicação de trilhas.',
         badge: 'Formulário',
+      })
+    }
+
+    // 6. Bloco de Imagem
+    if (selectedCategory === 'todos' || selectedCategory === 'imagem') {
+      list.unshift({
+        kind: 'form' as any,
+        id: 'block-image-action',
+        title: '🖼 Inserir Imagem no Conteúdo',
+        subtitle: 'Faça upload do computador ou cole uma URL externa para ilustrar sua publicação.',
+        badge: 'Imagem',
       })
     }
 
@@ -366,6 +394,53 @@ export function InteractiveBlockPicker({
     toast.success(`Formulário "${title}" inserido!`)
   }
 
+  const handleSelectLocalImage = (file?: File) => {
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      toast.error('Formato não suportado. Use JPG, PNG, WebP ou GIF.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('A imagem deve ter no máximo 5MB.')
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = (ev) => {
+      const dataUri = ev.target?.result as string
+      setImageBlockPreview(dataUri)
+      setImageBlockUrl(dataUri)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleConfirmInsertImage = () => {
+    const finalUrl = imageBlockUrl.trim()
+    if (!finalUrl) {
+      toast.error('Selecione um arquivo de imagem ou informe uma URL válida.')
+      return
+    }
+
+    const block: PostBlockItem = {
+      id: `img-${Date.now()}`,
+      type: 'image',
+      url: finalUrl,
+      title: imageBlockCaption.trim() || 'Imagem incorporada',
+      caption: imageBlockCaption.trim() || undefined,
+      config: {
+        url: finalUrl,
+        caption: imageBlockCaption.trim() || undefined,
+      },
+    }
+
+    onInsertBlock(block)
+    toast.success('Bloco de imagem inserido no post! 🖼')
+    setImageBlockUrl('')
+    setImageBlockCaption('')
+    setImageBlockPreview('')
+    setShowImageInserter(false)
+  }
+
   const handleInsertIframe = (toolDef?: PresetIframeTool) => {
     const tool = toolDef || selectedIframeTool
     const url = (tool ? customIframeUrl || tool.defaultUrl : customIframeUrl).trim()
@@ -460,6 +535,21 @@ export function InteractiveBlockPicker({
 
         <button
           type="button"
+          onClick={() => {
+            setSelectedCategory('imagem')
+            setShowImageInserter(true)
+          }}
+          className={`h-7 px-3 rounded-full text-xs font-bold transition flex items-center gap-1.5 ${
+            selectedCategory === 'imagem'
+              ? 'bg-violet-600 text-white shadow-xs'
+              : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
+          }`}
+        >
+          <ImageIcon className="h-3 w-3 text-pink-500" />🖼 Imagens ({counts.imagem})
+        </button>
+
+        <button
+          type="button"
           onClick={() => setSelectedCategory('enquetes')}
           className={`h-7 px-3 rounded-full text-xs font-bold transition flex items-center gap-1.5 ${
             selectedCategory === 'enquetes'
@@ -523,6 +613,138 @@ export function InteractiveBlockPicker({
           Pesquisas NPS ({counts.nps})
         </button>
       </div>
+
+      {/* Painel Dedicado de Inserção de Imagem (Upload ou URL) */}
+      {showImageInserter && (
+        <div className="p-4 rounded-2xl border-2 border-violet-300 dark:border-violet-700 bg-card shadow-sm space-y-3">
+          <div className="flex items-center justify-between border-b border-border/60 pb-2">
+            <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+              <ImageIcon className="h-4 w-4 text-violet-600" />
+              Inserir Bloco de Imagem no Conteúdo
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setImageMode('upload')}
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-lg transition ${
+                  imageMode === 'upload'
+                    ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Upload do Computador
+              </button>
+              <button
+                type="button"
+                onClick={() => setImageMode('url')}
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-lg transition ${
+                  imageMode === 'url'
+                    ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Colar URL
+              </button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowImageInserter(false)}
+                className="h-6 w-6 text-muted-foreground hover:text-foreground ml-1"
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+
+          {imageMode === 'upload' ? (
+            <div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={(e) => handleSelectLocalImage(e.target.files?.[0])}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-violet-200 bg-violet-50/50 p-4 text-xs font-bold text-[#7C3AED] hover:bg-violet-100/60 dark:border-white/10 dark:bg-white/[.02] h-auto"
+              >
+                <Upload className="h-4 w-4" />
+                <span>
+                  Clique para selecionar imagem do seu dispositivo (JPG, PNG, WebP máx 5MB)
+                </span>
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="relative">
+                <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  type="url"
+                  placeholder="https://exemplo.com/imagem.png"
+                  value={imageBlockUrl}
+                  onChange={(e) => {
+                    setImageBlockUrl(e.target.value)
+                    setImageBlockPreview(e.target.value.trim())
+                  }}
+                  className="pl-9 h-9 text-xs rounded-xl"
+                />
+              </div>
+            </div>
+          )}
+
+          {imageBlockPreview && (
+            <div className="relative overflow-hidden rounded-xl border border-border max-h-48 bg-muted/20">
+              <img
+                src={imageBlockPreview}
+                alt="Prévia"
+                className="max-h-48 w-full object-contain mx-auto"
+                onError={() => {
+                  toast.error('URL da imagem não pôde ser carregada.')
+                  setImageBlockPreview('')
+                }}
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <Input
+              placeholder="Legenda da imagem (opcional)..."
+              value={imageBlockCaption}
+              onChange={(e) => setImageBlockCaption(e.target.value)}
+              className="h-8 text-xs rounded-xl"
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setImageBlockUrl('')
+                  setImageBlockPreview('')
+                  setImageBlockCaption('')
+                  setShowImageInserter(false)
+                }}
+                className="h-8 text-xs"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleConfirmInsertImage}
+                disabled={!imageBlockUrl.trim()}
+                className="h-8 text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white rounded-xl gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" /> Inserir Bloco de Imagem
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Chips Rápidos de Iframe Seguro (Anki, LinkedIn, GitHub, Google Drive, Google Slides) */}
       <div className="p-3.5 rounded-xl border border-dashed border-violet-200 dark:border-violet-900 bg-violet-50/30 dark:bg-violet-950/20 space-y-2.5">
@@ -644,7 +866,9 @@ export function InteractiveBlockPicker({
                 type="button"
                 size="sm"
                 onClick={() => {
-                  if (item.kind === 'quiz') handleInsertQuiz(item.data)
+                  if ((item as any).id === 'block-image-action') {
+                    setShowImageInserter(true)
+                  } else if (item.kind === 'quiz') handleInsertQuiz(item.data)
                   else if (item.kind === 'course') handleInsertCourse(item.data)
                   else if (item.kind === 'nps') handleInsertNps(item.data)
                   else if (item.kind === 'referral') handleInsertReferral(item.title, item.subtitle)
@@ -653,7 +877,7 @@ export function InteractiveBlockPicker({
                 className="h-7 px-3 text-xs font-bold rounded-lg bg-violet-600 text-white hover:bg-violet-700 shadow-xs shrink-0 gap-1"
               >
                 <Plus className="h-3 w-3" />
-                Inserir
+                {(item as any).id === 'block-image-action' ? 'Configurar' : 'Inserir'}
               </Button>
             </div>
           ))

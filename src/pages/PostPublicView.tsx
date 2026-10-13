@@ -61,7 +61,48 @@ export default function PostPublicView() {
           setPost(data)
           setLiked(Boolean(data.liked))
           setLikesCount(data.likes_count || 0)
-          document.title = `${data.seo_title || data.title || 'Artigo'} · MudarCurso`
+
+          // 1. Título do Documento / Aba
+          const resolvedTitle = data.meta_title || data.seo_title || data.title || 'Artigo Oficial'
+          document.title = `${resolvedTitle} · MudarCurso`
+
+          // 2. Meta Tags (description, keywords, OG e Twitter)
+          const resolvedDesc =
+            data.meta_description ||
+            data.seo_description ||
+            data.subtitle ||
+            data.content?.slice(0, 160) ||
+            'Publicação da Comunidade MudarCurso.'
+          const resolvedImage = data.og_image || data.cover_image || ''
+          const resolvedKeywords = data.keywords || ''
+          const currentUrl = window.location.href
+
+          const setOrCreateMeta = (attr: 'name' | 'property', key: string, content: string) => {
+            if (!content) return
+            let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`)
+            if (!el) {
+              el = document.createElement('meta')
+              el.setAttribute(attr, key)
+              document.head.appendChild(el)
+            }
+            el.setAttribute('content', content)
+          }
+
+          setOrCreateMeta('name', 'description', resolvedDesc)
+          if (resolvedKeywords) {
+            setOrCreateMeta('name', 'keywords', resolvedKeywords)
+          }
+          setOrCreateMeta('property', 'og:title', resolvedTitle)
+          setOrCreateMeta('property', 'og:description', resolvedDesc)
+          setOrCreateMeta('property', 'og:url', currentUrl)
+          setOrCreateMeta('property', 'og:type', 'article')
+          if (resolvedImage) {
+            setOrCreateMeta('property', 'og:image', resolvedImage)
+            setOrCreateMeta('name', 'twitter:image', resolvedImage)
+          }
+          setOrCreateMeta('name', 'twitter:card', 'summary_large_image')
+          setOrCreateMeta('name', 'twitter:title', resolvedTitle)
+          setOrCreateMeta('name', 'twitter:description', resolvedDesc)
         } else {
           setPost(null)
         }

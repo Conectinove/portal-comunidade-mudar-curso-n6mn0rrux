@@ -224,6 +224,31 @@ export function InteractiveBlockRenderer({
     )
   }
 
+  // -------------------------------------------------------------
+  // 6. BLOCO DE IMAGEM INLINE
+  // -------------------------------------------------------------
+  if (block.type === 'image') {
+    const imgUrl = block.url || config.url || ''
+    if (!imgUrl) return null
+    const caption = block.caption || config.caption || block.title || ''
+
+    return (
+      <figure className="my-4 overflow-hidden rounded-2xl border border-violet-100 bg-black/5 dark:border-white/10 dark:bg-black/30">
+        <img
+          src={imgUrl}
+          alt={caption || 'Imagem do post'}
+          className="max-h-[500px] w-full object-contain mx-auto"
+          loading="lazy"
+        />
+        {caption && (
+          <figcaption className="bg-muted/40 p-2.5 text-center text-xs text-muted-foreground font-medium">
+            {caption}
+          </figcaption>
+        )}
+      </figure>
+    )
+  }
+
   return null
 }
 
