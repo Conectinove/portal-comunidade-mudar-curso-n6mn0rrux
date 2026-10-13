@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Pin,
   PinOff,
+  Plus,
   Search,
   Shield,
   Trash2,
@@ -33,6 +34,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { EditPostModal } from '@/components/community/EditPostModal'
+import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
 import { MemberAvatar } from '@/components/community/CommunityUI'
 import {
   deletePostAdmin,
@@ -75,6 +77,7 @@ export function AdminPostsManagerModal({
   const [editingPost, setEditingPost] = useState<PostRecord | null>(null)
   const [deletingPost, setDeletingPost] = useState<PostRecord | null>(null)
   const [confirmLabel, setConfirmLabel] = useState('')
+  const [composerOpen, setComposerOpen] = useState(false)
 
   const loadPosts = useCallback(
     async (targetPage = page) => {
@@ -225,17 +228,27 @@ export function AdminPostsManagerModal({
                 </DialogDescription>
               </div>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => loadPosts()}
-              disabled={loading}
-              className="rounded-xl h-8 text-xs font-bold gap-1 shrink-0"
-            >
-              <LoaderCircle className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Atualizar
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                onClick={() => setComposerOpen(true)}
+                className="rounded-xl h-8 text-xs font-black bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-xs hover:from-violet-700 hover:to-indigo-700 gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Novo post
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => loadPosts()}
+                disabled={loading}
+                className="rounded-xl h-8 text-xs font-bold gap-1"
+              >
+                <LoaderCircle className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                Atualizar
+              </Button>
+            </div>
           </div>
 
           {/* Filtros */}
@@ -480,6 +493,26 @@ export function AdminPostsManagerModal({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Compositor oficial para Admin criar novo post diretamente */}
+      <RedditAdminComposerModal
+        open={composerOpen}
+        onOpenChange={setComposerOpen}
+        communities={communities.map((c) => ({
+          id: c.id,
+          name: c.label.replace(/^r\//, ''),
+          display_name: c.label,
+          slug: c.label
+            .replace(/^r\//, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-'),
+        }))}
+        onCreated={(newPost) => {
+          setPosts((current) => [newPost, ...current])
+          setTotalItems((prev) => prev + 1)
+          onPostsChanged?.()
+        }}
+      />
 
       {/* Editor completo existente (reaproveitado, funciona para post de qualquer autor) */}
       {editingPost && (
