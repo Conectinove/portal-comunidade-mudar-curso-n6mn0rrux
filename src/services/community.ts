@@ -8944,21 +8944,29 @@ export async function deleteNpsSurvey(id: string): Promise<boolean> {
 }
 
 export async function submitNpsResponse(data: {
-  survey: string
+  survey?: string
+  survey_id?: string
   score: number
   feedback?: string
   visitor_identifier?: string
+  respondent_name?: string
+  respondent_email?: string
 }): Promise<import('@/types/community').NpsResponseRecord> {
   const currentUserId = pb.authStore.record?.id || undefined
+  const surveyId = data.survey || data.survey_id || ''
 
   const created = await pb
     .collection('nps_responses')
     .create<import('@/types/community').NpsResponseRecord>({
-      survey: data.survey,
+      survey: surveyId,
       user: currentUserId,
       score: data.score,
       feedback: data.feedback?.trim() || '',
-      visitor_identifier: data.visitor_identifier || (!currentUserId ? 'visitante' : ''),
+      visitor_identifier:
+        data.visitor_identifier ||
+        data.respondent_name ||
+        data.respondent_email ||
+        (!currentUserId ? 'visitante' : ''),
     })
 
   // Recalcular métricas da pesquisa silenciosamente

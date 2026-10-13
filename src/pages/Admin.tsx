@@ -42,6 +42,7 @@ import {
   Send,
   Rocket,
   LayoutTemplate,
+  Layers,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'

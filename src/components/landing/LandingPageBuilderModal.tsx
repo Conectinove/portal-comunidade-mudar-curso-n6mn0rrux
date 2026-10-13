@@ -34,6 +34,7 @@ import {
   HelpCircle,
   ExternalLink,
   ChevronDown,
+  Edit,
 } from 'lucide-react'
 import type {
   LandingPageRecord,
