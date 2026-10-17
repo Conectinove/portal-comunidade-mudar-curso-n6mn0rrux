@@ -62,6 +62,10 @@ function RouteTitleManager() {
 
     let pageTitle = brand
     if (path === '/login') pageTitle = `Entrar · ${brand}`
+    else if (path === '/home' || path === '/inicio')
+      pageTitle = `MudarCurso — Cursos Profissionalizantes & Formação SERPRÓ · ${brand}`
+    else if (path === '/quiz-carreira')
+      pageTitle = `Quiz Vocacional & Teste de Carreira — 101 Profissões · ${brand}`
     else if (path === '/catalogo') pageTitle = `Catálogo de Cursos — MudarCurso · ${brand}`
     else if (path.startsWith('/cursos/')) pageTitle = `Curso Oficial · ${brand}`
     else if (path.startsWith('/portfolio/')) pageTitle = `Portfólio Profissional · ${brand}`
@@ -111,6 +115,8 @@ import { initMenuLayout } from '@/services/portfolio'
 const PortfolioPublicView = lazy(() => import('@/pages/PortfolioPublicView'))
 const TypingLabPage = lazy(() => import('@/pages/TypingLab'))
 const SitemapRedirect = lazy(() => import('@/pages/SitemapRedirect'))
+const HomePublica = lazy(() => import('@/pages/HomePublica'))
+const QuizCarreira = lazy(() => import('@/pages/QuizCarreira'))
 
 export default function App() {
   useEffect(() => {
@@ -157,6 +163,9 @@ export default function App() {
               <Route path="/series" element={<SeriesPublicView />} />
               <Route path="/blog/series" element={<SeriesPublicView />} />
               <Route path="/comunidade/series" element={<SeriesPublicView />} />
+              <Route path="/home" element={<HomePublica />} />
+              <Route path="/inicio" element={<HomePublica />} />
+              <Route path="/quiz-carreira" element={<QuizCarreira />} />
               <Route element={<Layout />}>
                 <Route path="/dashboard" element={<DashboardAluno />} />
                 <Route path="/comunidade/dashboard" element={<DashboardAluno />} />

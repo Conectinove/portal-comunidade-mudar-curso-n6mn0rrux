@@ -36,11 +36,19 @@ import {
   saveHomePageSections,
   getHomePageSeo,
   saveHomePageSeo,
+  getHomePageLoginCards,
+  saveHomePageLoginCards,
+  getHomePageHistorias,
+  saveHomePageHistorias,
   TEMPLATES_NATIVOS_MUDARCURSO,
   DEFAULT_SEO_CONFIG,
+  DEFAULT_LOGIN_CARDS,
+  DEFAULT_HISTORIAS,
   type HomePageSectionItem,
   type HomePageSeoConfig,
   type SectionTemplateItem,
+  type LoginCardItem,
+  type HistoriaItem,
 } from '@/services/homePage'
 
 export default function AdminHomePageTab() {
@@ -60,9 +68,30 @@ export default function AdminHomePageTab() {
   // Modal de Templates
   const [templatesModalOpen, setTemplatesModalOpen] = useState(false)
 
+  // Modal Nova Seção Custom
+  const [newSectionModalOpen, setNewSectionModalOpen] = useState(false)
+  const [newSectionForm, setNewSectionForm] = useState({
+    title: '',
+    emoji: '✨',
+    description: '',
+    url: '',
+    variante: 'Editorial minimalista',
+  })
+
+  // Modal de Pré-visualização de Seção
+  const [previewSection, setPreviewSection] = useState<HomePageSectionItem | null>(null)
+
   // Estado do SEO
   const [seoConfig, setSeoConfig] = useState<HomePageSeoConfig>(DEFAULT_SEO_CONFIG)
   const [savingSeo, setSavingSeo] = useState(false)
+
+  // Estado dos Cards do Login
+  const [loginCards, setLoginCards] = useState<LoginCardItem[]>(DEFAULT_LOGIN_CARDS)
+  const [savingCards, setSavingCards] = useState(false)
+
+  // Estado das Histórias
+  const [historias, setHistorias] = useState<HistoriaItem[]>(DEFAULT_HISTORIAS)
+  const [savingHistorias, setSavingHistorias] = useState(false)
 
   // Drag and drop state simples
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
@@ -74,12 +103,23 @@ export default function AdminHomePageTab() {
   const carregarDados = async () => {
     setLoading(true)
     try {
-      const [secData, seoData] = await Promise.all([getHomePageSections(), getHomePageSeo()])
+      const [secData, seoData, cardsData, histData] = await Promise.all([
+        getHomePageSections(),
+        getHomePageSeo(),
+        getHomePageLoginCards(),
+        getHomePageHistorias(),
+      ])
       if (secData && secData.length > 0) {
         setSections(secData)
       }
       if (seoData) {
         setSeoConfig(seoData)
+      }
+      if (cardsData && cardsData.length > 0) {
+        setLoginCards(cardsData)
+      }
+      if (histData && histData.length > 0) {
+        setHistorias(histData)
       }
     } catch (err) {
       toast.error('Erro ao carregar configurações da Home Page.')
@@ -267,6 +307,91 @@ export default function AdminHomePageTab() {
     }
   }
 
+  // Salvar Cards do Login
+  const handleSaveCards = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingCards(true)
+    try {
+      await saveHomePageLoginCards(loginCards)
+      toast.success('Cards do login salvos e publicados!')
+    } catch {
+      toast.error('Erro ao salvar cards do login.')
+    } finally {
+      setSavingCards(false)
+    }
+  }
+
+  const handleUpdateCard = (index: number, field: keyof LoginCardItem, value: string) => {
+    setLoginCards((prev) => {
+      const next = [...prev]
+      next[index] = { ...next[index], [field]: value }
+      return next
+    })
+  }
+
+  // Salvar Histórias
+  const handleSaveHistorias = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingHistorias(true)
+    try {
+      await saveHomePageHistorias(historias)
+      toast.success('Histórias de alunos salvas e publicadas!')
+    } catch {
+      toast.error('Erro ao salvar histórias.')
+    } finally {
+      setSavingHistorias(false)
+    }
+  }
+
+  const handleUpdateHistoria = (index: number, field: keyof HistoriaItem, value: string) => {
+    setHistorias((prev) => {
+      const next = [...prev]
+      next[index] = { ...next[index], [field]: value }
+      return next
+    })
+  }
+
+  // Adicionar Nova Seção Custom
+  const handleCreateCustomSection = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newSectionForm.title.trim()) {
+      toast.error('Informe o título da seção.')
+      return
+    }
+
+    const newSec: HomePageSectionItem = {
+      id: `sec-custom-${Date.now()}`,
+      num: sections.length + 1,
+      emoji: newSectionForm.emoji || '✨',
+      title: newSectionForm.title.trim(),
+      tipo: 'Custom',
+      description:
+        newSectionForm.description.trim() || 'Seção customizada pelo painel administrativo.',
+      status: 'Publicada',
+      variante: newSectionForm.variante || 'Editorial minimalista',
+      categoria: 'CUSTOM',
+      url: newSectionForm.url.trim() || undefined,
+      order: sections.length + 1,
+    }
+
+    const updated = [...sections, newSec]
+    setSections(updated)
+    try {
+      await saveHomePageSections(updated)
+      toast.success(`Seção custom "${newSec.title}" criada e publicada!`)
+      setNewSectionModalOpen(false)
+      setNewSectionForm({
+        title: '',
+        emoji: '✨',
+        description: '',
+        url: '',
+        variante: 'Editorial minimalista',
+      })
+    } catch {
+      toast.error('Erro ao criar seção custom.')
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Breadcrumb idêntico à captura: Conteúdo > Blog > 🏠 Home Page */}
@@ -320,7 +445,7 @@ export default function AdminHomePageTab() {
             </button>
           </div>
 
-          <a href="/" target="_blank" rel="noreferrer">
+          <a href="/home" target="_blank" rel="noreferrer">
             <Button
               variant="outline"
               size="sm"
@@ -394,11 +519,21 @@ export default function AdminHomePageTab() {
             <div className="flex items-center gap-2 flex-wrap">
               <Button
                 size="sm"
-                onClick={() => setTemplatesModalOpen(true)}
+                onClick={() => setNewSectionModalOpen(true)}
                 className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black gap-1.5 shadow-xs"
               >
+                <Plus className="h-3.5 w-3.5" />
+                Nova Seção
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setTemplatesModalOpen(true)}
+                className="rounded-xl border-violet-200 bg-white hover:bg-violet-50 text-violet-700 text-xs font-black gap-1.5 shadow-xs"
+              >
                 <Sparkles className="h-3.5 w-3.5" />
-                Templates de Seções
+                Templates
               </Button>
 
               <Button
@@ -535,12 +670,22 @@ export default function AdminHomePageTab() {
                         </select>
                       </div>
 
-                      {/* Status / Ação Toggle */}
-                      <div className="col-span-3 sm:col-span-2 flex items-center justify-end gap-2">
+                      {/* Status / Ação Toggle + Botão Pré-visualizar */}
+                      <div className="col-span-3 sm:col-span-2 flex items-center justify-end gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setPreviewSection(sec)}
+                          className="h-7 w-7 p-0 rounded-lg text-slate-500 hover:text-violet-700 hover:bg-violet-50"
+                          title="Pré-visualizar seção"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </Button>
+
                         <button
                           type="button"
                           onClick={() => handleToggleStatus(sec.id)}
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-black transition cursor-pointer shadow-2xs ${
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-black transition cursor-pointer shadow-2xs shrink-0 ${
                             isPublished
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -664,23 +809,239 @@ export default function AdminHomePageTab() {
               </div>
             </form>
           ) : conteudoTab === 'cards' ? (
-            <div className="space-y-4">
-              <p className="text-xs text-muted-foreground">
-                Configurações visuais dos cards exibidos na tela pública de login e boas-vindas.
-              </p>
-              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4 text-xs font-bold text-violet-900">
-                Cards sincronizados com a identidade institucional Conectinove / SERPRÓ.
+            <form onSubmit={handleSaveCards} className="space-y-6">
+              <div>
+                <p className="text-xs text-muted-foreground">
+                  Configurações visuais dos cards exibidos na tela pública de login e boas-vindas.
+                  Textos e fotos editáveis com persistência automática em app_settings.
+                </p>
               </div>
-            </div>
+
+              <div className="grid gap-4 md:grid-cols-3">
+                {loginCards.map((card, index) => (
+                  <div
+                    key={card.id || index}
+                    className="rounded-2xl border border-violet-100 bg-white p-4 shadow-2xs space-y-3"
+                  >
+                    <div className="flex items-center justify-between border-b border-violet-50 pb-2">
+                      <span className="text-[11px] font-black uppercase tracking-wider text-violet-700">
+                        Card #{index + 1}
+                      </span>
+                      <Input
+                        type="text"
+                        value={card.icon}
+                        onChange={(e) => handleUpdateCard(index, 'icon', e.target.value)}
+                        placeholder="Emoji"
+                        className="w-12 h-7 text-center rounded-lg text-sm p-0 border-violet-200"
+                        title="Emoji do Card"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">Tag / Badge</label>
+                      <Input
+                        type="text"
+                        value={card.badge}
+                        onChange={(e) => handleUpdateCard(index, 'badge', e.target.value)}
+                        placeholder="Ex: SERPRÓ 360"
+                        className="rounded-xl border-violet-200 text-xs h-8"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">Título</label>
+                      <Input
+                        type="text"
+                        value={card.title}
+                        onChange={(e) => handleUpdateCard(index, 'title', e.target.value)}
+                        placeholder="Título do card..."
+                        className="rounded-xl border-violet-200 text-xs h-8"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        Subtítulo / Descrição
+                      </label>
+                      <Textarea
+                        rows={2}
+                        value={card.subtitle}
+                        onChange={(e) => handleUpdateCard(index, 'subtitle', e.target.value)}
+                        placeholder="Descrição explicativa do card..."
+                        className="rounded-xl border-violet-200 text-xs leading-relaxed"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        URL da Imagem / Foto
+                      </label>
+                      <Input
+                        type="text"
+                        value={card.imageUrl || ''}
+                        onChange={(e) => handleUpdateCard(index, 'imageUrl', e.target.value)}
+                        placeholder="https://img.usecurling.com/..."
+                        className="rounded-xl border-violet-200 text-xs h-8 font-mono text-[11px]"
+                      />
+                    </div>
+
+                    {card.imageUrl && (
+                      <div className="overflow-hidden rounded-xl border border-violet-100 aspect-video bg-violet-50">
+                        <img
+                          src={card.imageUrl}
+                          alt={card.title}
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  disabled={savingCards}
+                  className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs"
+                >
+                  {savingCards ? 'Salvando...' : 'Salvar Cards do Login'}
+                </Button>
+              </div>
+            </form>
           ) : (
-            <div className="space-y-4">
-              <p className="text-xs text-muted-foreground">
-                Depoimentos e relatos inspiradores de alunos do Norte ao Sul do Brasil.
-              </p>
-              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4 text-xs font-bold text-violet-900">
-                3 histórias em destaque cadastradas no banco de depoimentos.
+            <form onSubmit={handleSaveHistorias} className="space-y-6">
+              <div>
+                <p className="text-xs text-muted-foreground">
+                  Depoimentos e relatos inspiradores de alunos do Norte ao Sul do Brasil. Textos,
+                  fotos, salários e cursos editáveis com persistência em app_settings.
+                </p>
               </div>
-            </div>
+
+              <div className="grid gap-4 md:grid-cols-3">
+                {historias.map((hist, index) => (
+                  <div
+                    key={hist.id || index}
+                    className="rounded-2xl border border-violet-100 bg-white p-4 shadow-2xs space-y-3"
+                  >
+                    <div className="flex items-center justify-between border-b border-violet-50 pb-2">
+                      <span className="text-[11px] font-black uppercase tracking-wider text-violet-700">
+                        História #{index + 1}
+                      </span>
+                      {hist.fotoUrl && (
+                        <img
+                          src={hist.fotoUrl}
+                          alt={hist.nome}
+                          className="h-7 w-7 rounded-full object-cover border border-violet-200"
+                        />
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">Nome do Aluno</label>
+                      <Input
+                        type="text"
+                        value={hist.nome}
+                        onChange={(e) => handleUpdateHistoria(index, 'nome', e.target.value)}
+                        placeholder="Nome completo..."
+                        className="rounded-xl border-violet-200 text-xs h-8"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        Curso Concluído
+                      </label>
+                      <Input
+                        type="text"
+                        value={hist.curso}
+                        onChange={(e) => handleUpdateHistoria(index, 'curso', e.target.value)}
+                        placeholder="Ex: Informática Essencial"
+                        className="rounded-xl border-violet-200 text-xs h-8"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">Cidade / Polo</label>
+                      <Input
+                        type="text"
+                        value={hist.cidade}
+                        onChange={(e) => handleUpdateHistoria(index, 'cidade', e.target.value)}
+                        placeholder="Ex: Rolim de Moura / RO"
+                        className="rounded-xl border-violet-200 text-xs h-8"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-bold text-slate-600">
+                          Salário Antes
+                        </label>
+                        <Input
+                          type="text"
+                          value={hist.salarioAntes || ''}
+                          onChange={(e) =>
+                            handleUpdateHistoria(index, 'salarioAntes', e.target.value)
+                          }
+                          placeholder="Ex: R$ 1.200"
+                          className="rounded-xl border-violet-200 text-xs h-7"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-bold text-emerald-700">
+                          Salário Depois
+                        </label>
+                        <Input
+                          type="text"
+                          value={hist.salarioDepois || ''}
+                          onChange={(e) =>
+                            handleUpdateHistoria(index, 'salarioDepois', e.target.value)
+                          }
+                          placeholder="Ex: R$ 3.800"
+                          className="rounded-xl border-emerald-200 text-xs h-7 text-emerald-800 font-bold"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        Depoimento / Relato
+                      </label>
+                      <Textarea
+                        rows={3}
+                        value={hist.depoimento}
+                        onChange={(e) => handleUpdateHistoria(index, 'depoimento', e.target.value)}
+                        placeholder="Relato de conquista do aluno..."
+                        className="rounded-xl border-violet-200 text-xs leading-relaxed"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        Foto do Aluno (URL)
+                      </label>
+                      <Input
+                        type="text"
+                        value={hist.fotoUrl || ''}
+                        onChange={(e) => handleUpdateHistoria(index, 'fotoUrl', e.target.value)}
+                        placeholder="https://img.usecurling.com/ppl/..."
+                        className="rounded-xl border-violet-200 text-xs h-8 font-mono text-[11px]"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  disabled={savingHistorias}
+                  className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs"
+                >
+                  {savingHistorias ? 'Salvando...' : 'Salvar Histórias'}
+                </Button>
+              </div>
+            </form>
           )}
         </div>
       )}
@@ -826,6 +1187,191 @@ export default function AdminHomePageTab() {
               })}
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: Nova Seção Custom */}
+      <Dialog open={newSectionModalOpen} onOpenChange={setNewSectionModalOpen}>
+        <DialogContent className="max-w-lg rounded-3xl p-6 sm:p-8">
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-violet-600">
+              <Plus className="h-5 w-5" />
+              <DialogTitle className="text-xl font-black text-violet-950 tracking-tight">
+                Nova Seção Custom
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground mt-1">
+              Crie uma seção personalizada com título, emoji, descrição e link de destino interno ou
+              externo.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleCreateCustomSection} className="mt-4 space-y-4">
+            <div className="grid grid-cols-4 gap-3">
+              <div className="col-span-1 space-y-1">
+                <label className="text-xs font-bold text-slate-700">Emoji</label>
+                <Input
+                  type="text"
+                  value={newSectionForm.emoji}
+                  onChange={(e) => setNewSectionForm({ ...newSectionForm, emoji: e.target.value })}
+                  placeholder="✨"
+                  className="rounded-xl text-center text-lg h-10 border-violet-200"
+                />
+              </div>
+              <div className="col-span-3 space-y-1">
+                <label className="text-xs font-bold text-slate-700">Título da Seção *</label>
+                <Input
+                  type="text"
+                  required
+                  value={newSectionForm.title}
+                  onChange={(e) => setNewSectionForm({ ...newSectionForm, title: e.target.value })}
+                  placeholder="Ex: Minicurso Gratuito de Excel"
+                  className="rounded-xl border-violet-200 text-xs h-10"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-slate-700">Descrição</label>
+              <Textarea
+                rows={2}
+                value={newSectionForm.description}
+                onChange={(e) =>
+                  setNewSectionForm({ ...newSectionForm, description: e.target.value })
+                }
+                placeholder="Explique o que a seção apresenta para os visitantes..."
+                className="rounded-xl border-violet-200 text-xs leading-relaxed"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-slate-700">
+                URL de Destino (interna ou externa)
+              </label>
+              <Input
+                type="text"
+                value={newSectionForm.url}
+                onChange={(e) => setNewSectionForm({ ...newSectionForm, url: e.target.value })}
+                placeholder="Ex: /quiz-carreira, /catalogo ou https://..."
+                className="rounded-xl border-violet-200 text-xs h-10 font-mono text-[11px]"
+              />
+              <span className="text-[10px] text-muted-foreground">
+                Exemplos internos: /quiz-carreira, /catalogo, /curso/serpro.
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-slate-700">Variante Visual</label>
+              <select
+                value={newSectionForm.variante}
+                onChange={(e) => setNewSectionForm({ ...newSectionForm, variante: e.target.value })}
+                className="w-full text-xs font-bold text-slate-700 bg-white border border-violet-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              >
+                <option value="Editorial minimalista">Editorial minimalista</option>
+                <option value="Grid de 3 colunas">Grid de 3 colunas</option>
+                <option value="CTA padrão">CTA padrão</option>
+                <option value="Bento card em destaque">Bento card em destaque</option>
+                <option value="Passo a passo com timeline">Passo a passo com timeline</option>
+                <option value="Faixa com campo direto">Faixa com campo direto</option>
+              </select>
+            </div>
+
+            <div className="pt-3 flex items-center justify-end gap-2 border-t border-violet-50">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setNewSectionModalOpen(false)}
+                className="rounded-xl text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs"
+              >
+                Criar Seção Custom
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: Pré-visualizar Seção */}
+      <Dialog
+        open={Boolean(previewSection)}
+        onOpenChange={(open) => !open && setPreviewSection(null)}
+      >
+        <DialogContent className="max-w-md rounded-3xl p-6">
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-violet-600">
+              <Eye className="h-5 w-5" />
+              <DialogTitle className="text-lg font-black text-violet-950 tracking-tight">
+                Pré-visualização da Seção
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Visão rápida de como esta seção é renderizada na Home Pública.
+            </DialogDescription>
+          </DialogHeader>
+
+          {previewSection && (
+            <div className="mt-4 space-y-4">
+              <div className="rounded-2xl border border-violet-200 bg-violet-50/50 p-5 space-y-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-3xl">{previewSection.emoji || '✨'}</span>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="font-black text-sm text-violet-950">{previewSection.title}</h4>
+                      <Badge variant="outline" className="text-[9px] font-black">
+                        {previewSection.tipo}
+                      </Badge>
+                    </div>
+                    <span className="text-[10px] font-mono text-violet-600 font-bold">
+                      Variante: {previewSection.variante}
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-700 leading-relaxed bg-white/80 p-3 rounded-xl border border-violet-100">
+                  {previewSection.description}
+                </p>
+
+                {previewSection.url && (
+                  <div className="flex items-center gap-1 text-[11px] text-violet-700 font-bold">
+                    <ExternalLink className="h-3 w-3" />
+                    <span>
+                      Link ativo: <code>{previewSection.url}</code>
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between text-xs font-bold pt-2 border-t border-violet-100">
+                <span className="text-muted-foreground">
+                  Status atual:{' '}
+                  <strong
+                    className={
+                      previewSection.status === 'Publicada' ? 'text-emerald-700' : 'text-slate-600'
+                    }
+                  >
+                    {previewSection.status}
+                  </strong>
+                </span>
+
+                <a href="/home" target="_blank" rel="noreferrer">
+                  <Button
+                    size="sm"
+                    className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black gap-1"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    Abrir na Home
+                  </Button>
+                </a>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

@@ -597,6 +597,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
 
   // Configurações & Integrações
   {
+    id: 'home-page-manager',
+    label: 'Home Page Oficial',
+    category: 'crescimento',
+    icon: LayoutTemplate,
+    isDirectLink: '/comunidade/admin?tab=home-page',
+    description: 'Gerenciador das 28 seções da Home, variantes, SEO e templates nativos',
+  },
+  {
     id: 'landing-pages',
     label: 'Páginas que Vendem',
     category: 'crescimento',

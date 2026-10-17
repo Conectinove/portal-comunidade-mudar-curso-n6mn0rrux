@@ -30,6 +30,26 @@ export interface SectionTemplateItem {
   url?: string
 }
 
+export interface LoginCardItem {
+  id: string
+  title: string
+  subtitle: string
+  badge: string
+  icon: string
+  imageUrl?: string
+}
+
+export interface HistoriaItem {
+  id: string
+  nome: string
+  curso: string
+  cidade: string
+  depoimento: string
+  fotoUrl?: string
+  salarioAntes?: string
+  salarioDepois?: string
+}
+
 export const TEMPLATES_NATIVOS_MUDARCURSO: SectionTemplateItem[] = [
   // ESTRUTURA (5 templates conforme captura)
   {
@@ -229,6 +249,179 @@ export const DEFAULT_SEO_CONFIG: HomePageSeoConfig = {
 
 const SETTING_KEY_SECTIONS = 'home_sections_config'
 const SETTING_KEY_SEO = 'home_seo_settings'
+const SETTING_KEY_LOGIN_CARDS = 'home_login_cards_settings'
+const SETTING_KEY_HISTORIAS = 'home_historias_settings'
+
+export const DEFAULT_LOGIN_CARDS: LoginCardItem[] = [
+  {
+    id: 'card-1',
+    title: 'Aulas ao Vivo & Interativas',
+    subtitle:
+      'Conecte-se com professores do Método SERPRÓ Conectinove e tire dúvidas em tempo real.',
+    badge: 'SERPRÓ 360',
+    icon: '🚀',
+    imageUrl: 'https://img.usecurling.com/p/600/400?q=classroom+learning',
+  },
+  {
+    id: 'card-2',
+    title: 'Certificados Válidos em Todo o Brasil',
+    subtitle: 'Emissão ágil com QR Code verificador e registro de horas complementares.',
+    badge: 'Reconhecido',
+    icon: '📜',
+    imageUrl: 'https://img.usecurling.com/p/600/400?q=certificate+graduation',
+  },
+  {
+    id: 'card-3',
+    title: 'Comunidade & Duelos de XP',
+    subtitle:
+      'Ganhe pontos, suba no ranking semanal e troque conquistas por recompensas exclusivas.',
+    badge: 'Gamificação',
+    icon: '🏆',
+    imageUrl: 'https://img.usecurling.com/p/600/400?q=team+community',
+  },
+]
+
+export const DEFAULT_HISTORIAS: HistoriaItem[] = [
+  {
+    id: 'hist-1',
+    nome: 'Janete Silva',
+    curso: 'Informática Essencial Completa',
+    cidade: 'Rolim de Moura / RO',
+    depoimento:
+      'Consegui meu primeiro emprego no escritório depois de dominar Excel e rotinas administrativas no Método SERPRÓ. Mudou completamente a renda da minha família!',
+    salarioAntes: 'Sem renda fixa',
+    salarioDepois: 'R$ 2.400 / mês',
+    fotoUrl: 'https://img.usecurling.com/ppl/medium?gender=female&seed=101',
+  },
+  {
+    id: 'hist-2',
+    nome: 'Carlos Eduardo',
+    curso: 'Web Design & Front-end Moderno',
+    cidade: 'Cacoal / RO',
+    depoimento:
+      'Comecei do absoluto zero e criei portfólio já nas primeiras semanas. Hoje atuo como freelancer criando sites comerciais para empresas de todo o estado.',
+    salarioAntes: 'R$ 1.320 / mês',
+    salarioDepois: 'R$ 4.200 / mês',
+    fotoUrl: 'https://img.usecurling.com/ppl/medium?gender=male&seed=202',
+  },
+  {
+    id: 'hist-3',
+    nome: 'Mariana Costa',
+    curso: 'Design Gráfico Comercial',
+    cidade: 'Ji-Paraná / RO',
+    depoimento:
+      'O suporte dos professores e a comunidade me deram a segurança que faltava. Em 3 meses já estava com clientes fixos de social media.',
+    salarioAntes: 'R$ 1.200 / mês',
+    salarioDepois: 'R$ 3.800 / mês',
+    fotoUrl: 'https://img.usecurling.com/ppl/medium?gender=female&seed=303',
+  },
+]
+
+/**
+ * Obtém os cards do login configurados
+ */
+export async function getHomePageLoginCards(): Promise<LoginCardItem[]> {
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_LOGIN_CARDS}'`)
+    if (record && record.value_text) {
+      const parsed = JSON.parse(record.value_text)
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+    }
+  } catch (err) {
+    console.warn('[homePageService] Usando fallback local para cards do login:', err)
+  }
+  return DEFAULT_LOGIN_CARDS
+}
+
+/**
+ * Salva os cards do login no PocketBase
+ */
+export async function saveHomePageLoginCards(cards: LoginCardItem[]): Promise<boolean> {
+  try {
+    let existing: any = null
+    try {
+      existing = await pb
+        .collection('app_settings')
+        .getFirstListItem(`key = '${SETTING_KEY_LOGIN_CARDS}'`)
+    } catch {
+      existing = null
+    }
+
+    const payload = JSON.stringify(cards)
+    if (existing?.id) {
+      await pb.collection('app_settings').update(existing.id, {
+        value_text: payload,
+        value_bool: true,
+      })
+    } else {
+      await pb.collection('app_settings').create({
+        key: SETTING_KEY_LOGIN_CARDS,
+        value_bool: true,
+        value_text: payload,
+        description: 'Cards visuais e textos exibidos na tela de login e boas-vindas do portal',
+      })
+    }
+    return true
+  } catch (err) {
+    console.error('[homePageService] Erro ao salvar cards do login:', err)
+    throw err
+  }
+}
+
+/**
+ * Obtém as histórias de sucesso configuradas
+ */
+export async function getHomePageHistorias(): Promise<HistoriaItem[]> {
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_HISTORIAS}'`)
+    if (record && record.value_text) {
+      const parsed = JSON.parse(record.value_text)
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+    }
+  } catch (err) {
+    console.warn('[homePageService] Usando fallback local para histórias:', err)
+  }
+  return DEFAULT_HISTORIAS
+}
+
+/**
+ * Salva as histórias no PocketBase
+ */
+export async function saveHomePageHistorias(historias: HistoriaItem[]): Promise<boolean> {
+  try {
+    let existing: any = null
+    try {
+      existing = await pb
+        .collection('app_settings')
+        .getFirstListItem(`key = '${SETTING_KEY_HISTORIAS}'`)
+    } catch {
+      existing = null
+    }
+
+    const payload = JSON.stringify(historias)
+    if (existing?.id) {
+      await pb.collection('app_settings').update(existing.id, {
+        value_text: payload,
+        value_bool: true,
+      })
+    } else {
+      await pb.collection('app_settings').create({
+        key: SETTING_KEY_HISTORIAS,
+        value_bool: true,
+        value_text: payload,
+        description: 'Histórias de sucesso, fotos e depoimentos de alunos da Home Page',
+      })
+    }
+    return true
+  } catch (err) {
+    console.error('[homePageService] Erro ao salvar histórias:', err)
+    throw err
+  }
+}
 
 /**
  * Obtém a lista atual de seções configuradas para a Home Page
