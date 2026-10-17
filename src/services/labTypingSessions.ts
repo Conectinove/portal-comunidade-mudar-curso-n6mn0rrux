@@ -141,11 +141,12 @@ export async function saveTypingSession(data: {
     try {
       savedRecord = await pb.collection('typing_sessions').create<TypingSessionRecord>(payload)
     } catch (pbErr) {
-      console.warn(
-        'Não foi possível gravar sessão no PocketBase, usando contingência local:',
-        pbErr,
-      )
+      console.error('Falha ao salvar typing_sessions no PocketBase:', pbErr)
     }
+  } else {
+    console.error(
+      'Falha ao salvar typing_sessions no PocketBase: usuário não autenticado (uid ausente).',
+    )
   }
 
   // Backup e consistência local

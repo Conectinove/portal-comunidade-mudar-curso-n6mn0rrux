@@ -898,7 +898,7 @@ export default function TypingLabPage() {
       // Atualiza metas e ranking
       refreshStats()
     } catch (saveErr) {
-      console.warn('Erro ao salvar sessão:', saveErr)
+      console.error('Erro ao finalizar e salvar sessão de digitação:', saveErr)
     }
   }
 
