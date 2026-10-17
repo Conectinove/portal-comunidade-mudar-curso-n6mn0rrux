@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-17T14:59:24.863Z",
+  "generatedAt": "2026-10-17T15:27:56.646Z",
   "collections": [
     {
       "name": "users",
@@ -1622,10 +1622,10 @@
       "name": "app_settings",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
-        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
         "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
       },
       "fields": [
@@ -1638,12 +1638,6 @@
         {
           "name": "value_bool",
           "type": "bool",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "value_text",
-          "type": "text",
           "required": false,
           "system": false
         },
@@ -1666,6 +1660,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "value_text",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_app_settings_key ON app_settings (key)"]

@@ -55,6 +55,7 @@ import { AdminLandingPagesTab } from '@/components/admin/AdminLandingPagesTab'
 import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
 import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
 import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
+import AdminHomePageTab from '@/components/admin/AdminHomePageTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
@@ -1056,6 +1057,13 @@ export default function Admin() {
             Régua de Atendimento
           </TabsTrigger>
           <TabsTrigger
+            value="home-page"
+            className="rounded-xl font-black text-xs gap-1.5 text-violet-700 dark:text-violet-300 bg-violet-50/50"
+          >
+            <span>🏠</span>
+            Home Page
+          </TabsTrigger>
+          <TabsTrigger
             value="landing-pages"
             className="rounded-xl font-black text-xs gap-1.5 text-violet-700 dark:text-violet-300"
           >
@@ -1120,6 +1128,11 @@ export default function Admin() {
         {/* TAB: RÉGUA DE ATENDIMENTO AUTOMATIZADA */}
         <TabsContent value="regua-atendimento" className="space-y-4">
           <AdminReguasAtendimentoTab />
+        </TabsContent>
+
+        {/* TAB: GERENCIADOR DA HOME PAGE OFICIAL MUDARCURSO */}
+        <TabsContent value="home-page" className="space-y-4">
+          <AdminHomePageTab />
         </TabsContent>
 
         {/* TAB: PÁGINAS QUE VENDEM (SISTEMA AVANÇADO DE LANDING PAGES) */}
