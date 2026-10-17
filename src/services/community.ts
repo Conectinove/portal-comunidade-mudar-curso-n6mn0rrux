@@ -5741,6 +5741,7 @@ export async function getCourseHeaderSettings(
       customSettings.title ||
       appSettingsData.title ||
       'Informática Essencial',
+    subtitle: customSettings.subtitle || appSettingsData.subtitle || undefined,
     tagline:
       courseRecord?.description ||
       customSettings.tagline ||

@@ -2023,6 +2023,7 @@ export interface CourseHeaderSettings {
   badgeProgram: string
   badgeTrack: string
   turboBadge: string
+  subtitle?: string
   totalHours: string
   modulesCount: number
   lessonsCount: number

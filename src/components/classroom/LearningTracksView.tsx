@@ -15,6 +15,7 @@ import {
   AlertCircle,
   Clock,
   Layers,
+  Compass,
 } from 'lucide-react'
 import { Surface, Confetti } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
