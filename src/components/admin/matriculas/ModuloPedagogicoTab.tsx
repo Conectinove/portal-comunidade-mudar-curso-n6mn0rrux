@@ -80,309 +80,7 @@ export interface PedagogicoItem {
   user_id?: string
 }
 
-// 25+ base de alunos reais com os nomes e cursos dos prints anexados
-const INITIAL_PEDAGOGICAL_STUDENTS: PedagogicoItem[] = [
-  {
-    id: 'ped-1',
-    name: 'Ronaldo Barreto',
-    email: 'ronaldoconectinove@gmail.com',
-    cpf: '854.892.982-00',
-    phone: '(69) 98412-9320',
-    course: '(EJA) - Fundamental e Médio Completo',
-    class_name: 'Sem turma',
-    modality: 'Presencial',
-    status: 'pending',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 65,
-    notes: 'Aguardando validação dos documentos do EJA',
-    last_activity_date: '05/07/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-2',
-    name: 'Ronaldo Barreto',
-    email: 'ronaldoconectinove@gmail.com',
-    cpf: '854.892.982-00',
-    phone: '(69) 98412-9320',
-    course: '30 Dias de Histórias Infantis em Vídeo',
-    class_name: 'Sem turma',
-    modality: 'EAD',
-    status: 'Ativo',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 65,
-    notes: 'Acesso liberado no ambiente virtual',
-    last_activity_date: '05/07/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-3',
-    name: 'Janete Muller Henz',
-    email: 'ronaldoconectinove@gmail.com',
-    cpf: '854.892.982-00',
-    phone: '(69) 98412-9320',
-    course: 'Domine a Informática: Formação Essencial com Certificado',
-    class_name: 'Informática Essencial — Turma Sab-Manhã',
-    modality: 'Presencial',
-    status: 'Inativo',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 24,
-    notes: 'Faltou nas últimas 3 semanas de sábado',
-    last_activity_date: '15/08/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-4',
-    name: 'Pedro Jose',
-    email: 'pedro.jose@conectinove.com.br',
-    cpf: '741.258.963-12',
-    phone: '(69) 98111-2233',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'SERPRÓ — Turma 1',
-    modality: 'Presencial',
-    status: 'Inativo',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 39,
-    notes: 'Sem login há mais de 30 dias',
-    last_activity_date: '31/07/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-5',
-    name: 'dsfsdf',
-    email: 'teste.dsfsdf@mudarcurso.com.br',
-    cpf: '123.456.789-00',
-    phone: '(69) 99999-0001',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'Sem turma',
-    modality: 'Presencial',
-    status: 'Inativo',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 49,
-    notes: 'Conta de teste sem atividade recente',
-    last_activity_date: '21/07/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-6',
-    name: 'Eduarda Dias Januario Rodrigues',
-    email: 'eduarda.dias@email.com',
-    cpf: '458.741.369-85',
-    phone: '(69) 98455-6677',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'SERPRÓ — Turma 1',
-    modality: 'Presencial',
-    status: 'Inativo',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 50,
-    notes: 'Sem registro de presença recente',
-    last_activity_date: '20/07/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-7',
-    name: 'Julia dos Santos',
-    email: 'julia.santos@email.com',
-    cpf: '369.258.147-33',
-    phone: '(69) 99233-4455',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'SERPRÓ — Turma 1',
-    modality: 'Presencial',
-    status: 'Inativo',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 50,
-    notes: 'Alerta de evasão ativo',
-    last_activity_date: '20/07/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-8',
-    name: 'Anderson Silva',
-    email: 'anderson.silva@email.com',
-    cpf: '951.357.258-44',
-    phone: '(69) 98122-3344',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'SERPRÓ — Turma 1',
-    modality: 'Presencial',
-    status: 'Inativo',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 62,
-    notes: 'Sem acesso à plataforma há 62 dias',
-    last_activity_date: '08/07/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-9',
-    name: 'Adrielly Elisa Turibio Novaes',
-    email: 'adrielly.novaes@email.com',
-    cpf: '702.451.892-15',
-    phone: '(69) 99311-2244',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'Sem turma',
-    modality: 'Presencial',
-    status: 'pending',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 10,
-    notes: 'Matrícula presencial confirmada aguardando início',
-    last_activity_date: '29/08/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-10',
-    name: 'Alice Alves Cavalheiro',
-    email: 'alice.cavalheiro@email.com',
-    cpf: '654.123.987-44',
-    phone: '(69) 98477-8899',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'Sem turma',
-    modality: 'Presencial',
-    status: 'pending',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 8,
-    notes: 'Contrato gerado, pendente assinatura presencial',
-    last_activity_date: '31/08/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-11',
-    name: 'Carlos Silva Teste',
-    email: 'carlos.teste.serpro@mudarcurso.com.br',
-    cpf: '529.982.247-25',
-    phone: '(11) 98765-4321',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'SERPRÓ — Turma 1',
-    modality: 'Presencial',
-    status: 'Ativo',
-    progress_pct: 15,
-    quiz_score: 8.0,
-    attendance_pct: 100,
-    attendance_presencas: 2,
-    attendance_total: 2,
-    days_inactive: 1,
-    notes: 'Assistiu aula ao vivo inaugural',
-    last_activity_date: '08/09/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-12',
-    name: 'Marcos Vinicius de Souza (Teste Presencial)',
-    email: 'marcos.aluno.teste@mudarcurso.com.br',
-    cpf: '529.982.247-25',
-    phone: '(11) 98765-4321',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'SERPRÓ — Turma 1',
-    modality: 'Presencial',
-    status: 'Ativo',
-    progress_pct: 20,
-    quiz_score: 7.5,
-    attendance_pct: 100,
-    attendance_presencas: 2,
-    attendance_total: 2,
-    days_inactive: 0,
-    notes: 'Presente nas duas primeiras aulas',
-    last_activity_date: '08/09/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-13',
-    name: 'Patrícia Alves',
-    email: 'patriciaalvesssa@gmail.com',
-    cpf: '812.345.678-90',
-    phone: '(69) 99244-5566',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'Sem turma',
-    modality: 'Presencial',
-    status: 'pending',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 1,
-    notes: 'Importada via lote',
-    last_activity_date: '08/09/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-14',
-    name: 'Cleidiane RM',
-    email: 'cleidy143rm@gmail.com',
-    cpf: '923.456.789-01',
-    phone: '(69) 98155-6677',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'Sem turma',
-    modality: 'Presencial',
-    status: 'pending',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 1,
-    notes: 'Importada via lote',
-    last_activity_date: '08/09/2026',
-    has_certificate: false,
-  },
-  {
-    id: 'ped-15',
-    name: 'Sara Araújo',
-    email: 'saraaraujo0511@gmail.com',
-    cpf: '345.678.901-23',
-    phone: '(69) 99366-7788',
-    course: 'Gestão em Tecnologia - SERPRÓ',
-    class_name: 'Sem turma',
-    modality: 'Presencial',
-    status: 'pending',
-    progress_pct: 0,
-    quiz_score: null,
-    attendance_pct: 0,
-    attendance_presencas: 0,
-    attendance_total: 0,
-    days_inactive: 1,
-    notes: 'Importada via lote',
-    last_activity_date: '08/09/2026',
-    has_certificate: false,
-  },
-]
+const INITIAL_PEDAGOGICAL_STUDENTS: PedagogicoItem[] = []
 
 // Lista de cursos para o seletor
 const COURSES_LIST = [
@@ -411,7 +109,8 @@ export function ModuloPedagogicoIntegrado({
   const [activeScreen, setActiveScreen] = useState<'tela1' | 'tela2' | 'tela3'>('tela3')
 
   // Estado geral dos alunos pedagógicos
-  const [students, setStudents] = useState<PedagogicoItem[]>(INITIAL_PEDAGOGICAL_STUDENTS)
+  const [students, setStudents] = useState<PedagogicoItem[]>([])
+  const [attendanceRecords, setAttendanceRecords] = useState<any[]>([])
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([])
 
   // Filtros Tela 1
@@ -478,76 +177,92 @@ export function ModuloPedagogicoIntegrado({
   })
   const [isSendingMessage, setIsSendingMessage] = useState(false)
 
-  // Sincronizar com matrículas reais do banco se existirem
+  const mapEnrollmentToPedagogico = (enr: EnrollmentRecord, idx: number): PedagogicoItem => {
+    const studentUser = enr.expand?.student
+    const courseName =
+      enr.expand?.course?.title ||
+      enr.course ||
+      'Gestão em Tecnologia - SERPRÓ'
+    const isPaid = enr.payment_status === 'paga'
+
+    return {
+      id: enr.id || `db-${idx}`,
+      name: enr.student_name || studentUser?.name || 'Aluno Matriculado',
+      email: enr.student_email || studentUser?.email || 'aluno@mudarcurso.com.br',
+      cpf: enr.student_cpf || '—',
+      phone: enr.student_phone || '—',
+      course: courseName,
+      class_name:
+        enr.expand?.class?.name ||
+        (enr.attendance_day ? `Turma ${enr.attendance_day}` : 'Sem turma'),
+      modality: enr.enrollment_origin === 'ead' ? 'EAD' : 'Presencial',
+      status: isPaid ? 'Ativo' : 'pending',
+      progress_pct: isPaid ? 10 : 0,
+      quiz_score: null,
+      attendance_pct: 0,
+      attendance_presencas: 0,
+      attendance_total: 0,
+      days_inactive: 0,
+      notes: enr.notes || 'Registro integrado de matrícula',
+      last_activity_date: enr.created
+        ? new Date(enr.created).toLocaleDateString('pt-BR')
+        : '—',
+      has_certificate: false,
+      enrollment_id: enr.id,
+      user_id: enr.student,
+    }
+  }
+
+  const loadEnrollmentsFromDb = async () => {
+    try {
+      const records = await pb.collection('enrollments').getFullList<EnrollmentRecord>({
+        sort: '-created',
+        expand: 'student,course,class',
+      })
+      if (records && records.length > 0) {
+        setStudents(records.map((enr, idx) => mapEnrollmentToPedagogico(enr, idx)))
+      } else {
+        setStudents([])
+      }
+    } catch (err) {
+      console.warn('Erro ao carregar matrículas:', err)
+      setStudents([])
+    }
+  }
+
+  // Carregar presença real de attendance_records
   React.useEffect(() => {
-    if (enrollments.length > 0) {
-      const mappedFromDb: PedagogicoItem[] = enrollments.map((enr, idx) => {
-        const studentUser = enr.expand?.student
-        const courseName =
-          enr.expand?.course?.title ||
-          (enr.product_slug === 'matricula-presencial'
-            ? 'Gestão em Tecnologia - SERPRÓ'
-            : 'Gestão em Tecnologia - SERPRÓ')
-        const isPaid = enr.payment_status === 'paga'
+    pb.collection('attendance_records')
+      .getFullList()
+      .then((records) => setAttendanceRecords(records))
+      .catch(() => setAttendanceRecords([]))
+  }, [])
 
-        return {
-          id: enr.id || `db-${idx}`,
-          name: enr.student_name || studentUser?.name || 'Aluno Matriculado',
-          email: enr.student_email || studentUser?.email || 'aluno@mudarcurso.com.br',
-          cpf: enr.student_cpf || '000.000.000-00',
-          phone: enr.student_phone || '(69) 98412-9320',
-          course: courseName,
-          class_name:
-            enr.expand?.class?.name ||
-            (enr.attendance_day ? `Turma ${enr.attendance_day}` : 'Sem turma'),
-          modality: enr.enrollment_origin === 'presencial' ? 'Presencial' : 'Presencial',
-          status: isPaid ? 'Ativo' : 'pending',
-          progress_pct: isPaid ? 10 : 0,
-          quiz_score: isPaid ? 7.5 : null,
-          attendance_pct: isPaid ? 100 : 0,
-          attendance_presencas: isPaid ? 2 : 0,
-          attendance_total: isPaid ? 2 : 0,
-          days_inactive: isPaid ? 2 : 15,
-          notes: 'Registro integrado de matrícula',
-          last_activity_date: enr.created
-            ? new Date(enr.created).toLocaleDateString('pt-BR')
-            : '08/09/2026',
-          has_certificate: false,
-          enrollment_id: enr.id,
-          user_id: enr.student,
-        }
-      })
-
-      // Combinar sem duplicar IDs
-      setStudents((prev) => {
-        const combined = [...INITIAL_PEDAGOGICAL_STUDENTS]
-        for (const item of mappedFromDb) {
-          if (!combined.some((c) => c.email === item.email && c.course === item.course)) {
-            combined.push(item)
-          }
-        }
-        return combined
-      })
+  // Sincronizar com matrículas reais do banco exclusivamente
+  React.useEffect(() => {
+    if (enrollments && enrollments.length > 0) {
+      setStudents(enrollments.map((enr, idx) => mapEnrollmentToPedagogico(enr, idx)))
+    } else {
+      void loadEnrollmentsFromDb()
     }
   }, [enrollments])
 
-  // Recalcular métricas dinâmicas
-  const totalGeral = Math.max(333, students.length)
+  // Recalcular métricas dinâmicas com dados reais
+  const totalGeral = students.length
   const totalReais = students.length
-  const totalAtivos = students.filter((s) => s.status === 'Ativo').length || 7
-  const pctAtivos = Math.round((totalAtivos / totalGeral) * 100)
-  const totalNovos = 2
-  const totalContratos = 7
-  const pctContratos = Math.round((totalContratos / totalGeral) * 100)
+  const totalAtivos = students.filter((s) => s.status === 'Ativo').length
+  const pctAtivos = totalGeral > 0 ? Math.round((totalAtivos / totalGeral) * 100) : 0
+  const totalNovos = students.filter((s) => s.status === 'pending').length
+  const totalContratos = totalAtivos
+  const pctContratos = totalGeral > 0 ? Math.round((totalContratos / totalGeral) * 100) : 0
 
-  // Presença acumulada
-  const totalPresencasReal = students.reduce(
-    (acc, curr) => acc + (curr.attendance_presencas || 0),
-    0,
-  )
-  const totalAulasReal = students.reduce((acc, curr) => acc + (curr.attendance_total || 0), 0)
-  const freqPct = totalAulasReal > 0 ? Math.round((totalPresencasReal / totalAulasReal) * 100) : 0
-  const ausentesTotal = totalAulasReal - totalPresencasReal
+  // Presença acumulada real a partir de attendance_records
+  const totalAttPresencas = attendanceRecords.filter((r) => r.status === 'presente').length
+  const totalAttRegistros = attendanceRecords.length
+  const totalPresencasReal = totalAttRegistros > 0 ? totalAttPresencas : 0
+  const totalAulasReal = totalAttRegistros
+  const freqPct = totalAttRegistros > 0 ? Math.round((totalAttPresencas / totalAttRegistros) * 100) : 0
+  const ausentesTotal = totalAttRegistros > 0 ? Math.max(0, totalAttRegistros - totalAttPresencas) : 0
 
   // Notas
   const notasValid = students
@@ -558,14 +273,17 @@ export function ModuloPedagogicoIntegrado({
       ? (notasValid.reduce((a, b) => a + b, 0) / notasValid.length).toFixed(1)
       : '0.0'
 
-  // Receita e Vencidos
-  const receitaCalculada = 'R$4k'
-  const vencidosTotal = 0
+  // Receita real e Vencidos
+  const receitaCalculada =
+    totalAtivos > 0
+      ? (totalAtivos * 297).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+      : 'R$ 0,00'
+  const vencidosTotal = students.filter((s) => s.status === 'pending').length
 
   const totalConcluidos = students.filter((s) => s.progress_pct >= 100 || s.has_certificate).length
-  const totalEmRisco = students.filter(
-    (s) => s.status === 'Em Risco' || s.days_inactive >= 30,
-  ).length
+  const totalEmRisco = attendanceRecords.length > 0
+    ? students.filter((s) => s.status === 'Em Risco' || s.days_inactive >= 30).length
+    : 0
   const totalCertificados = students.filter((s) => s.has_certificate).length
   const totalEad = students.filter((s) => s.modality === 'EAD').length
   const totalPresencial = students.filter((s) => s.modality === 'Presencial').length
@@ -750,47 +468,66 @@ export function ModuloPedagogicoIntegrado({
     toast.success('Arquivo Excel baixado com sucesso!')
   }
 
-  // Criar Novo Aluno Presencial Rápido
-  const handleCreateNewStudent = (e: React.FormEvent) => {
+  // Criar Novo Aluno Presencial Rápido com gravação real no PocketBase
+  const [isSubmittingStudent, setIsSubmittingStudent] = useState(false)
+
+  const handleCreateNewStudent = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newStudentForm.nome || !newStudentForm.email) {
+    if (!newStudentForm.nome.trim() || !newStudentForm.email.trim()) {
       toast.error('Preencha ao menos Nome e E-mail.')
       return
     }
 
-    const created: PedagogicoItem = {
-      id: `ped-new-${Date.now()}`,
-      name: newStudentForm.nome,
-      email: newStudentForm.email,
-      cpf: newStudentForm.cpf || '000.000.000-00',
-      phone: newStudentForm.telefone || '(69) 98412-9320',
-      course: newStudentForm.curso,
-      class_name: newStudentForm.turma,
-      modality: newStudentForm.modalidade,
-      status: 'pending',
-      progress_pct: 0,
-      quiz_score: null,
-      attendance_pct: 0,
-      attendance_presencas: 0,
-      attendance_total: 0,
-      days_inactive: 0,
-      notes: 'Aluno cadastrado pelo Controle Pedagógico Avançado',
-      last_activity_date: new Date().toLocaleDateString('pt-BR'),
-      has_certificate: false,
-    }
+    setIsSubmittingStudent(true)
+    try {
+      const matchedCourse = courses.find(
+        (c) => c.title === newStudentForm.curso || c.id === newStudentForm.curso
+      )
+      const matchedClass = classes.find(
+        (cl) => cl.name === newStudentForm.turma || cl.id === newStudentForm.turma
+      )
 
-    setStudents([created, ...students])
-    setIsNovoAlunoModalOpen(false)
-    setNewStudentForm({
-      nome: '',
-      email: '',
-      cpf: '',
-      telefone: '',
-      curso: 'Gestão em Tecnologia - SERPRÓ',
-      turma: 'Sem turma',
-      modalidade: 'Presencial',
-    })
-    toast.success(`Aluno ${created.name} cadastrado com sucesso no módulo pedagógico!`)
+      const payload: Record<string, any> = {
+        student_name: newStudentForm.nome.trim(),
+        student_email: newStudentForm.email.trim().toLowerCase(),
+        student_phone: newStudentForm.telefone.trim() || '',
+        student_cpf: newStudentForm.cpf.trim() || '',
+        enrollment_origin: 'presencial',
+        payment_status: 'paga',
+        notes: 'Aluno cadastrado pelo Controle Pedagógico Avançado',
+      }
+
+      if (matchedCourse?.id) {
+        payload.course = matchedCourse.id
+      }
+      if (matchedClass?.id) {
+        payload.class = matchedClass.id
+      }
+
+      const created = await pb.collection('enrollments').create<EnrollmentRecord>(payload, {
+        expand: 'student,course,class',
+      })
+
+      // Recarrega as matrículas reais
+      await loadEnrollmentsFromDb()
+
+      setIsNovoAlunoModalOpen(false)
+      setNewStudentForm({
+        nome: '',
+        email: '',
+        cpf: '',
+        telefone: '',
+        curso: 'Gestão em Tecnologia - SERPRÓ',
+        turma: 'Sem turma',
+        modalidade: 'Presencial',
+      })
+      toast.success(`Aluno ${created.student_name || newStudentForm.nome} cadastrado e matriculado com sucesso!`)
+    } catch (err: any) {
+      console.error('Erro ao cadastrar matrícula de aluno:', err)
+      toast.error(`Erro ao matricular aluno: ${err?.message || 'Falha na gravação'}`)
+    } finally {
+      setIsSubmittingStudent(false)
+    }
   }
 
   // Salvar Chamada do Dia
@@ -1266,7 +1003,24 @@ export function ModuloPedagogicoIntegrado({
                         colSpan={8}
                         className="py-12 text-center text-muted-foreground font-medium"
                       >
-                        Nenhum aluno encontrado para os filtros selecionados.
+                        {students.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center gap-3 py-6">
+                            <Users className="h-10 w-10 text-muted-foreground/40" />
+                            <p className="text-sm font-bold text-foreground">
+                              Nenhum aluno matriculado ainda
+                            </p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => setIsNovoAlunoModalOpen(true)}
+                              className="gradient-button rounded-xl text-xs font-bold gap-1.5"
+                            >
+                              <Users className="h-3.5 w-3.5" /> Matricular Aluno
+                            </Button>
+                          </div>
+                        ) : (
+                          'Nenhum aluno encontrado para os filtros selecionados.'
+                        )}
                       </td>
                     </tr>
                   ) : (
@@ -1389,7 +1143,7 @@ export function ModuloPedagogicoIntegrado({
             {/* 1. Alunos Ativos */}
             <Surface className="p-4 text-center space-y-1">
               <Users className="h-5 w-5 mx-auto text-violet-600" />
-              <strong className="text-2xl font-black block text-foreground">7</strong>
+              <strong className="text-2xl font-black block text-foreground">{totalAtivos}</strong>
               <span className="text-[11px] text-muted-foreground font-bold">Alunos Ativos</span>
             </Surface>
 
@@ -1411,7 +1165,7 @@ export function ModuloPedagogicoIntegrado({
             <Surface className="p-4 text-center space-y-1 border-rose-200 dark:border-rose-900/40">
               <AlertTriangle className="h-5 w-5 mx-auto text-rose-500" />
               <strong className="text-2xl font-black block text-rose-600 dark:text-rose-400">
-                {evasaoAlunos.length || 6}
+                {evasaoAlunos.length}
               </strong>
               <span className="text-[11px] text-muted-foreground font-bold">Alerta Evasão</span>
             </Surface>
@@ -1428,28 +1182,30 @@ export function ModuloPedagogicoIntegrado({
             </Surface>
           </div>
 
-          {/* Banner Vermelho Claro: ⚠ 6 aluno(s) sem acesso há mais de 7 dias com chips */}
-          <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-900/40 dark:bg-rose-950/20">
-            <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-extrabold text-xs">
-              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
-              <span>{evasaoAlunos.length || 6} aluno(s) sem acesso há mais de 7 dias</span>
+          {/* Banner Vermelho Claro: ⚠ Alunos sem acesso há mais de 7 dias com chips */}
+          {evasaoAlunos.length > 0 && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-900/40 dark:bg-rose-950/20">
+              <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-extrabold text-xs">
+                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                <span>{evasaoAlunos.length} aluno(s) sem acesso há mais de 7 dias</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                {evasaoAlunos.map((aluno) => (
+                  <span
+                    key={aluno.id}
+                    onClick={() => {
+                      setSelectedAlunoForAction(aluno)
+                      setIsMensagemModalOpen(true)
+                    }}
+                    title="Clique para enviar mensagem de engajamento"
+                    className="cursor-pointer px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition-transform active:scale-95"
+                  >
+                    {aluno.name} ({aluno.days_inactive}d)
+                  </span>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 mt-2.5">
-              {evasaoAlunos.map((aluno) => (
-                <span
-                  key={aluno.id}
-                  onClick={() => {
-                    setSelectedAlunoForAction(aluno)
-                    setIsMensagemModalOpen(true)
-                  }}
-                  title="Clique para enviar mensagem de engajamento"
-                  className="cursor-pointer px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition-transform active:scale-95"
-                >
-                  {aluno.name} ({aluno.days_inactive}d)
-                </span>
-              ))}
-            </div>
-          </div>
+          )}
 
           {/* Abas: Alunos (ativa), Diário, Certificados, Evasão */}
           <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900 w-fit">
@@ -1549,103 +1305,131 @@ export function ModuloPedagogicoIntegrado({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {filteredStudentsTela2.map((s) => {
-                    const initials = s.name
-                      .split(' ')
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join('')
-                      .toUpperCase()
-
-                    return (
-                      <tr
-                        key={s.id}
-                        className="hover:bg-violet-50/40 dark:hover:bg-violet-950/20 transition-colors"
+                  {filteredStudentsTela2.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="py-12 text-center text-muted-foreground font-medium"
                       >
-                        {/* Avatar com iniciais + email */}
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300 font-extrabold text-xs shrink-0">
-                              {initials}
-                            </span>
-                            <div>
-                              <strong className="block font-bold text-foreground text-xs">
-                                {s.name}
-                              </strong>
-                              <span className="text-[11px] text-muted-foreground block">
-                                {s.email}
+                        {students.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center gap-3 py-6">
+                            <Users className="h-10 w-10 text-muted-foreground/40" />
+                            <p className="text-sm font-bold text-foreground">
+                              Nenhum aluno matriculado ainda
+                            </p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => setIsNovoAlunoModalOpen(true)}
+                              className="gradient-button rounded-xl text-xs font-bold gap-1.5"
+                            >
+                              <Users className="h-3.5 w-3.5" /> Matricular Aluno
+                            </Button>
+                          </div>
+                        ) : (
+                          'Nenhum aluno encontrado para os filtros selecionados.'
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredStudentsTela2.map((s) => {
+                      const initials = s.name
+                        .split(' ')
+                        .map((n) => n[0])
+                        .slice(0, 2)
+                        .join('')
+                        .toUpperCase()
+
+                      return (
+                        <tr
+                          key={s.id}
+                          className="hover:bg-violet-50/40 dark:hover:bg-violet-950/20 transition-colors"
+                        >
+                          {/* Avatar com iniciais + email */}
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300 font-extrabold text-xs shrink-0">
+                                {initials}
+                              </span>
+                              <div>
+                                <strong className="block font-bold text-foreground text-xs">
+                                  {s.name}
+                                </strong>
+                                <span className="text-[11px] text-muted-foreground block">
+                                  {s.email}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Curso */}
+                          <td className="py-3.5 px-4 max-w-xs font-semibold text-foreground/90">
+                            {s.course}
+                          </td>
+
+                          {/* Conclusão (Barra roxa + %) */}
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-2">
+                              <div className="w-16 bg-violet-100 rounded-full h-1.5 dark:bg-violet-950">
+                                <div
+                                  className="bg-violet-600 h-1.5 rounded-full"
+                                  style={{ width: `${s.progress_pct}%` }}
+                                />
+                              </div>
+                              <span className="text-xs font-bold text-violet-700 dark:text-violet-300">
+                                {s.progress_pct}%
                               </span>
                             </div>
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* Curso */}
-                        <td className="py-3.5 px-4 max-w-xs font-semibold text-foreground/90">
-                          {s.course}
-                        </td>
+                          {/* Média (— quando sem nota) */}
+                          <td className="py-3.5 px-4 font-bold text-rose-600">
+                            {s.quiz_score !== null ? s.quiz_score.toFixed(1) : '—'}
+                          </td>
 
-                        {/* Conclusão (Barra roxa + %) */}
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-2">
-                            <div className="w-16 bg-violet-100 rounded-full h-1.5 dark:bg-violet-950">
-                              <div
-                                className="bg-violet-600 h-1.5 rounded-full"
-                                style={{ width: `${s.progress_pct}%` }}
-                              />
-                            </div>
-                            <span className="text-xs font-bold text-violet-700 dark:text-violet-300">
-                              {s.progress_pct}%
+                          {/* Frequência (0% (0/0)) */}
+                          <td className="py-3.5 px-4">
+                            <span className="font-bold">{s.attendance_pct}%</span>{' '}
+                            <span className="text-[10px] text-muted-foreground font-mono">
+                              ({s.attendance_presencas}/{s.attendance_total})
                             </span>
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* Média (— quando sem nota) */}
-                        <td className="py-3.5 px-4 font-bold text-rose-600">
-                          {s.quiz_score !== null ? s.quiz_score.toFixed(1) : '—'}
-                        </td>
+                          {/* Status badges */}
+                          <td className="py-3.5 px-4">
+                            {s.days_inactive >= 24 ? (
+                              <Badge className="bg-rose-600 hover:bg-rose-700 text-white text-[10px] py-0.5 px-2 font-bold">
+                                Inativo {s.days_inactive}d
+                              </Badge>
+                            ) : s.status === 'pending' ? (
+                              <Badge className="bg-purple-600 hover:bg-purple-700 text-white text-[10px] py-0.5 px-2 font-bold">
+                                pending
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-violet-600 hover:bg-violet-700 text-white text-[10px] py-0.5 px-2 font-bold">
+                                Ativo
+                              </Badge>
+                            )}
+                          </td>
 
-                        {/* Frequência (0% (0/0)) */}
-                        <td className="py-3.5 px-4">
-                          <span className="font-bold">{s.attendance_pct}%</span>{' '}
-                          <span className="text-[10px] text-muted-foreground font-mono">
-                            ({s.attendance_presencas}/{s.attendance_total})
-                          </span>
-                        </td>
-
-                        {/* Status badges */}
-                        <td className="py-3.5 px-4">
-                          {s.days_inactive >= 24 ? (
-                            <Badge className="bg-rose-600 hover:bg-rose-700 text-white text-[10px] py-0.5 px-2 font-bold">
-                              Inativo {s.days_inactive}d
-                            </Badge>
-                          ) : s.status === 'pending' ? (
-                            <Badge className="bg-purple-600 hover:bg-purple-700 text-white text-[10px] py-0.5 px-2 font-bold">
-                              pending
-                            </Badge>
-                          ) : (
-                            <Badge className="bg-violet-600 hover:bg-violet-700 text-white text-[10px] py-0.5 px-2 font-bold">
-                              Ativo
-                            </Badge>
-                          )}
-                        </td>
-
-                        {/* Ementa */}
-                        <td className="py-3.5 px-4 text-right">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => {
-                              setSelectedAlunoForAction(s)
-                              setIsEmentaModalOpen(true)
-                            }}
-                            className="h-8 w-8 text-muted-foreground hover:text-violet-600 rounded-xl"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </td>
-                      </tr>
-                    )
-                  })}
+                          {/* Ementa */}
+                          <td className="py-3.5 px-4 text-right">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => {
+                                setSelectedAlunoForAction(s)
+                                setIsEmentaModalOpen(true)
+                              }}
+                              className="h-8 w-8 text-muted-foreground hover:text-violet-600 rounded-xl"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )
                 </tbody>
               </table>
             </div>
@@ -2015,11 +1799,11 @@ export function ModuloPedagogicoIntegrado({
             ))}
           </div>
 
-          {/* Seção "👥 Alunos Matriculados (333)" / "Lista de alunos com matrículas presenciais" */}
+          {/* Seção "👥 Alunos Matriculados" / "Lista de alunos com matrículas presenciais" */}
           <div className="space-y-3">
             <div>
               <h3 className="text-base font-black text-foreground flex items-center gap-2">
-                <Users className="h-4 w-4 text-violet-600" /> Alunos Matriculados (333)
+                <Users className="h-4 w-4 text-violet-600" /> Alunos Matriculados ({totalGeral})
               </h3>
               <p className="text-xs text-muted-foreground">
                 Lista de alunos com matrículas presenciais
@@ -2052,7 +1836,34 @@ export function ModuloPedagogicoIntegrado({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
-                    {filteredStudentsTela3.map((s) => {
+                    {filteredStudentsTela3.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={8}
+                          className="py-12 text-center text-muted-foreground font-medium"
+                        >
+                          {students.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center gap-3 py-6">
+                              <Users className="h-10 w-10 text-muted-foreground/40" />
+                              <p className="text-sm font-bold text-foreground">
+                                Nenhum aluno matriculado ainda
+                              </p>
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => setIsNovoAlunoModalOpen(true)}
+                                className="gradient-button rounded-xl text-xs font-bold gap-1.5"
+                              >
+                                <Users className="h-3.5 w-3.5" /> Matricular Aluno
+                              </Button>
+                            </div>
+                          ) : (
+                            'Nenhum aluno encontrado para os filtros selecionados.'
+                          )}
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredStudentsTela3.map((s) => {
                       const isSelected = selectedStudentIds.includes(s.id)
                       return (
                         <tr
@@ -2207,7 +2018,8 @@ export function ModuloPedagogicoIntegrado({
                           </td>
                         </tr>
                       )
-                    })}
+                    })
+                  )}
                   </tbody>
                 </table>
               </div>
@@ -2337,8 +2149,12 @@ export function ModuloPedagogicoIntegrado({
               >
                 Cancelar
               </Button>
-              <Button type="submit" className="gradient-button font-bold text-xs">
-                Salvar Matrícula
+              <Button
+                type="submit"
+                disabled={isSubmittingStudent}
+                className="gradient-button font-bold text-xs"
+              >
+                {isSubmittingStudent ? 'Salvando...' : 'Salvar Matrícula'}
               </Button>
             </DialogFooter>
           </form>
