@@ -5156,6 +5156,141 @@ export async function deleteCourseModule(id: string): Promise<boolean> {
   return pb.collection('course_modules').delete(id)
 }
 
+/**
+ * Reordena módulos de curso persistindo a ordem no PocketBase
+ */
+export async function reorderCourseModules(orderedModuleIds: string[]): Promise<void> {
+  await Promise.all(
+    orderedModuleIds.map((id, index) =>
+      pb
+        .collection('course_modules')
+        .update(id, { order: index + 1 })
+        .catch(() => {}),
+    ),
+  )
+}
+
+/**
+ * Duplica um módulo e todas as suas aulas vinculadas
+ */
+export async function duplicateCourseModule(
+  moduleId: string,
+): Promise<import('@/types/community').CourseModuleRecord> {
+  const original = await pb
+    .collection('course_modules')
+    .getOne<import('@/types/community').CourseModuleRecord>(moduleId)
+
+  // Encontra maior order
+  let nextOrder = (original.order || 0) + 1
+  try {
+    const highest = await pb.collection('course_modules').getList(1, 1, {
+      filter: `course = "${original.course}"`,
+      sort: '-order',
+      requestKey: null,
+    })
+    if (highest.items.length > 0) {
+      nextOrder = (highest.items[0].order || 0) + 1
+    }
+  } catch {
+    // fallback
+  }
+
+  // Criar módulo duplicado
+  const duplicatedModule = await pb
+    .collection('course_modules')
+    .create<import('@/types/community').CourseModuleRecord>({
+      course: original.course,
+      title: `${original.title} (Cópia)`,
+      slug: `${original.slug || 'modulo'}-copia-${Date.now()}`,
+      description: original.description || '',
+      icon: original.icon || '📚',
+      badge_label: `Módulo ${nextOrder}`,
+      order: nextOrder,
+      status: original.status || 'publicado',
+      unlock_all_lessons: Boolean(original.unlock_all_lessons),
+      highlight_color: original.highlight_color || '',
+      tecnica_text: original.tecnica_text || '',
+      mercado_text: original.mercado_text || '',
+      portfolio_text: original.portfolio_text || '',
+    })
+
+  // Buscar e duplicar aulas vinculadas
+  try {
+    const originalLessons = await pb
+      .collection<ClassroomLessonRecord>('classroom_lessons')
+      .getFullList({
+        filter: `module_id = "${moduleId}"`,
+        sort: 'order',
+        requestKey: null,
+      })
+
+    for (const [idx, lesson] of originalLessons.entries()) {
+      await pb
+        .collection('classroom_lessons')
+        .create({
+          title: `${lesson.title} (Cópia)`,
+          description: lesson.description || '',
+          order: idx + 1,
+          duration_minutes: lesson.duration_minutes || 15,
+          track: lesson.track || 'Informática',
+          course_id: lesson.course_id || original.course,
+          module_id: duplicatedModule.id,
+          content: lesson.content || '',
+          published: lesson.published ?? true,
+          video_url: lesson.video_url || '',
+          material_url: lesson.material_url || '',
+          tags: lesson.tags || [],
+          embeds: lesson.embeds || [],
+        })
+        .catch((e) => {
+          console.warn('Erro ao duplicar aula do módulo:', e)
+        })
+    }
+  } catch (err) {
+    console.warn('Aviso ao clonar aulas do módulo duplicado:', err)
+  }
+
+  return duplicatedModule
+}
+
+/**
+ * Duplica uma aula de sala de aula (classroom_lessons)
+ */
+export async function duplicateClassroomLesson(lessonId: string): Promise<ClassroomLessonRecord> {
+  const original = await pb.collection<ClassroomLessonRecord>('classroom_lessons').getOne(lessonId)
+  const nextOrder = (original.order || 0) + 1
+
+  return pb.collection<ClassroomLessonRecord>('classroom_lessons').create({
+    title: `${original.title} (Cópia)`,
+    description: original.description || '',
+    order: nextOrder,
+    duration_minutes: original.duration_minutes || 15,
+    track: original.track || 'Informática',
+    course_id: original.course_id || 'rquat03qlyrt9pz',
+    module_id: original.module_id || '',
+    content: original.content || '',
+    published: original.published ?? true,
+    video_url: original.video_url || '',
+    material_url: original.material_url || '',
+    tags: original.tags || [],
+    embeds: original.embeds || [],
+  })
+}
+
+/**
+ * Reordena aulas dentro do módulo/trilha
+ */
+export async function reorderClassroomLessons(orderedLessonIds: string[]): Promise<void> {
+  await Promise.all(
+    orderedLessonIds.map((id, index) =>
+      pb
+        .collection('classroom_lessons')
+        .update(id, { order: index + 1 })
+        .catch(() => {}),
+    ),
+  )
+}
+
 export async function createClassroomLessonForModule(data: {
   title: string
   description?: string

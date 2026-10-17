@@ -1936,6 +1936,9 @@ export interface CourseModuleRecord {
   order: number
   icon?: string
   badge_label?: string
+  status?: 'publicado' | 'rascunho'
+  unlock_all_lessons?: boolean
+  highlight_color?: string
   tecnica_text?: string
   mercado_text?: string
   portfolio_text?: string

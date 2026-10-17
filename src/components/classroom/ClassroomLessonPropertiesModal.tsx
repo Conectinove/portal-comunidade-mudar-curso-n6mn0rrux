@@ -1,0 +1,492 @@
+import React, { useState, useEffect } from 'react'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import { Label } from '@/components/ui/label'
+import { toast } from 'sonner'
+import {
+  Copy,
+  ArrowUp,
+  ArrowDown,
+  Trash2,
+  Save,
+  Loader2,
+  Clock,
+  Sparkles,
+  Video,
+  FileText,
+  HelpCircle,
+  ExternalLink,
+} from 'lucide-react'
+import {
+  updateClassroomLesson,
+  deleteClassroomLesson,
+  duplicateClassroomLesson,
+  reorderClassroomLessons,
+} from '@/services/community'
+import type { ClassroomLessonRecord, CourseModuleRecord } from '@/types/community'
+
+interface ClassroomLessonPropertiesModalProps {
+  open: boolean
+  onClose: () => void
+  lesson: ClassroomLessonRecord | null
+  module?: CourseModuleRecord | null
+  allModuleLessons?: ClassroomLessonRecord[]
+  onSaved?: (updated: ClassroomLessonRecord) => void
+  onDuplicated?: (duplicated: ClassroomLessonRecord) => void
+  onReordered?: () => void
+  onDeleted?: (deletedId: string) => void
+  onOpenMagicAuthor?: (lesson: ClassroomLessonRecord) => void
+}
+
+export function ClassroomLessonPropertiesModal({
+  open,
+  onClose,
+  lesson,
+  module: activeModule,
+  allModuleLessons = [],
+  onSaved,
+  onDuplicated,
+  onReordered,
+  onDeleted,
+  onOpenMagicAuthor,
+}: ClassroomLessonPropertiesModalProps) {
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [durationMinutes, setDurationMinutes] = useState<number>(15)
+  const [order, setOrder] = useState<number>(1)
+  const [published, setPublished] = useState<boolean>(true)
+  const [lessonType, setLessonType] = useState<'video' | 'texto' | 'quiz'>('video')
+  const [videoUrl, setVideoUrl] = useState('')
+  const [materialUrl, setMaterialUrl] = useState('')
+
+  const [saving, setSaving] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
+  const [reordering, setReordering] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  useEffect(() => {
+    if (lesson && open) {
+      setTitle(lesson.title || '')
+      // Remove marcadores soltos de markdown tipo '## ' que possam ter vindo de testes livres
+      const cleanDesc = (lesson.description || '').replace(/^#+\s*/g, '')
+      setDescription(cleanDesc)
+      setDurationMinutes(lesson.duration_minutes || 15)
+      setOrder(typeof lesson.order === 'number' ? lesson.order : 1)
+      setPublished(lesson.published ?? true)
+      setVideoUrl(lesson.video_url || '')
+      setMaterialUrl(lesson.material_url || '')
+
+      // Detecta tipo
+      if (lesson.quiz_config && Object.keys(lesson.quiz_config).length > 0) {
+        setLessonType('quiz')
+      } else if (lesson.content && !lesson.video_url) {
+        setLessonType('texto')
+      } else {
+        setLessonType('video')
+      }
+    }
+  }, [lesson, open])
+
+  if (!lesson) return null
+
+  // Aulas do módulo ordenadas
+  const sorted = allModuleLessons.slice().sort((a, b) => (a.order || 0) - (b.order || 0))
+  const currentIndex = sorted.findIndex((l) => l.id === lesson.id)
+  const canMoveUp = currentIndex > 0
+  const canMoveDown = currentIndex >= 0 && currentIndex < sorted.length - 1
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const cleanTitle = title.trim()
+    if (!cleanTitle) {
+      toast.error('Informe o título da aula')
+      return
+    }
+
+    // Sanitização de descrição: limpa cabeçalhos soltos de markdown '##'
+    const cleanDescription = description.trim().replace(/^#+\s*/g, '')
+
+    setSaving(true)
+    try {
+      const updated = await updateClassroomLesson(lesson.id, {
+        title: cleanTitle,
+        description: cleanDescription,
+        duration_minutes: Number(durationMinutes) || 15,
+        order: Number(order) || lesson.order,
+        published,
+        video_url: videoUrl.trim() || undefined,
+        material_url: materialUrl.trim() || undefined,
+      })
+
+      toast.success('Propriedades da aula salvas com sucesso!')
+      onSaved?.(updated)
+      onClose()
+    } catch (err: any) {
+      console.error(err)
+      toast.error(err?.message || 'Erro ao salvar propriedades da aula')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDuplicate = async () => {
+    setDuplicating(true)
+    try {
+      const cloned = await duplicateClassroomLesson(lesson.id)
+      toast.success(`Aula "${cloned.title}" duplicada com sucesso!`)
+      onDuplicated?.(cloned)
+      onClose()
+    } catch (err: any) {
+      console.error(err)
+      toast.error(err?.message || 'Falha ao duplicar aula')
+    } finally {
+      setDuplicating(false)
+    }
+  }
+
+  const handleReorder = async (direction: 'up' | 'down') => {
+    if (currentIndex === -1) return
+    const targetIdx = direction === 'up' ? currentIndex - 1 : currentIndex + 1
+    if (targetIdx < 0 || targetIdx >= sorted.length) return
+
+    setReordering(true)
+    try {
+      const newSorted = [...sorted]
+      const [moved] = newSorted.splice(currentIndex, 1)
+      newSorted.splice(targetIdx, 0, moved)
+
+      await reorderClassroomLessons(newSorted.map((l) => l.id))
+      toast.success(`Ordem da aula atualizada! Posição #${targetIdx + 1} na sequência.`)
+      onReordered?.()
+      onClose()
+    } catch (err: any) {
+      console.error(err)
+      toast.error('Erro ao reordenar aula')
+    } finally {
+      setReordering(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!confirm(`Tem certeza que deseja excluir a aula "${lesson.title}"?`)) return
+    setDeleting(true)
+    try {
+      await deleteClassroomLesson(lesson.id)
+      toast.success(`Aula "${lesson.title}" excluída com sucesso!`)
+      onDeleted?.(lesson.id)
+      onClose()
+    } catch (err: any) {
+      console.error(err)
+      toast.error('Erro ao excluir aula')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border-violet-100 dark:border-violet-900/50 p-6 sm:p-7 shadow-2xl">
+        <DialogHeader className="space-y-1.5 pb-2 border-b border-border">
+          <div className="flex items-center justify-between gap-3">
+            <DialogTitle className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 via-purple-600 to-pink-600 text-white shadow-sm text-sm font-black">
+                #{order}
+              </span>
+              Edição Avançada da Aula
+            </DialogTitle>
+            <div className="flex items-center gap-2">
+              {Array.isArray(lesson.tags) && lesson.tags.includes('MagicAuthor') && (
+                <Badge className="bg-gradient-to-r from-violet-600/20 to-fuchsia-600/20 border-violet-400/40 text-violet-700 dark:text-violet-300 font-bold">
+                  MagicAuthor
+                </Badge>
+              )}
+              <Badge
+                variant="outline"
+                className={
+                  published
+                    ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 font-bold'
+                    : 'border-amber-500 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 font-bold'
+                }
+              >
+                {published ? 'Publicada' : 'Oculta/Rascunho'}
+              </Badge>
+            </div>
+          </div>
+          <DialogDescription className="text-xs text-muted-foreground">
+            {activeModule ? `Módulo: ${activeModule.title} · ` : ''}Configure título, sequência,
+            tipo, links de vídeo e materiais da aula.
+          </DialogDescription>
+        </DialogHeader>
+
+        {/* Barra de Ações Rápidas: Reordenar / Duplicar / MagicAuthor / Excluir */}
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-bold text-muted-foreground mr-1">Sequência:</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!canMoveUp || reordering}
+              onClick={() => handleReorder('up')}
+              className="h-8 rounded-xl text-xs gap-1 font-bold border-violet-200 dark:border-violet-800"
+              title="Mover aula para cima na sequência"
+            >
+              <ArrowUp className="h-3.5 w-3.5" /> Subir
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!canMoveDown || reordering}
+              onClick={() => handleReorder('down')}
+              className="h-8 rounded-xl text-xs gap-1 font-bold border-violet-200 dark:border-violet-800"
+              title="Mover aula para baixo na sequência"
+            >
+              <ArrowDown className="h-3.5 w-3.5" /> Descer
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {onOpenMagicAuthor && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  onClose()
+                  onOpenMagicAuthor(lesson)
+                }}
+                className="h-8 rounded-xl text-xs gap-1.5 font-bold border-pink-200 text-pink-700 hover:bg-pink-50 dark:border-pink-800 dark:text-pink-300 shadow-2xs"
+                title="Editar blocos com MagicAuthor"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-pink-500" />
+                MagicAuthor
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={duplicating}
+              onClick={handleDuplicate}
+              className="h-8 rounded-xl text-xs gap-1.5 font-bold bg-white dark:bg-zinc-800 shadow-xs hover:bg-violet-100"
+            >
+              {duplicating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 text-violet-600" />
+              )}
+              Duplicar Aula
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={deleting}
+              onClick={handleDelete}
+              className="h-8 rounded-xl text-xs gap-1 font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Excluir
+            </Button>
+          </div>
+        </div>
+
+        {/* Formulário Principal */}
+        <form onSubmit={handleSave} className="space-y-4 pt-1">
+          {/* Título da Aula */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-bold text-foreground">Título da Aula *</Label>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ex: Células, Linhas, Colunas e Formatação Financeira"
+              className="rounded-2xl h-11 text-sm font-semibold border-violet-100 dark:border-violet-900 focus:ring-violet-500"
+              required
+            />
+          </div>
+
+          {/* Grid: Ordem / Posição, Duração e Tipo */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-foreground">Ordem na Sequência</Label>
+              <Input
+                type="number"
+                min={1}
+                value={order}
+                onChange={(e) => setOrder(Number(e.target.value) || 1)}
+                className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900 font-bold"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-foreground flex items-center gap-1">
+                <Clock className="h-3 w-3 text-muted-foreground" />
+                <span>Duração (minutos)</span>
+              </Label>
+              <Input
+                type="number"
+                min={1}
+                max={300}
+                value={durationMinutes}
+                onChange={(e) => setDurationMinutes(Number(e.target.value) || 15)}
+                className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900 font-bold"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-foreground">Tipo de Aula</Label>
+              <div className="grid grid-cols-3 gap-1 pt-0.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={lessonType === 'video' ? 'default' : 'outline'}
+                  onClick={() => setLessonType('video')}
+                  className={`h-9 px-1 rounded-xl text-[11px] font-bold ${
+                    lessonType === 'video' ? 'bg-violet-600 text-white' : ''
+                  }`}
+                >
+                  <Video className="h-3 w-3 mr-1" /> Vídeo
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={lessonType === 'texto' ? 'default' : 'outline'}
+                  onClick={() => setLessonType('texto')}
+                  className={`h-9 px-1 rounded-xl text-[11px] font-bold ${
+                    lessonType === 'texto' ? 'bg-violet-600 text-white' : ''
+                  }`}
+                >
+                  <FileText className="h-3 w-3 mr-1" /> Texto
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={lessonType === 'quiz' ? 'default' : 'outline'}
+                  onClick={() => setLessonType('quiz')}
+                  className={`h-9 px-1 rounded-xl text-[11px] font-bold ${
+                    lessonType === 'quiz' ? 'bg-violet-600 text-white' : ''
+                  }`}
+                >
+                  <HelpCircle className="h-3 w-3 mr-1" /> Quiz
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Status Publicação */}
+          <div className="flex items-center justify-between p-3 rounded-2xl bg-muted/40 border border-border/60">
+            <div>
+              <span className="text-xs font-bold text-foreground block">Publicação da Aula</span>
+              <span className="text-[11px] text-muted-foreground block">
+                {published
+                  ? 'Visível para os alunos na trilha'
+                  : 'Oculta para alunos (rascunho pedagógico)'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={published ? 'default' : 'outline'}
+                onClick={() => setPublished(true)}
+                className={`rounded-xl text-xs font-bold h-8 ${
+                  published ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''
+                }`}
+              >
+                Publicada
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={!published ? 'default' : 'outline'}
+                onClick={() => setPublished(false)}
+                className={`rounded-xl text-xs font-bold h-8 ${
+                  !published ? 'bg-amber-600 hover:bg-amber-700 text-white' : ''
+                }`}
+              >
+                Rascunho
+              </Button>
+            </div>
+          </div>
+
+          {/* Descrição / Resumo */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-bold text-foreground">Descrição da Aula</Label>
+            <Textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Resumo objetivo dos tópicos ensinados nesta aula..."
+              rows={2}
+              className="rounded-2xl text-xs border-violet-100 dark:border-violet-900"
+            />
+          </div>
+
+          {/* URLs de Vídeo e Material */}
+          <div className="space-y-3 pt-1">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <Video className="h-3.5 w-3.5 text-violet-600" />
+                <span>URL do Vídeo / Player (YouTube, Vimeo, MP4 ou Embed)</span>
+              </Label>
+              <Input
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900 font-mono"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <ExternalLink className="h-3.5 w-3.5 text-pink-600" />
+                <span>URL do Material de Apoio / Planilha / PDF</span>
+              </Label>
+              <Input
+                value={materialUrl}
+                onChange={(e) => setMaterialUrl(e.target.value)}
+                placeholder="https://exemplo.com/material-apoio.pdf"
+                className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900 font-mono"
+              />
+            </div>
+          </div>
+
+          {/* Botões do Rodapé */}
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={saving}
+              className="rounded-xl text-xs font-bold h-9"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-xs font-black shadow-xs gap-1.5 h-9"
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              Salvar Aula
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

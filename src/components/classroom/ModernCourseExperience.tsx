@@ -47,11 +47,14 @@ import {
   DialogTitle as BonusViewDialogTitle,
 } from '@/components/ui/dialog'
 import { CourseIdCardEditorModal } from './CourseIdCardEditorModal'
+import { ModuleAdvancedEditorModal } from './ModuleAdvancedEditorModal'
+import { ClassroomLessonPropertiesModal } from './ClassroomLessonPropertiesModal'
 import {
   getCourseBonuses,
   createCourseModule,
   deleteCourseModule,
   createClassroomLessonForModule,
+  updateCourseModule,
 } from '@/services/community'
 import {
   Dialog as ModalDialog,
@@ -200,6 +203,13 @@ export function ModernCourseExperience({
   // Estado para confirmação de exclusão de módulo
   const [moduleToDelete, setModuleToDelete] = useState<CourseModuleRecord | null>(null)
   const [deletingModule, setDeletingModule] = useState(false)
+
+  // Modais de Edição Avançada (Módulo e Aula)
+  const [moduleAdvancedModalOpen, setModuleAdvancedModalOpen] = useState(false)
+  const [moduleToEditAdvanced, setModuleToEditAdvanced] = useState<CourseModuleRecord | null>(null)
+  const [lessonPropertiesModalOpen, setLessonPropertiesModalOpen] = useState(false)
+  const [lessonToEditProperties, setLessonToEditProperties] =
+    useState<ClassroomLessonRecord | null>(null)
 
   const [addLessonModalOpen, setAddLessonModalOpen] = useState(false)
   const [lessonFormTitle, setLessonFormTitle] = useState('')
@@ -406,9 +416,52 @@ export function ModernCourseExperience({
     ? moduleStatusMap.get(currentActiveModule.order)
     : null
 
+  // Sistema de Sequência de Aulas:
+  // Se unlock_all_lessons estiver true para o módulo, todas as aulas ficam liberadas;
+  // Caso contrário, aula i só é liberada se i == 0 ou se aula (i - 1) estiver concluída.
+  const isModuleAllUnlocked = Boolean(currentActiveModule?.unlock_all_lessons)
+
+  // Status de bloqueio de cada aula na sequência (por índice)
+  const isLessonUnlocked = (lessonIndex: number): boolean => {
+    if (isAdmin || isModuleAllUnlocked || lessonIndex === 0) return true
+    const previousLesson = activeLessons[lessonIndex - 1]
+    if (!previousLesson) return true
+    return progressMap.get(previousLesson.id)?.status === 'concluida'
+  }
+
+  // A Prova do Módulo só é liberada se todas as aulas da sequência estiverem concluídas (ou se admin)
+  const allActiveLessonsCompleted =
+    activeLessons.length > 0 &&
+    activeLessons.every((l) => progressMap.get(l.id)?.status === 'concluida')
+
+  const isExamUnlocked = isAdmin || allActiveLessonsCompleted
+
   const openExam = (mod: CourseModuleRecord) => {
+    if (!isExamUnlocked) {
+      toast.warning('Complete todas as aulas do módulo para liberar a Prova!')
+      return
+    }
     setExamModule(mod)
     setExamModalOpen(true)
+  }
+
+  // Alterna flag de liberação geral de sequência diretamente no módulo ativo
+  const handleToggleModuleUnlockAll = async () => {
+    if (!currentActiveModule) return
+    const nextVal = !isModuleAllUnlocked
+    try {
+      await updateCourseModule(currentActiveModule.id, {
+        unlock_all_lessons: nextVal,
+      })
+      toast.success(
+        nextVal
+          ? 'Todas as aulas deste módulo foram liberadas para os alunos!'
+          : 'Sequência numérica estrita (com cadeado) ativada para este módulo.',
+      )
+      onReloadLessons()
+    } catch (err: any) {
+      toast.error('Erro ao atualizar trava de sequência do módulo.')
+    }
   }
 
   const handlePassedExam = () => {
@@ -687,6 +740,56 @@ export function ModernCourseExperience({
         courseSlug="domine-informatica"
         onTemplateSaved={() => {
           toast.success('Template da carteirinha atualizado!')
+        }}
+      />
+      {/* MODAL NOVO: EDIÇÃO AVANÇADA DE MÓDULO (ADMIN MASTER) */}
+      <ModuleAdvancedEditorModal
+        open={moduleAdvancedModalOpen}
+        onClose={() => {
+          setModuleAdvancedModalOpen(false)
+          setModuleToEditAdvanced(null)
+        }}
+        module={moduleToEditAdvanced}
+        allModules={courseModules}
+        onSaved={(_updated) => {
+          onReloadLessons()
+        }}
+        onDuplicated={(newMod) => {
+          setActiveModuleId(newMod.id)
+          onReloadLessons()
+        }}
+        onReordered={onReloadLessons}
+        onDeleteRequested={(mod) => {
+          setModuleToDelete(mod)
+        }}
+      />
+      {/* MODAL NOVO: EDIÇÃO AVANÇADA DE PROPRIEDADES DA AULA (ADMIN MASTER) */}
+      <ClassroomLessonPropertiesModal
+        open={lessonPropertiesModalOpen}
+        onClose={() => {
+          setLessonPropertiesModalOpen(false)
+          setLessonToEditProperties(null)
+        }}
+        lesson={lessonToEditProperties}
+        module={currentActiveModule}
+        allModuleLessons={activeLessons}
+        onSaved={(_updated) => {
+          onReloadLessons()
+        }}
+        onDuplicated={(_cloned) => {
+          onReloadLessons()
+        }}
+        onReordered={onReloadLessons}
+        onDeleted={(_deletedId) => {
+          onReloadLessons()
+        }}
+        onOpenMagicAuthor={(lesson) => {
+          if (onOpenAdvancedEditor) {
+            onOpenAdvancedEditor(lesson)
+          } else {
+            setLessonToEdit(lesson)
+            setLessonEditorOpen(true)
+          }
         }}
       />
       {/* MODAL DE CONFIRMAÇÃO PARA EXCLUIR MÓDULO */}
@@ -1575,17 +1678,31 @@ export function ModernCourseExperience({
                         </div>
                         <div className="flex items-center gap-1 shrink-0 mt-0.5">
                           {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setModuleToDelete(mod)
-                              }}
-                              className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors"
-                              title={`Excluir ${mod.title}`}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setModuleToEditAdvanced(mod)
+                                  setModuleAdvancedModalOpen(true)
+                                }}
+                                className="h-7 w-7 rounded-lg text-muted-foreground/70 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center justify-center transition-colors"
+                                title={`Edição Avançada do ${mod.title}`}
+                              >
+                                <Settings className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setModuleToDelete(mod)
+                                }}
+                                className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors"
+                                title={`Excluir ${mod.title}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
                           )}
                           <ChevronRight className="h-4 w-4 text-violet-500" />
                         </div>
@@ -1745,18 +1862,59 @@ export function ModernCourseExperience({
                 </span>
 
                 {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setModuleToDelete(currentActiveModule)}
-                    className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors shrink-0"
-                    title={`Excluir este módulo (${currentActiveModule.title})`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setModuleToEditAdvanced(currentActiveModule)
+                        setModuleAdvancedModalOpen(true)
+                      }}
+                      className="h-7 px-2.5 rounded-lg border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/50 text-[11px] font-bold gap-1 shadow-2xs"
+                      title="Edição Avançada do Módulo (admin master)"
+                    >
+                      <Settings className="h-3 w-3 text-pink-500" />
+                      <span>Editar Módulo</span>
+                    </Button>
+
+                    <button
+                      type="button"
+                      onClick={() => setModuleToDelete(currentActiveModule)}
+                      className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors shrink-0"
+                      title={`Excluir este módulo (${currentActiveModule.title})`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
               {/* Lado Direito: "N% PROGRESSO" e botão compacto "＋ Adicionar Aula" */}
               <div className="flex items-center gap-3 shrink-0 self-end md:self-center">
+                {/* Switch / Ação Rápida Admin: Liberar Todas as Aulas deste Módulo */}
+                {isAdmin && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={isModuleAllUnlocked ? 'default' : 'outline'}
+                    onClick={handleToggleModuleUnlockAll}
+                    className={cn(
+                      'h-7 px-2.5 text-[11px] font-bold rounded-lg gap-1.5 shrink-0 shadow-2xs',
+                      isModuleAllUnlocked
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+                        : 'border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40',
+                    )}
+                    title={
+                      isModuleAllUnlocked
+                        ? 'Sequência liberada livremente para os alunos. Clique para ativar cadeado.'
+                        : 'Aulas trancadas em sequência. Clique para destravar todas as aulas.'
+                    }
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    {isModuleAllUnlocked ? 'Todas Liberadas' : 'Liberar Sequência'}
+                  </Button>
+                )}
+
                 <div className="flex items-baseline gap-1">
                   <span className="text-base sm:text-lg font-black text-violet-600 dark:text-violet-400">
                     {activeModuleStatus?.percentage || 0}%
@@ -1790,58 +1948,86 @@ export function ModernCourseExperience({
             </div>
           </div>
 
-          {/* Lista de Aulas como Linhas Compactas (44–52px) */}
+          {/* Lista de Aulas como Linhas Compactas (44–52px) com Sistema de Sequência */}
           <div className="space-y-1.5 pt-1">
             {activeLessons.map((lesson, idx) => {
               const isDone = progressMap.get(lesson.id)?.status === 'concluida'
+              const unlocked = isLessonUnlocked(idx)
               const durMinutes =
                 lesson.duration_minutes || (idx === 0 ? 15 : idx === 1 ? 12 : idx === 2 ? 18 : 10)
               const isGenericDesc = isGenericLessonDescription(
                 lesson.description,
                 currentActiveModule.title,
               )
-              const hasCustomDesc = !!lesson.description && !isGenericDesc
+              // Sanitiza exibição: limpa marcações soltas de markdown '##' caso existam
+              const sanitizedDesc = (lesson.description || '').replace(/^#+\s*/g, '').trim()
+              const hasCustomDesc = !!sanitizedDesc && !isGenericDesc
 
               const lessonRow = (
                 <div
                   key={lesson.id}
                   onClick={() => {
+                    if (!unlocked) {
+                      toast.warning(
+                        `Aula bloqueada! Conclua a aula #${idx} para liberar esta sequência.`,
+                      )
+                      return
+                    }
                     if (onPlayLesson) {
                       onPlayLesson(lesson)
                     }
                   }}
                   className={cn(
-                    'group relative flex items-center justify-between gap-2.5 min-h-[46px] px-3 py-1.5 rounded-xl border transition-all cursor-pointer select-none',
-                    isDone
-                      ? 'border-emerald-200/80 bg-emerald-50/20 dark:border-emerald-900/40 dark:bg-emerald-950/15 hover:border-emerald-400'
-                      : cn(
-                          'border-border/60 hover:bg-violet-50/60 dark:hover:bg-violet-950/30 hover:border-violet-300 dark:hover:border-violet-700/70',
-                          pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
-                            ? ''
-                            : 'bg-card',
-                        ),
+                    'group relative flex items-center justify-between gap-2.5 min-h-[46px] px-3 py-1.5 rounded-xl border transition-all select-none',
+                    !unlocked
+                      ? 'opacity-65 bg-muted/30 border-dashed border-border/80 cursor-not-allowed'
+                      : isDone
+                        ? 'border-emerald-200/80 bg-emerald-50/20 dark:border-emerald-900/40 dark:bg-emerald-950/15 hover:border-emerald-400 cursor-pointer'
+                        : cn(
+                            'border-border/60 hover:bg-violet-50/60 dark:hover:bg-violet-950/30 hover:border-violet-300 dark:hover:border-violet-700/70 cursor-pointer',
+                            pageBgColor &&
+                              pageBgColor !== 'transparent' &&
+                              pageBgColor !== '#ffffff'
+                              ? ''
+                              : 'bg-card',
+                          ),
                   )}
                 >
                   {/* Lado Esquerdo: Círculo 26px + Título truncado + Descrição customizada (se houver) */}
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    {/* Círculo pequeno (26px) com número ou check */}
+                    {/* Círculo pequeno (26px) com número, check ou cadeado */}
                     <span
                       onClick={(e) => {
                         e.stopPropagation()
+                        if (!unlocked) return
                         void onToggleLessonComplete(
                           lesson.id,
                           isDone ? 'concluida' : 'nao_iniciada',
                         )
                       }}
                       className={cn(
-                        'h-[26px] w-[26px] rounded-full flex items-center justify-center text-[11px] font-black shrink-0 transition-transform hover:scale-105 cursor-pointer',
-                        isDone
-                          ? 'bg-emerald-600 text-white shadow-2xs'
-                          : 'bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60 hover:bg-violet-200',
+                        'h-[26px] w-[26px] rounded-full flex items-center justify-center text-[11px] font-black shrink-0 transition-transform',
+                        !unlocked
+                          ? 'bg-muted text-muted-foreground border border-border cursor-not-allowed'
+                          : isDone
+                            ? 'bg-emerald-600 text-white shadow-2xs hover:scale-105 cursor-pointer'
+                            : 'bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60 hover:bg-violet-200 hover:scale-105 cursor-pointer',
                       )}
-                      title={isDone ? 'Marcar como não concluída' : 'Marcar como concluída'}
+                      title={
+                        !unlocked
+                          ? 'Aula bloqueada na sequência'
+                          : isDone
+                            ? 'Marcar como não concluída'
+                            : 'Marcar como concluída'
+                      }
                     >
-                      {isDone ? <CheckCircle2 className="h-3.5 w-3.5 stroke-[2.5]" /> : idx + 1}
+                      {!unlocked ? (
+                        <Lock className="h-3 w-3" />
+                      ) : isDone ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 stroke-[2.5]" />
+                      ) : (
+                        idx + 1
+                      )}
                     </span>
 
                     <div className="min-w-0 flex-1">
@@ -1849,12 +2035,21 @@ export function ModernCourseExperience({
                         <span
                           className={cn(
                             'text-xs font-bold truncate tracking-tight',
-                            isDone ? 'line-through text-muted-foreground' : 'text-foreground',
+                            !unlocked
+                              ? 'text-muted-foreground'
+                              : isDone
+                                ? 'line-through text-muted-foreground'
+                                : 'text-foreground',
                           )}
                           title={lesson.title}
                         >
                           {lesson.title}
                         </span>
+                        {!unlocked && (
+                          <span className="rounded bg-muted border border-border px-1.5 py-0.2 text-[8px] font-bold text-muted-foreground shrink-0 flex items-center gap-1">
+                            <Lock className="h-2 w-2" /> Bloqueada
+                          </span>
+                        )}
                         {Array.isArray(lesson.tags) && lesson.tags.includes('MagicAuthor') && (
                           <span className="rounded bg-gradient-to-r from-violet-600/20 to-fuchsia-600/20 border border-violet-400/40 px-1.5 py-0.5 text-[8.5px] font-black text-violet-700 dark:text-violet-300 shrink-0 flex items-center gap-1">
                             <Sparkles className="h-2.5 w-2.5 text-amber-500" />
@@ -1871,7 +2066,7 @@ export function ModernCourseExperience({
 
                       {hasCustomDesc && (
                         <p className="text-[10px] text-muted-foreground truncate leading-tight mt-0.5">
-                          {lesson.description}
+                          {sanitizedDesc}
                         </p>
                       )}
                     </div>
@@ -1888,30 +2083,38 @@ export function ModernCourseExperience({
                     )}
 
                     {/* Botão de Assistir compacto */}
-                    <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 dark:text-violet-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <PlayCircle className="h-3.5 w-3.5" />
-                      Assistir
-                    </span>
+                    {unlocked ? (
+                      <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 dark:text-violet-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <PlayCircle className="h-3.5 w-3.5" />
+                        Assistir
+                      </span>
+                    ) : (
+                      <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                        <Lock className="h-3 w-3" />
+                        Bloqueada
+                      </span>
+                    )}
 
-                    {/* Botão "Edição Avançada": SEMPRE VISÍVEL (desktop e mobile), pílula compacta h-7 px-2.5, gradiente roxo→rosa, texto branco 11px bold, ícone Sparkles h-3 w-3 */}
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        if (onOpenAdvancedEditor) {
-                          onOpenAdvancedEditor(lesson)
-                        } else {
-                          setLessonToEdit(lesson)
-                          setLessonEditorOpen(true)
-                        }
-                      }}
-                      className="h-7 px-2.5 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-[11px] font-bold shadow-xs gap-1.5 shrink-0 border-0"
-                      title="Edição Avançada da Aula"
-                    >
-                      <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
-                      <span>Edição Avançada</span>
-                    </Button>
+                    {/* Botão "Edição Avançada": SEMPRE VISÍVEL para admin_master / admin */}
+                    {isAdmin && (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            // Abre modal de propriedades avançadas da aula (título, duração, tipo, reordenar, duplicar)
+                            setLessonToEditProperties(lesson)
+                            setLessonPropertiesModalOpen(true)
+                          }}
+                          className="h-7 px-2.5 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-[11px] font-bold shadow-xs gap-1.5 shrink-0 border-0"
+                          title="Edição Avançada da Aula (Admin Master)"
+                        >
+                          <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
+                          <span>Edição Avançada</span>
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               )
@@ -1922,7 +2125,7 @@ export function ModernCourseExperience({
                   <Tooltip key={lesson.id}>
                     <TooltipTrigger asChild>{lessonRow}</TooltipTrigger>
                     <TooltipContent side="top" className="max-w-xs text-xs">
-                      {lesson.description}
+                      {sanitizedDesc || lesson.description}
                     </TooltipContent>
                   </Tooltip>
                 )
@@ -1933,20 +2136,43 @@ export function ModernCourseExperience({
           </div>
 
           {/* ========================================================
-              PROVA DO MÓDULO (FAIXA HORIZONTAL ESTREITA NO RODAPÉ)
+              PROVA DO MÓDULO (FAIXA HORIZONTAL ESTREITA NO RODAPÉ COM SISTEMA DE SEQUÊNCIA)
               ======================================================== */}
           {addons.enable_quiz && (
-            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-violet-200/80 dark:border-violet-900/60 bg-purple-50/40 dark:bg-violet-950/25">
+            <div
+              className={cn(
+                'flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition-colors',
+                isExamUnlocked
+                  ? 'border-violet-200/80 dark:border-violet-900/60 bg-purple-50/40 dark:bg-violet-950/25'
+                  : 'border-border/60 bg-muted/20 opacity-80',
+              )}
+            >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="h-7 w-7 rounded-lg bg-purple-100 dark:bg-violet-900/60 text-purple-600 flex items-center justify-center shrink-0">
-                  💬
+                <span
+                  className={cn(
+                    'h-7 w-7 rounded-lg flex items-center justify-center shrink-0',
+                    isExamUnlocked
+                      ? 'bg-purple-100 dark:bg-violet-900/60 text-purple-600'
+                      : 'bg-muted text-muted-foreground',
+                  )}
+                >
+                  {isExamUnlocked ? '💬' : <Lock className="h-3.5 w-3.5" />}
                 </span>
                 <div className="min-w-0">
-                  <span className="text-xs font-black text-foreground block truncate">
-                    Prova do Módulo · 4 questões
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-black text-foreground block truncate">
+                      Prova do Módulo · 4 questões
+                    </span>
+                    {!isExamUnlocked && (
+                      <span className="rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 border border-amber-300/60 dark:border-amber-800 text-[9px] font-bold px-1.5 py-0.2">
+                        Trava Sequencial
+                      </span>
+                    )}
+                  </div>
                   <span className="text-[10px] text-muted-foreground block truncate">
-                    Responda para validar e liberar os pontos do módulo
+                    {isExamUnlocked
+                      ? 'Responda para validar e liberar os pontos do módulo'
+                      : 'Conclua todas as aulas da sequência para destravar a Prova'}
                   </span>
                 </div>
               </div>
@@ -1954,9 +2180,15 @@ export function ModernCourseExperience({
               <Button
                 type="button"
                 onClick={() => openExam(currentActiveModule)}
-                className="h-8 px-3.5 rounded-lg text-xs font-black shadow-xs shrink-0 bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white"
+                disabled={!isExamUnlocked}
+                className={cn(
+                  'h-8 px-3.5 rounded-lg text-xs font-black shadow-xs shrink-0',
+                  isExamUnlocked
+                    ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white'
+                    : 'bg-muted text-muted-foreground cursor-not-allowed',
+                )}
               >
-                Iniciar Prova
+                {isExamUnlocked ? 'Iniciar Prova' : 'Prova Trancada'}
               </Button>
             </div>
           )}
