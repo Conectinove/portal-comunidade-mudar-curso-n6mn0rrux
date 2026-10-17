@@ -1213,6 +1213,7 @@ export interface EnrollmentRecord {
   student: string
   class: string
   course?: string
+  notes?: string
   payment_status: 'pendente' | 'paga' | 'cancelada'
   paid_at?: string
   amount: number

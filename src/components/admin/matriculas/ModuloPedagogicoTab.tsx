@@ -179,10 +179,7 @@ export function ModuloPedagogicoIntegrado({
 
   const mapEnrollmentToPedagogico = (enr: EnrollmentRecord, idx: number): PedagogicoItem => {
     const studentUser = enr.expand?.student
-    const courseName =
-      enr.expand?.course?.title ||
-      enr.course ||
-      'Gestão em Tecnologia - SERPRÓ'
+    const courseName = enr.expand?.course?.title || enr.course || 'Gestão em Tecnologia - SERPRÓ'
     const isPaid = enr.payment_status === 'paga'
 
     return {
@@ -204,9 +201,7 @@ export function ModuloPedagogicoIntegrado({
       attendance_total: 0,
       days_inactive: 0,
       notes: enr.notes || 'Registro integrado de matrícula',
-      last_activity_date: enr.created
-        ? new Date(enr.created).toLocaleDateString('pt-BR')
-        : '—',
+      last_activity_date: enr.created ? new Date(enr.created).toLocaleDateString('pt-BR') : '—',
       has_certificate: false,
       enrollment_id: enr.id,
       user_id: enr.student,
@@ -261,8 +256,10 @@ export function ModuloPedagogicoIntegrado({
   const totalAttRegistros = attendanceRecords.length
   const totalPresencasReal = totalAttRegistros > 0 ? totalAttPresencas : 0
   const totalAulasReal = totalAttRegistros
-  const freqPct = totalAttRegistros > 0 ? Math.round((totalAttPresencas / totalAttRegistros) * 100) : 0
-  const ausentesTotal = totalAttRegistros > 0 ? Math.max(0, totalAttRegistros - totalAttPresencas) : 0
+  const freqPct =
+    totalAttRegistros > 0 ? Math.round((totalAttPresencas / totalAttRegistros) * 100) : 0
+  const ausentesTotal =
+    totalAttRegistros > 0 ? Math.max(0, totalAttRegistros - totalAttPresencas) : 0
 
   // Notas
   const notasValid = students
@@ -281,9 +278,10 @@ export function ModuloPedagogicoIntegrado({
   const vencidosTotal = students.filter((s) => s.status === 'pending').length
 
   const totalConcluidos = students.filter((s) => s.progress_pct >= 100 || s.has_certificate).length
-  const totalEmRisco = attendanceRecords.length > 0
-    ? students.filter((s) => s.status === 'Em Risco' || s.days_inactive >= 30).length
-    : 0
+  const totalEmRisco =
+    attendanceRecords.length > 0
+      ? students.filter((s) => s.status === 'Em Risco' || s.days_inactive >= 30).length
+      : 0
   const totalCertificados = students.filter((s) => s.has_certificate).length
   const totalEad = students.filter((s) => s.modality === 'EAD').length
   const totalPresencial = students.filter((s) => s.modality === 'Presencial').length
@@ -481,10 +479,10 @@ export function ModuloPedagogicoIntegrado({
     setIsSubmittingStudent(true)
     try {
       const matchedCourse = courses.find(
-        (c) => c.title === newStudentForm.curso || c.id === newStudentForm.curso
+        (c) => c.title === newStudentForm.curso || c.id === newStudentForm.curso,
       )
       const matchedClass = classes.find(
-        (cl) => cl.name === newStudentForm.turma || cl.id === newStudentForm.turma
+        (cl) => cl.name === newStudentForm.turma || cl.id === newStudentForm.turma,
       )
 
       const payload: Record<string, any> = {
@@ -521,7 +519,9 @@ export function ModuloPedagogicoIntegrado({
         turma: 'Sem turma',
         modalidade: 'Presencial',
       })
-      toast.success(`Aluno ${created.student_name || newStudentForm.nome} cadastrado e matriculado com sucesso!`)
+      toast.success(
+        `Aluno ${created.student_name || newStudentForm.nome} cadastrado e matriculado com sucesso!`,
+      )
     } catch (err: any) {
       console.error('Erro ao cadastrar matrícula de aluno:', err)
       toast.error(`Erro ao matricular aluno: ${err?.message || 'Falha na gravação'}`)
@@ -1429,7 +1429,7 @@ export function ModuloPedagogicoIntegrado({
                         </tr>
                       )
                     })
-                  )
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1864,162 +1864,162 @@ export function ModuloPedagogicoIntegrado({
                       </tr>
                     ) : (
                       filteredStudentsTela3.map((s) => {
-                      const isSelected = selectedStudentIds.includes(s.id)
-                      return (
-                        <tr
-                          key={s.id}
-                          className={cn(
-                            'hover:bg-violet-50/40 dark:hover:bg-violet-950/20 transition-colors',
-                            isSelected && 'bg-violet-50/80 dark:bg-violet-950/40',
-                          )}
-                        >
-                          {/* Checkbox */}
-                          <td className="py-3.5 px-3">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => handleToggleSelectOne(s.id)}
-                              className="rounded text-violet-600 focus:ring-violet-500 h-4 w-4"
-                            />
-                          </td>
+                        const isSelected = selectedStudentIds.includes(s.id)
+                        return (
+                          <tr
+                            key={s.id}
+                            className={cn(
+                              'hover:bg-violet-50/40 dark:hover:bg-violet-950/20 transition-colors',
+                              isSelected && 'bg-violet-50/80 dark:bg-violet-950/40',
+                            )}
+                          >
+                            {/* Checkbox */}
+                            <td className="py-3.5 px-3">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => handleToggleSelectOne(s.id)}
+                                className="rounded text-violet-600 focus:ring-violet-500 h-4 w-4"
+                              />
+                            </td>
 
-                          {/* Aluno (Nome + CPF) */}
-                          <td className="py-3.5 px-3">
-                            <strong className="block font-bold text-foreground text-xs">
-                              {s.name || 'Sem nome'}
-                            </strong>
-                            <span className="text-[10px] text-muted-foreground block font-mono">
-                              CPF: {s.cpf && s.cpf.trim() !== '' ? s.cpf : '—'}
-                            </span>
-                          </td>
-
-                          {/* Contato (Ícones e-mail e telefone) */}
-                          <td className="py-3.5 px-3">
-                            <div className="flex items-center gap-2 text-muted-foreground">
-                              <span
-                                title={s.email}
-                                className="cursor-pointer hover:text-violet-600"
-                              >
-                                <Mail className="h-3.5 w-3.5" />
+                            {/* Aluno (Nome + CPF) */}
+                            <td className="py-3.5 px-3">
+                              <strong className="block font-bold text-foreground text-xs">
+                                {s.name || 'Sem nome'}
+                              </strong>
+                              <span className="text-[10px] text-muted-foreground block font-mono">
+                                CPF: {s.cpf && s.cpf.trim() !== '' ? s.cpf : '—'}
                               </span>
-                              <span
-                                title={s.phone}
-                                className="cursor-pointer hover:text-violet-600"
-                              >
-                                <Phone className="h-3.5 w-3.5" />
-                              </span>
-                            </div>
-                          </td>
+                            </td>
 
-                          {/* Curso */}
-                          <td className="py-3.5 px-3 font-semibold text-foreground/90 max-w-xs truncate">
-                            {s.course}
-                          </td>
+                            {/* Contato (Ícones e-mail e telefone) */}
+                            <td className="py-3.5 px-3">
+                              <div className="flex items-center gap-2 text-muted-foreground">
+                                <span
+                                  title={s.email}
+                                  className="cursor-pointer hover:text-violet-600"
+                                >
+                                  <Mail className="h-3.5 w-3.5" />
+                                </span>
+                                <span
+                                  title={s.phone}
+                                  className="cursor-pointer hover:text-violet-600"
+                                >
+                                  <Phone className="h-3.5 w-3.5" />
+                                </span>
+                              </div>
+                            </td>
 
-                          {/* Turma (Badge oval com atribuição rápida se for Sem turma) */}
-                          <td className="py-3.5 px-3">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const newTurma =
-                                  s.class_name === 'Sem turma'
-                                    ? 'SERPRÓ — Turma 1'
-                                    : s.class_name === 'SERPRÓ — Turma 1'
-                                      ? 'Informática Essencial — Turma Sab-Manhã'
-                                      : 'Sem turma'
-                                setStudents((prev) =>
-                                  prev.map((item) =>
-                                    item.id === s.id ? { ...item, class_name: newTurma } : item,
-                                  ),
-                                )
-                                toast.success(`Turma atualizada para: ${newTurma}`)
-                              }}
-                              title="Clique para alternar ou atribuir turma"
-                              className="inline-block px-3 py-1 rounded-full border border-violet-200 dark:border-violet-800 text-[11px] font-bold text-muted-foreground bg-white/60 dark:bg-card hover:border-violet-500 hover:text-violet-700 transition-colors"
-                            >
-                              {s.class_name || 'Sem turma'}
-                            </button>
-                          </td>
+                            {/* Curso */}
+                            <td className="py-3.5 px-3 font-semibold text-foreground/90 max-w-xs truncate">
+                              {s.course}
+                            </td>
 
-                          {/* Modalidade (Badge roxo sólido "Presencial") */}
-                          <td className="py-3.5 px-3">
-                            <Badge className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-[10px] py-1 px-3 rounded-full">
-                              {s.modality}
-                            </Badge>
-                          </td>
-
-                          {/* Status (Badge roxo "Pendente" ou "Ativo") */}
-                          <td className="py-3.5 px-3">
-                            <Badge
-                              className={cn(
-                                'text-[10px] font-bold py-1 px-3 rounded-full',
-                                s.status === 'Ativo'
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-purple-600 text-white',
-                              )}
-                            >
-                              {s.status === 'pending' ? 'Pendente' : s.status}
-                            </Badge>
-                          </td>
-
-                          {/* Ações (Ver, Editar, Documento, Imprimir, Excluir vermelho) */}
-                          <td className="py-3.5 px-3 text-right">
-                            <div className="flex items-center justify-end gap-1">
+                            {/* Turma (Badge oval com atribuição rápida se for Sem turma) */}
+                            <td className="py-3.5 px-3">
                               <button
                                 type="button"
-                                title="Ver detalhes"
                                 onClick={() => {
-                                  setSelectedAlunoForAction(s)
-                                  setIsEmentaModalOpen(true)
+                                  const newTurma =
+                                    s.class_name === 'Sem turma'
+                                      ? 'SERPRÓ — Turma 1'
+                                      : s.class_name === 'SERPRÓ — Turma 1'
+                                        ? 'Informática Essencial — Turma Sab-Manhã'
+                                        : 'Sem turma'
+                                  setStudents((prev) =>
+                                    prev.map((item) =>
+                                      item.id === s.id ? { ...item, class_name: newTurma } : item,
+                                    ),
+                                  )
+                                  toast.success(`Turma atualizada para: ${newTurma}`)
                                 }}
-                                className="p-1 text-muted-foreground hover:text-violet-600 rounded-md hover:bg-violet-50"
+                                title="Clique para alternar ou atribuir turma"
+                                className="inline-block px-3 py-1 rounded-full border border-violet-200 dark:border-violet-800 text-[11px] font-bold text-muted-foreground bg-white/60 dark:bg-card hover:border-violet-500 hover:text-violet-700 transition-colors"
                               >
-                                <Eye className="h-3.5 w-3.5" />
+                                {s.class_name || 'Sem turma'}
                               </button>
-                              <button
-                                type="button"
-                                title="Editar notas/dados"
-                                onClick={() => {
-                                  setSelectedAlunoForAction(s)
-                                  setIsNotasModalOpen(true)
-                                }}
-                                className="p-1 text-muted-foreground hover:text-violet-600 rounded-md hover:bg-violet-50"
+                            </td>
+
+                            {/* Modalidade (Badge roxo sólido "Presencial") */}
+                            <td className="py-3.5 px-3">
+                              <Badge className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-[10px] py-1 px-3 rounded-full">
+                                {s.modality}
+                              </Badge>
+                            </td>
+
+                            {/* Status (Badge roxo "Pendente" ou "Ativo") */}
+                            <td className="py-3.5 px-3">
+                              <Badge
+                                className={cn(
+                                  'text-[10px] font-bold py-1 px-3 rounded-full',
+                                  s.status === 'Ativo'
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-purple-600 text-white',
+                                )}
                               >
-                                <Edit className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Gerar Declaração"
-                                onClick={() => {
-                                  setSelectedAlunoForAction(s)
-                                  setIsDeclaracaoModalOpen(true)
-                                }}
-                                className="p-1 text-muted-foreground hover:text-violet-600 rounded-md hover:bg-violet-50"
-                              >
-                                <FileText className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Imprimir"
-                                onClick={() => handlePrintDeclaracao(s)}
-                                className="p-1 text-muted-foreground hover:text-violet-600 rounded-md hover:bg-violet-50"
-                              >
-                                <Printer className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Remover"
-                                onClick={() => handleDeleteStudent(s.id)}
-                                className="p-1 text-rose-500 hover:text-rose-700 rounded-md hover:bg-rose-50"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })
-                  )}
+                                {s.status === 'pending' ? 'Pendente' : s.status}
+                              </Badge>
+                            </td>
+
+                            {/* Ações (Ver, Editar, Documento, Imprimir, Excluir vermelho) */}
+                            <td className="py-3.5 px-3 text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  title="Ver detalhes"
+                                  onClick={() => {
+                                    setSelectedAlunoForAction(s)
+                                    setIsEmentaModalOpen(true)
+                                  }}
+                                  className="p-1 text-muted-foreground hover:text-violet-600 rounded-md hover:bg-violet-50"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Editar notas/dados"
+                                  onClick={() => {
+                                    setSelectedAlunoForAction(s)
+                                    setIsNotasModalOpen(true)
+                                  }}
+                                  className="p-1 text-muted-foreground hover:text-violet-600 rounded-md hover:bg-violet-50"
+                                >
+                                  <Edit className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Gerar Declaração"
+                                  onClick={() => {
+                                    setSelectedAlunoForAction(s)
+                                    setIsDeclaracaoModalOpen(true)
+                                  }}
+                                  className="p-1 text-muted-foreground hover:text-violet-600 rounded-md hover:bg-violet-50"
+                                >
+                                  <FileText className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Imprimir"
+                                  onClick={() => handlePrintDeclaracao(s)}
+                                  className="p-1 text-muted-foreground hover:text-violet-600 rounded-md hover:bg-violet-50"
+                                >
+                                  <Printer className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Remover"
+                                  onClick={() => handleDeleteStudent(s.id)}
+                                  className="p-1 text-rose-500 hover:text-rose-700 rounded-md hover:bg-rose-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>
