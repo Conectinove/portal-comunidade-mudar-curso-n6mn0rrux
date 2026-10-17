@@ -128,6 +128,7 @@ export default function Admin() {
   const { user } = useAuth()
   const perms = getUserPermissions(user)
   const isAdmin = perms.isAdminMaster
+  const isProfessor = perms.isProfessor
   const [searchParams, setSearchParams] = useSearchParams()
   const initialTab = searchParams.get('tab') || 'matriculas'
   const [activeTab, setActiveTab] = useState<string>(initialTab)
@@ -670,13 +671,17 @@ export default function Admin() {
   }
 
   useEffect(() => {
-    if (isAdmin) {
+    if (isAdmin || (isProfessor && (activeTab === 'quizzes' || activeTab === 'materials'))) {
       void loadOverview()
     }
-  }, [isAdmin])
+  }, [isAdmin, isProfessor, activeTab])
 
-  // Se não for admin_master, exibe tela amigável de Acesso Restrito
-  if (!isAdmin) {
+  // Flexibilização apenas para Professor acessar 'quizzes' ou 'materials'
+  const canAccessTab =
+    isAdmin || (isProfessor && (activeTab === 'quizzes' || activeTab === 'materials'))
+
+  // Se não tiver permissão para a aba atual, exibe tela de Acesso Restrito
+  if (!canAccessTab) {
     return (
       <AccessDenied
         title="Painel de Administração Restrito"

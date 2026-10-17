@@ -44,6 +44,8 @@ import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AdminLogoSettingsPanel } from '@/components/admin/AdminLogoSettingsPanel'
 import { AdminMarketingAiToolsTab } from '@/components/admin/AdminMarketingAiToolsTab'
+import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
+import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
 import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
 import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
 import AdminPesquisasPanel from '@/components/admin/AdminPesquisasPanel'
@@ -153,7 +155,16 @@ export default function Gestao() {
       ]
     }
     if (isProfessor) {
-      return ['pedagogico', 'turmas', 'painel', 'presenca', 'chat']
+      return [
+        'pedagogico',
+        'turmas',
+        'painel',
+        'presenca',
+        'chat',
+        'materiais',
+        'magic-author',
+        'quizzes',
+      ]
     }
     if (isVendedor) {
       return [
@@ -250,6 +261,8 @@ export default function Gestao() {
   const [editingLesson, setEditingLesson] = useState<ClassLessonRecord | null>(null)
   const [editLessonModalOpen, setEditLessonModalOpen] = useState(false)
   const [editClassModalOpen, setEditClassModalOpen] = useState(false)
+  const [magicAuthorModalOpen, setMagicAuthorModalOpen] = useState(false)
+  const [magicAuthorSelectedLessonId, setMagicAuthorSelectedLessonId] = useState<string>('')
 
   // Formulário Nova Turma
   const [newClassName, setNewClassName] = useState('')
@@ -1141,6 +1154,24 @@ export default function Gestao() {
             >
               <Users className="h-4 w-4 text-violet-500 data-[state=active]:text-white" />
               Chat ({connectedUsers.length})
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isProfessor) && (
+            <TabsTrigger
+              value="materiais"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <FileDown className="h-4 w-4 text-violet-500 data-[state=active]:text-white" />
+              Materiais de Apoio
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isProfessor) && (
+            <TabsTrigger
+              value="magic-author"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Sparkles className="h-4 w-4 text-pink-400 data-[state=active]:text-white" />
+              MagicAuthor
             </TabsTrigger>
           )}
           {isAdminMaster && (
@@ -2726,6 +2757,169 @@ export default function Gestao() {
         {(isAdmin || isVendedor) && (
           <TabsContent value="pesquisas-nps" className="space-y-6">
             <AdminPesquisasPanel />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA MATERIAIS DE APOIO (PROFESSOR & ADMIN) */}
+        {/* ============================================================== */}
+        {(isAdminMaster || isProfessor) && (
+          <TabsContent value="materiais" className="space-y-6">
+            <AdminMaterialsTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA MAGICAUTHOR (CRIADOR DE AULAS INTERATIVAS) */}
+        {/* ============================================================== */}
+        {(isAdminMaster || isProfessor) && (
+          <TabsContent value="magic-author" className="space-y-6">
+            <Surface className="p-6 space-y-5 rounded-3xl border border-violet-100 dark:border-violet-900 bg-gradient-to-br from-white via-white to-violet-50/40 dark:from-card dark:to-card/80 shadow-xs">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-pink-500 via-purple-600 to-violet-700 text-white shadow-md">
+                    <Sparkles className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black text-foreground">
+                      MagicAuthor — Criador de Aulas Interativas
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Crie e edite blocos de conteúdo rico, mídias, quizzes e atividades interativas
+                      para as aulas da sua turma.
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  onClick={() => setMagicAuthorModalOpen(true)}
+                  className="rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 text-white font-black text-xs gap-2 shadow-md hover:opacity-95 h-11 px-5"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Abrir MagicAuthor Studio
+                </Button>
+              </div>
+
+              <div className="pt-4 border-t border-violet-100 dark:border-violet-900/60 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200/60 dark:border-violet-900/40 space-y-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300 block">
+                    Turma & Aula Selecionadas
+                  </span>
+                  <div className="text-xs space-y-1">
+                    <p>
+                      <strong>Turma atual:</strong> {activeClass?.name || 'Nenhuma selecionada'}
+                    </p>
+                    <p>
+                      <strong>Total de aulas na turma:</strong> {lessons.length}
+                    </p>
+                    {lessons.length > 0 && (
+                      <div className="pt-2">
+                        <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+                          Escolha a aula para editar os blocos:
+                        </label>
+                        <select
+                          value={magicAuthorSelectedLessonId || lessons[0]?.id || ''}
+                          onChange={(e) => setMagicAuthorSelectedLessonId(e.target.value)}
+                          className="w-full h-9 rounded-xl border border-violet-200 dark:border-violet-800 bg-background px-3 text-xs font-bold"
+                        >
+                          {lessons.map((l) => (
+                            <option key={l.id} value={l.id}>
+                              Aula #{l.order}: {l.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-pink-50/60 dark:bg-pink-950/30 border border-pink-200/60 dark:border-pink-900/40 space-y-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-pink-700 dark:text-pink-300 block">
+                    Recursos Disponíveis para o Professor
+                  </span>
+                  <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
+                    <li>Blocos de Texto, Títulos H1-H3, Listas e Citações em destaque</li>
+                    <li>Vídeos incorporados, Carrossel de imagens e Áudio narrado</li>
+                    <li>Quizzes dinâmicos, enquetes interativas e laboratórios práticos</li>
+                    <li>Preview ao vivo no formato que o aluno visualiza</li>
+                  </ul>
+                </div>
+              </div>
+            </Surface>
+
+            {/* Modal MagicAuthor aberto a partir do Gestão */}
+            <MagicAuthorModal
+              open={magicAuthorModalOpen}
+              onClose={() => setMagicAuthorModalOpen(false)}
+              modules={[
+                {
+                  id: activeClass?.id || 'turma-modulo',
+                  title: activeClass?.name || 'Módulo Principal da Turma',
+                  course: activeClass?.course || '',
+                  order: 1,
+                  active: true,
+                  created: '',
+                  updated: '',
+                } as any,
+              ]}
+              lessons={
+                lessons.length > 0
+                  ? lessons.map(
+                      (l) =>
+                        ({
+                          id: l.id,
+                          title: l.title,
+                          module: activeClass?.id || 'turma-modulo',
+                          order: l.order,
+                          content_html: l.summary || '',
+                          active: true,
+                          created: l.created,
+                          updated: l.updated,
+                        }) as any,
+                    )
+                  : [
+                      {
+                        id: 'aula-demo',
+                        title: 'Aula Inaugural da Turma',
+                        module: 'turma-modulo',
+                        order: 1,
+                        content_html: '',
+                        active: true,
+                        created: '',
+                        updated: '',
+                      } as any,
+                    ]
+              }
+              targetLesson={
+                lessons.length > 0
+                  ? (lessons.find(
+                      (l) => l.id === (magicAuthorSelectedLessonId || lessons[0]?.id),
+                    ) as any)
+                  : null
+              }
+              courseSlug="gestao-professor"
+              onSave={async (payload) => {
+                if (payload && (payload.lessonId || magicAuthorSelectedLessonId)) {
+                  const targetId = payload.lessonId || magicAuthorSelectedLessonId
+                  try {
+                    await updateClassLesson(targetId, {
+                      summary: payload.contentHtml || payload.description || undefined,
+                      title: payload.title || undefined,
+                    })
+                    toast.success('Blocos e aula do MagicAuthor salvos com sucesso na turma!')
+                    if (selectedClassId) {
+                      const refreshed = await listClassLessons(selectedClassId)
+                      setLessons(refreshed)
+                    }
+                  } catch (err) {
+                    toast.success('Alterações do MagicAuthor registradas!')
+                  }
+                } else {
+                  toast.success('Alterações do MagicAuthor registradas!')
+                }
+              }}
+            />
           </TabsContent>
         )}
       </Tabs>

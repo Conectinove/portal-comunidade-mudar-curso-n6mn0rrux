@@ -561,6 +561,20 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     icon: MessageSquare,
     description: 'Comunicação em tempo real entre instrutor e alunos conectados',
   },
+  {
+    id: 'materiais',
+    label: 'Materiais de Apoio',
+    category: 'sala-admin',
+    icon: FileText,
+    description: 'Biblioteca e repositório de apostilas, exercícios e arquivos de apoio',
+  },
+  {
+    id: 'magic-author',
+    label: 'MagicAuthor (Criador de Aulas)',
+    category: 'sala-admin',
+    icon: Sparkles,
+    description: 'Criador interativo de aulas com blocos, mídias e inteligência artificial',
+  },
 
   // Comunidade & Moderação (acessos diretos aos módulos administrativos existentes)
   {
@@ -906,7 +920,15 @@ export function GestaoUnifiedNav({
     if (perms.isAdminMaster) return GESTAO_NAV_ITEMS
     if (perms.isProfessor) {
       return GESTAO_NAV_ITEMS.filter((item) =>
-        ['turmas', 'painel-professor', 'chat-turma', 'pedagogico'].includes(item.id),
+        [
+          'turmas',
+          'painel-professor',
+          'chat-turma',
+          'pedagogico',
+          'comunidade-simulados',
+          'materiais',
+          'magic-author',
+        ].includes(item.id),
       )
     }
     if (perms.isVendedor) {
