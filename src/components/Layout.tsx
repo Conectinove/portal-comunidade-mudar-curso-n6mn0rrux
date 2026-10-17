@@ -118,7 +118,8 @@ export default function Layout() {
   const navigate = useNavigate()
   const [dark, setDark] = useState(() => {
     const stored = localStorage.getItem('comunidade-tema')
-    return stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+    // Padrão branco (modo claro) caso o usuário não tenha preferência explicitamente salva
+    return stored ? stored === 'dark' : false
   })
   const [menuLayout, setMenuLayout] = useState<MenuLayoutPreference>(getStoredMenuLayout)
   const [convidarModalOpen, setConvidarModalOpen] = useState(false)

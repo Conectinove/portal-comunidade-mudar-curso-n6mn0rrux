@@ -48,6 +48,7 @@ import {
 } from '@/components/ui/dialog'
 import { CourseIdCardEditorModal } from './CourseIdCardEditorModal'
 import { ModuleAdvancedEditorModal } from './ModuleAdvancedEditorModal'
+import { OnboardingExperienceCard } from './OnboardingExperienceCard'
 import { ClassroomLessonPropertiesModal } from './ClassroomLessonPropertiesModal'
 import {
   getCourseBonuses,
@@ -1581,6 +1582,15 @@ export function ModernCourseExperience({
         </div>
       )}
       {/* ========================================================
+          ONBOARDING DO CURSO (CARD DE BOAS-VINDAS / CHECKLIST INTERATIVO)
+          ======================================================== */}
+      <OnboardingExperienceCard
+        scopeType="course"
+        scopeId="domine-informatica"
+        scopeTitle={headerSettings.title || 'Domine a Informática do Zero ao Avançado'}
+        fallbackTitle="Guia de Primeiros Passos no Curso"
+      />
+      {/* ========================================================
           SEÇÃO 1: MÓDULOS DO PROGRAMA (GRID DE 3 COLUNAS - PRINT 3)
           ======================================================== */}
       <div id="modulos-do-programa" className="space-y-3 scroll-mt-6">
@@ -1833,6 +1843,13 @@ export function ModernCourseExperience({
           ======================================================== */}
       {currentActiveModule && (
         <Surface className="p-4 sm:p-5 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 space-y-4 shadow-sm">
+          {/* Onboarding específico do módulo caso configurado pelo admin */}
+          <OnboardingExperienceCard
+            scopeType="module"
+            scopeId={currentActiveModule.id}
+            scopeTitle={currentActiveModule.title}
+            fallbackTitle={`Primeiros Passos: ${currentActiveModule.title}`}
+          />
           {/* Topo Compacto do Módulo Expandido — Faixa Única */}
           <div className="space-y-2">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">

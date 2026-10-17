@@ -19,7 +19,9 @@ import {
   MoveVertical,
   Image as ImageIcon,
   GraduationCap,
+  Rocket,
 } from 'lucide-react'
+import { UniversalOnboardingConfig } from './UniversalOnboardingConfig'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -169,9 +171,9 @@ export function CourseSettingsModal({
   courseSlug = 'domine-informatica',
 }: CourseSettingsModalProps) {
   // Aba ativa
-  const [activeTab, setActiveTab] = useState<'visual' | 'navigation' | 'layout' | 'addons'>(
-    'visual',
-  )
+  const [activeTab, setActiveTab] = useState<
+    'visual' | 'onboarding' | 'navigation' | 'layout' | 'addons'
+  >('visual')
 
   // Estado do formulário - Aba VISUAL
   const [courseCover, setCourseCover] = useState<string>(
@@ -677,31 +679,38 @@ export function CourseSettingsModal({
           className="flex-1 flex flex-col overflow-hidden"
         >
           <div className="px-6 pt-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-            <TabsList className="grid grid-cols-4 w-full max-w-xl h-10 p-1 bg-slate-200/60 dark:bg-slate-800/80 rounded-xl">
+            <TabsList className="grid grid-cols-5 w-full max-w-2xl h-10 p-1 bg-slate-200/60 dark:bg-slate-800/80 rounded-xl">
               <TabsTrigger
                 value="visual"
-                className="gap-2 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
+                className="gap-1.5 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
               >
                 <Palette className="w-3.5 h-3.5" />
                 <span>Visual</span>
               </TabsTrigger>
               <TabsTrigger
+                value="onboarding"
+                className="gap-1.5 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg text-primary"
+              >
+                <Rocket className="w-3.5 h-3.5 text-primary" />
+                <span>Onboarding</span>
+              </TabsTrigger>
+              <TabsTrigger
                 value="navigation"
-                className="gap-2 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
+                className="gap-1.5 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
               >
                 <Compass className="w-3.5 h-3.5" />
                 <span>Navegação</span>
               </TabsTrigger>
               <TabsTrigger
                 value="layout"
-                className="gap-2 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
+                className="gap-1.5 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
               >
                 <LayoutIcon className="w-3.5 h-3.5" />
                 <span>Layout</span>
               </TabsTrigger>
               <TabsTrigger
                 value="addons"
-                className="gap-2 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
+                className="gap-1.5 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
               >
                 <Puzzle className="w-3.5 h-3.5" />
                 <span>Add-ons</span>
@@ -710,6 +719,20 @@ export function CourseSettingsModal({
           </div>
 
           <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+            {/* ============================================================== */}
+            {/* ABA ONBOARDING: NOVO SISTEMA UNIFICADO DE ONBOARDING DO CURSO */}
+            {/* ============================================================== */}
+            <TabsContent value="onboarding" className="mt-0 space-y-4 focus-visible:outline-none">
+              <div className="p-4 rounded-xl border border-border bg-card/70">
+                <UniversalOnboardingConfig
+                  scopeType="course"
+                  scopeId={courseSlug || 'domine-informatica'}
+                  scopeTitle={settings.title || 'Curso'}
+                  scopeSubtitle={settings.subtitle || 'Formação Completa'}
+                />
+              </div>
+            </TabsContent>
+
             {/* ============================================================== */}
             {/* ABA 1: VISUAL (Todos os itens solicitados com fidelidade 100%) */}
             {/* ============================================================== */}

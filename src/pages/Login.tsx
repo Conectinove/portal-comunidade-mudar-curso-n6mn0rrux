@@ -38,7 +38,10 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [generalError, setGeneralError] = useState('')
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+  const [dark, setDark] = useState(() => {
+    const stored = localStorage.getItem('comunidade-tema')
+    return stored ? stored === 'dark' : false
+  })
 
   // Cards configuráveis do login via app_settings
   const [loginCards, setLoginCards] = useState<LoginCardItem[]>(DEFAULT_LOGIN_CARDS)

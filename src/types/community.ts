@@ -2404,6 +2404,35 @@ export interface CourseOnboardingConfig {
   steps: CourseOnboardingStepConfig[]
 }
 
+export type OnboardingScopeType = 'course' | 'package' | 'module' | 'promotion'
+
+export interface OnboardingChecklistItem {
+  id: string
+  title: string
+  desc?: string
+  icon?: string
+  link?: string
+  target_url?: string
+}
+
+export interface OnboardingConfigRecord {
+  id: string
+  scope_type: OnboardingScopeType
+  scope_id: string
+  title: string
+  subtitle?: string
+  welcome_message?: string
+  checklist_items: OnboardingChecklistItem[]
+  promo_badge?: string
+  promo_banner_text?: string
+  promo_cta_text?: string
+  promo_cta_url?: string
+  active: boolean
+  created_by?: string
+  created: string
+  updated: string
+}
+
 export interface CourseCustomizationRecord {
   id?: string
   course_slug: string

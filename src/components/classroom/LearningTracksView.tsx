@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { UniversalOnboardingConfig } from './UniversalOnboardingConfig'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -113,6 +114,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
   // Modais de Visualização e Confirmação
   const [previewTrack, setPreviewTrack] = useState<LearningTrackRecord | null>(null)
   const [trackToDelete, setTrackToDelete] = useState<LearningTrackRecord | null>(null)
+  const [onboardingTrack, setOnboardingTrack] = useState<LearningTrackRecord | null>(null)
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
   const [togglingChoicesId, setTogglingChoicesId] = useState<string | null>(null)
 
@@ -1315,6 +1317,18 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                   <Button
                     type="button"
                     variant="outline"
+                    onClick={() => {
+                      const t = previewTrack
+                      setPreviewTrack(null)
+                      setOnboardingTrack(t)
+                    }}
+                    className="rounded-xl text-xs font-bold gap-1 text-primary border-primary/30"
+                  >
+                    <Compass className="h-3.5 w-3.5" /> Onboarding da Trilha
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
                     onClick={() => setPreviewTrack(null)}
                     className="rounded-xl text-xs font-bold"
                   >
@@ -1349,6 +1363,29 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 </div>
               </div>
             </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* =========================================================
+          MODAL: ONBOARDING DO PACOTE / TRILHA
+          ========================================================= */}
+      <Dialog open={!!onboardingTrack} onOpenChange={(v) => !v && setOnboardingTrack(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-violet-200 bg-card p-6 shadow-2xl dark:border-violet-800">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black text-foreground flex items-center gap-2">
+              <Compass className="h-5 w-5 text-primary" />
+              Configurar Onboarding da Trilha / Pacote
+            </DialogTitle>
+          </DialogHeader>
+          {onboardingTrack && (
+            <UniversalOnboardingConfig
+              scopeType="package"
+              scopeId={onboardingTrack.id}
+              scopeTitle={onboardingTrack.title}
+              scopeSubtitle={onboardingTrack.description}
+              onSaved={() => setOnboardingTrack(null)}
+            />
           )}
         </DialogContent>
       </Dialog>

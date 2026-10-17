@@ -37,6 +37,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { UniversalOnboardingConfig } from '@/components/classroom/UniversalOnboardingConfig'
 import { Surface } from '@/components/community/CommunityUI'
 import {
   getCheckoutSettings,
@@ -126,6 +127,7 @@ export function AdminCheckoutTab() {
   const [loadingCoupons, setLoadingCoupons] = useState(false)
   const [couponModalOpen, setCouponModalOpen] = useState(false)
   const [editingCoupon, setEditingCoupon] = useState<CouponRecord | null>(null)
+  const [onboardingCoupon, setOnboardingCoupon] = useState<CouponRecord | null>(null)
   const [couponForm, setCouponForm] = useState<{
     code: string
     discount_type: 'percentage' | 'fixed'
@@ -625,6 +627,15 @@ export function AdminCheckoutTab() {
                       </Button>
 
                       <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setOnboardingCoupon(c)}
+                          className="h-7 text-[10px] font-bold px-2 text-primary border-primary/30"
+                          title="Configurar onboarding/destaque desta promoção"
+                        >
+                          <Sparkles className="h-3 w-3 mr-1" /> Onboarding
+                        </Button>
                         <Button
                           size="sm"
                           variant="ghost"
@@ -1502,6 +1513,27 @@ export function AdminCheckoutTab() {
               Criar Checkout
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIÁLOGO ONBOARDING DA PROMOÇÃO / CUPOM */}
+      <Dialog open={!!onboardingCoupon} onOpenChange={(v) => !v && setOnboardingCoupon(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-violet-200 dark:border-violet-800 p-6 bg-card">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black text-foreground flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-amber-500" />
+              Onboarding & Banner da Promoção / Cupom
+            </DialogTitle>
+          </DialogHeader>
+          {onboardingCoupon && (
+            <UniversalOnboardingConfig
+              scopeType="promotion"
+              scopeId={onboardingCoupon.id}
+              scopeTitle={onboardingCoupon.code}
+              scopeSubtitle={onboardingCoupon.description}
+              onSaved={() => setOnboardingCoupon(null)}
+            />
+          )}
         </DialogContent>
       </Dialog>
 

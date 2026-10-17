@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from 'sonner'
 import {
   Copy,
@@ -25,7 +26,9 @@ import {
   Unlock,
   Lock,
   Palette,
+  Compass,
 } from 'lucide-react'
+import { UniversalOnboardingConfig } from './UniversalOnboardingConfig'
 import {
   updateCourseModule,
   duplicateCourseModule,
@@ -88,6 +91,7 @@ export function ModuleAdvancedEditorModal({
   const [status, setStatus] = useState<'publicado' | 'rascunho'>('publicado')
   const [unlockAllLessons, setUnlockAllLessons] = useState<boolean>(false)
   const [highlightColor, setHighlightColor] = useState<string>('')
+  const [activeTab, setActiveTab] = useState<'geral' | 'onboarding' | 'conectinove'>('geral')
 
   // Textos Conectinove
   const [tecnicaText, setTecnicaText] = useState('')
@@ -221,303 +225,382 @@ export function ModuleAdvancedEditorModal({
           </DialogDescription>
         </DialogHeader>
 
-        {/* Barra de Ações Rápidas: Reordenar / Duplicar / Excluir */}
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-muted-foreground mr-1">Reordenar:</span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!canMoveUp || reordering}
-              onClick={() => handleReorder('up')}
-              className="h-8 rounded-xl text-xs gap-1 font-bold border-violet-200 dark:border-violet-800"
-              title="Mover módulo para cima"
-            >
-              <ArrowUp className="h-3.5 w-3.5" /> Subir
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!canMoveDown || reordering}
-              onClick={() => handleReorder('down')}
-              className="h-8 rounded-xl text-xs gap-1 font-bold border-violet-200 dark:border-violet-800"
-              title="Mover módulo para baixo"
-            >
-              <ArrowDown className="h-3.5 w-3.5" /> Descer
-            </Button>
-          </div>
+        <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full">
+          <TabsList className="grid w-full grid-cols-3 mb-2">
+            <TabsTrigger value="geral" className="text-xs font-bold">
+              Propriedades & Geral
+            </TabsTrigger>
+            <TabsTrigger value="onboarding" className="text-xs font-bold flex items-center gap-1.5">
+              <Compass className="w-3.5 h-3.5 text-primary" />
+              Onboarding do Módulo
+            </TabsTrigger>
+            <TabsTrigger value="conectinove" className="text-xs font-bold">
+              Método Conectinove
+            </TabsTrigger>
+          </TabsList>
 
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={duplicating}
-              onClick={handleDuplicate}
-              className="h-8 rounded-xl text-xs gap-1.5 font-bold bg-white dark:bg-zinc-800 shadow-xs hover:bg-violet-100"
-            >
-              {duplicating ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Copy className="h-3.5 w-3.5 text-violet-600" />
-              )}
-              Duplicar Módulo
-            </Button>
-            {onDeleteRequested && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  onClose()
-                  onDeleteRequested(targetModule)
-                }}
-                className="h-8 rounded-xl text-xs gap-1 font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Excluir
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Formulário Principal */}
-        <form onSubmit={handleSave} className="space-y-4 pt-1">
-          {/* Título */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-foreground">Título do Módulo *</Label>
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex: Planilhas Básicas & Cálculos"
-              className="rounded-2xl h-11 text-sm font-semibold border-violet-100 dark:border-violet-900 focus:ring-violet-500"
-              required
+          <TabsContent value="onboarding" className="py-2">
+            <UniversalOnboardingConfig
+              scopeType="module"
+              scopeId={targetModule.id}
+              scopeTitle={title || targetModule.title}
+              scopeSubtitle={description || targetModule.description}
             />
-          </div>
+          </TabsContent>
 
-          {/* Grid: Ícone, Badge e Ordem */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-foreground">Ícone / Emoji</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  value={icon}
-                  onChange={(e) => setIcon(e.target.value)}
-                  maxLength={4}
-                  className="rounded-xl h-10 text-center text-lg font-bold w-16 border-violet-100 dark:border-violet-900"
-                />
-                <div className="flex flex-wrap gap-1 flex-1">
-                  {EMOJI_OPTIONS.slice(0, 6).map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => setIcon(em)}
-                      className="h-7 w-7 rounded-lg text-sm hover:bg-violet-100 dark:hover:bg-violet-900/40 flex items-center justify-center transition-transform hover:scale-110"
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
+          <TabsContent value="conectinove" className="py-2 space-y-4">
+            <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-amber-500" />
+                <h4 className="text-xs font-bold text-foreground">
+                  Método Conectinove (Cards do Módulo na Sala de Aula)
+                </h4>
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-foreground">Badge / Rótulo</Label>
-              <Input
-                value={badgeLabel}
-                onChange={(e) => setBadgeLabel(e.target.value)}
-                placeholder="Ex: Módulo 6"
-                className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-foreground">Posição no Curso</Label>
-              <Input
-                type="number"
-                min={1}
-                value={order}
-                onChange={(e) => setOrder(Number(e.target.value) || 1)}
-                className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900"
-              />
-            </div>
-          </div>
-
-          {/* Status e Destaque Visual */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-foreground">Status do Módulo</Label>
-              <div className="flex items-center gap-2 pt-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={status === 'publicado' ? 'default' : 'outline'}
-                  onClick={() => setStatus('publicado')}
-                  className={`rounded-xl text-xs font-bold flex-1 h-9 ${
-                    status === 'publicado' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''
-                  }`}
-                >
-                  Publicado
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={status === 'rascunho' ? 'default' : 'outline'}
-                  onClick={() => setStatus('rascunho')}
-                  className={`rounded-xl text-xs font-bold flex-1 h-9 ${
-                    status === 'rascunho' ? 'bg-amber-600 hover:bg-amber-700 text-white' : ''
-                  }`}
-                >
-                  Rascunho
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Palette className="h-3.5 w-3.5 text-violet-600" />
-                <span>Cor / Destaque Visual</span>
-              </Label>
-              <div className="flex items-center gap-1.5 pt-1">
-                {COLOR_PRESETS.map((p) => (
-                  <button
-                    key={p.value}
-                    type="button"
-                    title={p.label}
-                    onClick={() => setHighlightColor(highlightColor === p.value ? '' : p.value)}
-                    className={`h-7 w-7 rounded-full ${p.class} border-2 transition-transform hover:scale-110 flex items-center justify-center ${
-                      highlightColor === p.value
-                        ? 'border-foreground shadow-sm scale-110'
-                        : 'border-transparent opacity-80'
-                    }`}
-                  >
-                    {highlightColor === p.value && (
-                      <span className="text-white text-[10px]">✓</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Descrição / Resumo */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-foreground">
-              Descrição / Resumo do Módulo
-            </Label>
-            <Textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Explique os objetivos e competências que o aluno irá desenvolver..."
-              rows={2}
-              className="rounded-2xl text-xs border-violet-100 dark:border-violet-900"
-            />
-          </div>
-
-          {/* BLOCO NOVO: SISTEMA DE SEQUÊNCIA DE AULAS */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-violet-500/10 via-fuchsia-500/10 to-transparent border border-violet-200/80 dark:border-violet-800/60 space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600 text-white text-xs">
-                  {unlockAllLessons ? (
-                    <Unlock className="h-3.5 w-3.5" />
-                  ) : (
-                    <Lock className="h-3.5 w-3.5" />
-                  )}
-                </span>
+              <p className="text-xs text-muted-foreground">
+                Defina os três pilares que aparecem resumidos nos cards do módulo para o aluno.
+              </p>
+              <div className="space-y-3 pt-2">
                 <div>
-                  <h4 className="text-xs font-black text-foreground">Sequência Trilha do Aluno</h4>
-                  <p className="text-[11px] text-muted-foreground">
-                    {unlockAllLessons
-                      ? 'Todas as aulas deste módulo estão destravadas para navegação livre.'
-                      : 'Aulas em sequência numérica estrita (1, 2, 3...): próxima aula trancada com cadeado até concluir anterior.'}
-                  </p>
+                  <Label className="text-xs font-bold text-violet-700 dark:text-violet-300">
+                    🥪 Técnica
+                  </Label>
+                  <Input
+                    value={tecnicaText}
+                    onChange={(e) => setTecnicaText(e.target.value)}
+                    placeholder="Ex: Anatomia do PC, periféricos, conceitos fundamentais."
+                    className="rounded-xl h-9 text-xs mt-1"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs font-bold text-fuchsia-700 dark:text-fuchsia-300">
+                    💼 Mercado
+                  </Label>
+                  <Input
+                    value={mercadoText}
+                    onChange={(e) => setMercadoText(e.target.value)}
+                    placeholder="Ex: Postura profissional no uso do computador no trabalho."
+                    className="rounded-xl h-9 text-xs mt-1"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs font-bold text-pink-700 dark:text-pink-300">
+                    📋 Portfólio
+                  </Label>
+                  <Input
+                    value={portfolioText}
+                    onChange={(e) => setPortfolioText(e.target.value)}
+                    placeholder="Ex: Guia ilustrado de cuidados e checklist de configuração."
+                    className="rounded-xl h-9 text-xs mt-1"
+                  />
                 </div>
               </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="geral" className="space-y-4">
+            {/* Barra de Ações Rápidas: Reordenar / Duplicar / Excluir */}
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-muted-foreground mr-1">Reordenar:</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!canMoveUp || reordering}
+                  onClick={() => handleReorder('up')}
+                  className="h-8 rounded-xl text-xs gap-1 font-bold border-violet-200 dark:border-violet-800"
+                  title="Mover módulo para cima"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" /> Subir
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!canMoveDown || reordering}
+                  onClick={() => handleReorder('down')}
+                  className="h-8 rounded-xl text-xs gap-1 font-bold border-violet-200 dark:border-violet-800"
+                  title="Mover módulo para baixo"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" /> Descer
+                </Button>
+              </div>
+
               <div className="flex items-center gap-2">
-                <span className="text-xs font-black text-violet-700 dark:text-violet-300">
-                  {unlockAllLessons ? 'Livre' : 'Sequencial'}
-                </span>
-                <Switch checked={unlockAllLessons} onCheckedChange={setUnlockAllLessons} />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={duplicating}
+                  onClick={handleDuplicate}
+                  className="h-8 rounded-xl text-xs gap-1.5 font-bold bg-white dark:bg-zinc-800 shadow-xs hover:bg-violet-100"
+                >
+                  {duplicating ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 text-violet-600" />
+                  )}
+                  Duplicar Módulo
+                </Button>
+                {onDeleteRequested && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      onClose()
+                      onDeleteRequested(targetModule)
+                    }}
+                    className="h-8 rounded-xl text-xs gap-1 font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Excluir
+                  </Button>
+                )}
               </div>
             </div>
-            <p className="text-[10px] text-violet-800/80 dark:text-violet-300/80 font-medium">
-              💡 Dica Admin: Use o botão para liberar todas as aulas quando precisar atender uma
-              turma acelerada ou testes.
-            </p>
-          </div>
 
-          {/* Bloco Método Conectinove Integrado */}
-          <div className="pt-2 border-t border-border/60 space-y-2.5">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-              <span className="text-xs font-black text-foreground">
-                Método Conectinove (Cards do Módulo)
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div>
-                <Label className="text-[11px] font-bold text-violet-700 dark:text-violet-300">
-                  🥪 Técnica
-                </Label>
+            {/* Formulário Principal */}
+            <form onSubmit={handleSave} className="space-y-4 pt-1">
+              {/* Título */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-foreground">Título do Módulo *</Label>
                 <Input
-                  value={tecnicaText}
-                  onChange={(e) => setTecnicaText(e.target.value)}
-                  placeholder="Ex: Prática orientada e checklist diário."
-                  className="rounded-xl h-9 text-[11px] mt-1"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Ex: Planilhas Básicas & Cálculos"
+                  className="rounded-2xl h-11 text-sm font-semibold border-violet-100 dark:border-violet-900 focus:ring-violet-500"
+                  required
                 />
               </div>
-              <div>
-                <Label className="text-[11px] font-bold text-fuchsia-700 dark:text-fuchsia-300">
-                  💼 Mercado
-                </Label>
-                <Input
-                  value={mercadoText}
-                  onChange={(e) => setMercadoText(e.target.value)}
-                  placeholder="Ex: Aplicação direta em demandas profissionais."
-                  className="rounded-xl h-9 text-[11px] mt-1"
-                />
-              </div>
-              <div>
-                <Label className="text-[11px] font-bold text-pink-700 dark:text-pink-300">
-                  📋 Portfólio
-                </Label>
-                <Input
-                  value={portfolioText}
-                  onChange={(e) => setPortfolioText(e.target.value)}
-                  placeholder="Ex: Artefato para demonstrar ao mercado."
-                  className="rounded-xl h-9 text-[11px] mt-1"
-                />
-              </div>
-            </div>
-          </div>
 
-          {/* Botões do Rodapé */}
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={saving}
-              className="rounded-xl text-xs font-bold h-9"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-xs font-black shadow-xs gap-1.5 h-9"
-            >
-              {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Save className="h-3.5 w-3.5" />
-              )}
-              Salvar Alterações
-            </Button>
-          </div>
-        </form>
+              {/* Grid: Ícone, Badge e Ordem */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-foreground">Ícone / Emoji</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={icon}
+                      onChange={(e) => setIcon(e.target.value)}
+                      maxLength={4}
+                      className="rounded-xl h-10 text-center text-lg font-bold w-16 border-violet-100 dark:border-violet-900"
+                    />
+                    <div className="flex flex-wrap gap-1 flex-1">
+                      {EMOJI_OPTIONS.slice(0, 6).map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          onClick={() => setIcon(em)}
+                          className="h-7 w-7 rounded-lg text-sm hover:bg-violet-100 dark:hover:bg-violet-900/40 flex items-center justify-center transition-transform hover:scale-110"
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-foreground">Badge / Rótulo</Label>
+                  <Input
+                    value={badgeLabel}
+                    onChange={(e) => setBadgeLabel(e.target.value)}
+                    placeholder="Ex: Módulo 6"
+                    className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-foreground">Posição no Curso</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={order}
+                    onChange={(e) => setOrder(Number(e.target.value) || 1)}
+                    className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900"
+                  />
+                </div>
+              </div>
+
+              {/* Status e Destaque Visual */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-foreground">Status do Módulo</Label>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={status === 'publicado' ? 'default' : 'outline'}
+                      onClick={() => setStatus('publicado')}
+                      className={`rounded-xl text-xs font-bold flex-1 h-9 ${
+                        status === 'publicado'
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                          : ''
+                      }`}
+                    >
+                      Publicado
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={status === 'rascunho' ? 'default' : 'outline'}
+                      onClick={() => setStatus('rascunho')}
+                      className={`rounded-xl text-xs font-bold flex-1 h-9 ${
+                        status === 'rascunho' ? 'bg-amber-600 hover:bg-amber-700 text-white' : ''
+                      }`}
+                    >
+                      Rascunho
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <Palette className="h-3.5 w-3.5 text-violet-600" />
+                    <span>Cor / Destaque Visual</span>
+                  </Label>
+                  <div className="flex items-center gap-1.5 pt-1">
+                    {COLOR_PRESETS.map((p) => (
+                      <button
+                        key={p.value}
+                        type="button"
+                        title={p.label}
+                        onClick={() => setHighlightColor(highlightColor === p.value ? '' : p.value)}
+                        className={`h-7 w-7 rounded-full ${p.class} border-2 transition-transform hover:scale-110 flex items-center justify-center ${
+                          highlightColor === p.value
+                            ? 'border-foreground shadow-sm scale-110'
+                            : 'border-transparent opacity-80'
+                        }`}
+                      >
+                        {highlightColor === p.value && (
+                          <span className="text-white text-[10px]">✓</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Descrição / Resumo */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-foreground">
+                  Descrição / Resumo do Módulo
+                </Label>
+                <Textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Explique os objetivos e competências que o aluno irá desenvolver..."
+                  rows={2}
+                  className="rounded-2xl text-xs border-violet-100 dark:border-violet-900"
+                />
+              </div>
+
+              {/* BLOCO NOVO: SISTEMA DE SEQUÊNCIA DE AULAS */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-violet-500/10 via-fuchsia-500/10 to-transparent border border-violet-200/80 dark:border-violet-800/60 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600 text-white text-xs">
+                      {unlockAllLessons ? (
+                        <Unlock className="h-3.5 w-3.5" />
+                      ) : (
+                        <Lock className="h-3.5 w-3.5" />
+                      )}
+                    </span>
+                    <div>
+                      <h4 className="text-xs font-black text-foreground">
+                        Sequência Trilha do Aluno
+                      </h4>
+                      <p className="text-[11px] text-muted-foreground">
+                        {unlockAllLessons
+                          ? 'Todas as aulas deste módulo estão destravadas para navegação livre.'
+                          : 'Aulas em sequência numérica estrita (1, 2, 3...): próxima aula trancada com cadeado até concluir anterior.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black text-violet-700 dark:text-violet-300">
+                      {unlockAllLessons ? 'Livre' : 'Sequencial'}
+                    </span>
+                    <Switch checked={unlockAllLessons} onCheckedChange={setUnlockAllLessons} />
+                  </div>
+                </div>
+                <p className="text-[10px] text-violet-800/80 dark:text-violet-300/80 font-medium">
+                  💡 Dica Admin: Use o botão para liberar todas as aulas quando precisar atender uma
+                  turma acelerada ou testes.
+                </p>
+              </div>
+
+              {/* Bloco Método Conectinove Integrado */}
+              <div className="pt-2 border-t border-border/60 space-y-2.5">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                  <span className="text-xs font-black text-foreground">
+                    Método Conectinove (Cards do Módulo)
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <Label className="text-[11px] font-bold text-violet-700 dark:text-violet-300">
+                      🥪 Técnica
+                    </Label>
+                    <Input
+                      value={tecnicaText}
+                      onChange={(e) => setTecnicaText(e.target.value)}
+                      placeholder="Ex: Prática orientada e checklist diário."
+                      className="rounded-xl h-9 text-[11px] mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-bold text-fuchsia-700 dark:text-fuchsia-300">
+                      💼 Mercado
+                    </Label>
+                    <Input
+                      value={mercadoText}
+                      onChange={(e) => setMercadoText(e.target.value)}
+                      placeholder="Ex: Aplicação direta em demandas profissionais."
+                      className="rounded-xl h-9 text-[11px] mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-bold text-pink-700 dark:text-pink-300">
+                      📋 Portfólio
+                    </Label>
+                    <Input
+                      value={portfolioText}
+                      onChange={(e) => setPortfolioText(e.target.value)}
+                      placeholder="Ex: Artefato para demonstrar ao mercado."
+                      className="rounded-xl h-9 text-[11px] mt-1"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Botões do Rodapé */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onClose}
+                  disabled={saving}
+                  className="rounded-xl text-xs font-bold h-9"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-xs font-black shadow-xs gap-1.5 h-9"
+                >
+                  {saving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Salvar Alterações
+                </Button>
+              </div>
+            </form>
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
   )

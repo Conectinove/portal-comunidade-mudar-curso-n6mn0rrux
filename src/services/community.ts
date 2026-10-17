@@ -6280,6 +6280,108 @@ export async function saveCourseOnboardingConfig(
   await saveCourseCustomization(courseSlug, { onboarding_config: onboarding })
 }
 
+// ============================================================================
+// NOVO SISTEMA UNIFICADO DE ONBOARDING: POR CURSO, PACOTE, MÓDULO E PROMOÇÃO
+// ============================================================================
+
+export async function listOnboardingConfigs(
+  scopeType?: import('@/types/community').OnboardingScopeType,
+): Promise<import('@/types/community').OnboardingConfigRecord[]> {
+  try {
+    const filter = scopeType ? `scope_type = "${scopeType}"` : ''
+    const records = await pb
+      .collection('onboarding_configs')
+      .getFullList<import('@/types/community').OnboardingConfigRecord>({
+        filter: filter || undefined,
+        sort: '-created',
+        requestKey: null,
+      })
+    return records.map((r) => ({
+      ...r,
+      checklist_items: Array.isArray(r.checklist_items) ? r.checklist_items : [],
+    }))
+  } catch (err) {
+    console.warn('Erro ao listar onboarding_configs:', err)
+    return []
+  }
+}
+
+export async function getOnboardingConfigByScope(
+  scopeType: import('@/types/community').OnboardingScopeType,
+  scopeId: string,
+): Promise<import('@/types/community').OnboardingConfigRecord | null> {
+  try {
+    const cleanId = (scopeId || '').trim()
+    if (!cleanId) return null
+    const record = await pb
+      .collection('onboarding_configs')
+      .getFirstListItem<import('@/types/community').OnboardingConfigRecord>(
+        `scope_type = "${scopeType}" && scope_id = "${cleanId}"`,
+        { requestKey: null },
+      )
+    return {
+      ...record,
+      checklist_items: Array.isArray(record.checklist_items) ? record.checklist_items : [],
+    }
+  } catch {
+    return null
+  }
+}
+
+export async function saveOnboardingConfig(
+  payload: Partial<import('@/types/community').OnboardingConfigRecord> & {
+    scope_type: import('@/types/community').OnboardingScopeType
+    scope_id: string
+    title: string
+  },
+): Promise<import('@/types/community').OnboardingConfigRecord> {
+  const existing = await getOnboardingConfigByScope(payload.scope_type, payload.scope_id)
+  const currentUserId = pb.authStore.record?.id
+
+  const dataToSave = {
+    scope_type: payload.scope_type,
+    scope_id: payload.scope_id,
+    title: payload.title,
+    subtitle: payload.subtitle || '',
+    welcome_message: payload.welcome_message || '',
+    checklist_items: Array.isArray(payload.checklist_items) ? payload.checklist_items : [],
+    promo_badge: payload.promo_badge || '',
+    promo_banner_text: payload.promo_banner_text || '',
+    promo_cta_text: payload.promo_cta_text || '',
+    promo_cta_url: payload.promo_cta_url || '',
+    active: payload.active !== undefined ? payload.active : true,
+    ...(currentUserId ? { created_by: currentUserId } : {}),
+  }
+
+  if (existing?.id) {
+    const updated = await pb
+      .collection('onboarding_configs')
+      .update<import('@/types/community').OnboardingConfigRecord>(existing.id, dataToSave)
+    return {
+      ...updated,
+      checklist_items: Array.isArray(updated.checklist_items) ? updated.checklist_items : [],
+    }
+  } else {
+    const created = await pb
+      .collection('onboarding_configs')
+      .create<import('@/types/community').OnboardingConfigRecord>(dataToSave)
+    return {
+      ...created,
+      checklist_items: Array.isArray(created.checklist_items) ? created.checklist_items : [],
+    }
+  }
+}
+
+export async function deleteOnboardingConfig(id: string): Promise<boolean> {
+  try {
+    await pb.collection('onboarding_configs').delete(id)
+    return true
+  } catch (err) {
+    console.warn('Erro ao deletar onboarding_config:', err)
+    return false
+  }
+}
+
 export async function getCourseLandingPageConfig(
   courseSlug = 'domine-informatica',
 ): Promise<import('@/types/community').CourseLandingPageConfig | null> {
