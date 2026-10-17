@@ -38,6 +38,7 @@ export default function LandingPagePublicView() {
 
   const [loading, setLoading] = useState(true)
   const [landing, setLanding] = useState<LandingPageRecord | null>(null)
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null)
 
   // Formulário de Lead
   const [nome, setNome] = useState('')
@@ -54,7 +55,38 @@ export default function LandingPagePublicView() {
         const page = await getLandingPageBySlug(slug)
         setLanding(page)
         if (page?.id) {
-          void trackLandingInteraction(page.id, 'view')
+          // Determinação de variante A/B se ativo
+          let chosenVariantId: string | undefined = undefined
+          const ab = page.config?.ab_test
+          if (ab?.enabled && Array.isArray(ab.variants) && ab.variants.length > 0) {
+            const storageKey = `lp_ab_${page.id}`
+            const storedVariant = localStorage.getItem(storageKey)
+            const matched = ab.variants.find((v) => v.id === storedVariant)
+            if (matched) {
+              chosenVariantId = matched.id
+            } else {
+              // Sorteio estável ponderado por tráfego ou split 50/50
+              const rand = Math.random() * 100
+              let accumulator = 0
+              let picked = ab.variants[0]
+              for (const variant of ab.variants) {
+                accumulator += variant.traffic_percent || 100 / ab.variants.length
+                if (rand <= accumulator) {
+                  picked = variant
+                  break
+                }
+              }
+              chosenVariantId = picked.id
+              try {
+                localStorage.setItem(storageKey, chosenVariantId)
+              } catch {
+                /* intentionally ignored */
+              }
+            }
+            setSelectedVariantId(chosenVariantId)
+          }
+
+          void trackLandingInteraction(page.id, 'view', chosenVariantId)
         }
       } catch (err) {
         console.error('Erro ao carregar landing page:', err)
@@ -164,6 +196,7 @@ export default function LandingPagePublicView() {
         nome: nome.trim(),
         email: email.trim().toLowerCase(),
         whatsapp: whatsapp.trim(),
+        variant_id: selectedVariantId || undefined,
         utm_source: utmSource,
         utm_medium: utmMedium,
         utm_campaign: utmCampaign,
@@ -266,6 +299,18 @@ export default function LandingPagePublicView() {
   const primaryColor = cfg.tema?.primaryColor || '#8b5cf6'
   const fontFamily = cfg.tema?.fontFamily || 'Inter'
 
+  // Sobrescrita dinâmica da variante A/B se aplicável
+  const activeVariant =
+    cfg.ab_test?.enabled && selectedVariantId
+      ? cfg.ab_test.variants.find((v) => v.id === selectedVariantId)
+      : null
+
+  const resolvedHeadline = activeVariant?.headline || cfg.hero?.headline || landing.nome
+  const resolvedSubheadline = activeVariant?.subheadline || cfg.hero?.subheadline
+  const resolvedCtaText =
+    activeVariant?.cta_text || cfg.hero?.cta_text || 'QUERO ME INSCREVER AGORA'
+  const resolvedBadge = activeVariant?.badge || cfg.hero?.badge
+
   const getIcon = (iconName: string) => {
     switch (iconName) {
       case 'TrendingUp':
@@ -313,7 +358,7 @@ export default function LandingPagePublicView() {
             className="text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full text-white shadow-md hover:opacity-95 transition"
             style={{ backgroundColor: primaryColor }}
           >
-            {cfg.hero?.cta_text || 'Garantir Acesso'}
+            {resolvedCtaText || 'Garantir Acesso'}
           </a>
         </div>
       </header>
@@ -323,20 +368,22 @@ export default function LandingPagePublicView() {
         {/* HERO SECTION */}
         {cfg.visual?.show_hero && (
           <section className="text-center space-y-6 pt-4">
-            {cfg.hero?.badge && (
+            {resolvedBadge && (
               <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-violet-100 text-violet-800 shadow-xs">
                 <Sparkles className="h-3.5 w-3.5" />
-                {cfg.hero.badge}
+                {resolvedBadge}
               </span>
             )}
 
             <h1 className="text-3xl sm:text-5xl font-black text-violet-950 tracking-tight leading-tight max-w-4xl mx-auto">
-              {cfg.hero?.headline || landing.nome}
+              {resolvedHeadline}
             </h1>
 
-            <p className="text-base sm:text-lg text-violet-900/80 max-w-2xl mx-auto font-medium leading-relaxed">
-              {cfg.hero?.subheadline}
-            </p>
+            {resolvedSubheadline && (
+              <p className="text-base sm:text-lg text-violet-900/80 max-w-2xl mx-auto font-medium leading-relaxed">
+                {resolvedSubheadline}
+              </p>
+            )}
 
             <div className="pt-2">
               <a
@@ -344,7 +391,7 @@ export default function LandingPagePublicView() {
                 className="inline-flex items-center gap-2 text-sm font-black uppercase tracking-wider px-8 py-4 rounded-full text-white shadow-xl hover:scale-[1.02] active:scale-[0.98] transition"
                 style={{ backgroundColor: primaryColor }}
               >
-                <span>{cfg.hero?.cta_text || 'QUERO ME INSCREVER AGORA'}</span>
+                <span>{resolvedCtaText}</span>
                 <ArrowRight className="h-4 w-4" />
               </a>
             </div>

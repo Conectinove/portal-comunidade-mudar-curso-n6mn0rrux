@@ -85,8 +85,12 @@ export interface LandingAbVariant {
   id: string
   name: string
   headline: string
+  subheadline?: string
   cta_text: string
+  badge?: string
   traffic_percent: number
+  views_count?: number
+  leads_count?: number
 }
 
 export interface LandingAbTestConfig {

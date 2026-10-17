@@ -209,17 +209,43 @@ export async function deleteLandingPage(id: string): Promise<boolean> {
   }
 }
 
-// 7. INCREMENTAR CLIQUES OU VIEWS
-export async function trackLandingInteraction(id: string, type: 'view' | 'click'): Promise<void> {
+// 7. INCREMENTAR CLIQUES OU VIEWS (COM SUPORTE A VARIANTE A/B)
+export async function trackLandingInteraction(
+  id: string,
+  type: 'view' | 'click',
+  variantId?: string,
+): Promise<void> {
   try {
     const page = await pb.collection('landing_pages').getOne<LandingPageRecord>(id)
+    const updateData: Record<string, unknown> = {}
+
     if (type === 'view') {
-      await pb.collection('landing_pages').update(id, { views_count: (page.views_count || 0) + 1 })
+      updateData.views_count = (page.views_count || 0) + 1
     } else {
-      await pb
-        .collection('landing_pages')
-        .update(id, { clicks_count: (page.clicks_count || 0) + 1 })
+      updateData.clicks_count = (page.clicks_count || 0) + 1
     }
+
+    // Se houver teste A/B ativo e variantId especificada, computa contadores por variante no config
+    if (page.config?.ab_test?.enabled && variantId && Array.isArray(page.config.ab_test.variants)) {
+      const updatedVariants = page.config.ab_test.variants.map((v) => {
+        if (v.id === variantId) {
+          return {
+            ...v,
+            views_count: type === 'view' ? (v.views_count || 0) + 1 : v.views_count || 0,
+          }
+        }
+        return v
+      })
+      updateData.config = {
+        ...page.config,
+        ab_test: {
+          ...page.config.ab_test,
+          variants: updatedVariants,
+        },
+      }
+    }
+
+    await pb.collection('landing_pages').update(id, updateData)
   } catch (_) {
     // Silencioso
   }
@@ -297,6 +323,7 @@ export async function captureLandingLead(payload: {
   nome: string
   email: string
   whatsapp?: string
+  variant_id?: string
   utm_source?: string
   utm_medium?: string
   utm_campaign?: string

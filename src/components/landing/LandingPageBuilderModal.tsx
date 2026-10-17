@@ -1313,27 +1313,336 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
 
                 {/* ABA 9: TESTE A/B */}
                 {activeTab === 'ab' && (
-                  <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h4 className="text-base font-black text-foreground">
-                          Teste A/B de Conversão
-                        </h4>
-                        <p className="text-xs text-muted-foreground">
-                          Divida o tráfego entre diferentes headlines e CTAs para validar a maior
-                          conversão.
-                        </p>
+                  <div className="space-y-6">
+                    <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h4 className="text-base font-black text-foreground">
+                            Teste A/B de Conversão
+                          </h4>
+                          <p className="text-xs text-muted-foreground">
+                            Divida o tráfego entre diferentes headlines e CTAs para validar a maior
+                            conversão de visitantes em leads.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-violet-900 dark:text-violet-200">
+                            {config.ab_test.enabled ? 'Ativado' : 'Desativado'}
+                          </span>
+                          <Switch
+                            checked={config.ab_test.enabled}
+                            onCheckedChange={(c) =>
+                              setConfig({
+                                ...config,
+                                ab_test: { ...config.ab_test, enabled: c },
+                              })
+                            }
+                          />
+                        </div>
                       </div>
-                      <Switch
-                        checked={config.ab_test.enabled}
-                        onCheckedChange={(c) =>
-                          setConfig({
-                            ...config,
-                            ab_test: { ...config.ab_test, enabled: c },
-                          })
-                        }
-                      />
+
+                      {/* Botão de gerar par A/B padrão se a lista estiver vazia */}
+                      {(!config.ab_test.variants || config.ab_test.variants.length === 0) && (
+                        <div className="p-4 rounded-2xl bg-violet-50/70 border border-violet-200 flex items-center justify-between">
+                          <div className="text-xs text-violet-900 font-medium">
+                            Nenhuma variante cadastrada. Deseja criar o par Variante A (Original) e
+                            Variante B (Hipótese)?
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              const varA = {
+                                id: 'var-a',
+                                name: 'Variante A (Original)',
+                                headline: config.hero.headline || pageName,
+                                subheadline: config.hero.subheadline || '',
+                                cta_text: config.hero.cta_text || 'QUERO ME INSCREVER',
+                                badge: config.hero.badge || 'VERSÃO ORIGINAL',
+                                traffic_percent: 50,
+                                views_count: 0,
+                                leads_count: 0,
+                              }
+                              const varB = {
+                                id: 'var-b',
+                                name: 'Variante B (Hipótese de Conversão)',
+                                headline: `Descubra como faturar mais com ${pageName}`,
+                                subheadline: config.hero.subheadline || '',
+                                cta_text: 'QUERO COMEÇAR AGORA COM DESCONTO',
+                                badge: 'OPORTUNIDADE EXCLUSIVA',
+                                traffic_percent: 50,
+                                views_count: 0,
+                                leads_count: 0,
+                              }
+                              setConfig({
+                                ...config,
+                                ab_test: {
+                                  enabled: true,
+                                  variants: [varA, varB],
+                                },
+                              })
+                            }}
+                            className="rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white gap-1"
+                          >
+                            <Plus className="h-3.5 w-3.5" /> Criar Variantes A e B
+                          </Button>
+                        </div>
+                      )}
                     </div>
+
+                    {/* Resumo de Desempenho e Sugestão de Vencedor */}
+                    {config.ab_test.variants &&
+                      config.ab_test.variants.length >= 2 &&
+                      (() => {
+                        const vA = config.ab_test.variants[0]
+                        const vB = config.ab_test.variants[1]
+                        const crA =
+                          vA.views_count && vA.views_count > 0
+                            ? ((vA.leads_count || 0) / vA.views_count) * 100
+                            : 0
+                        const crB =
+                          vB.views_count && vB.views_count > 0
+                            ? ((vB.leads_count || 0) / vB.views_count) * 100
+                            : 0
+
+                        let winnerText =
+                          'Amostra inicial em andamento. Aguardando mais acessos e leads para determinar vencedor.'
+                        let winnerBadge = 'Em Teste'
+                        let badgeColor = 'bg-slate-100 text-slate-800'
+
+                        if (crA > crB && (vA.views_count || 0) >= 5) {
+                          winnerText = `A ${vA.name} está convertendo melhor (${crA.toFixed(1)}% vs ${crB.toFixed(1)}%). Recomendado manter a headline da Variante A.`
+                          winnerBadge = `Líder: ${vA.name}`
+                          badgeColor = 'bg-emerald-100 text-emerald-800'
+                        } else if (crB > crA && (vB.views_count || 0) >= 5) {
+                          winnerText = `A ${vB.name} está convertendo melhor (${crB.toFixed(1)}% vs ${crA.toFixed(1)}%). Recomendado adotar a headline da Variante B.`
+                          winnerBadge = `Líder: ${vB.name}`
+                          badgeColor = 'bg-emerald-100 text-emerald-800'
+                        } else if ((vA.views_count || 0) > 0 || (vB.views_count || 0) > 0) {
+                          winnerText = `Tráfego dividido 50/50. Variante A: ${vA.views_count || 0} views / ${vA.leads_count || 0} leads (${crA.toFixed(1)}%) | Variante B: ${vB.views_count || 0} views / ${vB.leads_count || 0} leads (${crB.toFixed(1)}%).`
+                          winnerBadge = 'Amostra Ativa'
+                          badgeColor = 'bg-violet-100 text-violet-800'
+                        }
+
+                        return (
+                          <div className="p-5 rounded-3xl border-2 border-violet-200 bg-gradient-to-br from-violet-50/60 to-purple-50/40 dark:from-violet-950/20 dark:to-purple-950/10 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <span className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center font-bold text-sm">
+                                  📊
+                                </span>
+                                <strong className="text-sm font-black text-violet-950 dark:text-violet-100">
+                                  Desempenho e Conversão Comparada
+                                </strong>
+                              </div>
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${badgeColor}`}
+                              >
+                                {winnerBadge}
+                              </span>
+                            </div>
+                            <p className="text-xs text-violet-900/80 dark:text-violet-200/80 leading-relaxed font-medium">
+                              {winnerText}
+                            </p>
+                          </div>
+                        )
+                      })()}
+
+                    {/* Lista e Edição das Variantes */}
+                    {config.ab_test.variants && config.ab_test.variants.length > 0 && (
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <h5 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+                            Variantes Configuradas ({config.ab_test.variants.length})
+                          </h5>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              const nextId = `var-${String.fromCharCode(97 + config.ab_test.variants.length)}`
+                              const newVar = {
+                                id: nextId,
+                                name: `Variante ${String.fromCharCode(65 + config.ab_test.variants.length)}`,
+                                headline: config.hero.headline || pageName,
+                                subheadline: config.hero.subheadline || '',
+                                cta_text: config.hero.cta_text || 'QUERO ME INSCREVER',
+                                badge: 'NOVA VARIAÇÃO',
+                                traffic_percent: 50,
+                                views_count: 0,
+                                leads_count: 0,
+                              }
+                              setConfig({
+                                ...config,
+                                ab_test: {
+                                  ...config.ab_test,
+                                  variants: [...config.ab_test.variants, newVar],
+                                },
+                              })
+                            }}
+                            className="rounded-xl text-xs font-bold text-violet-700 border-violet-200"
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" /> Adicionar Variante
+                          </Button>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {config.ab_test.variants.map((variant, idx) => {
+                            const conversionRate =
+                              variant.views_count && variant.views_count > 0
+                                ? (
+                                    ((variant.leads_count || 0) / variant.views_count) *
+                                    100
+                                  ).toFixed(1)
+                                : '0.0'
+
+                            return (
+                              <div
+                                key={variant.id || idx}
+                                className="p-5 rounded-3xl border border-violet-200 bg-white dark:bg-card shadow-xs space-y-4"
+                              >
+                                <div className="flex items-center justify-between border-b border-violet-100 pb-3">
+                                  <div className="flex items-center gap-2">
+                                    <span className="w-6 h-6 rounded-lg bg-violet-600 text-white text-xs font-black flex items-center justify-center">
+                                      {String.fromCharCode(65 + idx)}
+                                    </span>
+                                    <strong className="text-xs font-black text-foreground">
+                                      {variant.name}
+                                    </strong>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+                                    <span className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800">
+                                      {variant.traffic_percent}% Tráfego
+                                    </span>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        const filtered = config.ab_test.variants.filter(
+                                          (_, i) => i !== idx,
+                                        )
+                                        setConfig({
+                                          ...config,
+                                          ab_test: { ...config.ab_test, variants: filtered },
+                                        })
+                                      }}
+                                      className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50 rounded-lg"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </div>
+
+                                {/* Métricas da variante */}
+                                <div className="grid grid-cols-3 gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-white/5 text-center">
+                                  <div>
+                                    <span className="text-[10px] text-muted-foreground block font-bold">
+                                      Views
+                                    </span>
+                                    <strong className="text-xs font-black text-foreground">
+                                      {variant.views_count || 0}
+                                    </strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-muted-foreground block font-bold">
+                                      Leads
+                                    </span>
+                                    <strong className="text-xs font-black text-emerald-600">
+                                      {variant.leads_count || 0}
+                                    </strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-muted-foreground block font-bold">
+                                      Taxa Conversão
+                                    </span>
+                                    <strong className="text-xs font-black text-violet-600">
+                                      {conversionRate}%
+                                    </strong>
+                                  </div>
+                                </div>
+
+                                <div className="space-y-3 pt-1">
+                                  <div>
+                                    <label className="block text-[11px] font-bold mb-1">
+                                      Nome da Variante
+                                    </label>
+                                    <Input
+                                      value={variant.name}
+                                      onChange={(e) => {
+                                        const updated = [...config.ab_test.variants]
+                                        updated[idx] = { ...updated[idx], name: e.target.value }
+                                        setConfig({
+                                          ...config,
+                                          ab_test: { ...config.ab_test, variants: updated },
+                                        })
+                                      }}
+                                      className="text-xs rounded-xl"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[11px] font-bold mb-1">
+                                      Headline Testada *
+                                    </label>
+                                    <Textarea
+                                      rows={2}
+                                      value={variant.headline}
+                                      onChange={(e) => {
+                                        const updated = [...config.ab_test.variants]
+                                        updated[idx] = { ...updated[idx], headline: e.target.value }
+                                        setConfig({
+                                          ...config,
+                                          ab_test: { ...config.ab_test, variants: updated },
+                                        })
+                                      }}
+                                      className="text-xs rounded-xl"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[11px] font-bold mb-1">
+                                      Texto do CTA Testado *
+                                    </label>
+                                    <Input
+                                      value={variant.cta_text}
+                                      onChange={(e) => {
+                                        const updated = [...config.ab_test.variants]
+                                        updated[idx] = { ...updated[idx], cta_text: e.target.value }
+                                        setConfig({
+                                          ...config,
+                                          ab_test: { ...config.ab_test, variants: updated },
+                                        })
+                                      }}
+                                      className="text-xs rounded-xl"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[11px] font-bold mb-1">
+                                      Badge de Destaque
+                                    </label>
+                                    <Input
+                                      value={variant.badge || ''}
+                                      onChange={(e) => {
+                                        const updated = [...config.ab_test.variants]
+                                        updated[idx] = { ...updated[idx], badge: e.target.value }
+                                        setConfig({
+                                          ...config,
+                                          ab_test: { ...config.ab_test, variants: updated },
+                                        })
+                                      }}
+                                      placeholder="Ex: NOVO MÉTODO ou OFERTA LIMITADA"
+                                      className="text-xs rounded-xl"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

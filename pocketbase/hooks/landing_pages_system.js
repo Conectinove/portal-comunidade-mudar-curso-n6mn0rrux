@@ -276,6 +276,33 @@ routerAdd('POST', '/backend/v1/landing-pages/capture-lead', (e) => {
       $app.save(landing)
     } catch (_) {}
 
+    // Se o lead veio com variant_id e a landing tiver teste A/B ativo, computa no config da landing
+    const variantId = typeof body.variant_id === 'string' ? body.variant_id.trim() : ''
+    if (variantId) {
+      try {
+        const curConfig = landing.get('config') || {}
+        if (
+          curConfig.ab_test &&
+          curConfig.ab_test.enabled &&
+          Array.isArray(curConfig.ab_test.variants)
+        ) {
+          curConfig.ab_test.variants = curConfig.ab_test.variants.map((v) => {
+            if (v.id === variantId) {
+              return {
+                ...v,
+                leads_count: (v.leads_count || 0) + 1,
+              }
+            }
+            return v
+          })
+          landing.set('config', curConfig)
+          $app.save(landing)
+        }
+      } catch (abLeadErr) {
+        console.log('Aviso ao atribuir lead à variante A/B:', String(abLeadErr))
+      }
+    }
+
     // Disparar e-mail de Boas-Vindas D+0 se a régua estiver configurada
     try {
       const sequences = $app.findRecordsByFilter(
