@@ -12,6 +12,7 @@ import {
   Send,
   Plus,
   Trash2,
+  Pencil,
   DollarSign,
   CreditCard,
   ExternalLink,
@@ -30,6 +31,8 @@ import {
 import { Store } from 'lucide-react'
 import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
+import { ModalEditarAula } from '@/components/admin/matriculas/ModalEditarAula'
+import { ModalEditarTurma } from '@/components/admin/matriculas/ModalEditarTurma'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
 import { PainelPresencaTab } from '@/components/admin/PainelPresencaTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
@@ -238,10 +241,15 @@ export default function Gestao() {
   const [sendingMsg, setSendingMsg] = useState(false)
   const chatBottomRef = useRef<HTMLDivElement | null>(null)
 
-  // Modais de Criação
+  // Modais de Criação e Edição Avançada
   const [classModalOpen, setClassModalOpen] = useState(false)
   const [lessonModalOpen, setLessonModalOpen] = useState(false)
   const [enrollModalOpen, setEnrollModalOpen] = useState(false)
+
+  // Modais de Edição Avançada de Aula e Turma
+  const [editingLesson, setEditingLesson] = useState<ClassLessonRecord | null>(null)
+  const [editLessonModalOpen, setEditLessonModalOpen] = useState(false)
+  const [editClassModalOpen, setEditClassModalOpen] = useState(false)
 
   // Formulário Nova Turma
   const [newClassName, setNewClassName] = useState('')
@@ -1021,6 +1029,18 @@ export default function Gestao() {
               </option>
             ))}
           </select>
+          {activeClass && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setEditClassModalOpen(true)}
+              className="rounded-2xl h-10 text-xs font-bold gap-1.5 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+              title="Editar Turma Avançada (dias, horários, professor, ao vivo)"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Editar Turma
+            </Button>
+          )}
         </div>
       </Surface>
 
@@ -1428,6 +1448,18 @@ export default function Gestao() {
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingLesson(lesson)
+                              setEditLessonModalOpen(true)
+                            }}
+                            className="rounded-xl text-xs font-bold gap-1 h-8 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                            title="Edição Avançada da Aula (cronograma, gravação, ordem, duplicar)"
+                          >
+                            <Pencil className="h-3 w-3" /> Editar
+                          </Button>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -2697,6 +2729,46 @@ export default function Gestao() {
           </TabsContent>
         )}
       </Tabs>
+
+      {/* Modal Avançado de Edição de Aula */}
+      <ModalEditarAula
+        open={editLessonModalOpen}
+        onOpenChange={setEditLessonModalOpen}
+        lesson={editingLesson}
+        classId={selectedClassId}
+        className={activeClass?.name}
+        allLessons={lessons}
+        onLessonUpdated={(updated) => {
+          setLessons((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
+          if (editingLesson?.id === updated.id) {
+            setEditingLesson(updated)
+          }
+        }}
+        onLessonDuplicated={(newLesson) => {
+          setLessons((prev) => [...prev, newLesson])
+        }}
+        onLessonsReordered={(refreshed) => {
+          setLessons(refreshed)
+        }}
+        onLessonDeleted={(deletedId) => {
+          setLessons((prev) => prev.filter((l) => l.id !== deletedId))
+          if (editingLesson?.id === deletedId) {
+            setEditingLesson(null)
+          }
+        }}
+      />
+
+      {/* Modal Avançado de Edição de Turma */}
+      <ModalEditarTurma
+        open={editClassModalOpen}
+        onOpenChange={setEditClassModalOpen}
+        courseClass={activeClass || null}
+        courses={courses}
+        teachers={allUsers}
+        onClassUpdated={(updated) => {
+          setClasses((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+        }}
+      />
     </div>
   )
 }
