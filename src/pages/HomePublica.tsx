@@ -25,9 +25,12 @@ import { Input } from '@/components/ui/input'
 import {
   getHomePageSections,
   getHomePageSeo,
+  getHomePageHistorias,
   type HomePageSectionItem,
   type HomePageSeoConfig,
+  type HistoriaItem,
   DEFAULT_SEO_CONFIG,
+  DEFAULT_HISTORIAS,
 } from '@/services/homePage'
 import { listCourses } from '@/services/community'
 import type { CourseRecord } from '@/types/community'
@@ -36,6 +39,7 @@ export default function HomePublica() {
   const [sections, setSections] = useState<HomePageSectionItem[]>([])
   const [seoConfig, setSeoConfig] = useState<HomePageSeoConfig>(DEFAULT_SEO_CONFIG)
   const [courses, setCourses] = useState<CourseRecord[]>([])
+  const [historias, setHistorias] = useState<HistoriaItem[]>(DEFAULT_HISTORIAS)
   const [loading, setLoading] = useState(true)
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterSent, setNewsletterSent] = useState(false)
@@ -43,8 +47,13 @@ export default function HomePublica() {
   useEffect(() => {
     let mounted = true
 
-    Promise.all([getHomePageSections(), getHomePageSeo(), listCourses().catch(() => [])])
-      .then(([sectionsData, seoData, coursesData]) => {
+    Promise.all([
+      getHomePageSections(),
+      getHomePageSeo(),
+      listCourses().catch(() => []),
+      getHomePageHistorias().catch(() => DEFAULT_HISTORIAS),
+    ])
+      .then(([sectionsData, seoData, coursesData, historiasData]) => {
         if (!mounted) return
         if (sectionsData && sectionsData.length > 0) {
           setSections(sectionsData)
@@ -67,6 +76,9 @@ export default function HomePublica() {
         }
         if (coursesData && coursesData.length > 0) {
           setCourses(coursesData.filter((c) => c.active !== false))
+        }
+        if (historiasData && historiasData.length > 0) {
+          setHistorias(historiasData)
         }
       })
       .catch((err) => {
@@ -232,10 +244,32 @@ export default function HomePublica() {
                 return <MudarcursoNumerosSection key={section.id} variante={section.variante} />
 
               case 'sec-depoimentos':
-                return <DepoimentosSection key={section.id} variante={section.variante} />
+              case 'sec-custom-historias-brasil':
+                return (
+                  <HistoriasSection
+                    key={section.id}
+                    historias={historias}
+                    title={section.title}
+                    description={section.description}
+                    variante={section.variante}
+                  />
+                )
 
               case 'sec-por-que-escolher':
+              case 'sec-diferenciais-bento':
+              case 'sec-vantagens-mercado':
                 return <PorQueEscolherSection key={section.id} variante={section.variante} />
+
+              case 'sec-promocao-destaque':
+              case 'sec-banner-promo':
+                return (
+                  <PromocaoDestaqueSection
+                    key={section.id}
+                    title={section.title}
+                    description={section.description}
+                    variante={section.variante}
+                  />
+                )
 
               case 'sec-pronto-mudar-curso':
                 return <ProntoMudarCursoSection key={section.id} variante={section.variante} />
@@ -253,6 +287,33 @@ export default function HomePublica() {
                 )
 
               default:
+                if (section.title?.toLowerCase().includes('histórias de quem estuda')) {
+                  return (
+                    <HistoriasSection
+                      key={section.id}
+                      historias={historias}
+                      title={section.title}
+                      description={section.description}
+                      variante={section.variante}
+                    />
+                  )
+                }
+                if (section.title?.toLowerCase().includes('promoção em destaque')) {
+                  return (
+                    <PromocaoDestaqueSection
+                      key={section.id}
+                      title={section.title}
+                      description={section.description}
+                      variante={section.variante}
+                    />
+                  )
+                }
+                if (section.title?.toLowerCase().includes('por que escolher')) {
+                  return <PorQueEscolherSection key={section.id} variante={section.variante} />
+                }
+                if (section.title?.toLowerCase().includes('mudarcurso em números')) {
+                  return <MudarcursoNumerosSection key={section.id} variante={section.variante} />
+                }
                 // Se for Custom com link ou outra Nativa
                 return <GenericSectionBlock key={section.id} section={section} />
             }
@@ -707,62 +768,161 @@ function MudarcursoNumerosSection({ variante }: { variante: string }) {
   )
 }
 
-function DepoimentosSection({ variante }: { variante: string }) {
-  const depoimentos = [
-    {
-      nome: 'Janete Silva',
-      curso: 'Informática Essencial',
-      texto:
-        'Consegui meu primeiro emprego no escritório depois de aprender Excel e Word na prática pela MudarCurso. Recomendo demais!',
-      nota: 5,
-    },
-    {
-      nome: 'Carlos Eduardo',
-      curso: 'Formação SERPRÓ',
-      texto:
-        'Aulas diretas ao ponto, com materiais incríveis e professores que tiram dúvidas de verdade. A melhor plataforma.',
-      nota: 5,
-    },
-    {
-      nome: 'Mariana Costa',
-      curso: 'Design Gráfico Comercial',
-      texto:
-        'Hoje atuo como freelancer criando peças para o comércio da minha cidade. O suporte fez toda a diferença.',
-      nota: 5,
-    },
-  ]
+function HistoriasSection({
+  historias,
+  title,
+  description,
+  variante,
+}: {
+  historias: HistoriaItem[]
+  title?: string
+  description?: string
+  variante: string
+}) {
+  const displayHistorias = historias && historias.length > 0 ? historias : DEFAULT_HISTORIAS
 
   return (
     <section className="mx-auto max-w-7xl px-4 sm:px-6">
-      <div className="text-center max-w-xl mx-auto mb-10">
+      <div className="text-center max-w-2xl mx-auto mb-10">
         <span className="text-xs font-black uppercase tracking-wider text-violet-600">
-          Comunidade Ativa
+          Comunidade & Depoimentos Reais
         </span>
         <h2 className="text-2xl sm:text-3xl font-black text-violet-950 tracking-tight mt-1">
-          O que dizem os nossos alunos
+          {title || 'Histórias de quem estuda no Brasil'}
         </h2>
+        <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
+          {description && !description.includes('Histórias de quem estuda')
+            ? description
+            : 'Conheça estudantes reais que transformaram sua rotina e carreira com os cursos práticos da MudarCurso.'}
+        </p>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-3">
-        {depoimentos.map((d) => (
-          <div
-            key={d.nome}
-            className="rounded-3xl border border-violet-100 bg-white p-6 shadow-sm flex flex-col justify-between"
-          >
-            <div>
-              <div className="flex items-center gap-1 text-amber-500 mb-3">
-                {Array.from({ length: d.nota }).map((_, i) => (
-                  <Star key={i} className="h-3.5 w-3.5 fill-amber-500" />
-                ))}
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {displayHistorias.map((h, idx) => {
+          const hasSalario = Boolean(
+            (h.salarioAntes && h.salarioAntes.trim()) ||
+            (h.salarioDepois && h.salarioDepois.trim()),
+          )
+
+          const initials = (h.nome || 'MC')
+            .split(' ')
+            .map((p) => p[0])
+            .filter(Boolean)
+            .slice(0, 2)
+            .join('')
+            .toUpperCase()
+
+          return (
+            <div
+              key={h.id || idx}
+              className="rounded-3xl border border-violet-100 bg-white p-6 shadow-sm flex flex-col justify-between hover:shadow-md transition hover:border-violet-300"
+            >
+              <div>
+                <div className="flex items-center gap-1 text-amber-500 mb-3">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="h-3.5 w-3.5 fill-amber-500" />
+                  ))}
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed italic">"{h.depoimento}"</p>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed italic">"{d.texto}"</p>
+
+              <div className="mt-6 pt-4 border-t border-violet-100 space-y-3">
+                {/* Salário exibido elegantemente APENAS se preenchido */}
+                {hasSalario && (
+                  <div className="flex items-center justify-between text-[11px] bg-emerald-50 text-emerald-800 font-bold px-2.5 py-1.5 rounded-xl border border-emerald-100">
+                    <span className="text-muted-foreground font-normal">
+                      {h.salarioAntes || 'Início'}
+                    </span>
+                    <span>→</span>
+                    <span>{h.salarioDepois}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-3">
+                  {h.fotoUrl ? (
+                    <img
+                      src={h.fotoUrl}
+                      alt={h.nome}
+                      className="h-10 w-10 rounded-full object-cover ring-2 ring-violet-200"
+                      onError={(e) => {
+                        // Fallback em caso de erro na imagem
+                        ;(e.target as HTMLElement).style.display = 'none'
+                      }}
+                    />
+                  ) : (
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-tr from-violet-600 to-purple-600 text-white font-black text-xs ring-2 ring-violet-200 shrink-0">
+                      {initials}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <strong className="block text-xs font-black text-violet-950 truncate">
+                      {h.nome}
+                    </strong>
+                    <span className="block text-[11px] text-violet-700 font-bold truncate">
+                      {h.curso}
+                    </span>
+                    <span className="block text-[10px] text-muted-foreground truncate">
+                      {h.cidade}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="mt-6 pt-4 border-t border-violet-100">
-              <strong className="block text-xs font-black text-violet-950">{d.nome}</strong>
-              <span className="text-[11px] text-muted-foreground">{d.curso}</span>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function PromocaoDestaqueSection({
+  title,
+  description,
+  variante,
+}: {
+  title?: string
+  description?: string
+  variante: string
+}) {
+  return (
+    <section className="mx-auto max-w-7xl px-4 sm:px-6">
+      <div className="relative overflow-hidden rounded-3xl sm:rounded-[2.5rem] bg-gradient-to-r from-pink-600 via-rose-600 to-amber-600 p-8 sm:p-12 text-white shadow-xl">
+        <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6">
+          <div className="space-y-3 max-w-2xl text-center lg:text-left">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1 text-xs font-black text-white backdrop-blur-md">
+              <Flame className="h-4 w-4 text-amber-300" />
+              <span>OFERTA ESPECIAL POR TEMPO LIMITADO</span>
             </div>
+            <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
+              {title || '🔥 Promoção em destaque: Transforme sua Carreira'}
+            </h2>
+            <p className="text-xs sm:text-sm text-pink-50 leading-relaxed max-w-xl">
+              {description && !description.includes('Promoção em destaque')
+                ? description
+                : 'Garanta sua matrícula com até 50% de desconto no Método SERPRÓ Conectinove. Acesso vitalício a materiais exclusivos, certificados reconhecidos e comunidade interativa de alunos.'}
+            </p>
           </div>
-        ))}
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0">
+            <Link to="/curso/serpro">
+              <Button
+                size="lg"
+                className="rounded-2xl bg-white hover:bg-pink-50 text-pink-900 font-black text-sm px-8 shadow-lg h-12 gap-2"
+              >
+                Aproveitar Desconto <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+            <Link to="/catalogo">
+              <Button
+                size="lg"
+                variant="outline"
+                className="rounded-2xl border-white/30 bg-white/10 text-white hover:bg-white/20 font-bold text-sm px-6 h-12 backdrop-blur-sm"
+              >
+                Ver Todas as Ofertas
+              </Button>
+            </Link>
+          </div>
+        </div>
       </div>
     </section>
   )

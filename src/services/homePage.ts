@@ -254,66 +254,80 @@ const SETTING_KEY_HISTORIAS = 'home_historias_settings'
 
 export const DEFAULT_LOGIN_CARDS: LoginCardItem[] = [
   {
-    id: 'card-1',
-    title: 'Aulas ao Vivo & Interativas',
+    id: 'card-login-1',
+    title: 'Planner 360 de Estudos',
     subtitle:
-      'Conecte-se com professores do Método SERPRÓ Conectinove e tire dúvidas em tempo real.',
-    badge: 'SERPRÓ 360',
-    icon: '🚀',
-    imageUrl: 'https://img.usecurling.com/p/600/400?q=classroom+learning',
+      'Plano de estudos prático com metas diárias, ofensiva de disciplina e ganho de XP a cada conquista.',
+    badge: 'Método exclusivo',
+    icon: '🧭',
+    imageUrl: 'https://img.usecurling.com/p/600/400?q=study+planner+calendar',
   },
   {
-    id: 'card-2',
-    title: 'Certificados Válidos em Todo o Brasil',
-    subtitle: 'Emissão ágil com QR Code verificador e registro de horas complementares.',
-    badge: 'Reconhecido',
+    id: 'card-login-2',
+    title: 'Comunidade viva',
+    subtitle:
+      'Feed interativo, grupos temáticos de estudo e encontros ao vivo com professores e colegas.',
+    badge: 'Alunos e professores',
+    icon: '👥',
+    imageUrl: 'https://img.usecurling.com/p/600/400?q=students+community+classroom',
+  },
+  {
+    id: 'card-login-3',
+    title: 'Certificação reconhecida',
+    subtitle:
+      'Certificado com código validador oficial, carga horária comprovada e suporte até a sua colocação.',
+    badge: 'Certificado MEC',
     icon: '📜',
-    imageUrl: 'https://img.usecurling.com/p/600/400?q=certificate+graduation',
-  },
-  {
-    id: 'card-3',
-    title: 'Comunidade & Duelos de XP',
-    subtitle:
-      'Ganhe pontos, suba no ranking semanal e troque conquistas por recompensas exclusivas.',
-    badge: 'Gamificação',
-    icon: '🏆',
-    imageUrl: 'https://img.usecurling.com/p/600/400?q=team+community',
+    imageUrl: 'https://img.usecurling.com/p/600/400?q=certificate+diploma+graduation',
   },
 ]
 
 export const DEFAULT_HISTORIAS: HistoriaItem[] = [
   {
-    id: 'hist-1',
-    nome: 'Janete Silva',
-    curso: 'Informática Essencial Completa',
-    cidade: 'Rolim de Moura / RO',
+    id: 'hist-janete-muller',
+    nome: 'Janete Muller',
+    curso: 'Informática para Concursos',
+    cidade: 'Rolim de Moura - RO',
     depoimento:
-      'Consegui meu primeiro emprego no escritório depois de dominar Excel e rotinas administrativas no Método SERPRÓ. Mudou completamente a renda da minha família!',
-    salarioAntes: 'Sem renda fixa',
-    salarioDepois: 'R$ 2.400 / mês',
-    fotoUrl: 'https://img.usecurling.com/ppl/medium?gender=female&seed=101',
+      'A metodologia Planner 360 e o suporte das aulas ao vivo organizaram minha rotina de estudos do zero. Hoje consigo estudar com consistência e dominar cada matéria com muita segurança.',
+    salarioAntes: '',
+    salarioDepois: '',
+    fotoUrl:
+      '/api/files/_pb_users_auth_/y0t9e8lnmkq4e86/captura_de_tela_2026_10_11_a_s_22_56_by972sl2mo.00.png',
   },
   {
-    id: 'hist-2',
-    nome: 'Carlos Eduardo',
-    curso: 'Web Design & Front-end Moderno',
-    cidade: 'Cacoal / RO',
+    id: 'hist-janete-h',
+    nome: 'Janete H.',
+    curso: 'Redação Nota 1000',
+    cidade: 'Rolim de Moura - RO',
     depoimento:
-      'Comecei do absoluto zero e criei portfólio já nas primeiras semanas. Hoje atuo como freelancer criando sites comerciais para empresas de todo o estado.',
-    salarioAntes: 'R$ 1.320 / mês',
-    salarioDepois: 'R$ 4.200 / mês',
-    fotoUrl: 'https://img.usecurling.com/ppl/medium?gender=male&seed=202',
+      'O acompanhamento dos professores e as correções detalhadas destravaram minha escrita já nos primeiros módulos. A comunidade ativa faz toda a diferença para manter a motivação em alta.',
+    salarioAntes: '',
+    salarioDepois: '',
+    fotoUrl:
+      '/api/files/_pb_users_auth_/9yisnjp9824mfgz/1784470967611_ajwfqv_post_ig_1784442398598_wkvjehnbl9.png',
   },
   {
-    id: 'hist-3',
-    nome: 'Mariana Costa',
-    curso: 'Design Gráfico Comercial',
-    cidade: 'Ji-Paraná / RO',
+    id: 'hist-ana-silva',
+    nome: 'Ana da Silva Albuquerque',
+    curso: 'Preparatório Bancário',
+    cidade: 'Rolim de Moura - RO',
     depoimento:
-      'O suporte dos professores e a comunidade me deram a segurança que faltava. Em 3 meses já estava com clientes fixos de social media.',
-    salarioAntes: 'R$ 1.200 / mês',
-    salarioDepois: 'R$ 3.800 / mês',
-    fotoUrl: 'https://img.usecurling.com/ppl/medium?gender=female&seed=303',
+      'Conteúdo direto ao ponto, com exercícios reais e simulados que refletem exatamente as provas. A flexibilidade de rever as aulas gravadas me permitiu conciliar trabalho e estudo.',
+    salarioAntes: '',
+    salarioDepois: '',
+    fotoUrl: '',
+  },
+  {
+    id: 'hist-patricia',
+    nome: 'Patrícia',
+    curso: 'Microsoft Word',
+    cidade: 'Rolim de Moura - RO',
+    depoimento:
+      'Aprendi desde a formatação profissional de documentos até mala direta e automações práticas para o dia a dia corporativo. Uma formação prática que me deu autonomia imediata.',
+    salarioAntes: '',
+    salarioDepois: '',
+    fotoUrl: '',
   },
 ]
 

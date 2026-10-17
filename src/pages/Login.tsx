@@ -24,6 +24,7 @@ import pb from '@/lib/pocketbase/client'
 import type { ReferralLookupResult } from '@/types/community'
 import { Gift } from 'lucide-react'
 import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
+import { getHomePageLoginCards, type LoginCardItem, DEFAULT_LOGIN_CARDS } from '@/services/homePage'
 
 export default function Login() {
   const { user, loading, login, signUp } = useAuth()
@@ -39,9 +40,24 @@ export default function Login() {
   const [generalError, setGeneralError] = useState('')
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
 
+  // Cards configuráveis do login via app_settings
+  const [loginCards, setLoginCards] = useState<LoginCardItem[]>(DEFAULT_LOGIN_CARDS)
+
   // Suporte a código de indicação via URL (?ref=CODIGO)
   const [refCode, setRefCode] = useState('')
   const [referrerInfo, setReferrerInfo] = useState<ReferralLookupResult | null>(null)
+
+  useEffect(() => {
+    getHomePageLoginCards()
+      .then((cards) => {
+        if (cards && cards.length > 0) {
+          setLoginCards(cards)
+        }
+      })
+      .catch((err) => {
+        console.warn('Erro ao carregar cards do login:', err)
+      })
+  }, [])
 
   useEffect(() => {
     const params = new URLSearchParams(location.search)
@@ -202,14 +218,27 @@ export default function Login() {
               comunidade ativa para acelerar a sua evolução profissional.
             </p>
             <div className="mt-10 grid gap-3 sm:grid-cols-3">
-              {[
-                ['⚡', 'Renda Criativa'],
-                ['👥', 'Comunidade'],
-                ['🎯', 'Novas Rotas'],
-              ].map(([icon, label]) => (
-                <div className="login-benefit border-white/10 bg-white/5 text-white" key={label}>
-                  <span>{icon}</span>
-                  <span className="font-bold text-xs">{label}</span>
+              {loginCards.map((card, idx) => (
+                <div
+                  className="login-benefit border-white/10 bg-white/5 text-white flex flex-col justify-between hover:bg-white/10 transition p-3.5"
+                  key={card.id || idx}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xl">{card.icon || '🚀'}</span>
+                      {card.badge && (
+                        <span className="rounded-full bg-pink-500/20 px-2 py-0.5 text-[9px] font-black text-pink-300 border border-pink-500/30">
+                          {card.badge}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-bold text-xs text-white leading-tight">{card.title}</h3>
+                  </div>
+                  {card.subtitle && (
+                    <p className="mt-2 text-[11px] text-[#C4B5FD] leading-snug line-clamp-2">
+                      {card.subtitle}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
