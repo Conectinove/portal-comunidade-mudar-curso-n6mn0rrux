@@ -110,6 +110,7 @@ function RouteTitleManager() {
 import { initMenuLayout } from '@/services/portfolio'
 const PortfolioPublicView = lazy(() => import('@/pages/PortfolioPublicView'))
 const TypingLabPage = lazy(() => import('@/pages/TypingLab'))
+const SitemapRedirect = lazy(() => import('@/pages/SitemapRedirect'))
 
 export default function App() {
   useEffect(() => {
@@ -148,6 +149,7 @@ export default function App() {
               <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
               <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
               <Route path="/lp/:slug" element={<LandingPagePublicView />} />
+              <Route path="/sitemap.xml" element={<SitemapRedirect />} />
               <Route path="/pesquisa/:id" element={<PesquisaPublicaView />} />
               <Route path="/p/:slug" element={<PostPublicView />} />
               <Route path="/comunidade/post/:slug" element={<PostPublicView />} />

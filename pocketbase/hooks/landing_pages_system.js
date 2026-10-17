@@ -459,3 +459,64 @@ cronAdd('landing-followup-sequences-runner', '0 */6 * * *', () => {
     console.log('Erro geral no cron landing-followup-sequences-runner:', String(globalErr))
   }
 })
+
+// 5. ENDPOINT PÚBLICO: sitemap.xml com páginas de vendas publicadas e cursos
+routerAdd('GET', '/backend/v1/sitemap.xml', (e) => {
+  try {
+    const domain = 'https://www.mudarcurso.com.br'
+    let xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+
+    // Páginas institucionais fixas
+    const staticRoutes = [
+      { loc: '/', priority: '1.0', changefreq: 'daily' },
+      { loc: '/catalogo', priority: '0.9', changefreq: 'daily' },
+      { loc: '/carreiras', priority: '0.8', changefreq: 'weekly' },
+      { loc: '/certificados', priority: '0.7', changefreq: 'monthly' },
+    ]
+
+    for (const r of staticRoutes) {
+      xml += '  <url>\n'
+      xml += '    <loc>' + domain + r.loc + '</loc>\n'
+      xml += '    <changefreq>' + r.changefreq + '</changefreq>\n'
+      xml += '    <priority>' + r.priority + '</priority>\n'
+      xml += '  </url>\n'
+    }
+
+    // Landing pages publicadas (apenas com robots indexável)
+    try {
+      const landings = $app.findRecordsByFilter(
+        'landing_pages',
+        "status = 'publicada'",
+        '-updated',
+        500,
+        0,
+      )
+
+      for (const lp of landings) {
+        const slug = lp.getString('slug')
+        const robots = lp.getString('robots') || ''
+        if (robots.indexOf('noindex') !== -1) continue
+
+        const updated = lp.getString('updated') || new Date().toISOString()
+        const lastMod = updated.split('T')[0] || updated.split(' ')[0]
+
+        xml += '  <url>\n'
+        xml += '    <loc>' + domain + '/lp/' + slug + '</loc>\n'
+        xml += '    <lastmod>' + lastMod + '</lastmod>\n'
+        xml += '    <changefreq>weekly</changefreq>\n'
+        xml += '    <priority>0.9</priority>\n'
+        xml += '  </url>\n'
+      }
+    } catch (lpErr) {
+      console.log('Aviso ao consultar landing pages para sitemap:', String(lpErr))
+    }
+
+    xml += '</urlset>'
+
+    return e.string(200, xml, 'application/xml; charset=utf-8')
+  } catch (err) {
+    console.log('Erro ao gerar sitemap:', String(err && (err.message || err)))
+    return e.badRequestError('Erro ao gerar sitemap.')
+  }
+})

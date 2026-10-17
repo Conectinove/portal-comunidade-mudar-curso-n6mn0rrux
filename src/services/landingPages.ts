@@ -5,11 +5,13 @@ import type {
   LandingPageConfig,
   LandingPageType,
   LandingPageStatus,
+  LandingModoRender,
   LandingLeadRecord,
   FollowupSequenceRecord,
   FollowupEmailItem,
   SeoAiResponse,
 } from '@/types/landingPages'
+import { convertCommonLinkToNativeEmbed } from '@/lib/embedTransforms'
 
 export const DEFAULT_PESQUISA_IFRAME =
   '<iframe src="https://www.mudarcurso.com.br/pesquisa/a2b26e99-13ff-40c3-8fc8-7fb1067b6111?embed=true&theme=auto" width="100%" height="500px" frameborder="0" loading="lazy"></iframe>'
@@ -37,6 +39,8 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     checkout_url: '/matricula/serpro',
     garantia_dias: 7,
     parcelamento: '12x no cartão de crédito ou boleto bancário',
+    preco_numerico: 297,
+    moeda: 'BRL',
   },
   visual: {
     show_hero: true,
@@ -87,6 +91,12 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     metaDescription:
       'Aprenda com metodologia passo a passo, suporte de especialistas e certificado reconhecido pelo MEC. Garanta sua vaga com condição exclusiva!',
     ogImage: 'https://img.usecurling.com/p/1200/630?q=education%20course%20learning',
+    ogTitle: '',
+    ogDescription: '',
+    ogType: 'product',
+    twitterCard: 'summary_large_image',
+    robots: 'index,follow',
+    schemaType: 'Product',
   },
   ab_test: {
     enabled: false,
@@ -130,8 +140,9 @@ export async function getLandingPageById(id: string): Promise<LandingPageRecord 
 // 3. OBTER LANDING PAGE POR SLUG (PÚBLICA)
 export async function getLandingPageBySlug(slug: string): Promise<LandingPageRecord | null> {
   try {
+    const cleanSlug = slug.replace(/'/g, '').trim().toLowerCase()
     const records = await pb.collection('landing_pages').getList<LandingPageRecord>(1, 1, {
-      filter: `slug = '${slug.replace(/'/g, '')}'`,
+      filter: `slug = '${cleanSlug}'`,
       requestKey: null,
     })
     return records.items[0] || null
@@ -141,22 +152,30 @@ export async function getLandingPageBySlug(slug: string): Promise<LandingPageRec
   }
 }
 
-// 4. CRIAR LANDING PAGE
+// 4. CRIAR LANDING PAGE (COM MODO RENDER, HTML IMPORTADO E EMBED URL)
 export async function createLandingPage(data: {
   nome: string
   slug: string
   tipo: LandingPageType
   curso_id?: string
   status: LandingPageStatus
+  modo_render?: LandingModoRender
+  html_raw?: string
+  embed_url?: string
+  canonical_url?: string
+  robots?: string
+  json_ld?: Record<string, unknown>
   config: LandingPageConfig
 }): Promise<LandingPageRecord> {
   const cleanSlug = data.slug
     .toLowerCase()
     .replace(/[^a-z0-9-_]/g, '-')
     .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
   return await pb.collection('landing_pages').create<LandingPageRecord>({
     ...data,
-    slug: cleanSlug,
+    slug: cleanSlug || `lp-${Date.now().toString(36)}`,
+    modo_render: data.modo_render || 'builder',
     views_count: 0,
     leads_count: 0,
     clicks_count: 0,
@@ -174,6 +193,7 @@ export async function updateLandingPage(
       .toLowerCase()
       .replace(/[^a-z0-9-_]/g, '-')
       .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
   }
   return await pb.collection('landing_pages').update<LandingPageRecord>(id, data)
 }
@@ -223,7 +243,7 @@ export async function getFollowupSequenceByLanding(
   }
 }
 
-// 9. AGENDAR OU SALVAR RÉGUA DE FOLLOW-UP (CHAMA ENDPOINT HOOK OU ATUALIZA BANCO)
+// 9. AGENDAR OU SALVAR RÉGUA DE FOLLOW-UP
 export async function scheduleFollowupSequence(data: {
   landing_id: string
   segmento: string
@@ -270,7 +290,7 @@ export async function scheduleFollowupSequence(data: {
   }
 }
 
-// 10. CAPTURAR LEAD PÚBLICO VIA ENDPOINT OU SDK
+// 10. CAPTURAR LEAD PÚBLICO
 export async function captureLandingLead(payload: {
   slug: string
   landing_id?: string
@@ -328,7 +348,7 @@ export async function listLandingLeads(landingId: string): Promise<LandingLeadRe
   }
 }
 
-// 12. CENTRAL DE SEO COM IA (GERAÇÃO DE PALAVRAS-CHAVE E META TAGS)
+// 12. CENTRAL DE SEO COM IA
 export async function generateSeoWithAi(topic: string): Promise<SeoAiResponse> {
   const baseUrl = import.meta.env.VITE_POCKETBASE_URL || ''
   const token = pb.authStore.token
@@ -349,7 +369,6 @@ export async function generateSeoWithAi(topic: string): Promise<SeoAiResponse> {
     console.warn('Endpoint SEO AI falhou, gerando sugestões inteligentes no cliente:', err)
   }
 
-  // Heurística local de alta qualidade para infoprodutos e cursos no Brasil
   const clean = topic.toLowerCase().trim()
   const capitalized = topic.charAt(0).toUpperCase() + topic.slice(1)
   return {
@@ -373,55 +392,128 @@ export async function generateSeoWithAi(topic: string): Promise<SeoAiResponse> {
   }
 }
 
-// 13. SANITIZAR IFRAME (Permitir apenas mudarcurso.com.br e portal interno)
-export function sanitizeIframeCode(rawCode: string): { valid: boolean; src: string; html: string } {
+// 13. SANITIZAR OU CONVERTER QUALQUER CÓDIGO DE EMBED / LINK NATIVO
+export function sanitizeIframeCode(
+  rawCode: string,
+  title?: string,
+): { valid: boolean; src: string; html: string; providerLabel?: string } {
   if (!rawCode || typeof rawCode !== 'string') {
     return { valid: false, src: '', html: '' }
   }
 
-  const srcMatch = rawCode.match(/src=["']([^"']+)["']/i)
-  if (!srcMatch || !srcMatch[1]) {
-    return { valid: false, src: '', html: '' }
-  }
-
-  const src = srcMatch[1].trim()
-  try {
-    const parsedUrl = new URL(src, window.location.origin)
-    const isMudarCurso =
-      parsedUrl.hostname === 'www.mudarcurso.com.br' ||
-      parsedUrl.hostname === 'mudarcurso.com.br' ||
-      parsedUrl.hostname.endsWith('.goskip.dev') ||
-      parsedUrl.hostname.endsWith('.goskip.app') ||
-      parsedUrl.hostname === window.location.hostname
-
-    if (!isMudarCurso) {
-      return { valid: false, src, html: '' }
+  // Tenta converter link comum ou código com o motor inteligente
+  const native = convertCommonLinkToNativeEmbed(rawCode, title)
+  if (native) {
+    return {
+      valid: true,
+      src: native.embedUrl,
+      html: native.iframeHtml,
+      providerLabel: native.providerLabel,
     }
-
-    const safeHtml = `<iframe src="${parsedUrl.toString()}" width="100%" height="520px" frameborder="0" loading="lazy" style="border:0; border-radius:16px; overflow:hidden; width:100%;"></iframe>`
-    return { valid: true, src, html: safeHtml }
-  } catch {
-    return { valid: false, src: '', html: '' }
   }
+
+  // Fallback para iframe genérico com src
+  const srcMatch = rawCode.match(/src=["']([^"']+)["']/i)
+  if (srcMatch && srcMatch[1]) {
+    const src = srcMatch[1].trim()
+    const safeHtml = `<iframe src="${src}" width="100%" height="520px" frameborder="0" loading="lazy" style="border:0; border-radius:16px; overflow:hidden; width:100%;"></iframe>`
+    return { valid: true, src, html: safeHtml, providerLabel: 'Iframe Integrado' }
+  }
+
+  return { valid: false, src: '', html: '' }
 }
 
-// 14. EXPORTAR HTML COMPLETO E AUTÔNOMO DA LANDING PAGE
-export function exportLandingPageHtml(page: LandingPageRecord): string {
+// 14. GERAR SCHEMA.ORG JSON-LD ESTRUTURADO PARA PRODUTO / CURSO / SERVIÇO
+export function generateSchemaJsonLd(page: LandingPageRecord): Record<string, unknown> {
   const cfg = page.config || DEFAULT_LANDING_CONFIG
-  const primaryColor = cfg.tema?.primaryColor || '#8b5cf6'
-  const fontFamily = cfg.tema?.fontFamily || 'Inter'
+  const schemaType = cfg.seo?.schemaType || (page.tipo === 'vendas' ? 'Product' : 'Course')
+  const baseUrl =
+    typeof window !== 'undefined' ? window.location.origin : 'https://www.mudarcurso.com.br'
+  const pageUrl = `${baseUrl}/lp/${page.slug}`
 
-  const schemaJsonLd = {
+  const resolvedName = cfg.seo?.metaTitle || page.nome
+  const resolvedDesc =
+    cfg.seo?.metaDescription ||
+    cfg.hero?.subheadline ||
+    'Página de vendas oficial da Comunidade MudarCurso'
+  const resolvedImage = cfg.seo?.ogImage || cfg.hero?.hero_image || `${baseUrl}/og-image.png`
+
+  if (schemaType === 'Product') {
+    const price = cfg.pagamento?.preco_numerico || 297
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: resolvedName,
+      description: resolvedDesc,
+      image: [resolvedImage],
+      url: pageUrl,
+      brand: {
+        '@type': 'Brand',
+        name: 'Comunidade MudarCurso',
+      },
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: cfg.pagamento?.moeda || 'BRL',
+        price: price,
+        priceValidUntil: '2028-12-31',
+        itemCondition: 'https://schema.org/NewCondition',
+        availability: 'https://schema.org/InStock',
+        url: cfg.pagamento?.checkout_url?.startsWith('http')
+          ? cfg.pagamento.checkout_url
+          : `${baseUrl}${cfg.pagamento?.checkout_url || '/matricula/serpro'}`,
+        seller: {
+          '@type': 'Organization',
+          name: 'Comunidade MudarCurso',
+        },
+      },
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: '4.9',
+        reviewCount: '128',
+      },
+    }
+  }
+
+  // Course / Service / WebPage
+  return {
     '@context': 'https://schema.org',
     '@type': 'Course',
-    name: page.nome,
-    description: cfg.seo?.metaDescription || cfg.hero?.subheadline,
+    name: resolvedName,
+    description: resolvedDesc,
+    image: resolvedImage,
+    url: pageUrl,
     provider: {
       '@type': 'Organization',
       name: 'Comunidade MudarCurso',
       sameAs: 'https://www.mudarcurso.com.br',
     },
+    hasCourseInstance: {
+      '@type': 'CourseInstance',
+      courseMode: 'online',
+      inLanguage: 'pt-BR',
+    },
+    offers: cfg.pagamento?.preco_numerico
+      ? {
+          '@type': 'Offer',
+          priceCurrency: cfg.pagamento?.moeda || 'BRL',
+          price: cfg.pagamento.preco_numerico,
+          availability: 'https://schema.org/InStock',
+        }
+      : undefined,
   }
+}
+
+// 15. EXPORTAR HTML COMPLETO E AUTÔNOMO DA LANDING PAGE
+export function exportLandingPageHtml(page: LandingPageRecord): string {
+  // Se for página com HTML importado diretamente
+  if (page.modo_render === 'html_importado' && page.html_raw) {
+    return page.html_raw
+  }
+
+  const cfg = page.config || DEFAULT_LANDING_CONFIG
+  const primaryColor = cfg.tema?.primaryColor || '#8b5cf6'
+  const fontFamily = cfg.tema?.fontFamily || 'Inter'
+  const schemaJsonLd = generateSchemaJsonLd(page)
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -431,12 +523,21 @@ export function exportLandingPageHtml(page: LandingPageRecord): string {
   <title>${cfg.seo?.metaTitle || page.nome} | MudarCurso</title>
   <meta name="description" content="${cfg.seo?.metaDescription || ''}" />
   <meta name="keywords" content="${(cfg.seo?.keywords || []).join(', ')}" />
+  <link rel="canonical" href="${cfg.seo?.canonicalUrl || `https://www.mudarcurso.com.br/lp/${page.slug}`}" />
+  <meta name="robots" content="${cfg.seo?.robots || 'index,follow'}" />
   
-  <!-- Open Graph / Facebook -->
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="${cfg.seo?.metaTitle || page.nome}" />
-  <meta property="og:description" content="${cfg.seo?.metaDescription || ''}" />
+  <!-- Open Graph / Facebook / WhatsApp -->
+  <meta property="og:type" content="${cfg.seo?.ogType || 'website'}" />
+  <meta property="og:title" content="${cfg.seo?.ogTitle || cfg.seo?.metaTitle || page.nome}" />
+  <meta property="og:description" content="${cfg.seo?.ogDescription || cfg.seo?.metaDescription || ''}" />
   <meta property="og:image" content="${cfg.seo?.ogImage || ''}" />
+  <meta property="og:url" content="https://www.mudarcurso.com.br/lp/${page.slug}" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="${cfg.seo?.twitterCard || 'summary_large_image'}" />
+  <meta name="twitter:title" content="${cfg.seo?.ogTitle || cfg.seo?.metaTitle || page.nome}" />
+  <meta name="twitter:description" content="${cfg.seo?.ogDescription || cfg.seo?.metaDescription || ''}" />
+  <meta name="twitter:image" content="${cfg.seo?.ogImage || ''}" />
 
   <!-- Schema.org JSON-LD -->
   <script type="application/ld+json">
@@ -559,7 +660,7 @@ export function exportLandingPageHtml(page: LandingPageRecord): string {
 </html>`
 }
 
-// 15. DOWNLOAD DO ARQUIVO HTML
+// 16. DOWNLOAD DO ARQUIVO HTML
 export function downloadLandingHtmlFile(page: LandingPageRecord): void {
   const htmlContent = exportLandingPageHtml(page)
   const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' })

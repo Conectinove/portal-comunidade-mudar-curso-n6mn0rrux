@@ -39,6 +39,9 @@ export function AdminLandingPagesTab() {
   const [searchTerm, setSearchTerm] = useState('')
   const [builderOpen, setBuilderOpen] = useState(false)
   const [editingLanding, setEditingLanding] = useState<LandingPageRecord | null>(null)
+  const [builderInitialModo, setBuilderInitialModo] = useState<
+    'builder' | 'html_importado' | 'embed_url'
+  >('builder')
   const [activeSubTab, setActiveSubTab] = useState<
     'paginas' | 'leads' | 'gerador_ia' | 'analytics' | 'otimizador_ia' | 'versoes' | 'incorporar'
   >('paginas')
@@ -59,8 +62,9 @@ export function AdminLandingPagesTab() {
     void loadPages()
   }, [])
 
-  const handleCreateNew = () => {
+  const handleCreateNew = (modo: 'builder' | 'html_importado' | 'embed_url' = 'builder') => {
     setEditingLanding(null)
+    setBuilderInitialModo(modo)
     setBuilderOpen(true)
   }
 
@@ -144,23 +148,31 @@ export function AdminLandingPagesTab() {
 
           <Button
             type="button"
-            onClick={handleCreateNew}
+            onClick={() => handleCreateNew('builder')}
             className="bg-purple-800 hover:bg-purple-900 text-white text-xs font-bold h-9 rounded-lg gap-1.5 shadow-sm"
           >
             <Plus className="w-4 h-4" />
-            Nova Landing Page
+            Nova Página
           </Button>
 
           <Button
             type="button"
             variant="outline"
-            onClick={() => {
-              handleCreateNew()
-            }}
+            onClick={() => handleCreateNew('html_importado')}
             className="border-white/30 text-white hover:bg-white/10 bg-transparent text-xs font-semibold h-9 rounded-lg gap-1.5"
           >
             <Upload className="w-4 h-4" />
             Importar HTML
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => handleCreateNew('embed_url')}
+            className="border-white/30 text-white hover:bg-white/10 bg-transparent text-xs font-semibold h-9 rounded-lg gap-1.5"
+          >
+            <Globe className="w-4 h-4" />
+            Importar Embed
           </Button>
         </div>
       </div>
@@ -322,7 +334,7 @@ export function AdminLandingPagesTab() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <button
               type="button"
-              onClick={handleCreateNew}
+              onClick={() => handleCreateNew('builder')}
               className="p-4 sm:p-5 rounded-2xl border border-purple-200 bg-white hover:bg-purple-50/40 hover:shadow-md transition-all text-left flex items-center justify-between cursor-pointer group"
             >
               <div className="flex items-center gap-3">
@@ -343,18 +355,18 @@ export function AdminLandingPagesTab() {
 
             <button
               type="button"
-              onClick={handleCreateNew}
+              onClick={() => handleCreateNew('html_importado')}
               className="p-4 sm:p-5 rounded-2xl border border-purple-200 bg-white hover:bg-purple-50/40 hover:shadow-md transition-all text-left flex items-center justify-between cursor-pointer group"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                   <FileCode className="w-5 h-5" />
                 </div>
                 <div>
                   <h4 className="font-extrabold text-slate-900 text-sm group-hover:text-purple-700">
                     Importar HTML
                   </h4>
-                  <p className="text-xs text-slate-500">Cole ou faça upload de código</p>
+                  <p className="text-xs text-slate-500">Cole código ou suba arquivo .html</p>
                 </div>
               </div>
               <span className="text-slate-400 group-hover:text-purple-600 text-lg font-bold">
@@ -364,18 +376,18 @@ export function AdminLandingPagesTab() {
 
             <button
               type="button"
-              onClick={handleCreateNew}
+              onClick={() => handleCreateNew('embed_url')}
               className="p-4 sm:p-5 rounded-2xl border border-purple-200 bg-white hover:bg-purple-50/40 hover:shadow-md transition-all text-left flex items-center justify-between cursor-pointer group"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
-                  <Layout className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                  <Globe className="w-5 h-5" />
                 </div>
                 <div>
                   <h4 className="font-extrabold text-slate-900 text-sm group-hover:text-purple-700">
-                    Página Personalizada
+                    Importar Página Embed
                   </h4>
-                  <p className="text-xs text-slate-500">Crie do zero com editor visual</p>
+                  <p className="text-xs text-slate-500">Servir URL externa na rota pública</p>
                 </div>
               </div>
               <span className="text-slate-400 group-hover:text-purple-600 text-lg font-bold">
@@ -413,7 +425,7 @@ export function AdminLandingPagesTab() {
                 <div className="p-8 text-center border-2 border-dashed border-slate-200 rounded-xl">
                   <p className="text-slate-500 text-sm mb-3">Nenhuma landing page encontrada.</p>
                   <Button
-                    onClick={handleCreateNew}
+                    onClick={() => handleCreateNew('builder')}
                     className="bg-purple-600 text-white font-bold text-xs"
                   >
                     + Criar Primeira Página
@@ -557,6 +569,7 @@ export function AdminLandingPagesTab() {
             open={builderOpen}
             onOpenChange={setBuilderOpen}
             initialLanding={editingLanding}
+            initialModoRender={builderInitialModo}
             onSaved={() => {
               void loadPages()
             }}

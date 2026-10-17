@@ -2,6 +2,7 @@
 
 export type LandingPageType = 'personalizada' | 'vendas' | 'leads' | 'webinar'
 export type LandingPageStatus = 'rascunho' | 'publicada'
+export type LandingModoRender = 'builder' | 'html_importado' | 'embed_url'
 
 export interface LandingHeroConfig {
   headline: string
@@ -25,6 +26,8 @@ export interface LandingPagamentoConfig {
   checkout_url?: string
   garantia_dias?: number
   parcelamento?: string
+  preco_numerico?: number // Para estruturação no Schema.org Offer/Price
+  moeda?: string // BRL
 }
 
 export interface LandingBenefitItem {
@@ -68,6 +71,14 @@ export interface LandingSeoConfig {
   metaTitle: string
   metaDescription: string
   ogImage: string
+  ogTitle?: string
+  ogDescription?: string
+  ogType?: 'website' | 'article' | 'product'
+  twitterCard?: 'summary' | 'summary_large_image'
+  canonicalUrl?: string
+  robots?: 'index,follow' | 'noindex,nofollow' | 'index,nofollow' | 'noindex,follow'
+  jsonLdCustom?: Record<string, unknown>
+  schemaType?: 'Product' | 'Course' | 'Service' | 'WebPage'
 }
 
 export interface LandingAbVariant {
@@ -88,6 +99,10 @@ export interface LandingEmbedItem {
   titulo: string
   codigo: string
   posicao: 'top' | 'middle' | 'bottom'
+  provider?: string
+  original_url?: string
+  aspect_ratio?: '16/9' | '4/3' | '1/1' | 'auto'
+  altura?: string
 }
 
 export interface LandingPageConfig {
@@ -109,6 +124,12 @@ export interface LandingPageRecord {
   tipo: LandingPageType
   curso_id?: string
   status: LandingPageStatus
+  modo_render?: LandingModoRender
+  html_raw?: string
+  embed_url?: string
+  canonical_url?: string
+  robots?: string
+  json_ld?: Record<string, unknown>
   config: LandingPageConfig
   views_count?: number
   leads_count?: number

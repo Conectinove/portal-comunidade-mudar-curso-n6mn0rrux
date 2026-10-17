@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T12:22:16.238Z",
+  "generatedAt": "2026-10-17T14:30:10.629Z",
   "collections": [
     {
       "name": "users",
@@ -6997,6 +6997,43 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "modo_render",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["builder", "html_importado", "embed_url"]
+        },
+        {
+          "name": "html_raw",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "embed_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "canonical_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "robots",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "json_ld",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

@@ -9,6 +9,7 @@ import {
   captureLandingLead,
   trackLandingInteraction,
   DEFAULT_LANDING_CONFIG,
+  generateSchemaJsonLd,
 } from '@/services/landingPages'
 import {
   CheckCircle2,
@@ -23,6 +24,9 @@ import {
   Lock,
   ArrowRight,
   Sparkles,
+  ExternalLink,
+  Globe,
+  Share2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -60,6 +64,86 @@ export default function LandingPagePublicView() {
     }
     void loadLanding()
   }, [slug])
+
+  // Injeção de Meta Tags de SEO Avançado, Open Graph, Twitter e Schema.org JSON-LD no <head>
+  useEffect(() => {
+    if (!landing) return
+
+    const cfg = landing.config || DEFAULT_LANDING_CONFIG
+    const pageTitle = cfg.seo?.metaTitle || `${landing.nome} | Comunidade MudarCurso`
+    const metaDesc =
+      cfg.seo?.metaDescription ||
+      cfg.hero?.subheadline ||
+      'Página de vendas oficial da Comunidade MudarCurso.'
+    const ogTitle = cfg.seo?.ogTitle || pageTitle
+    const ogDesc = cfg.seo?.ogDescription || metaDesc
+    const ogImage =
+      cfg.seo?.ogImage ||
+      cfg.hero?.hero_image ||
+      'https://img.usecurling.com/p/1200/630?q=education%20course'
+    const ogType = cfg.seo?.ogType || (landing.tipo === 'vendas' ? 'product' : 'website')
+    const twitterCard = cfg.seo?.twitterCard || 'summary_large_image'
+    const canonicalUrl = cfg.seo?.canonicalUrl || window.location.href
+    const robots = cfg.seo?.robots || landing.robots || 'index,follow'
+
+    // Atualiza title
+    document.title = pageTitle
+
+    // Helper para criar ou atualizar meta tag
+    const setMetaTag = (attribute: string, key: string, content: string) => {
+      let element = document.querySelector(`meta[${attribute}="${key}"]`)
+      if (!element) {
+        element = document.createElement('meta')
+        element.setAttribute(attribute, key)
+        document.head.appendChild(element)
+      }
+      element.setAttribute('content', content)
+    }
+
+    // Standard meta
+    setMetaTag('name', 'description', metaDesc)
+    setMetaTag('name', 'keywords', (cfg.seo?.keywords || []).join(', '))
+    setMetaTag('name', 'robots', robots)
+
+    // Open Graph
+    setMetaTag('property', 'og:title', ogTitle)
+    setMetaTag('property', 'og:description', ogDesc)
+    setMetaTag('property', 'og:image', ogImage)
+    setMetaTag('property', 'og:url', canonicalUrl)
+    setMetaTag('property', 'og:type', ogType)
+    setMetaTag('property', 'og:site_name', 'Comunidade MudarCurso')
+
+    // Twitter Card
+    setMetaTag('name', 'twitter:card', twitterCard)
+    setMetaTag('name', 'twitter:title', ogTitle)
+    setMetaTag('name', 'twitter:description', ogDesc)
+    setMetaTag('name', 'twitter:image', ogImage)
+
+    // Canonical link
+    let canonicalElem = document.querySelector('link[rel="canonical"]')
+    if (!canonicalElem) {
+      canonicalElem = document.createElement('link')
+      canonicalElem.setAttribute('rel', 'canonical')
+      document.head.appendChild(canonicalElem)
+    }
+    canonicalElem.setAttribute('href', canonicalUrl)
+
+    // Schema.org JSON-LD estruturado
+    const schemaObj = generateSchemaJsonLd(landing)
+    let scriptElem = document.querySelector('script[data-schema="landing-seo"]')
+    if (!scriptElem) {
+      scriptElem = document.createElement('script')
+      scriptElem.setAttribute('type', 'application/ld+json')
+      scriptElem.setAttribute('data-schema', 'landing-seo')
+      document.head.appendChild(scriptElem)
+    }
+    scriptElem.textContent = JSON.stringify(schemaObj)
+
+    return () => {
+      // Limpeza opcional na saída
+      scriptElem?.remove()
+    }
+  }, [landing])
 
   const handleSubmitLead = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -116,7 +200,7 @@ export default function LandingPagePublicView() {
         <div className="w-16 h-16 rounded-3xl bg-violet-100 text-violet-600 flex items-center justify-center mx-auto text-2xl font-black">
           404
         </div>
-        <h1 className="text-2xl font-black text-foreground">Landing Page Não Encontrada</h1>
+        <h1 className="text-2xl font-black text-foreground">Página de Vendas Não Encontrada</h1>
         <p className="text-xs text-muted-foreground max-w-sm">
           A página que você tentou acessar não existe ou ainda não foi publicada.
         </p>
@@ -129,6 +213,55 @@ export default function LandingPagePublicView() {
     )
   }
 
+  // CASO 1: MODO RENDER = HTML IMPORTADO
+  // Se o HTML tem <html> ou <body> completo, renderiza de forma fiel e isolada com iframe fullscreen responsivo (ou injeção segura)
+  if (landing.modo_render === 'html_importado' && landing.html_raw) {
+    return (
+      <div className="w-full min-h-screen flex flex-col bg-white">
+        <iframe
+          srcDoc={landing.html_raw}
+          title={landing.nome}
+          className="w-full flex-1 border-0 min-h-screen"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+        />
+      </div>
+    )
+  }
+
+  // CASO 2: MODO RENDER = EMBED_URL (PÁGINA EXTERNA EMBED INTEGRAL)
+  if (landing.modo_render === 'embed_url' && landing.embed_url) {
+    return (
+      <div className="w-full min-h-screen flex flex-col bg-slate-900">
+        <div className="py-2.5 px-4 bg-slate-950 text-white flex items-center justify-between text-xs border-b border-slate-800 shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="w-6 h-6 rounded-lg bg-violet-600 text-white font-black flex items-center justify-center text-xs">
+              M
+            </span>
+            <span className="font-bold text-slate-200">Comunidade MudarCurso</span>
+            <span className="text-slate-400 font-mono">/lp/{landing.slug}</span>
+          </div>
+          <a
+            href={landing.embed_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-violet-400 hover:text-white flex items-center gap-1 font-bold"
+          >
+            <span>Abrir original</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+        <iframe
+          src={landing.embed_url}
+          title={landing.nome}
+          className="w-full flex-1 border-0 min-h-[calc(100vh-42px)]"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+        />
+      </div>
+    )
+  }
+
+  // CASO 3: MODO RENDER = BUILDER VISUAL PADRÃO
   const cfg = landing.config || DEFAULT_LANDING_CONFIG
   const primaryColor = cfg.tema?.primaryColor || '#8b5cf6'
   const fontFamily = cfg.tema?.fontFamily || 'Inter'
@@ -176,7 +309,7 @@ export default function LandingPagePublicView() {
           </Link>
 
           <a
-            href="#cadastro"
+            href={cfg.pagamento?.checkout_url || '#cadastro'}
             className="text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-full text-white shadow-md hover:opacity-95 transition"
             style={{ backgroundColor: primaryColor }}
           >
@@ -207,7 +340,7 @@ export default function LandingPagePublicView() {
 
             <div className="pt-2">
               <a
-                href="#cadastro"
+                href={cfg.pagamento?.checkout_url || '#cadastro'}
                 className="inline-flex items-center gap-2 text-sm font-black uppercase tracking-wider px-8 py-4 rounded-full text-white shadow-xl hover:scale-[1.02] active:scale-[0.98] transition"
                 style={{ backgroundColor: primaryColor }}
               >
@@ -223,6 +356,33 @@ export default function LandingPagePublicView() {
                   alt={landing.nome}
                   className="w-full h-auto object-cover max-h-[420px]"
                 />
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* OFERTA & PREÇO (CASO CONFIGURE NA ABA PAGAMENTO) */}
+        {cfg.pagamento?.price_display && (
+          <section className="max-w-2xl mx-auto p-8 rounded-3xl bg-gradient-to-br from-violet-600 to-indigo-700 text-white shadow-2xl text-center space-y-4">
+            <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/20 text-white">
+              Condição Exclusiva da Comunidade
+            </span>
+            <div className="text-2xl sm:text-3xl font-black">{cfg.pagamento.price_display}</div>
+            {cfg.pagamento.parcelamento && (
+              <p className="text-xs text-purple-100 font-medium">{cfg.pagamento.parcelamento}</p>
+            )}
+            <div className="pt-2">
+              <a
+                href={cfg.pagamento?.checkout_url || '#cadastro'}
+                className="inline-block px-8 py-3.5 rounded-full bg-white text-purple-900 font-black text-xs uppercase tracking-wider shadow-lg hover:bg-purple-50 transition"
+              >
+                Garantir Minha Vaga com Desconto
+              </a>
+            </div>
+            {cfg.pagamento.garantia_dias && (
+              <div className="text-[11px] text-purple-200 flex items-center justify-center gap-1.5 pt-1">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Garantia incondicional de {cfg.pagamento.garantia_dias} dias</span>
               </div>
             )}
           </section>
@@ -407,14 +567,22 @@ export default function LandingPagePublicView() {
           </section>
         )}
 
-        {/* EMBEDS EXTERNOS (EX: PESQUISA MUDARCURSO) */}
+        {/* EMBEDS NATIVOS E INTEGRAÇÕES (YOUTUBE, INSTAGRAM, FORMS, SPOTIFY, ETC) */}
         {cfg.embeds && cfg.embeds.length > 0 && (
           <section className="space-y-6">
+            <div className="text-center space-y-1">
+              <h3 className="text-xl font-black text-violet-950">Conteúdos & Integrações</h3>
+            </div>
             {cfg.embeds.map((em) => (
               <div
                 key={em.id}
-                className="rounded-3xl overflow-hidden shadow-xl border-2 border-violet-100 bg-white p-4"
+                className="rounded-3xl overflow-hidden shadow-xl border-2 border-violet-100 bg-white p-4 sm:p-6"
               >
+                {em.titulo && (
+                  <h4 className="text-xs font-black text-violet-900 uppercase tracking-wider mb-3">
+                    {em.titulo}
+                  </h4>
+                )}
                 <div
                   dangerouslySetInnerHTML={{ __html: em.codigo }}
                   className="overflow-hidden rounded-2xl"

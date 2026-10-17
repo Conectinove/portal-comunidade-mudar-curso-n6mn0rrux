@@ -1,9 +1,34 @@
 // src/components/landing/LandingPageBuilderModal.tsx
-import { useState, useEffect } from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import React, { useState, useEffect, useRef } from 'react'
+import {
+  X,
+  Save,
+  Rocket,
+  Palette,
+  Eye,
+  Download,
+  Upload,
+  Globe,
+  Code,
+  Share2,
+  Sliders,
+  Sparkles,
+  Edit,
+  Layers,
+  Check,
+  Plus,
+  Trash2,
+  CreditCard,
+  Layout,
+  FileCode2,
+  ExternalLink,
+  Link2,
+} from 'lucide-react'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { Switch } from '@/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -11,36 +36,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
-import {
-  Settings,
-  Users,
-  CreditCard,
-  Layout,
-  Palette,
-  Code,
-  Globe,
-  Sliders,
-  Share2,
-  Download,
-  Eye,
-  EyeOff,
-  Sparkles,
-  Save,
-  Rocket,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  HelpCircle,
-  ExternalLink,
-  ChevronDown,
-  Edit,
-} from 'lucide-react'
+import { toast } from 'sonner'
+import pb from '@/lib/pocketbase/client'
 import type {
   LandingPageRecord,
   LandingPageConfig,
   LandingPageType,
   LandingPageStatus,
+  LandingModoRender,
   FollowupEmailItem,
 } from '@/types/landingPages'
 import {
@@ -48,34 +51,43 @@ import {
   DEFAULT_PESQUISA_IFRAME,
   createLandingPage,
   updateLandingPage,
-  exportLandingPageHtml,
   downloadLandingHtmlFile,
   sanitizeIframeCode,
   getFollowupSequenceByLanding,
 } from '@/services/landingPages'
-import pb from '@/lib/pocketbase/client'
-import { toast } from 'sonner'
-import { LandingSeoAiTab } from './LandingSeoAiTab'
+import { convertCommonLinkToNativeEmbed } from '@/lib/embedTransforms'
 import { LandingPageLivePreview } from './LandingPageLivePreview'
+import { LandingSeoAiTab } from './LandingSeoAiTab'
 import { FollowupPreviewModal } from './FollowupPreviewModal'
 
 interface LandingPageBuilderModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialLanding?: LandingPageRecord | null
-  onSaved?: (saved: LandingPageRecord) => void
+  initialModoRender?: LandingModoRender
+  onSaved?: (record: LandingPageRecord) => void
 }
 
-type TabKey = 'basico' | 'leads' | 'pagamento' | 'visual' | 'tema' | 'html' | 'seo' | 'ab' | 'embed'
+type BuilderTab =
+  | 'basico'
+  | 'modo_render'
+  | 'leads'
+  | 'pagamento'
+  | 'visual'
+  | 'tema'
+  | 'html'
+  | 'seo'
+  | 'ab'
+  | 'embed'
 
-export function LandingPageBuilderModal({
+export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = ({
   open,
   onOpenChange,
   initialLanding,
+  initialModoRender,
   onSaved,
-}: LandingPageBuilderModalProps) {
-  // Estado básico
-  const [activeTab, setActiveTab] = useState<TabKey>('basico')
+}) => {
+  const [activeTab, setActiveTab] = useState<BuilderTab>('basico')
   const [showPreview, setShowPreview] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -89,15 +101,26 @@ export function LandingPageBuilderModal({
   >([])
   const [config, setConfig] = useState<LandingPageConfig>(DEFAULT_LANDING_CONFIG)
 
-  // Modal de Régua de Follow-up (Captura 1)
+  // Modos avançados: builder vs html_importado vs embed_url
+  const [modoRender, setModoRender] = useState<LandingModoRender>('builder')
+  const [htmlRaw, setHtmlRaw] = useState<string>('')
+  const [embedUrl, setEmbedUrl] = useState<string>('')
+  const [canonicalUrl, setCanonicalUrl] = useState<string>('')
+  const [robots, setRobots] = useState<string>('index,follow')
+
+  // Modal de Régua de Follow-up
   const [followupModalOpen, setFollowupModalOpen] = useState(false)
   const [customEmails, setCustomEmails] = useState<FollowupEmailItem[]>([])
 
-  // Embed customizado
+  // Embed / Link nativo
   const [newEmbedTitle, setNewEmbedTitle] = useState('')
-  const [newEmbedCode, setNewEmbedCode] = useState(DEFAULT_PESQUISA_IFRAME)
+  const [newEmbedInput, setNewEmbedInput] = useState('')
+  const [nativeDetectedBadge, setNativeDetectedBadge] = useState<string | null>(null)
 
-  // Carregar cursos disponíveis para o dropdown "Vincular a Curso (opcional)"
+  // Input de arquivo HTML
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  // Carregar cursos disponíveis
   useEffect(() => {
     async function fetchCourses() {
       try {
@@ -125,6 +148,11 @@ export function LandingPageBuilderModal({
       setTipo(initialLanding.tipo || 'personalizada')
       setCursoId(initialLanding.curso_id || 'nenhum')
       setConfig(initialLanding.config || DEFAULT_LANDING_CONFIG)
+      setModoRender(initialLanding.modo_render || 'builder')
+      setHtmlRaw(initialLanding.html_raw || '')
+      setEmbedUrl(initialLanding.embed_url || '')
+      setCanonicalUrl(initialLanding.canonical_url || '')
+      setRobots(initialLanding.robots || 'index,follow')
 
       // Carregar sequência de follow-up se houver
       void (async () => {
@@ -139,9 +167,35 @@ export function LandingPageBuilderModal({
       setTipo('personalizada')
       setCursoId('nenhum')
       setConfig(DEFAULT_LANDING_CONFIG)
+      setModoRender(initialModoRender || 'builder')
+      setHtmlRaw('')
+      setEmbedUrl('')
+      setCanonicalUrl('')
+      setRobots('index,follow')
       setCustomEmails([])
+      if (initialModoRender === 'html_importado') {
+        setActiveTab('modo_render')
+      } else if (initialModoRender === 'embed_url') {
+        setActiveTab('modo_render')
+      } else {
+        setActiveTab('basico')
+      }
     }
-  }, [initialLanding, open])
+  }, [initialLanding, initialModoRender, open])
+
+  // Analisa link colado para sugerir provedor nativo
+  useEffect(() => {
+    if (newEmbedInput.trim()) {
+      const converted = convertCommonLinkToNativeEmbed(newEmbedInput, newEmbedTitle)
+      if (converted) {
+        setNativeDetectedBadge(converted.providerLabel)
+      } else {
+        setNativeDetectedBadge(null)
+      }
+    } else {
+      setNativeDetectedBadge(null)
+    }
+  }, [newEmbedInput, newEmbedTitle])
 
   // Gerador automático de slug
   const handleNameChange = (val: string) => {
@@ -158,6 +212,38 @@ export function LandingPageBuilderModal({
     }
   }
 
+  // Upload de arquivo .html
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (!file.name.endsWith('.html') && !file.name.endsWith('.htm')) {
+      toast.error('Selecione um arquivo .html válido!')
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = (ev) => {
+      const content = ev.target?.result as string
+      if (content) {
+        setHtmlRaw(content)
+        setModoRender('html_importado')
+        if (!pageName) {
+          const guessedName = file.name.replace(/\.html?$/i, '').replace(/[-_]/g, ' ')
+          setPageName(guessedName.charAt(0).toUpperCase() + guessedName.slice(1))
+          handleNameChange(guessedName)
+        }
+        toast.success(
+          `Arquivo ${file.name} importado com sucesso! Modo de exibição definido como HTML Importado.`,
+        )
+      }
+    }
+    reader.onerror = () => {
+      toast.error('Erro ao ler o arquivo HTML.')
+    }
+    reader.readAsText(file)
+  }
+
   // Salvar (Rascunho ou Publicada)
   const handleSave = async (status: LandingPageStatus) => {
     if (!pageName.trim()) {
@@ -171,6 +257,20 @@ export function LandingPageBuilderModal({
       return
     }
 
+    if (modoRender === 'html_importado' && !htmlRaw.trim()) {
+      toast.error(
+        'Você selecionou o modo "HTML Importado", mas nenhum HTML foi colado ou carregado!',
+      )
+      setActiveTab('modo_render')
+      return
+    }
+
+    if (modoRender === 'embed_url' && !embedUrl.trim()) {
+      toast.error('Você selecionou o modo "Página Embed", mas nenhuma URL externa foi fornecida!')
+      setActiveTab('modo_render')
+      return
+    }
+
     setIsSaving(true)
     try {
       const payload = {
@@ -179,6 +279,11 @@ export function LandingPageBuilderModal({
         tipo,
         curso_id: cursoId === 'nenhum' ? '' : cursoId,
         status,
+        modo_render: modoRender,
+        html_raw: htmlRaw,
+        embed_url: embedUrl.trim(),
+        canonical_url: canonicalUrl.trim(),
+        robots: robots.trim(),
         config,
       }
 
@@ -187,8 +292,8 @@ export function LandingPageBuilderModal({
         savedRecord = await updateLandingPage(initialLanding.id, payload)
         toast.success(
           status === 'publicada'
-            ? 'Landing page publicada com sucesso!'
-            : 'Rascunho salvo com sucesso!',
+            ? 'Landing page atualizada e publicada com sucesso!'
+            : 'Rascunho atualizado com sucesso!',
         )
       } else {
         savedRecord = await createLandingPage(payload)
@@ -219,6 +324,9 @@ export function LandingPageBuilderModal({
       tipo,
       curso_id: cursoId === 'nenhum' ? '' : cursoId,
       status: 'publicada',
+      modo_render: modoRender,
+      html_raw: htmlRaw,
+      embed_url: embedUrl,
       config,
       created: new Date().toISOString(),
       updated: new Date().toISOString(),
@@ -227,22 +335,50 @@ export function LandingPageBuilderModal({
     toast.success('Arquivo HTML exportado com sucesso!')
   }
 
-  // Adicionar Embed Iframe
+  // Adicionar Embed Nativo ou Iframe Seguro
   const handleAddEmbed = () => {
-    if (!newEmbedCode.trim()) {
-      toast.error('Cole o código do iframe.')
+    if (!newEmbedInput.trim()) {
+      toast.error('Cole um link ou código de iframe.')
       return
     }
 
-    const { valid, html } = sanitizeIframeCode(newEmbedCode)
+    // Tenta primeiro converter como link nativo inteligente (YouTube, Instagram, Tally, Spotify, Maps, etc.)
+    const converted = convertCommonLinkToNativeEmbed(newEmbedInput, newEmbedTitle)
+    if (converted) {
+      const newEmbed = {
+        id: `embed-${Date.now()}`,
+        titulo:
+          newEmbedTitle.trim() || converted.cardNativePreview?.title || converted.providerLabel,
+        codigo: converted.iframeHtml,
+        posicao: 'bottom' as const,
+        provider: converted.provider,
+        original_url: converted.originalUrl,
+        aspect_ratio: converted.aspectRatio,
+        altura: converted.defaultHeight,
+      }
+
+      setConfig((prev) => ({
+        ...prev,
+        embeds: [...(prev.embeds || []), newEmbed],
+      }))
+      setNewEmbedInput('')
+      setNewEmbedTitle('')
+      toast.success(`Embed nativo [${converted.providerLabel}] inserido com sucesso!`)
+      return
+    }
+
+    // Fallback do sanitizeIframeCode
+    const { valid, html, providerLabel } = sanitizeIframeCode(newEmbedInput, newEmbedTitle)
     if (!valid) {
-      toast.error('Por segurança, são permitidos apenas iframes do portal e de mudarcurso.com.br.')
+      toast.error(
+        'URL ou código de embed inválido. Certifique-se de colar uma URL HTTP/HTTPS ou tag <iframe>.',
+      )
       return
     }
 
     const newEmbed = {
       id: `embed-${Date.now()}`,
-      titulo: newEmbedTitle.trim() || 'Iframe Externo MudarCurso',
+      titulo: newEmbedTitle.trim() || providerLabel || 'Embed Integrado',
       codigo: html,
       posicao: 'bottom' as const,
     }
@@ -251,8 +387,9 @@ export function LandingPageBuilderModal({
       ...prev,
       embeds: [...(prev.embeds || []), newEmbed],
     }))
+    setNewEmbedInput('')
     setNewEmbedTitle('')
-    toast.success('Embed seguro adicionado com sucesso!')
+    toast.success('Embed adicionado com sucesso!')
   }
 
   const handleRemoveEmbed = (id: string) => {
@@ -263,11 +400,12 @@ export function LandingPageBuilderModal({
   }
 
   // Templates prontos
-  const handleApplyTemplate = (type: 'empreste-lucres' | 'vendas-curso' | 'captura-rapida') => {
+  const handleApplyTemplate = (type: 'empreste-lucres' | 'vendas-curso') => {
     if (type === 'empreste-lucres') {
       setPageName('EMPRESTE LUCRES')
       setSlug('e')
       setTipo('leads')
+      setModoRender('builder')
       setConfig({
         ...config,
         hero: {
@@ -290,7 +428,7 @@ export function LandingPageBuilderModal({
       })
       toast.success('Template EMPRESTE LUCRES aplicado!')
     } else {
-      toast.success('Template aplicado com sucesso!')
+      toast.success('Template aplicado!')
     }
   }
 
@@ -298,19 +436,22 @@ export function LandingPageBuilderModal({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-[96vw] w-[1500px] h-[92vh] max-h-[92vh] p-0 overflow-hidden rounded-3xl border-2 border-violet-100 shadow-2xl bg-white dark:bg-card flex flex-col">
-          {/* CABEÇALHO FIEL À CAPTURA 1 */}
+          {/* CABEÇALHO */}
           <div className="px-6 py-4 border-b border-purple-100 bg-white dark:bg-card dark:border-white/10 flex flex-wrap items-center justify-between gap-4 shrink-0">
             <div>
               <DialogTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
                 <Edit className="w-5 h-5 text-purple-600" />
-                <span>Editar Landing Page</span>
+                <span>
+                  {initialLanding ? 'Editar Página que Vende' : 'Criar Nova Página que Vende'}
+                </span>
               </DialogTitle>
               <p className="text-xs text-slate-500 mt-0.5 font-medium">
-                Atualize as configurações da sua página
+                Importe HTML, integre embeds com aparência nativa, configure SEO avançado e
+                personalize cada detalhe
               </p>
             </div>
 
-            {/* BOTÕES À DIREITA FIÉIS À CAPTURA 1 */}
+            {/* BOTÕES DE TOPO */}
             <div className="flex items-center gap-2">
               <Button
                 type="button"
@@ -331,7 +472,7 @@ export function LandingPageBuilderModal({
                 className="rounded-lg text-xs font-semibold border-purple-300 text-purple-700 hover:bg-purple-50 gap-1.5 h-9"
               >
                 <Eye className="h-3.5 w-3.5" />
-                Preview Ao Vivo
+                {showPreview ? 'Ocultar Preview' : 'Preview Ao Vivo'}
               </Button>
 
               <Button
@@ -342,7 +483,7 @@ export function LandingPageBuilderModal({
                 className="rounded-lg text-xs font-semibold border-purple-200 text-purple-600 hover:bg-purple-50 gap-1.5 h-9"
               >
                 <Download className="h-3.5 w-3.5" />
-                Exportar
+                Exportar HTML
               </Button>
 
               <Button
@@ -358,13 +499,13 @@ export function LandingPageBuilderModal({
 
           {/* CORPO: 2 COLUNAS (EDITOR À ESQUERDA, PREVIEW AO VIVO À DIREITA) */}
           <div className="flex-1 flex overflow-hidden">
-            {/* COLUNA ESQUERDA: EDITOR E ABAS */}
+            {/* COLUNA ESQUERDA */}
             <div
               className={`flex-1 flex flex-col border-r border-violet-100 dark:border-white/10 overflow-hidden ${
                 showPreview ? 'max-w-[55%]' : 'max-w-full'
               }`}
             >
-              {/* BARRA DE ABAS FIEL ÀS CAPTURAS: Básico, Leads, Pagamento, Visual, Tema, HTML, SEO, A/B, Embed */}
+              {/* BARRA DE ABAS */}
               <div className="px-6 py-2.5 border-b border-violet-100 bg-violet-50/40 dark:bg-white/[0.02] dark:border-white/10 flex items-center gap-1.5 overflow-x-auto shrink-0">
                 <button
                   type="button"
@@ -377,6 +518,19 @@ export function LandingPageBuilderModal({
                 >
                   ⚙ Básico
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('modo_render')}
+                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                    activeTab === 'modo_render'
+                      ? 'bg-violet-600 text-white shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <FileCode2 className="h-3 w-3" /> Importar HTML / Embed
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setActiveTab('leads')}
@@ -388,6 +542,7 @@ export function LandingPageBuilderModal({
                 >
                   ◎ Leads
                 </button>
+
                 <button
                   type="button"
                   onClick={() => setActiveTab('pagamento')}
@@ -399,6 +554,7 @@ export function LandingPageBuilderModal({
                 >
                   <CreditCard className="h-3 w-3" /> Pagamento
                 </button>
+
                 <button
                   type="button"
                   onClick={() => setActiveTab('visual')}
@@ -410,6 +566,7 @@ export function LandingPageBuilderModal({
                 >
                   <Layout className="h-3 w-3" /> Visual
                 </button>
+
                 <button
                   type="button"
                   onClick={() => setActiveTab('tema')}
@@ -421,6 +578,7 @@ export function LandingPageBuilderModal({
                 >
                   <Palette className="h-3 w-3" /> Tema
                 </button>
+
                 <button
                   type="button"
                   onClick={() => setActiveTab('html')}
@@ -430,8 +588,9 @@ export function LandingPageBuilderModal({
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <Code className="h-3 w-3" /> HTML
+                  <Code className="h-3 w-3" /> Scripts & CSS
                 </button>
+
                 <button
                   type="button"
                   onClick={() => setActiveTab('seo')}
@@ -441,8 +600,9 @@ export function LandingPageBuilderModal({
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <Globe className="h-3 w-3" /> SEO
+                  <Globe className="h-3 w-3" /> SEO Avançado & IA
                 </button>
+
                 <button
                   type="button"
                   onClick={() => setActiveTab('ab')}
@@ -454,6 +614,7 @@ export function LandingPageBuilderModal({
                 >
                   <Sliders className="h-3 w-3" /> A/B
                 </button>
+
                 <button
                   type="button"
                   onClick={() => setActiveTab('embed')}
@@ -463,16 +624,15 @@ export function LandingPageBuilderModal({
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <Share2 className="h-3 w-3" /> Embed
+                  <Share2 className="h-3 w-3" /> Embeds Nativos
                 </button>
               </div>
 
-              {/* CONTEÚDO DAS ABAS COM SCROLL */}
+              {/* CONTEÚDO DAS ABAS */}
               <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                {/* ABA 1: BÁSICO (FIEL À CAPTURA 3) */}
+                {/* ABA 1: BÁSICO */}
                 {activeTab === 'basico' && (
                   <div className="space-y-6">
-                    {/* Card: Informações Básicas */}
                     <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-5">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
@@ -482,12 +642,11 @@ export function LandingPageBuilderModal({
                           </h3>
                         </div>
                         <p className="text-xs text-muted-foreground font-medium">
-                          Defina o nome, URL e tipo da sua landing page
+                          Defina o nome, URL pública e tipo da sua página de vendas
                         </p>
                       </div>
 
                       <div className="grid sm:grid-cols-2 gap-4">
-                        {/* Nome da Página * */}
                         <div>
                           <label className="block text-xs font-bold text-foreground mb-1">
                             Nome da Página *
@@ -495,15 +654,14 @@ export function LandingPageBuilderModal({
                           <Input
                             value={pageName}
                             onChange={(e) => handleNameChange(e.target.value)}
-                            placeholder="Ex: Curso de Design Gráfico"
+                            placeholder="Ex: Curso de Assistente Administrativo"
                             className="rounded-xl text-xs"
                           />
                         </div>
 
-                        {/* Slug (URL) * */}
                         <div>
                           <label className="block text-xs font-bold text-foreground mb-1">
-                            Slug (URL) *
+                            Slug (URL Pública) *
                           </label>
                           <div className="flex items-center rounded-xl border border-input bg-background overflow-hidden focus-within:ring-2 focus-within:ring-violet-500">
                             <span className="px-3 py-2 text-xs font-mono text-muted-foreground bg-gray-50 dark:bg-white/5 border-r border-input">
@@ -513,13 +671,12 @@ export function LandingPageBuilderModal({
                               type="text"
                               value={slug}
                               onChange={(e) => setSlug(e.target.value)}
-                              placeholder="curso-design"
+                              placeholder="assistente-adm"
                               className="flex-1 px-3 py-2 text-xs font-mono bg-transparent focus:outline-none"
                             />
                           </div>
                         </div>
 
-                        {/* Tipo de Página */}
                         <div>
                           <label className="block text-xs font-bold text-foreground mb-1">
                             Tipo de Página
@@ -532,15 +689,14 @@ export function LandingPageBuilderModal({
                               <SelectValue placeholder="Selecione o tipo" />
                             </SelectTrigger>
                             <SelectContent className="rounded-2xl">
-                              <SelectItem value="personalizada">📄 Personalizada</SelectItem>
-                              <SelectItem value="vendas">🛒 Vendas</SelectItem>
+                              <SelectItem value="vendas">🛒 Vendas (Conversão Direta)</SelectItem>
                               <SelectItem value="leads">◎ Captura de Leads</SelectItem>
-                              <SelectItem value="webinar">📹 Webinar/Evento</SelectItem>
+                              <SelectItem value="personalizada">📄 Personalizada</SelectItem>
+                              <SelectItem value="webinar">📹 Webinar / Masterclass</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
 
-                        {/* Vincular a Curso (opcional) */}
                         <div>
                           <label className="block text-xs font-bold text-foreground mb-1">
                             Vincular a Curso (opcional)
@@ -562,7 +718,32 @@ export function LandingPageBuilderModal({
                       </div>
                     </div>
 
-                    {/* Card Hero e Mensagens Iniciais */}
+                    {/* Modo de Renderização Resumo */}
+                    <div className="p-4 rounded-2xl border border-violet-200 bg-violet-50/50 dark:bg-violet-950/20 flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-bold text-violet-900 dark:text-violet-200">
+                          Modo de Exibição Atual:
+                        </span>
+                        <div className="text-sm font-black text-violet-700 dark:text-violet-300">
+                          {modoRender === 'html_importado'
+                            ? '📄 HTML Completo Importado (Full-bleed)'
+                            : modoRender === 'embed_url'
+                              ? '🌐 Página Externa Embed (URL Embutida)'
+                              : '🎨 Construtor Nativo de Blocos'}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setActiveTab('modo_render')}
+                        className="rounded-xl text-xs font-bold text-violet-700 border-violet-300"
+                      >
+                        Alterar Modo
+                      </Button>
+                    </div>
+
+                    {/* Hero section */}
                     <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-4">
                       <h4 className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
                         Chamada Principal (Hero)
@@ -628,7 +809,168 @@ export function LandingPageBuilderModal({
                   </div>
                 )}
 
-                {/* ABA 2: LEADS & RÉGUA DE FOLLOW-UP */}
+                {/* ABA 2: MODO DE RENDERIZAÇÃO (IMPORTAR HTML / IMPORTAR PÁGINA EMBED) */}
+                {activeTab === 'modo_render' && (
+                  <div className="space-y-6">
+                    {/* Seletor dos 3 modos */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setModoRender('builder')}
+                        className={`p-4 rounded-2xl border text-left transition ${
+                          modoRender === 'builder'
+                            ? 'border-violet-600 bg-violet-50/70 shadow-sm ring-2 ring-violet-500/20 dark:bg-violet-950/40'
+                            : 'border-border bg-card hover:border-violet-300'
+                        }`}
+                      >
+                        <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center font-bold mb-2">
+                          🎨
+                        </div>
+                        <h4 className="text-xs font-black text-foreground">Construtor Nativo</h4>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                          Monte por blocos visuais, hero, formulário de leads, benefícios e embeds.
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setModoRender('html_importado')}
+                        className={`p-4 rounded-2xl border text-left transition ${
+                          modoRender === 'html_importado'
+                            ? 'border-violet-600 bg-violet-50/70 shadow-sm ring-2 ring-violet-500/20 dark:bg-violet-950/40'
+                            : 'border-border bg-card hover:border-violet-300'
+                        }`}
+                      >
+                        <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold mb-2">
+                          📄
+                        </div>
+                        <h4 className="text-xs font-black text-foreground">
+                          Importar HTML Completo
+                        </h4>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                          Cole código HTML pronto ou faça upload de arquivo .html standalone.
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setModoRender('embed_url')}
+                        className={`p-4 rounded-2xl border text-left transition ${
+                          modoRender === 'embed_url'
+                            ? 'border-violet-600 bg-violet-50/70 shadow-sm ring-2 ring-violet-500/20 dark:bg-violet-950/40'
+                            : 'border-border bg-card hover:border-violet-300'
+                        }`}
+                      >
+                        <div className="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold mb-2">
+                          🌐
+                        </div>
+                        <h4 className="text-xs font-black text-foreground">
+                          Importar Página Embed
+                        </h4>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                          Sirva uma página externa embutida por URL pública do portal.
+                        </p>
+                      </button>
+                    </div>
+
+                    {/* Painel do HTML Importado */}
+                    {modoRender === 'html_importado' && (
+                      <div className="p-5 sm:p-6 rounded-3xl border border-amber-200 bg-amber-50/30 dark:bg-amber-950/10 space-y-4">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <h4 className="text-sm font-black text-foreground flex items-center gap-1.5">
+                              <FileCode2 className="h-4 w-4 text-amber-600" />
+                              Upload ou Código HTML da Página de Vendas
+                            </h4>
+                            <p className="text-xs text-muted-foreground">
+                              Renderiza fielmente na rota pública{' '}
+                              <strong className="text-foreground">
+                                /lp/{slug || 'sua-pagina'}
+                              </strong>
+                            </p>
+                          </div>
+
+                          <div>
+                            <input
+                              ref={fileInputRef}
+                              type="file"
+                              accept=".html,.htm"
+                              onChange={handleFileUpload}
+                              className="hidden"
+                            />
+                            <Button
+                              type="button"
+                              onClick={() => fileInputRef.current?.click()}
+                              className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white gap-1.5 shadow-sm"
+                            >
+                              <Upload className="h-3.5 w-3.5" /> Fazer Upload de .html
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-foreground mb-1">
+                            Código HTML Completo (&lt;!DOCTYPE html&gt; ... &lt;/html&gt;)
+                          </label>
+                          <Textarea
+                            rows={14}
+                            value={htmlRaw}
+                            onChange={(e) => setHtmlRaw(e.target.value)}
+                            placeholder="<!DOCTYPE html><html><head><title>Minha Página</title></head><body><h1>Oferta Exclusiva</h1></body></html>"
+                            className="font-mono text-xs rounded-2xl bg-white dark:bg-slate-950 border-amber-200 focus:border-amber-500"
+                          />
+                          <p className="text-[11px] text-muted-foreground mt-1">
+                            Dica: Você pode importar qualquer landing criada em ferramentas
+                            externas, Webflow, Tailwind ou WordPress. O CSS e JavaScript embutidos
+                            são preservados.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Painel de Página Externa Embed */}
+                    {modoRender === 'embed_url' && (
+                      <div className="p-5 sm:p-6 rounded-3xl border border-sky-200 bg-sky-50/30 dark:bg-sky-950/10 space-y-4">
+                        <div className="space-y-0.5">
+                          <h4 className="text-sm font-black text-foreground flex items-center gap-1.5">
+                            <Globe className="h-4 w-4 text-sky-600" />
+                            URL da Página Externa para Embutir
+                          </h4>
+                          <p className="text-xs text-muted-foreground">
+                            A URL pública{' '}
+                            <strong className="text-foreground">
+                              /lp/{slug || 'sua-pagina'}
+                            </strong>{' '}
+                            servirá essa página externa com frame full-page elegante
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-foreground mb-1">
+                            URL Externa Completa (https://...) *
+                          </label>
+                          <Input
+                            value={embedUrl}
+                            onChange={(e) => setEmbedUrl(e.target.value)}
+                            placeholder="https://sua-pagina-externa.com/vendas"
+                            className="rounded-xl text-xs font-mono bg-white dark:bg-slate-950 border-sky-200"
+                          />
+                        </div>
+
+                        <div className="p-3 rounded-2xl bg-white dark:bg-card border border-sky-100 text-xs text-muted-foreground flex items-center gap-2">
+                          <ExternalLink className="h-4 w-4 text-sky-600 shrink-0" />
+                          <span>
+                            Dica: Ótimo para páginas hospedadas em Hotmart, Kiwify, Vturb, Notion,
+                            ClickFunnels ou sistemas legados que você queira servir sob o domínio da
+                            Comunidade MudarCurso.
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ABA 3: LEADS */}
                 {activeTab === 'leads' && (
                   <div className="space-y-6">
                     <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-4">
@@ -687,7 +1029,7 @@ export function LandingPageBuilderModal({
                       </div>
                     </div>
 
-                    {/* BOTÃO DA RÉGUA DE FOLLOW-UP FIEL À CAPTURA 1 */}
+                    {/* RÉGUA DE FOLLOW-UP */}
                     <div className="p-5 sm:p-6 rounded-3xl border-2 border-violet-200 bg-gradient-to-br from-violet-50/70 via-purple-50/40 to-pink-50/50 dark:from-violet-950/20 dark:to-pink-950/10 space-y-3">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="space-y-1">
@@ -698,8 +1040,7 @@ export function LandingPageBuilderModal({
                             Régua de Follow-up de E-mails Agendados (D+0, D+2, D+4...)
                           </h4>
                           <p className="text-xs text-muted-foreground">
-                            Visualize os e-mails da sequência, configure os textos e faça o
-                            agendamento completo antes de publicar.
+                            Nutra os leads capturados com sequência automática de mensagens.
                           </p>
                         </div>
                         <Button
@@ -707,21 +1048,22 @@ export function LandingPageBuilderModal({
                           onClick={() => setFollowupModalOpen(true)}
                           className="rounded-full px-5 text-xs font-black bg-violet-600 hover:bg-violet-700 text-white shadow-md gap-1.5 shrink-0"
                         >
-                          ✉ Prévia da Régua de Follow-up
+                          ✉ Régua de Follow-up
                         </Button>
                       </div>
                     </div>
                   </div>
                 )}
 
-                {/* ABA 3: PAGAMENTO */}
+                {/* ABA 4: PAGAMENTO */}
                 {activeTab === 'pagamento' && (
                   <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-4">
                     <h4 className="text-base font-black text-foreground">
-                      Configurações de Pagamento
+                      Configurações de Pagamento & Oferta
                     </h4>
                     <p className="text-xs text-muted-foreground">
-                      Defina texto de preço, link de checkout integrado e garantia
+                      Defina texto de preço, link de checkout integrado, garantia e valor
+                      estruturado para o Google Schema
                     </p>
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>
@@ -753,11 +1095,47 @@ export function LandingPageBuilderModal({
                           className="text-xs rounded-xl font-mono"
                         />
                       </div>
+                      <div>
+                        <label className="block text-xs font-bold mb-1">
+                          Preço Numérico (Schema.org / R$)
+                        </label>
+                        <Input
+                          type="number"
+                          value={config.pagamento.preco_numerico || 297}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              pagamento: {
+                                ...config.pagamento,
+                                preco_numerico: Number(e.target.value) || 0,
+                              },
+                            })
+                          }
+                          className="text-xs rounded-xl font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold mb-1">Garantia (Dias)</label>
+                        <Input
+                          type="number"
+                          value={config.pagamento.garantia_dias || 7}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              pagamento: {
+                                ...config.pagamento,
+                                garantia_dias: Number(e.target.value) || 7,
+                              },
+                            })
+                          }
+                          className="text-xs rounded-xl"
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* ABA 4: VISUAL */}
+                {/* ABA 5: VISUAL */}
                 {activeTab === 'visual' && (
                   <div className="space-y-6">
                     <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-4">
@@ -818,7 +1196,7 @@ export function LandingPageBuilderModal({
                   </div>
                 )}
 
-                {/* ABA 5: TEMA */}
+                {/* ABA 6: TEMA */}
                 {activeTab === 'tema' && (
                   <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-4">
                     <h4 className="text-base font-black text-foreground">
@@ -877,7 +1255,7 @@ export function LandingPageBuilderModal({
                   </div>
                 )}
 
-                {/* ABA 6: HTML */}
+                {/* ABA 7: HTML / SCRIPTS / CSS */}
                 {activeTab === 'html' && (
                   <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-4">
                     <h4 className="text-base font-black text-foreground">
@@ -885,10 +1263,10 @@ export function LandingPageBuilderModal({
                     </h4>
                     <div>
                       <label className="block text-xs font-bold mb-1">
-                        Tags &lt;head&gt; adicionais
+                        Tags &lt;head&gt; adicionais (Pixel, Meta tags extras, GTM)
                       </label>
                       <Textarea
-                        rows={3}
+                        rows={4}
                         value={config.html.custom_head}
                         onChange={(e) =>
                           setConfig({
@@ -903,7 +1281,7 @@ export function LandingPageBuilderModal({
                     <div>
                       <label className="block text-xs font-bold mb-1">CSS Personalizado</label>
                       <Textarea
-                        rows={3}
+                        rows={4}
                         value={config.html.custom_css}
                         onChange={(e) =>
                           setConfig({
@@ -918,16 +1296,22 @@ export function LandingPageBuilderModal({
                   </div>
                 )}
 
-                {/* ABA 7: SEO (CENTRAL DE SEO COM IA FIEL À CAPTURA 2) */}
+                {/* ABA 8: SEO AVANÇADO */}
                 {activeTab === 'seo' && (
                   <LandingSeoAiTab
                     seo={config.seo}
                     pageName={pageName}
-                    onChange={(updatedSeo) => setConfig((prev) => ({ ...prev, seo: updatedSeo }))}
+                    pageSlug={slug}
+                    pagamentoPreco={config.pagamento?.preco_numerico}
+                    onChange={(updatedSeo) => {
+                      setConfig((prev) => ({ ...prev, seo: updatedSeo }))
+                      if (updatedSeo.canonicalUrl) setCanonicalUrl(updatedSeo.canonicalUrl)
+                      if (updatedSeo.robots) setRobots(updatedSeo.robots)
+                    }}
                   />
                 )}
 
-                {/* ABA 8: TESTE A/B */}
+                {/* ABA 9: TESTE A/B */}
                 {activeTab === 'ab' && (
                   <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-4">
                     <div className="flex items-center justify-between">
@@ -953,38 +1337,52 @@ export function LandingPageBuilderModal({
                   </div>
                 )}
 
-                {/* ABA 9: EMBED (COM SANITIZE E IFRAME DA PESQUISA DO USUÁRIO) */}
+                {/* ABA 10: EMBEDS NATIVOS (TRANSFORMAÇÃO INTELIGENTE DE LINKS) */}
                 {activeTab === 'embed' && (
                   <div className="space-y-6">
                     <div className="p-5 sm:p-6 rounded-3xl border border-violet-100 bg-white dark:bg-card shadow-xs space-y-4">
                       <div className="space-y-1">
-                        <h4 className="text-base font-black text-foreground">
-                          Adicionar Bloco de Embed Seguro
+                        <h4 className="text-base font-black text-foreground flex items-center gap-1.5">
+                          <Link2 className="h-4 w-4 text-violet-600" />
+                          Transformador Inteligente de Links em Embeds Nativos
                         </h4>
                         <p className="text-xs text-muted-foreground">
-                          Permite colar iframes confiáveis da MudarCurso (ex: formulário de
-                          pesquisa, vídeos, etc.)
+                          Cole qualquer link comum (YouTube, Instagram, Tally, Typeform, Calendly,
+                          Spotify, Loom, Google Forms ou Maps) e o sistema gera um card ou player
+                          nativo responsivo.
                         </p>
                       </div>
 
                       <div className="space-y-3 pt-2">
                         <div>
-                          <label className="block text-xs font-bold mb-1">Título do Bloco</label>
+                          <label className="block text-xs font-bold mb-1">
+                            Título do Embed (Opcional)
+                          </label>
                           <Input
                             value={newEmbedTitle}
                             onChange={(e) => setNewEmbedTitle(e.target.value)}
-                            placeholder="Ex: Pesquisa de Satisfação MudarCurso"
+                            placeholder="Ex: Demonstração do Método ou Formulário de Aplicação"
                             className="text-xs rounded-xl"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-xs font-bold mb-1">Código do Iframe</label>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="text-xs font-bold">
+                              Link Comum ou Código de Embed *
+                            </label>
+                            {nativeDetectedBadge && (
+                              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 flex items-center gap-1">
+                                <Check className="h-3 w-3" /> Provedor Detectado:{' '}
+                                {nativeDetectedBadge}
+                              </span>
+                            )}
+                          </div>
                           <Textarea
-                            rows={4}
-                            value={newEmbedCode}
-                            onChange={(e) => setNewEmbedCode(e.target.value)}
-                            placeholder='<iframe src="https://www.mudarcurso.com.br/pesquisa/..." width="100%" height="500px"></iframe>'
+                            rows={3}
+                            value={newEmbedInput}
+                            onChange={(e) => setNewEmbedInput(e.target.value)}
+                            placeholder="Ex: https://youtu.be/xyz OU https://tally.so/r/abc OU https://instagram.com/p/xyz OU iframe completo"
                             className="text-xs font-mono rounded-xl"
                           />
                         </div>
@@ -994,7 +1392,7 @@ export function LandingPageBuilderModal({
                           onClick={handleAddEmbed}
                           className="rounded-xl px-5 text-xs font-black bg-violet-600 hover:bg-violet-700 text-white shadow-md gap-1.5"
                         >
-                          <Plus className="h-3.5 w-3.5" /> Adicionar Bloco de Embed
+                          <Plus className="h-3.5 w-3.5" /> Adicionar Embed com Aparência Nativa
                         </Button>
                       </div>
                     </div>
@@ -1011,9 +1409,16 @@ export function LandingPageBuilderModal({
                             className="p-4 rounded-2xl border border-violet-100 bg-white shadow-xs dark:bg-card dark:border-white/10 flex items-start justify-between gap-3"
                           >
                             <div className="space-y-1 flex-1">
-                              <strong className="text-xs font-black text-foreground block">
-                                {em.titulo}
-                              </strong>
+                              <div className="flex items-center gap-2">
+                                <strong className="text-xs font-black text-foreground">
+                                  {em.titulo}
+                                </strong>
+                                {em.provider && (
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 font-bold uppercase">
+                                    {em.provider}
+                                  </span>
+                                )}
+                              </div>
                               <p className="text-[11px] font-mono text-muted-foreground line-clamp-2">
                                 {em.codigo}
                               </p>
@@ -1039,7 +1444,7 @@ export function LandingPageBuilderModal({
                 )}
               </div>
 
-              {/* RODAPÉ DO EDITOR FIEL À CAPTURA 1 */}
+              {/* RODAPÉ DO EDITOR */}
               <div className="px-6 py-4 border-t border-slate-200 bg-white flex items-center justify-between gap-3 shrink-0">
                 <Button
                   type="button"
@@ -1073,24 +1478,32 @@ export function LandingPageBuilderModal({
               </div>
             </div>
 
-            {/* COLUNA DIREITA: PREVIEW AO VIVO FIEL ÀS CAPTURAS */}
+            {/* COLUNA DIREITA: PREVIEW AO VIVO */}
             {showPreview && (
               <div className="flex-1 p-6 bg-violet-50/20 dark:bg-black/20 overflow-hidden flex flex-col">
-                <LandingPageLivePreview nome={pageName} slug={slug} tipo={tipo} config={config} />
+                <LandingPageLivePreview
+                  nome={pageName}
+                  slug={slug}
+                  tipo={tipo}
+                  config={config}
+                  modoRender={modoRender}
+                  htmlRaw={htmlRaw}
+                  embedUrl={embedUrl}
+                />
               </div>
             )}
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Modal da Régua de Follow-up (Captura 1) */}
+      {/* Modal da Régua de Follow-up */}
       <FollowupPreviewModal
         open={followupModalOpen}
         onOpenChange={setFollowupModalOpen}
         landingId={initialLanding?.id || 'temp'}
-        landingNome={pageName || 'EMPRESTE LUCRES'}
+        landingNome={pageName || 'Página de Vendas'}
         landingSlug={slug || 'e'}
-        segmento={`Leads · ${pageName || 'EMPRESTE LUCRES'}`}
+        segmento={`Leads · ${pageName || 'Página de Vendas'}`}
         emails={customEmails}
         onSuccess={() => {
           toast.success('Régua de follow-up sincronizada!')
