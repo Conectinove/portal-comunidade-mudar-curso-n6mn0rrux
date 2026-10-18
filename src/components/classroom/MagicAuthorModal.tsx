@@ -79,6 +79,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import { MagicAuthorNewCourseModal } from '@/components/classroom/MagicAuthorNewCourseModal'
+import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
 import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
 
 export interface MagicAuthorProps {
@@ -762,8 +763,9 @@ export function MagicAuthorModal({
   // Criação de cursos restrita a admin_master ou professor
   const canCreateNewCourse = perms.isAdminMaster || perms.isProfessor || perms.canCreateContent
 
-  // Modal Novo Curso
+  // Modais de Curso (Novo Curso e Configurar Curso)
   const [newCourseModalOpen, setNewCourseModalOpen] = useState(false)
+  const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
   const [currentCourseSlug, setCurrentCourseSlug] = useState<string>(
     courseSlug || 'domine-informatica',
   )
@@ -1866,6 +1868,21 @@ export function MagicAuthorModal({
         </div>
 
         <div className="flex items-center gap-2.5">
+          {/* Botão Configurar Curso (restrito a admin_master/professor) */}
+          {canCreateNewCourse && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCourseSettingsModalOpen(true)}
+              className="text-xs font-bold bg-gradient-to-r from-violet-50 to-pink-50 border-violet-300 text-violet-800 hover:bg-violet-100 hover:text-violet-900 rounded-xl shadow-xs gap-1.5 transition-all dark:bg-violet-950/40 dark:border-violet-700 dark:text-violet-200"
+              title="Abrir configurações de identidade visual, blocos e navegação do curso"
+            >
+              <Wand2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+              <span>Configurar Curso</span>
+            </Button>
+          )}
+
           {/* Botão Novo Curso (restrito a admin_master/professor) */}
           {canCreateNewCourse && (
             <Button
@@ -3341,6 +3358,23 @@ export function MagicAuthorModal({
         open={newCourseModalOpen}
         onClose={() => setNewCourseModalOpen(false)}
         onCourseCreated={handleCourseCreated}
+      />
+
+      {/* MODAL 8: CONFIGURAR CURSO (CourseSettingsModal) */}
+      <CourseSettingsModal
+        open={courseSettingsModalOpen}
+        onClose={() => setCourseSettingsModalOpen(false)}
+        courseSlug={currentCourseSlug}
+        onSave={async () => {
+          try {
+            const config = await getCourseEnabledBlocks(currentCourseSlug || 'domine-informatica')
+            if (config) {
+              setCourseBlocksConfig(config)
+            }
+          } catch (e) {
+            console.warn('Erro ao atualizar configurações de blocos:', e)
+          }
+        }}
       />
 
       {/* Agente IA Nativo: Donna Explica no MagicAuthor */}
