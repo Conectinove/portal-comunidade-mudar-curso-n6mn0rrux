@@ -30,6 +30,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import {
+  CourseRecord,
   CourseHeaderSettings,
   CourseEnabledBlocksConfig,
   DEFAULT_ENABLED_BLOCKS_CONFIG,
@@ -38,6 +39,7 @@ import {
   generateCourseVisualWithAI,
   getCourseEnabledBlocks,
   saveCourseEnabledBlocks,
+  saveCourseHeaderSettings,
 } from '@/services/community'
 import {
   Dialog,
