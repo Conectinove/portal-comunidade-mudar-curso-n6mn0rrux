@@ -340,10 +340,10 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
     if (!isDirty) setIsDirty(true)
   }
 
-  // Atualizar métricas quando a config mudar
+  // Atualizar métricas quando a config mudar (passando o slug real para consultar banco)
   useEffect(() => {
-    calculateLabRealtimeMetrics(config).then(setMetrics)
-  }, [config])
+    calculateLabRealtimeMetrics(config, labSlug).then(setMetrics)
+  }, [config, labSlug])
 
   // Payload de pré-visualização course.generated
   const samplePayloadCourseGenerated = useMemo(() => {

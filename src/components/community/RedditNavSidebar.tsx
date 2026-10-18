@@ -31,6 +31,8 @@ export interface RedditNavSidebarProps {
   onOpenCreateCommunity?: () => void
   /** Exclusivo Admin Master: abre o gerenciador de TODOS os posts do portal */
   onOpenAdminPosts?: () => void
+  /** Exclusivo Admin Master: atalho direto para o Labs Prático / Digitação */
+  onOpenLabConfig?: () => void
 }
 
 export function RedditNavSidebar({
@@ -252,6 +254,27 @@ export function RedditNavSidebar({
               <ShieldCheck className="h-4 w-4" />
               <span>Gerenciar Posts</span>
             </button>
+          )}
+
+          {onOpenLabConfig ? (
+            <button
+              type="button"
+              onClick={onOpenLabConfig}
+              className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 transition text-left"
+              title="Configuração do Laboratório Prático de Digitação CtOnline"
+            >
+              <span className="text-sm">⚙️</span>
+              <span>Configuração do Laboratório</span>
+            </button>
+          ) : (
+            <Link
+              to="/typing-lab"
+              className="flex items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 transition"
+              title="Laboratório Prático de Digitação CtOnline"
+            >
+              <span className="text-sm">⚙️</span>
+              <span>Configuração do Laboratório</span>
+            </Link>
           )}
 
           <Link

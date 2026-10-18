@@ -137,6 +137,8 @@ interface ModernCourseExperienceProps {
   onPlayLesson?: (lesson: ClassroomLessonRecord) => void
   onOpenMagicAuthor?: () => void
   onOpenCourseSettings?: () => void
+  /** Exclusivo Admin Master / Sala de Aula: abre o Labs Prático diretamente */
+  onOpenLabPractical?: () => void
 }
 
 export function ModernCourseExperience({
@@ -156,6 +158,7 @@ export function ModernCourseExperience({
   onPlayLesson,
   onOpenMagicAuthor,
   onOpenCourseSettings,
+  onOpenLabPractical,
 }: ModernCourseExperienceProps) {
   // Módulo selecionado/expandido (por padrão Módulo 1)
   const [activeModuleId, setActiveModuleId] = useState<string>('')
@@ -1575,21 +1578,40 @@ export function ModernCourseExperience({
           )}
 
           {isAdmin && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleOpenCourseSettings}
-              className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
-              style={{
-                borderColor: `${accentColor}55`,
-                color: accentColor,
-                backgroundColor: `${accentColor}10`,
-              }}
-              title="Configurações do Curso"
-            >
-              <Settings className="h-3.5 w-3.5" style={{ color: accentColor }} />
-              ⚙️ Configurações
-            </Button>
+            <>
+              {onOpenLabPractical && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onOpenLabPractical}
+                  className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+                  style={{
+                    borderColor: `${accentColor}55`,
+                    color: accentColor,
+                    backgroundColor: `${accentColor}10`,
+                  }}
+                  title="Configuração do Laboratório Prático de Digitação (Admin Master)"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" style={{ color: accentColor }} />
+                  <span>Labs Prático</span>
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleOpenCourseSettings}
+                className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+                style={{
+                  borderColor: `${accentColor}55`,
+                  color: accentColor,
+                  backgroundColor: `${accentColor}10`,
+                }}
+                title="Configurações do Curso"
+              >
+                <Settings className="h-3.5 w-3.5" style={{ color: accentColor }} />
+                ⚙️ Configurações
+              </Button>
+            </>
           )}
         </div>
       </div>

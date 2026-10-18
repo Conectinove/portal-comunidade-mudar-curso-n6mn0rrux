@@ -600,6 +600,7 @@ export default function SalaDeAula() {
             onPlayLesson={(lesson) => openPlayer(lesson)}
             onOpenMagicAuthor={() => setMagicAuthorOpen(true)}
             onOpenCourseSettings={() => setCourseSettingsModalOpen(true)}
+            onOpenLabPractical={() => setLabPracticalConfigOpen(true)}
           />
         ) : (
           <CoursesCatalogView
