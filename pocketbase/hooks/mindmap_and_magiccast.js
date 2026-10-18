@@ -1071,9 +1071,25 @@ routerAdd(
       const moduleTitle =
         typeof body.module_title === 'string' ? body.module_title.trim() : 'Módulo de Estudo'
 
+      const isStructuredJson = [
+        'quiz',
+        'poll',
+        'assignment',
+        'image',
+        'video',
+        'audio',
+        'gallery',
+        'carousel',
+        'magicvideo',
+        'callout',
+        'list',
+        'heading',
+        'cta',
+      ].includes(blockType)
+
       const userPrompt =
-        'Você é o assistente pedagógico oficial do editor MagicAuthor.\n' +
-        'O professor clicou no botão "↻ Regenerar" para enriquecer ou refazer o conteúdo deste bloco educacional.\n' +
+        'Você é o assistente pedagógico avançado oficial do editor de cursos MagicAuthor.\n' +
+        'O professor acionou a geração/regeneração com IA para enriquecer este bloco didático.\n' +
         '- Módulo: ' +
         moduleTitle +
         '\n' +
@@ -1083,11 +1099,36 @@ routerAdd(
         '- Conteúdo Atual: ' +
         (currentContent || '(vazio)') +
         '\n' +
-        '- Instrução Adicional: ' +
+        '- Instrução / Tema: ' +
         (prompt ||
-          'Reescreva com didática impecável, tom profissional e prático em Português do Brasil.') +
+          'Gere com didática impecável, linguagem clara, prática e envolvente em Português do Brasil.') +
         '\n\n' +
-        'Retorne APENAS o texto regenerado direto e refinado, sem tags markdown irrelevantes, pronto para substituir o conteúdo do bloco.'
+        (isStructuredJson
+          ? 'ATENÇÃO: Responda preferencialmente com um JSON válido puro (sem blocos de markdown envolventes se possível, ou em bloco ```json) estruturado conforme o tipo:\n' +
+            (blockType === 'quiz'
+              ? 'Formato: {"title": "Título do Quiz", "statement": "Enunciado da questão", "options": [{"id":"a","text":"Opção A"},{"id":"b","text":"Opção B"},{"id":"c","text":"Opção C"},{"id":"d","text":"Opção D"}], "correct_option": "a", "explanation": "Explicação detalhada"}'
+              : blockType === 'poll'
+                ? 'Formato: {"question": "Pergunta da enquete", "options": ["Opção 1", "Opção 2", "Opção 3", "Opção 4"]}'
+                : blockType === 'assignment'
+                  ? 'Formato: {"title": "Título da Atividade Prática", "instructions": "Instruções passo a passo para o aluno", "placeholder": "Orientações de envio", "maxScore": 100}'
+                  : blockType === 'callout'
+                    ? 'Formato: {"title": "Título do Destaque", "text": "Texto explicativo e orientações essenciais", "variant": "info"}'
+                    : blockType === 'list'
+                      ? 'Formato: {"items": ["Item 1", "Item 2", "Item 3", "Item 4"], "listType": "bullet"}'
+                      : blockType === 'heading'
+                        ? 'Formato: {"title": "Título Principal", "subtitle": "Subtítulo explicativo com benefício prático"}'
+                        : blockType === 'cta'
+                          ? 'Formato: {"label": "Texto do Botão", "description": "Descrição do benefício", "url": "#"}'
+                          : blockType === 'image' || blockType === 'gallery'
+                            ? 'Formato: {"keywords": "palavras em inglês para foto", "caption": "Legenda didática explicativa da imagem", "url": "https://img.usecurling.com/p/800/450?q=study"}'
+                            : blockType === 'video'
+                              ? 'Formato: {"caption": "Roteiro e resumo orientativo do vídeo recomendado", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}'
+                              : blockType === 'audio'
+                                ? 'Formato: {"caption": "Roteiro do áudio/podcast explicativo de fixação", "url": ""}'
+                                : blockType === 'magicvideo'
+                                  ? 'Formato: {"title": "Título da Apresentação", "script": "Roteiro completo do avatar", "slides": [{"title":"Intro","content":"Objetivos","speakerNotes":"Fala inicial"}]}'
+                                  : 'Formato: {"text": "Texto gerado"}')
+          : 'Retorne APENAS o texto regenerado direto e refinado, sem tags markdown irrelevantes, pronto para substituir o conteúdo do bloco.')
 
       let regeneratedText = ''
       try {
