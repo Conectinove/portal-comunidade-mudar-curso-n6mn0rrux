@@ -148,10 +148,14 @@ const PRESET_THEMES: ReadyThemePreset[] = [
 ]
 
 interface CourseSettingsModalProps {
-  open: boolean
+  open?: boolean
+  isOpen?: boolean
   onClose: () => void
-  settings: CourseHeaderSettings
-  onSave: (updated: Partial<CourseHeaderSettings>) => Promise<void>
+  settings?: CourseHeaderSettings
+  course?: CourseRecord | null
+  onSave?:
+    | ((updated: Partial<CourseHeaderSettings>) => Promise<void>)
+    | (() => void | Promise<void>)
   courseSlug?: string
 }
 
@@ -165,11 +169,32 @@ const FONT_OPTIONS = [
 
 export function CourseSettingsModal({
   open,
+  isOpen,
   onClose,
   settings,
+  course,
   onSave,
-  courseSlug = 'domine-informatica',
+  courseSlug,
 }: CourseSettingsModalProps) {
+  const isModalOpen = open ?? isOpen ?? false
+  const effectiveCourseSlug =
+    courseSlug || course?.slug || (course?.id ? `curso-${course.id}` : 'domine-informatica')
+  const effectiveSettings: CourseHeaderSettings = useMemo(() => {
+    if (settings) return settings
+    return {
+      title: course?.title || 'Curso',
+      subtitle: course?.description || '',
+      tagline: course?.description || '',
+      course_cover:
+        (course as any)?.course_cover ||
+        (course as any)?.cover_image ||
+        'https://img.usecurling.com/p/1280/720?q=computer%20keyboard%20workspace',
+      accent_color: (course as any)?.accent_color || '#ec4899',
+      font_family: (course as any)?.font_family || 'Quicksand',
+      page_bg_color: (course as any)?.page_bg_color || '#ffffff',
+      page_text_color: (course as any)?.page_text_color || '#0f172a',
+    } as CourseHeaderSettings
+  }, [settings, course])
   // Aba ativa
   const [activeTab, setActiveTab] = useState<
     'visual' | 'onboarding' | 'navigation' | 'layout' | 'addons'
@@ -177,19 +202,25 @@ export function CourseSettingsModal({
 
   // Estado do formulário - Aba VISUAL
   const [courseCover, setCourseCover] = useState<string>(
-    settings.course_cover ||
+    effectiveSettings.course_cover ||
       'https://img.usecurling.com/p/1280/720?q=computer%20keyboard%20workspace',
   )
-  const [accentColor, setAccentColor] = useState<string>(settings.accent_color || '#ec4899')
-  const [fontFamily, setFontFamily] = useState<string>(settings.font_family || 'Quicksand')
-  const [pageBgColor, setPageBgColor] = useState<string>(settings.page_bg_color || '#ffffff')
-  const [pageBgImage, setPageBgImage] = useState<string>(settings.page_bg_image || '')
-  const [pageTextColor, setPageTextColor] = useState<string>(settings.page_text_color || '#0f172a')
+  const [accentColor, setAccentColor] = useState<string>(
+    effectiveSettings.accent_color || '#ec4899',
+  )
+  const [fontFamily, setFontFamily] = useState<string>(effectiveSettings.font_family || 'Quicksand')
+  const [pageBgColor, setPageBgColor] = useState<string>(
+    effectiveSettings.page_bg_color || '#ffffff',
+  )
+  const [pageBgImage, setPageBgImage] = useState<string>(effectiveSettings.page_bg_image || '')
+  const [pageTextColor, setPageTextColor] = useState<string>(
+    effectiveSettings.page_text_color || '#0f172a',
+  )
   const [moduleTitleStyle, setModuleTitleStyle] = useState<'text' | 'banner'>(
-    (settings.module_title_style as any) || 'banner',
+    (effectiveSettings.module_title_style as any) || 'banner',
   )
   const [moduleBannerImage, setModuleBannerImage] = useState<string>(
-    settings.module_banner_image ||
+    effectiveSettings.module_banner_image ||
       'https://img.usecurling.com/p/1200/400?q=abstract%20gradient%20mesh',
   )
 
@@ -206,45 +237,54 @@ export function CourseSettingsModal({
 
   // Estado do formulário - Aba NAVEGAÇÃO
   const [progressionMode, setProgressionMode] = useState<'free' | 'sequential'>(
-    settings.navigation_settings?.progression_mode || 'sequential',
+    effectiveSettings.navigation_settings?.progression_mode || 'sequential',
   )
   const [showDurations, setShowDurations] = useState<boolean>(
-    settings.navigation_settings?.show_durations ?? true,
+    effectiveSettings.navigation_settings?.show_durations ?? true,
   )
   const [showProgressBar, setShowProgressBar] = useState<boolean>(
-    settings.navigation_settings?.show_progress_bar ?? true,
+    effectiveSettings.navigation_settings?.show_progress_bar ?? true,
   )
   const [showNextModuleButton, setShowNextModuleButton] = useState<boolean>(
-    settings.navigation_settings?.show_next_module_button ?? true,
+    effectiveSettings.navigation_settings?.show_next_module_button ?? true,
   )
 
   // Estado do formulário - Aba LAYOUT
   const [density, setDensity] = useState<'comfortable' | 'compact'>(
-    settings.layout_settings?.density || 'comfortable',
+    effectiveSettings.layout_settings?.density || 'comfortable',
   )
-  const [showStats, setShowStats] = useState<boolean>(settings.layout_settings?.show_stats ?? true)
+  const [showStats, setShowStats] = useState<boolean>(
+    effectiveSettings.layout_settings?.show_stats ?? true,
+  )
   const [sectionsOrder, setSectionsOrder] = useState<
     Array<'continue' | 'modules' | 'bonus' | 'included'>
-  >(settings.layout_settings?.sections_order || ['continue', 'modules', 'bonus', 'included'])
+  >(
+    effectiveSettings.layout_settings?.sections_order || [
+      'continue',
+      'modules',
+      'bonus',
+      'included',
+    ],
+  )
 
   // Estado do formulário - Aba ADD-ONS
   const [enableMindmap, setEnableMindmap] = useState<boolean>(
-    settings.addons_settings?.enable_mindmap ?? true,
+    effectiveSettings.addons_settings?.enable_mindmap ?? true,
   )
   const [enableMagiccast, setEnableMagiccast] = useState<boolean>(
-    settings.addons_settings?.enable_magiccast ?? true,
+    effectiveSettings.addons_settings?.enable_magiccast ?? true,
   )
   const [enableMagicvideo, setEnableMagicvideo] = useState<boolean>(
-    settings.addons_settings?.enable_magicvideo ?? true,
+    effectiveSettings.addons_settings?.enable_magicvideo ?? true,
   )
   const [enablePolls, setEnablePolls] = useState<boolean>(
-    settings.addons_settings?.enable_polls ?? true,
+    effectiveSettings.addons_settings?.enable_polls ?? true,
   )
   const [enableQuiz, setEnableQuiz] = useState<boolean>(
-    settings.addons_settings?.enable_quiz ?? true,
+    effectiveSettings.addons_settings?.enable_quiz ?? true,
   )
   const [enableCertificate, setEnableCertificate] = useState<boolean>(
-    settings.addons_settings?.enable_certificate ?? true,
+    effectiveSettings.addons_settings?.enable_certificate ?? true,
   )
 
   // Configuração dos 19 blocos do MagicAuthor
@@ -256,12 +296,12 @@ export function CourseSettingsModal({
 
   // Carregar blocos habilitados salvos
   useEffect(() => {
-    if (!open) return
+    if (!isModalOpen) return
     let isMounted = true
     const loadBlocks = async () => {
       try {
         setLoadingBlocksConfig(true)
-        const config = await getCourseEnabledBlocks(courseSlug)
+        const config = await getCourseEnabledBlocks(effectiveCourseSlug)
         if (isMounted && config) {
           setEnabledBlocks({
             ...DEFAULT_ENABLED_BLOCKS_CONFIG,
@@ -278,7 +318,7 @@ export function CourseSettingsModal({
     return () => {
       isMounted = false
     }
-  }, [open, courseSlug])
+  }, [isModalOpen, effectiveCourseSlug])
 
   // Contagem de blocos ativos
   const activeBlocksCount = useMemo(() => {
@@ -402,8 +442,8 @@ export function CourseSettingsModal({
       setErrorMessage(null)
       const res = await generateCourseVisualWithAI({
         type,
-        course_title: settings.title,
-        course_slug: courseSlug,
+        course_title: effectiveSettings.title,
+        course_slug: effectiveCourseSlug,
         prompt: promptText,
       })
       if (res?.image_url) {
@@ -457,10 +497,14 @@ export function CourseSettingsModal({
       }
 
       // 1. Salva as configurações visuais/layout/add-ons do curso
-      await onSave(updatedPayload)
+      if (onSave) {
+        await (onSave as any)(updatedPayload)
+      } else {
+        await saveCourseHeaderSettings(updatedPayload, undefined, effectiveCourseSlug)
+      }
 
       // 2. Salva os 19 blocos habilitados via saveCourseEnabledBlocks
-      await saveCourseEnabledBlocks(enabledBlocks, courseSlug)
+      await saveCourseEnabledBlocks(enabledBlocks, effectiveCourseSlug)
 
       setSuccessToast(true)
       setTimeout(() => {
@@ -618,7 +662,7 @@ export function CourseSettingsModal({
     { label: 'Coral Vivo', hex: '#f43f5e' },
   ]
 
-  if (!open) return null
+  if (!isModalOpen) return null
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
