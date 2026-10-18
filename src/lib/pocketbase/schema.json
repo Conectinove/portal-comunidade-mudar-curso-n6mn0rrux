@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T00:43:37.824Z",
+  "generatedAt": "2026-10-18T01:01:51.393Z",
   "collections": [
     {
       "name": "users",
@@ -9109,6 +9109,220 @@
       "indexes": [
         "CREATE INDEX idx_onboarding_scope ON onboarding_configs (scope_type, scope_id)",
         "CREATE INDEX idx_onboarding_active ON onboarding_configs (active)"
+      ]
+    },
+    {
+      "name": "lesson_templates",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duration_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "blocks",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lab_config",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quiz_config",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "embeds",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "materials",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_official",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_lesson_templates_category ON lesson_templates (category)",
+        "CREATE INDEX idx_lesson_templates_official ON lesson_templates (is_official)"
+      ]
+    },
+    {
+      "name": "module_templates",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "icon",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "badge_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "blocks",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lessons",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tecnica_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "mercado_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "portfolio_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_official",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_module_templates_category ON module_templates (category)",
+        "CREATE INDEX idx_module_templates_official ON module_templates (is_official)"
       ]
     }
   ]
