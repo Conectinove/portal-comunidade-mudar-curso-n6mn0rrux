@@ -38,7 +38,13 @@ import { FeedPortfolioCard } from '@/components/community/FeedPortfolioCard'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
 import { getUserPermissions } from '@/lib/roles'
-import { createPost, listPendingPosts, listPosts, listWeeklyHighlights } from '@/services/community'
+import {
+  createPost,
+  listPendingComments,
+  listPendingPosts,
+  listPosts,
+  listWeeklyHighlights,
+} from '@/services/community'
 import { getPortfolioByUserId, type PortfolioRecord } from '@/services/portfolio'
 import type { PostRecord } from '@/types/community'
 
@@ -100,10 +106,12 @@ export default function Feed() {
       .catch(() => toast.error('Não foi possível carregar o feed.'))
       .finally(() => setLoading(false))
 
-    // Se for admin, carrega contador de pendentes da moderação
+    // Se for admin, carrega contador total de pendentes (posts + comentários)
     if (isAdmin) {
-      listPendingPosts()
-        .then((items) => setPendingCount(items.length))
+      Promise.all([listPendingPosts(), listPendingComments()])
+        .then(([postsItems, commentsItems]) =>
+          setPendingCount(postsItems.length + commentsItems.length),
+        )
         .catch(() => {})
     }
 
@@ -831,8 +839,10 @@ export default function Feed() {
           open={moderationModalOpen}
           onOpenChange={setModerationModalOpen}
           onPostStatusChanged={() => {
-            listPendingPosts()
-              .then((items) => setPendingCount(items.length))
+            Promise.all([listPendingPosts(), listPendingComments()])
+              .then(([postsItems, commentsItems]) =>
+                setPendingCount(postsItems.length + commentsItems.length),
+              )
               .catch(() => {})
             listPosts(1, 15).then((r) => setPosts(r.items))
           }}

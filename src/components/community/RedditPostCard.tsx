@@ -54,9 +54,11 @@ import { getUserPermissions } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import {
   addComment,
+  deleteCommentRecord,
   deletePostAdmin,
   fileUrl,
   listComments,
+  moderateComment,
   pinPost,
   togglePostLike,
 } from '@/services/community'
@@ -114,9 +116,13 @@ export function RedditPostCard({
   // Comentários
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [comments, setComments] = useState<CommentRecord[]>([])
+  const [replyingTo, setReplyingTo] = useState<CommentRecord | null>(null)
+  const [replyText, setReplyText] = useState('')
   const [commentText, setCommentText] = useState('')
   const [loadingComments, setLoadingComments] = useState(false)
   const [submittingComment, setSubmittingComment] = useState(false)
+  const [submittingReply, setSubmittingReply] = useState(false)
+  const [modifyingCommentId, setModifyingCommentId] = useState<string | null>(null)
 
   // Compartilhar
   const [copied, setCopied] = useState(false)
@@ -205,19 +211,26 @@ export function RedditPostCard({
     }
   }
 
+  const allowComments = post.allow_comments !== false
+
+  const loadPostComments = async () => {
+    setLoadingComments(true)
+    try {
+      const loaded = await listComments(post.id)
+      setComments(loaded)
+    } catch (err) {
+      toast.error('Não foi possível carregar comentários.')
+    } finally {
+      setLoadingComments(false)
+    }
+  }
+
   const toggleComments = async () => {
+    if (!allowComments) return
     const next = !commentsOpen
     setCommentsOpen(next)
     if (next && comments.length === 0) {
-      setLoadingComments(true)
-      try {
-        const loaded = await listComments(post.id)
-        setComments(loaded)
-      } catch (err) {
-        toast.error('Não foi possível carregar comentários.')
-      } finally {
-        setLoadingComments(false)
-      }
+      await loadPostComments()
     }
   }
 
@@ -236,15 +249,99 @@ export function RedditPostCard({
     if (!commentText.trim()) return
     setSubmittingComment(true)
     try {
-      const saved = await addComment(post.id, commentText.trim())
-      setComments((prev) => [...prev, saved])
+      const { comment: saved, isPending } = await addComment(post.id, commentText.trim())
+      if (isPending) {
+        toast.success(
+          'Comentário enviado para moderação! Ficará visível assim que aprovado pela equipe.',
+        )
+      } else {
+        setComments((prev) => [...prev, saved])
+        onChange({ ...post, comments_count: (post.comments_count || 0) + 1 })
+        toast.success('Comentário publicado!')
+      }
       setCommentText('')
-      onChange({ ...post, comments_count: (post.comments_count || 0) + 1 })
-      toast.success('Comentário publicado!')
     } catch {
       toast.error('Não foi possível enviar o comentário.')
     } finally {
       setSubmittingComment(false)
+    }
+  }
+
+  const handleAddReply = async (parentComment: CommentRecord) => {
+    if (!user || isVisitante) {
+      if (onActionAttempt) {
+        onActionAttempt('responder ao comentário', 'comentar')
+      } else {
+        setGuestActionText('responder ao comentário')
+        setGuestModalOpen(true)
+      }
+      return
+    }
+
+    if (!replyText.trim()) return
+    setSubmittingReply(true)
+    try {
+      const { comment: saved, isPending } = await addComment(
+        post.id,
+        replyText.trim(),
+        parentComment.id,
+      )
+      if (isPending) {
+        toast.success(
+          'Resposta enviada para moderação! Ficará visível assim que aprovada pela equipe.',
+        )
+      } else {
+        setComments((prev) => [...prev, saved])
+        onChange({ ...post, comments_count: (post.comments_count || 0) + 1 })
+        toast.success('Resposta publicada!')
+      }
+      setReplyText('')
+      setReplyingTo(null)
+    } catch {
+      toast.error('Não foi possível enviar a resposta.')
+    } finally {
+      setSubmittingReply(false)
+    }
+  }
+
+  const handleDeleteComment = async (commentId: string) => {
+    setModifyingCommentId(commentId)
+    try {
+      const ok = await deleteCommentRecord(commentId)
+      if (ok) {
+        setComments((prev) => prev.filter((c) => c.id !== commentId && c.parent !== commentId))
+        onChange({ ...post, comments_count: Math.max(0, (post.comments_count || 1) - 1) })
+        toast.success('Comentário excluído.')
+      } else {
+        toast.error('Não foi possível excluir o comentário.')
+      }
+    } catch {
+      toast.error('Erro ao excluir comentário.')
+    } finally {
+      setModifyingCommentId(null)
+    }
+  }
+
+  const handleModerateCommentAction = async (
+    commentId: string,
+    action: 'aprovado' | 'rejeitado',
+  ) => {
+    setModifyingCommentId(commentId)
+    try {
+      await moderateComment(commentId, action)
+      if (action === 'aprovado') {
+        setComments((prev) =>
+          prev.map((c) => (c.id === commentId ? { ...c, status: 'aprovado' } : c)),
+        )
+        toast.success('Comentário aprovado com sucesso!')
+      } else {
+        setComments((prev) => prev.filter((c) => c.id !== commentId))
+        toast.success('Comentário rejeitado.')
+      }
+    } catch {
+      toast.error('Não foi possível atualizar o comentário.')
+    } finally {
+      setModifyingCommentId(null)
     }
   }
 
@@ -623,16 +720,18 @@ export function RedditPostCard({
             </button>
           </div>
 
-          {/* Botão de Comentários */}
-          <button
-            type="button"
-            onClick={toggleComments}
-            className="flex items-center gap-1.5 rounded-full px-3 py-1 font-bold hover:bg-violet-50 dark:hover:bg-white/5 transition"
-          >
-            <MessageCircle className="h-4 w-4" />
-            <span>{post.comments_count || 0}</span>
-            <span className="hidden xs:inline">comentários</span>
-          </button>
+          {/* Botão de Comentários (respeita allow_comments do post) */}
+          {allowComments && (
+            <button
+              type="button"
+              onClick={toggleComments}
+              className="flex items-center gap-1.5 rounded-full px-3 py-1 font-bold hover:bg-violet-50 dark:hover:bg-white/5 transition"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>{post.comments_count || 0}</span>
+              <span className="hidden xs:inline">comentários</span>
+            </button>
+          )}
 
           {/* Botão de Compartilhar */}
           <button
@@ -696,7 +795,7 @@ export function RedditPostCard({
         </div>
 
         {/* Sessão de Comentários Aberta */}
-        {commentsOpen && (
+        {allowComments && commentsOpen && (
           <div className="mt-3.5 space-y-3 rounded-2xl bg-violet-50/50 p-3 sm:p-4 dark:bg-black/20 border border-violet-100/60 dark:border-white/5">
             {loadingComments && (
               <div className="flex justify-center py-2">
@@ -704,22 +803,212 @@ export function RedditPostCard({
               </div>
             )}
 
-            {comments.map((item) => (
-              <div key={item.id} className="flex gap-2.5">
-                <MemberAvatar user={item.expand?.author} size="sm" />
-                <div className="flex-1 rounded-2xl bg-white p-2.5 text-xs shadow-2xs dark:bg-[#1E1B4B]">
-                  <div className="flex items-center justify-between">
-                    <strong className="font-black text-foreground">
-                      {item.expand?.author?.name || 'Membro'}
-                    </strong>
-                    <span className="text-[10px] text-muted-foreground">
-                      {relativeTime(item.created)}
-                    </span>
+            {/* Lista hierárquica (comentários raiz e respostas em 1 nível) */}
+            {comments
+              .filter((c) => !c.parent)
+              .map((item) => {
+                const replies = comments.filter((c) => c.parent === item.id)
+                const isAuthor = user?.id && item.author === user.id
+                const canModerateThis = isAdmin || isAuthor
+                const isPending = item.status === 'pendente'
+
+                return (
+                  <div key={item.id} className="space-y-2">
+                    <div className="flex gap-2.5">
+                      <MemberAvatar user={item.expand?.author} size="sm" />
+                      <div className="flex-1 rounded-2xl bg-white p-3 text-xs shadow-2xs dark:bg-[#1E1B4B] border border-violet-100/50 dark:border-white/5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <strong className="font-black text-foreground">
+                              {item.expand?.author?.name || 'Membro'}
+                            </strong>
+                            {isPending && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                Pendente
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-muted-foreground shrink-0">
+                            {relativeTime(item.created)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                          {item.content}
+                        </p>
+
+                        {/* Ações do Comentário: Responder + Moderação Admin/Autor */}
+                        <div className="mt-2 flex items-center justify-between pt-1 border-t border-violet-50 dark:border-white/5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isVisitante) {
+                                if (onActionAttempt) {
+                                  onActionAttempt('responder ao comentário', 'comentar')
+                                } else {
+                                  setGuestActionText('responder ao comentário')
+                                  setGuestModalOpen(true)
+                                }
+                                return
+                              }
+                              setReplyingTo(replyingTo?.id === item.id ? null : item)
+                              setReplyText('')
+                            }}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7C3AED] hover:underline"
+                          >
+                            <MessageCircle className="h-3 w-3" />
+                            {replyingTo?.id === item.id ? 'Cancelar resposta' : 'Responder'}
+                          </button>
+
+                          {canModerateThis && (
+                            <div className="flex items-center gap-1">
+                              {isAdmin && isPending && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleModerateCommentAction(item.id, 'aprovado')}
+                                    disabled={modifyingCommentId === item.id}
+                                    className="rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 transition"
+                                  >
+                                    Aprovar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleModerateCommentAction(item.id, 'rejeitado')
+                                    }
+                                    disabled={modifyingCommentId === item.id}
+                                    className="rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-300 transition"
+                                  >
+                                    Rejeitar
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteComment(item.id)}
+                                disabled={modifyingCommentId === item.id}
+                                className="p-1 text-muted-foreground hover:text-red-600 rounded transition"
+                                title="Excluir comentário"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Formulário de Resposta (1 nível) */}
+                    {replyingTo?.id === item.id && (
+                      <div className="ml-8 sm:ml-10 flex gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder={`Respondendo a ${item.expand?.author?.name || 'membro'}...`}
+                          maxLength={600}
+                          autoFocus
+                          className="flex-1 rounded-full border border-violet-200 bg-white px-3.5 py-1.5 text-xs focus:outline-hidden focus:ring-2 focus:ring-[#7C3AED] dark:border-white/10 dark:bg-card"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault()
+                              handleAddReply(item)
+                            }
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={submittingReply || !replyText.trim()}
+                          onClick={() => handleAddReply(item)}
+                          className="rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white px-3 h-7 font-bold text-xs"
+                        >
+                          {submittingReply ? (
+                            <LoaderCircle className="h-3 w-3 animate-spin" />
+                          ) : (
+                            'Enviar'
+                          )}
+                        </Button>
+                      </div>
+                    )}
+
+                    {/* Respostas em 1 nível */}
+                    {replies.length > 0 && (
+                      <div className="ml-8 sm:ml-10 space-y-2 border-l-2 border-violet-200 dark:border-violet-900/60 pl-3 pt-1">
+                        {replies.map((reply) => {
+                          const isReplyAuthor = user?.id && reply.author === user.id
+                          const canModerateReply = isAdmin || isReplyAuthor
+                          const isReplyPending = reply.status === 'pendente'
+
+                          return (
+                            <div key={reply.id} className="flex gap-2">
+                              <MemberAvatar user={reply.expand?.author} size="sm" />
+                              <div className="flex-1 rounded-2xl bg-white/90 p-2.5 text-xs shadow-2xs dark:bg-[#1E1B4B]/80 border border-violet-100/40 dark:border-white/5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <strong className="font-black text-foreground">
+                                      {reply.expand?.author?.name || 'Membro'}
+                                    </strong>
+                                    {isReplyPending && (
+                                      <span className="rounded-full bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                        Pendente
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-[10px] text-muted-foreground">
+                                    {relativeTime(reply.created)}
+                                  </span>
+                                </div>
+                                <p className="mt-1 text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                                  {reply.content}
+                                </p>
+
+                                {canModerateReply && (
+                                  <div className="mt-1.5 flex items-center justify-end gap-1 pt-1 border-t border-violet-50 dark:border-white/5">
+                                    {isAdmin && isReplyPending && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleModerateCommentAction(reply.id, 'aprovado')
+                                          }
+                                          disabled={modifyingCommentId === reply.id}
+                                          className="rounded-full px-2 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 transition"
+                                        >
+                                          Aprovar
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleModerateCommentAction(reply.id, 'rejeitado')
+                                          }
+                                          disabled={modifyingCommentId === reply.id}
+                                          className="rounded-full px-2 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-300 transition"
+                                        >
+                                          Rejeitar
+                                        </button>
+                                      </>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteComment(reply.id)}
+                                      disabled={modifyingCommentId === reply.id}
+                                      className="p-0.5 text-muted-foreground hover:text-red-600 rounded transition"
+                                      title="Excluir resposta"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
-                  <p className="mt-1 text-foreground/90 whitespace-pre-wrap">{item.content}</p>
-                </div>
-              </div>
-            ))}
+                )
+              })}
 
             {!loadingComments && comments.length === 0 && (
               <p className="text-center text-xs text-muted-foreground py-1">
@@ -727,7 +1016,7 @@ export function RedditPostCard({
               </p>
             )}
 
-            {/* Input de Novo Comentário */}
+            {/* Input de Novo Comentário Raiz */}
             <form onSubmit={handleAddComment} className="flex gap-2 pt-1">
               <input
                 type="text"

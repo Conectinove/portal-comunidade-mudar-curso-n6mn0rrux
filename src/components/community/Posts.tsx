@@ -403,11 +403,15 @@ export function PostCard({
     if (!comment.trim()) return
     setSendingComment(true)
     try {
-      const saved = await addComment(post.id, comment.trim())
-      setComments((items) => [...items, saved])
+      const { comment: saved, isPending } = await addComment(post.id, comment.trim())
+      if (isPending) {
+        toast.success('Comentário enviado para moderação!')
+      } else {
+        setComments((items) => [...items, saved])
+        onChange({ ...post, comments_count: (post.comments_count || 0) + 1 })
+        toast.success('Comentário publicado!')
+      }
       setComment('')
-      onChange({ ...post, comments_count: (post.comments_count || 0) + 1 })
-      toast.success('Comentário publicado!')
     } catch {
       toast.error('Não foi possível comentar.')
     } finally {

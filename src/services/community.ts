@@ -397,15 +397,31 @@ async function enrichPosts(posts: PostRecord[]): Promise<PostRecord[]> {
   const userId = pb.authStore.record?.id
   return Promise.all(
     posts.map(async (post) => {
-      const [comments, likes] = await Promise.all([
-        pb.collection<CommentRecord>('comments').getList(1, 1, { filter: `post = "${post.id}"` }),
-        userId
-          ? pb
-              .collection('post_likes')
-              .getList(1, 1, { filter: `post = "${post.id}" && user = "${userId}"` })
-          : Promise.resolve({ totalItems: 0 }),
-      ])
-      return { ...post, comments_count: comments.totalItems, liked: likes.totalItems > 0 }
+      let commentsCount = 0
+      try {
+        const commResult = await pb
+          .collection<CommentRecord>('post_comments')
+          .getList(1, 1, { filter: `post = "${post.id}" && status = 'aprovado'` })
+        commentsCount = commResult.totalItems
+      } catch {
+        try {
+          const legacyResult = await pb
+            .collection<CommentRecord>('comments')
+            .getList(1, 1, { filter: `post = "${post.id}"` })
+          commentsCount = legacyResult.totalItems
+        } catch {
+          commentsCount = 0
+        }
+      }
+
+      const likes = userId
+        ? await pb
+            .collection('post_likes')
+            .getList(1, 1, { filter: `post = "${post.id}" && user = "${userId}"` })
+            .catch(() => ({ totalItems: 0 }))
+        : { totalItems: 0 }
+
+      return { ...post, comments_count: commentsCount, liked: likes.totalItems > 0 }
     }),
   )
 }
@@ -870,19 +886,119 @@ export async function togglePostLike(postId: string, liked: boolean): Promise<bo
 }
 
 export async function listComments(postId: string): Promise<CommentRecord[]> {
-  return pb.collection<CommentRecord>('comments').getFullList({
-    filter: `post = "${postId}"`,
-    sort: 'created',
-    expand: 'author',
-  })
+  // Busca na coleção post_comments com fallback transparente para a tabela legada comments
+  try {
+    const list = await pb.collection<CommentRecord>('post_comments').getFullList({
+      filter: `post = "${postId}"`,
+      sort: 'created',
+      expand: 'author,parent,parent.author',
+    })
+    return list
+  } catch (err) {
+    console.warn('Fallback para coleção legada de comentários:', err)
+    return pb.collection<CommentRecord>('comments').getFullList({
+      filter: `post = "${postId}"`,
+      sort: 'created',
+      expand: 'author',
+    })
+  }
 }
 
-export async function addComment(postId: string, content: string): Promise<CommentRecord> {
-  const userId = pb.authStore.record?.id
+export async function addComment(
+  postId: string,
+  content: string,
+  parentId?: string,
+): Promise<{ comment: CommentRecord; isPending: boolean }> {
+  const user = pb.authStore.record
+  const userId = user?.id
   if (!userId) throw new CommunityApiError('Faça login para comentar.')
+
+  // Regra de moderação de comentários:
+  // - Usuários com papel admin_master (ou admin legado) publicam direto ('aprovado').
+  // - Para outros papéis, checa a configuração global 'moderate_comments':
+  //   se ativa -> 'pendente' (requer moderação); se inativa -> 'aprovado' direto.
+  const isAdminUser =
+    user?.role === 'admin_master' ||
+    user?.role === 'admin' ||
+    user?.email === 'ronaldoconectinove@gmail.com'
+
+  let requireModeration = false
+  if (!isAdminUser) {
+    try {
+      requireModeration = await getAppSetting('moderate_comments')
+    } catch {
+      requireModeration = false
+    }
+  }
+
+  const status: CommentStatus = requireModeration ? 'pendente' : 'aprovado'
+  const payload: Record<string, any> = {
+    post: postId,
+    author: userId,
+    content: content.trim(),
+    status,
+  }
+  if (parentId) {
+    payload.parent = parentId
+  }
+
+  try {
+    const created = await pb
+      .collection<CommentRecord>('post_comments')
+      .create(payload, { expand: 'author,parent,parent.author' })
+    return { comment: created, isPending: requireModeration }
+  } catch (err) {
+    // Fallback caso a tabela post_comments não esteja acessível por algum motivo
+    const fallback = await pb
+      .collection<CommentRecord>('comments')
+      .create({ post: postId, author: userId, content: content.trim() }, { expand: 'author' })
+    return { comment: fallback, isPending: false }
+  }
+}
+
+/**
+ * Lista todos os comentários pendentes de moderação (visível para admin_master).
+ */
+export async function listPendingComments(): Promise<CommentRecord[]> {
+  try {
+    return await pb.collection<CommentRecord>('post_comments').getFullList({
+      filter: "status = 'pendente'",
+      sort: '-created',
+      expand: 'author,post,parent,parent.author',
+    })
+  } catch (err) {
+    console.warn('Erro ao listar comentários pendentes:', err)
+    return []
+  }
+}
+
+/**
+ * Modera um comentário (aprovar ou rejeitar).
+ */
+export async function moderateComment(
+  commentId: string,
+  status: 'aprovado' | 'rejeitado',
+): Promise<CommentRecord> {
   return pb
-    .collection<CommentRecord>('comments')
-    .create({ post: postId, author: userId, content }, { expand: 'author' })
+    .collection<CommentRecord>('post_comments')
+    .update(commentId, { status }, { expand: 'author,post,parent' })
+}
+
+/**
+ * Exclui permanentemente um comentário (autor ou admin_master).
+ */
+export async function deleteCommentRecord(commentId: string): Promise<boolean> {
+  try {
+    await pb.collection('post_comments').delete(commentId)
+    return true
+  } catch {
+    try {
+      await pb.collection('comments').delete(commentId)
+      return true
+    } catch {
+      return false
+    }
+  }
 }
 
 export async function listNotifications(): Promise<NotificationRecord[]> {

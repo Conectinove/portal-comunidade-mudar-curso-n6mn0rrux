@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T05:10:45.703Z",
+  "generatedAt": "2026-10-18T05:19:43.587Z",
   "collections": [
     {
       "name": "users",
@@ -9440,6 +9440,72 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_lab_programs_slug ON lab_programs (lab_slug)"]
+    },
+    {
+      "name": "post_comments",
+      "type": "base",
+      "apiRules": {
+        "list": "status = 'aprovado' || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin'))",
+        "view": "status = 'aprovado' || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin'))",
+        "create": "@request.auth.id != '' && author = @request.auth.id",
+        "update": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "delete": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "author",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pendente", "aprovado", "rejeitado"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "parent",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "post_comments"
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_post_comments_post_created ON post_comments (post, created)",
+        "CREATE INDEX idx_post_comments_status ON post_comments (status)",
+        "CREATE INDEX idx_post_comments_author ON post_comments (author)"
+      ]
     }
   ]
 }

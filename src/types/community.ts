@@ -367,11 +367,19 @@ export type PostRecord = RecordModel & {
   comments_count?: number
 }
 
+export type CommentStatus = 'pendente' | 'aprovado' | 'rejeitado'
+
 export type CommentRecord = RecordModel & {
   post: string
   author: string
   content: string
-  expand?: { author?: UserRecord }
+  status?: CommentStatus
+  parent?: string
+  expand?: {
+    author?: UserRecord
+    parent?: CommentRecord
+    post?: PostRecord
+  }
 }
 
 export type MissionRecord = RecordModel & {
