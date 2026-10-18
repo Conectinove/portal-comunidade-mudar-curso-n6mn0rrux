@@ -902,6 +902,14 @@ export function GestaoUnifiedNav({
   const handleSelectSearchResult = (result: GestaoGlobalSearchResult) => {
     setGlobalSearchOpen(false)
     setSearchQuery('')
+    if (result.targetSection === 'cursos-produtos') {
+      if (perms.isAdminMaster) {
+        onSelectTab('pedagogico', 'cursos-produtos')
+        return
+      }
+      navigate('/catalogo')
+      return
+    }
     if (result.directUrl) {
       navigate(result.directUrl)
     } else {
@@ -1013,6 +1021,16 @@ export function GestaoUnifiedNav({
       )
     }
 
+    if (item.id === 'cursos-produtos') {
+      if (perms.isAdminMaster) {
+        return (
+          (currentTab === 'pedagogico' && currentSubSection === 'cursos-produtos') ||
+          currentTab === 'cursos-produtos'
+        )
+      }
+      return false
+    }
+
     if (item.id === 'turmas') {
       return (
         currentTab === 'turmas' ||
@@ -1030,6 +1048,15 @@ export function GestaoUnifiedNav({
 
   const handleItemClick = (item: GestaoNavItem) => {
     setMobileMenuOpen(false)
+    if (item.id === 'cursos-produtos') {
+      if (perms.isAdminMaster) {
+        onSelectTab('pedagogico', 'cursos-produtos')
+        return
+      }
+      navigate('/catalogo')
+      return
+    }
+
     if (item.isDirectLink) {
       navigate(item.isDirectLink)
       return
