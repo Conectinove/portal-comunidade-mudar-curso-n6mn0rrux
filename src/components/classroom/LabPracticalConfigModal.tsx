@@ -696,14 +696,16 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
                   <h2 className="text-lg font-bold tracking-tight text-neutral-900 dark:text-white">
                     Labs Prático — Configuração do Laboratório
                   </h2>
-                  {isDirty && (
-                    <Badge
-                      variant="outline"
-                      className="bg-amber-100 text-amber-800 border-amber-300 font-semibold text-[11px] px-2 py-0.5 rounded-full"
-                    >
-                      Alterações não salvas
-                    </Badge>
-                  )}
+                  <Badge
+                    variant="outline"
+                    className={
+                      isDirty
+                        ? 'bg-amber-100 text-amber-800 border-amber-300 font-semibold text-[11px] px-2 py-0.5 rounded-full'
+                        : 'bg-emerald-100 text-emerald-800 border-emerald-300 font-semibold text-[11px] px-2 py-0.5 rounded-full'
+                    }
+                  >
+                    {isDirty ? 'Alterações não salvas' : 'Todas as alterações estão salvas.'}
+                  </Badge>
                 </div>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
                   Painel administrativo avançado — acesso restrito
@@ -2625,38 +2627,204 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
                 </div>
               </div>
 
-              {/* Matriz RBAC */}
-              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-4">
-                <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
-                  <span>🛡️</span> Matriz de Controle de Acesso (RBAC)
-                </h3>
-                <p className="text-xs text-neutral-500">
-                  Permissões por papel (admin_master, admin, instructor, pedagogico, student,
-                  visitor).
-                </p>
+              {/* Matriz RBAC Interativa */}
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 bg-white dark:bg-neutral-900/60 shadow-sm space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                      <span>🛡️</span> Matriz Interativa de Controle de Acesso (RBAC)
+                    </h3>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Configure as permissões ativas em tempo real para cada um dos 6 papéis da
+                      plataforma.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setConfig((prev) => ({
+                        ...prev,
+                        admin_master: {
+                          ...prev.admin_master,
+                          rbac_roles: DEFAULT_RBAC_ROLES.map((r) => ({
+                            role: r.role,
+                            label: r.label,
+                            permissions: [...r.permissions],
+                          })),
+                        },
+                      }))
+                      markDirty()
+                      toast.info(
+                        'Permissões padrão de RBAC restauradas localmente. Clique em Salvar para gravar no banco.',
+                      )
+                    }}
+                    className="text-xs h-8 rounded-xl border-neutral-300 dark:border-neutral-700 gap-1.5"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Redefinir RBAC padrão</span>
+                  </Button>
+                </div>
 
-                <div className="divide-y divide-neutral-100 dark:divide-neutral-800 border rounded-xl overflow-hidden">
-                  {config.admin_master.rbac_roles?.map((roleItem) => (
-                    <div
-                      key={roleItem.role}
-                      className="p-3.5 flex items-center justify-between text-xs hover:bg-neutral-50 dark:hover:bg-neutral-800/40"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-neutral-900 dark:text-white">
-                            {roleItem.label}
-                          </span>
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            {roleItem.role}
-                          </Badge>
+                <div className="space-y-4">
+                  {config.admin_master.rbac_roles?.map((roleItem, roleIdx) => {
+                    const hasAll = roleItem.permissions.includes('all')
+                    const activeCount = hasAll
+                      ? ALL_AVAILABLE_PERMISSIONS.length
+                      : roleItem.permissions.length
+
+                    const togglePermission = (permKey: string) => {
+                      const currentPerms = roleItem.permissions || []
+                      let nextPerms: string[]
+
+                      if (permKey === 'all') {
+                        if (currentPerms.includes('all')) {
+                          nextPerms = []
+                        } else {
+                          nextPerms = ['all']
+                        }
+                      } else {
+                        // Se tinha 'all', substitui por todas as permissões exceto a desmarcada
+                        if (currentPerms.includes('all')) {
+                          nextPerms = ALL_AVAILABLE_PERMISSIONS.map((p) => p.key).filter(
+                            (k) => k !== 'all' && k !== permKey,
+                          )
+                        } else if (currentPerms.includes(permKey)) {
+                          nextPerms = currentPerms.filter((p) => p !== permKey)
+                        } else {
+                          nextPerms = [...currentPerms, permKey]
+                        }
+                      }
+
+                      const updatedRoles = [...config.admin_master.rbac_roles]
+                      updatedRoles[roleIdx] = {
+                        ...roleItem,
+                        permissions: nextPerms,
+                      }
+
+                      setConfig((prev) => ({
+                        ...prev,
+                        admin_master: {
+                          ...prev.admin_master,
+                          rbac_roles: updatedRoles,
+                        },
+                      }))
+                      markDirty()
+                    }
+
+                    return (
+                      <div
+                        key={roleItem.role}
+                        className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-800/40 space-y-3 transition-colors hover:border-violet-300 dark:hover:border-violet-700"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-200/70 dark:border-neutral-700/60 pb-3">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <span className="font-bold text-sm text-neutral-900 dark:text-white">
+                              {roleItem.label}
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className="font-mono text-[10px] bg-white dark:bg-neutral-900"
+                            >
+                              {roleItem.role}
+                            </Badge>
+                            <Badge
+                              className={`text-[10px] font-semibold ${
+                                activeCount > 0
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-300'
+                                  : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-400'
+                              }`}
+                            >
+                              Permissões ativas:{' '}
+                              {roleItem.permissions.length > 0
+                                ? roleItem.permissions.join(', ')
+                                : 'nenhuma'}
+                            </Badge>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] text-neutral-500 font-medium">
+                              {hasAll
+                                ? 'Acesso total (Super)'
+                                : `${activeCount} de ${ALL_AVAILABLE_PERMISSIONS.length - 1} ativas`}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                const selectAll =
+                                  !hasAll &&
+                                  roleItem.permissions.length < ALL_AVAILABLE_PERMISSIONS.length - 1
+                                const next = selectAll
+                                  ? roleItem.role === 'admin_master'
+                                    ? ['all']
+                                    : ALL_AVAILABLE_PERMISSIONS.filter((p) => p.key !== 'all').map(
+                                        (p) => p.key,
+                                      )
+                                  : []
+                                const updatedRoles = [...config.admin_master.rbac_roles]
+                                updatedRoles[roleIdx] = { ...roleItem, permissions: next }
+                                setConfig((prev) => ({
+                                  ...prev,
+                                  admin_master: { ...prev.admin_master, rbac_roles: updatedRoles },
+                                }))
+                                markDirty()
+                              }}
+                              className="text-[11px] h-7 px-2 text-violet-700 dark:text-violet-300 hover:bg-violet-100/60 dark:hover:bg-violet-900/40 rounded-lg"
+                            >
+                              {hasAll || roleItem.permissions.length > 0
+                                ? 'Desmarcar todas'
+                                : 'Marcar todas'}
+                            </Button>
+                          </div>
                         </div>
-                        <p className="text-[11px] text-neutral-500 mt-0.5">
-                          Permissões ativas: {roleItem.permissions.join(', ')}
-                        </p>
+
+                        {/* Grid de Switches de Permissões */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+                          {ALL_AVAILABLE_PERMISSIONS.map((perm) => {
+                            const isChecked = hasAll || roleItem.permissions.includes(perm.key)
+                            return (
+                              <label
+                                key={perm.key}
+                                onClick={(e) => {
+                                  e.preventDefault()
+                                  togglePermission(perm.key)
+                                }}
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs cursor-pointer select-none transition-all ${
+                                  isChecked
+                                    ? 'bg-violet-50/70 dark:bg-violet-950/30 border-violet-300 dark:border-violet-700/60 shadow-xs'
+                                    : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 opacity-70 hover:opacity-100'
+                                }`}
+                              >
+                                <Switch
+                                  checked={isChecked}
+                                  onCheckedChange={() => togglePermission(perm.key)}
+                                  className="mt-0.5 data-[state=checked]:bg-violet-600 shrink-0"
+                                />
+                                <div className="space-y-0.5 min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-bold text-neutral-900 dark:text-white text-[11px] truncate">
+                                      {perm.label}
+                                    </span>
+                                    {perm.key === 'all' && (
+                                      <Badge className="bg-amber-500 text-white text-[9px] px-1 py-0 h-4">
+                                        Root
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <p className="text-[10px] text-neutral-500 dark:text-neutral-400 line-clamp-1">
+                                    {perm.description}
+                                  </p>
+                                </div>
+                              </label>
+                            )
+                          })}
+                        </div>
                       </div>
-                      <Badge className="bg-emerald-600 text-white text-[10px]">Autorizado</Badge>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             </div>
