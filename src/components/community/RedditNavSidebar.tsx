@@ -45,6 +45,7 @@ export function RedditNavSidebar({
   onActionAttempt,
   onOpenCreateCommunity,
   onOpenAdminPosts,
+  onOpenLabConfig,
 }: RedditNavSidebarProps) {
   const location = useLocation()
 

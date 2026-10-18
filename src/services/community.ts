@@ -6437,6 +6437,105 @@ export async function listOnboardingConfigs(
   }
 }
 
+export interface GenerateCourseOnboardingResult {
+  success: boolean
+  welcome_title: string
+  welcome_message: string
+  checklist_steps: Array<{
+    id?: string
+    title: string
+    description?: string
+    desc?: string
+    icon?: string
+    target_url?: string
+    link?: string
+    mandatory?: boolean
+    estimated_minutes?: number
+  }>
+  cta_label?: string
+  mode?: 'ai' | 'deterministic' | 'fallback'
+}
+
+export async function generateCourseOnboardingWithAI(params: {
+  courseTitle: string
+  courseDescription?: string
+  modules?: Array<string | { title: string }>
+  primaryColor?: string
+}): Promise<GenerateCourseOnboardingResult> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(pb.authStore.token ? { Authorization: pb.authStore.token } : {}),
+  }
+
+  try {
+    const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-course-onboarding`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(params),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (data && data.welcome_title) {
+        return data
+      }
+    }
+  } catch (err) {
+    console.warn('Chamada a /generate-course-onboarding falhou, usando contingência local:', err)
+  }
+
+  // Fallback determinístico no front caso rede/backend oscile
+  const courseTitle = params.courseTitle || 'Curso'
+  const moduleNames = (params.modules || [])
+    .map((m) => (typeof m === 'string' ? m : m?.title || ''))
+    .filter(Boolean)
+
+  return {
+    success: true,
+    mode: 'deterministic',
+    welcome_title: `Boas-vindas ao ${courseTitle}!`,
+    welcome_message: `Parabéns por iniciar sua jornada no ${courseTitle}! ${
+      params.courseDescription ? params.courseDescription + ' ' : ''
+    }Preparamos uma trilha prática com foco na aplicação real do conhecimento. Siga o passo a passo inicial para aproveitar cada recurso da plataforma.`,
+    checklist_steps: [
+      {
+        id: 'step-1',
+        title: 'Assista à aula inaugural e conheça o método',
+        desc: 'Entenda a dinâmica do curso, materiais de apoio e suporte do tutor.',
+        icon: 'play',
+        mandatory: true,
+      },
+      {
+        id: 'step-2',
+        title:
+          moduleNames.length > 0
+            ? `Explore a grade de ${moduleNames.length} módulos`
+            : 'Conheça a grade de módulos na Sala de Aula',
+        desc:
+          moduleNames.length > 0
+            ? `Inicie por: ${moduleNames.slice(0, 3).join(', ')}.`
+            : 'Organize seu cronograma semanal de estudos.',
+        icon: 'book',
+        mandatory: true,
+      },
+      {
+        id: 'step-3',
+        title: 'Apresente-se na comunidade de alunos',
+        desc: 'Conecte-se com colegas, tire dúvidas e compartilhe seu progresso diário.',
+        icon: 'users',
+        mandatory: false,
+      },
+      {
+        id: 'step-4',
+        title: 'Configure suas metas e rotina de estudos',
+        desc: 'Dedique ao menos 20 a 30 minutos diários para manter constância.',
+        icon: 'target',
+        mandatory: false,
+      },
+    ],
+    cta_label: 'Começar Agora',
+  }
+}
+
 export async function getOnboardingConfigByScope(
   scopeType: import('@/types/community').OnboardingScopeType,
   scopeId: string,

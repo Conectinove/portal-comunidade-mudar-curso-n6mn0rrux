@@ -28,13 +28,32 @@ import {
   OnboardingConfigRecord,
   OnboardingChecklistItem,
 } from '@/types/community'
-import { getOnboardingConfigByScope, saveOnboardingConfig } from '@/services/community'
+import {
+  getOnboardingConfigByScope,
+  saveOnboardingConfig,
+  generateCourseOnboardingWithAI,
+  listCourseModules,
+  type GenerateCourseOnboardingResult,
+} from '@/services/community'
+import { useAuth } from '@/contexts/AuthContext'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Wand2, Bot, RefreshCw, AlertCircle, Eye, Check } from 'lucide-react'
 
 interface UniversalOnboardingConfigProps {
   scopeType: OnboardingScopeType
   scopeId: string
   scopeTitle?: string
   scopeSubtitle?: string
+  scopeDescription?: string
+  scopePrimaryColor?: string
+  modules?: Array<string | { title: string }>
   onSaved?: (saved: OnboardingConfigRecord) => void
   compact?: boolean
 }
@@ -78,12 +97,28 @@ export function UniversalOnboardingConfig({
   scopeId,
   scopeTitle,
   scopeSubtitle,
+  scopeDescription,
+  scopePrimaryColor = '#6366f1',
+  modules: initialModules,
   onSaved,
   compact = false,
 }: UniversalOnboardingConfigProps) {
   const { toast } = useToast()
+  const { user } = useAuth()
+  const isAdminMaster = user?.role === 'admin_master'
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+
+  // Estado do Gerador IA Avançado
+  const [generatingAi, setGeneratingAi] = useState(false)
+  const [previewModalOpen, setPreviewModalOpen] = useState(false)
+  const [aiGeneratedData, setAiGeneratedData] = useState<GenerateCourseOnboardingResult | null>(
+    null,
+  )
+  const [editableAiTitle, setEditableAiTitle] = useState('')
+  const [editableAiMessage, setEditableAiMessage] = useState('')
+  const [editableAiSteps, setEditableAiSteps] = useState<OnboardingChecklistItem[]>([])
 
   const [active, setActive] = useState(true)
   const [title, setTitle] = useState('')
@@ -260,6 +295,84 @@ export function UniversalOnboardingConfig({
     setChecklist((prev) => prev.filter((_, i) => i !== index))
   }
 
+  async function handleGenerateAIOnboarding() {
+    setGeneratingAi(true)
+    try {
+      // Coleta lista de módulos caso não tenha vindo via props
+      let effectiveModulesList = initialModules || []
+      if (effectiveModulesList.length === 0 && scopeType === 'course') {
+        try {
+          const fetchedMods = await listCourseModules()
+          if (Array.isArray(fetchedMods) && fetchedMods.length > 0) {
+            effectiveModulesList = fetchedMods.map((m) => m.title)
+          }
+        } catch {
+          // ignora
+        }
+      }
+
+      const generated = await generateCourseOnboardingWithAI({
+        courseTitle: scopeTitle || title || 'Curso',
+        courseDescription: scopeDescription || subtitle || welcomeMessage || '',
+        modules: effectiveModulesList,
+        primaryColor: scopePrimaryColor || '#6366f1',
+      })
+
+      const mappedSteps: OnboardingChecklistItem[] = (generated.checklist_steps || []).map(
+        (st, idx) => ({
+          id: st.id || `step_ai_${idx + 1}`,
+          title: st.title || `Passo ${idx + 1}`,
+          desc: st.desc || st.description || '',
+          icon:
+            st.icon &&
+            ['play', 'book', 'users', 'check', 'target', 'download', 'gift'].includes(st.icon)
+              ? st.icon
+              : 'check',
+          target_url: st.target_url || st.link || '',
+          link: st.target_url || st.link || '',
+        }),
+      )
+
+      setAiGeneratedData(generated)
+      setEditableAiTitle(generated.welcome_title || '')
+      setEditableAiMessage(generated.welcome_message || '')
+      setEditableAiSteps(mappedSteps)
+      setPreviewModalOpen(true)
+
+      toast({
+        title: 'Onboarding com IA gerado!',
+        description: 'Revise o título, mensagem e checklist antes de aplicar.',
+      })
+    } catch (err: unknown) {
+      console.error('Erro ao gerar onboarding via IA:', err)
+      const msg = err instanceof Error ? err.message : 'Tente novamente.'
+      toast({
+        title: 'Erro ao gerar com IA',
+        description: msg,
+        variant: 'destructive',
+      })
+    } finally {
+      setGeneratingAi(false)
+    }
+  }
+
+  function handleApplyAiOnboarding() {
+    if (editableAiTitle.trim()) {
+      setTitle(editableAiTitle.trim())
+    }
+    if (editableAiMessage.trim()) {
+      setWelcomeMessage(editableAiMessage.trim())
+    }
+    if (editableAiSteps.length > 0) {
+      setChecklist(editableAiSteps)
+    }
+    setPreviewModalOpen(false)
+    toast({
+      title: 'Conteúdo aplicado com sucesso!',
+      description: 'Clique em "Salvar Configuração" para gravar definitivamente no banco.',
+    })
+  }
+
   async function handleSave() {
     if (!scopeId) {
       toast({
@@ -343,6 +456,30 @@ export function UniversalOnboardingConfig({
         </div>
 
         <div className="flex items-center gap-3">
+          {/* BOTÃO GERADOR IA AVANÇADO (exclusivo admin_master) */}
+          {isAdminMaster && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleGenerateAIOnboarding}
+              disabled={generatingAi}
+              className="h-8 text-xs font-bold gap-1.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 hover:from-purple-700 hover:via-indigo-700 hover:to-pink-700 text-white shadow-sm border border-purple-400/30"
+              title="Gerar título, mensagem de acolhimento e checklist de passos com IA a partir dos dados do curso"
+            >
+              {generatingAi ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <span>Gerando com IA...</span>
+                </>
+              ) : (
+                <>
+                  <Wand2 className="w-3.5 h-3.5 text-yellow-300" />
+                  <span>Gerador IA Avançado</span>
+                </>
+              )}
+            </Button>
+          )}
+
           <div className="flex items-center gap-2">
             <Switch
               id={`onboarding-active-${scopeId}`}
@@ -554,6 +691,211 @@ export function UniversalOnboardingConfig({
           )}
         </Button>
       </div>
+
+      {/* MODAL DE PREVIEW EDITÁVEL DO GERADOR IA AVANÇADO */}
+      <Dialog open={previewModalOpen} onOpenChange={setPreviewModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border-purple-200 dark:border-purple-900 bg-card p-6 shadow-2xl">
+          <DialogHeader>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-gradient-to-br from-purple-600 to-indigo-600 text-white shadow-xs">
+                  <Bot className="w-5 h-5" />
+                </span>
+                <div>
+                  <DialogTitle className="text-base font-black text-foreground flex items-center gap-2">
+                    Gerador IA Avançado — Onboarding do Curso
+                    {aiGeneratedData?.mode === 'ai' ? (
+                      <Badge className="bg-purple-600 hover:bg-purple-700 text-[10px] text-white">
+                        IA Ativa
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] border-amber-400 text-amber-600 dark:text-amber-400"
+                      >
+                        Determinístico
+                      </Badge>
+                    )}
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                    Revise e edite os textos gerados pela IA antes de aplicar à configuração oficial
+                    do curso.
+                  </DialogDescription>
+                </div>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            {/* Banner com accent do curso */}
+            <div
+              className="p-3 rounded-xl border flex items-center justify-between gap-3 text-xs"
+              style={{
+                borderColor: `${scopePrimaryColor}40`,
+                backgroundColor: `${scopePrimaryColor}10`,
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs"
+                  style={{ backgroundColor: scopePrimaryColor }}
+                />
+                <span className="font-semibold text-foreground">
+                  Curso: {scopeTitle || 'Curso'}
+                </span>
+              </div>
+              <span className="text-[11px] text-muted-foreground font-mono">
+                Cor: {scopePrimaryColor}
+              </span>
+            </div>
+
+            {/* Título gerado */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                Título de Boas-vindas (editável)
+              </Label>
+              <Input
+                value={editableAiTitle}
+                onChange={(e) => setEditableAiTitle(e.target.value)}
+                placeholder="Ex: Boas-vindas ao Curso!"
+                className="h-9 text-xs font-semibold"
+              />
+            </div>
+
+            {/* Mensagem gerada */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-foreground">
+                Mensagem de Boas-vindas e Acolhimento (editável)
+              </Label>
+              <Textarea
+                value={editableAiMessage}
+                onChange={(e) => setEditableAiMessage(e.target.value)}
+                rows={4}
+                placeholder="Mensagem inspiradora gerada para acolher o aluno..."
+                className="text-xs resize-none"
+              />
+            </div>
+
+            {/* Checklist gerado */}
+            <div className="space-y-2 pt-1 border-t border-border">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  Checklist Inicial de Passos do Aluno ({editableAiSteps.length})
+                </Label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setEditableAiSteps((prev) => [
+                      ...prev,
+                      {
+                        id: `step_ai_${Date.now()}`,
+                        title: 'Novo passo do onboarding',
+                        desc: 'Orientação curta para o estudante.',
+                        icon: 'check',
+                      },
+                    ])
+                  }}
+                  className="h-7 text-xs gap-1"
+                >
+                  <Plus className="w-3 h-3" /> Adicionar Passo
+                </Button>
+              </div>
+
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                {editableAiSteps.map((step, idx) => (
+                  <div
+                    key={step.id || idx}
+                    className="p-2.5 rounded-lg border border-border bg-card/60 space-y-1.5 text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[10px] font-bold flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                      <Input
+                        value={step.title}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setEditableAiSteps((prev) => {
+                            const c = [...prev]
+                            c[idx] = { ...c[idx], title: val }
+                            return c
+                          })
+                        }}
+                        placeholder="Título do passo..."
+                        className="h-7 text-xs font-medium flex-1"
+                      />
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditableAiSteps((prev) => prev.filter((_, i) => i !== idx))
+                        }}
+                        className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <div className="pl-7">
+                      <Input
+                        value={step.desc || ''}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setEditableAiSteps((prev) => {
+                            const c = [...prev]
+                            c[idx] = { ...c[idx], desc: val }
+                            return c
+                          })
+                        }}
+                        placeholder="Descrição orientativa..."
+                        className="h-6 text-[11px]"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="flex items-center justify-between gap-2 pt-4 border-t border-border sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleGenerateAIOnboarding}
+              disabled={generatingAi}
+              className="text-xs gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${generatingAi ? 'animate-spin' : ''}`} />
+              Gerar Novamente
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setPreviewModalOpen(false)}
+                className="text-xs"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleApplyAiOnboarding}
+                className="text-xs font-bold gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-sm"
+              >
+                <Check className="w-3.5 h-3.5" />
+                Aplicar no Onboarding
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

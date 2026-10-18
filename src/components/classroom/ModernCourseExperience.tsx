@@ -85,7 +85,15 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Plus } from 'lucide-react'
 import { CourseBonusItem } from '@/types/community'
-import { Gift, ExternalLink, FileSpreadsheet, LayoutTemplate, Users, Download } from 'lucide-react'
+import {
+  Gift,
+  ExternalLink,
+  FileSpreadsheet,
+  LayoutTemplate,
+  Users,
+  Download,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 

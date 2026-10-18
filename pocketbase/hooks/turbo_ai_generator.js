@@ -2452,3 +2452,233 @@ routerAdd(
   },
   $apis.requireAuth(),
 )
+
+/**
+ * POST /backend/v1/turbo-ai/generate-course-onboarding
+ * Gerador IA Avançado para Onboarding do Curso
+ * Gera título, mensagem de boas-vindas acolhedora e checklist de passos
+ * a partir de curso (nome, descrição, cor, módulos/aulas).
+ */
+routerAdd(
+  'POST',
+  '/backend/v1/turbo-ai/generate-course-onboarding',
+  function (e) {
+    var rawBody = {}
+    try {
+      rawBody = e.requestInfo().body || {}
+    } catch (_) {
+      rawBody = {}
+    }
+
+    var courseTitle = String(rawBody.courseTitle || rawBody.title || 'Curso').trim()
+    var courseDescription = String(rawBody.courseDescription || rawBody.description || '').trim()
+    var modules = Array.isArray(rawBody.modules) ? rawBody.modules : []
+    var primaryColor = String(rawBody.primaryColor || '#6366f1').trim()
+
+    var moduleNames = []
+    for (var i = 0; i < modules.length; i++) {
+      var m = modules[i]
+      if (typeof m === 'string' && m.trim()) {
+        moduleNames.push(m.trim())
+      } else if (m && typeof m === 'object' && m.title) {
+        moduleNames.push(String(m.title).trim())
+      }
+    }
+
+    function buildDeterministicFallback() {
+      var welcomeTitle = 'Boas-vindas ao ' + courseTitle + '!'
+      var welcomeMessage =
+        'Parabéns por iniciar esta jornada transformadora no ' +
+        courseTitle +
+        '! ' +
+        (courseDescription ? courseDescription + ' ' : '') +
+        'Este curso foi planejado cuidadosamente para que você desenvolva habilidades práticas do zero ao avançado. ' +
+        'Siga o passo a passo inicial abaixo para calibrar seu ritmo de estudo e extrair o melhor de cada aula.'
+
+      var steps = [
+        {
+          id: 'step-1',
+          title: 'Assista à aula inaugural e conheça a metodologia',
+          description:
+            'Descubra a estrutura do curso, o cronograma prático e como tirar dúvidas com os mentores.',
+          icon: 'PlayCircle',
+          estimated_minutes: 10,
+          mandatory: true,
+        },
+        {
+          id: 'step-2',
+          title:
+            'Explore a grade dos ' +
+            (moduleNames.length > 0 ? moduleNames.length + ' módulos' : 'módulos do curso'),
+          description:
+            moduleNames.length > 0
+              ? 'Primeiros módulos: ' +
+                moduleNames.slice(0, 3).join(', ') +
+                '. Organize sua agenda semanal.'
+              : 'Confira as seções práticas na sala de aula e baixe o cronograma de estudos.',
+          icon: 'BookOpen',
+          estimated_minutes: 15,
+          mandatory: true,
+        },
+        {
+          id: 'step-3',
+          title: 'Participe da comunidade oficial e apresente-se',
+          description:
+            'Conecte-se com outros alunos, compartilhe seus objetivos e troque experiências no feed.',
+          icon: 'Users',
+          estimated_minutes: 5,
+          mandatory: false,
+        },
+        {
+          id: 'step-4',
+          title: 'Configure seu perfil e ambiente de aprendizado',
+          description:
+            'Ajuste preferências de notificação, foto e metas semanais para manter o ritmo.',
+          icon: 'CheckCircle2',
+          estimated_minutes: 5,
+          mandatory: false,
+        },
+      ]
+
+      return {
+        welcome_title: welcomeTitle,
+        welcome_message: welcomeMessage,
+        checklist_steps: steps,
+        cta_label: 'Começar Agora',
+      }
+    }
+
+    try {
+      var systemPrompt =
+        'Você é um especialista sênior em design pedagógico e experiência do aluno (onboarding educacional). ' +
+        'Sua missão é criar o onboarding perfeito e motivador para um curso da plataforma Conectinove / Mudar Curso. ' +
+        'Você deve responder EXCLUSIVAMENTE em formato JSON puro, sem markdown adicional, com as seguintes chaves:\n' +
+        '{\n' +
+        '  "welcome_title": "string (ex: Boas-vindas ao Curso X!)",\n' +
+        '  "welcome_message": "string (texto caloroso, motivador e claro com 2 a 3 parágrafos sobre a importância do curso e como aproveitar ao máximo)",\n' +
+        '  "checklist_steps": [\n' +
+        '    {\n' +
+        '      "id": "step-1",\n' +
+        '      "title": "string curto do passo",\n' +
+        '      "description": "orientação prática de 1 frase",\n' +
+        '      "icon": "PlayCircle | BookOpen | Users | Award | CheckCircle2 | Sparkles",\n' +
+        '      "estimated_minutes": 10,\n' +
+        '      "mandatory": true\n' +
+        '    }\n' +
+        '  ],\n' +
+        '  "cta_label": "Começar Primeiro Módulo"\n' +
+        '}'
+
+      var userPrompt =
+        'Curso: ' +
+        courseTitle +
+        '\n' +
+        'Descrição: ' +
+        (courseDescription || 'Curso prático focado em capacitação rápida e prática.') +
+        '\n' +
+        'Módulos da Grade: ' +
+        (moduleNames.length > 0 ? moduleNames.join(' | ') : 'Introdução e Prática') +
+        '\n' +
+        'Cor de Destaque: ' +
+        primaryColor +
+        '\n\n' +
+        'Crie um onboarding inspirador em Português do Brasil com 3 a 5 passos realistas na lista.'
+
+      var aiResponseText = ''
+
+      if (typeof $ai !== 'undefined' && $ai && typeof $ai.chat === 'function') {
+        try {
+          var aiRes = $ai.chat({
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt },
+            ],
+            temperature: 0.7,
+          })
+          if (aiRes) {
+            aiResponseText = typeof aiRes === 'string' ? aiRes : aiRes.content || aiRes.text || ''
+          }
+        } catch (callErr) {
+          console.log('Aviso ao chamar $ai.chat em generate-course-onboarding:', String(callErr))
+        }
+      }
+
+      if (!aiResponseText) {
+        var fallbackData = buildDeterministicFallback()
+        return e.json(200, {
+          success: true,
+          mode: 'deterministic',
+          welcome_title: fallbackData.welcome_title,
+          welcome_message: fallbackData.welcome_message,
+          checklist_steps: fallbackData.checklist_steps,
+          cta_label: fallbackData.cta_label,
+        })
+      }
+
+      var cleaned = aiResponseText.trim()
+      if (cleaned.indexOf('```json') === 0) {
+        cleaned = cleaned
+          .replace(/^```json\s*/i, '')
+          .replace(/\s*```$/, '')
+          .trim()
+      } else if (cleaned.indexOf('```') === 0) {
+        cleaned = cleaned
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/, '')
+          .trim()
+      }
+
+      var parsed = null
+      try {
+        parsed = JSON.parse(cleaned)
+      } catch (parseErr) {
+        var match = cleaned.match(/\{[\s\S]*\}/)
+        if (match) {
+          try {
+            parsed = JSON.parse(match[0])
+          } catch (_) {
+            parsed = null
+          }
+        }
+      }
+
+      if (!parsed || !parsed.welcome_title) {
+        var defFallback = buildDeterministicFallback()
+        return e.json(200, {
+          success: true,
+          mode: 'deterministic',
+          welcome_title: defFallback.welcome_title,
+          welcome_message: defFallback.welcome_message,
+          checklist_steps: defFallback.checklist_steps,
+          cta_label: defFallback.cta_label,
+        })
+      }
+
+      var steps =
+        Array.isArray(parsed.checklist_steps) && parsed.checklist_steps.length > 0
+          ? parsed.checklist_steps
+          : buildDeterministicFallback().checklist_steps
+
+      return e.json(200, {
+        success: true,
+        mode: 'ai',
+        welcome_title: String(parsed.welcome_title || 'Boas-vindas ao ' + courseTitle),
+        welcome_message: String(parsed.welcome_message || ''),
+        checklist_steps: steps,
+        cta_label: String(parsed.cta_label || 'Começar Agora'),
+      })
+    } catch (err) {
+      console.log('Erro seguro no gerador de onboarding:', String(err && (err.message || err)))
+      var errFallback = buildDeterministicFallback()
+      return e.json(200, {
+        success: true,
+        mode: 'fallback',
+        welcome_title: errFallback.welcome_title,
+        welcome_message: errFallback.welcome_message,
+        checklist_steps: errFallback.checklist_steps,
+        cta_label: errFallback.cta_label,
+      })
+    }
+  },
+  $apis.requireAuth(),
+)
