@@ -2453,7 +2453,7 @@ export function ModernCourseExperience({
                       </button>
                     )}
 
-                    {/* Botão "Edição Avançada": SEMPRE VISÍVEL para admin_master / admin */}
+                    {/* Botão "Edição Avançada": SEMPRE VISÍVEL para admin_master / admin - abre diretamente o Editor Avançado unificado */}
                     {isAdmin && (
                       <div className="flex items-center gap-1">
                         <Button
@@ -2461,12 +2461,15 @@ export function ModernCourseExperience({
                           size="sm"
                           onClick={(e) => {
                             e.stopPropagation()
-                            // Abre modal de propriedades avançadas da aula (título, duração, tipo, reordenar, duplicar)
-                            setLessonToEditProperties(lesson)
-                            setLessonPropertiesModalOpen(true)
+                            if (onOpenAdvancedEditor) {
+                              onOpenAdvancedEditor(lesson)
+                            } else {
+                              setLessonToEditProperties(lesson)
+                              setLessonPropertiesModalOpen(true)
+                            }
                           }}
                           className="h-7 px-2.5 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-[11px] font-bold shadow-xs gap-1.5 shrink-0 border-0"
-                          title="Edição Avançada da Aula (Admin Master)"
+                          title="Edição Avançada da Aula"
                         >
                           <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
                           <span>Edição Avançada</span>
