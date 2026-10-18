@@ -39,6 +39,7 @@ import { CourseBonusModal } from './CourseBonusModal'
 import { CourseCertificateEditorModal } from './CourseCertificateEditorModal'
 import { CourseMindMapModal } from './CourseMindMapModal'
 import { MagicCastModal } from './MagicCastModal'
+import { MagicVideoModal } from './MagicVideoModal'
 import { downloadBonusHtml } from '@/lib/bonusExport'
 import {
   Dialog as BonusViewDialog,
@@ -181,9 +182,10 @@ export function ModernCourseExperience({
   // Modal Gerador Turbo com IA (Print 1)
   const [turboGeneratorOpen, setTurboGeneratorOpen] = useState(false)
 
-  // Modais de Mapa Mental e MagicCast
+  // Modais de Mapa Mental, MagicCast e MagicVideo
   const [mindMapOpen, setMindMapOpen] = useState(false)
   const [magicCastOpen, setMagicCastOpen] = useState(false)
+  const [magicVideoOpen, setMagicVideoOpen] = useState(false)
 
   const handleOpenCourseSettings = () => {
     if (onOpenCourseSettings) {
@@ -855,6 +857,14 @@ export function ModernCourseExperience({
         courseTitle={headerSettings.title || 'Informática Essencial'}
         moduleTitle={currentActiveModule?.title}
       />
+      <MagicVideoModal
+        open={magicVideoOpen}
+        onClose={() => setMagicVideoOpen(false)}
+        courseSlug="domine-informatica"
+        moduleTitle={currentActiveModule?.title || headerSettings.title || 'Informática Essencial'}
+        moduleDescription={currentActiveModule?.description || ''}
+        moduleId={currentActiveModule?.id || 'mod-1'}
+      />
       <CourseHeaderEditModal
         open={headerEditOpen}
         onClose={() => setHeaderEditOpen(false)}
@@ -1409,10 +1419,10 @@ export function ModernCourseExperience({
       </div>
       {/* SEÇÃO: CONTINUAR DE ONDE PAROU */}
       {nextLessonToResume && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-gradient-to-r from-violet-50/80 via-purple-50/60 to-pink-50/80 dark:from-violet-950/40 dark:via-purple-950/30 dark:to-pink-950/40 border border-violet-200/80 dark:border-violet-800/60 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-violet-50/80 via-purple-50/60 to-pink-50/80 dark:from-violet-950/40 dark:via-purple-950/30 dark:to-pink-950/40 border border-violet-200/80 dark:border-violet-800/60 shadow-xs hover:shadow-md transition-all duration-200">
           <div className="flex items-center gap-3">
             <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-md font-bold text-lg"
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm font-bold text-lg"
               style={{ backgroundColor: accentColor }}
             >
               ▶️
@@ -1443,7 +1453,7 @@ export function ModernCourseExperience({
                     setLessonEditorOpen(true)
                   }
                 }}
-                className="h-8 px-3 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-xs font-bold shadow-xs gap-1.5"
+                className="h-8 px-3 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-xs font-bold shadow-xs gap-1.5 transition-all duration-200"
                 title="Edição Avançada da Aula"
               >
                 <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
@@ -1454,12 +1464,12 @@ export function ModernCourseExperience({
               type="button"
               size="sm"
               onClick={() => {
-                if (onPlayLesson) onPlayLesson(nextLessonToResume)
+                if (onPlayLesson && nextLessonToResume) onPlayLesson(nextLessonToResume)
               }}
-              className="h-8 px-4 rounded-full text-xs font-black shadow-md hover:opacity-95"
+              className="h-9 px-5 rounded-full text-xs font-black shadow-md hover:shadow-lg hover:opacity-95 transition-all duration-200"
               style={{ backgroundColor: accentColor, color: '#ffffff' }}
             >
-              Continuar Aula
+              Iniciar Curso
             </Button>
           </div>
         </div>
@@ -1469,7 +1479,7 @@ export function ModernCourseExperience({
           ======================================================== */}
       <div
         className={cn(
-          'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-violet-100 dark:border-violet-900/40 shadow-xs',
+          'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl sm:rounded-3xl border border-violet-100 dark:border-violet-900/40 shadow-xs hover:shadow-md transition-all duration-200',
           pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
             ? ''
             : 'bg-card',
@@ -1482,6 +1492,55 @@ export function ModernCourseExperience({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Chips pill oficiais com rótulos exatos: PodCaste, MapaMente, MagicVideo */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setMagicCastOpen(true)}
+            className="h-8 rounded-full px-3.5 text-xs font-black gap-1.5 shadow-2xs transition-all duration-200 hover:opacity-90"
+            style={{
+              borderColor: `${accentColor}55`,
+              color: accentColor,
+              backgroundColor: `${accentColor}10`,
+            }}
+            title="Abrir PodCaste Educativo"
+          >
+            <span>🎙️</span>
+            PodCaste
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setMindMapOpen(true)}
+            className="h-8 rounded-full px-3.5 text-xs font-black gap-1.5 shadow-2xs transition-all duration-200 hover:opacity-90"
+            style={{
+              borderColor: `${accentColor}55`,
+              color: accentColor,
+              backgroundColor: `${accentColor}10`,
+            }}
+            title="Abrir MapaMente do Curso"
+          >
+            <span>🧠</span>
+            MapaMente
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setMagicVideoOpen(true)}
+            className="h-8 rounded-full px-3.5 text-xs font-black gap-1.5 shadow-2xs transition-all duration-200 hover:opacity-90"
+            style={{
+              borderColor: `${accentColor}55`,
+              color: accentColor,
+              backgroundColor: `${accentColor}10`,
+            }}
+            title="Abrir MagicVideo com Avatar IA"
+          >
+            <span>🎬</span>
+            MagicVideo
+          </Button>
+
           {addons.enable_certificate && (
             <Button
               type="button"
@@ -1493,14 +1552,14 @@ export function ModernCourseExperience({
                   onOpenCertificate()
                 }
               }}
-              className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+              className="h-8 rounded-full px-3.5 text-xs font-bold gap-1.5 shadow-2xs transition-all duration-200 hover:opacity-90"
               style={{
                 borderColor: `${accentColor}55`,
                 color: accentColor,
                 backgroundColor: `${accentColor}10`,
               }}
             >
-              <Award className="h-4 w-4" style={{ color: accentColor }} />
+              <Award className="h-3.5 w-3.5" style={{ color: accentColor }} />
               Certificado
             </Button>
           )}
@@ -1515,14 +1574,14 @@ export function ModernCourseExperience({
                 onOpenCarteirinha()
               }
             }}
-            className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+            className="h-8 rounded-full px-3.5 text-xs font-bold gap-1.5 shadow-2xs transition-all duration-200 hover:opacity-90"
             style={{
               borderColor: `${accentColor}55`,
               color: accentColor,
               backgroundColor: `${accentColor}10`,
             }}
           >
-            <CreditCard className="h-4 w-4" style={{ color: accentColor }} />
+            <CreditCard className="h-3.5 w-3.5" style={{ color: accentColor }} />
             Carteirinha
           </Button>
 
@@ -1537,51 +1596,15 @@ export function ModernCourseExperience({
                   onOpenLab()
                 }
               }}
-              className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
+              className="h-8 rounded-full px-3.5 text-xs font-bold gap-1.5 shadow-2xs transition-all duration-200 hover:opacity-90"
               style={{
                 borderColor: `${accentColor}55`,
                 color: accentColor,
                 backgroundColor: `${accentColor}10`,
               }}
             >
-              <Sparkles className="h-4 w-4" style={{ color: accentColor }} />
+              <Sparkles className="h-3.5 w-3.5" style={{ color: accentColor }} />
               Gerador Turbo IA
-            </Button>
-          )}
-
-          {addons.enable_mindmap && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setMindMapOpen(true)}
-              className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
-              style={{
-                borderColor: `${accentColor}55`,
-                color: accentColor,
-                backgroundColor: `${accentColor}10`,
-              }}
-              title="Abrir Mapa Mental do Curso"
-            >
-              <span>🧠</span>
-              Mapa Mental
-            </Button>
-          )}
-
-          {addons.enable_magiccast && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setMagicCastOpen(true)}
-              className="h-9 rounded-2xl text-xs font-black gap-1.5 shadow-2xs transition-all hover:opacity-90"
-              style={{
-                borderColor: `${accentColor}55`,
-                color: accentColor,
-                backgroundColor: `${accentColor}10`,
-              }}
-              title="Abrir MagicCast Podcast Educativo"
-            >
-              <span>🎙️</span>
-              MagicCast
             </Button>
           )}
 
@@ -1626,7 +1649,7 @@ export function ModernCourseExperience({
       {/* ========================================================
           BANNER DE REGRA: PROGRESSÃO POR MÓDULO (80%)
           ======================================================== */}
-      <div className="flex items-center justify-between gap-2.5 p-3.5 rounded-2xl border border-violet-200/80 bg-violet-50/50 dark:border-violet-900/60 dark:bg-violet-950/30 text-xs text-foreground font-semibold">
+      <div className="flex items-center justify-between gap-2.5 p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 bg-violet-50/50 dark:border-violet-900/60 dark:bg-violet-950/30 text-xs text-foreground font-semibold shadow-xs hover:shadow-md transition-all duration-200">
         <div className="flex items-center gap-2.5">
           <Lock className="h-4 w-4 text-violet-600 shrink-0" />
           <span>
@@ -1648,7 +1671,7 @@ export function ModernCourseExperience({
           SEÇÃO DE BÔNUS DO CURSO (DISPONÍVEL PARA O ALUNO) — LINHAS COMPACTAS E AÇÕES EM HOVER
           ======================================================== */}
       {courseBonuses.length > 0 && (
-        <div className="space-y-2 p-3 sm:p-3.5 rounded-2xl border border-pink-200/80 dark:border-pink-900/50 bg-gradient-to-r from-pink-50/40 via-purple-50/30 to-violet-50/40 dark:from-pink-950/20 dark:to-violet-950/20 shadow-xs">
+        <div className="space-y-2 p-3 sm:p-3.5 rounded-2xl border border-pink-200/80 dark:border-pink-900/50 bg-gradient-to-r from-pink-50/40 via-purple-50/30 to-violet-50/40 dark:from-pink-950/20 dark:to-violet-950/20 shadow-xs hover:shadow-md transition-all duration-200">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-base shrink-0">🎁</span>
@@ -1808,8 +1831,8 @@ export function ModernCourseExperience({
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {sortedModules.map((mod) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {sortedModules.map((mod, index) => {
             const modLessons = moduleLessonsMap.get(mod.order) || []
             const st = moduleStatusMap.get(mod.order) || {
               total: 4,
@@ -1820,25 +1843,34 @@ export function ModernCourseExperience({
             }
             const isSelected = currentActiveModule?.id === mod.id
             const isUnlocked = st.isUnlocked || isAdmin
+            const moduleNumber = mod.order || index + 1
+            const cleanTitle = mod.title?.replace(/^M\d+:\s*/, '') || `Módulo ${moduleNumber}`
 
             if (isUnlocked) {
-              // Card do Módulo Desbloqueado / Ativo: denso, padding p-3.5 sm:p-4, micro-lista condicional com checkboxes
+              // Card do Módulo Desbloqueado / Ativo com número em destaque na identidade da trilha
               return (
                 <div
                   key={mod.id}
                   onClick={() => handleSelectModule(mod)}
                   className={cn(
-                    'rounded-2xl border p-3.5 sm:p-4 transition-all cursor-pointer relative flex flex-col justify-between space-y-3 shadow-xs hover:shadow-md hover:border-violet-400',
+                    'rounded-2xl border p-4 transition-all duration-200 cursor-pointer relative flex flex-col justify-between space-y-3.5 shadow-xs hover:shadow-md hover:-translate-y-0.5',
                     isSelected
-                      ? 'border-violet-500 ring-2 ring-violet-500/20 shadow-md'
+                      ? 'ring-2 shadow-md'
                       : 'border-violet-200/80 dark:border-violet-900/60',
                     pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
                       ? ''
                       : 'bg-card',
                   )}
+                  style={{
+                    fontFamily: 'var(--course-font-family)',
+                    borderColor: isSelected ? accentColor : undefined,
+                    boxShadow: isSelected
+                      ? `0 0 0 2px ${accentColor}33, 0 4px 12px -2px rgba(0,0,0,0.08)`
+                      : undefined,
+                  }}
                 >
-                  <div className="space-y-2.5">
-                    {/* Header do Card com Ícone, Título e Seta — Suporte a estilo Banner configurado */}
+                  <div className="space-y-3">
+                    {/* Header do Card com Número em Destaque + Ícone + Título */}
                     {moduleTitleStyle === 'banner' ? (
                       <div
                         className="relative rounded-xl overflow-hidden p-3 -mx-1 -mt-1 shadow-inner border border-violet-200/50 dark:border-violet-800/40"
@@ -1849,38 +1881,54 @@ export function ModernCourseExperience({
                         }}
                       >
                         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30" />
-                        <div className="relative z-10 flex items-start justify-between gap-2 text-white">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="h-7 w-7 rounded-lg bg-white/20 backdrop-blur-md flex items-center justify-center text-sm shrink-0">
-                              {mod.icon || '🔍'}
+                        <div className="relative z-10 flex items-start justify-between gap-2.5 text-white">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {/* Número do módulo em destaque */}
+                            <span
+                              className="h-8 w-8 rounded-xl font-black text-sm flex items-center justify-center shrink-0 shadow-sm border border-white/20"
+                              style={{ backgroundColor: accentColor, color: '#ffffff' }}
+                            >
+                              {moduleNumber}
                             </span>
                             <div className="min-w-0">
-                              <h3 className="text-xs font-black text-white tracking-tight truncate">
-                                {mod.title}
+                              <h3 className="text-xs sm:text-sm font-black text-white tracking-tight truncate">
+                                {cleanTitle}
                               </h3>
                               <span className="text-[10px] font-bold text-white/80 block truncate">
                                 {modLessons.length || st.total || 4} aulas · 15min c/u
                               </span>
                             </div>
                           </div>
-                          <ChevronRight className="h-4 w-4 text-white/90 shrink-0 mt-0.5" />
+                          <ChevronRight className="h-4 w-4 text-white/90 shrink-0 mt-1" />
                         </div>
                       </div>
                     ) : (
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="h-8 w-8 rounded-xl bg-gradient-to-br from-pink-500/15 to-violet-500/15 text-violet-700 dark:text-violet-300 flex items-center justify-center text-base shrink-0 shadow-2xs">
-                            {mod.icon || '🔍'}
-                          </span>
-                          <div className="min-w-0">
-                            <h3 className="text-xs font-black text-foreground tracking-tight truncate">
-                              {mod.title}
-                            </h3>
-                            <span className="text-[10px] font-bold text-muted-foreground block truncate">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          {/* Número em destaque na cor da trilha */}
+                          <div
+                            className="h-9 w-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0 shadow-xs"
+                            style={{
+                              backgroundColor: `${accentColor}18`,
+                              color: accentColor,
+                              border: `1.5px solid ${accentColor}50`,
+                            }}
+                          >
+                            {moduleNumber}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              {mod.icon && <span className="text-xs shrink-0">{mod.icon}</span>}
+                              <h3 className="text-xs sm:text-sm font-black text-foreground tracking-tight truncate">
+                                {cleanTitle}
+                              </h3>
+                            </div>
+                            <span className="text-[10px] font-bold text-muted-foreground block truncate mt-0.5">
                               {modLessons.length || st.total || 4} aulas · 15min c/u
                             </span>
                           </div>
                         </div>
+
                         <div className="flex items-center gap-1 shrink-0 mt-0.5">
                           {isAdmin && (
                             <>
@@ -1914,15 +1962,24 @@ export function ModernCourseExperience({
                       </div>
                     )}
 
-                    {/* Micro-lista de aulas com checkboxes compactos — só renderiza quando houver aulas */}
+                    {/* Micro-lista de aulas com checkboxes compactos e clique direto para abrir aula */}
                     {modLessons.length > 0 && (
-                      <div className="space-y-1.5 pt-1.5 border-t border-violet-100 dark:border-violet-900/40">
+                      <div className="space-y-1.5 pt-2 border-t border-violet-100 dark:border-violet-900/40">
                         {modLessons.map((l) => {
                           const isDone = progressMap.get(l.id)?.status === 'concluida'
                           return (
                             <div
                               key={l.id}
-                              className="flex items-center gap-2 text-[11px] text-foreground/90 font-medium min-w-0"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                if (onPlayLesson) {
+                                  onPlayLesson(l)
+                                } else {
+                                  handleSelectModule(mod)
+                                }
+                              }}
+                              className="group/lesson flex items-center gap-2 text-[11px] text-foreground/90 font-medium min-w-0 p-1 rounded-lg hover:bg-violet-50/70 dark:hover:bg-violet-950/30 transition-colors"
+                              title={`Clique para assistir: ${l.title}`}
                             >
                               <span
                                 onClick={(e) => {
@@ -1938,15 +1995,18 @@ export function ModernCourseExperience({
                                     ? 'border-violet-600 bg-violet-600 text-white'
                                     : 'border-muted-foreground/50 hover:border-violet-500',
                                 )}
+                                style={{
+                                  borderColor: isDone ? accentColor : undefined,
+                                  backgroundColor: isDone ? accentColor : undefined,
+                                }}
                               >
                                 {isDone && <CheckCircle2 className="h-2.5 w-2.5 stroke-[3]" />}
                               </span>
                               <span
                                 className={cn(
-                                  'truncate',
+                                  'truncate group-hover/lesson:text-violet-700 dark:group-hover/lesson:text-violet-300 transition-colors',
                                   isDone ? 'line-through text-muted-foreground' : '',
                                 )}
-                                title={l.title}
                               >
                                 {l.title}
                               </span>
@@ -1961,7 +2021,7 @@ export function ModernCourseExperience({
                   <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 space-y-1">
                     <div className="w-full h-[3px] bg-violet-100 dark:bg-violet-950 rounded-full overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all"
+                        className="h-full rounded-full transition-all duration-300"
                         style={{
                           width: `${st.percentage}%`,
                           backgroundColor: accentColor,
@@ -1979,28 +2039,33 @@ export function ModernCourseExperience({
               )
             }
 
-            // Card do Módulo Bloqueado Reformulado: container compacto, cadeado discreto, uma linha explicativa e mini barra neutra
+            // Card do Módulo Bloqueado Reformulado: container compacto com número discreto
             return (
               <div
                 key={mod.id}
                 onClick={() => handleSelectModule(mod)}
                 className={cn(
-                  'rounded-2xl border border-violet-200/60 dark:border-violet-900/40 p-3.5 sm:p-4 flex flex-col justify-between space-y-3 opacity-75 hover:opacity-100 hover:border-violet-300 transition-all cursor-pointer',
+                  'rounded-2xl border border-violet-200/60 dark:border-violet-900/40 p-4 flex flex-col justify-between space-y-3.5 opacity-75 hover:opacity-100 hover:border-violet-300 transition-all duration-200 cursor-pointer shadow-xs',
                   pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
                     ? 'bg-black/10'
                     : 'bg-card/50',
                 )}
+                style={{ fontFamily: 'var(--course-font-family)' }}
               >
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="h-7 w-7 rounded-lg bg-muted text-muted-foreground flex items-center justify-center shrink-0">
-                      <Lock className="h-3.5 w-3.5" />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="h-9 w-9 rounded-xl bg-muted/80 text-muted-foreground flex items-center justify-center font-black text-sm shrink-0 border border-muted">
+                      {moduleNumber}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-xs font-black text-foreground truncate">{mod.title}</h3>
-                      <p className="text-[10px] font-medium text-muted-foreground truncate">
-                        🔒 Bloqueado — faltam {st.remainingToUnlockNext || 4} aulas no módulo
-                        anterior
+                      <div className="flex items-center gap-1.5">
+                        <Lock className="h-3 w-3 text-muted-foreground shrink-0" />
+                        <h3 className="text-xs sm:text-sm font-black text-foreground truncate">
+                          {cleanTitle}
+                        </h3>
+                      </div>
+                      <p className="text-[10px] font-medium text-muted-foreground truncate mt-0.5">
+                        Bloqueado — faltam {st.remainingToUnlockNext || 4} aulas no módulo anterior
                       </p>
                     </div>
                     {isAdmin && (
@@ -2037,7 +2102,7 @@ export function ModernCourseExperience({
           SEÇÃO 2: DETALHE DO MÓDULO EXPANDIDO (COMPACTO E DINÂMICO)
           ======================================================== */}
       {currentActiveModule && (
-        <Surface className="p-4 sm:p-5 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 space-y-4 shadow-sm">
+        <Surface className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-violet-200/80 dark:border-violet-900/50 space-y-4 shadow-xs hover:shadow-md transition-all duration-200">
           {/* Onboarding específico do módulo caso configurado pelo admin */}
           <OnboardingExperienceCard
             scopeType="module"

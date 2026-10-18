@@ -335,6 +335,18 @@ routerAdd(
         '- Gerar thumbnails e ilustrações: ' +
         (generateThumbnails ? 'Sim, sugira paleta e estilo visual' : 'Não') +
         '\n\n' +
+        'DIRETRIZ PEDAGÓGICA OBRIGATÓRIA DA SEQUÊNCIA DOS MÓDULOS:\n' +
+        'Os módulos DEVEM seguir rigorosamente a sequência lógica de aprendizagem:\n' +
+        '1) Módulo 1 (order 1): "Introdução ao ' +
+        title +
+        '" (visão panorâmica, objetivos e nivelamento)\n' +
+        '2) Módulo 2 (order 2): "Fundamentos e Estratégia de ' +
+        title +
+        '" (bases conceituais e estruturação)\n' +
+        '3) Módulos 3 até N-3 (order 3..N-3): Tópicos especializados em ordem crescente de complexidade técnica e prática\n' +
+        '4) Módulo N-2 (order N-2): "Atividades Práticas" (laboratórios, exercícios aplicados e criação de artefatos de portfólio)\n' +
+        '5) Módulo N-1 (order N-1): "Vídeos Recomendados" (curadoria de referências, estudos de caso e aprofundamento audiovisual)\n' +
+        '6) Módulo N (order N): "Conclusão" (revisão integrada, síntese e próximos passos na carreira)\n\n' +
         'IMPORTANTE: Responda APENAS com um objeto JSON válido (sem texto introdutório nem markdown em volta) com a seguinte estrutura:\n' +
         '{\n' +
         '  "title": "' +
@@ -343,14 +355,16 @@ routerAdd(
         '  "slug": "slug-amigavel",\n' +
         '  "description": "Texto descritivo completo do curso",\n' +
         '  "tagline": "Frase de impacto curta",\n' +
-        '  "total_hours": "6h",\n' +
+        '  "total_hours": "10h",\n' +
         '  "modules": [\n' +
         '    {\n' +
         '      "order": 1,\n' +
-        '      "title": "M1: Fundamentos do...",\n' +
-        '      "icon": "🔍",\n' +
+        '      "title": "Introdução ao ' +
+        title +
+        '",\n' +
+        '      "icon": "🚀",\n' +
         '      "badge_label": "Módulo 1",\n' +
-        '      "description": "Objetivo do módulo",\n' +
+        '      "description": "Visão geral e nivelamento",\n' +
         '      "tecnica_text": "Ação prática com protocolos",\n' +
         '      "mercado_text": "Aplicação de mercado e captação",\n' +
         '      "portfolio_text": "Artefato produzido pelo aluno",\n' +
@@ -374,7 +388,7 @@ routerAdd(
         '    }\n' +
         '  ]\n' +
         '}\n' +
-        'Gere exatamente de 4 a 6 módulos, cada módulo com 4 aulas e 4 questões na prova.'
+        'Gere exatamente entre 6 e 10 módulos numerados de 1 a N de forma estritamente sequencial (order 1..N), cada módulo com 3 a 4 aulas e prova.'
 
       let resContent = ''
       try {
@@ -398,8 +412,306 @@ routerAdd(
 
       let courseData = extractRobustJson(resContent)
 
+      // Função auxiliar para estruturar a sequência lógica pedagógica rigorosa
+      function buildPedagogicalFallbackModules(courseTitle) {
+        return [
+          {
+            order: 1,
+            title: 'Introdução ao ' + courseTitle,
+            icon: '🚀',
+            badge_label: 'Módulo 1',
+            description:
+              'Visão geral panorâmica, objetivos de aprendizagem e primeiros passos no ecossistema.',
+            tecnica_text: 'Prints de protocolos + checklist operacional diário.',
+            mercado_text: 'PDF-isca para captação de clientes e primeiros contatos.',
+            portfolio_text: 'Apresentação executiva pronta em PDF e mockup.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Boas-vindas e Visão Geral',
+                description: 'Visão geral do curso e direcionamento metodológico.',
+                duration_minutes: 12,
+                script:
+                  'Boas-vindas calorosas, apresentação da trilha e alinhamento de expectativas práticas.',
+              },
+              {
+                order: 2,
+                title: 'Conceitos Chave e Nivelamento',
+                description: 'Nivelamento conceitual e estrutura essencial.',
+                duration_minutes: 15,
+                script:
+                  'Exploração dos principais conceitos fundamentais com linguagem acessível e exemplos reais.',
+              },
+              {
+                order: 3,
+                title: 'Primeiros Passos e Ferramentas',
+                description: 'Configuração do ambiente de trabalho e primeiros passos práticos.',
+                duration_minutes: 18,
+                script: 'Demonstração em tela dos acessos e rotinas de uso inicial.',
+              },
+            ],
+            exam: [
+              {
+                statement: 'Qual é o principal foco da Introdução ao ' + courseTitle + '?',
+                options: [
+                  { id: 'a', text: 'Pular diretamente para projetos complexos' },
+                  { id: 'b', text: 'Nivelar conceitos e alinhar a trilha prática' },
+                  { id: 'c', text: 'Apenas teoria sem prática' },
+                  { id: 'd', text: 'Ignorar as ferramentas recomendadas' },
+                ],
+                correct_option: 'b',
+                explanation:
+                  'A introdução alinha o aluno ao método e às competências exigidas pelo mercado.',
+              },
+            ],
+          },
+          {
+            order: 2,
+            title: 'Fundamentos e Estratégia de ' + courseTitle,
+            icon: '🎯',
+            badge_label: 'Módulo 2',
+            description: 'Bases teóricas sólidas, estratégia executiva e modelos de processo.',
+            tecnica_text: 'Templates estratégicos e documentação de fluxo.',
+            mercado_text: 'Mapeamento de personas e oportunidades reais.',
+            portfolio_text: 'Planejamento estratégico estruturado em 1 página.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Pilares Estratégicos Fundamentais',
+                description: 'Compreensão aprofundada dos pilares do setor.',
+                duration_minutes: 15,
+              },
+              {
+                order: 2,
+                title: 'Modelos de Execução e Boas Práticas',
+                description: 'Como estruturar fluxos profissionais de alto impacto.',
+                duration_minutes: 20,
+              },
+            ],
+            exam: [
+              {
+                statement: 'Por que a estratégia precede a execução operacional?',
+                options: [
+                  { id: 'a', text: 'Para garantir foco, consistência e redução de retrabalho' },
+                  { id: 'b', text: 'Para atrasar a entrega de projetos' },
+                  { id: 'c', text: 'Apenas por exigência burocrática' },
+                  { id: 'd', text: 'Não tem relevância prática' },
+                ],
+                correct_option: 'a',
+                explanation: 'O planejamento estratégico dá coerência técnica à execução prática.',
+              },
+            ],
+          },
+          {
+            order: 3,
+            title: 'Execução Técnica e Ferramental Aplicado',
+            icon: '⚙️',
+            badge_label: 'Módulo 3',
+            description: 'Domínio operacional das ferramentas essenciais do dia a dia.',
+            tecnica_text: 'Comandos operacionais e atalhos rápidos.',
+            mercado_text: 'Padrão corporativo exigido pelas empresas.',
+            portfolio_text: 'Artefato prático produzido com ferramentas padrão.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Mão na Massa: Configuração e Operação',
+                description: 'Operação detalhada das ferramentas.',
+                duration_minutes: 18,
+              },
+              {
+                order: 2,
+                title: 'Fluxos Otimizados de Trabalho',
+                description: 'Técnicas de produtividade e controle de versão.',
+                duration_minutes: 16,
+              },
+            ],
+            exam: [
+              {
+                statement: 'Qual o ganho em dominar os atalhos e ferramentas corporativas?',
+                options: [
+                  { id: 'a', text: 'Mais lentidão no processo' },
+                  { id: 'b', text: 'Maior velocidade e conformidade profissional' },
+                  { id: 'c', text: 'Nenhum impacto perceptível' },
+                  { id: 'd', text: 'Isolamento do time' },
+                ],
+                correct_option: 'b',
+                explanation:
+                  'A destreza ferramental reduz o tempo de entrega e evita erros comuns.',
+              },
+            ],
+          },
+          {
+            order: 4,
+            title: 'Análise de Desempenho e Tomada de Decisão',
+            icon: '📊',
+            badge_label: 'Módulo 4',
+            description: 'Métricas, relatórios executivos e melhoria contínua baseada em dados.',
+            tecnica_text: 'Dashboard de indicadores e planilhas analíticas.',
+            mercado_text: 'Apresentação de resultados tangíveis para clientes e gestores.',
+            portfolio_text: 'Relatório executivo analítico em PDF.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Métricas e Indicadores de Sucesso',
+                description: 'Quais dados acompanhar e como interpretar.',
+                duration_minutes: 15,
+              },
+              {
+                order: 2,
+                title: 'Tomada de Decisão Orientada a Dados',
+                description: 'Como transformar métricas em planos de ação.',
+                duration_minutes: 17,
+              },
+            ],
+            exam: [
+              {
+                statement: 'O que caracteriza uma tomada de decisão orientada a dados?',
+                options: [
+                  { id: 'a', text: 'Seguir apenas intuição pessoal' },
+                  { id: 'b', text: 'Utilizar evidências numéricas para guiar ajustes' },
+                  { id: 'c', text: 'Ignorar o histórico do projeto' },
+                  { id: 'd', text: 'Abandonar metas estabelecidas' },
+                ],
+                correct_option: 'b',
+                explanation: 'Métricas comprovadas eliminam achismos e guiam decisões seguras.',
+              },
+            ],
+          },
+          {
+            order: 5,
+            title: 'Atividades Práticas',
+            icon: '🛠️',
+            badge_label: 'Módulo 5',
+            description:
+              'Laboratórios práticos, estudos de caso e elaboração de projetos para o portfólio do aluno.',
+            tecnica_text: 'Guia de laboratório passo a passo com critérios de entrega.',
+            mercado_text: 'Cases reais com feedback do mercado.',
+            portfolio_text: 'Projeto prático pronto para publicação no portfólio.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Laboratório Guiado de Aplicação',
+                description: 'Execução de projeto completo em ambiente real.',
+                duration_minutes: 25,
+                script:
+                  'Instruções práticas detalhadas para o desenvolvimento do laboratório passo a passo.',
+              },
+              {
+                order: 2,
+                title: 'Revisão Crítica e Ajustes Finais',
+                description: 'Refinamento do artefato para apresentação profissional.',
+                duration_minutes: 15,
+                script:
+                  'Critérios de qualidade estética e técnica para validar a entrega antes de publicar.',
+              },
+            ],
+            exam: [
+              {
+                statement: 'Qual o papel das Atividades Práticas no aprendizado?',
+                options: [
+                  { id: 'a', text: 'Somente cumprir carga horária' },
+                  {
+                    id: 'b',
+                    text: 'Fixar o conteúdo gerando evidência real de competência (portfólio)',
+                  },
+                  { id: 'c', text: 'Substituir toda a fundamentação teórica' },
+                  { id: 'd', text: 'Criar complexidade desnecessária' },
+                ],
+                correct_option: 'b',
+                explanation:
+                  'A prática consolidada gera segurança profissional e portfólio comprovado.',
+              },
+            ],
+          },
+          {
+            order: 6,
+            title: 'Vídeos Recomendados',
+            icon: '🎬',
+            badge_label: 'Módulo 6',
+            description:
+              'Curadoria de referências audiovisuais, palestras, podcasts e aprofundamento complementar.',
+            tecnica_text: 'Roteiros de análise de cases gravados.',
+            mercado_text: 'Tendências globais comentadas por especialistas.',
+            portfolio_text: 'Ficha de síntese reflexiva sobre referências.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Estudo de Caso Audiovisual',
+                description: 'Análise minuciosa de um grande case de sucesso.',
+                duration_minutes: 20,
+              },
+              {
+                order: 2,
+                title: 'Palestras e Tendências Emergentes',
+                description: 'Visão de futuro sobre as próximas inovações do setor.',
+                duration_minutes: 22,
+              },
+            ],
+            exam: [
+              {
+                statement: 'Por que o estudo de cases e referências audiovisuais é estratégico?',
+                options: [
+                  { id: 'a', text: 'Para copiar soluções alheias sem adaptação' },
+                  { id: 'b', text: 'Para expandir repertório e antecipar tendências de mercado' },
+                  { id: 'c', text: 'Não traz valor ao aprendizado' },
+                  { id: 'd', text: 'Apenas como entretenimento passivo' },
+                ],
+                correct_option: 'b',
+                explanation: 'Repertório amplo permite criar soluções mais criativas e eficazes.',
+              },
+            ],
+          },
+          {
+            order: 7,
+            title: 'Conclusão',
+            icon: '🏆',
+            badge_label: 'Módulo 7',
+            description:
+              'Síntese das competências desenvolvidas, próximos passos na carreira e orientações para certificação.',
+            tecnica_text: 'Checklist final de validação profissional.',
+            mercado_text: 'Plano de posicionamento de carreira.',
+            portfolio_text: 'Portfólio unificado com certificado de conclusão.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Síntese e Retrospectiva dos Aprendizados',
+                description: 'Visão consolidada de todas as etapas percorridas.',
+                duration_minutes: 15,
+                script:
+                  'Parabéns pela jornada! Revisão das competências adquiridas e seu valor de mercado.',
+              },
+              {
+                order: 2,
+                title: 'Próximos Passos e Certificação',
+                description: 'Como emitir seu certificado e continuar sua evolução contínua.',
+                duration_minutes: 12,
+                script:
+                  'Instruções finais para emissão de certificado e recomendações de trilhas seguintes.',
+              },
+            ],
+            exam: [
+              {
+                statement: 'Qual o valor do certificado e da conclusão deste curso?',
+                options: [
+                  { id: 'a', text: 'Nenhum, apenas um arquivo digital' },
+                  {
+                    id: 'b',
+                    text: 'Comprovar publicamente as habilidades dominadas para o mercado',
+                  },
+                  { id: 'c', text: 'Encerrar o ciclo de aprendizado sem necessidade de evolução' },
+                  { id: 'd', text: 'Apenas uma formalidade interna' },
+                ],
+                correct_option: 'b',
+                explanation:
+                  'A certificação aliada ao portfólio comprova sua prontidão técnica para o mercado.',
+              },
+            ],
+          },
+        ]
+      }
+
       if (!courseData || !Array.isArray(courseData.modules) || courseData.modules.length === 0) {
-        // Fallback estruturado Método Conectinove
+        // Fallback pedagógico na sequência estrita
         const baseSlug = title
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
@@ -408,122 +720,25 @@ routerAdd(
           title: title,
           slug: baseSlug || 'curso-turbo-' + Date.now(),
           description:
-            description || 'Formação completa com estrutura e roteiros gerados via IA Turbo.',
+            description ||
+            'Formação completa com estrutura e roteiros gerados via IA Turbo na sequência lógica pedagógica.',
           tagline: 'Domine ' + title + ' do zero ao avançado com metodologia prática.',
-          total_hours: '6h',
-          modules: [
-            {
-              order: 1,
-              title: 'M1: Fundamentos de ' + title,
-              icon: '🔍',
-              badge_label: 'Módulo 1',
-              description: 'Bases fundamentais e conceitos operacionais essenciais.',
-              tecnica_text: 'Prints de protocolos + checklist operacional diário.',
-              mercado_text: 'PDF-isca para captação de clientes e primeiros contatos.',
-              portfolio_text: 'Apresentação executiva pronta em PDF e mockup.',
-              lessons: [
-                {
-                  order: 1,
-                  title: 'Introdução e Conceitos Chave',
-                  description: 'Visão geral prática do conteúdo com Método Conectinove.',
-                  duration_minutes: 15,
-                  script:
-                    'Gancho inicial de 30 segundos, contextualização do mercado e aplicação do primeiro protocolo prático.',
-                },
-                {
-                  order: 2,
-                  title: 'Ferramentas e Métodos Operacionais',
-                  description: 'Como configurar o ambiente de trabalho e arquivos essenciais.',
-                  duration_minutes: 12,
-                  script:
-                    'Passo a passo detalhado na ferramenta com demonstração de tela e melhores práticas.',
-                },
-                {
-                  order: 3,
-                  title: 'Rotinas e Boas Práticas',
-                  description: 'Protocolos de qualidade, agilidade e prevenção de erros.',
-                  duration_minutes: 18,
-                  script:
-                    'Checklist de validação, atalhos eficientes e dicas de produtividade profissional.',
-                },
-                {
-                  order: 4,
-                  title: 'Primeiro Projeto Prático',
-                  description: 'Aplicação imediata com passos guiados e artefato final.',
-                  duration_minutes: 10,
-                  script:
-                    'Execução do projeto do módulo com critérios para inclusão direta no portfólio do aluno.',
-                },
-              ],
-              exam: [
-                {
-                  statement: 'Qual é o primeiro passo essencial para dominar ' + title + '?',
-                  options: [
-                    { id: 'a', text: 'Pular a etapa teórica' },
-                    { id: 'b', text: 'Dominar os fundamentos e checklist prático' },
-                    { id: 'c', text: 'Terceirizar a execução sem conhecer' },
-                    { id: 'd', text: 'Apenas ler sem praticar' },
-                  ],
-                  correct_option: 'b',
-                  explanation:
-                    'Os fundamentos aliados à repetição prática diária constroem a base do aprendizado sólido no Método Conectinove.',
-                },
-                {
-                  statement: 'Como o tripé Conectinove é aplicado neste módulo?',
-                  options: [
-                    {
-                      id: 'a',
-                      text: 'Técnica (protocolos), Mercado (captação) e Portfólio (artefato entregável)',
-                    },
-                    { id: 'b', text: 'Apenas leitura de slides sem exercícios' },
-                    { id: 'c', text: 'Somente aulas gravadas sem materiais de apoio' },
-                    { id: 'd', text: 'Foco exclusivo em provas sem projeto real' },
-                  ],
-                  correct_option: 'a',
-                  explanation:
-                    'O Método Conectinove conecta cada aula a protocolos técnicos, demandas reais de mercado e entrega de portfólio.',
-                },
-              ],
-            },
-            {
-              order: 2,
-              title: 'M2: Aplicação Avançada e Otimização',
-              icon: '⚡',
-              badge_label: 'Módulo 2',
-              description: 'Técnicas intermediárias e automação de processos.',
-              tecnica_text: 'Modelos prontos e planilhas dinâmicas.',
-              mercado_text: 'Proposta comercial estruturada para clientes.',
-              portfolio_text: 'Case documentado de melhoria de eficiência.',
-              lessons: [
-                {
-                  order: 1,
-                  title: 'Otimização de Fluxos de Trabalho',
-                  description: 'Técnicas para dobrar a velocidade de entrega.',
-                  duration_minutes: 15,
-                },
-                {
-                  order: 2,
-                  title: 'Casos Reais e Resolução de Problemas',
-                  description: 'Como lidar com exceções e desafios práticos.',
-                  duration_minutes: 20,
-                },
-              ],
-              exam: [
-                {
-                  statement: 'Qual o principal benefício da otimização de fluxos?',
-                  options: [
-                    { id: 'a', text: 'Aumento de retrabalho' },
-                    { id: 'b', text: 'Agilidade com precisão técnica' },
-                    { id: 'c', text: 'Diminuição da qualidade' },
-                    { id: 'd', text: 'Ignorar padrões de mercado' },
-                  ],
-                  correct_option: 'b',
-                  explanation: 'Processos padronizados garantem agilidade sem perda de qualidade.',
-                },
-              ],
-            },
-          ],
+          total_hours: '10h',
+          modules: buildPedagogicalFallbackModules(title),
         }
+      }
+
+      // Normaliza rigorosamente o campo order (1..N) e as aulas de cada módulo
+      if (courseData && Array.isArray(courseData.modules)) {
+        courseData.modules.forEach(function (mod, idx) {
+          mod.order = idx + 1
+          if (!mod.badge_label) mod.badge_label = 'Módulo ' + (idx + 1)
+          if (Array.isArray(mod.lessons)) {
+            mod.lessons.forEach(function (les, lIdx) {
+              les.order = lIdx + 1
+            })
+          }
+        })
       }
 
       // Se body.save === true, salvar de verdade no banco dentro de try/catch protegido
@@ -556,19 +771,22 @@ routerAdd(
           createdCourseId = courseRec.id
 
           let lessonGlobalOrder = 1
+          let modOrderIndex = 1
           for (const m of courseData.modules) {
+            const currentModOrder = m.order || modOrderIndex
             const modRec = new Record(modulesCol)
             modRec.set('course', courseRec.id)
-            modRec.set('title', m.title || 'Módulo ' + m.order)
-            modRec.set('slug', slug + '-mod-' + (m.order || 1))
-            modRec.set('order', m.order || 1)
-            modRec.set('icon', m.icon || '🔍')
-            modRec.set('badge_label', m.badge_label || 'Módulo ' + (m.order || 1))
+            modRec.set('title', m.title || 'Módulo ' + currentModOrder)
+            modRec.set('slug', slug + '-mod-' + currentModOrder)
+            modRec.set('order', currentModOrder)
+            modRec.set('icon', m.icon || '📚')
+            modRec.set('badge_label', m.badge_label || 'Módulo ' + currentModOrder)
             modRec.set('description', m.description || '')
             modRec.set('tecnica_text', m.tecnica_text || 'Prints protocolos + checklist diário.')
             modRec.set('mercado_text', m.mercado_text || 'PDF-isca estratégico de captação.')
             modRec.set('portfolio_text', m.portfolio_text || 'Projeto prático pronto em PDF.')
             $app.save(modRec)
+            modOrderIndex++
 
             if (Array.isArray(m.lessons)) {
               for (const l of m.lessons) {

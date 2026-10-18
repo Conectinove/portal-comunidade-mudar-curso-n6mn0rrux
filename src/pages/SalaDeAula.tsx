@@ -425,7 +425,7 @@ export default function SalaDeAula() {
             <button
               onClick={() => setViewMode('tracks')}
               className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target border',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
                 viewMode === 'tracks'
                   ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                   : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
@@ -440,7 +440,7 @@ export default function SalaDeAula() {
             <button
               onClick={() => setViewMode('modern')}
               className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target border',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
                 viewMode === 'modern'
                   ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                   : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
@@ -452,7 +452,7 @@ export default function SalaDeAula() {
             <button
               onClick={() => setViewMode('excel')}
               className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target border',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
                 viewMode === 'excel'
                   ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                   : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
@@ -464,7 +464,7 @@ export default function SalaDeAula() {
             <button
               onClick={() => setViewMode('all')}
               className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] touch-target border',
+                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
                 viewMode === 'all'
                   ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                   : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
