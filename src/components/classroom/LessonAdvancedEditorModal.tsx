@@ -101,7 +101,12 @@ import { MagicAuthorModal } from './MagicAuthorModal'
 import { LabPracticalConfigModal } from './LabPracticalConfigModal'
 import { TemplateGalleryModal } from './TemplateGalleryModal'
 import { LessonPlayerModal } from './LessonPlayerModal'
-import { createLessonTemplate, type LessonTemplateRecord } from '@/services/templatesService'
+import {
+  createLessonTemplate,
+  listLessonTemplates,
+  type LessonTemplateRecord,
+} from '@/services/templatesService'
+import { LessonTemplateEditorModal } from './LessonTemplateEditorModal'
 import { useAuth } from '@/contexts/AuthContext'
 import { GraduationCap, ArrowUpDown, Bot, Wand2, Sliders, Eye } from 'lucide-react'
 import { CourseModuleRecord } from '@/types/community'
@@ -119,6 +124,8 @@ export type AdvancedEditorTab =
   | 'notas'
   | 'premium'
   | 'sala_de_aula'
+  | 'modelos'
+  | 'configuracoes'
 
 interface LessonAdvancedEditorModalProps {
   open: boolean
@@ -167,6 +174,15 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   const [templateDescInput, setTemplateDescInput] = useState('')
   const [templateCategoryInput, setTemplateCategoryInput] = useState('pratica')
   const [savingAsTemplate, setSavingAsTemplate] = useState(false)
+
+  // Diálogo de confirmação de descarte e gestão da aba modelos
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false)
+  const [lessonTemplatesList, setLessonTemplatesList] = useState<LessonTemplateRecord[]>([])
+  const [isLoadingTemplates, setIsLoadingTemplates] = useState(false)
+  const [templatesSearch, setTemplatesSearch] = useState('')
+  const [templatesCategoryFilter, setTemplatesCategoryFilter] = useState('todos')
+  const [editingTemplate, setEditingTemplate] = useState<LessonTemplateRecord | null>(null)
+  const [templateEditorOpen, setTemplateEditorOpen] = useState(false)
 
   // Aba Básico
   const [title, setTitle] = useState('')
@@ -575,6 +591,72 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       refreshLabHistory(lesson.id)
     }
   }, [lesson?.id, open])
+
+  // Carregar modelos de aula quando abrir ou mudar para a aba modelos
+  const loadTemplatesData = async () => {
+    setIsLoadingTemplates(true)
+    try {
+      const tpls = await listLessonTemplates()
+      setLessonTemplatesList(tpls || [])
+    } catch (err) {
+      console.warn('Erro ao listar modelos de aula:', err)
+    } finally {
+      setIsLoadingTemplates(false)
+    }
+  }
+
+  useEffect(() => {
+    if (open && (activeTab === 'modelos' || templateGalleryOpen)) {
+      void loadTemplatesData()
+    }
+  }, [open, activeTab, templateGalleryOpen])
+
+  // Atalho de teclado Ctrl+S / Cmd+S para salvar
+  useEffect(() => {
+    if (!open) return
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        void handleSave(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [
+    open,
+    isSaving,
+    isDirty,
+    title,
+    description,
+    durationMinutes,
+    track,
+    order,
+    published,
+    videoUrl,
+    materialUrl,
+    contentHtml,
+    embedsList,
+    labConfig,
+    quizConfig,
+    scormConfig,
+    externalLinks,
+    tags,
+    adminNotes,
+    footnotes,
+    isPremium,
+    premiumMinPlan,
+    premiumMinXp,
+    premiumLockMessage,
+    premiumFeatures,
+    materials,
+    videoFile,
+    pdfFile,
+    scormFile,
+  ])
 
   if (!open || !lesson) return null
 
@@ -1602,9 +1684,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
 
   const handleCloseAttempt = () => {
     if (isDirty) {
-      if (window.confirm('Você tem alterações não salvas. Deseja realmente fechar e descartar?')) {
-        onClose()
-      }
+      setConfirmDiscardOpen(true)
     } else {
       onClose()
     }
@@ -1661,22 +1741,22 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
             ==================================================================== */}
         <div className="px-6 pt-5 pb-3 border-b border-neutral-100 flex-shrink-0">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-xl">📖</span>
-              <h2 className="text-xl font-bold tracking-tight text-neutral-900">
-                Editor Avançado de Aula
-              </h2>
-              {isDirty && (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-xl shrink-0">📖</span>
+              <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-lg font-bold tracking-tight text-neutral-900 truncate">
+                  {title || lesson.title || 'Editor Avançado de Aula'}
+                </h2>
                 <Badge
                   variant="outline"
-                  className="bg-purple-100 text-purple-700 border-purple-200 font-medium text-xs px-2.5 py-0.5 rounded-full"
+                  className="bg-violet-100 text-violet-700 border-violet-200 text-xs rounded-full font-semibold px-2.5 py-0.5 shrink-0"
                 >
-                  Alterações não salvas
+                  {isDirty ? 'Alterações não salvas' : 'Salvo'}
                 </Badge>
-              )}
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               {/* Botão de Configuração do Laboratório (Labs Prático CtOnline) */}
               <Button
                 type="button"
@@ -1705,9 +1785,13 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                 variant="outline"
                 size="sm"
                 onClick={() => handleSave(false)}
-                disabled={isSaving || !isDirty}
+                disabled={isSaving}
                 className="border-violet-300 text-violet-700 hover:bg-violet-50 font-semibold rounded-lg h-9 px-4 gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                title="Salvar alterações (Ctrl+S / Cmd+S)"
               >
+                {isDirty && !isSaving && (
+                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
+                )}
                 <Save className="w-4 h-4" />
                 <span>{isSaving ? 'Salvando...' : 'Salvar'}</span>
               </Button>
@@ -1744,6 +1828,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               { id: 'tags', label: 'Tags', icon: Tag },
               { id: 'notas', label: 'Notas', icon: StickyNote },
               { id: 'premium', label: 'Premium', icon: Sparkles },
+              { id: 'modelos', label: 'Modelos', icon: Layers },
+              { id: 'configuracoes', label: 'Configurações', icon: Settings },
             ].map((tab) => {
               const Icon = tab.icon
               const isActive = activeTab === tab.id
@@ -1993,14 +2079,13 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               ================================================================== */}
           {activeTab === 'incorporar' && (
             <div className="space-y-6 animate-in fade-in-50 duration-150">
-              {/* Card principal com borda */}
-              <div className="border border-neutral-200 rounded-2xl p-6 bg-white shadow-sm space-y-6">
-                {/* Cabeçalho do Card */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-bold text-neutral-800 text-sm">
-                    <span className="text-red-500 text-base">📺</span>
+              <div className="space-y-6">
+                {/* Cabeçalho enxuto */}
+                <div className="flex items-center justify-between pb-1 border-b border-neutral-100">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                    <Video className="w-3.5 h-3.5 text-violet-600" />
                     <span>Incorporar Mídia</span>
-                  </div>
+                  </h3>
                   <Badge
                     variant="outline"
                     className="bg-purple-100 text-purple-700 border-purple-200 text-xs px-2.5 py-0.5 rounded-full font-semibold"
@@ -2150,23 +2235,20 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               ================================================================== */}
           {activeTab === 'lab' && (
             <div className="space-y-6 animate-in fade-in-50 duration-150">
-              {/* Card Lilás-Claro "Laboratório Prático" */}
-              <div className="border border-purple-200 rounded-2xl p-6 bg-purple-50/40 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-                      <FlaskConical className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-neutral-900">Laboratório Prático</h3>
-                      <p className="text-xs text-neutral-500">
-                        {labConfig.tasks?.length || 0} tarefas configuradas · Atividade configurável
-                      </p>
-                    </div>
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-neutral-100">
+                  <div className="flex items-center gap-2">
+                    <FlaskConical className="w-4 h-4 text-violet-600" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Laboratório Prático
+                    </h3>
+                    <span className="text-[11px] text-neutral-400">
+                      ({labConfig.tasks?.length || 0} tarefas)
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-3 flex-wrap">
-                    <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-neutral-200">
+                    <div className="flex items-center gap-2 bg-neutral-50 px-2.5 py-1 rounded-lg border border-neutral-200">
                       <Label
                         htmlFor="toggle-lab"
                         className="text-xs font-semibold text-neutral-700 cursor-pointer"
@@ -2188,13 +2270,13 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                       variant="outline"
                       size="sm"
                       onClick={handleExportLabJson}
-                      className="border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-9 rounded-xl font-medium"
+                      className="border-neutral-300 text-neutral-700 hover:bg-neutral-50 text-xs h-8 rounded-lg font-medium"
                     >
                       <Download className="w-3.5 h-3.5 mr-1" />
                       Exportar
                     </Button>
 
-                    <label className="cursor-pointer inline-flex items-center justify-center border border-violet-300 text-violet-700 hover:bg-violet-50 text-xs h-9 px-3 rounded-xl font-medium bg-white transition">
+                    <label className="cursor-pointer inline-flex items-center justify-center border border-neutral-300 text-neutral-700 hover:bg-neutral-50 text-xs h-8 px-2.5 rounded-lg font-medium bg-white transition">
                       <Upload className="w-3.5 h-3.5 mr-1" />
                       Importar
                       <input
@@ -4752,6 +4834,302 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               </div>
             </div>
           )}
+
+          {/* ==================================================================
+              ABA 11: MODELOS (Visível para todos os perfis)
+              ================================================================== */}
+          {activeTab === 'modelos' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-neutral-100">
+                <div className="flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-violet-600" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Modelos de Aula Reutilizáveis
+                  </h3>
+                  <Badge variant="outline" className="text-[11px] font-semibold">
+                    {lessonTemplatesList.length} disponíveis
+                  </Badge>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {isAdminMaster && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setSaveAsTemplateOpen(true)}
+                      className="bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white font-bold text-xs h-9 rounded-xl px-3.5 gap-1.5 shadow-sm"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Salvar como Modelo</span>
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void loadTemplatesData()}
+                    disabled={isLoadingTemplates}
+                    className="border-neutral-300 text-neutral-700 hover:bg-neutral-50 text-xs h-9 rounded-xl font-medium"
+                  >
+                    <RotateCcw
+                      className={`w-3.5 h-3.5 mr-1 ${isLoadingTemplates ? 'animate-spin' : ''}`}
+                    />
+                    Atualizar
+                  </Button>
+                </div>
+              </div>
+
+              {/* Filtros de busca e categoria */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex-1">
+                  <Input
+                    value={templatesSearch}
+                    onChange={(e) => setTemplatesSearch(e.target.value)}
+                    placeholder="Buscar modelo por nome, descrição ou tag..."
+                    className="h-10 text-xs rounded-xl"
+                  />
+                </div>
+                <div className="w-full sm:w-56">
+                  <Select
+                    value={templatesCategoryFilter}
+                    onValueChange={(val) => setTemplatesCategoryFilter(val)}
+                  >
+                    <SelectTrigger className="h-10 text-xs rounded-xl">
+                      <SelectValue placeholder="Categoria" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="todos">Todas as Categorias</SelectItem>
+                      <SelectItem value="fundamentos">Fundamentos</SelectItem>
+                      <SelectItem value="pratica">Prática e Exercícios</SelectItem>
+                      <SelectItem value="projeto">Projeto Integrador</SelectItem>
+                      <SelectItem value="avaliacao">Avaliação e Simulado</SelectItem>
+                      <SelectItem value="personalizado">Personalizado</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Lista de Modelos */}
+              {isLoadingTemplates ? (
+                <div className="p-12 text-center text-xs text-neutral-500">
+                  Carregando biblioteca de modelos de aula...
+                </div>
+              ) : lessonTemplatesList.length === 0 ? (
+                <div className="p-10 border border-dashed border-neutral-300 rounded-2xl text-center space-y-2">
+                  <Layers className="w-8 h-8 text-neutral-400 mx-auto" />
+                  <p className="text-xs font-semibold text-neutral-700">Nenhum modelo cadastrado</p>
+                  <p className="text-[11px] text-neutral-500">
+                    Você pode salvar a aula atual como um novo modelo reutilizável.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {lessonTemplatesList
+                    .filter((tpl) => {
+                      if (
+                        templatesCategoryFilter !== 'todos' &&
+                        tpl.category !== templatesCategoryFilter
+                      ) {
+                        return false
+                      }
+                      if (!templatesSearch.trim()) return true
+                      const term = templatesSearch.toLowerCase()
+                      return (
+                        tpl.name?.toLowerCase().includes(term) ||
+                        tpl.description?.toLowerCase().includes(term) ||
+                        (tpl.tags || []).some((t) => t.toLowerCase().includes(term))
+                      )
+                    })
+                    .map((tpl) => (
+                      <div
+                        key={tpl.id}
+                        className="p-4 rounded-2xl border border-neutral-200 bg-white hover:border-violet-300 transition shadow-xs flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="text-sm font-bold text-neutral-900 truncate">
+                              {tpl.name}
+                            </h4>
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] font-semibold capitalize bg-neutral-50"
+                            >
+                              {tpl.category || 'Geral'}
+                            </Badge>
+                          </div>
+                          {tpl.description && (
+                            <p className="text-xs text-neutral-600 line-clamp-2 leading-relaxed">
+                              {tpl.description}
+                            </p>
+                          )}
+                          <div className="flex items-center gap-2 text-[11px] text-neutral-400 pt-1 flex-wrap">
+                            {tpl.duration_minutes && <span>⏱ {tpl.duration_minutes} min</span>}
+                            {tpl.lab_config?.enabled && <span>· ⚡ Lab Ativo</span>}
+                            {tpl.quiz_config?.enabled && <span>· ❓ Quiz Ativo</span>}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-neutral-100 gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleApplyLessonTemplate(tpl)}
+                            className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl h-8 px-3"
+                          >
+                            Carregar modelo
+                          </Button>
+
+                          {isAdminMaster && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setEditingTemplate(tpl)
+                                setTemplateEditorOpen(true)
+                              }}
+                              className="border-neutral-300 text-neutral-700 hover:bg-neutral-50 text-xs rounded-xl h-8 px-3"
+                            >
+                              Editar modelo
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ==================================================================
+              ABA 12: CONFIGURAÇÕES (published, order, quiz_config, is_premium, duration_minutes)
+              ================================================================== */}
+          {activeTab === 'configuracoes' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-150">
+              <div className="flex items-center justify-between pb-1 border-b border-neutral-100">
+                <div className="flex items-center gap-2">
+                  <Settings className="w-4 h-4 text-violet-600" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Configurações Gerais da Aula
+                  </h3>
+                </div>
+                <span className="text-[11px] text-neutral-400">
+                  Ajustes estruturais salvos pelo botão Salvar
+                </span>
+              </div>
+
+              <div className="border border-neutral-200 rounded-2xl p-6 bg-white shadow-xs space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {/* Switch Publicado */}
+                  <div className="flex items-center justify-between p-4 rounded-xl border border-neutral-200 bg-neutral-50/50">
+                    <div className="space-y-0.5">
+                      <Label
+                        htmlFor="cfg-published"
+                        className="text-xs font-bold text-neutral-900 cursor-pointer"
+                      >
+                        Aula Publicada
+                      </Label>
+                      <p className="text-[11px] text-neutral-500">
+                        Disponível para os alunos matriculados no curso
+                      </p>
+                    </div>
+                    <Switch
+                      id="cfg-published"
+                      checked={published}
+                      onCheckedChange={(val) => {
+                        setPublished(val)
+                        markDirty()
+                      }}
+                    />
+                  </div>
+
+                  {/* Switch Premium */}
+                  <div className="flex items-center justify-between p-4 rounded-xl border border-neutral-200 bg-neutral-50/50">
+                    <div className="space-y-0.5">
+                      <Label
+                        htmlFor="cfg-premium"
+                        className="text-xs font-bold text-neutral-900 cursor-pointer"
+                      >
+                        Conteúdo Premium
+                      </Label>
+                      <p className="text-[11px] text-neutral-500">Restrita a assinantes PRO/VIP</p>
+                    </div>
+                    <Switch
+                      id="cfg-premium"
+                      checked={isPremium}
+                      onCheckedChange={(val) => {
+                        setIsPremium(val)
+                        markDirty()
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {/* Ordem / Posição */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-neutral-700">Ordem da Aula</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={order}
+                      onChange={(e) => {
+                        setOrder(Number(e.target.value) || 1)
+                        markDirty()
+                      }}
+                      className="rounded-xl text-xs h-10 border-neutral-200"
+                    />
+                    <p className="text-[10px] text-neutral-400">
+                      Sequência no cronograma do módulo
+                    </p>
+                  </div>
+
+                  {/* Duração em minutos */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-neutral-700">
+                      Duração Estimada (minutos)
+                    </Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={durationMinutes}
+                      onChange={(e) => {
+                        setDurationMinutes(Number(e.target.value) || 15)
+                        markDirty()
+                      }}
+                      className="rounded-xl text-xs h-10 border-neutral-200"
+                    />
+                    <p className="text-[10px] text-neutral-400">Tempo exibido para o aluno</p>
+                  </div>
+
+                  {/* Nota Mínima no Quiz */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-neutral-700">
+                      Nota Mínima do Quiz (%)
+                    </Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={quizConfig.passing_score_percent ?? 80}
+                      onChange={(e) => {
+                        const val = Math.min(100, Math.max(0, Number(e.target.value) || 0))
+                        setQuizConfig((prev) => ({
+                          ...prev,
+                          passing_score_percent: val,
+                        }))
+                        markDirty()
+                      }}
+                      className="rounded-xl text-xs h-10 border-neutral-200"
+                    />
+                    <p className="text-[10px] text-neutral-400">
+                      Pontuação para aprovação (padrão: 80%)
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ====================================================================
@@ -5158,6 +5536,61 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           </form>
         </ModalDialogContent>
       </ModalDialog>
+
+      {/* Diálogo de confirmação de descarte de alterações não salvas */}
+      <ModalDialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
+        <ModalDialogContent className="max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl">
+          <ModalDialogHeader>
+            <ModalDialogTitle className="text-base font-bold text-neutral-900 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-500" />
+              Descartar alterações não salvas?
+            </ModalDialogTitle>
+          </ModalDialogHeader>
+          <p className="text-xs text-neutral-600 mt-2 leading-relaxed">
+            Você tem modificações não salvas nesta aula. Se fechar agora, todas as edições feitas
+            desde o último salvamento serão perdidas.
+          </p>
+          <div className="flex items-center justify-end gap-2 pt-4 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmDiscardOpen(false)}
+              className="rounded-xl text-xs font-semibold"
+            >
+              Manter editando
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                setConfirmDiscardOpen(false)
+                setIsDirty(false)
+                onClose()
+              }}
+              className="rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white"
+            >
+              Descartar
+            </Button>
+          </div>
+        </ModalDialogContent>
+      </ModalDialog>
+
+      {/* Modal Editor de Modelo (reutilizando LessonTemplateEditorModal) */}
+      {templateEditorOpen && (
+        <LessonTemplateEditorModal
+          open={templateEditorOpen}
+          template={editingTemplate}
+          onClose={() => {
+            setTemplateEditorOpen(false)
+            setEditingTemplate(null)
+          }}
+          onSaved={() => {
+            setTemplateEditorOpen(false)
+            setEditingTemplate(null)
+            void loadTemplatesData()
+          }}
+        />
+      )}
     </div>
   )
 }
