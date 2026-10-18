@@ -258,8 +258,9 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     label: 'Marketing & SEO',
     category: 'crescimento',
     icon: Rocket,
-    isDirectLink: '/comunidade/admin?tab=landing-pages',
-    description: 'Otimização de páginas, meta tags, sitemap e rankeamento Google',
+    isDirectLink: '/comunidade/admin?tab=marketing-seo',
+    description:
+      'Gestão completa: rastreamento, SEO, cupons, campanhas, UTMs, promoções e automações',
   },
   {
     id: 'ia-automacao',

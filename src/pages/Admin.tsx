@@ -56,6 +56,7 @@ import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
 import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
 import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import AdminHomePageTab from '@/components/admin/AdminHomePageTab'
+import { AdminMarketingSeoDashboard } from '@/components/admin/AdminMarketingSeoDashboard'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
@@ -130,20 +131,28 @@ export default function Admin() {
   const isAdmin = perms.isAdminMaster
   const isProfessor = perms.isProfessor
   const [searchParams, setSearchParams] = useSearchParams()
-  const initialTab = searchParams.get('tab') || 'matriculas'
+  const currentPath = window.location.pathname
+  const isMarketingSeoDirectRoute = currentPath.startsWith('/admin/marketing-seo')
+  const defaultTab = isMarketingSeoDirectRoute ? 'marketing-seo' : 'matriculas'
+  const initialTab = searchParams.get('tab') || defaultTab
   const [activeTab, setActiveTab] = useState<string>(initialTab)
 
   const handleTabChange = (nextTab: string) => {
     setActiveTab(nextTab)
-    setSearchParams({ tab: nextTab }, { replace: true })
+    const newParams: Record<string, string> = { tab: nextTab }
+    const sub = searchParams.get('subtab')
+    if (sub && nextTab === 'marketing-seo') newParams.subtab = sub
+    setSearchParams(newParams, { replace: true })
   }
 
   useEffect(() => {
     const tabFromUrl = searchParams.get('tab')
     if (tabFromUrl && tabFromUrl !== activeTab) {
       setActiveTab(tabFromUrl)
+    } else if (isMarketingSeoDirectRoute && activeTab !== 'marketing-seo') {
+      setActiveTab('marketing-seo')
     }
-  }, [searchParams, activeTab])
+  }, [searchParams, activeTab, isMarketingSeoDirectRoute])
 
   // Métricas
   const [loadingStats, setLoadingStats] = useState(true)
@@ -1069,6 +1078,13 @@ export default function Admin() {
             Home Page
           </TabsTrigger>
           <TabsTrigger
+            value="marketing-seo"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/15 via-purple-600/15 to-pink-600/15 text-violet-700 dark:text-pink-300 data-[state=active]:from-violet-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+          >
+            <Rocket className="h-3.5 w-3.5" />
+            Marketing & SEO
+          </TabsTrigger>
+          <TabsTrigger
             value="landing-pages"
             className="rounded-xl font-black text-xs gap-1.5 text-violet-700 dark:text-violet-300"
           >
@@ -1119,6 +1135,17 @@ export default function Admin() {
             Configurações do Admin
           </TabsTrigger>
         </TabsList>
+
+        {/* TAB: MARKETING & SEO (PAINEL 360 COM 18 ABAS, DIAGNÓSTICO E EDIÇÃO AVANÇADA) */}
+        <TabsContent value="marketing-seo" className="space-y-4">
+          <AdminMarketingSeoDashboard
+            initialSubTab={searchParams.get('subtab') || searchParams.get('tab_mkt') || 'dashboard'}
+            onSubTabChange={(slug) => {
+              const currentTab = searchParams.get('tab') || 'marketing-seo'
+              setSearchParams({ tab: currentTab, subtab: slug }, { replace: true })
+            }}
+          />
+        </TabsContent>
 
         {/* TAB: MATRÍCULAS PRESENCIAIS (WIZARD + SIDEBAR + LISTA CONFORME PRINTS) */}
         <TabsContent value="matriculas" className="space-y-4">

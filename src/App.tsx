@@ -106,7 +106,8 @@ function RouteTitleManager() {
     else if (path === '/comunidade/notificacoes') pageTitle = `Tipos de Notificações · ${brand}`
     else if (path === '/comunidade/configuracoes') pageTitle = `Configurações da Conta · ${brand}`
     else if (path.includes('/minha-conta')) pageTitle = `Minha Conta · ${brand}`
-    else if (path === '/comunidade/admin') pageTitle = `Painel Administrativo · ${brand}`
+    else if (path === '/comunidade/admin' || path.startsWith('/admin/marketing-seo'))
+      pageTitle = `Marketing & SEO · Painel Administrativo · ${brand}`
     else if (path === '/typing-lab') pageTitle = `Laboratório Prático de Digitação · ${brand}`
 
     document.title = pageTitle
@@ -208,6 +209,7 @@ export default function App() {
                   element={<Navigate to="/comunidade/notificacoes" replace />}
                 />
                 <Route path="/comunidade/admin" element={<Admin />} />
+                <Route path="/admin/marketing-seo" element={<Admin />} />
               </Route>
               <Route path="/" element={<Navigate to="/comunidade" replace />} />
               <Route path="*" element={<NotFound />} />
