@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T08:24:41.740Z",
+  "generatedAt": "2026-10-18T09:09:54.148Z",
   "collections": [
     {
       "name": "users",
@@ -9622,6 +9622,54 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "about_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "day_in_the_life",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pros",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cons",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "entry_tips",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tools",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "career_timeline",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "growth_potential",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

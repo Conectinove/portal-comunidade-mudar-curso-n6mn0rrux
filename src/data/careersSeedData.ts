@@ -47,6 +47,14 @@ export interface InitialCareerSeed {
     career_paths: string[]
     entry_level_advice: string
   }
+  about_text?: string
+  day_in_the_life?: string
+  pros?: string[]
+  cons?: string[]
+  entry_tips?: string[]
+  tools?: string[]
+  career_timeline?: string[]
+  growth_potential?: string
 }
 
 export const INITIAL_CAREERS_DATA: InitialCareerSeed[] = [

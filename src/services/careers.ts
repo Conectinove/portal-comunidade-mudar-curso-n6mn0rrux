@@ -39,6 +39,14 @@ export interface CareerRecord extends RecordModel {
   featured: boolean
   related_count: number
   details?: CareerDetailData
+  about_text?: string
+  day_in_the_life?: string
+  pros?: string[]
+  cons?: string[]
+  entry_tips?: string[]
+  tools?: string[]
+  career_timeline?: string[]
+  growth_potential?: string
 }
 
 export interface CareerFilterOptions {
