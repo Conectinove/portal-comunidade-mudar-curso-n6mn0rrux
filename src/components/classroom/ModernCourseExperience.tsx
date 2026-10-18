@@ -768,12 +768,19 @@ export function ModernCourseExperience({
     enable_certificate: true,
   }
 
-  // Configurações de Layout
-  const layoutConf = headerSettings.layout_settings || {
-    density: 'comfortable',
-    sections_order: ['continue', 'modules', 'bonus', 'included'],
-    show_stats: true,
+  // Configurações de Layout normalizadas
+  const layoutConf = {
+    density: headerSettings.layout_settings?.density || 'comfortable',
+    sections_order: headerSettings.layout_settings?.sections_order || [
+      'continue',
+      'modules',
+      'bonus',
+      'included',
+    ],
+    show_stats: headerSettings.layout_settings?.show_stats ?? true,
   }
+  const isCompact = layoutConf.density === 'compact'
+  const showStats = layoutConf.show_stats !== false
 
   // Configurações de Navegação
   const navConf = headerSettings.navigation_settings || {
@@ -799,7 +806,8 @@ export function ModernCourseExperience({
     <div
       className="space-y-6 transition-all rounded-3xl p-1 sm:p-2"
       style={{
-        ['--course-font-family' as any]: `'${courseFontFamily}', sans-serif`,
+        ['--course-font-family' as any]: fontStyle,
+        ['--course-accent-color' as any]: accentColor,
         fontFamily: 'var(--course-font-family)',
         backgroundColor:
           pageBgColor !== 'transparent' && pageBgColor !== '#ffffff' ? pageBgColor : undefined,
