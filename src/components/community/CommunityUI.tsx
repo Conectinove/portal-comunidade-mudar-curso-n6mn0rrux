@@ -208,7 +208,7 @@ export function MoodPicker({
   return (
     <div className="space-y-4">
       <div
-        className="flex items-center justify-between gap-1"
+        className="flex items-center justify-between gap-1.5"
         role="radiogroup"
         aria-label="Escolha seu humor"
       >
@@ -219,14 +219,21 @@ export function MoodPicker({
             role="radio"
             aria-checked={mood === key}
             aria-label={moodMeta[key].label}
+            title={moodMeta[key].label}
             onClick={() => setMood(key)}
             className={cn(
-              'grid rounded-2xl transition duration-200 hover:-translate-y-1 hover:bg-violet-50 dark:hover:bg-white/5',
-              compact ? 'h-10 w-10 text-xl' : 'h-12 w-12 text-2xl',
-              mood === key && 'bg-violet-100 ring-2 ring-violet-500 dark:bg-violet-900/40',
+              'grid place-items-center rounded-2xl transition-all duration-200 hover:-translate-y-1 hover:shadow-xs active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500',
+              compact
+                ? 'min-h-[44px] min-w-[44px] h-11 w-11 text-2xl bg-violet-50/50 hover:bg-violet-100/70 dark:bg-white/5 dark:hover:bg-white/10'
+                : 'min-h-[48px] min-w-[48px] h-12 w-12 text-2xl bg-violet-50/50 hover:bg-violet-100/70 dark:bg-white/5 dark:hover:bg-white/10',
+              mood === key
+                ? 'bg-gradient-to-br from-violet-100 to-pink-100 ring-2 ring-violet-500 shadow-sm scale-105 dark:from-violet-900/60 dark:to-pink-900/40 dark:ring-violet-400'
+                : 'border border-violet-100/60 dark:border-white/10',
             )}
           >
-            <span className="m-auto">{moodMeta[key].emoji}</span>
+            <span className="m-auto select-none pointer-events-none transform transition-transform duration-200 hover:scale-110">
+              {moodMeta[key].emoji}
+            </span>
           </button>
         ))}
       </div>
