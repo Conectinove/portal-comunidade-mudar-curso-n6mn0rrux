@@ -93,6 +93,96 @@ export function normalizeGlowTone(tone?: BrandGlowTone | string | null): 'violet
 }
 
 /**
+ * Identidade visual por trilha de aprendizagem oficial da Comunidade MudarCurso (v0.0.112 / v0.0.266):
+ * - Marketing: #ec4899 / Poppins
+ * - Informática: #6366f1 / Inter
+ * - Redação: #f59e0b / Lato
+ * - Concursos: #0ea5e9 / Montserrat
+ * - Demais / Geral: #8b5cf6 / Quicksand
+ */
+export interface TrackTheme {
+  id: string
+  name: string
+  color: string
+  font: string
+  fontFamilyCss: string
+}
+
+export const TRACK_THEMES: Record<string, TrackTheme> = {
+  informatica: {
+    id: 'informatica',
+    name: 'Informática & Tecnologia',
+    color: '#6366f1',
+    font: 'Inter',
+    fontFamilyCss: "'Inter', sans-serif",
+  },
+  marketing: {
+    id: 'marketing',
+    name: 'Marketing Digital',
+    color: '#ec4899',
+    font: 'Poppins',
+    fontFamilyCss: "'Poppins', sans-serif",
+  },
+  redacao: {
+    id: 'redacao',
+    name: 'Redação & Comunicação',
+    color: '#f59e0b',
+    font: 'Lato',
+    fontFamilyCss: "'Lato', sans-serif",
+  },
+  concursos: {
+    id: 'concursos',
+    name: 'Concursos Públicos',
+    color: '#0ea5e9',
+    font: 'Montserrat',
+    fontFamilyCss: "'Montserrat', sans-serif",
+  },
+  demais: {
+    id: 'demais',
+    name: 'Metodologia & Geral',
+    color: '#8b5cf6',
+    font: 'Quicksand',
+    fontFamilyCss: "'Quicksand', sans-serif",
+  },
+}
+
+export function getTrackTheme(trackNameOrSlug?: string): TrackTheme {
+  if (!trackNameOrSlug) return TRACK_THEMES.demais
+  const clean = trackNameOrSlug
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+  if (
+    clean.includes('info') ||
+    clean.includes('computador') ||
+    clean.includes('digital') ||
+    clean.includes('excel')
+  ) {
+    return TRACK_THEMES.informatica
+  }
+  if (clean.includes('market') || clean.includes('venda') || clean.includes('copy')) {
+    return TRACK_THEMES.marketing
+  }
+  if (
+    clean.includes('redac') ||
+    clean.includes('comunic') ||
+    clean.includes('texto') ||
+    clean.includes('escrita')
+  ) {
+    return TRACK_THEMES.redacao
+  }
+  if (
+    clean.includes('concurso') ||
+    clean.includes('serpro') ||
+    clean.includes('edital') ||
+    clean.includes('simulado')
+  ) {
+    return TRACK_THEMES.concursos
+  }
+  return TRACK_THEMES.demais
+}
+
+/**
  * Resolve se o modo sazonal está ativo com base em:
  * 1. Override explícito passado por prop (se houver)
  * 2. Parâmetro de URL (?glow=pink ou ?lancamento=1)

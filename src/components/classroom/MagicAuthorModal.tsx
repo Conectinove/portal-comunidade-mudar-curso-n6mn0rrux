@@ -105,6 +105,10 @@ export interface MagicAuthorProps {
   targetLesson?: ClassroomLessonRecord | null
   /** Callback quando um novo curso for criado via MagicAuthor */
   onCourseCreated?: (course: CourseRecord) => void
+  /** Redireciona a Sala de Aula para a Home do Curso recarregando os dados */
+  onNavigateToCourseHome?: () => void
+  /** Callback para salvar e consolidar configurações de cabeçalho da Home */
+  onSaveCourseHome?: (settings?: any) => void
 }
 
 // Gera ID único estável
@@ -757,6 +761,8 @@ export function MagicAuthorModal({
   enabledBlocksConfig,
   targetLesson = null,
   onCourseCreated,
+  onNavigateToCourseHome,
+  onSaveCourseHome,
 }: MagicAuthorProps) {
   const { user } = useAuth()
   const perms = getUserPermissions(user)
@@ -1359,6 +1365,74 @@ export function MagicAuthorModal({
     return Math.min(Math.max(mins, 10), 60)
   }
 
+  // Ação de Criar / Atualizar Home do Curso consolidada
+  const [isCreatingCourseHome, setIsCreatingCourseHome] = useState(false)
+
+  const handleCreateOrUpdateCourseHome = async () => {
+    setIsCreatingCourseHome(true)
+    try {
+      // 1. Salva todos os blocos e aulas primeiro
+      await handleSaveAll(false)
+
+      // 2. Busca ou monta a configuração da Home
+      const currentHeader = await getCourseHeaderSettings(
+        'course_informatica_header',
+        currentCourseSlug || 'domine-informatica',
+      )
+
+      const realModulesCount = effectiveModules.length
+      const realLessonsCount = Math.max(lessons.length, realModulesCount * 2)
+
+      const consolidatedHomePayload: CourseHeaderSettings = {
+        ...currentHeader,
+        title:
+          currentCourseTitle ||
+          currentHeader?.title ||
+          activeModule?.title ||
+          'Informática Essencial',
+        subtitle:
+          currentHeader?.subtitle ||
+          'Formação completa, prática e modular com metodologia do básico ao avançado.',
+        badge_text: currentHeader?.badge_text || 'Formação Completa',
+        modulesCount: realModulesCount,
+        lessonsCount: realLessonsCount,
+        hoursCount: currentHeader?.hoursCount || Math.max(40, realModulesCount * 4),
+        xpReward: currentHeader?.xpReward || realModulesCount * 50,
+        layout_conf: {
+          show_hero: true,
+          show_stats: true,
+          show_interactive_chips: true,
+          hero_primary_action: 'iniciar_curso',
+          hero_chips: ['podcaste', 'mapa_mente', 'magic_video'],
+          modules_numbered_grid: true,
+          palette_preset: 'violet_pink',
+          border_radius: 'rounded-[24px]',
+          ...(currentHeader?.layout_conf || {}),
+        },
+      }
+
+      await saveCourseHeaderSettings(
+        consolidatedHomePayload,
+        'course_informatica_header',
+        currentCourseSlug || 'domine-informatica',
+      )
+
+      onSaveCourseHome?.(consolidatedHomePayload)
+      toast.success('Home do Curso criada e consolidada com sucesso no padrão moderno!')
+
+      // Fecha o editor e redireciona para a Sala de Aula no modo moderno
+      onClose()
+      if (onNavigateToCourseHome) {
+        onNavigateToCourseHome()
+      }
+    } catch (err) {
+      console.error('Erro ao criar/atualizar Home do Curso:', err)
+      toast.error('Erro ao consolidar Home do Curso. Tente novamente.')
+    } finally {
+      setIsCreatingCourseHome(false)
+    }
+  }
+
   // Salvar no backend (Persistência real em course_customizations + classroom_lessons vinculadas + contadores reais)
   const handleSaveAll = async (closeOnComplete = true) => {
     setIsSaving(true)
@@ -1918,9 +1992,32 @@ export function MagicAuthorModal({
             Cancelar
           </Button>
 
+          {/* Opção Criar / Atualizar Home do Curso */}
+          <Button
+            type="button"
+            size="sm"
+            disabled={isSaving || isCreatingCourseHome}
+            onClick={handleCreateOrUpdateCourseHome}
+            className="bg-gradient-to-r from-fuchsia-600 via-pink-600 to-rose-500 hover:opacity-95 text-white font-black text-xs px-3.5 rounded-xl shadow-md shadow-pink-500/25 gap-1.5 transition-all"
+            title="Consolidar a Home moderna do curso com hero interativo, chips e grade de módulos"
+          >
+            {isCreatingCourseHome ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Criando Home...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5 text-pink-200" />
+                <span className="hidden sm:inline">Criar Home do Curso</span>
+                <span className="sm:hidden">Home</span>
+              </>
+            )}
+          </Button>
+
           <Button
             size="sm"
-            disabled={isSaving}
+            disabled={isSaving || isCreatingCourseHome}
             onClick={() => handleSaveAll(true)}
             className="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 hover:opacity-95 text-white font-black text-xs px-4 rounded-xl shadow-lg shadow-violet-600/30"
           >

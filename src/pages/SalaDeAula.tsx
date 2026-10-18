@@ -343,6 +343,17 @@ export default function SalaDeAula() {
         modules={courseModules}
         lessons={lessons}
         onSave={() => void loadData()}
+        onNavigateToCourseHome={() => {
+          setViewMode('modern')
+          void loadData()
+        }}
+        onSaveCourseHome={(settings) => {
+          if (settings) {
+            setHeaderSettings((prev) => ({ ...prev, ...settings }))
+          }
+          setViewMode('modern')
+          void loadData()
+        }}
       />
       <CourseTurboGeneratorModal
         open={turboModalOpen}

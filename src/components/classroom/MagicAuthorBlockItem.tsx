@@ -127,6 +127,12 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
     'quiz',
     'assignment',
     'poll',
+    'cta',
+    'video',
+    'image',
+    'audio',
+    'magicvideo',
+    'divider-title',
   ].includes(block.type)
 
   const handleRegenerateBlock = async (e?: React.MouseEvent) => {
@@ -151,18 +157,27 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
       currentContent = block.quizTitle || ''
     } else if (block.type === 'assignment') {
       currentContent = `${block.assignmentTitle || ''}: ${block.assignmentInstructions || ''}`
+    } else if (block.type === 'cta') {
+      currentContent = `${block.ctaLabel || ''} | ${block.ctaDescription || ''} | ${block.ctaUrl || ''}`
+    } else if (block.type === 'video' || block.type === 'image' || block.type === 'audio') {
+      currentContent = `${block.caption || ''} (URL: ${block.url || ''})`
+    } else if (block.type === 'magicvideo') {
+      currentContent = `${block.title || block.magicVideoTitle || ''}: ${block.magicVideoScript || ''}`
+    } else if (block.type === 'divider-title') {
+      currentContent = block.dividerTitle || ''
     }
 
     try {
       const res = await regenerateMagicAuthorBlock({
         block_type: block.type,
         current_content: currentContent,
-        prompt: `Aprimore e aprofunde este bloco didático com foco pedagógico e linguagem clara e motivadora.`,
+        prompt: `Aprimore e aprofunde este bloco didático com foco pedagógico, linguagem clara e motivadora em português brasileiro.`,
         module_title: moduleTitle || 'Módulo do Curso',
       })
 
-      if (res?.success && res.regenerated_content) {
-        const text = res.regenerated_content.trim()
+      if (res?.success && (res.regenerated_content || res.structured_data)) {
+        const text = (res.regenerated_content || '').trim()
+        const data = res.structured_data
 
         if (block.type === 'paragraph' || block.type === 'quote') {
           onChange({ content: text })
@@ -178,16 +193,104 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
             .filter(Boolean)
           onChange({ listItems: items.length > 0 ? items : [text] })
         } else if (block.type === 'callout') {
-          onChange({ calloutText: text })
+          if (data && typeof data === 'object') {
+            onChange({
+              calloutTitle: data.title || block.calloutTitle || 'Ponto de Destaque',
+              calloutText: data.text || text,
+              calloutVariant:
+                data.variant === 'warning' || data.variant === 'success' || data.variant === 'info'
+                  ? data.variant
+                  : block.calloutVariant || 'info',
+            })
+          } else {
+            onChange({ calloutText: text })
+          }
         } else if (block.type === 'poll') {
-          onChange({ pollQuestion: text })
+          if (data && Array.isArray(data.options) && data.options.length >= 2) {
+            onChange({
+              pollQuestion: data.question || text,
+              pollOptions: data.options.map((optText: string, idx: number) => ({
+                id: `opt_${Date.now()}_${idx}`,
+                text: optText,
+              })),
+            })
+          } else {
+            onChange({ pollQuestion: text })
+          }
         } else if (block.type === 'assignment') {
-          onChange({ assignmentInstructions: text })
+          if (data && typeof data === 'object') {
+            onChange({
+              assignmentTitle: data.title || block.assignmentTitle || 'Tarefa Prática',
+              assignmentInstructions: data.instructions || text,
+              assignmentPlaceholder:
+                data.placeholder ||
+                block.assignmentPlaceholder ||
+                'Digite sua resposta ou cole o link do seu trabalho...',
+            })
+          } else {
+            onChange({ assignmentInstructions: text })
+          }
         } else if (block.type === 'quiz') {
-          onChange({ quizTitle: text })
+          if (data && Array.isArray(data.questions) && data.questions.length > 0) {
+            const formatted = data.questions.map((q: any, qIdx: number) => ({
+              id: `q_${Date.now()}_${qIdx + 1}`,
+              statement: q.statement || `Questão ${qIdx + 1}`,
+              options: Array.isArray(q.options)
+                ? q.options.map((opt: any, oIdx: number) => {
+                    if (typeof opt === 'string') {
+                      const letter = ['a', 'b', 'c', 'd'][oIdx] || `opt_${oIdx}`
+                      return { id: letter, text: opt }
+                    }
+                    return {
+                      id: opt.id || ['a', 'b', 'c', 'd'][oIdx],
+                      text: opt.text || String(opt),
+                    }
+                  })
+                : [
+                    { id: 'a', text: 'Opção 1' },
+                    { id: 'b', text: 'Opção 2' },
+                  ],
+              correct_option: q.correct_option || 'a',
+              explanation: q.explanation || 'Justificativa didática.',
+            }))
+            onChange({
+              quizTitle: data.title || block.quizTitle || 'Quiz de Fixação',
+              quizQuestions: formatted,
+            })
+          } else {
+            onChange({ quizTitle: text })
+          }
+        } else if (block.type === 'cta') {
+          if (data && typeof data === 'object') {
+            onChange({
+              ctaLabel: data.label || block.ctaLabel || 'Acessar Conteúdo',
+              ctaDescription: data.description || block.ctaDescription || text,
+            })
+          } else {
+            onChange({ ctaDescription: text })
+          }
+        } else if (block.type === 'video' || block.type === 'image' || block.type === 'audio') {
+          if (data && typeof data === 'object' && data.caption) {
+            onChange({ caption: data.caption })
+          } else {
+            onChange({ caption: text })
+          }
+        } else if (block.type === 'magicvideo') {
+          if (data && typeof data === 'object') {
+            onChange({
+              title: data.title || block.title,
+              magicVideoTitle: data.title || block.magicVideoTitle,
+              magicVideoScript: data.script || text,
+            })
+          } else {
+            onChange({ magicVideoScript: text })
+          }
+        } else if (block.type === 'divider-title') {
+          const clean = text.replace(/^[#\-*•\s]+/, '').trim()
+          onChange({ dividerTitle: clean || text })
         }
 
-        toast.success(`Bloco "${getBlockLabel(block.type)}" regenerado com IA!`)
+        toast.success(`Bloco "${getBlockLabel(block.type)}" gerado com IA avançada!`)
       } else {
         throw new Error('Retorno inválido do assistente de regeneração.')
       }
@@ -195,7 +298,7 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
       console.error('Erro ao regenerar bloco com IA:', err)
       const msg = err?.message || 'Falha ao conectar com o motor de regeneração IA.'
       setRegenError(msg)
-      toast.error('Não foi possível regenerar o bloco.')
+      toast.error('Não foi possível gerar com IA. Tente novamente.')
     } finally {
       setIsRegenerating(false)
     }
@@ -319,7 +422,7 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
         </div>
 
         <div className="flex items-center gap-1 opacity-90 group-hover:opacity-100 transition-opacity flex-wrap justify-end">
-          {/* Botão de Regeneração com IA */}
+          {/* Botão de Geração / Regeneração com IA Avançada */}
           {isRegenerable && (
             <Button
               type="button"
@@ -327,23 +430,23 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
               size="sm"
               disabled={isRegenerating || isBlockDeactivated}
               onClick={handleRegenerateBlock}
-              title="Regenerar conteúdo deste bloco via IA Turbo"
+              title="Gerar ou enriquecer conteúdo deste bloco com IA Avançada"
               className={cn(
-                'min-h-[36px] sm:min-h-[32px] px-2.5 rounded-xl text-xs font-bold gap-1 transition-all',
+                'min-h-[36px] sm:min-h-[32px] px-2.5 rounded-xl text-xs font-bold gap-1.5 transition-all shadow-xs',
                 isRegenerating
-                  ? 'bg-purple-100 text-purple-700 border border-purple-300 dark:bg-purple-950/80 dark:text-purple-300 dark:border-purple-700/50'
-                  : 'text-purple-600 hover:text-purple-800 hover:bg-purple-100 dark:text-purple-300 dark:hover:text-white dark:hover:bg-purple-900/50',
+                  ? 'bg-gradient-to-r from-violet-600 to-pink-500 text-white animate-pulse'
+                  : 'text-violet-700 bg-violet-50 hover:bg-violet-100 hover:text-violet-900 border border-violet-200 dark:bg-violet-950/70 dark:text-violet-300 dark:border-violet-800/50 dark:hover:bg-violet-900',
               )}
             >
               {isRegenerating ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-purple-500 dark:text-purple-400" />
-                  <span className="text-[10px]">Regenerando...</span>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
+                  <span className="text-[11px] font-semibold">Gerando com IA...</span>
                 </>
               ) : (
                 <>
-                  <RotateCw className="h-3.5 w-3.5 text-purple-500 dark:text-purple-400" />
-                  <span className="text-[10px] hidden sm:inline">Regenerar IA</span>
+                  <Sparkles className="h-3.5 w-3.5 text-pink-500 dark:text-pink-400" />
+                  <span className="text-[11px] font-bold">Gerar com IA</span>
                 </>
               )}
             </Button>
