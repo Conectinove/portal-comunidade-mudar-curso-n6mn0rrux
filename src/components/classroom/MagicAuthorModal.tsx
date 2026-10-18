@@ -45,6 +45,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import type {
+  CourseRecord,
   CourseModuleRecord,
   ClassroomLessonRecord,
   MagicAuthorBlock,
@@ -978,8 +979,6 @@ export function MagicAuthorModal({
       icon: '🚀',
       created: new Date().toISOString(),
       updated: new Date().toISOString(),
-      collectionId: '',
-      collectionName: 'course_modules',
     }
 
     setLocalModules([initialBlankModule])
