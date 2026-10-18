@@ -1,4 +1,4 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import type { MagicAuthorBlock } from '@/types/community'
 
 export interface LessonTemplateRecord {
