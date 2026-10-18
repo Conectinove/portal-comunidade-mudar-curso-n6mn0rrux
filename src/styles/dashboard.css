@@ -1143,11 +1143,49 @@
     justify-content: center;
   }
 }
-@media (max-width: 1024px) {
+/* Tablet (640px – 1023px): 2 colunas — Centro + rail direito (ou esquerdo) no topo,
+   e os blocos do rail restante reorganizados em grid de 2 colunas logo abaixo do centro,
+   sem perder nenhum bloco */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 18px;
+    width: 100%;
+  }
+  .dashboard-center {
+    grid-column: 1;
+    width: 100%;
+  }
+  .dashboard-right {
+    grid-column: 2;
+    width: 100%;
+  }
+  .gamification-rail {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    width: 100%;
+    margin-top: 4px;
+  }
+  .gamification-rail > * {
+    width: 100%;
+    min-width: 0;
+  }
+  .explore-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+/* Mobile (<640px): coluna única estrita com toque >= 44px em todos os cards e botões */
+@media (max-width: 639px) {
   .dashboard-grid {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 16px;
+    width: 100%;
   }
   .dashboard-center {
     order: 1;
@@ -1156,59 +1194,16 @@
   .gamification-rail {
     order: 2;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: 1fr;
+    gap: 14px;
     width: 100%;
-  }
-  .gamification-rail > * {
-    width: 100%;
-    min-width: 0;
   }
   .dashboard-right {
     order: 3;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: 1fr;
+    gap: 14px;
     width: 100%;
-  }
-}
-@media (max-width: 780px) {
-  .dashboard-grid {
-    gap: 16px;
-  }
-  .gamification-rail {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .dashboard-right {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .explore-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .assistant-hero {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    padding: 20px;
-    gap: 16px;
-  }
-  .assistant-hero button {
-    margin-left: 0;
-    width: 100%;
-  }
-  .activity-content {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 560px) {
-  .dashboard-grid {
-    gap: 14px;
-  }
-  .gamification-rail {
-    grid-template-columns: 1fr;
-    gap: 12px;
   }
   .ranking-card,
   .level-card,
@@ -1219,20 +1214,48 @@
   .tip-card,
   .mood-card {
     padding: 16px;
+    border-radius: 18px;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
   }
-  .dashboard-right {
-    grid-template-columns: 1fr;
-    gap: 12px;
+  .ranking-user-stats {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .ranking-user-stats strong {
+    font-size: 20px;
+  }
+  .reward-podium {
+    gap: 4px;
+  }
+  .reward-podium span {
+    padding: 6px 2px;
+  }
+  .reward-podium strong {
+    font-size: 12px;
+  }
+  .rail-link {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mission-row {
+    min-height: 44px;
+    padding: 8px 10px;
   }
   .assistant-hero {
+    flex-direction: column;
+    align-items: stretch;
     padding: 18px 16px;
     border-radius: 20px;
     gap: 14px;
   }
   .assistant-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
   }
   .assistant-hero button {
     width: 100%;
@@ -1251,13 +1274,13 @@
     font-size: 18px;
   }
   .explore-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
   .explore-tile {
     grid-template-columns: 34px minmax(0, 1fr);
-    min-height: 60px;
-    padding: 8px 10px;
+    min-height: 64px;
+    padding: 10px 10px;
   }
   .explore-tile > svg {
     display: none;

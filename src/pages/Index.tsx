@@ -27,6 +27,7 @@ import {
   Settings2,
   Share2,
   ShieldCheck,
+  Sliders,
   SlidersHorizontal,
   Sparkles,
   Star,
@@ -84,6 +85,14 @@ import { GestaoModuleSkeleton } from '@/components/admin/GestaoModuleSkeleton'
 import { AnimatedCounter } from '@/components/community/AnimatedCounter'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
+import { getUserPermissions } from '@/lib/roles'
+import {
+  CommunityPanelConfig,
+  DEFAULT_COMMUNITY_PANEL_CONFIG,
+  getCommunityPanelConfig,
+  saveCommunityPanelConfig,
+} from '@/services/communityPanelService'
+import { EdicaoAvancadaPainelComunidadeModal } from '@/components/community/EdicaoAvancadaPainelComunidadeModal'
 import { cn } from '@/lib/utils'
 
 const exploreTiles = [
@@ -284,6 +293,15 @@ function dateParts(value: string) {
 export default function Index() {
   const { user, refreshUser } = useAuth()
   const navigate = useNavigate()
+  const perms = getUserPermissions(user)
+  const isAdminMaster = perms.isAdminMaster
+
+  // Configuração persistente do painel da comunidade
+  const [panelConfig, setPanelConfig] = useState<CommunityPanelConfig>(
+    DEFAULT_COMMUNITY_PANEL_CONFIG,
+  )
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+
   const [users, setUsers] = useState<UserRecord[]>([])
   const [missions, setMissions] = useState<MissionRecord[]>([])
   const [rewards, setRewards] = useState<RewardRecord[]>([])
@@ -335,6 +353,7 @@ export default function Index() {
       loadOnboardingData(),
       listTopDownloadedMaterialsOfWeek(5),
       listPosts(1, 3).catch(() => ({ items: [] as PostRecord[] })),
+      getCommunityPanelConfig().catch(() => DEFAULT_COMMUNITY_PANEL_CONFIG),
     ])
       .then(
         ([
@@ -348,6 +367,7 @@ export default function Index() {
           _onb,
           topMatRows,
           postsResult,
+          loadedPanelConfig,
         ]) => {
           setUsers(userRows)
           setMissions(missionRows)
@@ -358,6 +378,9 @@ export default function Index() {
           setStats(statRows)
           setTopMaterials(topMatRows || [])
           setRecentPosts((postsResult as any)?.items || [])
+          if (loadedPanelConfig) {
+            setPanelConfig(loadedPanelConfig)
+          }
         },
       )
       .catch(() => toast.error('Não foi possível carregar todos os dados da comunidade.'))
@@ -397,6 +420,49 @@ export default function Index() {
       { label: 'Humor', value: moods.length, color: '#10b981' },
     ].map((item) => ({ ...item, percent: Math.round((item.value / total) * 100) }))
   }, [stats.posts, events.length, moods.length])
+
+  // Mapas auxiliares para renderização ordenada e controle de visibilidade dos blocos
+  const blockConfigMap = useMemo(() => {
+    const map = new Map<string, { visible: boolean; order: number; title: string }>()
+    for (const b of panelConfig.blocks) {
+      map.set(b.id, { visible: b.visible, order: b.order, title: b.title })
+    }
+    return map
+  }, [panelConfig.blocks])
+
+  const leftBlocksSorted = useMemo(() => {
+    return panelConfig.blocks
+      .filter((b) => b.column === 'left' && b.visible)
+      .sort((a, b) => a.order - b.order)
+  }, [panelConfig.blocks])
+
+  const centerBlocksSorted = useMemo(() => {
+    return panelConfig.blocks
+      .filter((b) => b.column === 'center' && b.visible)
+      .sort((a, b) => a.order - b.order)
+  }, [panelConfig.blocks])
+
+  const rightBlocksSorted = useMemo(() => {
+    return panelConfig.blocks
+      .filter((b) => b.column === 'right' && b.visible)
+      .sort((a, b) => a.order - b.order)
+  }, [panelConfig.blocks])
+
+  const handleSavePanelConfig = async (newConfig: CommunityPanelConfig): Promise<boolean> => {
+    try {
+      const ok = await saveCommunityPanelConfig(newConfig)
+      if (ok) {
+        setPanelConfig(newConfig)
+        toast.success('Configurações do painel da comunidade atualizadas e salvas com sucesso!')
+        return true
+      }
+      toast.error('Não foi possível salvar as configurações do painel.')
+      return false
+    } catch {
+      toast.error('Erro ao salvar as configurações no servidor.')
+      return false
+    }
+  }
 
   const donut = useMemo(() => {
     let cursor = 0
@@ -493,763 +559,911 @@ export default function Index() {
     <>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
       <div className="space-y-6">
+        {/* Barra superior de status/gestão com botão "Editar Painel" exclusivo para admin_master */}
+        {isAdminMaster && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-violet-200/80 bg-violet-50/70 dark:bg-violet-950/30 dark:border-violet-900/60 p-3.5 px-4">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-2.5 w-2.5 rounded-full bg-violet-600 animate-pulse" />
+              <div>
+                <p className="text-xs font-black text-violet-950 dark:text-violet-200">
+                  Modo Admin Master Ativo
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Você tem permissão para personalizar os blocos, ordem e títulos do dashboard
+                  /comunidade.
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={() => setIsEditModalOpen(true)}
+              variant="outline"
+              size="sm"
+              className="gap-2 rounded-xl border-violet-300 dark:border-violet-800 bg-white dark:bg-card font-black text-xs text-violet-700 dark:text-violet-300 hover:bg-violet-100/60 shadow-xs min-h-[44px] shrink-0"
+            >
+              <Sliders className="h-4 w-4" />
+              Editar Painel
+            </Button>
+          </div>
+        )}
+
         {/* Cabeçalho do perfil do aluno compartilhado */}
         <StudentProfileHeader user={current} rankingPosition={position} />
 
-        {/* Card Destaque: Comunidade MudarCurso & Feed Aberto com Preview Real */}
-        <section className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-br from-violet-600 via-purple-600 to-pink-500 p-6 sm:p-7 text-white shadow-xl shadow-violet-500/10">
-          <div className="absolute -right-10 -top-10 h-56 w-56 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-          <div className="absolute -left-10 -bottom-10 h-56 w-56 rounded-full bg-pink-400/20 blur-2xl pointer-events-none" />
+        {/* Card Destaque: Comunidade MudarCurso & Feed Aberto com Preview Real (se visível na config) */}
+        {blockConfigMap.get('feed_banner')?.visible !== false && (
+          <section className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-br from-violet-600 via-purple-600 to-pink-500 p-6 sm:p-7 text-white shadow-xl shadow-violet-500/10">
+            <div className="absolute -right-10 -top-10 h-56 w-56 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+            <div className="absolute -left-10 -bottom-10 h-56 w-56 rounded-full bg-pink-400/20 blur-2xl pointer-events-none" />
 
-          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="max-w-2xl space-y-2.5">
-              <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-black tracking-wide backdrop-blur-md">
-                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                <span>FEED PÚBLICO ABERTO · SEM CADASTRO</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
-                Conheça a Comunidade MudarCurso 🎓
-              </h2>
-              <p className="text-sm sm:text-base text-violet-100/95 font-medium leading-relaxed">
-                Veja as publicações, resumos compartilhados, conquistas e trocas de experiências dos
-                nossos alunos — grátis, aberto e sem precisar de cadastro prévio.
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button
-                  asChild
-                  className="rounded-full bg-white text-violet-950 hover:bg-violet-50 font-black text-sm shadow-lg h-11 px-6 group"
-                >
-                  <Link to="/comunidade/feed">
-                    Acessar o Feed Completo
-                    <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="rounded-full border-white/30 bg-white/10 text-white hover:bg-white/20 font-bold text-sm h-11 px-5 backdrop-blur-md"
-                >
-                  <Link to="/comunidade/ranking">
-                    <Trophy className="mr-2 h-4 w-4 text-amber-300" />
-                    Ver Ranking
-                  </Link>
-                </Button>
-              </div>
-            </div>
-
-            {/* Preview real das últimas publicações */}
-            {recentPosts.length > 0 && (
-              <div className="w-full lg:max-w-sm space-y-2.5 shrink-0">
-                <div className="flex items-center justify-between text-xs font-black text-violet-200">
-                  <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
-                    <MessageSquareText className="h-3.5 w-3.5 text-pink-300" />
-                    Últimas do feed
-                  </span>
-                  <Link to="/comunidade/feed" className="hover:underline flex items-center gap-1">
-                    Ver mais <ChevronRight className="h-3 w-3" />
-                  </Link>
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="max-w-2xl space-y-2.5">
+                <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-black tracking-wide backdrop-blur-md">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                  <span>FEED PÚBLICO ABERTO · SEM CADASTRO</span>
                 </div>
-                <div className="space-y-2">
-                  {recentPosts.slice(0, 3).map((post) => (
-                    <Link
-                      key={post.id}
-                      to="/comunidade/feed"
-                      className="block rounded-2xl bg-white/10 hover:bg-white/15 p-3 backdrop-blur-md border border-white/10 transition-all hover:-translate-y-0.5"
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <MemberAvatar
-                            user={post.expand?.author as UserRecord}
-                            size="sm"
-                            className="ring-1 ring-white/30 shrink-0"
-                          />
-                          <span className="text-xs font-black truncate">
-                            {post.expand?.author?.name || 'Membro'}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0 text-[11px] text-violet-200 font-bold">
-                          <span className="flex items-center gap-1">
-                            <Heart className="h-3 w-3 fill-pink-400 text-pink-400" />
-                            {post.likes_count || 0}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <MessageSquare className="h-3 w-3 text-violet-200" />
-                            {post.comments_count || 0}
-                          </span>
-                        </div>
-                      </div>
-                      <p className="text-xs text-violet-100 line-clamp-2 leading-snug">
-                        {post.content}
-                      </p>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        <div className="dashboard-grid">
-          <aside className="gamification-rail">
-            {/* Card 1: Ranking */}
-            <Surface className="ranking-card stagger-item" as="section">
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2">
-                  <Trophy className="h-4 w-4 text-violet-600 transition-transform duration-200 group-hover:rotate-6" />
-                  <span>Ranking de Março</span>
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
+                  {blockConfigMap.get('feed_banner')?.title || 'Conheça a Comunidade MudarCurso 🎓'}
                 </h2>
-                <span className="countdown" title="Dias restantes no mês">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-600" />
-                  </span>
-                  18d
-                </span>
-              </div>
-              <div className="ranking-user-stats">
-                <span>
-                  <small>Sua posição</small>
-                  <strong>#{(current?.xp_month || 0) === 0 ? '800' : position}</strong>
-                </span>
-                <span>
-                  <small>XP no mês</small>
-                  <strong>
-                    <Star className="h-4 w-4 text-amber-500 fill-amber-400" />
-                    <AnimatedCounter value={current?.xp_month || 0} />
-                  </strong>
-                </span>
-              </div>
-              <div className="reward-podium">
-                {[
-                  ['🥇', '600'],
-                  ['🥈', '300'],
-                  ['🥉', '150'],
-                ].map(([medal, value]) => (
-                  <span key={value}>
-                    <i>{medal}</i>
-                    <strong>{value}</strong>
-                    <small>créd</small>
-                  </span>
-                ))}
-              </div>
-              <Link to="/comunidade/ranking" className="rail-link group">
-                <span>Ver Ranking Completo</span>
-                <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </Surface>
-
-            {/* Card 2: Nível e XP */}
-            <Surface className="level-card stagger-item" as="section">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100/90 dark:bg-violet-900/40 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
-                  <Sparkles className="h-3 w-3 text-violet-600 dark:text-violet-400" />
-                  {levelLabel(current?.level || 1)}
-                </span>
-                <span className="text-[11px] font-bold text-muted-foreground">Nível atual</span>
-              </div>
-              <div className="level-trophy">
-                <span className="text-3xl select-none" role="img" aria-label="Troféu">
-                  🏆
-                </span>
-                <div className="flex flex-col">
-                  <strong>Nível {current?.level || 1}</strong>
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">
-                    Estudante Conectinove
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center justify-between text-xs font-extrabold">
-                <span className="text-muted-foreground">Progresso</span>
-                <span className="font-mono text-violet-700 dark:text-violet-300">
-                  {(current?.xp_total || 0) % nextXp}/{nextXp} XP
-                </span>
-              </div>
-              <Progress
-                value={progress}
-                className="mt-2.5 h-2.5 bg-violet-100 dark:bg-violet-950/60 [&>div]:bg-gradient-to-r [&>div]:from-violet-500 [&>div]:to-pink-500 [&>div]:transition-all [&>div]:duration-500"
-              />
-              <div className="mt-2 flex items-center justify-between text-[10px] font-black uppercase tracking-wider">
-                <span className="text-violet-600 dark:text-violet-400">
-                  {100 - progress}% para o próximo nível
-                </span>
-                <span className="text-muted-foreground">{progress}%</span>
-              </div>
-              <Link to="/comunidade/conquistas" className="rail-link group">
-                <span>Ver Conquistas</span>
-                <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </Surface>
-
-            {/* Card 3: Ofensiva (com destaque e estado at-risk) */}
-            <Surface
-              className={cn(
-                'streak-card stagger-item',
-                !todayMood && (current?.streak || 0) > 0 && 'at-risk',
-              )}
-              as="section"
-            >
-              <div className="flex items-center justify-between">
-                <p className="overline text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                  <Flame className="h-3.5 w-3.5 fill-current text-amber-500" />
-                  <span>OFENSIVA</span>
+                <p className="text-sm sm:text-base text-violet-100/95 font-medium leading-relaxed">
+                  Veja as publicações, resumos compartilhados, conquistas e trocas de experiências
+                  dos nossos alunos — grátis, aberto e sem precisar de cadastro prévio.
                 </p>
-                {!todayMood ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider">
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-rose-600" />
-                    </span>
-                    Em risco
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    Protegida
-                  </span>
-                )}
-              </div>
-              <div>
-                <span className="flame-orb" role="img" aria-label="Fogo da ofensiva">
-                  🔥
-                </span>
-                <strong className="text-amber-600 dark:text-amber-400">
-                  <AnimatedCounter value={current?.streak || 1} />
-                </strong>
-                <p>{(current?.streak || 1) === 1 ? 'dia seguido!' : 'dias seguidos!'}</p>
-              </div>
-            </Surface>
-
-            {/* Card 4: Missões */}
-            <Surface className="missions-card stagger-item" as="section">
-              <div className="flex items-center justify-between">
-                <p className="overline text-violet-600 dark:text-violet-400 flex items-center gap-1.5">
-                  <Target className="h-3.5 w-3.5" />
-                  <span>MISSÕES</span>
-                </p>
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-900/40 px-2 py-0.5 text-[10px] font-black text-violet-700 dark:text-violet-300 font-mono">
-                  {completedMissions}/{missions.length}
-                </span>
-              </div>
-              <div className="mt-3.5 space-y-2">
-                {missions.map((mission) => {
-                  const pct = Math.min(100, (mission.progress / mission.target) * 100)
-                  return (
-                    <button
-                      key={mission.id}
-                      disabled={mission.done}
-                      onClick={() => void handleClaim(mission)}
-                      className={cn('mission-row', mission.done && 'done')}
-                      title={
-                        mission.done ? 'Missão já concluída' : 'Clique para progredir na missão'
-                      }
-                    >
-                      <span className="mission-check">
-                        {mission.done ? <CircleCheck className="h-4 w-4" /> : mission.progress}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex justify-between items-center gap-2">
-                          <strong>{mission.title}</strong>
-                          <small>+{mission.xp_reward} XP</small>
-                        </span>
-                        <span className="mission-progress">
-                          <i style={{ width: `${pct}%` }} />
-                        </span>
-                        <span className="mt-1 flex items-center justify-between text-[9px] font-extrabold text-muted-foreground">
-                          <span>Progresso</span>
-                          <span className="font-mono">
-                            {mission.progress}/{mission.target}
-                          </span>
-                        </span>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </Surface>
-          </aside>
-
-          <div className="dashboard-center">
-            {/* Card / Trilha de Onboarding de Boas-Vindas */}
-            {(!onboardingDismissed || !onboardingRecord?.reward_claimed) &&
-              onboardingSteps.length > 0 && (
-                <section className="stagger-item">
-                  <OnboardingChecklistCard
-                    steps={onboardingSteps}
-                    percent={onboardingPercent}
-                    completedCount={onboardingCompletedCount}
-                    totalCount={onboardingSteps.length}
-                    onboardingRecord={onboardingRecord}
-                    claimingReward={claimingOnboardingReward}
-                    onDismiss={handleDismissOnboarding}
-                    onClaimReward={handleClaimOnboardingReward}
-                    onStepCompleted={() => void loadOnboardingData()}
-                  />
-                </section>
-              )}
-
-            {/* Card Hero do Assistente IA */}
-            <Surface className="assistant-hero stagger-item group" as="section">
-              <div className="assistant-icon shrink-0">
-                <Sparkles className="h-6 w-6" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 dark:bg-white/10 px-3 py-1 text-xs font-black text-violet-700 dark:text-violet-300 shadow-xs border border-violet-200/50 dark:border-white/10 backdrop-blur-md">
-                  <Sparkles className="h-3.5 w-3.5 text-pink-500 animate-pulse" />
-                  <span>Assistente MudarCurso</span>
-                </span>
-                <h1 className="mt-2 text-xl sm:text-2xl font-black tracking-tight text-foreground">
-                  Seu Mentor de Estudos e Rotina
-                </h1>
-                <p className="mt-1 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  Organize sua semana, tire dúvidas dos conteúdos, mantenha sua ofensiva de estudos
-                  e avance na sua carreira com constância.
-                </p>
-              </div>
-              <Button
-                className="gradient-button shrink-0 shadow-lg group-hover:shadow-violet-500/25 transition-all"
-                onClick={() => navigate('/comunidade/assistente')}
-              >
-                <span>Conversar com a IA</span>
-                <ChevronRight className="h-4 w-4 ml-1 transition-transform group-hover:translate-x-1" />
-              </Button>
-            </Surface>
-
-            {/* Seção Membros da Comunidade com Tooltip no hover */}
-            <section className="members-section stagger-item" aria-label="Membros da Comunidade">
-              <div className="section-heading">
-                <h2 className="section-title">
-                  <UsersRound className="h-5 w-5 text-violet-600" />
-                  <span>Membros da Comunidade</span>
-                </h2>
-                <Link
-                  to="/comunidade/membros"
-                  className="flex items-center gap-1 text-xs font-black text-violet-600 dark:text-violet-400 hover:underline"
-                >
-                  <span>Ver todos</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-              <TooltipProvider delayDuration={200}>
-                <div className="members-row">
-                  {members.map((member, index) => (
-                    <Tooltip key={member.id}>
-                      <TooltipTrigger asChild>
-                        <Link
-                          to="/comunidade/membros"
-                          className="member-chip group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-2xl p-1"
-                        >
-                          <div className="relative inline-block transition-transform duration-200 group-hover:scale-105">
-                            <MemberAvatar
-                              user={member}
-                              size="lg"
-                              decoration={avatarDecorations[index]}
-                              className="ring-2 ring-violet-200 dark:ring-violet-900/60 shadow-sm"
-                            />
-                          </div>
-                          <span className="group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
-                            {member.name}
-                          </span>
-                        </Link>
-                      </TooltipTrigger>
-                      <TooltipContent className="rounded-xl font-extrabold text-xs">
-                        <p>{member.name}</p>
-                        <p className="text-[10px] text-muted-foreground font-normal">
-                          Nível {member.level || 1} • {member.xp_total || 0} XP
-                        </p>
-                      </TooltipContent>
-                    </Tooltip>
-                  ))}
-                </div>
-              </TooltipProvider>
-            </section>
-
-            {/* Card Destaque de Continuação de Aula (Progresso do Aluno) */}
-            <div className="stagger-item">
-              <ContinueLearningCard />
-            </div>
-
-            <section className="explore-section stagger-item">
-              <h2 className="section-title">
-                <Compass />
-                Explorar Comunidade
-              </h2>
-              <div className="explore-grid">
-                {exploreTiles
-                  .filter((tile) => !tile.adminOnly || user?.role === 'admin')
-                  .map((tile, index) => (
-                    <Link
-                      to={tile.path}
-                      key={tile.title}
-                      className={cn('explore-tile card-lift icon-wiggle', `tile-${tile.color}`)}
-                      style={{ animationDelay: `${index * 45}ms` }}
-                    >
-                      <span className="tile-icon">
-                        <tile.icon />
-                      </span>
-                      <span>
-                        <strong>{tile.title}</strong>
-                        <small>{tile.caption}</small>
-                      </span>
-                      <ChevronRight />
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <Button
+                    asChild
+                    className="rounded-full bg-white text-violet-950 hover:bg-violet-50 font-black text-sm shadow-lg h-11 px-6 group"
+                  >
+                    <Link to="/comunidade/feed">
+                      Acessar o Feed Completo
+                      <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
                     </Link>
-                  ))}
-              </div>
-            </section>
-
-            <section className="statistics-section stagger-item">
-              <h2 className="section-title">
-                <BarChart3 />
-                Estatísticas
-              </h2>
-              <div className="stats-panels">
-                <Surface className="activity-panel">
-                  <div className="panel-heading">
-                    <span>
-                      <p className="overline">MOVIMENTO DA SEMANA</p>
-                      <h3>Atividade da Comunidade</h3>
-                    </span>
-                    <span className="soft-badge">+12% ↗</span>
-                  </div>
-                  <div className="activity-content">
-                    <div className="bar-chart" aria-label="Atividade semanal">
-                      {barValues.map((value, index) => (
-                        <span key={barLabels[index]}>
-                          <i
-                            className="chart-grow"
-                            style={{ height: `${value}%`, animationDelay: `${index * 70}ms` }}
-                          />
-                          <small>{barLabels[index]}</small>
-                        </span>
-                      ))}
-                    </div>
-                    <div className="donut-wrap">
-                      <div className="donut chart-grow" style={{ background: donut }}>
-                        <span>
-                          <strong>
-                            <AnimatedCounter
-                              value={stats.posts + events.length + 3 + moods.length}
-                            />
-                          </strong>
-                          <small>ações</small>
-                        </span>
-                      </div>
-                      <div>
-                        <h4>Distribuição por Tipo</h4>
-                        {distribution.map((item) => (
-                          <p key={item.label}>
-                            <i style={{ background: item.color }} />
-                            <span>{item.label}</span>
-                            <strong>{item.percent}%</strong>
-                          </p>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </Surface>
-
-                <Surface className="performance-panel">
-                  <div className="panel-heading">
-                    <span>
-                      <p className="overline">ÚLTIMAS 8 SEMANAS</p>
-                      <h3>Seu Desempenho</h3>
-                    </span>
-                    <ChartNoAxesCombined className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-                  </div>
-                  <svg
-                    viewBox="0 0 520 180"
-                    className="line-chart"
-                    role="img"
-                    aria-label="XP por semana"
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="rounded-full border-white/30 bg-white/10 text-white hover:bg-white/20 font-bold text-sm h-11 px-5 backdrop-blur-md"
                   >
-                    <defs>
-                      <linearGradient id="areaGradient" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0" stopColor="#8b5cf6" stopOpacity=".35" />
-                        <stop offset="1" stopColor="#8b5cf6" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    {[30, 70, 110, 150].map((y) => (
-                      <line
-                        key={y}
-                        x1="18"
-                        x2="510"
-                        y1={y}
-                        y2={y}
-                        stroke="currentColor"
-                        opacity=".08"
-                      />
-                    ))}
-                    <path
-                      d={`M 20 ${170 - lineValues[0] * 1.55} ${lineValues.map((value, index) => `L ${20 + index * 69} ${170 - value * 1.55}`).join(' ')} L 503 170 L 20 170 Z`}
-                      fill="url(#areaGradient)"
-                    />
-                    <path
-                      className="performance-line"
-                      d={`M 20 ${170 - lineValues[0] * 1.55} ${lineValues.map((value, index) => `L ${20 + index * 69} ${170 - value * 1.55}`).join(' ')}`}
-                      fill="none"
-                      stroke="#8b5cf6"
-                      strokeWidth="5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    {lineValues.map((value, index) => (
-                      <circle
-                        key={index}
-                        cx={20 + index * 69}
-                        cy={170 - value * 1.55}
-                        r="5"
-                        fill="white"
-                        stroke="#ec4899"
-                        strokeWidth="3"
-                      />
-                    ))}
-                  </svg>
-                  <div className="stat-chips">
-                    <span>
-                      <strong>
-                        <AnimatedCounter value={stats.posts} />
-                      </strong>
-                      <small>Posts publicados</small>
-                    </span>
-                    <span>
-                      <strong>
-                        <AnimatedCounter value={stats.likes} />
-                      </strong>
-                      <small>Curtidas recebidas</small>
-                    </span>
-                    <span>
-                      <strong>
-                        <AnimatedCounter value={stats.events} />
-                      </strong>
-                      <small>Eventos participados</small>
-                    </span>
-                    <span>
-                      <strong>
-                        <AnimatedCounter value={stats.activeDays} />
-                      </strong>
-                      <small>Dias ativos</small>
-                    </span>
-                  </div>
-                </Surface>
+                    <Link to="/comunidade/ranking">
+                      <Trophy className="mr-2 h-4 w-4 text-amber-300" />
+                      Ver Ranking
+                    </Link>
+                  </Button>
+                </div>
               </div>
-            </section>
-          </div>
 
-          <aside className="dashboard-right">
-            {/* Vitrine de Materiais Mais Baixados da Semana (Top 5) */}
-            <Surface
-              className="stagger-item overflow-hidden p-5 border border-violet-100 dark:border-white/10"
-              as="section"
-            >
-              <Link
-                to="/comunidade/materiais"
-                className="flex items-center justify-between pb-3 border-b border-violet-100/70 dark:border-white/10 group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-xs">
-                    <TrendingUp className="h-4 w-4" />
+              {/* Preview real das últimas publicações */}
+              {recentPosts.length > 0 && (
+                <div className="w-full lg:max-w-sm space-y-2.5 shrink-0">
+                  <div className="flex items-center justify-between text-xs font-black text-violet-200">
+                    <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+                      <MessageSquareText className="h-3.5 w-3.5 text-pink-300" />
+                      Últimas do feed
+                    </span>
+                    <Link to="/comunidade/feed" className="hover:underline flex items-center gap-1">
+                      Ver mais <ChevronRight className="h-3 w-3" />
+                    </Link>
                   </div>
-                  <div>
-                    <h2 className="text-sm font-black text-foreground group-hover:text-violet-600 transition flex items-center gap-1.5">
-                      Mais Baixados da Semana
-                    </h2>
-                    <p className="text-[11px] text-muted-foreground">
-                      Top 5 resumos e PDFs em alta
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-violet-600 group-hover:translate-x-0.5 transition" />
-              </Link>
-
-              {topMaterials.length === 0 ? (
-                <div className="py-6 text-center text-xs text-muted-foreground space-y-2">
-                  <FileDown className="mx-auto h-7 w-7 text-muted-foreground/40" />
-                  <p className="font-bold">Nenhum material baixado recentemente</p>
-                  <Link
-                    to="/comunidade/materiais"
-                    className="inline-block text-[11px] font-black text-violet-600 dark:text-violet-400 hover:underline"
-                  >
-                    Explorar todos os materiais →
-                  </Link>
-                </div>
-              ) : (
-                <div className="mt-3 divide-y divide-violet-100/70 dark:divide-white/5">
-                  {topMaterials.map((mat, index) => {
-                    const isPdf = mat.type === 'PDF'
-                    return (
+                  <div className="space-y-2">
+                    {recentPosts.slice(0, 3).map((post) => (
                       <Link
-                        to="/comunidade/materiais"
-                        key={mat.id}
-                        className="group flex items-center justify-between gap-2.5 py-2.5 hover:bg-violet-50/50 dark:hover:bg-white/5 rounded-xl px-2 -mx-2 transition"
+                        key={post.id}
+                        to="/comunidade/feed"
+                        className="block rounded-2xl bg-white/10 hover:bg-white/15 p-3 backdrop-blur-md border border-white/10 transition-all hover:-translate-y-0.5"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="font-mono text-xs font-black text-violet-400 dark:text-violet-500 shrink-0 w-4 text-center">
-                            #{index + 1}
-                          </span>
-                          <div
-                            className={cn(
-                              'grid h-8 w-8 place-items-center rounded-lg text-xs shrink-0',
-                              isPdf
-                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-                                : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
-                            )}
-                          >
-                            {isPdf ? (
-                              <FileText className="h-4 w-4" />
-                            ) : (
-                              <BookOpen className="h-4 w-4" />
-                            )}
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <MemberAvatar
+                              user={post.expand?.author as UserRecord}
+                              size="sm"
+                              className="ring-1 ring-white/30 shrink-0"
+                            />
+                            <span className="text-xs font-black truncate">
+                              {post.expand?.author?.name || 'Membro'}
+                            </span>
                           </div>
-                          <div className="min-w-0">
-                            <strong className="block text-xs font-bold text-foreground truncate group-hover:text-violet-600 transition">
-                              {mat.title}
-                            </strong>
-                            <span className="text-[10px] text-muted-foreground flex items-center gap-1.5">
-                              <span className="font-semibold text-violet-600 dark:text-violet-400">
-                                {mat.track}
-                              </span>
-                              <span>•</span>
-                              <span>{mat.downloads_count || 0} downloads</span>
+                          <div className="flex items-center gap-2 shrink-0 text-[11px] text-violet-200 font-bold">
+                            <span className="flex items-center gap-1">
+                              <Heart className="h-3 w-3 fill-pink-400 text-pink-400" />
+                              {post.likes_count || 0}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <MessageSquare className="h-3 w-3 text-violet-200" />
+                              {post.comments_count || 0}
                             </span>
                           </div>
                         </div>
-
-                        <span className="shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 bg-violet-100/80 text-violet-700 dark:bg-white/10 dark:text-violet-300">
-                          {mat.type}
-                        </span>
+                        <p className="text-xs text-violet-100 line-clamp-2 leading-snug">
+                          {post.content}
+                        </p>
                       </Link>
-                    )
-                  })}
+                    ))}
+                  </div>
                 </div>
               )}
+            </div>
+          </section>
+        )}
 
-              <Link
-                to="/comunidade/materiais"
-                className="mt-3 flex items-center justify-center gap-1 text-center text-xs font-black text-violet-600 hover:text-violet-700 dark:text-violet-400 pt-2 border-t border-violet-100/70 dark:border-white/5"
-              >
-                Ver Biblioteca Completa <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </Surface>
-
-            <Surface className="rewards-card card-lift stagger-item" as="section">
-              <Link to="/comunidade/recompensas" className="rail-card-heading">
-                <span className="right-icon">
-                  <Gift />
-                </span>
-                <span>
-                  <h2>Recompensas</h2>
-                  <p>Resgate prêmios com XP</p>
-                </span>
-                <ChevronRight />
-              </Link>
-              <div className="mini-rewards">
-                {rewards.slice(0, 2).map((reward) => (
-                  <Link to="/comunidade/recompensas" key={reward.id} className="group">
-                    <span className="text-2xl transition-transform duration-200 group-hover:scale-110 select-none">
-                      {reward.icon}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <strong className="truncate group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
-                        {reward.name}
-                      </strong>
-                      <small className="flex items-center gap-1 font-mono">
-                        <Zap className="h-3 w-3 fill-current text-violet-600 dark:text-violet-400" />
-                        {reward.xp_cost} XP
-                      </small>
-                    </span>
-                    <ChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-violet-600 group-hover:translate-x-0.5 transition" />
-                  </Link>
-                ))}
-              </div>
-              <Link to="/comunidade/recompensas" className="rail-link group mt-3">
-                <span>Ver Recompensas</span>
-                <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </Surface>
-
-            <Surface className="dates-card stagger-item" as="section">
-              <div className="rail-card-heading">
-                <span className="right-icon">
-                  <CalendarDays />
-                </span>
-                <span>
-                  <h2>Próximas Datas</h2>
-                  <p>Não perca nada</p>
-                </span>
-              </div>
-              <div className="dates-list">
-                {dates.slice(0, 3).map((date, index) => {
-                  const parts = dateParts(date.date)
-                  return (
-                    <Link to="/comunidade/eventos" key={date.id} className="group">
-                      <span className="date-block">
-                        <strong>{parts.day}</strong>
-                        <small>{parts.month}</small>
+        <div className="dashboard-grid">
+          {/* Rail Esquerdo (Gamificação) — Renderização dinâmica respeitando ordem e visibilidade */}
+          <aside className="gamification-rail">
+            {leftBlocksSorted.map((block) => {
+              if (block.id === 'ranking') {
+                return (
+                  <Surface key="ranking" className="ranking-card stagger-item" as="section">
+                    <div className="flex items-center justify-between">
+                      <h2 className="flex items-center gap-2">
+                        <Trophy className="h-4 w-4 text-violet-600 transition-transform duration-200 group-hover:rotate-6" />
+                        <span>{block.title || 'Ranking de Março'}</span>
+                      </h2>
+                      <span className="countdown" title="Dias restantes no mês">
+                        <span className="relative flex h-2 w-2">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-600" />
+                        </span>
+                        18d
                       </span>
-                      <span className="min-w-0">
-                        <strong className="group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
-                          {date.title}
+                    </div>
+                    <div className="ranking-user-stats">
+                      <span>
+                        <small>Sua posição</small>
+                        <strong>#{(current?.xp_month || 0) === 0 ? '800' : position}</strong>
+                      </span>
+                      <span>
+                        <small>XP no mês</small>
+                        <strong>
+                          <Star className="h-4 w-4 text-amber-500 fill-amber-400" />
+                          <AnimatedCounter value={current?.xp_month || 0} />
                         </strong>
-                        {index === 0 && (
-                          <small className="tomorrow-pill">
-                            <span className="h-1.5 w-1.5 rounded-full bg-pink-500 animate-pulse" />
-                            Amanhã!
-                          </small>
-                        )}
                       </span>
+                    </div>
+                    <div className="reward-podium">
+                      {[
+                        ['🥇', '600'],
+                        ['🥈', '300'],
+                        ['🥉', '150'],
+                      ].map(([medal, value]) => (
+                        <span key={value}>
+                          <i>{medal}</i>
+                          <strong>{value}</strong>
+                          <small>créd</small>
+                        </span>
+                      ))}
+                    </div>
+                    <Link to="/comunidade/ranking" className="rail-link group">
+                      <span>Ver Ranking Completo</span>
+                      <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                     </Link>
+                  </Surface>
+                )
+              }
+
+              if (block.id === 'level_xp') {
+                return (
+                  <Surface key="level_xp" className="level-card stagger-item" as="section">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-100/90 dark:bg-violet-900/40 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                        <Sparkles className="h-3 w-3 text-violet-600 dark:text-violet-400" />
+                        {levelLabel(current?.level || 1)}
+                      </span>
+                      <span className="text-[11px] font-bold text-muted-foreground">
+                        {block.title || 'Nível e XP'}
+                      </span>
+                    </div>
+                    <div className="level-trophy">
+                      <span className="text-3xl select-none" role="img" aria-label="Troféu">
+                        🏆
+                      </span>
+                      <div className="flex flex-col">
+                        <strong>Nível {current?.level || 1}</strong>
+                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">
+                          Estudante Conectinove
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-extrabold">
+                      <span className="text-muted-foreground">Progresso</span>
+                      <span className="font-mono text-violet-700 dark:text-violet-300">
+                        {(current?.xp_total || 0) % nextXp}/{nextXp} XP
+                      </span>
+                    </div>
+                    <Progress
+                      value={progress}
+                      className="mt-2.5 h-2.5 bg-violet-100 dark:bg-violet-950/60 [&>div]:bg-gradient-to-r [&>div]:from-violet-500 [&>div]:to-pink-500 [&>div]:transition-all [&>div]:duration-500"
+                    />
+                    <div className="mt-2 flex items-center justify-between text-[10px] font-black uppercase tracking-wider">
+                      <span className="text-violet-600 dark:text-violet-400">
+                        {100 - progress}% para o próximo nível
+                      </span>
+                      <span className="text-muted-foreground">{progress}%</span>
+                    </div>
+                    <Link to="/comunidade/conquistas" className="rail-link group">
+                      <span>Ver Conquistas</span>
+                      <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+                  </Surface>
+                )
+              }
+
+              if (block.id === 'streak') {
+                return (
+                  <Surface
+                    key="streak"
+                    className={cn(
+                      'streak-card stagger-item',
+                      !todayMood && (current?.streak || 0) > 0 && 'at-risk',
+                    )}
+                    as="section"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="overline text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                        <Flame className="h-3.5 w-3.5 fill-current text-amber-500" />
+                        <span>{block.title ? block.title.toUpperCase() : 'OFENSIVA'}</span>
+                      </p>
+                      {!todayMood ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider">
+                          <span className="relative flex h-1.5 w-1.5">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-rose-600" />
+                          </span>
+                          Em risco
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          Protegida
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <span className="flame-orb" role="img" aria-label="Fogo da ofensiva">
+                        🔥
+                      </span>
+                      <strong className="text-amber-600 dark:text-amber-400">
+                        <AnimatedCounter value={current?.streak || 1} />
+                      </strong>
+                      <p>{(current?.streak || 1) === 1 ? 'dia seguido!' : 'dias seguidos!'}</p>
+                    </div>
+                  </Surface>
+                )
+              }
+
+              if (block.id === 'missions') {
+                return (
+                  <Surface key="missions" className="missions-card stagger-item" as="section">
+                    <div className="flex items-center justify-between">
+                      <p className="overline text-violet-600 dark:text-violet-400 flex items-center gap-1.5">
+                        <Target className="h-3.5 w-3.5" />
+                        <span>{block.title ? block.title.toUpperCase() : 'MISSÕES'}</span>
+                      </p>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-900/40 px-2 py-0.5 text-[10px] font-black text-violet-700 dark:text-violet-300 font-mono">
+                        {completedMissions}/{missions.length}
+                      </span>
+                    </div>
+                    <div className="mt-3.5 space-y-2">
+                      {missions.map((mission) => {
+                        const pct = Math.min(100, (mission.progress / mission.target) * 100)
+                        return (
+                          <button
+                            key={mission.id}
+                            disabled={mission.done}
+                            onClick={() => void handleClaim(mission)}
+                            className={cn('mission-row', mission.done && 'done')}
+                            title={
+                              mission.done
+                                ? 'Missão já concluída'
+                                : 'Clique para progredir na missão'
+                            }
+                          >
+                            <span className="mission-check">
+                              {mission.done ? (
+                                <CircleCheck className="h-4 w-4" />
+                              ) : (
+                                mission.progress
+                              )}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex justify-between items-center gap-2">
+                                <strong>{mission.title}</strong>
+                                <small>+{mission.xp_reward} XP</small>
+                              </span>
+                              <span className="mission-progress">
+                                <i style={{ width: `${pct}%` }} />
+                              </span>
+                              <span className="mt-1 flex items-center justify-between text-[9px] font-extrabold text-muted-foreground">
+                                <span>Progresso</span>
+                                <span className="font-mono">
+                                  {mission.progress}/{mission.target}
+                                </span>
+                              </span>
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </Surface>
+                )
+              }
+
+              return null
+            })}
+          </aside>
+
+          {/* Coluna Central — Renderização dinâmica respeitando ordem e visibilidade */}
+          <div className="dashboard-center">
+            {centerBlocksSorted.map((block) => {
+              if (block.id === 'onboarding_checklist') {
+                if (
+                  (!onboardingDismissed || !onboardingRecord?.reward_claimed) &&
+                  onboardingSteps.length > 0
+                ) {
+                  return (
+                    <section key="onboarding_checklist" className="stagger-item">
+                      <OnboardingChecklistCard
+                        steps={onboardingSteps}
+                        percent={onboardingPercent}
+                        completedCount={onboardingCompletedCount}
+                        totalCount={onboardingSteps.length}
+                        onboardingRecord={onboardingRecord}
+                        claimingReward={claimingOnboardingReward}
+                        onDismiss={handleDismissOnboarding}
+                        onClaimReward={handleClaimOnboardingReward}
+                        onStepCompleted={() => void loadOnboardingData()}
+                      />
+                    </section>
                   )
-                })}
-              </div>
-              <Link to="/comunidade/eventos" className="rail-link group">
-                <span>Ver calendário</span>
-                <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </Surface>
+                }
+                return null
+              }
 
-            <Surface className="tip-card stagger-item shadow-sm" as="section">
-              <span className="right-icon shrink-0">
-                <PartyPopper />
-              </span>
-              <div className="min-w-0">
-                <h2>
-                  <span>Dica Rápida</span>
-                  <span className="text-[10px] font-bold text-pink-600 dark:text-pink-400">
-                    ★ Planner 360
-                  </span>
-                </h2>
-                <p>
-                  Mostre bastidores: autenticidade gera confiança e constância desenvolve maestria.
-                </p>
-              </div>
-            </Surface>
+              if (block.id === 'assistant_hero') {
+                return (
+                  <Surface
+                    key="assistant_hero"
+                    className="assistant-hero stagger-item group"
+                    as="section"
+                  >
+                    <div className="assistant-icon shrink-0">
+                      <Sparkles className="h-6 w-6" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 dark:bg-white/10 px-3 py-1 text-xs font-black text-violet-700 dark:text-violet-300 shadow-xs border border-violet-200/50 dark:border-white/10 backdrop-blur-md">
+                        <Sparkles className="h-3.5 w-3.5 text-pink-500 animate-pulse" />
+                        <span>{block.title || 'Assistente MudarCurso'}</span>
+                      </span>
+                      <h1 className="mt-2 text-xl sm:text-2xl font-black tracking-tight text-foreground">
+                        Seu Mentor de Estudos e Rotina
+                      </h1>
+                      <p className="mt-1 text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                        Organize sua semana, tire dúvidas dos conteúdos, mantenha sua ofensiva de
+                        estudos e avance na sua carreira com constância.
+                      </p>
+                    </div>
+                    <Button
+                      className="gradient-button shrink-0 shadow-lg group-hover:shadow-violet-500/25 transition-all min-h-[44px]"
+                      onClick={() => navigate('/comunidade/assistente')}
+                    >
+                      <span>Conversar com a IA</span>
+                      <ChevronRight className="h-4 w-4 ml-1 transition-transform group-hover:translate-x-1" />
+                    </Button>
+                  </Surface>
+                )
+              }
 
-            <Surface className="mood-card stagger-item" as="section">
-              <div className="rail-card-heading">
-                <span className="right-icon">
-                  <HeartHandshake />
-                </span>
-                <span>
-                  <h2>Como está seu humor?</h2>
-                  <p>
-                    {todayMood
-                      ? `Hoje: ${moodMeta[todayMood.mood].label}`
-                      : 'Registre como você está se sentindo hoje'}
-                  </p>
-                </span>
-              </div>
-              <MoodPicker
-                initialMood={todayMood?.mood}
-                compact
-                saving={savingMood}
-                onSave={handleMood}
-              />
-              <Link to="/comunidade/humor" className="rail-link group mt-3 text-center">
-                <span>Ver histórico de humor</span>
-                <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </Surface>
+              if (block.id === 'members_avatars') {
+                return (
+                  <section
+                    key="members_avatars"
+                    className="members-section stagger-item"
+                    aria-label="Membros da Comunidade"
+                  >
+                    <div className="section-heading">
+                      <h2 className="section-title">
+                        <UsersRound className="h-5 w-5 text-violet-600" />
+                        <span>{block.title || 'Membros da Comunidade'}</span>
+                      </h2>
+                      <Link
+                        to="/comunidade/membros"
+                        className="flex items-center gap-1 text-xs font-black text-violet-600 dark:text-violet-400 hover:underline min-h-[36px]"
+                      >
+                        <span>Ver todos</span>
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                    <TooltipProvider delayDuration={200}>
+                      <div className="members-row">
+                        {members.map((member, index) => (
+                          <Tooltip key={member.id}>
+                            <TooltipTrigger asChild>
+                              <Link
+                                to="/comunidade/membros"
+                                className="member-chip group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-2xl p-1"
+                              >
+                                <div className="relative inline-block transition-transform duration-200 group-hover:scale-105">
+                                  <MemberAvatar
+                                    user={member}
+                                    size="lg"
+                                    decoration={avatarDecorations[index]}
+                                    className="ring-2 ring-violet-200 dark:ring-violet-900/60 shadow-sm"
+                                  />
+                                </div>
+                                <span className="group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+                                  {member.name}
+                                </span>
+                              </Link>
+                            </TooltipTrigger>
+                            <TooltipContent className="rounded-xl font-extrabold text-xs">
+                              <p>{member.name}</p>
+                              <p className="text-[10px] text-muted-foreground font-normal">
+                                Nível {member.level || 1} • {member.xp_total || 0} XP
+                              </p>
+                            </TooltipContent>
+                          </Tooltip>
+                        ))}
+                      </div>
+                    </TooltipProvider>
+                  </section>
+                )
+              }
+
+              if (block.id === 'continue_learning') {
+                return (
+                  <div key="continue_learning" className="stagger-item">
+                    <ContinueLearningCard />
+                  </div>
+                )
+              }
+
+              if (block.id === 'explore_grid') {
+                return (
+                  <section key="explore_grid" className="explore-section stagger-item">
+                    <h2 className="section-title">
+                      <Compass />
+                      {block.title || 'Explorar Comunidade'}
+                    </h2>
+                    <div className="explore-grid">
+                      {exploreTiles
+                        .filter((tile) => !tile.adminOnly || user?.role === 'admin')
+                        .map((tile, index) => (
+                          <Link
+                            to={tile.path}
+                            key={tile.title}
+                            className={cn(
+                              'explore-tile card-lift icon-wiggle',
+                              `tile-${tile.color}`,
+                            )}
+                            style={{ animationDelay: `${index * 45}ms` }}
+                          >
+                            <span className="tile-icon">
+                              <tile.icon />
+                            </span>
+                            <span>
+                              <strong>{tile.title}</strong>
+                              <small>{tile.caption}</small>
+                            </span>
+                            <ChevronRight />
+                          </Link>
+                        ))}
+                    </div>
+                  </section>
+                )
+              }
+
+              if (block.id === 'statistics') {
+                return (
+                  <section key="statistics" className="statistics-section stagger-item">
+                    <h2 className="section-title">
+                      <BarChart3 />
+                      {block.title || 'Estatísticas'}
+                    </h2>
+                    <div className="stats-panels">
+                      <Surface className="activity-panel">
+                        <div className="panel-heading">
+                          <span>
+                            <p className="overline">MOVIMENTO DA SEMANA</p>
+                            <h3>Atividade da Comunidade</h3>
+                          </span>
+                          <span className="soft-badge">+12% ↗</span>
+                        </div>
+                        <div className="activity-content">
+                          <div className="bar-chart" aria-label="Atividade semanal">
+                            {barValues.map((value, index) => (
+                              <span key={barLabels[index]}>
+                                <i
+                                  className="chart-grow"
+                                  style={{ height: `${value}%`, animationDelay: `${index * 70}ms` }}
+                                />
+                                <small>{barLabels[index]}</small>
+                              </span>
+                            ))}
+                          </div>
+                          <div className="donut-wrap">
+                            <div className="donut chart-grow" style={{ background: donut }}>
+                              <span>
+                                <strong>
+                                  <AnimatedCounter
+                                    value={stats.posts + events.length + 3 + moods.length}
+                                  />
+                                </strong>
+                                <small>ações</small>
+                              </span>
+                            </div>
+                            <div>
+                              <h4>Distribuição por Tipo</h4>
+                              {distribution.map((item) => (
+                                <p key={item.label}>
+                                  <i style={{ background: item.color }} />
+                                  <span>{item.label}</span>
+                                  <strong>{item.percent}%</strong>
+                                </p>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </Surface>
+
+                      <Surface className="performance-panel">
+                        <div className="panel-heading">
+                          <span>
+                            <p className="overline">ÚLTIMAS 8 SEMANAS</p>
+                            <h3>Seu Desempenho</h3>
+                          </span>
+                          <ChartNoAxesCombined className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+                        </div>
+                        <svg
+                          viewBox="0 0 520 180"
+                          className="line-chart"
+                          role="img"
+                          aria-label="XP por semana"
+                        >
+                          <defs>
+                            <linearGradient id="areaGradient" x1="0" x2="0" y1="0" y2="1">
+                              <stop offset="0" stopColor="#8b5cf6" stopOpacity=".35" />
+                              <stop offset="1" stopColor="#8b5cf6" stopOpacity="0" />
+                            </linearGradient>
+                          </defs>
+                          {[30, 70, 110, 150].map((y) => (
+                            <line
+                              key={y}
+                              x1="18"
+                              x2="510"
+                              y1={y}
+                              y2={y}
+                              stroke="currentColor"
+                              opacity=".08"
+                            />
+                          ))}
+                          <path
+                            d={`M 20 ${170 - lineValues[0] * 1.55} ${lineValues.map((value, index) => `L ${20 + index * 69} ${170 - value * 1.55}`).join(' ')} L 503 170 L 20 170 Z`}
+                            fill="url(#areaGradient)"
+                          />
+                          <path
+                            className="performance-line"
+                            d={`M 20 ${170 - lineValues[0] * 1.55} ${lineValues.map((value, index) => `L ${20 + index * 69} ${170 - value * 1.55}`).join(' ')}`}
+                            fill="none"
+                            stroke="#8b5cf6"
+                            strokeWidth="5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                          {lineValues.map((value, index) => (
+                            <circle
+                              key={index}
+                              cx={20 + index * 69}
+                              cy={170 - value * 1.55}
+                              r="5"
+                              fill="white"
+                              stroke="#ec4899"
+                              strokeWidth="3"
+                            />
+                          ))}
+                        </svg>
+                        <div className="stat-chips">
+                          <span>
+                            <strong>
+                              <AnimatedCounter value={stats.posts} />
+                            </strong>
+                            <small>Posts publicados</small>
+                          </span>
+                          <span>
+                            <strong>
+                              <AnimatedCounter value={stats.likes} />
+                            </strong>
+                            <small>Curtidas recebidas</small>
+                          </span>
+                          <span>
+                            <strong>
+                              <AnimatedCounter value={stats.events} />
+                            </strong>
+                            <small>Eventos participados</small>
+                          </span>
+                          <span>
+                            <strong>
+                              <AnimatedCounter value={stats.activeDays} />
+                            </strong>
+                            <small>Dias ativos</small>
+                          </span>
+                        </div>
+                      </Surface>
+                    </div>
+                  </section>
+                )
+              }
+
+              return null
+            })}
+          </div>
+
+          {/* Rail Direito (Rotina & Apoio) — Renderização dinâmica respeitando ordem e visibilidade */}
+          <aside className="dashboard-right">
+            {rightBlocksSorted.map((block) => {
+              if (block.id === 'top_materials') {
+                return (
+                  <Surface
+                    key="top_materials"
+                    className="stagger-item overflow-hidden p-5 border border-violet-100 dark:border-white/10"
+                    as="section"
+                  >
+                    <Link
+                      to="/comunidade/materiais"
+                      className="flex items-center justify-between pb-3 border-b border-violet-100/70 dark:border-white/10 group min-h-[44px]"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-xs">
+                          <TrendingUp className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-black text-foreground group-hover:text-violet-600 transition flex items-center gap-1.5">
+                            {block.title || 'Mais Baixados da Semana'}
+                          </h2>
+                          <p className="text-[11px] text-muted-foreground">
+                            Top 5 resumos e PDFs em alta
+                          </p>
+                        </div>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-violet-600 group-hover:translate-x-0.5 transition" />
+                    </Link>
+
+                    {topMaterials.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-muted-foreground space-y-2">
+                        <FileDown className="mx-auto h-7 w-7 text-muted-foreground/40" />
+                        <p className="font-bold">Nenhum material baixado recentemente</p>
+                        <Link
+                          to="/comunidade/materiais"
+                          className="inline-block text-[11px] font-black text-violet-600 dark:text-violet-400 hover:underline min-h-[36px]"
+                        >
+                          Explorar todos os materiais →
+                        </Link>
+                      </div>
+                    ) : (
+                      <div className="mt-3 divide-y divide-violet-100/70 dark:divide-white/5">
+                        {topMaterials.map((mat, index) => {
+                          const isPdf = mat.type === 'PDF'
+                          return (
+                            <Link
+                              to="/comunidade/materiais"
+                              key={mat.id}
+                              className="group flex items-center justify-between gap-2.5 py-2.5 hover:bg-violet-50/50 dark:hover:bg-white/5 rounded-xl px-2 -mx-2 transition min-h-[44px]"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="font-mono text-xs font-black text-violet-400 dark:text-violet-500 shrink-0 w-4 text-center">
+                                  #{index + 1}
+                                </span>
+                                <div
+                                  className={cn(
+                                    'grid h-8 w-8 place-items-center rounded-lg text-xs shrink-0',
+                                    isPdf
+                                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                                      : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+                                  )}
+                                >
+                                  {isPdf ? (
+                                    <FileText className="h-4 w-4" />
+                                  ) : (
+                                    <BookOpen className="h-4 w-4" />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <strong className="block text-xs font-bold text-foreground truncate group-hover:text-violet-600 transition">
+                                    {mat.title}
+                                  </strong>
+                                  <span className="text-[10px] text-muted-foreground flex items-center gap-1.5">
+                                    <span className="font-semibold text-violet-600 dark:text-violet-400">
+                                      {mat.track}
+                                    </span>
+                                    <span>•</span>
+                                    <span>{mat.downloads_count || 0} downloads</span>
+                                  </span>
+                                </div>
+                              </div>
+
+                              <span className="shrink-0 text-[10px] font-black rounded-full px-2 py-0.5 bg-violet-100/80 text-violet-700 dark:bg-white/10 dark:text-violet-300">
+                                {mat.type}
+                              </span>
+                            </Link>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    <Link
+                      to="/comunidade/materiais"
+                      className="mt-3 flex items-center justify-center gap-1 text-center text-xs font-black text-violet-600 hover:text-violet-700 dark:text-violet-400 pt-2 border-t border-violet-100/70 dark:border-white/5 min-h-[36px]"
+                    >
+                      Ver Biblioteca Completa <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </Surface>
+                )
+              }
+
+              if (block.id === 'rewards') {
+                return (
+                  <Surface
+                    key="rewards"
+                    className="rewards-card card-lift stagger-item"
+                    as="section"
+                  >
+                    <Link to="/comunidade/recompensas" className="rail-card-heading min-h-[44px]">
+                      <span className="right-icon">
+                        <Gift />
+                      </span>
+                      <span>
+                        <h2>{block.title || 'Recompensas'}</h2>
+                        <p>Resgate prêmios com XP</p>
+                      </span>
+                      <ChevronRight />
+                    </Link>
+                    <div className="mini-rewards">
+                      {rewards.slice(0, 2).map((reward) => (
+                        <Link
+                          to="/comunidade/recompensas"
+                          key={reward.id}
+                          className="group min-h-[44px]"
+                        >
+                          <span className="text-2xl transition-transform duration-200 group-hover:scale-110 select-none">
+                            {reward.icon}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <strong className="truncate group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+                              {reward.name}
+                            </strong>
+                            <small className="flex items-center gap-1 font-mono">
+                              <Zap className="h-3 w-3 fill-current text-violet-600 dark:text-violet-400" />
+                              {reward.xp_cost} XP
+                            </small>
+                          </span>
+                          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-violet-600 group-hover:translate-x-0.5 transition" />
+                        </Link>
+                      ))}
+                    </div>
+                    <Link
+                      to="/comunidade/recompensas"
+                      className="rail-link group mt-3 min-h-[44px]"
+                    >
+                      <span>Ver Recompensas</span>
+                      <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+                  </Surface>
+                )
+              }
+
+              if (block.id === 'upcoming_dates') {
+                return (
+                  <Surface key="upcoming_dates" className="dates-card stagger-item" as="section">
+                    <div className="rail-card-heading min-h-[44px]">
+                      <span className="right-icon">
+                        <CalendarDays />
+                      </span>
+                      <span>
+                        <h2>{block.title || 'Próximas Datas'}</h2>
+                        <p>Não perca nada</p>
+                      </span>
+                    </div>
+                    <div className="dates-list">
+                      {dates.slice(0, 3).map((date, index) => {
+                        const parts = dateParts(date.date)
+                        return (
+                          <Link
+                            to="/comunidade/eventos"
+                            key={date.id}
+                            className="group min-h-[44px]"
+                          >
+                            <span className="date-block">
+                              <strong>{parts.day}</strong>
+                              <small>{parts.month}</small>
+                            </span>
+                            <span className="min-w-0">
+                              <strong className="group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+                                {date.title}
+                              </strong>
+                              {index === 0 && (
+                                <small className="tomorrow-pill">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-pink-500 animate-pulse" />
+                                  Amanhã!
+                                </small>
+                              )}
+                            </span>
+                          </Link>
+                        )
+                      })}
+                    </div>
+                    <Link to="/comunidade/eventos" className="rail-link group min-h-[44px]">
+                      <span>Ver calendário</span>
+                      <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+                  </Surface>
+                )
+              }
+
+              if (block.id === 'quick_tip') {
+                return (
+                  <Surface key="quick_tip" className="tip-card stagger-item shadow-sm" as="section">
+                    <span className="right-icon shrink-0">
+                      <PartyPopper />
+                    </span>
+                    <div className="min-w-0">
+                      <h2>
+                        <span>{block.title || 'Dica Rápida'}</span>
+                        <span className="text-[10px] font-bold text-pink-600 dark:text-pink-400">
+                          ★ Planner 360
+                        </span>
+                      </h2>
+                      <p>
+                        Mostre bastidores: autenticidade gera confiança e constância desenvolve
+                        maestria.
+                      </p>
+                    </div>
+                  </Surface>
+                )
+              }
+
+              if (block.id === 'mood_tracker') {
+                return (
+                  <Surface key="mood_tracker" className="mood-card stagger-item" as="section">
+                    <div className="rail-card-heading min-h-[44px]">
+                      <span className="right-icon">
+                        <HeartHandshake />
+                      </span>
+                      <span>
+                        <h2>{block.title || 'Como está seu humor?'}</h2>
+                        <p>
+                          {todayMood
+                            ? `Hoje: ${moodMeta[todayMood.mood].label}`
+                            : 'Registre como você está se sentindo hoje'}
+                        </p>
+                      </span>
+                    </div>
+                    <MoodPicker
+                      initialMood={todayMood?.mood}
+                      compact
+                      saving={savingMood}
+                      onSave={handleMood}
+                    />
+                    <Link
+                      to="/comunidade/humor"
+                      className="rail-link group mt-3 text-center min-h-[44px]"
+                    >
+                      <span>Ver histórico de humor</span>
+                      <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+                  </Surface>
+                )
+              }
+
+              return null
+            })}
           </aside>
         </div>
+
+        {/* Modal de Edição Avançada do Painel (visível apenas para admin_master) */}
+        {isAdminMaster && (
+          <EdicaoAvancadaPainelComunidadeModal
+            open={isEditModalOpen}
+            onOpenChange={setIsEditModalOpen}
+            config={panelConfig}
+            onSave={handleSavePanelConfig}
+          />
+        )}
       </div>
     </>
   )
