@@ -50,6 +50,7 @@ import type {
   ClassroomLessonRecord,
   MagicAuthorBlock,
   QuizRecord,
+  CourseHeaderSettings,
   CourseEnabledBlocksConfig,
 } from '@/types/community'
 import { MagicAuthorBlockItem } from '@/components/classroom/MagicAuthorBlockItem'

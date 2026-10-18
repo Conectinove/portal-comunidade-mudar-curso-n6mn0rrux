@@ -209,9 +209,9 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
           if (data && Array.isArray(data.options) && data.options.length >= 2) {
             onChange({
               pollQuestion: data.question || text,
-              pollOptions: data.options.map((optText: string, idx: number) => ({
+              pollOptions: data.options.map((optItem, idx) => ({
                 id: `opt_${Date.now()}_${idx}`,
-                text: optText,
+                text: typeof optItem === 'string' ? optItem : optItem.text || String(optItem),
               })),
             })
           } else {
@@ -232,18 +232,18 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
           }
         } else if (block.type === 'quiz') {
           if (data && Array.isArray(data.questions) && data.questions.length > 0) {
-            const formatted = data.questions.map((q: any, qIdx: number) => ({
+            const formatted = data.questions.map((q, qIdx) => ({
               id: `q_${Date.now()}_${qIdx + 1}`,
               statement: q.statement || `Questão ${qIdx + 1}`,
               options: Array.isArray(q.options)
-                ? q.options.map((opt: any, oIdx: number) => {
+                ? q.options.map((opt, oIdx) => {
                     if (typeof opt === 'string') {
                       const letter = ['a', 'b', 'c', 'd'][oIdx] || `opt_${oIdx}`
                       return { id: letter, text: opt }
                     }
                     return {
-                      id: opt.id || ['a', 'b', 'c', 'd'][oIdx],
-                      text: opt.text || String(opt),
+                      id: (opt && opt.id) || ['a', 'b', 'c', 'd'][oIdx] || `opt_${oIdx}`,
+                      text: (opt && opt.text) || String(opt || ''),
                     }
                   })
                 : [

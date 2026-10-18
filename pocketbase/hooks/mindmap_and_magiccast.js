@@ -1130,6 +1130,65 @@ routerAdd(
                                   : 'Formato: {"text": "Texto gerado"}')
           : 'Retorne APENAS o texto regenerado direto e refinado, sem tags markdown irrelevantes, pronto para substituir o conteúdo do bloco.')
 
+      const parseJsonSafe = (rawText) => {
+        if (!rawText || typeof rawText !== 'string') return null
+        let text = rawText.trim()
+        const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)
+        if (fenceMatch && fenceMatch[1]) {
+          try {
+            const parsed = JSON.parse(fenceMatch[1].trim())
+            if (parsed && typeof parsed === 'object') return parsed
+          } catch (_) {}
+        }
+        text = text
+          .replace(/```json/gi, '')
+          .replace(/```/g, '')
+          .trim()
+        try {
+          const direct = JSON.parse(text)
+          if (direct && typeof direct === 'object') return direct
+        } catch (_) {}
+        const startIdx = text.indexOf('{')
+        if (startIdx !== -1) {
+          let depth = 0
+          let inString = false
+          let escape = false
+          let endIdx = -1
+          for (let i = startIdx; i < text.length; i++) {
+            const char = text[i]
+            if (escape) {
+              escape = false
+              continue
+            }
+            if (char === '\\') {
+              escape = true
+              continue
+            }
+            if (char === '"') {
+              inString = !inString
+              continue
+            }
+            if (!inString) {
+              if (char === '{') depth++
+              else if (char === '}') {
+                depth--
+                if (depth === 0) {
+                  endIdx = i
+                  break
+                }
+              }
+            }
+          }
+          if (endIdx !== -1) {
+            try {
+              const parsed = JSON.parse(text.substring(startIdx, endIdx + 1))
+              if (parsed && typeof parsed === 'object') return parsed
+            } catch (_) {}
+          }
+        }
+        return null
+      }
+
       let regeneratedText = ''
       try {
         const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
@@ -1144,6 +1203,28 @@ routerAdd(
         regeneratedText = (res.content || '').trim()
       } catch (agentErr) {
         console.log('Falha no agente ao regenerar bloco:', agentErr)
+      }
+
+      let structuredData = null
+      if (regeneratedText && isStructuredJson) {
+        structuredData = parseJsonSafe(regeneratedText)
+        if (structuredData && blockType === 'quiz') {
+          // Normaliza quiz de 1 questão ou array de questions para conveniência do frontend
+          if (
+            structuredData.statement &&
+            structuredData.options &&
+            (!structuredData.questions || !Array.isArray(structuredData.questions))
+          ) {
+            structuredData.questions = [
+              {
+                statement: structuredData.statement,
+                options: structuredData.options,
+                correct_option: structuredData.correct_option || 'a',
+                explanation: structuredData.explanation || '',
+              },
+            ]
+          }
+        }
       }
 
       if (!regeneratedText) {
@@ -1162,6 +1243,7 @@ routerAdd(
       return e.json(200, {
         success: true,
         regenerated_content: regeneratedText,
+        structured_data: structuredData || undefined,
       })
     } catch (err) {
       if (err instanceof SkipAiConfigError) {

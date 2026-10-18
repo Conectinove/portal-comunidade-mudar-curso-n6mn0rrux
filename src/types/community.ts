@@ -2054,6 +2054,10 @@ export interface CourseHeaderSettings {
   navigation_settings?: CourseNavigationSettings
   layout_settings?: CourseLayoutSettings
   addons_settings?: CourseAddonsSettings
+  badge_text?: string
+  hoursCount?: number
+  xpReward?: number
+  layout_conf?: Record<string, unknown>
 }
 
 export type CourseBonusType =

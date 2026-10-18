@@ -9130,12 +9130,51 @@ export async function generateMagicCastAudio(params: {
   }
 }
 
+export interface MagicAuthorRegeneratedStructuredData {
+  title?: string
+  subtitle?: string
+  statement?: string
+  text?: string
+  instructions?: string
+  placeholder?: string
+  maxScore?: number
+  variant?: 'info' | 'warning' | 'success' | string
+  items?: string[]
+  listType?: 'bullet' | 'ordered' | string
+  question?: string
+  options?: Array<string | { id: string; text: string }>
+  questions?: Array<{
+    statement?: string
+    options?: Array<string | { id?: string; text?: string }>
+    correct_option?: string
+    explanation?: string
+  }>
+  label?: string
+  description?: string
+  url?: string
+  caption?: string
+  keywords?: string
+  script?: string
+  slides?: Array<{
+    title?: string
+    content?: string
+    speakerNotes?: string
+  }>
+  [key: string]: unknown
+}
+
+export interface RegenerateMagicAuthorBlockResponse {
+  success: boolean
+  regenerated_content: string
+  structured_data?: MagicAuthorRegeneratedStructuredData
+}
+
 export async function regenerateMagicAuthorBlock(params: {
   block_type: string
   current_content?: string
   prompt?: string
   module_title?: string
-}): Promise<{ success: boolean; regenerated_content: string }> {
+}): Promise<RegenerateMagicAuthorBlockResponse> {
   const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/regenerate-block`, {
     method: 'POST',
     headers: {
