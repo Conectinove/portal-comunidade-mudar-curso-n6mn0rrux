@@ -36,6 +36,10 @@ import {
   AlertTriangle,
   FileText,
   Edit,
+  Loader2,
+  ShieldCheck,
+  ChevronRight,
+  ChevronLeft,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -682,98 +686,140 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
         {/* ====================================================================
             BARRA SUPERIOR: Admin Master / Painel administrativo avançado — acesso restrito
             ==================================================================== */}
-        <div className="px-6 pt-5 pb-3 border-b border-neutral-100 dark:border-neutral-800 flex-shrink-0 bg-neutral-50/50 dark:bg-neutral-900/50">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shadow-violet-200">
+        <div className="sticky top-0 z-30 px-5 sm:px-6 pt-5 pb-3 border-b border-neutral-200/80 dark:border-neutral-800/80 flex-shrink-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md shadow-xs">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            {/* Título, Badges de Papel e Status de Sincronização */}
+            <div className="flex items-start sm:items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700 text-white flex items-center justify-center font-bold text-xl shadow-md shadow-violet-500/20 shrink-0 border border-violet-400/20">
                 ⚙️
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-400 bg-violet-100 dark:bg-violet-950/60 px-2 py-0.5 rounded-md">
-                    Admin Master
-                  </span>
-                  <h2 className="text-lg font-bold tracking-tight text-neutral-900 dark:text-white">
-                    Labs Prático — Configuração do Laboratório
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-neutral-900 dark:text-white">
+                    Admin Master — Labs Prático
                   </h2>
-                  <Badge
-                    variant="outline"
-                    className={
-                      isDirty
-                        ? 'bg-amber-100 text-amber-800 border-amber-300 font-semibold text-[11px] px-2 py-0.5 rounded-full'
-                        : 'bg-emerald-100 text-emerald-800 border-emerald-300 font-semibold text-[11px] px-2 py-0.5 rounded-full'
-                    }
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300 bg-violet-100/90 dark:bg-violet-950/70 border border-violet-200 dark:border-violet-800/60 px-2 py-0.5 rounded-full">
+                    <ShieldCheck className="w-3 h-3 text-violet-600 dark:text-violet-400" />
+                    Acesso restrito
+                  </span>
+
+                  {/* Badge de Estado em Tempo Real com indicador pulsante */}
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border transition-colors ${
+                      isSaving
+                        ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/50'
+                        : isDirty
+                          ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50'
+                          : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50'
+                    }`}
                   >
-                    {isDirty ? 'Alterações não salvas' : 'Todas as alterações estão salvas.'}
-                  </Badge>
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        isSaving
+                          ? 'bg-violet-500 animate-ping'
+                          : isDirty
+                            ? 'bg-amber-500 animate-pulse'
+                            : 'bg-emerald-500'
+                      }`}
+                    />
+                    <span>
+                      {isSaving
+                        ? 'Salvando alterações...'
+                        : isDirty
+                          ? 'Alterações não salvas'
+                          : 'Todas as alterações estão salvas.'}
+                    </span>
+                  </div>
                 </div>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                  Painel administrativo avançado — acesso restrito
+
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-2">
+                  <span>Configuração e governança do laboratório prático de digitação</span>
+                  <span className="hidden sm:inline text-neutral-300 dark:text-neutral-700">•</span>
+                  <span className="hidden sm:inline font-mono text-[11px] text-neutral-400">
+                    slug: {labSlug}
+                  </span>
                 </p>
               </div>
             </div>
 
-            {/* Ações da Barra: Restaurar, Exportar, Importar, Salvar */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleRestoreDefaults}
-                className="text-xs h-9 border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl gap-1.5"
-                title="Voltar aos padrões de fábrica"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Restaurar</span>
-              </Button>
+            {/* Ações da Barra com Hierarquia Visual Clara (Salvar = Primário destacado) */}
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-end">
+              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/60 border border-neutral-200/60 dark:border-neutral-800/60">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleRestoreDefaults}
+                  disabled={isSaving}
+                  className="text-xs h-8 px-2.5 text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-white dark:hover:bg-neutral-800 rounded-lg gap-1.5 transition"
+                  title="Voltar aos padrões de fábrica no PocketBase"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400" />
+                  <span className="hidden md:inline">Restaurar</span>
+                </Button>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleExportJson}
-                className="text-xs h-9 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 rounded-xl gap-1.5"
-                title="Exportar configuração em JSON"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Exportar (JSON)</span>
-              </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleExportJson}
+                  disabled={isSaving}
+                  className="text-xs h-8 px-2.5 text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-white dark:hover:bg-neutral-800 rounded-lg gap-1.5 transition"
+                  title="Exportar configuração em JSON"
+                >
+                  <Download className="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400" />
+                  <span>Exportar</span>
+                </Button>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                className="text-xs h-9 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 rounded-xl gap-1.5"
-                title="Importar arquivo JSON de configuração"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Importar (JSON)</span>
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json"
-                onChange={handleImportJson}
-                className="hidden"
-              />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isSaving}
+                  className="text-xs h-8 px-2.5 text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-white dark:hover:bg-neutral-800 rounded-lg gap-1.5 transition"
+                  title="Importar arquivo JSON de configuração"
+                >
+                  <Upload className="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400" />
+                  <span>Importar</span>
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json"
+                  onChange={handleImportJson}
+                  className="hidden"
+                />
+              </div>
 
+              {/* Botão Primário Destacado com Feedback de Salvamento */}
               <Button
                 type="button"
                 size="sm"
                 onClick={handleSave}
                 disabled={isSaving}
-                className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-sm shadow-violet-200 gap-1.5"
+                className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-md shadow-violet-500/20 gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-70 disabled:hover:scale-100"
               >
-                <Save className="w-4 h-4" />
-                <span>{isSaving ? 'Salvando...' : 'Salvar'}</span>
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-white" />
+                    <span>Salvando...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4 text-white" />
+                    <span>Salvar</span>
+                  </>
+                )}
               </Button>
 
               <button
                 type="button"
                 onClick={onClose}
-                className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 p-2 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
-                title="Fechar"
+                className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 p-2 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition shrink-0"
+                title="Fechar painel"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -781,90 +827,122 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
           </div>
 
           {/* ====================================================================
-              CARTÕES-RESUMO REAIS (Programas / Módulos / Lições / Recursos Ativos)
+              CARTÕES-RESUMO REAIS (Grid responsivo 2x2 mobile / 4 colunas desktop)
               ==================================================================== */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
-            <div className="bg-white dark:bg-neutral-800/80 p-3 rounded-xl border border-violet-100 dark:border-violet-900/30 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-semibold text-neutral-500 uppercase">Programas</p>
-                <p className="text-lg font-black text-violet-700 dark:text-violet-400">
-                  {metrics.programas_count}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mt-4">
+            <div className="group bg-white dark:bg-neutral-800/80 p-3.5 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 hover:border-violet-300 dark:hover:border-violet-700/60 shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+              <div className="space-y-0.5">
+                <p className="text-[10px] sm:text-[11px] font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
+                  Programas
                 </p>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-xl sm:text-2xl font-black text-violet-700 dark:text-violet-400 tracking-tight">
+                    {metrics.programas_count}
+                  </span>
+                  <span className="text-[10px] text-neutral-400 font-medium">trilhas</span>
+                </div>
               </div>
-              <span className="text-xl">📚</span>
+              <div className="w-10 h-10 rounded-xl bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 flex items-center justify-center text-lg shrink-0 group-hover:scale-110 transition-transform">
+                📚
+              </div>
             </div>
 
-            <div className="bg-white dark:bg-neutral-800/80 p-3 rounded-xl border border-violet-100 dark:border-violet-900/30 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-semibold text-neutral-500 uppercase">Módulos</p>
-                <p className="text-lg font-black text-neutral-900 dark:text-white">
-                  {metrics.modulos_count}
+            <div className="group bg-white dark:bg-neutral-800/80 p-3.5 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 hover:border-violet-300 dark:hover:border-violet-700/60 shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+              <div className="space-y-0.5">
+                <p className="text-[10px] sm:text-[11px] font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
+                  Módulos
                 </p>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-xl sm:text-2xl font-black text-neutral-900 dark:text-white tracking-tight">
+                    {metrics.modulos_count}
+                  </span>
+                  <span className="text-[10px] text-neutral-400 font-medium">etapas</span>
+                </div>
               </div>
-              <span className="text-xl">🗂️</span>
+              <div className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center text-lg shrink-0 group-hover:scale-110 transition-transform">
+                🗂️
+              </div>
             </div>
 
-            <div className="bg-white dark:bg-neutral-800/80 p-3 rounded-xl border border-violet-100 dark:border-violet-900/30 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-semibold text-neutral-500 uppercase">
+            <div className="group bg-white dark:bg-neutral-800/80 p-3.5 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 hover:border-violet-300 dark:hover:border-violet-700/60 shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+              <div className="space-y-0.5">
+                <p className="text-[10px] sm:text-[11px] font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
                   Lições Totais
                 </p>
-                <p className="text-lg font-black text-neutral-900 dark:text-white">
-                  {metrics.licoes_count}
-                </p>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-xl sm:text-2xl font-black text-neutral-900 dark:text-white tracking-tight">
+                    {metrics.licoes_count}
+                  </span>
+                  <span className="text-[10px] text-neutral-400 font-medium">exercícios</span>
+                </div>
               </div>
-              <span className="text-xl">⌨️</span>
+              <div className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center text-lg shrink-0 group-hover:scale-110 transition-transform">
+                ⌨️
+              </div>
             </div>
 
-            <div className="bg-white dark:bg-neutral-800/80 p-3 rounded-xl border border-violet-100 dark:border-violet-900/30 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-semibold text-neutral-500 uppercase">
+            <div className="group bg-white dark:bg-neutral-800/80 p-3.5 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 hover:border-emerald-300 dark:hover:border-emerald-700/60 shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+              <div className="space-y-0.5">
+                <p className="text-[10px] sm:text-[11px] font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
                   Recursos Ativos
                 </p>
-                <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">
-                  {metrics.recursos_ativos_count}
-                </p>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
+                    {metrics.recursos_ativos_count}
+                  </span>
+                  <span className="text-[10px] text-emerald-600/70 dark:text-emerald-400/70 font-medium">
+                    ativos
+                  </span>
+                </div>
               </div>
-              <span className="text-xl">⚡</span>
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg shrink-0 group-hover:scale-110 transition-transform">
+                ⚡
+              </div>
             </div>
           </div>
 
           {/* ====================================================================
-              BARRA DE ABAS (11 Abas: Geral, Programas, Tema, Recursos, Avançado, Gamificação, Downloads, Pedagógico, Professor, Admin Master, Publicação)
+              BARRA DE ABAS (Pills com rolagem horizontal suave e indicador de aba ativa)
               ==================================================================== */}
-          <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-semibold">
-            {[
-              { id: 'geral', label: 'Geral', icon: Sliders },
-              { id: 'programas', label: 'Programas', icon: Layers },
-              { id: 'tema', label: 'Tema', icon: Palette },
-              { id: 'recursos', label: 'Recursos', icon: Settings },
-              { id: 'avancado', label: 'Avançado', icon: FileCode },
-              { id: 'gamificacao', label: 'Gamificação', icon: Award },
-              { id: 'downloads', label: 'Downloads', icon: Download },
-              { id: 'pedagogico', label: 'Pedagógico', icon: BookOpen },
-              { id: 'professor', label: 'Professor', icon: GraduationCap },
-              { id: 'portal_modulos', label: 'Portal & Módulos', icon: Boxes },
-              { id: 'admin_master', label: 'Admin Master', icon: ShieldAlert },
-              { id: 'publicacao', label: 'Publicação e Páginas', icon: Globe },
-            ].map((tab) => {
-              const Icon = tab.icon
-              const isActive = activeTab === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id as LabConfigTab)}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full transition-all whitespace-nowrap text-xs font-semibold ${
-                    isActive
-                      ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-violet-700 text-white shadow-md shadow-violet-200 font-bold'
-                      : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{tab.label}</span>
-                </button>
-              )
-            })}
+          <div className="mt-4 -mb-1 relative">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none text-xs font-semibold scroll-smooth">
+              {[
+                { id: 'geral', label: 'Geral', icon: Sliders },
+                { id: 'programas', label: 'Programas', icon: Layers },
+                { id: 'tema', label: 'Tema', icon: Palette },
+                { id: 'recursos', label: 'Recursos', icon: Settings },
+                { id: 'avancado', label: 'Avançado', icon: FileCode },
+                { id: 'gamificacao', label: 'Gamificação', icon: Award },
+                { id: 'downloads', label: 'Downloads', icon: Download },
+                { id: 'pedagogico', label: 'Pedagógico', icon: BookOpen },
+                { id: 'professor', label: 'Professor', icon: GraduationCap },
+                { id: 'portal_modulos', label: 'Portal & Módulos', icon: Boxes },
+                { id: 'admin_master', label: 'Admin Master', icon: ShieldAlert },
+                { id: 'publicacao', label: 'Publicação', icon: Globe },
+              ].map((tab) => {
+                const Icon = tab.icon
+                const isActive = activeTab === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id as LabConfigTab)}
+                    className={`group inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition-all duration-200 whitespace-nowrap text-xs font-semibold shrink-0 cursor-pointer ${
+                      isActive
+                        ? 'bg-violet-600 text-white shadow-md shadow-violet-500/25 font-bold ring-1 ring-violet-500/40'
+                        : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white bg-neutral-100/60 dark:bg-neutral-800/50 hover:bg-neutral-200/60 dark:hover:bg-neutral-800'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 transition-transform group-hover:scale-110 ${
+                        isActive ? 'text-white' : 'text-neutral-500 dark:text-neutral-400'
+                      }`}
+                    />
+                    <span>{tab.label}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </div>
 
@@ -3116,24 +3194,34 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
         {/* ====================================================================
             RODAPÉ DO PAINEL: Salvar Alterações / Visualizar
             ==================================================================== */}
-        <div className="px-6 py-4 border-t border-neutral-100 dark:border-neutral-800 flex-shrink-0 bg-neutral-50/50 dark:bg-neutral-900/50 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-[11px] text-neutral-500 flex items-center gap-2">
-            {isDirty ? (
+        <div className="px-6 py-3.5 border-t border-neutral-200/80 dark:border-neutral-800/80 flex-shrink-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-2">
+            {isSaving ? (
               <>
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-                <span className="font-semibold text-amber-600">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-600 dark:text-violet-400" />
+                <span className="font-semibold text-violet-700 dark:text-violet-300">
+                  Gravando alterações no banco de dados (lab_configs, lab_rbac_roles,
+                  lab_programs)...
+                </span>
+              </>
+            ) : isDirty ? (
+              <>
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span className="font-semibold text-amber-700 dark:text-amber-400">
                   Alterações não salvas — clique em Salvar Alterações para persistir.
                 </span>
               </>
             ) : (
               <>
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Todas as alterações estão salvas.</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                  Todas as alterações estão salvas e sincronizadas.
+                </span>
               </>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
             <Button
               type="button"
               variant="outline"
@@ -3143,10 +3231,10 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
                 const target = route.startsWith('/') ? route : `/${route}`
                 window.open(target, '_blank', 'noopener,noreferrer')
               }}
-              className="text-xs h-9 rounded-xl border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 gap-1.5"
+              className="text-xs h-9 rounded-xl border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 gap-1.5 transition"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Visualizar</span>
+              <ExternalLink className="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400" />
+              <span>Visualizar Lab</span>
             </Button>
 
             <Button
@@ -3154,10 +3242,19 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
               size="sm"
               onClick={handleSave}
               disabled={isSaving}
-              className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-sm shadow-violet-200 gap-1.5"
+              className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white font-bold text-xs h-9 px-5 rounded-xl shadow-md shadow-violet-500/20 gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-70 disabled:hover:scale-100"
             >
-              <Save className="w-4 h-4" />
-              <span>{isSaving ? 'Salvando...' : 'Salvar Alterações'}</span>
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-white" />
+                  <span>Salvando Alterações...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 text-white" />
+                  <span>Salvar Alterações</span>
+                </>
+              )}
             </Button>
           </div>
         </div>
