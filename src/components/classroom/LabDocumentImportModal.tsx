@@ -35,13 +35,18 @@ import {
   extractDocumentText,
   ACCEPTED_EXTENSIONS,
   type ExtractionResult,
+  type ExtractedLessonContent,
 } from '@/lib/documentTextExtractor'
 import { saveLabPracticeMaterial, type LabPracticeMaterialRecord } from '@/services/labConfig'
 
 interface LabDocumentImportModalProps {
   open: boolean
-  onClose: () => void
+  onClose?: () => void
+  onOpenChange?: (open: boolean) => void
   labSlug?: string
+  lessonTitle?: string
+  /** Se informado, chamado quando o conteúdo é extraído e aplicado no MagicAuthor / Aulas */
+  onApply?: (extracted: ExtractedLessonContent) => void
   /** Se informado, chamado quando o texto é extraído para carregar no editor aberto */
   onTextImported?: (text: string, title?: string) => void
   /** Se chamado após salvar no banco lab_practice_materials */
@@ -54,12 +59,19 @@ interface LabDocumentImportModalProps {
 export function LabDocumentImportModal({
   open,
   onClose,
+  onOpenChange,
   labSlug = 'digitacao',
+  lessonTitle,
+  onApply,
   onTextImported,
   onMaterialCreated,
   allowDirectSaveToLab = true,
   defaultProgramName = 'Linha Guia',
 }: LabDocumentImportModalProps) {
+  const handleClose = () => {
+    onClose?.()
+    onOpenChange?.(false)
+  }
   const [isDragging, setIsDragging] = useState(false)
   const [isExtracting, setIsExtracting] = useState(false)
   const [extractionProgress, setExtractionProgress] = useState(0)
@@ -208,12 +220,28 @@ export function LabDocumentImportModal({
       }
     }
 
-    // 2. Se o callback de importação para o editor estiver ativo, despacha
+    // 2. Se callback onApply para o MagicAuthor estiver ativo, despacha ExtractedLessonContent
+    if (onApply) {
+      onApply({
+        title: trimmedTitle,
+        description: `Importado de ${fileName || 'documento externo'} (${extractedResult?.format?.toUpperCase() || 'DOCUMENTO'})`,
+        contentHtml: trimmedText
+          .split('\n\n')
+          .filter(Boolean)
+          .map((p) => `<p>${p.trim()}</p>`)
+          .join('\n'),
+        sourceFileName: fileName || 'documento',
+        format: extractedResult?.format || 'document',
+        charCount: trimmedText.length,
+      })
+    }
+
+    // 3. Se o callback de importação para o editor estiver ativo, despacha
     if (onTextImported) {
       onTextImported(trimmedText, trimmedTitle)
     }
 
-    onClose()
+    handleClose()
   }
 
   const getFormatBadge = (fmt: string) => {
@@ -236,7 +264,7 @@ export function LabDocumentImportModal({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => (!v ? handleClose() : onOpenChange?.(true))}>
       <DialogContent className="max-w-2xl bg-white dark:bg-neutral-900 rounded-3xl p-6 border border-violet-100 dark:border-neutral-800 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden text-neutral-800 dark:text-neutral-100">
         <DialogHeader className="border-b border-neutral-100 dark:border-neutral-800 pb-3 shrink-0">
           <div className="flex items-center justify-between">
@@ -245,15 +273,19 @@ export function LabDocumentImportModal({
                 <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600 to-pink-500 text-white flex items-center justify-center text-xs shadow-xs">
                   <Upload className="w-4 h-4" />
                 </span>
-                <span>Importar Conteúdo no Editor Avançado</span>
+                <span>
+                  {lessonTitle
+                    ? `Importar Conteúdo — ${lessonTitle}`
+                    : 'Importar Conteúdo no Editor Avançado'}
+                </span>
               </DialogTitle>
               <DialogDescription className="text-xs text-neutral-500 dark:text-neutral-400">
-                Extração client-side inteligente de documentos para prática no Lab de Digitação.
+                Extração client-side inteligente de documentos (PDF, Word, Excel, PPTX, HTML, JSON).
               </DialogDescription>
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 p-1.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
             >
               <X className="w-4 h-4" />
@@ -657,7 +689,7 @@ export function LabDocumentImportModal({
             type="button"
             variant="outline"
             size="sm"
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-xl h-9 text-xs"
           >
             Cancelar

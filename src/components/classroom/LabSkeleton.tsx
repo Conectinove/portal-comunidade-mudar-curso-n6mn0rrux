@@ -3,9 +3,41 @@ import { LoaderCircle } from 'lucide-react'
 
 export interface LabSkeletonProps {
   message?: string
+  variant?: 'page' | 'cards' | 'block'
+  count?: number
 }
 
-export function LabSkeleton({ message = 'Carregando Lab de Digitação...' }: LabSkeletonProps) {
+export function LabSkeleton({
+  message = 'Carregando Lab de Digitação...',
+  variant = 'page',
+  count = 3,
+}: LabSkeletonProps) {
+  if (variant === 'cards') {
+    return (
+      <div className="space-y-3 animate-pulse">
+        {Array.from({ length: count }).map((_, i) => (
+          <div
+            key={i}
+            className="rounded-2xl border border-violet-100 dark:border-neutral-800 bg-white dark:bg-slate-900/70 p-4 space-y-2.5 shadow-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div className="h-4 w-1/3 rounded bg-violet-200 dark:bg-violet-900/40" />
+              <div className="h-4 w-16 rounded-full bg-violet-100 dark:bg-neutral-800" />
+            </div>
+            <div className="h-3 w-5/6 rounded bg-violet-100/70 dark:bg-neutral-800/60" />
+            <div className="h-3 w-2/3 rounded bg-violet-50 dark:bg-neutral-800/40" />
+          </div>
+        ))}
+        {message && (
+          <div className="flex items-center justify-center gap-2 py-2 text-xs font-bold text-violet-600 dark:text-violet-400">
+            <LoaderCircle className="animate-spin h-4 w-4" />
+            <span>{message}</span>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-[#faf8ff] dark:bg-[#0f0e17] text-neutral-900 dark:text-neutral-100 p-4 md:p-8 space-y-6 max-w-7xl mx-auto animate-pulse">
       {/* Top bar skeleton */}

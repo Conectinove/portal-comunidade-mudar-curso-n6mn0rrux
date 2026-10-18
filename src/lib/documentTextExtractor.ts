@@ -23,6 +23,18 @@ export interface ExtractionResult {
   warning?: string
 }
 
+/**
+ * Estrutura de conteúdo extraído de documento para importação no MagicAuthor / Aulas
+ */
+export interface ExtractedLessonContent {
+  title?: string
+  description?: string
+  contentHtml?: string
+  sourceFileName?: string
+  format?: string
+  charCount?: number
+}
+
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024 // 10MB
 export const ACCEPTED_EXTENSIONS = '.pdf,.html,.htm,.json,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.txt,.md'
 
