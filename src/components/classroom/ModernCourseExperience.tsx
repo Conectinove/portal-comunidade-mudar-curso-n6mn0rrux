@@ -771,16 +771,1369 @@ export function ModernCourseExperience({
   // Configurações de Layout normalizadas
   const layoutConf = {
     density: headerSettings.layout_settings?.density || 'comfortable',
-    sections_order: headerSettings.layout_settings?.sections_order || [
-      'continue',
-      'modules',
-      'bonus',
-      'included',
-    ],
+    sections_order: (headerSettings.layout_settings?.sections_order &&
+      headerSettings.layout_settings.sections_order.length > 0)
+      ? headerSettings.layout_settings.sections_order
+      : (['continue', 'modules', 'bonus', 'included'] as Array<'continue' | 'modules' | 'bonus' | 'included'>),
     show_stats: headerSettings.layout_settings?.show_stats ?? true,
   }
   const isCompact = layoutConf.density === 'compact'
   const showStats = layoutConf.show_stats !== false
+
+  // Fallback e mapeamento para seções com chaves alternativas ('bonuses' vs 'bonus')
+  const normalizedSectionsOrder = useMemo(() => {
+    const rawOrder = layoutConf.sections_order || []
+    const mapped = rawOrder.map((s) => (s === ('bonuses' as any) ? 'bonus' : s))
+    const validKeys: Array<'continue' | 'modules' | 'bonus' | 'included'> = [
+      'continue',
+      'modules',
+      'bonus',
+      'included',
+    ]
+    const seen = new Set<string>()
+    const result: Array<'continue' | 'modules' | 'bonus' | 'included'> = []
+    for (const key of mapped) {
+      if (validKeys.includes(key as any) && !seen.has(key)) {
+        seen.add(key)
+        result.push(key as any)
+      }
+    }
+    // Se sections_order veio vazio/incompleto, completa com a ordem padrão atual como fallback
+    for (const fallback of validKeys) {
+      if (!seen.has(fallback)) {
+        result.push(fallback)
+      }
+    }
+    return result
+  }, [layoutConf.sections_order])
+
+  const renderSection = (sectionKey: 'continue' | 'modules' | 'bonus' | 'included') => {
+    switch (sectionKey) {
+      case 'continue':
+        if (!nextLessonToResume) return null
+        return (
+          <div
+            key="continue"
+            className={cn(
+              'flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-violet-50/80 via-purple-50/60 to-pink-50/80 dark:from-violet-950/40 dark:via-purple-950/30 dark:to-pink-950/40 border border-violet-200/80 dark:border-violet-800/60 shadow-xs hover:shadow-md transition-all duration-200',
+              isCompact ? 'p-3 sm:p-3.5' : 'p-4 sm:p-5',
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className={cn(
+                  'rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm font-bold',
+                  isCompact ? 'w-9 h-9 text-base' : 'w-11 h-11 text-lg',
+                )}
+                style={{ backgroundColor: accentColor }}
+              >
+                ▶️
+              </div>
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                  Continuar de onde parou
+                </span>
+                <h3
+                  className={cn(
+                    'font-bold text-slate-900 dark:text-slate-100 line-clamp-1',
+                    isCompact ? 'text-xs sm:text-sm' : 'text-sm',
+                  )}
+                >
+                  {nextLessonToResume.title}
+                </h3>
+                <p className={cn('text-slate-500', isCompact ? 'text-[11px]' : 'text-xs')}>
+                  {nextLessonToResume.duration_minutes || 15} min • Próxima etapa da sua jornada
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {isAdmin && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    if (onOpenAdvancedEditor) {
+                      onOpenAdvancedEditor(nextLessonToResume)
+                    } else {
+                      setLessonToEdit(nextLessonToResume)
+                      setLessonEditorOpen(true)
+                    }
+                  }}
+                  className="h-8 px-3 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-xs font-bold shadow-xs gap-1.5 transition-all duration-200"
+                  title="Edição Avançada da Aula"
+                >
+                  <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
+                  <span>Edição Avançada</span>
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  if (onPlayLesson && nextLessonToResume) onPlayLesson(nextLessonToResume)
+                }}
+                className="h-9 px-5 rounded-full text-xs font-black shadow-md hover:shadow-lg hover:opacity-95 transition-all duration-200"
+                style={{ backgroundColor: accentColor, color: '#ffffff' }}
+              >
+                Iniciar Curso
+              </Button>
+            </div>
+          </div>
+        )
+
+      case 'modules':
+        return (
+          <React.Fragment key="modules">
+            {/* SEÇÃO 1: MÓDULOS DO PROGRAMA (GRID DE 3 COLUNAS) */}
+            <div id="modulos-do-programa" className="space-y-3 scroll-mt-6">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">🎓</span>
+                  <h2 className="text-base font-black tracking-tight text-foreground">
+                    Módulos do Programa
+                  </h2>
+                </div>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setAddModuleModalOpen(true)}
+                  className="rounded-full text-white text-xs font-black shadow-xs gap-1.5 px-3.5 h-8 hover:opacity-95"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  <Plus className="h-3.5 w-3.5 stroke-[3]" />
+                  Adicionar Módulo{' '}
+                </Button>
+              </div>
+
+              <div
+                className={cn(
+                  'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3',
+                  isCompact ? 'gap-2.5' : 'gap-3.5',
+                )}
+              >
+                {sortedModules.map((mod, index) => {
+                  const modLessons = moduleLessonsMap.get(mod.order) || []
+                  const st = moduleStatusMap.get(mod.order) || {
+                    total: 4,
+                    completed: 0,
+                    percentage: 0,
+                    isUnlocked: mod.order === 1,
+                    remainingToUnlockNext: 4,
+                  }
+                  const isSelected = currentActiveModule?.id === mod.id
+                  const isUnlocked = st.isUnlocked || isAdmin
+                  const moduleNumber = mod.order || index + 1
+                  const cleanTitle = mod.title?.replace(/^M\d+:\s*/, '') || `Módulo ${moduleNumber}`
+
+                  if (isUnlocked) {
+                    // Card do Módulo Desbloqueado / Ativo com número em destaque na identidade da trilha
+                    return (
+                      <div
+                        key={mod.id}
+                        onClick={() => handleSelectModule(mod)}
+                        className={cn(
+                          'rounded-2xl border transition-all duration-200 cursor-pointer relative flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-0.5',
+                          isCompact ? 'p-2.5 gap-2' : 'p-4 sm:p-5 gap-3.5',
+                          isSelected
+                            ? 'ring-2 shadow-md'
+                            : 'border-violet-200/80 dark:border-violet-900/60',
+                          pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                            ? ''
+                            : 'bg-card',
+                        )}
+                        style={{
+                          fontFamily: 'var(--course-font-family)',
+                          borderColor: isSelected ? accentColor : undefined,
+                          boxShadow: isSelected
+                            ? `0 0 0 2px ${accentColor}33, 0 4px 12px -2px rgba(0,0,0,0.08)`
+                            : undefined,
+                        }}
+                      >
+                        <div className={cn('space-y-3', isCompact && 'space-y-2')}>
+                          {/* Header do Card com Número em Destaque + Ícone + Título */}
+                          {moduleTitleStyle === 'banner' ? (
+                            <div
+                              className="relative rounded-xl overflow-hidden p-3 -mx-1 -mt-1 shadow-inner border border-violet-200/50 dark:border-violet-800/40"
+                              style={{
+                                backgroundImage: `url(${moduleBannerImage})`,
+                                backgroundSize: 'cover',
+                                backgroundPosition: 'center',
+                              }}
+                            >
+                              <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30" />
+                              <div className="relative z-10 flex items-start justify-between gap-2.5 text-white">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {/* Número do módulo em destaque */}
+                                  <span
+                                    className="h-8 w-8 rounded-xl font-black text-sm flex items-center justify-center shrink-0 shadow-sm border border-white/20"
+                                    style={{ backgroundColor: accentColor, color: '#ffffff' }}
+                                  >
+                                    {moduleNumber}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <h3
+                                      className={cn(
+                                        'font-black text-white tracking-tight truncate',
+                                        isCompact ? 'text-xs' : 'text-xs sm:text-sm',
+                                      )}
+                                    >
+                                      {cleanTitle}
+                                    </h3>
+                                    <span className="text-[10px] font-bold text-white/80 block truncate">
+                                      {modLessons.length || st.total || 4} aulas · 15min c/u
+                                    </span>
+                                  </div>
+                                </div>
+                                <ChevronRight className="h-4 w-4 text-white/90 shrink-0 mt-1" />
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                {/* Número em destaque na cor da trilha */}
+                                <div
+                                  className={cn(
+                                    'rounded-xl flex items-center justify-center font-black shrink-0 shadow-xs',
+                                    isCompact ? 'h-7 w-7 text-xs' : 'h-9 w-9 text-sm',
+                                  )}
+                                  style={{
+                                    backgroundColor: `${accentColor}18`,
+                                    color: accentColor,
+                                    border: `1.5px solid ${accentColor}50`,
+                                  }}
+                                >
+                                  {moduleNumber}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    {mod.icon && <span className="text-xs shrink-0">{mod.icon}</span>}
+                                    <h3
+                                      className={cn(
+                                        'font-black text-foreground tracking-tight truncate',
+                                        isCompact ? 'text-xs' : 'text-xs sm:text-sm',
+                                      )}
+                                    >
+                                      {cleanTitle}
+                                    </h3>
+                                  </div>
+                                  <span className="text-[10px] font-bold text-muted-foreground block truncate mt-0.5">
+                                    {modLessons.length || st.total || 4} aulas · 15min c/u
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0 mt-0.5">
+                                {isAdmin && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        setModuleToEditAdvanced(mod)
+                                        setModuleAdvancedModalOpen(true)
+                                      }}
+                                      className="h-7 w-7 rounded-lg text-muted-foreground/70 hover:opacity-90 flex items-center justify-center transition-colors"
+                                      style={{ color: accentColor }}
+                                      title={`Edição Avançada do ${mod.title}`}
+                                    >
+                                      <Settings className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        setModuleToDelete(mod)
+                                      }}
+                                      className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors"
+                                      title={`Excluir ${mod.title}`}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  </>
+                                )}
+                                <ChevronRight className="h-4 w-4" style={{ color: accentColor }} />
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Micro-lista de aulas com checkboxes compactos e clique direto para abrir aula */}
+                          {modLessons.length > 0 && (
+                            <div
+                              className={cn(
+                                'pt-2 border-t border-violet-100 dark:border-violet-900/40',
+                                isCompact ? 'space-y-1' : 'space-y-1.5',
+                              )}
+                            >
+                              {modLessons.map((l) => {
+                                const isDone = progressMap.get(l.id)?.status === 'concluida'
+                                return (
+                                  <div
+                                    key={l.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      if (onPlayLesson) {
+                                        onPlayLesson(l)
+                                      } else {
+                                        handleSelectModule(mod)
+                                      }
+                                    }}
+                                    className={cn(
+                                      'group/lesson flex items-center gap-2 font-medium min-w-0 rounded-lg hover:bg-violet-50/70 dark:hover:bg-violet-950/30 transition-colors',
+                                      isCompact
+                                        ? 'text-[10px] py-1 px-1.5'
+                                        : 'text-[11px] text-foreground/90 p-1',
+                                    )}
+                                    title={`Clique para assistir: ${l.title}`}
+                                  >
+                                    <span
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        void onToggleLessonComplete(
+                                          l.id,
+                                          isDone ? 'concluida' : 'nao_iniciada',
+                                        )
+                                      }}
+                                      className={cn(
+                                        'rounded-full border flex items-center justify-center transition-colors cursor-pointer shrink-0',
+                                        isCompact ? 'h-3 w-3' : 'h-3.5 w-3.5',
+                                        !isDone && 'border-muted-foreground/50',
+                                      )}
+                                      style={{
+                                        borderColor: isDone ? accentColor : undefined,
+                                        backgroundColor: isDone ? accentColor : undefined,
+                                        color: isDone ? '#ffffff' : undefined,
+                                      }}
+                                    >
+                                      {isDone && <CheckCircle2 className="h-2.5 w-2.5 stroke-[3]" />}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        'truncate transition-colors',
+                                        isDone ? 'line-through text-muted-foreground' : '',
+                                      )}
+                                    >
+                                      {l.title}
+                                    </span>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Linha compacta de status + mini barra de progresso no rodapé (3px fina com accentColor) */}
+                        <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 space-y-1">
+                          <div className="w-full h-[3px] bg-violet-100 dark:bg-violet-950 rounded-full overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${st.percentage}%`,
+                                backgroundColor: accentColor,
+                              }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
+                            <span>
+                              {st.completed}/{st.total} concluídas
+                            </span>
+                            <span style={{ color: accentColor }}>{st.percentage}%</span>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  }
+
+                  // Card do Módulo Bloqueado Reformulado: container compacto com número discreto
+                  return (
+                    <div
+                      key={mod.id}
+                      onClick={() => handleSelectModule(mod)}
+                      className={cn(
+                        'rounded-2xl border border-violet-200/60 dark:border-violet-900/40 flex flex-col justify-between opacity-75 hover:opacity-100 hover:border-violet-300 transition-all duration-200 cursor-pointer shadow-xs',
+                        isCompact ? 'p-2.5 gap-2' : 'p-4 sm:p-5 gap-3.5',
+                        pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                          ? 'bg-black/10'
+                          : 'bg-card/50',
+                      )}
+                      style={{ fontFamily: 'var(--course-font-family)' }}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={cn(
+                              'rounded-xl bg-muted/80 text-muted-foreground flex items-center justify-center font-black shrink-0 border border-muted',
+                              isCompact ? 'h-7 w-7 text-xs' : 'h-9 w-9 text-sm',
+                            )}
+                          >
+                            {moduleNumber}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <Lock className="h-3 w-3 text-muted-foreground shrink-0" />
+                              <h3
+                                className={cn(
+                                  'font-black text-foreground truncate',
+                                  isCompact ? 'text-xs' : 'text-xs sm:text-sm',
+                                )}
+                              >
+                                {cleanTitle}
+                              </h3>
+                            </div>
+                            <p className="text-[10px] font-medium text-muted-foreground truncate mt-0.5">
+                              Bloqueado — faltam {st.remainingToUnlockNext || 4} aulas no módulo anterior
+                            </p>
+                          </div>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setModuleToDelete(mod)
+                              }}
+                              className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors shrink-0"
+                              title={`Excluir ${mod.title}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1 pt-2 border-t border-violet-100/60 dark:border-violet-900/40">
+                        <div className="w-full h-[3px] bg-muted/60 rounded-full overflow-hidden">
+                          <div className="h-full w-0" />
+                        </div>
+                        <div className="flex items-center justify-between text-[9px] font-bold text-muted-foreground uppercase tracking-wider">
+                          <span>Módulo Bloqueado</span>
+                          <span>0%</span>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* SEÇÃO 2: DETALHE DO MÓDULO EXPANDIDO (COMPACTO E DINÂMICO) */}
+            {currentActiveModule && (
+              <Surface
+                className={cn(
+                  'rounded-2xl sm:rounded-3xl border border-violet-200/80 dark:border-violet-900/50 shadow-xs hover:shadow-md transition-all duration-200',
+                  isCompact ? 'p-2.5 sm:p-3 gap-2 space-y-2.5' : 'p-4 sm:p-5 gap-3.5 space-y-4',
+                )}
+              >
+                {/* Onboarding específico do módulo caso configurado pelo admin */}
+                <OnboardingExperienceCard
+                  scopeType="module"
+                  scopeId={currentActiveModule.id}
+                  scopeTitle={currentActiveModule.title}
+                  fallbackTitle={`Primeiros Passos: ${currentActiveModule.title}`}
+                />
+                {/* Topo Compacto do Módulo Expandido — Faixa Única */}
+                <div className="space-y-2">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                    {/* Lado Esquerdo: "← Voltar ao Curso", chip "Módulo N", título, "N aulas · X concluídas" */}
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={handleBackToCourse}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 hover:text-violet-900 dark:text-violet-300 dark:hover:text-violet-100 transition-colors py-1 px-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/50 shrink-0"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>Voltar ao Curso</span>
+                      </button>
+
+                      <span className="text-lg shrink-0">{currentActiveModule.icon || '💻'}</span>
+
+                      <span className="inline-flex items-center rounded-full border border-violet-200 dark:border-violet-800 bg-violet-50/80 dark:bg-violet-950/80 px-2.5 py-0.5 text-[10px] font-black text-violet-800 dark:text-violet-200 shrink-0">
+                        {currentActiveModule.badge_label || `Módulo ${currentActiveModule.order}`}
+                      </span>
+
+                      <h2
+                        className={cn(
+                          'font-black tracking-tight text-foreground truncate',
+                          isCompact ? 'text-xs sm:text-sm' : 'text-sm sm:text-base',
+                        )}
+                      >
+                        {currentActiveModule.title?.replace(/^M\d+:\s*/, '')}
+                      </h2>
+
+                      <span className="text-xs font-medium text-muted-foreground shrink-0">
+                        · {activeLessons.length} aulas · {activeModuleStatus?.completed || 0} concluídas
+                      </span>
+
+                      {isAdmin && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setModuleToEditAdvanced(currentActiveModule)
+                              setModuleAdvancedModalOpen(true)
+                            }}
+                            className="h-7 px-2.5 rounded-lg border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/50 text-[11px] font-bold gap-1 shadow-2xs"
+                            title="Edição Avançada do Módulo (admin master)"
+                          >
+                            <Settings className="h-3 w-3 text-pink-500" />
+                            <span>Editar Módulo</span>
+                          </Button>
+
+                          <button
+                            type="button"
+                            onClick={() => setModuleToDelete(currentActiveModule)}
+                            className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors shrink-0"
+                            title={`Excluir este módulo (${currentActiveModule.title})`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {/* Lado Direito: "N% PROGRESSO" e botão compacto "＋ Adicionar Aula" */}
+                    <div className="flex items-center gap-3 shrink-0 self-end md:self-center">
+                      {/* Switch / Ação Rápida Admin: Liberar Todas as Aulas deste Módulo */}
+                      {isAdmin && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={isModuleAllUnlocked ? 'default' : 'outline'}
+                          onClick={handleToggleModuleUnlockAll}
+                          className={cn(
+                            'h-7 px-2.5 text-[11px] font-bold rounded-lg gap-1.5 shrink-0 shadow-2xs',
+                            isModuleAllUnlocked
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+                              : 'border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40',
+                          )}
+                          title={
+                            isModuleAllUnlocked
+                              ? 'Sequência liberada livremente para os alunos. Clique para ativar cadeado.'
+                              : 'Aulas trancadas em sequência. Clique para destravar todas as aulas.'
+                          }
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          {isModuleAllUnlocked ? 'Todas Liberadas' : 'Liberar Sequência'}
+                        </Button>
+                      )}
+
+                      <div className="flex items-baseline gap-1">
+                        <span
+                          className="text-base sm:text-lg font-black"
+                          style={{ color: accentColor }}
+                        >
+                          {activeModuleStatus?.percentage || 0}%
+                        </span>
+                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                          PROGRESSO
+                        </span>
+                      </div>
+
+                      {isAdmin && (
+                        <div className="flex items-center gap-1.5">
+                          {/* Botão Nova Aula a partir de Modelo */}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setLessonTemplateGalleryOpen(true)}
+                            className="h-7 px-2.5 text-xs font-bold rounded-lg border-fuchsia-300 dark:border-fuchsia-800 text-fuchsia-700 dark:text-fuchsia-300 hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950/50 gap-1 shrink-0 shadow-2xs"
+                            title="Criar nova aula utilizando um modelo didático pronto"
+                          >
+                            <Sparkles className="h-3 w-3 text-fuchsia-600" />
+                            <span>+ Modelo</span>
+                          </Button>
+
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setAddLessonModalOpen(true)}
+                            className="h-7 px-3 text-xs font-bold rounded-lg border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/50 gap-1 shrink-0"
+                          >
+                            <Plus className="h-3 w-3 stroke-[3]" />
+                            Adicionar Aula
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Barra de progresso fina de 3px logo abaixo da faixa */}
+                  <div className="pt-0.5">
+                    <Progress
+                      value={activeModuleStatus?.percentage || 0}
+                      className="h-[3px] rounded-full bg-violet-100 dark:bg-violet-950 [&>div]:bg-gradient-to-r [&>div]:from-violet-600 [&>div]:to-fuchsia-600"
+                    />
+                  </div>
+                </div>
+
+                {/* Barra de Ações em Lote para Admin Master */}
+                {isAdminMaster && activeLessons.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-violet-50/80 dark:bg-violet-950/40 border border-violet-200/80 dark:border-violet-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleToggleSelectAllLessons}
+                        className="h-7 px-2 text-xs font-bold text-violet-800 dark:text-violet-200 gap-1.5"
+                      >
+                        {selectedLessonIds.length === activeLessons.length ? (
+                          <CheckSquare className="w-3.5 h-3.5" style={{ color: accentColor }} />
+                        ) : (
+                          <Square className="w-3.5 h-3.5 text-violet-400" />
+                        )}
+                        <span>
+                          {selectedLessonIds.length === activeLessons.length
+                            ? 'Desmarcar todas'
+                            : 'Selecionar todas'}
+                        </span>
+                      </Button>
+                      {selectedLessonIds.length > 0 && (
+                        <span className="font-bold text-violet-700 dark:text-violet-300 bg-violet-200/60 dark:bg-violet-900/60 px-2 py-0.5 rounded-full text-[11px]">
+                          {selectedLessonIds.length} selecionada(s)
+                        </span>
+                      )}
+                    </div>
+
+                    {selectedLessonIds.length > 0 && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {/* Mover para outro módulo */}
+                        <div className="flex items-center gap-1">
+                          <select
+                            value={batchTargetModuleId}
+                            onChange={(e) => setBatchTargetModuleId(e.target.value)}
+                            className="h-7 px-2 text-[11px] rounded-lg border border-violet-200 bg-white dark:bg-slate-900 text-foreground font-semibold"
+                          >
+                            <option value="">Mover para módulo...</option>
+                            {sortedModules
+                              .filter((m) => m.id !== currentActiveModule?.id)
+                              .map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.badge_label || `M${m.order}`}: {m.title}
+                                </option>
+                              ))}
+                          </select>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!batchTargetModuleId || batchActionLoading}
+                            onClick={handleBatchMoveModule}
+                            className="h-7 px-2 text-xs font-bold rounded-lg border-violet-300 text-violet-700 hover:bg-violet-100 gap-1"
+                          >
+                            <FolderInput className="w-3 h-3" />
+                            Mover
+                          </Button>
+                        </div>
+
+                        {/* Duplicar em lote */}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={batchActionLoading}
+                          onClick={handleBatchDuplicate}
+                          className="h-7 px-2.5 text-xs font-bold rounded-lg border-violet-300 text-violet-700 hover:bg-violet-100 gap-1"
+                        >
+                          <Copy className="w-3 h-3" />
+                          Duplicar ({selectedLessonIds.length})
+                        </Button>
+
+                        {/* Excluir em lote */}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={batchActionLoading}
+                          onClick={handleBatchDelete}
+                          className="h-7 px-2.5 text-xs font-bold rounded-lg border-red-300 text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 gap-1"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Excluir ({selectedLessonIds.length})
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Lista de Aulas: respeita densidade compacta vs confortável */}
+                <div className={cn(isCompact ? 'space-y-1 pt-0.5' : 'space-y-1.5 pt-1')}>
+                  {activeLessons.map((lesson, idx) => {
+                    const isDone = progressMap.get(lesson.id)?.status === 'concluida'
+                    const unlocked = isLessonUnlocked(idx)
+                    const durMinutes =
+                      lesson.duration_minutes || (idx === 0 ? 15 : idx === 1 ? 12 : idx === 2 ? 18 : 10)
+                    const isGenericDesc = isGenericLessonDescription(
+                      lesson.description,
+                      currentActiveModule.title,
+                    )
+                    const sanitizedDesc = (lesson.description || '').replace(/^#+\s*/g, '').trim()
+                    const hasCustomDesc = !!sanitizedDesc && !isGenericDesc
+
+                    const lessonRow = (
+                      <div
+                        key={lesson.id}
+                        onClick={() => {
+                          if (!unlocked) {
+                            toast.warning(
+                              `Aula bloqueada! Conclua a aula #${idx} para liberar esta sequência.`,
+                            )
+                            return
+                          }
+                          if (onPlayLesson) {
+                            onPlayLesson(lesson)
+                          }
+                        }}
+                        className={cn(
+                          'group relative flex items-center justify-between gap-2.5 rounded-xl border transition-all select-none',
+                          isCompact ? 'py-1.5 px-3 min-h-[44px]' : 'py-3 px-4 min-h-[58px]',
+                          !unlocked
+                            ? 'opacity-65 bg-muted/30 border-dashed border-border/80 cursor-not-allowed'
+                            : isDone
+                              ? 'border-emerald-200/80 bg-emerald-50/20 dark:border-emerald-900/40 dark:bg-emerald-950/15 hover:border-emerald-400 cursor-pointer'
+                              : cn(
+                                  'border-border/60 hover:bg-violet-50/60 dark:hover:bg-violet-950/30 hover:border-violet-300 dark:hover:border-violet-700/70 cursor-pointer',
+                                  pageBgColor &&
+                                    pageBgColor !== 'transparent' &&
+                                    pageBgColor !== '#ffffff'
+                                    ? ''
+                                    : 'bg-card',
+                                ),
+                        )}
+                      >
+                        {/* Lado Esquerdo */}
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          {isAdminMaster && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleSelectLesson(lesson.id, e)}
+                              className="p-1 hover:bg-violet-100 dark:hover:bg-violet-950/50 rounded-lg transition"
+                              style={{ color: accentColor }}
+                              title={
+                                selectedLessonIds.includes(lesson.id)
+                                  ? 'Desmarcar esta aula'
+                                  : 'Selecionar para ações em lote'
+                              }
+                            >
+                              {selectedLessonIds.includes(lesson.id) ? (
+                                <CheckSquare className="w-4 h-4" style={{ color: accentColor }} />
+                              ) : (
+                                <Square className="w-4 h-4 text-violet-300 dark:text-violet-700" />
+                              )}
+                            </button>
+                          )}
+
+                          {/* Círculo com número, check ou cadeado */}
+                          <span
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (!unlocked) return
+                              void onToggleLessonComplete(
+                                lesson.id,
+                                isDone ? 'concluida' : 'nao_iniciada',
+                              )
+                            }}
+                            className={cn(
+                              'rounded-full flex items-center justify-center font-black shrink-0 transition-transform',
+                              isCompact ? 'h-[22px] w-[22px] text-[10px]' : 'h-[26px] w-[26px] text-[11px]',
+                              !unlocked
+                                ? 'bg-muted text-muted-foreground border border-border cursor-not-allowed'
+                                : isDone
+                                  ? 'bg-emerald-600 text-white shadow-2xs hover:scale-105 cursor-pointer'
+                                  : 'bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60 hover:bg-violet-200 hover:scale-105 cursor-pointer',
+                            )}
+                            title={
+                              !unlocked
+                                ? 'Aula bloqueada na sequência'
+                                : isDone
+                                  ? 'Marcar como não concluída'
+                                  : 'Marcar como concluída'
+                            }
+                          >
+                            {!unlocked ? (
+                              <Lock className="h-3 w-3" />
+                            ) : isDone ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 stroke-[2.5]" />
+                            ) : (
+                              idx + 1
+                            )}
+                          </span>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                              <span
+                                className={cn(
+                                  'font-bold truncate tracking-tight',
+                                  isCompact ? 'text-[11px]' : 'text-xs sm:text-sm',
+                                  !unlocked
+                                    ? 'text-muted-foreground'
+                                    : isDone
+                                      ? 'line-through text-muted-foreground'
+                                      : 'text-foreground',
+                                )}
+                                title={lesson.title}
+                              >
+                                {lesson.title}
+                              </span>
+
+                              {!unlocked && (
+                                <span className="rounded bg-muted border border-border px-1.5 py-0.2 text-[8px] font-bold text-muted-foreground shrink-0 flex items-center gap-1">
+                                  <Lock className="h-2 w-2" /> Bloqueada
+                                </span>
+                              )}
+
+                              {Boolean(lesson.lab_config?.enabled) && (
+                                <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300/60 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 px-1.5 py-0.2 text-[8.5px] font-bold shrink-0 flex items-center gap-0.5">
+                                  <FlaskConical className="w-2.5 h-2.5 text-emerald-600" />
+                                  Lab
+                                </span>
+                              )}
+
+                              {Boolean(lesson.quiz_config?.enabled) && (
+                                <span className="rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300/60 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-1.5 py-0.2 text-[8.5px] font-bold shrink-0 flex items-center gap-0.5">
+                                  <HelpCircle className="w-2.5 h-2.5 text-amber-600" />
+                                  Quiz
+                                </span>
+                              )}
+
+                              {Array.isArray(lesson.materials) && lesson.materials.length > 0 && (
+                                <span className="rounded-full bg-sky-100 dark:bg-sky-950/60 border border-sky-300/60 dark:border-sky-800 text-sky-800 dark:text-sky-300 px-1.5 py-0.2 text-[8.5px] font-bold shrink-0 flex items-center gap-0.5">
+                                  <FileText className="w-2.5 h-2.5 text-sky-600" />
+                                  Material
+                                </span>
+                              )}
+
+                              {(lesson.tags?.includes('cronometrada') ||
+                                lesson.tags?.includes('prova_final') ||
+                                lesson.title.toLowerCase().includes('cronometrada')) && (
+                                <span className="rounded-full bg-rose-100 dark:bg-rose-950/60 border border-rose-300/60 dark:border-rose-800 text-rose-800 dark:text-rose-300 px-1.5 py-0.2 text-[8.5px] font-black shrink-0 flex items-center gap-0.5">
+                                  <Timer className="w-2.5 h-2.5 text-rose-600" />
+                                  Cronometrada
+                                </span>
+                              )}
+
+                              {Array.isArray(lesson.tags) && lesson.tags.includes('MagicAuthor') && (
+                                <span className="rounded bg-gradient-to-r from-violet-600/20 to-fuchsia-600/20 border border-violet-400/40 px-1.5 py-0.5 text-[8.5px] font-black text-violet-700 dark:text-violet-300 shrink-0 flex items-center gap-1">
+                                  <Sparkles className="h-2.5 w-2.5 text-amber-500" />
+                                  MagicAuthor
+                                </span>
+                              )}
+
+                              {idx === 0 &&
+                                (!Array.isArray(lesson.tags) || !lesson.tags.includes('MagicAuthor')) && (
+                                  <span className="rounded bg-violet-100 dark:bg-violet-900/60 border border-violet-200 dark:border-violet-800 px-1 py-0.1 text-[8px] font-black text-violet-700 dark:text-violet-300 shrink-0">
+                                    Mídia
+                                  </span>
+                                )}
+                            </div>
+
+                            {hasCustomDesc && (
+                              <p
+                                className={cn(
+                                  'text-muted-foreground truncate leading-tight mt-0.5',
+                                  isCompact ? 'text-[9.5px]' : 'text-[10px]',
+                                )}
+                              >
+                                {sanitizedDesc}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Lado Direito */}
+                        <div className="flex items-center gap-2 shrink-0">
+                          {navConf.show_durations && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                              <Clock className="h-3 w-3 text-muted-foreground/80" />
+                              {durMinutes} min
+                            </span>
+                          )}
+
+                          {unlocked ? (
+                            <span
+                              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold opacity-0 group-hover:opacity-100 transition-opacity"
+                              style={{ color: accentColor }}
+                            >
+                              <PlayCircle className="h-3.5 w-3.5" />
+                              Assistir
+                            </span>
+                          ) : (
+                            <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                              <Lock className="h-3 w-3" />
+                              Bloqueada
+                            </span>
+                          )}
+
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleQuickDuplicateLesson(lesson, e)}
+                              disabled={duplicatingLessonId === lesson.id}
+                              className="h-7 w-7 rounded-full border border-violet-200 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:text-violet-300 flex items-center justify-center transition shadow-2xs group/clone"
+                              title="Duplicação rápida: clona esta aula para a posição seguinte sem abrir modal"
+                            >
+                              <Copy
+                                className={cn(
+                                  'w-3.5 h-3.5',
+                                  duplicatingLessonId === lesson.id && 'animate-spin',
+                                )}
+                              />
+                            </button>
+                          )}
+
+                          {isAdmin && (
+                            <div className="flex items-center gap-1">
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (onOpenAdvancedEditor) {
+                                    onOpenAdvancedEditor(lesson)
+                                  } else {
+                                    setLessonToEditProperties(lesson)
+                                    setLessonPropertiesModalOpen(true)
+                                  }
+                                }}
+                                className="h-7 px-2.5 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-[11px] font-bold shadow-xs gap-1.5 shrink-0 border-0"
+                                title="Edição Avançada da Aula"
+                              >
+                                <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
+                                <span>Edição Avançada</span>
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+
+                    if (isGenericDesc && lesson.description) {
+                      return (
+                        <Tooltip key={lesson.id}>
+                          <TooltipTrigger asChild>{lessonRow}</TooltipTrigger>
+                          <TooltipContent side="top" className="max-w-xs text-xs">
+                            {sanitizedDesc || lesson.description}
+                          </TooltipContent>
+                        </Tooltip>
+                      )
+                    }
+
+                    return lessonRow
+                  })}
+                </div>
+
+                {/* PROVA DO MÓDULO */}
+                {addons.enable_quiz && (
+                  <div
+                    className={cn(
+                      'flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition-colors',
+                      isExamUnlocked
+                        ? 'border-violet-200/80 dark:border-violet-900/60 bg-purple-50/40 dark:bg-violet-950/25'
+                        : 'border-border/60 bg-muted/20 opacity-80',
+                    )}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={cn(
+                          'h-7 w-7 rounded-lg flex items-center justify-center shrink-0',
+                          isExamUnlocked
+                            ? 'bg-purple-100 dark:bg-violet-900/60 text-purple-600'
+                            : 'bg-muted text-muted-foreground',
+                        )}
+                      >
+                        {isExamUnlocked ? '💬' : <Lock className="h-3.5 w-3.5" />}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-black text-foreground block truncate">
+                            Prova do Módulo · 4 questões
+                          </span>
+                          {!isExamUnlocked && (
+                            <span className="rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 border border-amber-300/60 dark:border-amber-800 text-[9px] font-bold px-1.5 py-0.2">
+                              Trava Sequencial
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground block truncate">
+                          {isExamUnlocked
+                            ? 'Responda para validar e liberar os pontos do módulo'
+                            : 'Conclua todas as aulas da sequência para destravar a Prova'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <Button
+                      type="button"
+                      onClick={() => openExam(currentActiveModule)}
+                      disabled={!isExamUnlocked}
+                      className={cn(
+                        'h-8 px-3.5 rounded-lg text-xs font-black shadow-xs shrink-0',
+                        isExamUnlocked
+                          ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white'
+                          : 'bg-muted text-muted-foreground cursor-not-allowed',
+                      )}
+                    >
+                      {isExamUnlocked ? 'Iniciar Prova' : 'Prova Trancada'}
+                    </Button>
+                  </div>
+                )}
+
+                {/* CARD: MÉTODO CONECTINOVE */}
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-base">⭐</span>
+                      <h3 className="text-sm font-black text-foreground">Método Conectinove</h3>
+                    </div>
+
+                    {isAdmin && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setModuleToEditConectinove(currentActiveModule)
+                          setConectinoveEditOpen(true)
+                        }}
+                        className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 h-8 text-xs font-black gap-1.5 shadow-2xs"
+                      >
+                        <Settings className="h-3 w-3" />
+                        Editar Conectinove
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {[
+                      {
+                        key: 'tecnica',
+                        icon: '🥪',
+                        title: 'TÉCNICA',
+                        color: 'text-violet-700 dark:text-violet-300',
+                        text: currentActiveModule.tecnica_text || 'Prints protocolos + checklist diário.',
+                      },
+                      {
+                        key: 'mercado',
+                        icon: '💼',
+                        title: 'MERCADO',
+                        color: 'text-fuchsia-700 dark:text-fuchsia-300',
+                        text:
+                          currentActiveModule.mercado_text ||
+                          'PDF-isca "10 Cuidados Essenciais" (3 grupos FB).',
+                      },
+                      {
+                        key: 'portfolio',
+                        icon: '📋',
+                        title: 'PORTFÓLIO',
+                        color: 'text-pink-700 dark:text-pink-300',
+                        text:
+                          currentActiveModule.portfolio_text ||
+                          'Apresentação "Confiança no Cuidado" (PDF + mockup).',
+                      },
+                    ].map((item) => (
+                      <div
+                        key={item.key}
+                        className={cn(
+                          'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-3.5 space-y-1.5 shadow-2xs',
+                          pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                            ? ''
+                            : 'bg-card',
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            'text-[10px] font-black uppercase tracking-wider truncate flex items-center gap-1.5',
+                            item.color,
+                          )}
+                        >
+                          <span className="shrink-0">{item.icon}</span>
+                          <span className="truncate">{item.title}</span>
+                        </div>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <p className="text-xs text-foreground/80 leading-relaxed font-medium line-clamp-2 cursor-default">
+                              {item.text}
+                            </p>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="max-w-xs text-xs">
+                            {item.text}
+                          </TooltipContent>
+                        </Tooltip>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </Surface>
+            )}
+          </React.Fragment>
+        )
+
+      case 'bonus':
+        if (courseBonuses.length === 0) return null
+        return (
+          <div
+            key="bonus"
+            className={cn(
+              'rounded-2xl border border-pink-200/80 dark:border-pink-900/50 bg-gradient-to-r from-pink-50/40 via-purple-50/30 to-violet-50/40 dark:from-pink-950/20 dark:to-violet-950/20 shadow-xs hover:shadow-md transition-all duration-200',
+              isCompact ? 'p-2.5 sm:p-3 space-y-1.5' : 'p-3 sm:p-3.5 space-y-2',
+            )}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-base shrink-0">🎁</span>
+                <h3 className="text-xs sm:text-sm font-black tracking-tight text-foreground truncate">
+                  Bônus Exclusivos do Curso ({courseBonuses.length})
+                </h3>
+                <span className="hidden sm:inline-block text-[11px] text-muted-foreground truncate">
+                  · Materiais complementares inclusos para download
+                </span>
+              </div>
+              {isAdmin && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setBonusModalOpen(true)}
+                  className="text-[11px] font-bold h-6 px-2 hover:bg-violet-100/60 dark:hover:bg-violet-900/40 rounded-lg shrink-0"
+                  style={{ color: accentColor }}
+                >
+                  Gerenciar Bônus
+                </Button>
+              )}
+            </div>
+
+            <div className={cn(isCompact ? 'space-y-1 pt-0.5' : 'space-y-1.5 pt-0.5')}>
+              {courseBonuses.map((bonus) => {
+                const bonusEmoji =
+                  bonus.type === 'PDF'
+                    ? '📄'
+                    : bonus.type === 'Vídeo'
+                      ? '🎬'
+                      : bonus.type === 'Documento'
+                        ? '📝'
+                        : bonus.type === 'Template'
+                          ? '📋'
+                          : bonus.type === 'Checklist'
+                            ? '✅'
+                            : bonus.type === 'Embed'
+                              ? '🔗'
+                              : bonus.type === 'Link Externo'
+                                ? '🌐'
+                                : bonus.type === 'Planilha'
+                                  ? '📊'
+                                  : '🎁'
+
+                return (
+                  <div
+                    key={bonus.id}
+                    className={cn(
+                      'group relative flex items-center justify-between gap-2.5 rounded-xl border border-violet-100/90 dark:border-violet-900/50 hover:border-pink-300 dark:hover:border-pink-800 transition-all shadow-2xs select-none',
+                      isCompact ? 'min-h-[38px] px-2.5 py-1' : 'min-h-[44px] px-3 py-1.5',
+                      pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                        ? 'hover:bg-white/10'
+                        : 'bg-card hover:bg-pink-50/30 dark:hover:bg-pink-950/20',
+                    )}
+                  >
+                    {/* Lado Esquerdo */}
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <span className="h-7 w-7 rounded-lg bg-pink-100/80 dark:bg-pink-950/70 text-foreground flex items-center justify-center text-sm shrink-0 border border-pink-200/50 dark:border-pink-900/50">
+                        {bonusEmoji}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <strong
+                            className={cn(
+                              'font-bold text-foreground truncate tracking-tight',
+                              isCompact ? 'text-[11px]' : 'text-xs',
+                            )}
+                            title={bonus.title}
+                          >
+                            {bonus.title}
+                          </strong>
+                          <span className="rounded bg-pink-100/80 dark:bg-pink-950 text-pink-700 dark:text-pink-300 border border-pink-200/60 dark:border-pink-800 px-1.5 py-0.1 text-[8.5px] font-black shrink-0">
+                            {bonus.badge || bonus.type}
+                          </span>
+                        </div>
+
+                        {bonus.description && (
+                          <p
+                            className={cn(
+                              'text-muted-foreground truncate leading-tight mt-0.5',
+                              isCompact ? 'text-[9.5px]' : 'text-[10px]',
+                            )}
+                          >
+                            {bonus.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Lado Direito */}
+                    <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      {(bonus.content || bonus.embed_code) && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setViewingBonus(bonus)}
+                          className="h-7 px-2 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/40 text-[11px] font-bold gap-1"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          <span className="hidden sm:inline">Ver</span>
+                        </Button>
+                      )}
+
+                      {bonus.link && !bonus.content && (
+                        <a
+                          href={bonus.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/40 text-[11px] font-bold transition-all"
+                          title="Acessar link externo"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          <span className="hidden sm:inline">Acessar</span>
+                        </a>
+                      )}
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => downloadBonusHtml(bonus)}
+                        className="h-7 px-2.5 rounded-lg text-white text-[11px] font-bold gap-1 shadow-2xs hover:opacity-95"
+                        style={{ backgroundColor: accentColor }}
+                        title="Baixar material"
+                      >
+                        <Download className="h-3 w-3" />
+                        <span>Baixar</span>
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )
+
+      case 'included':
+        return (
+          <div key="included" className="space-y-3 pt-2">
+            <div className="flex items-center gap-2">
+              <span className="text-base">🎯</span>
+              <h2 className="text-base font-black tracking-tight text-foreground">
+                O que está incluso
+              </h2>
+            </div>
+
+            <div
+              className={cn(
+                'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+                isCompact ? 'gap-2' : 'gap-3',
+              )}
+            >
+              {/* Card 1 */}
+              <div
+                className={cn(
+                  'rounded-2xl border border-violet-100 dark:border-violet-900/40 flex items-start gap-3',
+                  isCompact ? 'p-2.5' : 'p-4',
+                  pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                    ? ''
+                    : 'bg-card',
+                )}
+              >
+                <div
+                  className="h-8 w-8 rounded-xl flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: `${accentColor}18`,
+                    color: accentColor,
+                  }}
+                >
+                  <Video className="h-4 w-4" />
+                </div>
+                <div>
+                  <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
+                    24 aulas em vídeo
+                  </h4>
+                  <span className="text-[11px] text-muted-foreground block mt-0.5">15min cada</span>
+                </div>
+              </div>
+
+              {/* Card 2 */}
+              <div
+                className={cn(
+                  'rounded-2xl border border-violet-100 dark:border-violet-900/40 flex items-start gap-3',
+                  isCompact ? 'p-2.5' : 'p-4',
+                  pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                    ? ''
+                    : 'bg-card',
+                )}
+              >
+                <div className="h-8 w-8 rounded-xl bg-pink-100 dark:bg-pink-900/60 text-pink-600 flex items-center justify-center shrink-0">
+                  <UserCheck className="h-4 w-4" />
+                </div>
+                <div>
+                  <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
+                    Mentoria semanal
+                  </h4>
+                  <span className="text-[11px] text-muted-foreground block mt-0.5">Ao vivo</span>
+                </div>
+              </div>
+
+              {/* Card 3 */}
+              <div
+                className={cn(
+                  'rounded-2xl border border-violet-100 dark:border-violet-900/40 flex items-start gap-3',
+                  isCompact ? 'p-2.5' : 'p-4',
+                  pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                    ? ''
+                    : 'bg-card',
+                )}
+              >
+                <div className="h-8 w-8 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-600 flex items-center justify-center shrink-0">
+                  <FileText className="h-4 w-4" />
+                </div>
+                <div>
+                  <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
+                    Kit PDF por módulo
+                  </h4>
+                  <span className="text-[11px] text-muted-foreground block mt-0.5">Templates</span>
+                </div>
+              </div>
+
+              {/* Card 4 */}
+              <div
+                className={cn(
+                  'rounded-2xl border border-violet-100 dark:border-violet-900/40 flex items-start gap-3',
+                  isCompact ? 'p-2.5' : 'p-4',
+                  pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
+                    ? ''
+                    : 'bg-card',
+                )}
+              >
+                <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">
+                  <Briefcase className="h-4 w-4" />
+                </div>
+                <div>
+                  <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
+                    Portfólio empregável
+                  </h4>
+                  <span className="text-[11px] text-muted-foreground block mt-0.5">
+                    Estratégias reais
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+
+      default:
+        return null
+    }
+  }
 
   // Configurações de Navegação
   const navConf = headerSettings.navigation_settings || {
@@ -1425,63 +2778,6 @@ export function ModernCourseExperience({
           </div>
         )}
       </div>
-      {/* SEÇÃO: CONTINUAR DE ONDE PAROU */}
-      {nextLessonToResume && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-violet-50/80 via-purple-50/60 to-pink-50/80 dark:from-violet-950/40 dark:via-purple-950/30 dark:to-pink-950/40 border border-violet-200/80 dark:border-violet-800/60 shadow-xs hover:shadow-md transition-all duration-200">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm font-bold text-lg"
-              style={{ backgroundColor: accentColor }}
-            >
-              ▶️
-            </div>
-            <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300">
-                Continuar de onde parou
-              </span>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
-                {nextLessonToResume.title}
-              </h3>
-              <p className="text-xs text-slate-500">
-                {nextLessonToResume.duration_minutes || 15} min • Próxima etapa da sua jornada
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {isAdmin && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  if (onOpenAdvancedEditor) {
-                    onOpenAdvancedEditor(nextLessonToResume)
-                  } else {
-                    setLessonToEdit(nextLessonToResume)
-                    setLessonEditorOpen(true)
-                  }
-                }}
-                className="h-8 px-3 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-xs font-bold shadow-xs gap-1.5 transition-all duration-200"
-                title="Edição Avançada da Aula"
-              >
-                <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
-                <span>Edição Avançada</span>
-              </Button>
-            )}
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                if (onPlayLesson && nextLessonToResume) onPlayLesson(nextLessonToResume)
-              }}
-              className="h-9 px-5 rounded-full text-xs font-black shadow-md hover:shadow-lg hover:opacity-95 transition-all duration-200"
-              style={{ backgroundColor: accentColor, color: '#ffffff' }}
-            >
-              Iniciar Curso
-            </Button>
-          </div>
-        </div>
-      )}
       {/* ========================================================
           LINHA DE DESTAQUE + BOTÕES: CERTIFICADO, CARTEIRINHA, GERADOR LAB
           ======================================================== */}
@@ -1676,138 +2972,6 @@ export function ModernCourseExperience({
         )}
       </div>
       {/* ========================================================
-          SEÇÃO DE BÔNUS DO CURSO (DISPONÍVEL PARA O ALUNO) — LINHAS COMPACTAS E AÇÕES EM HOVER
-          ======================================================== */}
-      {courseBonuses.length > 0 && (
-        <div className="space-y-2 p-3 sm:p-3.5 rounded-2xl border border-pink-200/80 dark:border-pink-900/50 bg-gradient-to-r from-pink-50/40 via-purple-50/30 to-violet-50/40 dark:from-pink-950/20 dark:to-violet-950/20 shadow-xs hover:shadow-md transition-all duration-200">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-base shrink-0">🎁</span>
-              <h3 className="text-xs sm:text-sm font-black tracking-tight text-foreground truncate">
-                Bônus Exclusivos do Curso ({courseBonuses.length})
-              </h3>
-              <span className="hidden sm:inline-block text-[11px] text-muted-foreground truncate">
-                · Materiais complementares inclusos para download
-              </span>
-            </div>
-            {isAdmin && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setBonusModalOpen(true)}
-                className="text-[11px] font-bold text-violet-600 dark:text-violet-400 h-6 px-2 hover:bg-violet-100/60 dark:hover:bg-violet-900/40 rounded-lg shrink-0"
-              >
-                Gerenciar Bônus
-              </Button>
-            )}
-          </div>
-
-          <div className="space-y-1.5 pt-0.5">
-            {courseBonuses.map((bonus) => {
-              const bonusEmoji =
-                bonus.type === 'PDF'
-                  ? '📄'
-                  : bonus.type === 'Vídeo'
-                    ? '🎬'
-                    : bonus.type === 'Documento'
-                      ? '📝'
-                      : bonus.type === 'Template'
-                        ? '📋'
-                        : bonus.type === 'Checklist'
-                          ? '✅'
-                          : bonus.type === 'Embed'
-                            ? '🔗'
-                            : bonus.type === 'Link Externo'
-                              ? '🌐'
-                              : bonus.type === 'Planilha'
-                                ? '📊'
-                                : '🎁'
-
-              return (
-                <div
-                  key={bonus.id}
-                  className={cn(
-                    'group relative flex items-center justify-between gap-2.5 min-h-[44px] px-3 py-1.5 rounded-xl border border-violet-100/90 dark:border-violet-900/50 hover:border-pink-300 dark:hover:border-pink-800 transition-all shadow-2xs select-none',
-                    pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
-                      ? 'hover:bg-white/10'
-                      : 'bg-card hover:bg-pink-50/30 dark:hover:bg-pink-950/20',
-                  )}
-                >
-                  {/* Lado Esquerdo: Ícone + Título + Descrição em uma linha + Badge discreto */}
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span className="h-7 w-7 rounded-lg bg-pink-100/80 dark:bg-pink-950/70 text-foreground flex items-center justify-center text-sm shrink-0 border border-pink-200/50 dark:border-pink-900/50">
-                      {bonusEmoji}
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <strong
-                          className="text-xs font-bold text-foreground truncate tracking-tight"
-                          title={bonus.title}
-                        >
-                          {bonus.title}
-                        </strong>
-                        <span className="rounded bg-pink-100/80 dark:bg-pink-950 text-pink-700 dark:text-pink-300 border border-pink-200/60 dark:border-pink-800 px-1.5 py-0.1 text-[8.5px] font-black shrink-0">
-                          {bonus.badge || bonus.type}
-                        </span>
-                      </div>
-
-                      {bonus.description && (
-                        <p className="text-[10px] text-muted-foreground truncate leading-tight mt-0.5">
-                          {bonus.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Lado Direito: Ações compactas e discretas (visíveis no hover no desktop, sempre visíveis no mobile) */}
-                  <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                    {(bonus.content || bonus.embed_code) && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setViewingBonus(bonus)}
-                        className="h-7 px-2 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/40 text-[11px] font-bold gap-1"
-                        title="Visualizar material"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                        <span className="hidden sm:inline">Ver</span>
-                      </Button>
-                    )}
-
-                    {bonus.link && !bonus.content && (
-                      <a
-                        href={bonus.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/70 dark:hover:bg-violet-900/40 text-[11px] font-bold transition-all"
-                        title="Acessar link externo"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                        <span className="hidden sm:inline">Acessar</span>
-                      </a>
-                    )}
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => downloadBonusHtml(bonus)}
-                      className="h-7 px-2.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold gap-1 shadow-2xs"
-                      title="Baixar material"
-                    >
-                      <Download className="h-3 w-3" />
-                      <span>Baixar</span>
-                    </Button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-      {/* ========================================================
           ONBOARDING DO CURSO (CARD DE BOAS-VINDAS / CHECKLIST INTERATIVO)
           ======================================================== */}
       <OnboardingExperienceCard
@@ -1816,531 +2980,27 @@ export function ModernCourseExperience({
         scopeTitle={headerSettings.title || 'Domine a Informática do Zero ao Avançado'}
         fallbackTitle="Guia de Primeiros Passos no Curso"
       />
+
       {/* ========================================================
-          SEÇÃO 1: MÓDULOS DO PROGRAMA (GRID DE 3 COLUNAS - PRINT 3)
+          SEÇÕES DINÂMICAS REORDENÁVEIS VIA LAYOUT_SETTINGS (DESPACHANTE)
           ======================================================== */}
-      <div id="modulos-do-programa" className="space-y-3 scroll-mt-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">🎓</span>
-            <h2 className="text-base font-black tracking-tight text-foreground">
-              Módulos do Programa
-            </h2>
-          </div>
+      {normalizedSectionsOrder.map((sectionKey) => renderSection(sectionKey))}
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setAddModuleModalOpen(true)}
-            className="rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs gap-1.5 px-3.5 h-8"
-          >
-            <Plus className="h-3.5 w-3.5 stroke-[3]" />
-            Adicionar Módulo{' '}
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {sortedModules.map((mod, index) => {
-            const modLessons = moduleLessonsMap.get(mod.order) || []
-            const st = moduleStatusMap.get(mod.order) || {
-              total: 4,
-              completed: 0,
-              percentage: 0,
-              isUnlocked: mod.order === 1,
-              remainingToUnlockNext: 4,
-            }
-            const isSelected = currentActiveModule?.id === mod.id
-            const isUnlocked = st.isUnlocked || isAdmin
-            const moduleNumber = mod.order || index + 1
-            const cleanTitle = mod.title?.replace(/^M\d+:\s*/, '') || `Módulo ${moduleNumber}`
-
-            if (isUnlocked) {
-              // Card do Módulo Desbloqueado / Ativo com número em destaque na identidade da trilha
-              return (
-                <div
-                  key={mod.id}
-                  onClick={() => handleSelectModule(mod)}
-                  className={cn(
-                    'rounded-2xl border p-4 transition-all duration-200 cursor-pointer relative flex flex-col justify-between space-y-3.5 shadow-xs hover:shadow-md hover:-translate-y-0.5',
-                    isSelected
-                      ? 'ring-2 shadow-md'
-                      : 'border-violet-200/80 dark:border-violet-900/60',
-                    pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
-                      ? ''
-                      : 'bg-card',
-                  )}
-                  style={{
-                    fontFamily: 'var(--course-font-family)',
-                    borderColor: isSelected ? accentColor : undefined,
-                    boxShadow: isSelected
-                      ? `0 0 0 2px ${accentColor}33, 0 4px 12px -2px rgba(0,0,0,0.08)`
-                      : undefined,
-                  }}
-                >
-                  <div className="space-y-3">
-                    {/* Header do Card com Número em Destaque + Ícone + Título */}
-                    {moduleTitleStyle === 'banner' ? (
-                      <div
-                        className="relative rounded-xl overflow-hidden p-3 -mx-1 -mt-1 shadow-inner border border-violet-200/50 dark:border-violet-800/40"
-                        style={{
-                          backgroundImage: `url(${moduleBannerImage})`,
-                          backgroundSize: 'cover',
-                          backgroundPosition: 'center',
-                        }}
-                      >
-                        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30" />
-                        <div className="relative z-10 flex items-start justify-between gap-2.5 text-white">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {/* Número do módulo em destaque */}
-                            <span
-                              className="h-8 w-8 rounded-xl font-black text-sm flex items-center justify-center shrink-0 shadow-sm border border-white/20"
-                              style={{ backgroundColor: accentColor, color: '#ffffff' }}
-                            >
-                              {moduleNumber}
-                            </span>
-                            <div className="min-w-0">
-                              <h3 className="text-xs sm:text-sm font-black text-white tracking-tight truncate">
-                                {cleanTitle}
-                              </h3>
-                              <span className="text-[10px] font-bold text-white/80 block truncate">
-                                {modLessons.length || st.total || 4} aulas · 15min c/u
-                              </span>
-                            </div>
-                          </div>
-                          <ChevronRight className="h-4 w-4 text-white/90 shrink-0 mt-1" />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          {/* Número em destaque na cor da trilha */}
-                          <div
-                            className="h-9 w-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0 shadow-xs"
-                            style={{
-                              backgroundColor: `${accentColor}18`,
-                              color: accentColor,
-                              border: `1.5px solid ${accentColor}50`,
-                            }}
-                          >
-                            {moduleNumber}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              {mod.icon && <span className="text-xs shrink-0">{mod.icon}</span>}
-                              <h3 className="text-xs sm:text-sm font-black text-foreground tracking-tight truncate">
-                                {cleanTitle}
-                              </h3>
-                            </div>
-                            <span className="text-[10px] font-bold text-muted-foreground block truncate mt-0.5">
-                              {modLessons.length || st.total || 4} aulas · 15min c/u
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0 mt-0.5">
-                          {isAdmin && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setModuleToEditAdvanced(mod)
-                                  setModuleAdvancedModalOpen(true)
-                                }}
-                                className="h-7 w-7 rounded-lg text-muted-foreground/70 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center justify-center transition-colors"
-                                title={`Edição Avançada do ${mod.title}`}
-                              >
-                                <Settings className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setModuleToDelete(mod)
-                                }}
-                                className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors"
-                                title={`Excluir ${mod.title}`}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </>
-                          )}
-                          <ChevronRight className="h-4 w-4 text-violet-500" />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Micro-lista de aulas com checkboxes compactos e clique direto para abrir aula */}
-                    {modLessons.length > 0 && (
-                      <div className="space-y-1.5 pt-2 border-t border-violet-100 dark:border-violet-900/40">
-                        {modLessons.map((l) => {
-                          const isDone = progressMap.get(l.id)?.status === 'concluida'
-                          return (
-                            <div
-                              key={l.id}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                if (onPlayLesson) {
-                                  onPlayLesson(l)
-                                } else {
-                                  handleSelectModule(mod)
-                                }
-                              }}
-                              className="group/lesson flex items-center gap-2 text-[11px] text-foreground/90 font-medium min-w-0 p-1 rounded-lg hover:bg-violet-50/70 dark:hover:bg-violet-950/30 transition-colors"
-                              title={`Clique para assistir: ${l.title}`}
-                            >
-                              <span
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  void onToggleLessonComplete(
-                                    l.id,
-                                    isDone ? 'concluida' : 'nao_iniciada',
-                                  )
-                                }}
-                                className={cn(
-                                  'h-3.5 w-3.5 rounded-full border flex items-center justify-center transition-colors cursor-pointer shrink-0',
-                                  isDone
-                                    ? 'border-violet-600 bg-violet-600 text-white'
-                                    : 'border-muted-foreground/50 hover:border-violet-500',
-                                )}
-                                style={{
-                                  borderColor: isDone ? accentColor : undefined,
-                                  backgroundColor: isDone ? accentColor : undefined,
-                                }}
-                              >
-                                {isDone && <CheckCircle2 className="h-2.5 w-2.5 stroke-[3]" />}
-                              </span>
-                              <span
-                                className={cn(
-                                  'truncate group-hover/lesson:text-violet-700 dark:group-hover/lesson:text-violet-300 transition-colors',
-                                  isDone ? 'line-through text-muted-foreground' : '',
-                                )}
-                              >
-                                {l.title}
-                              </span>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Linha compacta de status + mini barra de progresso no rodapé (3px fina com accentColor) */}
-                  <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 space-y-1">
-                    <div className="w-full h-[3px] bg-violet-100 dark:bg-violet-950 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{
-                          width: `${st.percentage}%`,
-                          backgroundColor: accentColor,
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
-                      <span>
-                        {st.completed}/{st.total} concluídas
-                      </span>
-                      <span style={{ color: accentColor }}>{st.percentage}%</span>
-                    </div>
-                  </div>
-                </div>
-              )
-            }
-
-            // Card do Módulo Bloqueado Reformulado: container compacto com número discreto
-            return (
-              <div
-                key={mod.id}
-                onClick={() => handleSelectModule(mod)}
-                className={cn(
-                  'rounded-2xl border border-violet-200/60 dark:border-violet-900/40 p-4 flex flex-col justify-between space-y-3.5 opacity-75 hover:opacity-100 hover:border-violet-300 transition-all duration-200 cursor-pointer shadow-xs',
-                  pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
-                    ? 'bg-black/10'
-                    : 'bg-card/50',
-                )}
-                style={{ fontFamily: 'var(--course-font-family)' }}
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="h-9 w-9 rounded-xl bg-muted/80 text-muted-foreground flex items-center justify-center font-black text-sm shrink-0 border border-muted">
-                      {moduleNumber}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <Lock className="h-3 w-3 text-muted-foreground shrink-0" />
-                        <h3 className="text-xs sm:text-sm font-black text-foreground truncate">
-                          {cleanTitle}
-                        </h3>
-                      </div>
-                      <p className="text-[10px] font-medium text-muted-foreground truncate mt-0.5">
-                        Bloqueado — faltam {st.remainingToUnlockNext || 4} aulas no módulo anterior
-                      </p>
-                    </div>
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setModuleToDelete(mod)
-                        }}
-                        className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors shrink-0"
-                        title={`Excluir ${mod.title}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-1 pt-2 border-t border-violet-100/60 dark:border-violet-900/40">
-                  <div className="w-full h-[3px] bg-muted/60 rounded-full overflow-hidden">
-                    <div className="h-full w-0" />
-                  </div>
-                  <div className="flex items-center justify-between text-[9px] font-bold text-muted-foreground uppercase tracking-wider">
-                    <span>Módulo Bloqueado</span>
-                    <span>0%</span>
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-      {/* ========================================================
-          SEÇÃO 2: DETALHE DO MÓDULO EXPANDIDO (COMPACTO E DINÂMICO)
-          ======================================================== */}
-      {currentActiveModule && (
-        <Surface className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-violet-200/80 dark:border-violet-900/50 space-y-4 shadow-xs hover:shadow-md transition-all duration-200">
-          {/* Onboarding específico do módulo caso configurado pelo admin */}
-          <OnboardingExperienceCard
-            scopeType="module"
-            scopeId={currentActiveModule.id}
-            scopeTitle={currentActiveModule.title}
-            fallbackTitle={`Primeiros Passos: ${currentActiveModule.title}`}
-          />
-          {/* Topo Compacto do Módulo Expandido — Faixa Única */}
-          <div className="space-y-2">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-              {/* Lado Esquerdo: "← Voltar ao Curso", chip "Módulo N", título, "N aulas · X concluídas" */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0">
-                <button
-                  type="button"
-                  onClick={handleBackToCourse}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 hover:text-violet-900 dark:text-violet-300 dark:hover:text-violet-100 transition-colors py-1 px-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/50 shrink-0"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Voltar ao Curso</span>
-                </button>
-
-                <span className="text-lg shrink-0">{currentActiveModule.icon || '💻'}</span>
-
-                <span className="inline-flex items-center rounded-full border border-violet-200 dark:border-violet-800 bg-violet-50/80 dark:bg-violet-950/80 px-2.5 py-0.5 text-[10px] font-black text-violet-800 dark:text-violet-200 shrink-0">
-                  {currentActiveModule.badge_label || `Módulo ${currentActiveModule.order}`}
-                </span>
-
-                <h2 className="text-sm sm:text-base font-black tracking-tight text-foreground truncate">
-                  {currentActiveModule.title?.replace(/^M\d+:\s*/, '')}
-                </h2>
-
-                <span className="text-xs font-medium text-muted-foreground shrink-0">
-                  · {activeLessons.length} aulas · {activeModuleStatus?.completed || 0} concluídas
-                </span>
-
-                {isAdmin && (
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setModuleToEditAdvanced(currentActiveModule)
-                        setModuleAdvancedModalOpen(true)
-                      }}
-                      className="h-7 px-2.5 rounded-lg border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/50 text-[11px] font-bold gap-1 shadow-2xs"
-                      title="Edição Avançada do Módulo (admin master)"
-                    >
-                      <Settings className="h-3 w-3 text-pink-500" />
-                      <span>Editar Módulo</span>
-                    </Button>
-
-                    <button
-                      type="button"
-                      onClick={() => setModuleToDelete(currentActiveModule)}
-                      className="h-7 w-7 rounded-lg text-muted-foreground/60 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition-colors shrink-0"
-                      title={`Excluir este módulo (${currentActiveModule.title})`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
-              </div>
-              {/* Lado Direito: "N% PROGRESSO" e botão compacto "＋ Adicionar Aula" */}
-              <div className="flex items-center gap-3 shrink-0 self-end md:self-center">
-                {/* Switch / Ação Rápida Admin: Liberar Todas as Aulas deste Módulo */}
-                {isAdmin && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={isModuleAllUnlocked ? 'default' : 'outline'}
-                    onClick={handleToggleModuleUnlockAll}
-                    className={cn(
-                      'h-7 px-2.5 text-[11px] font-bold rounded-lg gap-1.5 shrink-0 shadow-2xs',
-                      isModuleAllUnlocked
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
-                        : 'border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40',
-                    )}
-                    title={
-                      isModuleAllUnlocked
-                        ? 'Sequência liberada livremente para os alunos. Clique para ativar cadeado.'
-                        : 'Aulas trancadas em sequência. Clique para destravar todas as aulas.'
-                    }
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    {isModuleAllUnlocked ? 'Todas Liberadas' : 'Liberar Sequência'}
-                  </Button>
-                )}
-
-                <div className="flex items-baseline gap-1">
-                  <span className="text-base sm:text-lg font-black text-violet-600 dark:text-violet-400">
-                    {activeModuleStatus?.percentage || 0}%
-                  </span>
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
-                    PROGRESSO
-                  </span>
-                </div>
-
-                {isAdmin && (
-                  <div className="flex items-center gap-1.5">
-                    {/* Botão Nova Aula a partir de Modelo */}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setLessonTemplateGalleryOpen(true)}
-                      className="h-7 px-2.5 text-xs font-bold rounded-lg border-fuchsia-300 dark:border-fuchsia-800 text-fuchsia-700 dark:text-fuchsia-300 hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950/50 gap-1 shrink-0 shadow-2xs"
-                      title="Criar nova aula utilizando um modelo didático pronto"
-                    >
-                      <Sparkles className="h-3 w-3 text-fuchsia-600" />
-                      <span>+ Modelo</span>
-                    </Button>
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setAddLessonModalOpen(true)}
-                      className="h-7 px-3 text-xs font-bold rounded-lg border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/50 gap-1 shrink-0"
-                    >
-                      <Plus className="h-3 w-3 stroke-[3]" />
-                      Adicionar Aula
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Barra de progresso fina de 3px logo abaixo da faixa */}
-            <div className="pt-0.5">
-              <Progress
-                value={activeModuleStatus?.percentage || 0}
-                className="h-[3px] rounded-full bg-violet-100 dark:bg-violet-950 [&>div]:bg-gradient-to-r [&>div]:from-violet-600 [&>div]:to-fuchsia-600"
-              />
-            </div>
-          </div>
-
-          {/* Barra de Ações em Lote para Admin Master (quando houver seleção ou botão de selecionar todas) */}
-          {isAdminMaster && activeLessons.length > 0 && (
-            <div className="p-2.5 rounded-xl bg-violet-50/80 dark:bg-violet-950/40 border border-violet-200/80 dark:border-violet-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleToggleSelectAllLessons}
-                  className="h-7 px-2 text-xs font-bold text-violet-800 dark:text-violet-200 gap-1.5"
-                >
-                  {selectedLessonIds.length === activeLessons.length ? (
-                    <CheckSquare className="w-3.5 h-3.5 text-violet-600" />
-                  ) : (
-                    <Square className="w-3.5 h-3.5 text-violet-400" />
-                  )}
-                  <span>
-                    {selectedLessonIds.length === activeLessons.length
-                      ? 'Desmarcar todas'
-                      : 'Selecionar todas'}
-                  </span>
-                </Button>
-                {selectedLessonIds.length > 0 && (
-                  <span className="font-bold text-violet-700 dark:text-violet-300 bg-violet-200/60 dark:bg-violet-900/60 px-2 py-0.5 rounded-full text-[11px]">
-                    {selectedLessonIds.length} selecionada(s)
-                  </span>
-                )}
-              </div>
-
-              {selectedLessonIds.length > 0 && (
-                <div className="flex items-center gap-2 flex-wrap">
-                  {/* Mover para outro módulo */}
-                  <div className="flex items-center gap-1">
-                    <select
-                      value={batchTargetModuleId}
-                      onChange={(e) => setBatchTargetModuleId(e.target.value)}
-                      className="h-7 px-2 text-[11px] rounded-lg border border-violet-200 bg-white dark:bg-slate-900 text-foreground font-semibold"
-                    >
-                      <option value="">Mover para módulo...</option>
-                      {sortedModules
-                        .filter((m) => m.id !== currentActiveModule?.id)
-                        .map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.badge_label || `M${m.order}`}: {m.title}
-                          </option>
-                        ))}
-                    </select>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={!batchTargetModuleId || batchActionLoading}
-                      onClick={handleBatchMoveModule}
-                      className="h-7 px-2 text-xs font-bold rounded-lg border-violet-300 text-violet-700 hover:bg-violet-100 gap-1"
-                    >
-                      <FolderInput className="w-3 h-3" />
-                      Mover
-                    </Button>
-                  </div>
-
-                  {/* Duplicar em lote */}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={batchActionLoading}
-                    onClick={handleBatchDuplicate}
-                    className="h-7 px-2.5 text-xs font-bold rounded-lg border-violet-300 text-violet-700 hover:bg-violet-100 gap-1"
-                  >
-                    <Copy className="w-3 h-3" />
-                    Duplicar ({selectedLessonIds.length})
-                  </Button>
-
-                  {/* Excluir em lote */}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={batchActionLoading}
-                    onClick={handleBatchDelete}
-                    className="h-7 px-2.5 text-xs font-bold rounded-lg border-red-300 text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 gap-1"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    Excluir ({selectedLessonIds.length})
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Lista de Aulas como Linhas Compactas (44–52px) com Sistema de Sequência */}
-          <div className="space-y-1.5 pt-1">
-            {activeLessons.map((lesson, idx) => {
+      {/* MODAL: Galeria de Modelos de Aula para "+ Modelo" */}
+      <TemplateGalleryModal
+        open={lessonTemplateGalleryOpen}
+        mode="lesson"
+        onClose={() => setLessonTemplateGalleryOpen(false)}
+        onSelectLessonTemplate={(tpl) => {
+          void handleCreateLessonFromTemplate(tpl)
+        }}
+        onCreateBlank={() => {
+          setAddLessonModalOpen(true)
+        }}
+      />
+    </div>
+  )
+}            {activeLessons.map((lesson, idx) => {
               const isDone = progressMap.get(lesson.id)?.status === 'concluida'
               const unlocked = isLessonUnlocked(idx)
               const durMinutes =
