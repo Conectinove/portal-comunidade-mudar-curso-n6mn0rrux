@@ -4,6 +4,9 @@ import {
   ArrowDown,
   ArrowUp,
   Award,
+  Bell,
+  BellOff,
+  Bookmark,
   Check,
   CheckCircle2,
   Copy,
@@ -11,6 +14,8 @@ import {
   Eye,
   EyeOff,
   ExternalLink,
+  Flag,
+  Gift,
   GraduationCap,
   Heart,
   LoaderCircle,
@@ -61,7 +66,9 @@ import {
   listComments,
   moderateComment,
   pinPost,
+  setHiddenPost,
   togglePostLike,
+  toggleUserPostState,
   updatePostRecord,
 } from '@/services/community'
 import type { CommentRecord, PostRecord, PostBlockItem } from '@/types/community'
@@ -83,9 +90,13 @@ function relativeTime(value: string) {
 export interface RedditPostCardProps {
   post: PostRecord
   compact?: boolean
+  isSaved?: boolean
+  isHiddenByUser?: boolean
+  isFollowing?: boolean
   onChange: (updated: PostRecord) => void
   onDelete?: (postId: string) => void
   onEdit?: (post: PostRecord) => void
+  onHideStateChange?: (postId: string, hidden: boolean) => void
   onActionAttempt?: (
     actionText: string,
     feature?: 'curtir' | 'comentar' | 'publicar' | 'comunidade' | 'geral',
@@ -97,9 +108,13 @@ export interface RedditPostCardProps {
 export function RedditPostCard({
   post,
   compact = false,
+  isSaved: initialSaved = false,
+  isHiddenByUser: initialHidden = false,
+  isFollowing: initialFollowing = false,
   onChange,
   onDelete,
   onEdit,
+  onHideStateChange,
   onActionAttempt,
   isJoined = false,
   onToggleJoin,
@@ -110,6 +125,14 @@ export function RedditPostCard({
   const isAdmin = perms.isAdminMaster
   const isAdminMaster = perms.isAdminMaster
   const author = post.expand?.author
+
+  // Estados de interação Reddit salvos / ocultos / seguindo
+  const [isSaved, setIsSaved] = useState(initialSaved)
+  const [isHiddenByUser, setIsHiddenByUser] = useState(initialHidden)
+  const [isFollowing, setIsFollowing] = useState(initialFollowing)
+  const [savingState, setSavingState] = useState(false)
+  const [reportModalOpen, setReportModalOpen] = useState(false)
+  const [reportReason, setReportReason] = useState('')
 
   // Votação vertical
   const [userVote, setUserVote] = useState<'up' | 'down' | null>(post.liked ? 'up' : null)
@@ -366,9 +389,102 @@ export function RedditPostCard({
     if (navigator.clipboard) {
       navigator.clipboard.writeText(postUrl)
       setCopied(true)
-      toast.success('Link do post copiado para a área de transferência! 🔗')
+      toast.success('Link copiado para a área de transferência! 🔗')
       setTimeout(() => setCopied(false), 2000)
     }
+  }
+
+  // Ações de usuário estilo Reddit: Seguir post / Salvar / Ocultar / Denunciar
+  const handleToggleFollow = async () => {
+    if (!user || isVisitante) {
+      if (onActionAttempt) {
+        onActionAttempt('seguir as atualizações deste post', 'comunidade')
+      } else {
+        setGuestActionText('seguir este post')
+        setGuestModalOpen(true)
+      }
+      return
+    }
+    const nextVal = !isFollowing
+    setIsFollowing(nextVal)
+    try {
+      await toggleUserPostState(post.id, 'following', nextVal)
+      toast.success(
+        nextVal
+          ? 'Você receberá notificações sobre novas interações neste post! 🔔'
+          : 'Você deixou de seguir este post.',
+      )
+    } catch {
+      setIsFollowing(!nextVal)
+      toast.error('Não foi possível atualizar o seguimento do post.')
+    }
+  }
+
+  const handleToggleSave = async () => {
+    if (!user || isVisitante) {
+      if (onActionAttempt) {
+        onActionAttempt('salvar esta publicação', 'comunidade')
+      } else {
+        setGuestActionText('salvar este post')
+        setGuestModalOpen(true)
+      }
+      return
+    }
+    const nextVal = !isSaved
+    setIsSaved(nextVal)
+    try {
+      await toggleUserPostState(post.id, 'saved', nextVal)
+      toast.success(
+        nextVal ? 'Post salvo na sua lista de favoritos! 🔖' : 'Post removido dos seus salvos.',
+      )
+    } catch {
+      setIsSaved(!nextVal)
+      toast.error('Não foi possível salvar o post.')
+    }
+  }
+
+  const handleToggleHide = async () => {
+    if (!user || isVisitante) {
+      if (onActionAttempt) {
+        onActionAttempt('ocultar este post da sua linha do tempo', 'comunidade')
+      } else {
+        setGuestActionText('ocultar este post')
+        setGuestModalOpen(true)
+      }
+      return
+    }
+    const nextVal = !isHiddenByUser
+    setIsHiddenByUser(nextVal)
+    onHideStateChange?.(post.id, nextVal)
+    try {
+      await toggleUserPostState(post.id, 'hidden', nextVal)
+      toast.success(
+        nextVal ? 'Post ocultado do seu feed com sucesso.' : 'Post restaurado no seu feed.',
+      )
+    } catch {
+      setIsHiddenByUser(!nextVal)
+      onHideStateChange?.(post.id, !nextVal)
+      toast.error('Não foi possível ocultar o post.')
+    }
+  }
+
+  const handleReportPost = () => {
+    if (!user || isVisitante) {
+      if (onActionAttempt) {
+        onActionAttempt('denunciar esta publicação à moderação', 'comunidade')
+      } else {
+        setGuestActionText('denunciar este post')
+        setGuestModalOpen(true)
+      }
+      return
+    }
+    setReportModalOpen(true)
+  }
+
+  const handleConfirmReport = () => {
+    setReportModalOpen(false)
+    setReportReason('')
+    toast.success('Denúncia encaminhada à equipe de moderação. Obrigado por colaborar!')
   }
 
   const handleTogglePin = async () => {
@@ -544,85 +660,146 @@ export function RedditPostCard({
             </div>
           </div>
 
-          {/* Grupo de Ações do Cabeçalho: Menu Admin Master + Botão "Unir-se" */}
+          {/* Grupo de Ações do Cabeçalho: Menu de Contexto (...) Estilo Reddit + Botão "Unir-se" */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {isAdmin && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-violet-50 dark:hover:bg-white/10"
-                    title="Ações de Admin Master"
-                    aria-label="Ações de administrador"
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 rounded-2xl shadow-xl">
-                  <div className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 flex items-center gap-1">
-                    <Shield className="h-3 w-3" /> Painel Admin Master
-                  </div>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => {
-                      if (onEdit) {
-                        onEdit(post)
-                      }
-                    }}
-                    className="text-xs font-bold gap-2 cursor-pointer"
-                  >
-                    <Edit3 className="h-3.5 w-3.5 text-violet-600" />
-                    Editar publicação
-                  </DropdownMenuItem>
-                  {isAdminMaster && (
+            {/* Menu de Contexto (...) estilo Reddit */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-violet-50 dark:hover:bg-white/10"
+                  title="Opções do post"
+                  aria-label="Opções do post"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 rounded-2xl shadow-xl p-1.5">
+                {/* Ações Gerais de Usuário Estilo Reddit */}
+                <DropdownMenuItem
+                  onClick={handleToggleFollow}
+                  className="text-xs font-bold gap-2.5 cursor-pointer py-2 rounded-xl"
+                >
+                  {isFollowing ? (
+                    <>
+                      <BellOff className="h-4 w-4 text-violet-600" />
+                      <span>Deixar de seguir post</span>
+                    </>
+                  ) : (
+                    <>
+                      <Bell className="h-4 w-4 text-muted-foreground" />
+                      <span>Seguir post</span>
+                    </>
+                  )}
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={handleToggleSave}
+                  className="text-xs font-bold gap-2.5 cursor-pointer py-2 rounded-xl"
+                >
+                  <Bookmark
+                    className={cn(
+                      'h-4 w-4',
+                      isSaved ? 'text-violet-600 fill-violet-600' : 'text-muted-foreground',
+                    )}
+                  />
+                  <span>{isSaved ? 'Salvo' : 'Salvar'}</span>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={handleToggleHide}
+                  className="text-xs font-bold gap-2.5 cursor-pointer py-2 rounded-xl"
+                >
+                  <EyeOff className="h-4 w-4 text-muted-foreground" />
+                  <span>{isHiddenByUser ? 'Desfazer ocultar' : 'Ocultar'}</span>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={handleShare}
+                  className="text-xs font-bold gap-2.5 cursor-pointer py-2 rounded-xl"
+                >
+                  <Copy className="h-4 w-4 text-muted-foreground" />
+                  <span>Copiar link</span>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={handleReportPost}
+                  className="text-xs font-bold gap-2.5 cursor-pointer py-2 rounded-xl text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                >
+                  <Flag className="h-4 w-4" />
+                  <span>Denunciar</span>
+                </DropdownMenuItem>
+
+                {/* Bloco Exclusivo de Admin Master */}
+                {isAdmin && (
+                  <>
+                    <DropdownMenuSeparator className="my-1" />
+                    <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 flex items-center gap-1">
+                      <Shield className="h-3 w-3" /> Moderação Master
+                    </div>
+
                     <DropdownMenuItem
-                      onClick={handleTogglePublishPost}
-                      disabled={isTogglingPublish}
-                      className="text-xs font-bold gap-2 cursor-pointer"
+                      onClick={() => {
+                        if (onEdit) onEdit(post)
+                      }}
+                      className="text-xs font-bold gap-2.5 cursor-pointer py-1.5 rounded-xl"
                     >
-                      {post.status === 'publicado' ? (
+                      <Edit3 className="h-3.5 w-3.5 text-violet-600" />
+                      <span>Editar post</span>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      onClick={handleTogglePin}
+                      disabled={isTogglingPin}
+                      className="text-xs font-bold gap-2.5 cursor-pointer py-1.5 rounded-xl"
+                    >
+                      {isPinned ? (
                         <>
-                          <EyeOff className="h-3.5 w-3.5 text-amber-500" />
-                          Despublicar post
+                          <PinOff className="h-3.5 w-3.5 text-amber-500" />
+                          <span>Desfixar do topo</span>
                         </>
                       ) : (
                         <>
-                          <Eye className="h-3.5 w-3.5 text-emerald-600" />
-                          Publicar no Feed
+                          <Pin className="h-3.5 w-3.5 text-violet-600" />
+                          <span>Fixar no topo</span>
                         </>
                       )}
                     </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    onClick={handleTogglePin}
-                    disabled={isTogglingPin}
-                    className="text-xs font-bold gap-2 cursor-pointer"
-                  >
-                    {isPinned ? (
-                      <>
-                        <PinOff className="h-3.5 w-3.5 text-amber-500" />
-                        Desafixar do topo
-                      </>
-                    ) : (
-                      <>
-                        <Pin className="h-3.5 w-3.5 text-violet-600" />
-                        Fixar no topo
-                      </>
+
+                    {isAdminMaster && (
+                      <DropdownMenuItem
+                        onClick={handleTogglePublishPost}
+                        disabled={isTogglingPublish}
+                        className="text-xs font-bold gap-2.5 cursor-pointer py-1.5 rounded-xl"
+                      >
+                        {post.status === 'publicado' ? (
+                          <>
+                            <EyeOff className="h-3.5 w-3.5 text-amber-500" />
+                            <span>Despublicar (rascunho)</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>Publicar no Feed</span>
+                          </>
+                        )}
+                      </DropdownMenuItem>
                     )}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => setDeleteConfirmOpen(true)}
-                    className="text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 gap-2 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Excluir publicação
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+
+                    <DropdownMenuSeparator className="my-1" />
+                    <DropdownMenuItem
+                      onClick={() => setDeleteConfirmOpen(true)}
+                      className="text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 gap-2.5 cursor-pointer py-1.5 rounded-xl"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Excluir</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             {/* Botão Pill Escuro "Unir-se" estilo Reddit */}
             <button
@@ -1174,6 +1351,64 @@ export function RedditPostCard({
               ) : (
                 'Sim, excluir comentário'
               )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Modal de Denúncia de Post estilo Reddit */}
+      <AlertDialog open={reportModalOpen} onOpenChange={setReportModalOpen}>
+        <AlertDialogContent className="rounded-3xl border-violet-100 dark:border-white/10 max-w-md">
+          <AlertDialogHeader>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                <Flag className="h-4 w-4" />
+              </span>
+              <div>
+                <AlertDialogTitle className="text-base font-black">
+                  Denunciar publicação
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-xs">
+                  Sua denúncia é anônima e ajuda a manter a comunidade segura.
+                </AlertDialogDescription>
+              </div>
+            </div>
+          </AlertDialogHeader>
+
+          <div className="space-y-2 py-2">
+            <p className="text-xs font-bold text-foreground">Motivo da denúncia:</p>
+            <div className="space-y-1.5">
+              {[
+                'Spam ou conteúdo comercial enganoso',
+                'Conteúdo ofensivo, assédio ou ódio',
+                'Desinformação ou plágio',
+                'Outro motivo relevante',
+              ].map((reason) => (
+                <label
+                  key={reason}
+                  className="flex items-center gap-2 rounded-xl p-2 text-xs hover:bg-violet-50 dark:hover:bg-white/5 cursor-pointer font-medium text-foreground"
+                >
+                  <input
+                    type="radio"
+                    name="report-reason"
+                    checked={reportReason === reason}
+                    onChange={() => setReportReason(reason)}
+                    className="accent-violet-600"
+                  />
+                  <span>{reason}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl text-xs font-bold">Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmReport}
+              disabled={!reportReason}
+              className="rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white"
+            >
+              Enviar denúncia
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

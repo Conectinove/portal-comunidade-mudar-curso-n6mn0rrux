@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T21:12:11.029Z",
+  "generatedAt": "2026-10-18T23:35:43.360Z",
   "collections": [
     {
       "name": "users",
@@ -9752,6 +9752,70 @@
         "CREATE INDEX idx_career_quiz_user ON career_quiz_results (user)",
         "CREATE INDEX idx_career_quiz_dominant ON career_quiz_results (dominant_area)",
         "CREATE INDEX idx_career_quiz_created ON career_quiz_results (created DESC)"
+      ]
+    },
+    {
+      "name": "user_post_states",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "saved",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "hidden",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "following",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_user_post_states_pair ON user_post_states (user, post)",
+        "CREATE INDEX idx_user_post_states_saved ON user_post_states (user, saved)",
+        "CREATE INDEX idx_user_post_states_hidden ON user_post_states (user, hidden)"
       ]
     }
   ]

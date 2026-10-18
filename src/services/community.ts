@@ -1083,12 +1083,122 @@ export async function getAppSetting(key: string): Promise<boolean> {
   }
 }
 
-export async function setAppSetting(key: string, value: boolean): Promise<void> {
+export async function setAppSetting(
+  key: string,
+  value: boolean,
+  description?: string,
+): Promise<void> {
   try {
     const record = await pb.collection('app_settings').getFirstListItem(`key = "${key}"`)
-    await pb.collection('app_settings').update(record.id, { value_bool: value })
+    await pb.collection('app_settings').update(record.id, {
+      value_bool: value,
+      value_text: String(value),
+      ...(description ? { description } : {}),
+    })
   } catch {
-    await pb.collection('app_settings').create({ key, value_bool: value })
+    await pb.collection('app_settings').create({
+      key,
+      value_bool: value,
+      value_text: String(value),
+      description: description || '',
+    })
+  }
+}
+
+/* ========================================================================= */
+/* ESTADOS DE POSTS POR USUÁRIO (Salvar / Ocultar / Seguir estilo Reddit)   */
+/* ========================================================================= */
+
+export interface UserPostStateInfo {
+  saved: boolean
+  hidden: boolean
+  following: boolean
+}
+
+export async function getUserPostState(postId: string): Promise<UserPostStateInfo> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return { saved: false, hidden: false, following: false }
+  try {
+    const record = await pb
+      .collection('user_post_states')
+      .getFirstListItem(`user = "${userId}" && post = "${postId}"`)
+    return {
+      saved: Boolean(record.saved),
+      hidden: Boolean(record.hidden),
+      following: Boolean(record.following),
+    }
+  } catch {
+    return { saved: false, hidden: false, following: false }
+  }
+}
+
+export async function listUserPostStates(
+  userId?: string,
+): Promise<Record<string, UserPostStateInfo>> {
+  const uid = userId || pb.authStore.record?.id
+  if (!uid) return {}
+  try {
+    const list = await pb.collection('user_post_states').getFullList({
+      filter: `user = "${uid}"`,
+    })
+    const map: Record<string, UserPostStateInfo> = {}
+    for (const item of list) {
+      if (item.post) {
+        map[item.post] = {
+          saved: Boolean(item.saved),
+          hidden: Boolean(item.hidden),
+          following: Boolean(item.following),
+        }
+      }
+    }
+    return map
+  } catch {
+    return {}
+  }
+}
+
+export async function toggleUserPostState(
+  postId: string,
+  field: 'saved' | 'hidden' | 'following',
+  forcedValue?: boolean,
+): Promise<UserPostStateInfo> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para interagir com o post.')
+
+  let existingRecord: any = null
+  try {
+    existingRecord = await pb
+      .collection('user_post_states')
+      .getFirstListItem(`user = "${userId}" && post = "${postId}"`)
+  } catch {
+    existingRecord = null
+  }
+
+  const currentVal = existingRecord ? Boolean(existingRecord[field]) : false
+  const nextVal = forcedValue !== undefined ? forcedValue : !currentVal
+
+  if (existingRecord) {
+    const updated = await pb.collection('user_post_states').update(existingRecord.id, {
+      [field]: nextVal,
+    })
+    return {
+      saved: Boolean(updated.saved),
+      hidden: Boolean(updated.hidden),
+      following: Boolean(updated.following),
+    }
+  } else {
+    const created = await pb.collection('user_post_states').create({
+      user: userId,
+      post: postId,
+      saved: field === 'saved' ? nextVal : false,
+      hidden: field === 'hidden' ? nextVal : false,
+      following: field === 'following' ? nextVal : false,
+    })
+    return {
+      saved: Boolean(created.saved),
+      hidden: Boolean(created.hidden),
+      following: Boolean(created.following),
+    }
   }
 }
 

@@ -510,6 +510,14 @@ export type AppSettingRecord = RecordModel & {
   description?: string
 }
 
+export type UserPostStateRecord = RecordModel & {
+  user: string
+  post: string
+  saved?: boolean
+  hidden?: boolean
+  following?: boolean
+}
+
 export type AchievementRecord = RecordModel & {
   user: string
   key: string

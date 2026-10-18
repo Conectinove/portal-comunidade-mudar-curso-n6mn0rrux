@@ -41,15 +41,17 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { getUserPermissions } from '@/lib/roles'
 import {
   createPost,
+  getAppSetting,
   listPendingComments,
   listPendingPosts,
   listPosts,
+  listUserPostStates,
   listWeeklyHighlights,
 } from '@/services/community'
 import { getPortfolioByUserId, type PortfolioRecord } from '@/services/portfolio'
 import type { PostRecord } from '@/types/community'
 
-type SortOption = 'melhores' | 'recentes' | 'mais_comentados'
+type SortOption = 'melhores' | 'recentes' | 'mais_votados'
 type ViewMode = 'card' | 'compact'
 
 export default function Feed() {
@@ -106,6 +108,10 @@ export default function Feed() {
   const [sortBy, setSortBy] = useState<SortOption>('melhores')
   const [viewMode, setViewMode] = useState<ViewMode>('card')
   const [isJoined, setIsJoined] = useState(true)
+  const [showThematicSeries, setShowThematicSeries] = useState(false)
+  const [userPostStates, setUserPostStates] = useState<
+    Record<string, { saved: boolean; hidden: boolean; following: boolean }>
+  >({})
 
   const sentinel = useRef<HTMLDivElement>(null)
 
@@ -121,6 +127,11 @@ export default function Feed() {
       .catch(() => toast.error('Não foi possível carregar o feed.'))
       .finally(() => setLoading(false))
 
+    // Carregar configuração se Séries Temáticas aparecem no Feed (padrão false)
+    getAppSetting('feed_thematic_series_enabled')
+      .then((val) => setShowThematicSeries(val))
+      .catch(() => setShowThematicSeries(false))
+
     // Se for admin, carrega contador total de pendentes (posts + comentários)
     if (isAdmin) {
       Promise.all([listPendingPosts(), listPendingComments()])
@@ -133,6 +144,10 @@ export default function Feed() {
     if (user?.id) {
       getPortfolioByUserId(user.id)
         .then((port) => setUserPortfolio(port))
+        .catch(() => {})
+
+      listUserPostStates(user.id)
+        .then((states) => setUserPostStates(states))
         .catch(() => {})
     }
   }, [isAdmin, user?.id])
@@ -305,23 +320,33 @@ export default function Feed() {
     setCreateCommunityModalOpen(true)
   }
 
-  // Ordenação dos posts no feed: fixados primeiro, depois o critério escolhido
+  // Filtragem de posts ocultados pelo usuário + Ordenação tipo Reddit
   const sortedPosts = useMemo(() => {
-    const list = [...posts]
+    // Se o usuário ocultou o post, não exibe no feed principal dele (a menos que seja admin)
+    const visiblePosts = posts.filter((p) => {
+      const state = userPostStates[p.id]
+      return !state?.hidden
+    })
+
+    const list = [...visiblePosts]
     list.sort((a, b) => Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top)))
     if (sortBy === 'melhores') {
       list.sort((a, b) => {
         if (Boolean(a.pin_to_top) !== Boolean(b.pin_to_top))
           return Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top))
-        return (b.likes_count || 0) - (a.likes_count || 0)
+        // Melhores: combinação ponderada de likes e comentários
+        const scoreA = (a.likes_count || 0) * 2 + (a.comments_count || 0)
+        const scoreB = (b.likes_count || 0) * 2 + (b.comments_count || 0)
+        return scoreB - scoreA
       })
-    } else if (sortBy === 'mais_comentados') {
+    } else if (sortBy === 'mais_votados') {
       list.sort((a, b) => {
         if (Boolean(a.pin_to_top) !== Boolean(b.pin_to_top))
           return Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top))
-        return (b.comments_count || 0) - (a.comments_count || 0)
+        return (b.likes_count || 0) - (a.likes_count || 0)
       })
     } else {
+      // Mais novos / recentes
       list.sort((a, b) => {
         if (Boolean(a.pin_to_top) !== Boolean(b.pin_to_top))
           return Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top))
@@ -329,14 +354,14 @@ export default function Feed() {
       })
     }
     return list
-  }, [posts, sortBy])
+  }, [posts, sortBy, userPostStates])
 
   return (
     <div className="mx-auto max-w-[1400px] px-2 sm:px-4 py-3 sm:py-5">
       {/* Layout com 3 Colunas: Sidebar Esquerda | Feed Central | Sidebar Direita */}
       <div className="flex gap-6 items-start">
-        {/* 1. Sidebar Esquerda de Navegação Estilo Reddit (Desktop >= 1200px) */}
-        <aside className="hidden xl:block shrink-0 sticky top-20">
+        {/* 1. Sidebar Esquerda de Navegação Estilo Reddit (Desktop >= 1024px) */}
+        <aside className="hidden lg:block shrink-0 sticky top-20">
           <RedditNavSidebar
             isAdmin={isAdmin}
             isPremium={isPremium}
@@ -358,6 +383,60 @@ export default function Feed() {
 
         {/* 2. Conteúdo Central: Header da Comunidade + Feed de Posts */}
         <main className="flex-1 min-w-0 space-y-4">
+          {/* Navegação Horizontal em Chips no Tablet / Mobile (< 1024px) */}
+          <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setSortBy('melhores')}
+              className={`px-3 py-1.5 rounded-full shrink-0 transition ${
+                sortBy === 'melhores'
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'bg-muted/60 text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Feed principal
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortBy('mais_votados')}
+              className={`px-3 py-1.5 rounded-full shrink-0 transition ${
+                sortBy === 'mais_votados'
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'bg-muted/60 text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Populares
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortBy('recentes')}
+              className={`px-3 py-1.5 rounded-full shrink-0 transition ${
+                sortBy === 'recentes'
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'bg-muted/60 text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Mais novos
+            </button>
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setModerationModalOpen(true)}
+                  className="px-3 py-1.5 rounded-full shrink-0 bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-black"
+                >
+                  Fila de moderação
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminPostsOpen(true)}
+                  className="px-3 py-1.5 rounded-full shrink-0 bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300 font-black"
+                >
+                  Gerenciar
+                </button>
+              </>
+            )}
+          </div>
           {/* Banner de Boas-Vindas & Cadastro Gratuito para Visitantes */}
           {isVisitante && (
             <div className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 p-4 sm:p-5 text-white shadow-lg">
@@ -544,7 +623,7 @@ export default function Feed() {
             </div>
           )}
 
-          {/* Barra de Filtros Estilo Reddit: Ordenação ("Melhores", etc) + Ícone de Visualização */}
+          {/* Barra de Filtros Estilo Reddit: Ordenação ("Melhores / Mais novos / Mais votados") + Ícone de Visualização */}
           <div className="flex items-center justify-between rounded-2xl border border-violet-100/90 bg-card px-4 py-2.5 shadow-2xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
             <div className="flex items-center gap-2">
               <DropdownMenu>
@@ -559,29 +638,29 @@ export default function Feed() {
                       {sortBy === 'melhores'
                         ? 'Melhores'
                         : sortBy === 'recentes'
-                          ? 'Recentes'
-                          : 'Mais comentados'}
+                          ? 'Mais novos'
+                          : 'Mais votados'}
                     </span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="rounded-2xl">
+                <DropdownMenuContent align="start" className="rounded-2xl p-1.5">
                   <DropdownMenuItem
                     onClick={() => setSortBy('melhores')}
-                    className="text-xs font-bold"
+                    className="text-xs font-bold py-2 rounded-xl cursor-pointer"
                   >
-                    🔥 Melhores (Mais Upvotes)
+                    🔥 Melhores
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setSortBy('recentes')}
-                    className="text-xs font-bold"
+                    className="text-xs font-bold py-2 rounded-xl cursor-pointer"
                   >
-                    ⏱️ Recentes (Mais novos)
+                    ⏱️ Mais novos
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => setSortBy('mais_comentados')}
-                    className="text-xs font-bold"
+                    onClick={() => setSortBy('mais_votados')}
+                    className="text-xs font-bold py-2 rounded-xl cursor-pointer"
                   >
-                    💬 Mais comentados
+                    🚀 Mais votados
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -641,10 +720,12 @@ export default function Feed() {
             </div>
           </div>
 
-          {/* Séries Temáticas em Destaque no Feed */}
-          <div className="rounded-3xl border border-purple-200/60 bg-gradient-to-r from-purple-500/10 via-violet-500/5 to-transparent p-4 sm:p-5 dark:border-purple-900/40">
-            <ThematicSeriesSection isPublicView={false} />
-          </div>
+          {/* Séries Temáticas: REMOVIDAS do cabeçalho. Só aparecem se habilitadas pelo Admin Master */}
+          {showThematicSeries && (
+            <div className="rounded-3xl border border-purple-200/60 bg-gradient-to-r from-purple-500/10 via-violet-500/5 to-transparent p-4 sm:p-5 dark:border-purple-900/40">
+              <ThematicSeriesSection isPublicView={false} />
+            </div>
+          )}
 
           {/* Destaques da Semana / Fixados */}
           {highlights.length > 0 && (
@@ -743,25 +824,41 @@ export default function Feed() {
             </div>
           ) : (
             <div className="space-y-3 sm:space-y-4">
-              {sortedPosts.map((post) => (
-                <RedditPostCard
-                  key={post.id}
-                  post={post}
-                  compact={viewMode === 'compact'}
-                  onChange={updatePost}
-                  onDelete={removePost}
-                  onEdit={(target) => setEditingPost(target)}
-                  onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
-                  isJoined={isJoined}
-                  onToggleJoin={() => {
-                    if (isVisitante) {
-                      handleInterceptGuestAction('entrar na comunidade', 'comunidade')
-                      return
-                    }
-                    setIsJoined(!isJoined)
-                  }}
-                />
-              ))}
+              {sortedPosts.map((post) => {
+                const userState = userPostStates[post.id]
+                return (
+                  <RedditPostCard
+                    key={post.id}
+                    post={post}
+                    compact={viewMode === 'compact'}
+                    isSaved={userState?.saved}
+                    isHiddenByUser={userState?.hidden}
+                    isFollowing={userState?.following}
+                    onChange={updatePost}
+                    onDelete={removePost}
+                    onEdit={(target) => setEditingPost(target)}
+                    onHideStateChange={(postId, hidden) => {
+                      setUserPostStates((prev) => ({
+                        ...prev,
+                        [postId]: {
+                          saved: prev[postId]?.saved || false,
+                          hidden,
+                          following: prev[postId]?.following || false,
+                        },
+                      }))
+                    }}
+                    onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
+                    isJoined={isJoined}
+                    onToggleJoin={() => {
+                      if (isVisitante) {
+                        handleInterceptGuestAction('entrar na comunidade', 'comunidade')
+                        return
+                      }
+                      setIsJoined(!isJoined)
+                    }}
+                  />
+                )
+              })}
             </div>
           )}
 
@@ -776,8 +873,8 @@ export default function Feed() {
           </div>
         </main>
 
-        {/* 3. Sidebar Direita de Informações da Comunidade & Posts Recentes (Desktop >= 1024px) */}
-        <aside className="hidden lg:block w-80 shrink-0 space-y-4 sticky top-20">
+        {/* 3. Sidebar Direita de Informações da Comunidade & Posts Recentes (Desktop >= 1200px) */}
+        <aside className="hidden xl:block w-80 shrink-0 space-y-4 sticky top-20">
           {/* Card de Portfólio Profissional no Feed para Usuários Premium / CTA Upgrade Free */}
           <FeedPortfolioCard
             isPremium={isPremium}
@@ -870,9 +967,17 @@ export default function Feed() {
           open={adminPostsOpen}
           onOpenChange={setAdminPostsOpen}
           onPostsChanged={() => {
+            getAppSetting('feed_thematic_series_enabled')
+              .then((val) => setShowThematicSeries(val))
+              .catch(() => {})
             listPosts(1, 15)
               .then((r) => setPosts(r.items))
               .catch(() => {})
+            if (user?.id) {
+              listUserPostStates(user.id)
+                .then((states) => setUserPostStates(states))
+                .catch(() => {})
+            }
           }}
         />
       )}

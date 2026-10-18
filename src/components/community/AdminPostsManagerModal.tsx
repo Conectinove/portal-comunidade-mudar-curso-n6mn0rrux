@@ -44,8 +44,12 @@ import {
   pinPost,
   setHiddenPost,
   updatePostRecord,
+  getAppSetting,
+  setAppSetting,
 } from '@/services/community'
 import { listThematicSeries } from '@/services/thematicSeries'
+import { Switch } from '@/components/ui/switch'
+import { Layers } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import type { PostRecord } from '@/types/community'
 
@@ -85,6 +89,8 @@ export function AdminPostsManagerModal({
   const [deletingPost, setDeletingPost] = useState<PostRecord | null>(null)
   const [confirmLabel, setConfirmLabel] = useState('')
   const [composerOpen, setComposerOpen] = useState(false)
+  const [showThematicSeries, setShowThematicSeries] = useState(false)
+  const [savingSeriesSetting, setSavingSeriesSetting] = useState(false)
 
   const loadPosts = useCallback(
     async (targetPage = page) => {
@@ -133,7 +139,35 @@ export function AdminPostsManagerModal({
         ),
       )
       .catch(() => {})
+
+    getAppSetting('feed_thematic_series_enabled')
+      .then((val) => setShowThematicSeries(val))
+      .catch(() => {})
   }, [open])
+
+  const handleToggleFeedSeries = async (checked: boolean) => {
+    setShowThematicSeries(checked)
+    setSavingSeriesSetting(true)
+    try {
+      await setAppSetting(
+        'feed_thematic_series_enabled',
+        checked,
+        'Exibir Séries Temáticas no Feed (habilitado pelo Admin Master)',
+      )
+      toast.success(
+        checked
+          ? 'Séries Temáticas habilitadas no Feed do Portal! 📚'
+          : 'Séries Temáticas ocultadas do Feed do Portal.',
+      )
+      onPostsChanged?.()
+    } catch (err: any) {
+      console.error('Erro ao salvar configuração de séries temáticas:', err)
+      toast.error('Não foi possível salvar a configuração.')
+      setShowThematicSeries(!checked)
+    } finally {
+      setSavingSeriesSetting(false)
+    }
+  }
 
   useEffect(() => {
     if (!open) return
@@ -375,21 +409,40 @@ export function AdminPostsManagerModal({
             </div>
           </div>
 
-          {/* Barra de Contadores e Resumo Rápido */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-violet-100/70 bg-violet-50/40 px-4 sm:px-6 py-2.5 text-xs font-bold dark:border-white/10 dark:bg-black/20 shrink-0">
-            <span className="text-muted-foreground">Filtros rápidos:</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-              {summary.publicados} publicados
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-black text-sky-800 dark:bg-sky-950 dark:text-sky-300">
-              {summary.pendentes} pendentes
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-              {summary.rascunhos} rascunhos / {summary.hidden} ocultos
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-black text-violet-800 dark:bg-violet-950 dark:text-violet-300">
-              📌 {summary.pinned} fixados
-            </span>
+          {/* Barra de Contadores e Resumo Rápido + Toggle Séries Temáticas */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-violet-100/70 bg-violet-50/40 px-4 sm:px-6 py-2.5 text-xs font-bold dark:border-white/10 dark:bg-black/20 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground">Filtros rápidos:</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                {summary.publicados} publicados
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-black text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                {summary.pendentes} pendentes
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                {summary.rascunhos} rascunhos / {summary.hidden} ocultos
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-black text-violet-800 dark:bg-violet-950 dark:text-violet-300">
+                📌 {summary.pinned} fixados
+              </span>
+            </div>
+
+            {/* Controle de Séries Temáticas no Feed (Exclusivo Admin Master) */}
+            <div className="flex items-center gap-2 rounded-xl border border-violet-200/80 bg-white/90 px-3 py-1 text-xs shadow-2xs dark:border-white/10 dark:bg-[#1E1B4B]">
+              <Layers className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+              <label
+                htmlFor="toggle-feed-series"
+                className="font-bold text-foreground cursor-pointer select-none text-[11px]"
+              >
+                Exibir Séries Temáticas no Feed
+              </label>
+              <Switch
+                id="toggle-feed-series"
+                checked={showThematicSeries}
+                onCheckedChange={handleToggleFeedSeries}
+                disabled={savingSeriesSetting}
+              />
+            </div>
           </div>
 
           {/* Filtros: Busca + Status + Comunidade + Série Temática */}

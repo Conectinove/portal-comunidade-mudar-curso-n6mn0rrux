@@ -250,10 +250,10 @@ export function RedditNavSidebar({
             <button
               type="button"
               onClick={onOpenAdminPosts}
-              className="flex w-full items-center gap-2.5 rounded-2xl bg-violet-600 px-3 py-2 text-xs font-black text-white shadow-xs hover:bg-violet-700 transition"
+              className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 transition"
             >
-              <ShieldCheck className="h-4 w-4" />
-              <span>Gerenciar Posts</span>
+              <ShieldCheck className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <span>Gerenciar</span>
             </button>
           )}
 

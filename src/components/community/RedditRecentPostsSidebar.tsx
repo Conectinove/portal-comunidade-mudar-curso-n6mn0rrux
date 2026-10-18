@@ -40,19 +40,35 @@ export function RedditRecentPostsSidebar({ posts, onClear }: RedditRecentPostsSi
       </div>
 
       <div className="mt-3 divide-y divide-violet-100/60 dark:divide-white/5">
-        {posts.slice(0, 5).map((post) => {
+        {posts.slice(0, 6).map((post) => {
           const displayTitle =
             post.title ||
             (post.content.length > 55 ? post.content.slice(0, 52) + '...' : post.content)
+          const author = post.expand?.author
+          const authorHandle = author?.name
+            ? `u/${author.name.toLowerCase().replace(/\s+/g, '_')}`
+            : null
+          const communityName = post.expand?.community?.display_name || 'r/mudarcurso'
+          const upvotes = post.likes_count || 0
+          const commentsCount = post.comments_count || 0
+
           return (
             <div key={post.id} className="py-2.5 first:pt-0 last:pb-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-[#7C3AED] to-[#F472B6] text-white text-[8px] font-black">
-                  MC
+                  {post.expand?.community?.icon || 'MC'}
                 </span>
-                <span className="text-[11px] font-bold text-foreground truncate max-w-[140px]">
-                  r/mudarcurso
+                <span className="font-bold text-foreground truncate max-w-[110px]">
+                  {communityName}
                 </span>
+                {authorHandle && (
+                  <>
+                    <span className="text-muted-foreground text-[10px]">•</span>
+                    <span className="text-muted-foreground text-[10px] truncate max-w-[90px]">
+                      {authorHandle}
+                    </span>
+                  </>
+                )}
                 <span className="text-muted-foreground text-[10px]">•</span>
                 <span className="text-[10px] text-muted-foreground whitespace-nowrap">
                   {relativeTime(post.created)}
@@ -65,15 +81,19 @@ export function RedditRecentPostsSidebar({ posts, onClear }: RedditRecentPostsSi
                   const el = document.getElementById(`post-${post.id}`)
                   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
                 }}
-                className="mt-1 block text-xs font-bold text-foreground hover:text-[#7C3AED] dark:hover:text-[#F472B6] transition line-clamp-2"
+                className="mt-1 block text-xs font-bold text-foreground hover:text-[#7C3AED] dark:hover:text-[#F472B6] transition line-clamp-2 leading-snug"
               >
                 {displayTitle}
               </Link>
 
-              <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
-                <span>{post.likes_count || 0} upvotes</span>
+              <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground font-semibold">
+                <span>
+                  {upvotes} {upvotes === 1 ? 'upvote' : 'upvotes'}
+                </span>
                 <span>•</span>
-                <span>{post.comments_count || 0} comentários</span>
+                <span>
+                  {commentsCount} {commentsCount === 1 ? 'comentário' : 'comentários'}
+                </span>
               </div>
             </div>
           )
