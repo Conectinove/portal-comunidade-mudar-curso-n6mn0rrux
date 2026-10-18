@@ -51,9 +51,12 @@ import { getUserPermissions } from '@/lib/roles'
 import {
   getLabConfig,
   listLabPracticeMaterials,
+  listLabPrograms,
   LabConfigRecord,
   LabPracticeMaterialRecord,
+  LabProgramRecord,
 } from '@/services/labConfig'
+import { LabSkeleton } from '@/components/classroom/LabSkeleton'
 import {
   saveTypingSession,
   calculateDailyGoals,
@@ -296,6 +299,7 @@ export default function TypingLabPage() {
 
   // Estados de Configuração e Materiais
   const [labConfig, setLabConfig] = useState<LabConfigRecord | null>(null)
+  const [programs, setPrograms] = useState<LabProgramRecord[]>([])
   const [materials, setMaterials] = useState<LabPracticeMaterialRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
@@ -505,13 +509,15 @@ export default function TypingLabPage() {
   const loadData = useCallback(async () => {
     setIsLoading(true)
     try {
-      const [configRec, mats] = await Promise.all([
+      const [configRec, mats, progsList] = await Promise.all([
         getLabConfig('digitacao'),
         listLabPracticeMaterials('digitacao', true),
+        listLabPrograms('digitacao'),
       ])
 
       setLabConfig(configRec)
       setMaterials(mats)
+      setPrograms(progsList)
 
       // Aplicar toggles da config salva
       if (configRec?.config) {
@@ -949,6 +955,11 @@ export default function TypingLabPage() {
     return `${m}:${s < 10 ? '0' : ''}${s}`
   }
 
+  // Carregamento com o skeleton padronizado do projeto
+  if (isLoading) {
+    return <LabSkeleton message="Carregando Lab de Digitação CtLabs..." />
+  }
+
   // Caso o Lab NÃO esteja publicado
   if (!isLoading && labConfig && !labConfig.is_published) {
     return (
@@ -1320,7 +1331,129 @@ export default function TypingLabPage() {
         </aside>
 
         {/* 2. ÁREA CENTRAL */}
-        <main className="flex-1 p-4 md:p-6 lg:p-8 flex flex-col space-y-4 overflow-y-auto">
+        <main className="flex-1 p-4 md:p-6 lg:p-8 flex flex-col space-y-6 overflow-y-auto">
+          {/* HERO / CABEÇALHO PADRÃO ADMIN MASTER */}
+          <div className="rounded-[20px] border border-violet-100 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 sm:p-7 shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-neutral-900 dark:text-white">
+                    Lab de Digitação
+                  </h1>
+                  <Badge className="bg-gradient-to-r from-violet-600 to-pink-500 text-white font-extrabold text-[11px] px-2.5 py-0.5 rounded-full shadow-2xs border-0 tracking-wide uppercase">
+                    CtLabs
+                  </Badge>
+                  <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-900/60 px-2.5 py-0.5 rounded-full">
+                    ABNT2
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 max-w-2xl leading-relaxed">
+                  Transforme fluência no teclado em rendimento real. Prática orientada, medição
+                  precisa de WPM em tempo real e evolução contínua da sua digitação profissional.
+                </p>
+              </div>
+
+              {isAdminMaster && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setShowConfigModal(true)}
+                  className="self-start sm:self-center h-10 px-4 rounded-xl text-xs font-black gap-2 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white shadow-xs transition shrink-0"
+                >
+                  <SlidersHorizontal className="w-4 h-4" />
+                  <span>Painel Admin Master</span>
+                </Button>
+              )}
+            </div>
+
+            {/* Grid de 4 Estatísticas do Aluno (Cards raio 20px, sombra suave, número grande, rótulo, ícone — 4 colunas desktop / 2x2 abaixo) */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {/* Stat 1: Sessões Concluídas */}
+              <div className="rounded-[20px] border border-violet-100 dark:border-neutral-800 bg-violet-50/40 dark:bg-neutral-800/50 p-4 sm:p-5 shadow-xs flex flex-col justify-between transition hover:shadow-sm">
+                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400 mb-2">
+                  <span className="text-xs font-bold tracking-tight">Sessões Concluídas</span>
+                  <div className="w-9 h-9 rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 flex items-center justify-center shadow-2xs">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="space-y-0.5">
+                  <div className="text-2xl sm:text-3xl font-black tracking-tight text-neutral-900 dark:text-white">
+                    {completedSessions}
+                  </div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {dailyGoals?.sessionsCompletedToday ?? 0} hoje · meta de{' '}
+                    {dailyGoals?.targetSessions ?? 3}
+                  </div>
+                </div>
+              </div>
+
+              {/* Stat 2: Melhor Velocidade (PPM / WPM) */}
+              <div className="rounded-[20px] border border-violet-100 dark:border-neutral-800 bg-violet-50/40 dark:bg-neutral-800/50 p-4 sm:p-5 shadow-xs flex flex-col justify-between transition hover:shadow-sm">
+                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400 mb-2">
+                  <span className="text-xs font-bold tracking-tight">Melhor Velocidade</span>
+                  <div className="w-9 h-9 rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 flex items-center justify-center shadow-2xs">
+                    <Zap className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="space-y-0.5">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl sm:text-3xl font-black tracking-tight text-neutral-900 dark:text-white">
+                      {bestWpm}
+                    </span>
+                    <span className="text-xs font-bold text-neutral-500 uppercase">PPM / WPM</span>
+                  </div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    Pico da sessão: {peakWpm} WPM
+                  </div>
+                </div>
+              </div>
+
+              {/* Stat 3: Precisão */}
+              <div className="rounded-[20px] border border-violet-100 dark:border-neutral-800 bg-violet-50/40 dark:bg-neutral-800/50 p-4 sm:p-5 shadow-xs flex flex-col justify-between transition hover:shadow-sm">
+                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400 mb-2">
+                  <span className="text-xs font-bold tracking-tight">Precisão</span>
+                  <div className="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 flex items-center justify-center shadow-2xs">
+                    <Target className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="space-y-0.5">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-2xl sm:text-3xl font-black tracking-tight text-emerald-600 dark:text-emerald-400">
+                      {currentMetrics.accuracy}
+                    </span>
+                    <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
+                      %
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    Mínimo recomendado: 90%
+                  </div>
+                </div>
+              </div>
+
+              {/* Stat 4: Ofensiva */}
+              <div className="rounded-[20px] border border-violet-100 dark:border-neutral-800 bg-violet-50/40 dark:bg-neutral-800/50 p-4 sm:p-5 shadow-xs flex flex-col justify-between transition hover:shadow-sm">
+                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400 mb-2">
+                  <span className="text-xs font-bold tracking-tight">Ofensiva</span>
+                  <div className="w-9 h-9 rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300 flex items-center justify-center shadow-2xs">
+                    <Flame className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="space-y-0.5">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl sm:text-3xl font-black tracking-tight text-neutral-900 dark:text-white">
+                      {dailyGoals?.currentStreakDays ?? 0}
+                    </span>
+                    <span className="text-xs font-bold text-neutral-500">dias seguidos</span>
+                  </div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {userXp} XP acumulado no laboratório
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           {/* Linha 1 de Seleção: Programas, Módulos e Lições (Fiel à Captura 3) */}
           <div className="flex flex-wrap items-center gap-2">
             <select
