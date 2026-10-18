@@ -1742,8 +1742,283 @@ export default function TypingLabPage() {
             </div>
           </div>
 
+          {/* CATÁLOGO DE PROGRAMAS E LIÇÕES */}
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <h3 className="text-base sm:text-lg font-black tracking-tight text-neutral-900 dark:text-white flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-violet-600" />
+                  <span>Programas e Lições de Prática</span>
+                </h3>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Escolha um programa ou selecione diretamente uma lição para praticar no
+                  laboratório.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-bold text-neutral-500">
+                <span className="inline-flex items-center gap-1 bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 px-2.5 py-1 rounded-full border border-violet-200 dark:border-violet-900/60">
+                  <Sparkles className="w-3 h-3 text-violet-600" />
+                  +35 XP por lição
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 px-2.5 py-1 rounded-full border border-amber-200 dark:border-amber-900/60">
+                  <Trophy className="w-3 h-3 text-amber-600" />
+                  +25 XP recorde WPM
+                </span>
+              </div>
+            </div>
+
+            {/* Grid de Programas (lab_programs) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {programs.length > 0
+                ? programs.map((prog, idx) => {
+                    const isSelected =
+                      selectedModule === prog.name ||
+                      selectedCategory === prog.name ||
+                      (selectedModule === 'Manifesto & Movimento' && idx === 0)
+                    const progMaterials = materials.filter(
+                      (m) =>
+                        m.program_name?.toLowerCase() === prog.name.toLowerCase() ||
+                        m.category?.toLowerCase() === prog.name.toLowerCase(),
+                    )
+                    const totalMaterials = progMaterials.length || prog.lessons_count || 1
+                    // Progresso real do aluno nas lições deste programa
+                    const completedForProg = pastSessions.filter(
+                      (s) =>
+                        s.programa === prog.name ||
+                        s.modulo === prog.name ||
+                        progMaterials.some((pm) => pm.id === s.material_id || pm.title === s.licao),
+                    ).length
+                    const progPct = Math.min(
+                      100,
+                      Math.round((completedForProg / totalMaterials) * 100),
+                    )
+                    const isCompleted = progPct >= 100
+
+                    return (
+                      <div
+                        key={prog.id}
+                        onClick={() => {
+                          setSelectedModule(prog.name)
+                          const firstMat = progMaterials[0]
+                          if (firstMat) {
+                            handleSelectMaterial(firstMat.id)
+                          }
+                          toast.info(`Programa selecionado: ${prog.name}`)
+                        }}
+                        className={`group relative rounded-[20px] p-4 sm:p-5 flex flex-col justify-between cursor-pointer border transition-all duration-250 min-h-[160px] text-left select-none ${
+                          isSelected
+                            ? 'bg-gradient-to-br from-violet-500/10 via-white to-pink-500/10 dark:from-violet-950/40 dark:via-neutral-900 dark:to-pink-950/30 border-violet-400 dark:border-violet-600 shadow-[0_4px_20px_-2px_rgba(139,92,246,0.25)] -translate-y-1'
+                            : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_24px_-4px_rgba(139,92,246,0.18)] hover:-translate-y-1 hover:border-violet-300 dark:hover:border-violet-700'
+                        }`}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Selecionar programa ${prog.name}`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="w-7 h-7 rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 text-xs font-black flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
+                            <Badge
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                isCompleted
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200'
+                                  : progPct > 0
+                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200'
+                                    : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400 border-neutral-200 dark:border-neutral-700'
+                              }`}
+                            >
+                              {isCompleted
+                                ? 'Concluído'
+                                : progPct > 0
+                                  ? 'Em andamento'
+                                  : 'Disponível'}
+                            </Badge>
+                          </div>
+                          <div>
+                            <h4 className="text-sm font-black text-neutral-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors line-clamp-2">
+                              {prog.name}
+                            </h4>
+                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                              {prog.total_modules || 1} módulo(s) · {prog.lessons_count || 4}{' '}
+                              exercícios
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 space-y-1.5 mt-auto">
+                          <div className="flex items-center justify-between text-[10px] font-bold">
+                            <span className="text-neutral-500 dark:text-neutral-400">
+                              Progresso
+                            </span>
+                            <span className="font-mono text-violet-600 dark:text-violet-400">
+                              {progPct}%
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-violet-600 to-pink-500 rounded-full transition-all duration-500"
+                              style={{ width: `${progPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })
+                : [
+                    { name: 'Linha Guia', mods: 4, lics: 16 },
+                    { name: 'Linha Superior e Inferior', mods: 4, lics: 16 },
+                    { name: 'Números e Símbolos ABNT2', mods: 3, lics: 12 },
+                    { name: 'Aceleração & Resistência', mods: 5, lics: 20 },
+                  ].map((p, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => setSelectedModule(p.name)}
+                      className="rounded-[20px] p-4 sm:p-5 flex flex-col justify-between border bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_24px_-4px_rgba(139,92,246,0.18)] hover:-translate-y-1 transition-all duration-250 cursor-pointer"
+                    >
+                      <div className="space-y-1.5">
+                        <span className="w-7 h-7 rounded-xl bg-violet-100 text-violet-700 text-xs font-black flex items-center justify-center">
+                          {idx + 1}
+                        </span>
+                        <h4 className="text-sm font-black text-neutral-900 dark:text-white">
+                          {p.name}
+                        </h4>
+                        <p className="text-[11px] text-neutral-500">
+                          {p.mods} módulos · {p.lics} exercícios
+                        </p>
+                      </div>
+                      <div className="pt-3">
+                        <div className="h-1.5 w-full bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-violet-600 to-pink-500 rounded-full transition-all duration-500"
+                            style={{ width: `${(idx + 1) * 20}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+            </div>
+
+            {/* Grid de Lições Práticas (lab_practice_materials) */}
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                  Lições Disponíveis ({filteredMaterials.length})
+                </span>
+                <span className="text-[11px] text-neutral-500">
+                  Clique para carregar no teclado virtual
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {filteredMaterials.map((mat) => {
+                  const isCurrent = currentMaterial?.id === mat.id
+                  const isUnlockedExport = currentMetrics.progressPct >= 70 && isCurrent
+                  const matSessions = pastSessions.filter(
+                    (s) => s.material_id === mat.id || s.licao === mat.title,
+                  )
+                  const hasDone = matSessions.length > 0
+                  const bestMatWpm = hasDone ? Math.max(...matSessions.map((s) => s.wpm || 0)) : 0
+                  const bestMatAcc = hasDone
+                    ? Math.max(...matSessions.map((s) => s.accuracy || 0))
+                    : 0
+
+                  return (
+                    <div
+                      key={mat.id}
+                      onClick={() => handleSelectMaterial(mat.id)}
+                      className={`group relative rounded-[20px] p-4 flex flex-col justify-between cursor-pointer border transition-all duration-250 text-left select-none ${
+                        isCurrent
+                          ? 'bg-violet-50/70 dark:bg-violet-950/40 border-violet-400 dark:border-violet-600 shadow-[0_4px_20px_-2px_rgba(139,92,246,0.22)] -translate-y-0.5 ring-2 ring-violet-400/30 ring-offset-1'
+                          : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_24px_-4px_rgba(139,92,246,0.18)] hover:-translate-y-0.5 hover:border-violet-300 dark:hover:border-violet-700'
+                      }`}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Carregar lição ${mat.title}`}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-[10px] uppercase font-bold text-violet-600 dark:text-violet-400 tracking-wider">
+                            {mat.program_name || mat.category || 'Lição'}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {hasDone ? (
+                              <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full border-0">
+                                Concluído
+                              </Badge>
+                            ) : isCurrent && currentMetrics.progressPct > 0 ? (
+                              <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border-0">
+                                Em andamento
+                              </Badge>
+                            ) : (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] font-bold text-neutral-500 border-neutral-300 dark:border-neutral-700 px-2 py-0.5 rounded-full"
+                              >
+                                {mat.level || 'iniciante'}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <h5 className="text-sm font-black text-neutral-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors line-clamp-1">
+                            {mat.title}
+                          </h5>
+                          <p className="text-xs text-neutral-500 dark:text-neutral-400 line-clamp-2 mt-1 leading-relaxed font-mono">
+                            {mat.content}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 mt-3 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-3 text-[11px] text-neutral-500">
+                          <span title="Meta de WPM">
+                            Min:{' '}
+                            <strong className="text-neutral-800 dark:text-neutral-200">
+                              {mat.min_wpm || 20} WPM
+                            </strong>
+                          </span>
+                          <span title="Precisão mínima recomendada">
+                            Precisão:{' '}
+                            <strong className="text-neutral-800 dark:text-neutral-200">
+                              {mat.min_accuracy || 90}%
+                            </strong>
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isCurrent ? (
+                            <span className="text-[11px] font-extrabold text-violet-600 dark:text-violet-400 flex items-center gap-1">
+                              <span className="w-2 h-2 rounded-full bg-violet-600 animate-ping inline-block" />
+                              Ativa
+                            </span>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleSelectMaterial(mat.id)
+                              }}
+                              className="h-11 px-3 text-xs font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-950/60 rounded-xl"
+                            >
+                              <span>Praticar</span>
+                              <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
           {/* Breadcrumb e Info do Exercício */}
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 pt-2">
             <div className="text-xs font-bold text-violet-700 dark:text-violet-400 flex items-center gap-1.5">
               <span>{currentMaterial?.title || 'Manifesto — Por que existimos'}</span>
               <span className="text-neutral-400 font-normal">
@@ -1923,6 +2198,60 @@ export default function TypingLabPage() {
               </div>
             </div>
           )}
+
+          {/* RODAPÉ DO LAB DE DIGITAÇÃO: Callout "Precisa de ajuda?" + Botão "Voltar ao portal" */}
+          <footer className="mt-8 pt-6 border-t border-neutral-200 dark:border-neutral-800 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 sm:p-6 rounded-[20px] border-l-4 border-l-[#ec4899] bg-gradient-to-r from-pink-50/70 via-white to-purple-50/40 dark:from-pink-950/20 dark:via-neutral-900 dark:to-purple-950/20 border border-pink-100 dark:border-neutral-800 shadow-[0_4px_20px_-2px_rgba(236,72,153,0.12)]">
+              <div className="flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-pink-100 dark:bg-pink-950/60 text-pink-600 dark:text-pink-400 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-sm font-black text-pink-950 dark:text-pink-200">
+                      Precisa de ajuda?
+                    </h4>
+                    <span className="text-[10px] font-bold text-pink-600 dark:text-pink-400 bg-pink-100/70 dark:bg-pink-950/70 px-2 py-0.5 rounded-full border border-pink-200 dark:border-pink-900/50">
+                      ★ Planner 360
+                    </span>
+                  </div>
+                  <p className="text-xs text-neutral-600 dark:text-neutral-300 font-medium leading-relaxed max-w-xl">
+                    Posicione os dedos na Linha Guia (ASDF / JKLÇ), mantenha postura ereta e
+                    pratique 15 minutos ao dia. Se tiver dúvidas sobre os exercícios ou quiser apoio
+                    pedagógico, explore os canais da comunidade.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="min-h-[44px] px-4 rounded-xl text-xs font-bold gap-2 text-neutral-700 dark:text-neutral-200 border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
+                >
+                  <Link to="/comunidade/sala-de-aula">
+                    <BookOpen className="w-4 h-4 text-neutral-500" />
+                    <span>Ver Aulas</span>
+                  </Link>
+                </Button>
+
+                <Button
+                  asChild
+                  className="min-h-[44px] px-5 rounded-xl text-xs font-black gap-2 bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white shadow-md shadow-violet-500/20 transition"
+                >
+                  <Link to="/comunidade">
+                    <span>Voltar ao portal</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-between text-[11px] text-neutral-400 dark:text-neutral-500 gap-2 pb-2 px-1">
+              <span>MudarCurso CtLabs · Laboratório Prático de Digitação ABNT2</span>
+              <span>Constância desenvolve maestria · +35 XP por sessão concluída</span>
+            </div>
+          </footer>
         </main>
 
         {/* 3. SIDEBAR AO VIVO (Gamificação, Métricas, WPM médio e pico, Metas Diárias e Ranking da Turma - Colapsada em fullscreen) */}
