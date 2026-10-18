@@ -9,6 +9,7 @@ import {
   type ChatMessageRecord,
   ClassroomLessonRecord,
   CommentRecord,
+  type CommentStatus,
   EventRecord,
   GroupRecord,
   ImportantDateRecord,
