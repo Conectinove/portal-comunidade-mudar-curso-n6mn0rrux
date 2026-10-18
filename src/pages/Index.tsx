@@ -45,6 +45,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/contexts/AuthContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { useRealtime } from '@/hooks/use-realtime'
 import {
   claimMission,
@@ -295,6 +296,17 @@ export default function Index() {
   const navigate = useNavigate()
   const perms = getUserPermissions(user)
   const isAdminMaster = perms.isAdminMaster
+
+  usePageMeta({
+    title: 'Comunidade MudarCurso — Hub Principal & Experiência Gamificada',
+    description:
+      'Explore trilhas educacionais, ranking de alunos, materiais para download, missões semanais e salas de aula da Comunidade MudarCurso.',
+    canonicalUrl: '/comunidade',
+    breadcrumbs: [
+      { name: 'Início', path: '/' },
+      { name: 'Comunidade', path: '/comunidade' },
+    ],
+  })
 
   // Configuração persistente do painel da comunidade
   const [panelConfig, setPanelConfig] = useState<CommunityPanelConfig>(

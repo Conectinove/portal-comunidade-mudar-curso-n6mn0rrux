@@ -20,6 +20,7 @@ import { MemberAvatar, PageHeader, Surface } from '@/components/community/Commun
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { useAuth } from '@/contexts/AuthContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { useRealtime } from '@/hooks/use-realtime'
 import { cn } from '@/lib/utils'
 import { listChallengeHallOfFame, listUsers, listWeeklyQuizRanking } from '@/services/community'
@@ -38,6 +39,18 @@ export default function Ranking() {
   >('participar')
   const [guestDialogTitle, setGuestDialogTitle] = useState<string | undefined>()
   const [guestDialogDescription, setGuestDialogDescription] = useState<string | undefined>()
+
+  usePageMeta({
+    title: 'Comunidade MudarCurso — Ranking & Recordes',
+    description:
+      'Confira a classificação mensal e geral dos alunos, recordes de simulados e os maiores pontuadores de XP da Comunidade MudarCurso.',
+    canonicalUrl: '/comunidade/ranking',
+    breadcrumbs: [
+      { name: 'Início', path: '/' },
+      { name: 'Comunidade', path: '/comunidade' },
+      { name: 'Ranking', path: '/comunidade/ranking' },
+    ],
+  })
 
   const handleGuestAction = (
     title = 'Participe da Comunidade MudarCurso!',

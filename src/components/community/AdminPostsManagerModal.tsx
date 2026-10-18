@@ -43,10 +43,13 @@ import {
   listCommunities,
   pinPost,
   setHiddenPost,
+  updatePostRecord,
 } from '@/services/community'
+import { listThematicSeries } from '@/services/thematicSeries'
+import { Checkbox } from '@/components/ui/checkbox'
 import type { PostRecord } from '@/types/community'
 
-type StatusFilter = 'todos' | 'publicado' | 'pendente' | 'reprovado'
+type StatusFilter = 'todos' | 'publicado' | 'pendente' | 'reprovado' | 'rascunho'
 
 const PER_PAGE = 10
 
@@ -64,12 +67,16 @@ export function AdminPostsManagerModal({
 }: AdminPostsManagerModalProps) {
   const [posts, setPosts] = useState<PostRecord[]>([])
   const [communities, setCommunities] = useState<Array<{ id: string; label: string }>>([])
+  const [seriesList, setSeriesList] = useState<Array<{ id: string; title: string }>>([])
   const [loading, setLoading] = useState(false)
   const [workingId, setWorkingId] = useState<string | null>(null)
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos')
   const [communityFilter, setCommunityFilter] = useState('todos')
+  const [seriesFilter, setSeriesFilter] = useState('todos')
+  const [selectedPostIds, setSelectedPostIds] = useState<string[]>([])
+  const [batchActionLoading, setBatchActionLoading] = useState(false)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [totalItems, setTotalItems] = useState(0)
@@ -115,6 +122,17 @@ export function AdminPostsManagerModal({
         ),
       )
       .catch(() => {})
+
+    listThematicSeries()
+      .then((items) =>
+        setSeriesList(
+          items.map((s) => ({
+            id: s.id,
+            title: s.title,
+          })),
+        ),
+      )
+      .catch(() => {})
   }, [open])
 
   useEffect(() => {
@@ -130,8 +148,25 @@ export function AdminPostsManagerModal({
   const summary = useMemo(() => {
     const hidden = posts.filter((p) => p.hidden).length
     const pinned = posts.filter((p) => p.pin_to_top).length
-    return { hidden, pinned }
+    const publicados = posts.filter((p) => p.status === 'publicado').length
+    const pendentes = posts.filter((p) => p.status === 'pendente').length
+    const rascunhos = posts.filter((p) => p.status === 'rascunho').length
+    return { hidden, pinned, publicados, pendentes, rascunhos }
   }, [posts])
+
+  // Filtragem local por série temática quando selecionada
+  const filteredPosts = useMemo(() => {
+    if (seriesFilter === 'todos') return posts
+    const targetSeries = seriesList.find((s) => s.id === seriesFilter)
+    if (!targetSeries) return posts
+    const term = targetSeries.title.toLowerCase()
+    return posts.filter(
+      (p) =>
+        (p.title && p.title.toLowerCase().includes(term)) ||
+        (p.content && p.content.toLowerCase().includes(term)) ||
+        (p.slug && p.slug.toLowerCase().includes(targetSeries.id.toLowerCase())),
+    )
+  }, [posts, seriesFilter, seriesList])
 
   const refreshAfterChange = () => {
     loadPosts()
@@ -169,6 +204,95 @@ export function AdminPostsManagerModal({
       console.error(err)
     } finally {
       setWorkingId(null)
+    }
+  }
+
+  // Alternar status de publicação individual
+  const handleTogglePublish = async (post: PostRecord) => {
+    setWorkingId(post.id)
+    const nextStatus = post.status === 'publicado' ? 'rascunho' : 'publicado'
+    try {
+      const updated = await updatePostRecord(post.id, { status: nextStatus })
+      setPosts((current) =>
+        current.map((p) => (p.id === post.id ? { ...p, status: updated.status || nextStatus } : p)),
+      )
+      toast.success(
+        nextStatus === 'publicado'
+          ? 'Publicação marcada como publicada no feed! ✨'
+          : 'Publicação despublicada (alterada para rascunho).',
+      )
+      onPostsChanged?.()
+    } catch (err: any) {
+      toast.error(err?.message || 'Não foi possível alterar o status da publicação.')
+      console.error(err)
+    } finally {
+      setWorkingId(null)
+    }
+  }
+
+  // Ações em lote
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      setSelectedPostIds(filteredPosts.map((p) => p.id))
+    } else {
+      setSelectedPostIds([])
+    }
+  }
+
+  const handleToggleSelectPost = (postId: string, checked: boolean) => {
+    if (checked) {
+      setSelectedPostIds((prev) => [...prev, postId])
+    } else {
+      setSelectedPostIds((prev) => prev.filter((id) => id !== postId))
+    }
+  }
+
+  const handleBatchPublish = async (publish: boolean) => {
+    if (selectedPostIds.length === 0) return
+    setBatchActionLoading(true)
+    const targetStatus = publish ? 'publicado' : 'rascunho'
+    try {
+      await Promise.all(selectedPostIds.map((id) => updatePostRecord(id, { status: targetStatus })))
+      setPosts((current) =>
+        current.map((p) => (selectedPostIds.includes(p.id) ? { ...p, status: targetStatus } : p)),
+      )
+      toast.success(
+        publish
+          ? `${selectedPostIds.length} post(s) publicados com sucesso!`
+          : `${selectedPostIds.length} post(s) despublicados (rascunho).`,
+      )
+      setSelectedPostIds([])
+      onPostsChanged?.()
+    } catch (err) {
+      console.error('Erro na ação em lote de publicação:', err)
+      toast.error('Erro ao atualizar os posts em lote.')
+    } finally {
+      setBatchActionLoading(false)
+    }
+  }
+
+  const handleBatchDelete = async () => {
+    if (selectedPostIds.length === 0) return
+    if (
+      !window.confirm(
+        `Tem certeza que deseja excluir ${selectedPostIds.length} publicações selecionadas definitivamente?`,
+      )
+    ) {
+      return
+    }
+    setBatchActionLoading(true)
+    try {
+      await Promise.all(selectedPostIds.map((id) => deletePostAdmin(id)))
+      setPosts((current) => current.filter((p) => !selectedPostIds.includes(p.id)))
+      setTotalItems((prev) => Math.max(0, prev - selectedPostIds.length))
+      toast.success(`${selectedPostIds.length} publicações excluídas definitivamente!`)
+      setSelectedPostIds([])
+      onPostsChanged?.()
+    } catch (err) {
+      console.error('Erro na exclusão em lote:', err)
+      toast.error('Erro ao excluir posts em lote.')
+    } finally {
+      setBatchActionLoading(false)
     }
   }
 
@@ -251,8 +375,25 @@ export function AdminPostsManagerModal({
             </div>
           </div>
 
-          {/* Filtros */}
-          <div className="grid gap-2 border-b border-violet-100 bg-card px-4 sm:px-6 py-3 dark:border-white/10 sm:grid-cols-[1fr_auto_auto] shrink-0">
+          {/* Barra de Contadores e Resumo Rápido */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-violet-100/70 bg-violet-50/40 px-4 sm:px-6 py-2.5 text-xs font-bold dark:border-white/10 dark:bg-black/20 shrink-0">
+            <span className="text-muted-foreground">Filtros rápidos:</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              {summary.publicados} publicados
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-black text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+              {summary.pendentes} pendentes
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+              {summary.rascunhos} rascunhos / {summary.hidden} ocultos
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-black text-violet-800 dark:bg-violet-950 dark:text-violet-300">
+              📌 {summary.pinned} fixados
+            </span>
+          </div>
+
+          {/* Filtros: Busca + Status + Comunidade + Série Temática */}
+          <div className="grid gap-2 border-b border-violet-100 bg-card px-4 sm:px-6 py-3 dark:border-white/10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 shrink-0">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -263,18 +404,19 @@ export function AdminPostsManagerModal({
               />
             </div>
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-              <SelectTrigger className="h-9 rounded-xl text-xs font-bold w-full sm:w-44">
+              <SelectTrigger className="h-9 rounded-xl text-xs font-bold w-full">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="todos">Todos os status</SelectItem>
                 <SelectItem value="publicado">Publicado</SelectItem>
                 <SelectItem value="pendente">Pendente</SelectItem>
+                <SelectItem value="rascunho">Rascunho / Despublicado</SelectItem>
                 <SelectItem value="reprovado">Reprovado</SelectItem>
               </SelectContent>
             </Select>
             <Select value={communityFilter} onValueChange={setCommunityFilter}>
-              <SelectTrigger className="h-9 rounded-xl text-xs font-bold w-full sm:w-52">
+              <SelectTrigger className="h-9 rounded-xl text-xs font-bold w-full">
                 <SelectValue placeholder="Comunidade" />
               </SelectTrigger>
               <SelectContent>
@@ -286,24 +428,90 @@ export function AdminPostsManagerModal({
                 ))}
               </SelectContent>
             </Select>
+            <Select value={seriesFilter} onValueChange={setSeriesFilter}>
+              <SelectTrigger className="h-9 rounded-xl text-xs font-bold w-full">
+                <SelectValue placeholder="Série temática" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todas as séries</SelectItem>
+                {seriesList.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
+
+          {/* Barra de Ações em Lote */}
+          {filteredPosts.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-100 bg-muted/20 px-4 sm:px-6 py-2 dark:border-white/10 shrink-0">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="select-all-posts"
+                  checked={
+                    selectedPostIds.length > 0 && selectedPostIds.length === filteredPosts.length
+                  }
+                  onCheckedChange={handleSelectAll}
+                />
+                <label
+                  htmlFor="select-all-posts"
+                  className="text-xs font-bold text-foreground cursor-pointer select-none"
+                >
+                  Selecionar todos ({selectedPostIds.length}/{filteredPosts.length})
+                </label>
+              </div>
+
+              {selectedPostIds.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={batchActionLoading}
+                    onClick={() => handleBatchPublish(true)}
+                    className="h-7 rounded-lg text-[11px] font-black bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                  >
+                    <Eye className="h-3 w-3" /> Publicar ({selectedPostIds.length})
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={batchActionLoading}
+                    onClick={() => handleBatchPublish(false)}
+                    className="h-7 rounded-lg text-[11px] font-black bg-amber-600 hover:bg-amber-700 text-white gap-1"
+                  >
+                    <EyeOff className="h-3 w-3" /> Despublicar ({selectedPostIds.length})
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={batchActionLoading}
+                    onClick={handleBatchDelete}
+                    className="h-7 rounded-lg text-[11px] font-black bg-rose-600 hover:bg-rose-700 text-white gap-1"
+                  >
+                    <Trash2 className="h-3 w-3" /> Excluir ({selectedPostIds.length})
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Lista */}
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3">
-            {loading && posts.length === 0 ? (
+            {loading && filteredPosts.length === 0 ? (
               <div className="grid min-h-40 place-items-center">
                 <LoaderCircle className="h-6 w-6 animate-spin text-violet-600" />
               </div>
-            ) : posts.length === 0 ? (
+            ) : filteredPosts.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-violet-200 p-10 text-center dark:border-white/10">
                 <LayoutGrid className="mx-auto h-8 w-8 text-violet-400" />
                 <h4 className="mt-2 text-sm font-black text-foreground">Nenhum post encontrado</h4>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Ajuste a busca ou os filtros de status e comunidade.
+                  Ajuste a busca ou os filtros de status, comunidade e série temática.
                 </p>
               </div>
             ) : (
-              posts.map((post) => {
+              filteredPosts.map((post) => {
                 const author = post.expand?.author
                 const community = post.expand?.community
                 const thumb = post.image
@@ -311,16 +519,28 @@ export function AdminPostsManagerModal({
                   : post.cover_image || post.og_image || ''
                 const isWorking = workingId === post.id
                 const title = post.title || (post.content || '').slice(0, 70) || '(sem título)'
+                const isSelected = selectedPostIds.includes(post.id)
                 return (
                   <div
                     key={post.id}
                     className={`rounded-2xl border p-3.5 shadow-2xs transition sm:p-4 ${
-                      post.hidden
-                        ? 'border-amber-300/70 bg-amber-50/40 dark:border-amber-900/50 dark:bg-amber-950/20'
-                        : 'border-violet-100 bg-white/70 hover:border-violet-300 dark:border-white/10 dark:bg-black/20'
+                      isSelected
+                        ? 'border-violet-500 bg-violet-50/50 dark:border-violet-400 dark:bg-violet-950/20'
+                        : post.hidden
+                          ? 'border-amber-300/70 bg-amber-50/40 dark:border-amber-900/50 dark:bg-amber-950/20'
+                          : 'border-violet-100 bg-white/70 hover:border-violet-300 dark:border-white/10 dark:bg-black/20'
                     } ${post.pin_to_top ? 'ring-1 ring-violet-300' : ''}`}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start gap-3">
+                      {/* Checkbox de seleção */}
+                      <div className="pt-1">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={(c) => handleToggleSelectPost(post.id, Boolean(c))}
+                          aria-label={`Selecionar post ${title}`}
+                        />
+                      </div>
+
                       {/* Miniatura */}
                       {thumb ? (
                         <img
@@ -353,7 +573,7 @@ export function AdminPostsManagerModal({
                                 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                                 : post.status === 'pendente'
                                   ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                                  : 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                             }`}
                           >
                             {post.status || 'publicado'}
@@ -400,6 +620,28 @@ export function AdminPostsManagerModal({
                           className="h-8 rounded-xl bg-violet-600 px-3 text-[11px] font-black text-white hover:bg-violet-700 gap-1"
                         >
                           <FileEdit className="h-3.5 w-3.5" /> Editar
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isWorking}
+                          onClick={() => handleTogglePublish(post)}
+                          className={`h-8 rounded-xl px-2.5 text-[11px] font-bold gap-1 ${
+                            post.status === 'publicado'
+                              ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30'
+                              : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
+                          }`}
+                        >
+                          {post.status === 'publicado' ? (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" /> Despublicar
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="h-3.5 w-3.5" /> Publicar
+                            </>
+                          )}
                         </Button>
                         <Button
                           type="button"

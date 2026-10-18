@@ -3,8 +3,8 @@ import { useEffect } from 'react'
 
 export default function SitemapRedirect() {
   useEffect(() => {
-    const baseUrl = import.meta.env.VITE_POCKETBASE_URL || ''
-    window.location.href = `${baseUrl}/backend/v1/sitemap.xml`
+    // Redireciona para o sitemap XML estático da raiz ou backend
+    window.location.href = '/sitemap.xml'
   }, [])
 
   return (

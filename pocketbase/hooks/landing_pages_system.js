@@ -494,14 +494,20 @@ routerAdd('GET', '/backend/v1/sitemap.xml', (e) => {
     let xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
     xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
 
-    // Páginas institucionais fixas
+    // Páginas institucionais fixas e hubs da comunidade
     const staticRoutes = [
       { loc: '/', priority: '1.0', changefreq: 'daily' },
+      { loc: '/comunidade', priority: '0.95', changefreq: 'daily' },
+      { loc: '/comunidade/feed', priority: '0.9', changefreq: 'always' },
+      { loc: '/comunidade/sala-de-aula', priority: '0.85', changefreq: 'daily' },
+      { loc: '/comunidade/ranking', priority: '0.8', changefreq: 'daily' },
+      { loc: '/comunidade/carreiras', priority: '0.8', changefreq: 'weekly' },
+      { loc: '/comunidade/series', priority: '0.8', changefreq: 'weekly' },
       { loc: '/catalogo', priority: '0.9', changefreq: 'daily' },
-      { loc: '/carreiras', priority: '0.8', changefreq: 'weekly' },
-      { loc: '/certificados', priority: '0.7', changefreq: 'monthly' },
+      { loc: '/quiz-carreira', priority: '0.7', changefreq: 'monthly' },
+      { loc: '/validar', priority: '0.6', changefreq: 'monthly' },
+      { loc: '/typing-lab', priority: '0.6', changefreq: 'monthly' },
     ]
-
     for (const r of staticRoutes) {
       xml += '  <url>\n'
       xml += '    <loc>' + domain + r.loc + '</loc>\n'

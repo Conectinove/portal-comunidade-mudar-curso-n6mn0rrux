@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+
+# Arquivos de índice e sitemaps
+Sitemap: https://www.mudarcurso.com.br/sitemap.xml
+Sitemap: https://www.mudarcurso.com.br/backend/v1/sitemap.xml
+
+# Proibir rastreamento de rotas administrativas e restritas
+Disallow: /comunidade/admin
+Disallow: /admin/
+Disallow: /gestao
+Disallow: /comunidade/gestao
+Disallow: /comunidade/configuracoes
+Disallow: /comunidade/minha-conta
+Disallow: /minha-conta
+Disallow: /backend/
+Disallow: /api/

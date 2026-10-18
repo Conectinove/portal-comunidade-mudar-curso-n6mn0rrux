@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Confetti, LoadingState } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { cn } from '@/lib/utils'
 import {
   createCertificate,
@@ -53,6 +54,18 @@ export default function SalaDeAula() {
   const isAdmin = canManageCourse
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+
+  usePageMeta({
+    title: 'Comunidade MudarCurso — Sala de Aula & Trilhas de Aprendizagem',
+    description:
+      'Acesse suas aulas, módulos interativos, materiais de estudo e acompanhe seu progresso de aprendizagem na Sala de Aula MudarCurso.',
+    canonicalUrl: '/comunidade/sala-de-aula',
+    breadcrumbs: [
+      { name: 'Início', path: '/' },
+      { name: 'Comunidade', path: '/comunidade' },
+      { name: 'Sala de Aula', path: '/comunidade/sala-de-aula' },
+    ],
+  })
 
   // Controle de Visualização: 'tracks' (Trilhas de Aprendizagem com IA), 'modern' (Módulos), 'excel' ou 'all'
   const [viewMode, setViewMode] = useState<'tracks' | 'modern' | 'excel' | 'all'>('modern')

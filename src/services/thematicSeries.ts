@@ -178,6 +178,16 @@ export async function updateThematicSeries(
 }
 
 /**
+ * Alternar status de publicação da série temática (publicar / despublicar)
+ */
+export async function togglePublishThematicSeries(
+  id: string,
+  published: boolean,
+): Promise<ThematicSeriesRecord> {
+  return pb.collection('thematic_series').update<ThematicSeriesRecord>(id, { published })
+}
+
+/**
  * Excluir série temática
  */
 export async function deleteThematicSeries(id: string): Promise<boolean> {

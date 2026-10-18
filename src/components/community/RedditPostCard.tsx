@@ -133,7 +133,10 @@ export function RedditPostCard({
 
   // Ações de Admin Master
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [commentToDelete, setCommentToDelete] = useState<{ id: string; text?: string } | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isDeletingComment, setIsDeletingComment] = useState(false)
+  const [isTogglingPublish, setIsTogglingPublish] = useState(false)
   const [isTogglingPin, setIsTogglingPin] = useState(false)
 
   const handleVote = async (direction: 'up' | 'down') => {
@@ -304,20 +307,30 @@ export function RedditPostCard({
     }
   }
 
-  const handleDeleteComment = async (commentId: string) => {
+  const requestDeleteComment = (commentId: string, textSnippet?: string) => {
+    setCommentToDelete({ id: commentId, text: textSnippet })
+  }
+
+  const handleConfirmDeleteComment = async () => {
+    if (!commentToDelete) return
+    const commentId = commentToDelete.id
+    setIsDeletingComment(true)
     setModifyingCommentId(commentId)
     try {
       const ok = await deleteCommentRecord(commentId)
       if (ok) {
         setComments((prev) => prev.filter((c) => c.id !== commentId && c.parent !== commentId))
         onChange({ ...post, comments_count: Math.max(0, (post.comments_count || 1) - 1) })
-        toast.success('Comentário excluído.')
+        toast.success('Comentário excluído com sucesso.')
+        setCommentToDelete(null)
       } else {
         toast.error('Não foi possível excluir o comentário.')
       }
-    } catch {
-      toast.error('Erro ao excluir comentário.')
+    } catch (err: any) {
+      console.error('Erro ao excluir comentário:', err)
+      toast.error(err?.message || 'Erro ao excluir comentário.')
     } finally {
+      setIsDeletingComment(false)
       setModifyingCommentId(null)
     }
   }
@@ -360,7 +373,7 @@ export function RedditPostCard({
     setIsTogglingPin(true)
     const nextPin = !post.pin_to_top
     try {
-      const updated = await pinPost(post.id, nextPin)
+      await pinPost(post.id, nextPin)
       onChange({ ...post, pin_to_top: nextPin })
       toast.success(
         nextPin ? 'Publicação fixada no topo do Feed! 📌' : 'Publicação desafixada do topo.',
@@ -370,6 +383,27 @@ export function RedditPostCard({
       toast.error('Não foi possível alterar a fixação do post.')
     } finally {
       setIsTogglingPin(false)
+    }
+  }
+
+  // Alternar status de publicação (Publicar / Despublicar post) - exclusivo admin_master
+  const handleTogglePublishPost = async () => {
+    if (!isAdminMaster || isTogglingPublish) return
+    setIsTogglingPublish(true)
+    const nextStatus = post.status === 'publicado' ? 'rascunho' : 'publicado'
+    try {
+      const updated = await updatePostRecord(post.id, { status: nextStatus })
+      onChange({ ...post, status: updated.status || nextStatus })
+      toast.success(
+        nextStatus === 'publicado'
+          ? 'Publicação marcada como publicada no Feed! ✨'
+          : 'Publicação despublicada (alterada para rascunho).',
+      )
+    } catch (err: any) {
+      console.error('Erro ao alternar status do post:', err)
+      toast.error(err?.message || 'Não foi possível alterar o status da publicação.')
+    } finally {
+      setIsTogglingPublish(false)
     }
   }
 
@@ -539,6 +573,25 @@ export function RedditPostCard({
                     <Edit3 className="h-3.5 w-3.5 text-violet-600" />
                     Editar publicação
                   </DropdownMenuItem>
+                  {isAdminMaster && (
+                    <DropdownMenuItem
+                      onClick={handleTogglePublishPost}
+                      disabled={isTogglingPublish}
+                      className="text-xs font-bold gap-2 cursor-pointer"
+                    >
+                      {post.status === 'publicado' ? (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5 text-amber-500" />
+                          Despublicar post
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="h-3.5 w-3.5 text-emerald-600" />
+                          Publicar no Feed
+                        </>
+                      )}
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem
                     onClick={handleTogglePin}
                     disabled={isTogglingPin}
@@ -885,13 +938,13 @@ export function RedditPostCard({
                               )}
                               <button
                                 type="button"
-                                onClick={() => handleDeleteComment(item.id)}
-                                disabled={modifyingCommentId === item.id}
+                                onClick={() => requestDeleteComment(comment.id, comment.content)}
+                                disabled={modifyingCommentId === comment.id}
                                 className="p-1 text-muted-foreground hover:text-red-600 rounded transition"
-                                title="Excluir comentário"
+                                title="Excluir comentário (com confirmação)"
                               >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>{' '}
                             </div>
                           )}
                         </div>
@@ -991,10 +1044,10 @@ export function RedditPostCard({
                                     )}
                                     <button
                                       type="button"
-                                      onClick={() => handleDeleteComment(reply.id)}
+                                      onClick={() => requestDeleteComment(reply.id, reply.content)}
                                       disabled={modifyingCommentId === reply.id}
                                       className="p-0.5 text-muted-foreground hover:text-red-600 rounded transition"
-                                      title="Excluir resposta"
+                                      title="Excluir resposta (com confirmação)"
                                     >
                                       <Trash2 className="h-3 w-3" />
                                     </button>
@@ -1076,6 +1129,52 @@ export function RedditPostCard({
         customDescription={`Para ${guestActionText}, votar e participar das conversas da Comunidade MudarCurso, crie sua conta gratuita em poucos segundos.`}
         actionLabel={guestActionText}
       />
+
+      {/* Confirmação de Exclusão de Comentário (Admin Master / Autor) */}
+      <AlertDialog
+        open={Boolean(commentToDelete)}
+        onOpenChange={(open) => !open && setCommentToDelete(null)}
+      >
+        <AlertDialogContent className="rounded-3xl max-w-md p-6">
+          <AlertDialogHeader>
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400 mb-2">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <AlertDialogTitle className="text-lg font-black text-foreground">
+              Excluir comentário?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Tem certeza que deseja excluir permanentemente este comentário? Ele será removido do
+              banco de dados e do feed. Não será possível desfazer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-4 gap-2 sm:gap-2">
+            <AlertDialogCancel
+              disabled={isDeletingComment}
+              className="rounded-full text-xs font-bold"
+            >
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                handleConfirmDeleteComment()
+              }}
+              disabled={isDeletingComment}
+              className="rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-black"
+            >
+              {isDeletingComment ? (
+                <>
+                  <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  Excluindo...
+                </>
+              ) : (
+                'Sim, excluir comentário'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Confirmação de Exclusão (Admin Master) */}
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>

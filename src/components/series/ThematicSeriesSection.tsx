@@ -3,9 +3,23 @@ import { ThematicSeriesRecord, SeriesArticleItem } from '@/types/thematicSeries'
 import {
   listThematicSeries,
   getSeriesImageUrl,
+  publishSeriesToFeed,
+  togglePublishThematicSeries,
+  deleteThematicSeries,
   SERIES_CATEGORIES,
   SERIES_LEVELS,
 } from '@/services/thematicSeries'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Eye, EyeOff, Trash2 } from 'lucide-react'
 import { GeneratorSeriesModal } from './GeneratorSeriesModal'
 import { EditSeriesModal } from './EditSeriesModal'
 import { Button } from '@/components/ui/button'
@@ -81,8 +95,12 @@ const CARD_GRADIENT_STYLES: Record<number, { bgClass: string; badgeBg: string }>
 export function ThematicSeriesSection({ isPublicView = false }: { isPublicView?: boolean }) {
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin' || user?.role === 'admin_master'
+  const isAdminMaster = user?.role === 'admin_master'
 
   const [seriesList, setSeriesList] = useState<ThematicSeriesRecord[]>([])
+  const [seriesToDelete, setSeriesToDelete] = useState<ThematicSeriesRecord | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [categoryFilter, setCategoryFilter] = useState('todos')
   const [levelFilter, setLevelFilter] = useState('todos')
@@ -149,6 +167,47 @@ export function ThematicSeriesSection({ isPublicView = false }: { isPublicView?:
       toast.success(`Série "${series.title}" publicada no feed com capa procedural de IA!`)
     } catch {
       toast.error('Erro ao publicar série no feed.')
+    }
+  }
+
+  // Alternar publicação (Publicar / Despublicar) - exclusivo admin_master
+  const handleTogglePublish = async (series: ThematicSeriesRecord) => {
+    const nextPublished = !series.published
+    setTogglingId(series.id)
+    try {
+      await togglePublishThematicSeries(series.id, nextPublished)
+      setSeriesList((current) =>
+        current.map((item) =>
+          item.id === series.id ? { ...item, published: nextPublished } : item,
+        ),
+      )
+      toast.success(
+        nextPublished
+          ? `Série "${series.title}" publicada com sucesso!`
+          : `Série "${series.title}" despublicada (em rascunho).`,
+      )
+    } catch (err: any) {
+      console.error('Erro ao alternar publicação da série:', err)
+      toast.error(err?.message || 'Não foi possível alterar o status de publicação da série.')
+    } finally {
+      setTogglingId(null)
+    }
+  }
+
+  // Confirmar exclusão da série - exclusivo admin_master
+  const handleConfirmDelete = async () => {
+    if (!seriesToDelete) return
+    setIsDeleting(true)
+    try {
+      await deleteThematicSeries(seriesToDelete.id)
+      setSeriesList((current) => current.filter((item) => item.id !== seriesToDelete.id))
+      toast.success(`Série "${seriesToDelete.title}" excluída com sucesso!`)
+      setSeriesToDelete(null)
+    } catch (err: any) {
+      console.error('Erro ao excluir série temática:', err)
+      toast.error(err?.message || 'Não foi possível excluir a série temática.')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -246,8 +305,47 @@ export function ThematicSeriesSection({ isPublicView = false }: { isPublicView?:
                 backgroundPosition: 'center',
               }}
             >
-              {/* Chip no canto superior direito: "✏️ Edição avançada" */}
+              {/* Chip no canto superior direito: "✏️ Edição avançada" + Controles Admin Master */}
               <div className="absolute top-5 right-5 sm:top-6 sm:right-6 flex items-center gap-2">
+                {/* Moderação Avançada Admin Master */}
+                {isAdminMaster && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={togglingId === featuredSeries.id}
+                      onClick={() => handleTogglePublish(featuredSeries)}
+                      title={featuredSeries.published ? 'Despublicar série' : 'Publicar série'}
+                      className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black transition-colors shadow-xs backdrop-blur-md ${
+                        featuredSeries.published
+                          ? 'bg-emerald-500/80 hover:bg-emerald-600 text-white'
+                          : 'bg-amber-500/80 hover:bg-amber-600 text-white'
+                      }`}
+                    >
+                      {featuredSeries.published ? (
+                        <>
+                          <Eye className="w-3 h-3" />
+                          <span className="hidden sm:inline">Publicada</span>
+                        </>
+                      ) : (
+                        <>
+                          <EyeOff className="w-3 h-3" />
+                          <span className="hidden sm:inline">Despublicada</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSeriesToDelete(featuredSeries)}
+                      title="Excluir série (Admin Master)"
+                      className="flex items-center gap-1 bg-rose-600/80 hover:bg-rose-700 backdrop-blur-md rounded-full px-2.5 py-1 text-[11px] font-black text-white transition-colors shadow-xs"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span className="hidden sm:inline">Excluir</span>
+                    </button>
+                  </>
+                )}
+
                 {isAdmin && (
                   <button
                     type="button"
@@ -378,6 +476,36 @@ export function ThematicSeriesSection({ isPublicView = false }: { isPublicView?:
                         <span />
                       )}
                       <div className="flex items-center gap-1">
+                        {/* Ações de Moderação Admin Master no Card */}
+                        {isAdminMaster && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={togglingId === item.id}
+                              onClick={() => handleTogglePublish(item)}
+                              title={item.published ? 'Despublicar série' : 'Publicar série'}
+                              className={`p-1 rounded-md text-[10px] text-white transition ${
+                                item.published
+                                  ? 'bg-emerald-600/80 hover:bg-emerald-700'
+                                  : 'bg-amber-600/80 hover:bg-amber-700 ring-1 ring-white/50'
+                              }`}
+                            >
+                              {item.published ? (
+                                <Eye className="w-3 h-3" />
+                              ) : (
+                                <EyeOff className="w-3 h-3" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSeriesToDelete(item)}
+                              className="p-1 rounded-md bg-rose-600/80 hover:bg-rose-700 text-white text-[10px] transition"
+                              title="Excluir série"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(item)}
@@ -465,6 +593,38 @@ export function ThematicSeriesSection({ isPublicView = false }: { isPublicView?:
           loadSeries()
         }}
       />
+
+      {/* CONFIRMAÇÃO DE EXCLUSÃO DE SÉRIE TEMÁTICA (EXCLUSIVO ADMIN MASTER) */}
+      <AlertDialog
+        open={Boolean(seriesToDelete)}
+        onOpenChange={(open) => !open && setSeriesToDelete(null)}
+      >
+        <AlertDialogContent className="rounded-2xl border-rose-200">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-rose-600 flex items-center gap-2">
+              <Trash2 className="w-5 h-5" />
+              Excluir Série Temática?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm">
+              Você está prestes a excluir permanentemente a série temática{' '}
+              <strong className="text-foreground">"{seriesToDelete?.title}"</strong>. Essa ação
+              removerá a série e seus artigos associados da visualização e do banco de dados.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting} className="rounded-xl">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDeleting}
+              onClick={handleConfirmDelete}
+              className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold"
+            >
+              {isDeleting ? 'Excluindo…' : 'Sim, excluir série'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

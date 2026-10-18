@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { NewsletterBand } from '@/components/common/NewsletterBand'
 import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { ThematicSeriesRecord } from '@/types/thematicSeries'
 import { listThematicSeries } from '@/services/thematicSeries'
 import {
@@ -73,6 +74,22 @@ export const CoursePublicLandingView: React.FC = () => {
 
   // FAQ State
   const [expandedFaqIndex, setExpandedFaqIndex] = useState<number | null>(0)
+
+  usePageMeta({
+    title: course?.title
+      ? `${course.title} · Curso Oficial MudarCurso`
+      : 'Curso Profissionalizante · MudarCurso',
+    description:
+      course?.description ||
+      'Formação profissional prática com certificação oficial reconhecida, exercícios e professor com IA na Comunidade MudarCurso.',
+    canonicalUrl: `/curso/${effectiveSlug}`,
+    ogType: 'article',
+    breadcrumbs: [
+      { name: 'Início', path: '/' },
+      { name: 'Catálogo', path: '/catalogo' },
+      { name: course?.title || effectiveSlug, path: `/curso/${effectiveSlug}` },
+    ],
+  })
 
   // Carrega dados do curso, customização e aulas
   useEffect(() => {

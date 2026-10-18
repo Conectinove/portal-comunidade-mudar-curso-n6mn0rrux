@@ -36,6 +36,7 @@ import { RedditPostCard } from '@/components/community/RedditPostCard'
 import { RedditRecentPostsSidebar } from '@/components/community/RedditRecentPostsSidebar'
 import { FeedPortfolioCard } from '@/components/community/FeedPortfolioCard'
 import { useAuth } from '@/contexts/AuthContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { useRealtime } from '@/hooks/use-realtime'
 import { getUserPermissions } from '@/lib/roles'
 import {
@@ -67,6 +68,20 @@ export default function Feed() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+
+  usePageMeta({
+    title: 'Comunidade MudarCurso — Feed',
+    description:
+      'Acompanhe as publicações, séries temáticas práticas, dicas de carreira e novidades dos membros da Comunidade MudarCurso.',
+    canonicalUrl: '/comunidade/feed',
+    keywords:
+      'comunidade mudarcurso, feed educacional, séries temáticas, cursos práticos, mercado de trabalho',
+    breadcrumbs: [
+      { name: 'Início', path: '/' },
+      { name: 'Comunidade', path: '/comunidade' },
+      { name: 'Feed', path: '/comunidade/feed' },
+    ],
+  })
 
   // Modais
   const [createModalOpen, setCreateModalOpen] = useState(false)
