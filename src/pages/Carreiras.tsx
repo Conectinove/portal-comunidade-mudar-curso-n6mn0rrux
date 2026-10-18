@@ -265,13 +265,19 @@ export default function Carreiras() {
             </div>
           </div>
 
-          {/* Quick Stats Vivos na Mesma Linha */}
+          {/* Quick Stats Vivos na Mesma Linha + Botão Quiz */}
           <div className="flex items-center gap-1.5 self-start sm:self-center shrink-0 flex-wrap">
+            <Link to="/quiz-carreira">
+              <Button
+                size="sm"
+                className="h-8 rounded-xl bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white font-bold text-xs shadow-xs gap-1.5"
+              >
+                <Sparkles className="h-3 w-3" />
+                <span>Quiz Vocacional</span>
+              </Button>
+            </Link>
             <span className="inline-flex items-center gap-1 rounded-xl bg-violet-50/90 dark:bg-violet-950/60 border border-violet-200/60 dark:border-violet-800 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:text-violet-300 shadow-2xs">
-              <Briefcase className="h-3 w-3" /> {totalProfissoes} vagas/carreiras
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-xl bg-fuchsia-50/90 dark:bg-fuchsia-950/60 border border-fuchsia-200/60 dark:border-fuchsia-800 px-2.5 py-1 text-[11px] font-bold text-fuchsia-700 dark:text-fuchsia-300 shadow-2xs">
-              <Layers className="h-3 w-3" /> {totalTrilhasDisponiveis} trilhas
+              <Briefcase className="h-3 w-3" /> {totalProfissoes} carreiras
             </span>
             <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 shadow-2xs">
               <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />

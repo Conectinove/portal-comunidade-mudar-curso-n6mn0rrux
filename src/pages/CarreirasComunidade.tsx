@@ -134,18 +134,20 @@ export const CarreirasComunidadePage: React.FC = () => {
             Explore funções, salários, habilidades necessárias e trilhas de formação para
             transformar sua paixão em profissão.
           </p>
-          <div className="flex flex-wrap items-center gap-4 pt-2">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-background/80 border border-border/80 text-sm font-semibold shadow-2xs">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <Button
+              size="default"
+              onClick={() => navigate('/quiz-carreira')}
+              className="gap-2 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white font-bold shadow-md shadow-violet-500/20 rounded-xl"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Fazer o Quiz de Carreira</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-background/80 border border-border/80 text-xs sm:text-sm font-semibold shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>Carreiras: 114 Profissões mapeadas</span>
             </div>
-            <Link
-              to="/quiz-carreira"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
-            >
-              Não sabe por onde começar? Faça o Quiz de Carreira
-              <ArrowRight className="w-4 h-4" />
-            </Link>
           </div>
         </div>
       </div>

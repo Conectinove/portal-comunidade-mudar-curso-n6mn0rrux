@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T05:39:37.088Z",
+  "generatedAt": "2026-10-18T05:51:12.244Z",
   "collections": [
     {
       "name": "users",
@@ -856,7 +856,7 @@
       "apiRules": {
         "list": "",
         "view": "",
-        "create": null,
+        "create": "@request.auth.id != '' && user = @request.auth.id",
         "update": null,
         "delete": null
       },
@@ -9629,6 +9629,81 @@
         "CREATE INDEX idx_careers_area ON careers (area)",
         "CREATE INDEX idx_careers_level ON careers (level)",
         "CREATE INDEX idx_careers_featured ON careers (featured)"
+      ]
+    },
+    {
+      "name": "career_quiz_results",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
+        "view": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
+        "delete": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "dominant_area",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "dominant_area_emoji",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_scores",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "answers",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "top_areas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "suggested_career_slugs",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_career_quiz_user ON career_quiz_results (user)",
+        "CREATE INDEX idx_career_quiz_dominant ON career_quiz_results (dominant_area)",
+        "CREATE INDEX idx_career_quiz_created ON career_quiz_results (created DESC)"
       ]
     }
   ]

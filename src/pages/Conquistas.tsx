@@ -81,6 +81,14 @@ const defaultAchievements: DefaultAchievementItem[] = [
     condition: 'Visitar as áreas principais do portal',
     icon: '🧭',
   },
+  {
+    key: 'quiz_carreira_concluido',
+    label: 'Explorador Vocacional',
+    xp_reward: 25,
+    description: 'Descubra seus talentos e encontre suas áreas criativas no Quiz de Carreira.',
+    condition: 'Concluir o Quiz de Carreira oficial do portal',
+    icon: '✨',
+  },
 ]
 
 const badgeDetails: DefaultBadgeItem[] = [
