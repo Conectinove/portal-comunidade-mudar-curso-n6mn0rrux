@@ -2962,6 +2962,17 @@ export default function Gestao() {
         onClassUpdated={(updated) => {
           setClasses((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
         }}
+        onClassDeleted={(deletedId) => {
+          setClasses((prev) => {
+            const nextClasses = prev.filter((c) => c.id !== deletedId)
+            // Se a turma deletada era a ativa, seleciona a próxima disponível
+            if (selectedClassId === deletedId) {
+              const nextActive = nextClasses[0]?.id || ''
+              setSelectedClassId(nextActive)
+            }
+            return nextClasses
+          })
+        }}
       />
     </div>
   )
