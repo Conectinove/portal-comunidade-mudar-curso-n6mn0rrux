@@ -639,7 +639,7 @@ export function CourseSettingsModal({
 
   // Detecta a trilha recomendada com base no título e slug do curso
   const suggestedTrack = useMemo(() => {
-    const text = `${settings.title || ''} ${courseSlug || ''}`.toLowerCase()
+    const text = `${effectiveSettings?.title || ''} ${effectiveCourseSlug || ''}`.toLowerCase()
     for (const track of TRACK_IDENTITIES) {
       if (track.keywords.some((kw) => text.includes(kw))) {
         return track
@@ -647,7 +647,7 @@ export function CourseSettingsModal({
     }
     // Demais cursos: Metodologia / Rotina (Quicksand + #8b5cf6)
     return TRACK_IDENTITIES[4]
-  }, [settings.title, courseSlug])
+  }, [effectiveSettings?.title, effectiveCourseSlug])
 
   const handleApplyTrackIdentity = () => {
     setAccentColor(suggestedTrack.accent)
@@ -772,9 +772,9 @@ export function CourseSettingsModal({
               <div className="p-4 rounded-xl border border-border bg-card/70">
                 <UniversalOnboardingConfig
                   scopeType="course"
-                  scopeId={courseSlug || 'domine-informatica'}
-                  scopeTitle={settings.title || 'Curso'}
-                  scopeSubtitle={settings.subtitle || 'Formação Completa'}
+                  scopeId={effectiveCourseSlug || 'domine-informatica'}
+                  scopeTitle={effectiveSettings?.title || 'Curso'}
+                  scopeSubtitle={effectiveSettings?.subtitle || 'Formação Completa'}
                 />
               </div>
             </TabsContent>
@@ -1066,7 +1066,7 @@ export function CourseSettingsModal({
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end p-2">
                         <span className="text-[10px] text-white/90 font-medium truncate">
-                          {settings.title}
+                          {effectiveSettings?.title || 'Curso'}
                         </span>
                       </div>
                     </div>
