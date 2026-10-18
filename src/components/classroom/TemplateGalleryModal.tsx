@@ -31,7 +31,7 @@ import {
   type ModuleTemplateRecord,
 } from '@/services/templatesService'
 import { useAuth } from '@/contexts/AuthContext'
-import { toast } from '@/hooks/use-toast'
+import { useToast } from '@/hooks/use-toast'
 
 interface TemplateGalleryModalProps {
   open: boolean
@@ -50,6 +50,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   onSelectModuleTemplate,
   onCreateBlank,
 }) => {
+  const { toast } = useToast()
   const { user } = useAuth()
   const isAdminMaster = user?.role === 'admin_master'
 
@@ -80,7 +81,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
       }
     } catch (err) {
       console.error('Erro ao buscar templates:', err)
-      toast.error('Erro ao carregar a biblioteca de templates.')
+      toast({
+        title: 'Erro ao carregar modelos',
+        description: 'Não foi possível carregar a biblioteca de templates.',
+        variant: 'destructive',
+      })
     } finally {
       setLoading(false)
     }
@@ -109,10 +114,17 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
       if (previewItem?.id === id) {
         setPreviewItem(null)
       }
-      toast.success('Template removido com sucesso!')
+      toast({
+        title: 'Modelo removido',
+        description: 'Template removido da biblioteca com sucesso.',
+      })
     } catch (err) {
       console.error('Erro ao excluir template:', err)
-      toast.error('Não foi possível excluir o modelo.')
+      toast({
+        title: 'Erro ao excluir modelo',
+        description: 'Não foi possível excluir o modelo.',
+        variant: 'destructive',
+      })
     }
   }
 
