@@ -43,6 +43,7 @@ import {
   saveCourseHeaderSettings,
 } from '@/services/community'
 import type { CourseModuleRecord, CourseHeaderSettings } from '@/types/community'
+import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
 
 export default function SalaDeAula() {
   const { user, refreshUser } = useAuth()
@@ -616,6 +617,16 @@ export default function SalaDeAula() {
             onIssueCertificate={handleIssueCertificate}
           />
         )}
+
+        {/* Agente IA Nativo: Donna Explica — Tutora Pedagógica da Sala de Aula */}
+        <DonnaExplicaWidget
+          context={{
+            courseTitle: headerSettings?.title || 'Informática Essencial',
+            moduleTitle: courseModules?.[0]?.title || undefined,
+            lessonTitle: lessonToPlay?.title || lessons?.[0]?.title || undefined,
+            lessonContent: lessonToPlay?.content || lessons?.[0]?.content || undefined,
+          }}
+        />
       </div>
     </>
   )

@@ -76,6 +76,9 @@ import {
   listQuizQuestions,
 } from '@/services/community'
 import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
+import { MagicAuthorNewCourseModal } from '@/components/classroom/MagicAuthorNewCourseModal'
+import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
 
 export interface MagicAuthorProps {
   open: boolean
@@ -98,6 +101,8 @@ export interface MagicAuthorProps {
    * Aula de contexto quando aberto via Editor Avançado de Aula
    */
   targetLesson?: ClassroomLessonRecord | null
+  /** Callback quando um novo curso for criado via MagicAuthor */
+  onCourseCreated?: (course: CourseRecord) => void
 }
 
 // Gera ID único estável
@@ -749,7 +754,20 @@ export function MagicAuthorModal({
   onSave,
   enabledBlocksConfig,
   targetLesson = null,
+  onCourseCreated,
 }: MagicAuthorProps) {
+  const { user } = useAuth()
+  const perms = getUserPermissions(user)
+  // Criação de cursos restrita a admin_master ou professor
+  const canCreateNewCourse = perms.isAdminMaster || perms.isProfessor || perms.canCreateContent
+
+  // Modal Novo Curso
+  const [newCourseModalOpen, setNewCourseModalOpen] = useState(false)
+  const [currentCourseSlug, setCurrentCourseSlug] = useState<string>(
+    courseSlug || 'domine-informatica',
+  )
+  const [currentCourseTitle, setCurrentCourseTitle] = useState<string>('')
+
   // Lista local de módulos permitindo adicionar novo módulo dinamicamente
   const [localModules, setLocalModules] = useState<CourseModuleRecord[]>(modules)
 
@@ -759,6 +777,12 @@ export function MagicAuthorModal({
       setLocalModules(modules)
     }
   }, [modules])
+
+  useEffect(() => {
+    if (courseSlug) {
+      setCurrentCourseSlug(courseSlug)
+    }
+  }, [courseSlug])
 
   const [activeModuleIndex, setActiveModuleIndex] = useState(initialModuleIndex)
   const [copied, setCopied] = useState(false)
@@ -829,7 +853,7 @@ export function MagicAuthorModal({
     let isMounted = true
     const loadConfig = async () => {
       try {
-        const config = await getCourseEnabledBlocks(courseSlug || 'domine-informatica')
+        const config = await getCourseEnabledBlocks(currentCourseSlug || 'domine-informatica')
         if (isMounted && config) {
           setCourseBlocksConfig(config)
         }
@@ -857,7 +881,7 @@ export function MagicAuthorModal({
     const loadBlocks = async () => {
       setIsLoadingBlocks(true)
       try {
-        const stored = await getCourseModuleBlocks(courseSlug || 'domine-informatica')
+        const stored = await getCourseModuleBlocks(currentCourseSlug || 'domine-informatica')
         if (!isMounted) return
 
         const initialMap: Record<string, MagicAuthorBlock[]> = { ...stored }
@@ -937,6 +961,40 @@ export function MagicAuthorModal({
     setRedoStack([])
     setSelectedBlockId(null)
   }, [activeModuleIndex])
+
+  // Tratar criação de um novo curso direto no MagicAuthor
+  const handleCourseCreated = (newCourse: CourseRecord) => {
+    setCurrentCourseSlug(newCourse.slug)
+    setCurrentCourseTitle(newCourse.title)
+
+    // Cria um primeiro módulo inicial em branco para o curso recém-criado
+    const initialBlankModule: CourseModuleRecord = {
+      id: `mod_${newCourse.id || Date.now()}_1`,
+      course: newCourse.id,
+      title: 'Módulo 1: Primeiros Passos & Fundamentos',
+      description:
+        newCourse.description || 'Grade inicial pronta para receber aulas e tarefas práticas.',
+      order: 1,
+      icon: '🚀',
+      created: new Date().toISOString(),
+      updated: new Date().toISOString(),
+      collectionId: '',
+      collectionName: 'course_modules',
+    }
+
+    setLocalModules([initialBlankModule])
+    setActiveModuleIndex(0)
+    setModuleBlocksMap({
+      [initialBlankModule.id]: createDefaultBlocksForModule(
+        initialBlankModule.title,
+        initialBlankModule.description,
+      ),
+    })
+
+    if (onCourseCreated) {
+      onCourseCreated(newCourse)
+    }
+  }
 
   // Carregar lista de quizzes para vinculação rápida na aba Avaliações
   useEffect(() => {
@@ -1809,6 +1867,21 @@ export function MagicAuthorModal({
         </div>
 
         <div className="flex items-center gap-2.5">
+          {/* Botão Novo Curso (restrito a admin_master/professor) */}
+          {canCreateNewCourse && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setNewCourseModalOpen(true)}
+              className="text-xs font-bold bg-gradient-to-r from-pink-50 via-rose-50 to-violet-50 border-pink-300 text-pink-700 hover:bg-pink-100 hover:text-pink-800 rounded-xl shadow-xs gap-1.5 transition-all dark:bg-pink-950/40 dark:border-pink-800 dark:text-pink-300"
+              title="Criar um novo curso no MagicAuthor com identidade visual por trilha"
+            >
+              <Plus className="h-3.5 w-3.5 text-pink-600 dark:text-pink-400 stroke-[2.5]" />
+              <span>Novo Curso</span>
+            </Button>
+          )}
+
           <Button
             variant="outline"
             size="sm"
@@ -3262,6 +3335,23 @@ export function MagicAuthorModal({
         onOpenChange={setDocumentImportModalOpen}
         onApply={(extracted) => handleApplyExtractedDocument(extracted)}
         lessonTitle={activeModule.title || 'Módulo do Curso'}
+      />
+
+      {/* MODAL 7: NOVO CURSO COM PRESETS VISUAIS POR TRILHA */}
+      <MagicAuthorNewCourseModal
+        open={newCourseModalOpen}
+        onClose={() => setNewCourseModalOpen(false)}
+        onCourseCreated={handleCourseCreated}
+      />
+
+      {/* Agente IA Nativo: Donna Explica no MagicAuthor */}
+      <DonnaExplicaWidget
+        context={{
+          courseTitle: currentCourseTitle || currentCourseSlug,
+          moduleTitle: activeModule.title,
+          lessonTitle: targetLesson?.title || undefined,
+          lessonContent: targetLesson?.content || undefined,
+        }}
       />
     </div>
   )

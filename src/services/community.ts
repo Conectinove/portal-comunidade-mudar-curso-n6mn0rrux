@@ -3720,6 +3720,56 @@ export async function listCourses(): Promise<import('@/types/community').CourseR
   })
 }
 
+export async function createCourse(data: {
+  title: string
+  slug: string
+  description?: string
+  accent_color?: string
+  font_family?: string
+  course_cover?: string
+  workload_hours?: number
+  price?: number
+  active?: boolean
+  instructor?: string
+}): Promise<import('@/types/community').CourseRecord> {
+  const currentUserId = pb.authStore.record?.id
+  const payload = {
+    title: data.title.trim(),
+    slug: data.slug.trim(),
+    description: data.description?.trim() || '',
+    accent_color: data.accent_color || '#8b5cf6',
+    font_family: data.font_family || 'Quicksand',
+    course_cover:
+      data.course_cover ||
+      `https://img.usecurling.com/p/1280/720?q=${encodeURIComponent(data.title.slice(0, 20))}`,
+    workload_hours: data.workload_hours ?? 20,
+    price: data.price ?? 0,
+    active: data.active ?? true,
+    instructor: data.instructor || currentUserId || '',
+    navigation_settings: {
+      progression_mode: 'sequential',
+      show_durations: true,
+      show_progress_bar: true,
+      show_next_module_button: true,
+    },
+    layout_settings: {
+      density: 'comfortable',
+      sections_order: ['continue', 'modules', 'bonus', 'included'],
+      show_stats: true,
+    },
+    addons_settings: {
+      enable_mindmap: true,
+      enable_magiccast: true,
+      enable_magicvideo: true,
+      enable_polls: true,
+      enable_quiz: true,
+      enable_certificate: true,
+    },
+  }
+
+  return pb.collection('courses').create<import('@/types/community').CourseRecord>(payload)
+}
+
 export async function listCourseClasses(): Promise<
   import('@/types/community').CourseClassRecord[]
 > {
