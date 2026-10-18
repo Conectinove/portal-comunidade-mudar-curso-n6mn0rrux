@@ -23,6 +23,8 @@ import {
   Search,
   Download,
   Upload,
+  Edit,
+  Lock,
 } from 'lucide-react'
 import {
   listLessonTemplates,
@@ -34,6 +36,7 @@ import {
   type LessonTemplateRecord,
   type ModuleTemplateRecord,
 } from '@/services/templatesService'
+import { LessonTemplateEditorModal } from '@/components/classroom/LessonTemplateEditorModal'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 
@@ -67,6 +70,9 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     LessonTemplateRecord | ModuleTemplateRecord | null
   >(null)
   const [importing, setImporting] = useState(false)
+  const [editingLessonTemplate, setEditingLessonTemplate] = useState<LessonTemplateRecord | null>(
+    null,
+  )
 
   const loadTemplates = async () => {
     setLoading(true)
@@ -411,14 +417,37 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       </div>
 
                       {isAdminMaster && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleDelete(item.id, e)}
-                          className="text-slate-400 hover:text-red-500 p-1 rounded-md transition-colors shrink-0"
-                          title="Excluir este modelo da biblioteca"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isLessonMode &&
+                            (item.is_official ? (
+                              <span
+                                className="text-slate-300 dark:text-slate-600 p-1 cursor-not-allowed inline-flex items-center"
+                                title="Modelo oficial do sistema — não editável"
+                              >
+                                <Lock className="w-3.5 h-3.5" />
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setEditingLessonTemplate(item as LessonTemplateRecord)
+                                }}
+                                className="text-slate-400 hover:text-violet-600 dark:hover:text-violet-400 p-1 rounded-md transition-colors"
+                                title="Editar modelo"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
+                              </button>
+                            ))}
+                          <button
+                            type="button"
+                            onClick={(e) => handleDelete(item.id, e)}
+                            className="text-slate-400 hover:text-red-500 p-1 rounded-md transition-colors"
+                            title="Excluir este modelo da biblioteca"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       )}
                     </div>
 
@@ -606,17 +635,49 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
 
                 {/* Choose button & Export */}
                 <div className="pt-4 border-t border-violet-100 dark:border-violet-900/30 flex items-center justify-between gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleExportJson(previewItem)}
-                    className="h-9 px-3 text-xs font-bold border-violet-200 dark:border-violet-800 text-slate-700 dark:text-slate-200 hover:bg-violet-50 rounded-xl gap-1.5"
-                    title="Baixar cópia deste modelo em formato .JSON"
-                  >
-                    <Download className="w-3.5 h-3.5 text-violet-600" />
-                    <span>Baixar JSON</span>
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleExportJson(previewItem)}
+                      className="h-9 px-3 text-xs font-bold border-violet-200 dark:border-violet-800 text-slate-700 dark:text-slate-200 hover:bg-violet-50 rounded-xl gap-1.5"
+                      title="Baixar cópia deste modelo em formato .JSON"
+                    >
+                      <Download className="w-3.5 h-3.5 text-violet-600" />
+                      <span>Baixar JSON</span>
+                    </Button>
+
+                    {isAdminMaster &&
+                      isLessonMode &&
+                      (previewItem.is_official ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled
+                          className="h-9 px-3 text-xs font-bold border-slate-200 text-slate-400 rounded-xl gap-1.5 opacity-60 cursor-not-allowed"
+                          title="Modelo oficial do sistema — não editável"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Oficial (Bloqueado)</span>
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setEditingLessonTemplate(previewItem as LessonTemplateRecord)
+                          }
+                          className="h-9 px-3 text-xs font-bold border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 bg-amber-50/50 dark:bg-amber-950/30 hover:bg-amber-100 rounded-xl gap-1.5"
+                          title="Editar este modelo existente"
+                        >
+                          <Edit className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>Editar Modelo</span>
+                        </Button>
+                      ))}
+                  </div>
 
                   <Button
                     type="button"
@@ -644,6 +705,24 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           </div>
         </div>
       </DialogContent>
+
+      {/* Modal de Edição Avançada do Modelo de Aula */}
+      {editingLessonTemplate && (
+        <LessonTemplateEditorModal
+          open={Boolean(editingLessonTemplate)}
+          template={editingLessonTemplate}
+          onClose={() => setEditingLessonTemplate(null)}
+          onSaved={(saved) => {
+            // Atualiza na lista em memória e no previewItem
+            setLessonTemplates((prev) => prev.map((t) => (t.id === saved.id ? saved : t)))
+            if (previewItem?.id === saved.id) {
+              setPreviewItem(saved)
+            }
+            // Recarrega lista completa do backend para garantir sincronização
+            void loadTemplates()
+          }}
+        />
+      )}
     </Dialog>
   )
 }

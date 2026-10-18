@@ -64,6 +64,13 @@ export async function createLessonTemplate(
   })
 }
 
+export async function updateLessonTemplate(
+  id: string,
+  data: Partial<LessonTemplateRecord>,
+): Promise<LessonTemplateRecord> {
+  return await pb.collection('lesson_templates').update<LessonTemplateRecord>(id, data)
+}
+
 export async function deleteLessonTemplate(id: string): Promise<boolean> {
   await pb.collection('lesson_templates').delete(id)
   return true
@@ -88,6 +95,13 @@ export async function createModuleTemplate(
     ...data,
     created_by: currentUserId,
   })
+}
+
+export async function updateModuleTemplate(
+  id: string,
+  data: Partial<ModuleTemplateRecord>,
+): Promise<ModuleTemplateRecord> {
+  return await pb.collection('module_templates').update<ModuleTemplateRecord>(id, data)
 }
 
 export async function deleteModuleTemplate(id: string): Promise<boolean> {
