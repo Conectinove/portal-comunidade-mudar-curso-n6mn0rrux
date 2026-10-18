@@ -2274,6 +2274,7 @@ export interface QuizQuestionBlockItem {
 export interface MagicAuthorBlock {
   id: string
   type: MagicAuthorBlockType
+  disabled?: boolean
   content?: string
   title?: string
   subtitle?: string

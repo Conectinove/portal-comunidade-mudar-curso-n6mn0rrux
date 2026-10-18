@@ -58,6 +58,9 @@ import { MagicEmbedModal } from '@/components/classroom/MagicEmbedModal'
 import { MagicCarouselModal } from '@/components/classroom/MagicCarouselModal'
 import { MagicAuthorPreviewModal } from '@/components/classroom/MagicAuthorPreviewModal'
 import { TemplateGalleryModal } from '@/components/classroom/TemplateGalleryModal'
+import { LabDocumentImportModal } from '@/components/classroom/LabDocumentImportModal'
+import { LabSkeleton } from '@/components/classroom/LabSkeleton'
+import type { ExtractedLessonContent } from '@/lib/documentTextExtractor'
 import type { ModuleTemplateRecord } from '@/services/templatesService'
 import {
   getCourseModuleBlocks,
@@ -760,10 +763,15 @@ export function MagicAuthorModal({
   const [activeModuleIndex, setActiveModuleIndex] = useState(initialModuleIndex)
   const [copied, setCopied] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [isLoadingBlocks, setIsLoadingBlocks] = useState(true)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [courseBlocksConfig, setCourseBlocksConfig] = useState<
     CourseEnabledBlocksConfig | undefined
   >(enabledBlocksConfig)
+
+  // Controle de importação de documentos por bloco ou módulo
+  const [documentImportModalOpen, setDocumentImportModalOpen] = useState(false)
+  const [importTargetBlockId, setImportTargetBlockId] = useState<string | null>(null)
 
   // Mapa de blocos por id de módulo
   const [moduleBlocksMap, setModuleBlocksMap] = useState<Record<string, MagicAuthorBlock[]>>({})
@@ -847,6 +855,7 @@ export function MagicAuthorModal({
     let isMounted = true
 
     const loadBlocks = async () => {
+      setIsLoadingBlocks(true)
       try {
         const stored = await getCourseModuleBlocks(courseSlug || 'domine-informatica')
         if (!isMounted) return
@@ -908,6 +917,10 @@ export function MagicAuthorModal({
         setModuleBlocksMap(initialMap)
       } catch (err) {
         console.warn('Erro ao carregar blocos:', err)
+      } finally {
+        if (isMounted) {
+          setIsLoadingBlocks(false)
+        }
       }
     }
 
@@ -1119,9 +1132,139 @@ export function MagicAuthorModal({
     })
   }
 
+  // Alternar status desativado de um bloco (toggle disabled)
+  const handleToggleBlockDisabled = (blockId: string) => {
+    updateCurrentBlocks((prev) =>
+      prev.map((b) => (b.id === blockId ? { ...b, disabled: !b.disabled } : b)),
+    )
+  }
+
+  // Abrir modal de importação de documento direcionado a um bloco específico ou módulo
+  const handleOpenDocumentImport = (blockId?: string) => {
+    setImportTargetBlockId(blockId || null)
+    setDocumentImportModalOpen(true)
+  }
+
+  // Colar conteúdo da área de transferência em um bloco
+  const handlePasteIntoBlock = async (blockId: string) => {
+    try {
+      const text = await navigator.clipboard?.readText?.()
+      if (!text || !text.trim()) {
+        toast.warning('A área de transferência está vazia ou sem texto legível.')
+        return
+      }
+      const trimmed = text.trim()
+      updateCurrentBlocks((prev) =>
+        prev.map((b) => {
+          if (b.id !== blockId) return b
+          if (b.type === 'paragraph' || b.type === 'quote') {
+            return { ...b, content: b.content ? `${b.content}\n\n${trimmed}` : trimmed }
+          }
+          if (b.type === 'heading') {
+            const lines = trimmed.split('\n').filter(Boolean)
+            return {
+              ...b,
+              title: lines[0] || trimmed,
+              subtitle: lines.slice(1).join(' ') || b.subtitle,
+            }
+          }
+          if (b.type === 'list') {
+            const newItems = trimmed
+              .split('\n')
+              .map((l) => l.replace(/^[•\-*0-9.]+\s*/, '').trim())
+              .filter(Boolean)
+            return { ...b, listItems: [...(b.listItems || []), ...newItems] }
+          }
+          if (b.type === 'callout') {
+            return {
+              ...b,
+              calloutText: b.calloutText ? `${b.calloutText}\n${trimmed}` : trimmed,
+            }
+          }
+          if (b.type === 'assignment') {
+            return {
+              ...b,
+              assignmentInstructions: b.assignmentInstructions
+                ? `${b.assignmentInstructions}\n${trimmed}`
+                : trimmed,
+            }
+          }
+          if (b.type === 'video' || b.type === 'image' || b.type === 'audio') {
+            if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+              return { ...b, url: trimmed }
+            }
+            return { ...b, caption: trimmed }
+          }
+          return { ...b, content: trimmed }
+        }),
+      )
+      toast.success('Conteúdo colado no bloco com sucesso!')
+    } catch (err) {
+      console.warn('Erro ao acessar área de transferência:', err)
+      toast.info('Utilize Ctrl+V / Cmd+V dentro do campo para colar seu texto.')
+    }
+  }
+
+  // Concluir importação de documento no bloco ou módulo
+  const handleApplyExtractedDocument = (data: ExtractedLessonContent) => {
+    if (importTargetBlockId) {
+      // Importa para dentro do bloco selecionado
+      updateCurrentBlocks((prev) =>
+        prev.map((b) => {
+          if (b.id !== importTargetBlockId) return b
+          const text = data.contentHtml ? data.contentHtml.replace(/<[^>]*>?/gm, '').trim() : ''
+          if (b.type === 'heading') {
+            return {
+              ...b,
+              title: data.title || b.title,
+              subtitle: data.description || b.subtitle,
+            }
+          }
+          if (b.type === 'paragraph' || b.type === 'quote') {
+            return { ...b, content: text || b.content }
+          }
+          if (b.type === 'list') {
+            const items = text
+              .split('\n')
+              .map((l) => l.replace(/^[•\-*0-9.]+\s*/, '').trim())
+              .filter(Boolean)
+            return { ...b, listItems: items.length > 0 ? items : b.listItems }
+          }
+          return { ...b, content: text || b.content }
+        }),
+      )
+      toast.success(`Conteúdo de "${data.sourceFileName || 'documento'}" importado para o bloco!`)
+    } else {
+      // Importa para o módulo: cria título e parágrafo/blocos
+      if (data.title) {
+        insertBlock({
+          type: 'heading',
+          level: 2,
+          title: data.title,
+          subtitle: data.description || 'Importado de arquivo externo',
+        })
+      }
+      if (data.contentHtml) {
+        const text = data.contentHtml.replace(/<[^>]*>?/gm, '').trim()
+        if (text) {
+          insertBlock({
+            type: 'paragraph',
+            content: text,
+          })
+        }
+      }
+      toast.success(
+        `Documento "${data.sourceFileName || 'externo'}" importado com sucesso para o módulo!`,
+      )
+    }
+    setDocumentImportModalOpen(false)
+    setImportTargetBlockId(null)
+  }
+
   // Converte blocos do MagicAuthor em HTML consolidado legível
   const buildBlocksHtml = (blocks: MagicAuthorBlock[]): string => {
     return blocks
+      .filter((b) => !b.disabled)
       .map((b) => {
         if (b.type === 'heading') return `<h2>${b.title || ''}</h2><p>${b.subtitle || ''}</p>`
         if (b.type === 'paragraph') return `<p>${b.content || ''}</p>`
@@ -1869,16 +2012,45 @@ export function MagicAuthorModal({
                 </span>
               </div>
 
-              {/* LISTA DE BLOCOS RENDERIZADOS */}
-              {currentBlocks.length === 0 ? (
-                <div className="p-8 rounded-xl border border-dashed border-violet-900/40 text-center space-y-2">
-                  <p className="text-sm font-bold text-slate-300">
+              {/* LISTA DE BLOCOS RENDERIZADOS OU SKELETON DO CARREGADOR */}
+              {isLoadingBlocks ? (
+                <div className="py-4 space-y-4">
+                  <div className="flex items-center gap-2 text-xs font-bold text-violet-700 dark:text-violet-300">
+                    <Loader2 className="h-4 w-4 animate-spin text-violet-600" />
+                    <span>Carregando blocos didáticos do MagicAuthor...</span>
+                  </div>
+                  <LabSkeleton variant="cards" count={3} />
+                </div>
+              ) : currentBlocks.length === 0 ? (
+                <div className="p-8 rounded-xl border border-dashed border-violet-200 dark:border-violet-900/40 text-center space-y-3">
+                  <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
                     Nenhum bloco neste módulo ainda.
                   </p>
-                  <p className="text-xs text-slate-500">
-                    Utilize os botões &quot;Texto&quot;, &quot;Divisores&quot; ou &quot;Mídias&quot;
-                    na barra inferior para inserir conteúdo.
+                  <p className="text-xs text-muted-foreground dark:text-slate-400 max-w-md mx-auto">
+                    Utilize os botões &quot;Texto&quot;, &quot;Divisores&quot;, &quot;Mídias&quot;
+                    na barra inferior ou importe um documento existente.
                   </p>
+                  <div className="pt-2 flex items-center justify-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleOpenDocumentImport()}
+                      className="text-xs font-bold rounded-xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                    >
+                      <span>📥 Importar Arquivo</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setModuleTemplateGalleryOpen(true)}
+                      className="text-xs font-bold rounded-xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 mr-1 text-violet-500" />
+                      <span>Carregar Modelo</span>
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-1">
@@ -1907,6 +2079,9 @@ export function MagicAuthorModal({
                           onDelete={() => handleDeleteBlock(blk.id)}
                           moduleTitle={activeModule.title}
                           isDisabled={blkDisabled}
+                          onToggleDisabled={() => handleToggleBlockDisabled(blk.id)}
+                          onImportContent={() => handleOpenDocumentImport(blk.id)}
+                          onPasteContent={() => void handlePasteIntoBlock(blk.id)}
                         />
 
                         {/* Divisor entre blocos e após o último */}
@@ -2969,6 +3144,31 @@ export function MagicAuthorModal({
           <div className="h-4 w-px bg-violet-800/80 mx-1 shrink-0" />
 
           {/* Botão Copiar */}
+          {/* Botão Importar Documento (PDF/Word/Excel/HTML/JSON) */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => handleOpenDocumentImport()}
+            title="Importar documento de fora para o módulo (Word, PDF, Excel, PPT, HTML, JSON)"
+            className="h-8 px-2 sm:px-2.5 rounded-xl hover:bg-violet-800/40 text-emerald-300 font-bold text-xs gap-1.5 shrink-0"
+          >
+            <span className="text-xs">📥</span>
+            <span className="hidden sm:inline">Importar</span>
+          </Button>
+
+          {/* Botão Carregar Modelo */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setModuleTemplateGalleryOpen(true)}
+            title="Carregar modelo de módulo pré-definido"
+            className="h-8 px-2 sm:px-2.5 rounded-xl hover:bg-violet-800/40 text-amber-300 font-bold text-xs gap-1.5 shrink-0"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+            <span className="hidden sm:inline">Carregar Modelo</span>
+          </Button>
+
+          {/* Botão Copiar */}
           <Button
             variant="ghost"
             size="sm"
@@ -3054,6 +3254,14 @@ export function MagicAuthorModal({
         onCreateBlank={() => {
           void handleCreateModuleFromTemplate()
         }}
+      />
+
+      {/* MODAL 6: IMPORTADOR DE DOCUMENTOS (PDF, Word, Excel, PPT, HTML, JSON) */}
+      <LabDocumentImportModal
+        open={documentImportModalOpen}
+        onOpenChange={setDocumentImportModalOpen}
+        onApply={(extracted) => handleApplyExtractedDocument(extracted)}
+        lessonTitle={activeModule.title || 'Módulo do Curso'}
       />
     </div>
   )

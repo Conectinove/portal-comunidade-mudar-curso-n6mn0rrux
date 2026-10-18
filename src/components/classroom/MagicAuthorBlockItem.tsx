@@ -31,6 +31,10 @@ import {
   Layers,
   Play,
   Pause,
+  Eye,
+  EyeOff,
+  Upload,
+  ClipboardPaste,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -52,6 +56,9 @@ export interface MagicAuthorBlockItemProps {
   onDelete: () => void
   moduleTitle?: string
   isDisabled?: boolean
+  onToggleDisabled?: () => void
+  onImportContent?: () => void
+  onPasteContent?: () => void
 }
 
 /**
@@ -100,6 +107,9 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
   onDelete,
   moduleTitle,
   isDisabled,
+  onToggleDisabled,
+  onImportContent,
+  onPasteContent,
 }) => {
   const isFirst = index === 0
   const isLast = index === total - 1
@@ -191,28 +201,116 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
     }
   }
 
+  const isBlockDeactivated = Boolean(block.disabled)
+
+  const handleInternalPaste = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (onPasteContent) {
+      onPasteContent()
+      return
+    }
+    try {
+      const text = await navigator.clipboard.readText()
+      if (!text || !text.trim()) {
+        toast.warning('A área de transferência está vazia ou sem texto copiado.')
+        return
+      }
+      const trimmed = text.trim()
+      if (block.type === 'paragraph' || block.type === 'quote') {
+        onChange({ content: block.content ? `${block.content}\n\n${trimmed}` : trimmed })
+      } else if (block.type === 'heading') {
+        const lines = trimmed.split('\n').filter(Boolean)
+        const t = lines[0] || trimmed
+        const sub = lines.slice(1).join(' ')
+        onChange({ title: t, subtitle: sub || block.subtitle })
+      } else if (block.type === 'list') {
+        const newItems = trimmed
+          .split('\n')
+          .map((l) => l.replace(/^[•\-*0-9.]+\s*/, '').trim())
+          .filter(Boolean)
+        const existing = block.listItems || []
+        onChange({ listItems: [...existing, ...newItems] })
+      } else if (block.type === 'callout') {
+        onChange({ calloutText: block.calloutText ? `${block.calloutText}\n${trimmed}` : trimmed })
+      } else if (block.type === 'assignment') {
+        onChange({
+          assignmentInstructions: block.assignmentInstructions
+            ? `${block.assignmentInstructions}\n${trimmed}`
+            : trimmed,
+        })
+      } else if (block.type === 'video' || block.type === 'image' || block.type === 'audio') {
+        if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+          onChange({ url: trimmed })
+        } else {
+          onChange({ caption: trimmed })
+        }
+      } else {
+        onChange({ content: trimmed })
+      }
+      toast.success('Texto colado da área de transferência com sucesso!')
+    } catch (err) {
+      console.warn('Erro ao acessar área de transferência via clipboard API:', err)
+      toast.info('Utilize Ctrl+V / Cmd+V dentro do campo para colar seu texto.')
+    }
+  }
+
+  const handleInternalToggleDisabled = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (onToggleDisabled) {
+      onToggleDisabled()
+    } else {
+      onChange({ disabled: !isBlockDeactivated })
+    }
+    toast.info(
+      !isBlockDeactivated
+        ? 'Bloco desativado (não será visível para o aluno)'
+        : 'Bloco reativado com sucesso!',
+    )
+  }
+
   return (
     <div
       onClick={onSelect}
       className={cn(
         'group relative rounded-2xl p-4 transition-all duration-150 border',
-        isSelected
-          ? 'bg-card border-violet-500 shadow-md ring-1 ring-violet-500/40 dark:bg-slate-900/90 dark:border-violet-500 dark:shadow-violet-500/10 dark:ring-violet-500/30'
-          : 'bg-card/90 border-violet-100 hover:bg-card hover:border-violet-300 dark:bg-slate-900/50 dark:border-violet-900/30 dark:hover:bg-slate-900/80 dark:hover:border-violet-700/50',
+        isBlockDeactivated &&
+          'opacity-60 bg-slate-100/70 dark:bg-slate-900/40 border-dashed border-slate-300 dark:border-slate-800',
+        isSelected &&
+          !isBlockDeactivated &&
+          'bg-card border-violet-500 shadow-md ring-1 ring-violet-500/40 dark:bg-slate-900/90 dark:border-violet-500 dark:shadow-violet-500/10 dark:ring-violet-500/30',
+        !isSelected &&
+          !isBlockDeactivated &&
+          'bg-card/90 border-violet-100 hover:bg-card hover:border-violet-300 dark:bg-slate-900/50 dark:border-violet-900/30 dark:hover:bg-slate-900/80 dark:hover:border-violet-700/50',
       )}
     >
-      {/* Barra de Ações Superior do Bloco (mover, tipo e excluir) */}
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-violet-100 text-muted-foreground dark:border-violet-900/20 dark:text-slate-400">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200 dark:bg-violet-950/70 dark:text-violet-300 dark:border-violet-800/40">
+      {/* Barra de Ações Superior do Bloco (mover, tipo, desativar, importar, colar e excluir) */}
+      <div className="flex flex-wrap items-center justify-between pb-2 mb-2 border-b border-violet-100 text-muted-foreground dark:border-violet-900/20 dark:text-slate-400 gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span
+            className={cn(
+              'text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border',
+              isBlockDeactivated
+                ? 'bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                : 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-950/70 dark:text-violet-300 dark:border-violet-800/40',
+            )}
+          >
             #{index + 1} · {getBlockLabel(block.type)}
           </span>
+
+          {isBlockDeactivated && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-100/90 border border-amber-300 px-2 py-0.5 rounded-full shadow-2xs dark:text-amber-300 dark:bg-amber-950/70 dark:border-amber-500/40">
+              <EyeOff className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+              Desativado (oculto para o aluno)
+            </span>
+          )}
+
           {isDisabled && (
             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full shadow-xs dark:text-amber-300 dark:bg-amber-950/70 dark:border-amber-500/40">
               <AlertCircle className="h-3 w-3 text-amber-500 dark:text-amber-400" />
-              ⚠️ Tipo desabilitado neste curso
+              ⚠️ Tipo desabilitado no curso
             </span>
           )}
+
           {isSelected && (
             <span className="text-[9px] font-bold text-pink-600 bg-pink-100 px-1.5 py-0.2 rounded dark:text-pink-400 dark:bg-pink-950/50">
               Ponto de inserção ativo
@@ -220,18 +318,18 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 opacity-90 group-hover:opacity-100 transition-opacity flex-wrap justify-end">
           {/* Botão de Regeneração com IA */}
           {isRegenerable && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              disabled={isRegenerating}
+              disabled={isRegenerating || isBlockDeactivated}
               onClick={handleRegenerateBlock}
               title="Regenerar conteúdo deste bloco via IA Turbo"
               className={cn(
-                'h-7 px-2 rounded-lg text-xs font-bold gap-1 transition-all',
+                'min-h-[36px] sm:min-h-[32px] px-2.5 rounded-xl text-xs font-bold gap-1 transition-all',
                 isRegenerating
                   ? 'bg-purple-100 text-purple-700 border border-purple-300 dark:bg-purple-950/80 dark:text-purple-300 dark:border-purple-700/50'
                   : 'text-purple-600 hover:text-purple-800 hover:bg-purple-100 dark:text-purple-300 dark:hover:text-white dark:hover:bg-purple-900/50',
@@ -239,18 +337,81 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
             >
               {isRegenerating ? (
                 <>
-                  <Loader2 className="h-3 w-3 animate-spin text-purple-500 dark:text-purple-400" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-purple-500 dark:text-purple-400" />
                   <span className="text-[10px]">Regenerando...</span>
                 </>
               ) : (
                 <>
-                  <RotateCw className="h-3 w-3 text-purple-500 dark:text-purple-400" />
+                  <RotateCw className="h-3.5 w-3.5 text-purple-500 dark:text-purple-400" />
                   <span className="text-[10px] hidden sm:inline">Regenerar IA</span>
                 </>
               )}
             </Button>
           )}
 
+          {/* Botão COLAR texto no bloco */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleInternalPaste}
+            title="Colar texto da área de transferência neste bloco"
+            className="min-h-[36px] sm:min-h-[32px] px-2 rounded-xl text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:text-white dark:hover:bg-indigo-950/60 transition-all gap-1"
+          >
+            <ClipboardPaste className="h-3.5 w-3.5 text-indigo-500" />
+            <span className="text-[10px] hidden md:inline">Colar</span>
+          </Button>
+
+          {/* Botão IMPORTAR conteúdo (PDF/Word/Excel/HTML/JSON) para o bloco */}
+          {onImportContent && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation()
+                onImportContent()
+              }}
+              title="Importar documento de fora para dentro deste bloco (PDF, Word, Excel, PPT, HTML, JSON)"
+              className="min-h-[36px] sm:min-h-[32px] px-2 rounded-xl text-xs font-bold text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:text-white dark:hover:bg-emerald-950/60 transition-all gap-1"
+            >
+              <Upload className="h-3.5 w-3.5 text-emerald-500" />
+              <span className="text-[10px] hidden md:inline">Importar</span>
+            </Button>
+          )}
+
+          {/* Botão DESATIVAR / ATIVAR Bloco (Toggle) */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleInternalToggleDisabled}
+            title={
+              isBlockDeactivated
+                ? 'Reativar bloco (tornar visível para o aluno)'
+                : 'Desativar bloco (ocultar para o aluno sem excluir do editor)'
+            }
+            className={cn(
+              'min-h-[36px] sm:min-h-[32px] px-2 rounded-xl text-xs font-bold transition-all gap-1',
+              isBlockDeactivated
+                ? 'text-amber-800 bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:text-amber-300'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800',
+            )}
+          >
+            {isBlockDeactivated ? (
+              <>
+                <EyeOff className="h-3.5 w-3.5 text-amber-600" />
+                <span className="text-[10px]">Desativado</span>
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5 text-slate-500" />
+                <span className="text-[10px] hidden md:inline">Ativo</span>
+              </>
+            )}
+          </Button>
+
+          {/* Mover para cima */}
           <Button
             type="button"
             variant="ghost"
@@ -261,11 +422,12 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
               onMoveUp()
             }}
             title="Mover para cima"
-            className="h-7 w-7 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-violet-100 disabled:opacity-30 dark:text-slate-300 dark:hover:text-white dark:hover:bg-violet-900/40"
+            className="min-h-[36px] min-w-[36px] sm:min-h-[32px] sm:min-w-[32px] rounded-xl text-slate-600 hover:text-slate-900 hover:bg-violet-100 disabled:opacity-30 dark:text-slate-300 dark:hover:text-white dark:hover:bg-violet-900/40"
           >
             <ChevronUp className="h-3.5 w-3.5" />
           </Button>
 
+          {/* Mover para baixo */}
           <Button
             type="button"
             variant="ghost"
@@ -276,11 +438,12 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
               onMoveDown()
             }}
             title="Mover para baixo"
-            className="h-7 w-7 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-violet-100 disabled:opacity-30 dark:text-slate-300 dark:hover:text-white dark:hover:bg-violet-900/40"
+            className="min-h-[36px] min-w-[36px] sm:min-h-[32px] sm:min-w-[32px] rounded-xl text-slate-600 hover:text-slate-900 hover:bg-violet-100 disabled:opacity-30 dark:text-slate-300 dark:hover:text-white dark:hover:bg-violet-900/40"
           >
             <ChevronDown className="h-3.5 w-3.5" />
           </Button>
 
+          {/* EXCLUIR Bloco */}
           <Button
             type="button"
             variant="ghost"
@@ -289,8 +452,8 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
               e.stopPropagation()
               onDelete()
             }}
-            title="Excluir bloco"
-            className="h-7 w-7 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-100 dark:text-rose-400 dark:hover:text-rose-200 dark:hover:bg-rose-950/50"
+            title="Excluir bloco definitivamente"
+            className="min-h-[36px] min-w-[36px] sm:min-h-[32px] sm:min-w-[32px] rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-100 dark:text-rose-400 dark:hover:text-rose-200 dark:hover:bg-rose-950/50"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>

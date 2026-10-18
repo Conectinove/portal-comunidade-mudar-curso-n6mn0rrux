@@ -54,6 +54,11 @@ export function MagicAuthorPlayerBlock({
 }: MagicAuthorPlayerBlockProps) {
   const { user } = useAuth()
 
+  // Se o bloco foi desativado no editor, não deve ser renderizado para o aluno
+  if (block.disabled) {
+    return null
+  }
+
   // ==========================================================================
   // 1. HEADING (H1, H2, H3)
   // ==========================================================================

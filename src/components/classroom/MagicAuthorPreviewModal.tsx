@@ -84,8 +84,10 @@ export const MagicAuthorPreviewModal: React.FC<MagicAuthorPreviewModalProps> = (
     return true
   }
 
+  const visibleBlocks = blocks.filter((b) => !b.disabled)
+
   const scrollToBlock = (idx: number) => {
-    if (idx < 0 || idx >= blocks.length) return
+    if (idx < 0 || idx >= visibleBlocks.length) return
     setActiveBlockIndex(idx)
     const el = blockRefs.current[idx]
     if (el) {
@@ -100,7 +102,7 @@ export const MagicAuthorPreviewModal: React.FC<MagicAuthorPreviewModalProps> = (
   }
 
   const handleNextBlock = () => {
-    if (activeBlockIndex < blocks.length - 1) {
+    if (activeBlockIndex < visibleBlocks.length - 1) {
       scrollToBlock(activeBlockIndex + 1)
     }
   }
@@ -153,26 +155,33 @@ export const MagicAuthorPreviewModal: React.FC<MagicAuthorPreviewModalProps> = (
             <span>Rolagem contínua com renderizador nativo do player do aluno.</span>
           </div>
           <span className="font-semibold text-foreground">
-            {blocks.length} {blocks.length === 1 ? 'bloco' : 'blocos'} no total
+            {visibleBlocks.length}{' '}
+            {visibleBlocks.length === 1 ? 'bloco visível' : 'blocos visíveis'}
+            {blocks.length > visibleBlocks.length && (
+              <span className="ml-1 text-amber-600 dark:text-amber-400">
+                ({blocks.length - visibleBlocks.length} desativado)
+              </span>
+            )}
           </span>
         </div>
 
         {/* Corpo com rolagem livre simulando o player */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6 bg-background/50 relative">
-          {blocks.length === 0 ? (
+          {visibleBlocks.length === 0 ? (
             <div className="py-16 text-center space-y-3">
               <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground">
                 <Sparkles className="h-6 w-6" />
               </div>
               <h3 className="text-sm font-medium text-foreground">Nenhum bloco para visualizar</h3>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                Adicione blocos de conteúdo no MagicAuthor para visualizá-los aqui como o aluno
-                verá.
+                {blocks.length > 0
+                  ? 'Todos os blocos deste módulo estão atualmente desativados no editor.'
+                  : 'Adicione blocos de conteúdo no MagicAuthor para visualizá-los aqui como o aluno verá.'}
               </p>
             </div>
           ) : (
             <div className="max-w-3xl mx-auto space-y-6 pb-20">
-              {blocks.map((block, index) => {
+              {visibleBlocks.map((block, index) => {
                 const blockType = block.type || 'paragraph'
                 const isEnabled = checkEnabled(blockType)
                 const typeName = getBlockTypeDisplayName(blockType)
@@ -219,13 +228,13 @@ export const MagicAuthorPreviewModal: React.FC<MagicAuthorPreviewModalProps> = (
           )}
 
           {/* Barra flutuante de navegação entre blocos */}
-          {blocks.length > 1 && (
+          {visibleBlocks.length > 1 && (
             <div className="sticky bottom-4 left-1/2 -translate-x-1/2 flex items-center justify-center pointer-events-none z-30">
               <div className="pointer-events-auto flex items-center gap-1.5 px-3 py-2 rounded-full bg-slate-950/90 dark:bg-slate-900/95 text-white border border-violet-500/40 shadow-2xl backdrop-blur-md text-xs font-semibold">
                 <Navigation className="h-3.5 w-3.5 text-violet-400" />
                 <span className="text-[11px] text-slate-300 pr-1">
                   Bloco <strong className="text-white font-bold">{activeBlockIndex + 1}</strong> de{' '}
-                  {blocks.length}
+                  {visibleBlocks.length}
                 </span>
 
                 <div className="h-3.5 w-px bg-slate-700 mx-1" />
@@ -246,7 +255,7 @@ export const MagicAuthorPreviewModal: React.FC<MagicAuthorPreviewModalProps> = (
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={activeBlockIndex >= blocks.length - 1}
+                  disabled={activeBlockIndex >= visibleBlocks.length - 1}
                   onClick={handleNextBlock}
                   title="Próximo bloco"
                   className="h-7 w-7 p-0 rounded-full text-slate-200 hover:text-white hover:bg-violet-900/40 disabled:opacity-30"
