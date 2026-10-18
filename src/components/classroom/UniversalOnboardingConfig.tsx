@@ -44,7 +44,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Wand2, Bot, RefreshCw, AlertCircle, Eye, Check } from 'lucide-react'
+import { Wand2, Bot, RefreshCw, Eye, Check } from 'lucide-react'
 
 interface UniversalOnboardingConfigProps {
   scopeType: OnboardingScopeType
