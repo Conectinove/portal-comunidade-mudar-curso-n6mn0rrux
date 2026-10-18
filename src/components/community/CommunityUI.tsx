@@ -50,8 +50,17 @@ export function MemberAvatar({
   // Verifica se o usuário tem avatar real armazenado no PocketBase
   const [imageError, setImageError] = useState(false)
   const avatarUrl = useMemo(() => {
-    if (!user || !user.avatar || !user.id || !user.collectionId) return null
-    return `/api/files/${user.collectionId}/${user.id}/${user.avatar}`
+    if (!user || !user.avatar || !user.id) return null
+    if (
+      user.avatar.startsWith('http://') ||
+      user.avatar.startsWith('https://') ||
+      user.avatar.startsWith('blob:') ||
+      user.avatar.startsWith('data:')
+    ) {
+      return user.avatar
+    }
+    const colId = user.collectionId || user.collectionName || '_pb_users_auth_'
+    return `/api/files/${colId}/${user.id}/${user.avatar}`
   }, [user])
 
   return (

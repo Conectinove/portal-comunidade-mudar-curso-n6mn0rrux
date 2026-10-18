@@ -4643,9 +4643,18 @@ export async function updateUserProfile(data: {
   phone?: string
   topics?: string[]
   avatar?: File | null
+  removeAvatar?: boolean
+  // Campos avançados (admin_master)
+  xp_total?: number
+  xp_month?: number
+  level?: number
+  streak?: number
+  role?: import('@/types/community').UserRole | 'admin' | 'member'
+  targetUserId?: string
 }): Promise<import('@/types/community').UserRecord> {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Usuário não autenticado.')
+  const userIdToUpdate = data.targetUserId || currentUserId
 
   if (data.avatar instanceof File) {
     // Validar tipo e tamanho no cliente antes de enviar
@@ -4664,6 +4673,11 @@ export async function updateUserProfile(data: {
     if (data.name !== undefined) formData.append('name', data.name)
     if (data.bio !== undefined) formData.append('bio', data.bio)
     if (data.phone !== undefined) formData.append('phone', data.phone)
+    if (data.xp_total !== undefined) formData.append('xp_total', String(data.xp_total))
+    if (data.xp_month !== undefined) formData.append('xp_month', String(data.xp_month))
+    if (data.level !== undefined) formData.append('level', String(data.level))
+    if (data.streak !== undefined) formData.append('streak', String(data.streak))
+    if (data.role !== undefined) formData.append('role', data.role)
     // Se topics for informado junto ao avatar, serializa apenas se array presente
     if (data.topics !== undefined && Array.isArray(data.topics)) {
       formData.append('topics', JSON.stringify(data.topics))
@@ -4671,18 +4685,26 @@ export async function updateUserProfile(data: {
 
     return pb
       .collection('users')
-      .update<import('@/types/community').UserRecord>(currentUserId, formData)
+      .update<import('@/types/community').UserRecord>(userIdToUpdate, formData)
   }
 
   const payload: Record<string, any> = {}
+  if (data.removeAvatar) {
+    payload.avatar = null
+  }
   if (data.name !== undefined) payload.name = data.name
   if (data.bio !== undefined) payload.bio = data.bio
   if (data.phone !== undefined) payload.phone = data.phone
   if (data.topics !== undefined) payload.topics = data.topics
+  if (data.xp_total !== undefined) payload.xp_total = data.xp_total
+  if (data.xp_month !== undefined) payload.xp_month = data.xp_month
+  if (data.level !== undefined) payload.level = data.level
+  if (data.streak !== undefined) payload.streak = data.streak
+  if (data.role !== undefined) payload.role = data.role
 
   return pb
     .collection('users')
-    .update<import('@/types/community').UserRecord>(currentUserId, payload)
+    .update<import('@/types/community').UserRecord>(userIdToUpdate, payload)
 }
 
 export async function updateUserPassword(data: {
