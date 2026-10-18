@@ -71,7 +71,6 @@ import {
   Layers,
   FlaskConical,
   HelpCircle,
-  FileText,
   Timer,
   FolderInput,
 } from 'lucide-react'
