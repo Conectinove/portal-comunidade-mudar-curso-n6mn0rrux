@@ -27,8 +27,11 @@ import {
   FileDown,
   MessageSquare,
   Mail,
+  Settings,
 } from 'lucide-react'
 import { Store } from 'lucide-react'
+import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
+import { GestaoModuleSkeleton } from '@/components/admin/GestaoModuleSkeleton'
 import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
 import { ModalEditarAula } from '@/components/admin/matriculas/ModalEditarAula'
@@ -113,6 +116,77 @@ import type {
   LiveRoomMessageRecord,
   UserRecord,
 } from '@/types/community'
+
+export const ALLOWED_SUBSECTIONS_BY_TAB: Record<string, string[]> = {
+  'portal-vendas': [
+    'visao-geral',
+    'nova-venda',
+    'ranking-comercial',
+    'metas-equipe',
+    'links-pagamento',
+  ],
+  'dashboard-conversao': ['metricas', 'graficos', 'origens'],
+  'roi-canal': ['canais', 'campanhas'],
+  'nova-venda': ['dados', 'produtos', 'pagamento'],
+  matriculas: [
+    'dashboard',
+    'importar-alunos',
+    'jornada-aluno',
+    'boas-vindas',
+    'leaderboard-global',
+    'alertas-mobile',
+    'nova-matricula',
+    'matriculas-todas',
+    'matriculas-pendentes',
+    'matriculas-ativas',
+    'matriculas-canceladas',
+    'matriculas-busca',
+    'contratos',
+    'regras-financeiras',
+  ],
+  financeiro: [
+    'fluxo-caixa',
+    'contratos',
+    'boletos',
+    'recebimentos',
+    'parcelas-vencidas',
+    'inadimplencia',
+    'cancelamentos',
+    'bolsistas',
+    'financeiro',
+    'financeiro-parcelas',
+    'regras-financeiras',
+  ],
+  'fluxo-caixa': ['extrato', 'projecao', 'fluxo-caixa', 'fluxo-caixa-entradas'],
+  pedagogico: [
+    'alunos',
+    'diario',
+    'certificados',
+    'evasao',
+    'progresso',
+    'modulo',
+    'controle',
+    'cursos-produtos',
+    'tela1',
+    'tela2',
+    'tela3',
+  ],
+  turmas: ['todas', 'nova', 'ocupacao', 'ociosidade', 'grade'],
+  presenca: ['chamada', 'historico'],
+  painel: ['cronometro', 'ao-vivo'],
+  chat: ['mensagens', 'participantes'],
+  materiais: ['biblioteca', 'upload'],
+  'magic-author': ['studio', 'blocos', 'templates'],
+  quizzes: ['simulados', 'questoes'],
+  'perfis-usuarios': ['usuarios', 'papeis', 'permissoes'],
+  funil: ['etapas', 'conversao'],
+  'origem-cadastros': ['canais', 'utms'],
+  'popups-lead-capture': ['newsletter', 'popups', 'leads'],
+  onboarding: ['etapas', 'boas-vindas'],
+  'marketing-ai-tools': ['campanhas', 'relatorios'],
+  asaas: ['cobrancas', 'configuracoes'],
+  'importar-alunos': ['csv', 'manual'],
+}
 
 export default function Gestao() {
   const { user, loading: authLoading } = useAuth()
@@ -203,31 +277,61 @@ export default function Gestao() {
   const [activeSubSection, setActiveSubSection] = useState<string>(sectionFromUrl || 'dashboard')
   const [loading, setLoading] = useState(true)
 
-  // Sincronizar quando searchParams ou permissões mudarem
+  // Sincronizar quando searchParams ou permissões mudarem com normalização de URL
   useEffect(() => {
     if (authLoading) return
 
+    let validTab = defaultTab
+    let tabNeedsUpdate = false
+
     if (tabFromUrl) {
       if (allowedTabs.length > 0 && !allowedTabs.includes(tabFromUrl)) {
-        // Redireciona para a primeira aba permitida
-        const fallback = defaultTab
-        setActiveTab(fallback)
-        setSearchParams((prev) => {
-          const next = new URLSearchParams(prev)
-          next.set('tab', fallback)
-          return next
-        })
-      } else if (tabFromUrl !== activeTab) {
-        setActiveTab(tabFromUrl)
+        // Redireciona para a aba permitida por papel (fallback)
+        validTab = isProfessor && !isAdminMaster ? 'pedagogico' : defaultTab
+        setActiveTab(validTab)
+        tabNeedsUpdate = true
+      } else {
+        validTab = tabFromUrl
+        if (tabFromUrl !== activeTab) {
+          setActiveTab(tabFromUrl)
+        }
       }
     } else if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
-      setActiveTab(defaultTab)
+      validTab = isProfessor && !isAdminMaster ? 'pedagogico' : defaultTab
+      setActiveTab(validTab)
+      tabNeedsUpdate = true
+    } else {
+      validTab = activeTab
     }
 
-    if (sectionFromUrl && sectionFromUrl !== activeSubSection) {
-      setActiveSubSection(sectionFromUrl)
+    // Validação de subseção (section) da aba
+    if (sectionFromUrl) {
+      const allowedSections = ALLOWED_SUBSECTIONS_BY_TAB[validTab]
+      if (allowedSections && !allowedSections.includes(sectionFromUrl)) {
+        // Se section existir e NÃO estiver nas permitidas da aba, descarta com replace: true
+        setSearchParams({ tab: validTab }, { replace: true })
+        setActiveSubSection(allowedSections[0] || 'dashboard')
+        return
+      } else if (sectionFromUrl !== activeSubSection) {
+        setActiveSubSection(sectionFromUrl)
+      }
     }
-  }, [tabFromUrl, sectionFromUrl, allowedTabs, defaultTab, activeTab, authLoading, setSearchParams])
+
+    if (tabNeedsUpdate) {
+      setSearchParams({ tab: validTab }, { replace: true })
+    }
+  }, [
+    tabFromUrl,
+    sectionFromUrl,
+    allowedTabs,
+    defaultTab,
+    activeTab,
+    authLoading,
+    setSearchParams,
+    isProfessor,
+    isAdminMaster,
+    activeSubSection,
+  ])
 
   // Dados centrais
   const [courses, setCourses] = useState<CourseRecord[]>([])
@@ -263,6 +367,7 @@ export default function Gestao() {
   const [editClassModalOpen, setEditClassModalOpen] = useState(false)
   const [magicAuthorModalOpen, setMagicAuthorModalOpen] = useState(false)
   const [magicAuthorSelectedLessonId, setMagicAuthorSelectedLessonId] = useState<string>('')
+  const [courseSettingsOpen, setCourseSettingsOpen] = useState(false)
 
   // Formulário Nova Turma
   const [newClassName, setNewClassName] = useState('')
@@ -969,9 +1074,13 @@ export default function Gestao() {
     }
   }
 
-  // Enquanto auth estiver carregando, exibe o spinner central no visual do portal
+  // Enquanto auth estiver carregando, exibe o skeleton da gestão
   if (authLoading || loading) {
-    return <LoadingState label="Carregando painel de gestão…" />
+    return (
+      <div className="space-y-3 p-4 sm:p-6 max-w-7xl mx-auto">
+        <GestaoModuleSkeleton count={3} message="Carregando dados da gestão Conectinove..." />
+      </div>
+    )
   }
 
   // Gating por perfil: Somente Admin Master, Vendedor e Professor acessam a Gestão
@@ -987,6 +1096,8 @@ export default function Gestao() {
       />
     )
   }
+
+  const activeCourse = courses.find((c) => c.id === activeClass?.course)
 
   return (
     <div className="space-y-6">
@@ -1253,15 +1364,21 @@ export default function Gestao() {
         {/* ============================================================== */}
         {(isAdmin || isVendedor) && (
           <TabsContent value="portal-vendas" className="space-y-6">
-            <PortalVendas
-              courses={courses}
-              classes={classes}
-              enrollments={enrollments}
-              initialSection={activeSubSection || 'nova-venda'}
-              onSwitchToSection={(tab, sec) => {
-                handleSelectNavTab(tab, sec)
-              }}
-            />
+            {loading ? (
+              <div className="space-y-3">
+                <GestaoModuleSkeleton count={2} message="Carregando Portal de Vendas..." />
+              </div>
+            ) : (
+              <PortalVendas
+                courses={courses}
+                classes={classes}
+                enrollments={enrollments}
+                initialSection={activeSubSection || 'nova-venda'}
+                onSwitchToSection={(tab, sec) => {
+                  handleSelectNavTab(tab, sec)
+                }}
+              />
+            )}
           </TabsContent>
         )}
 
@@ -1338,11 +1455,20 @@ export default function Gestao() {
         {/* ============================================================== */}
         {(isAdminMaster || isProfessor) && (
           <TabsContent value="pedagogico" className="space-y-6">
-            <ModuloPedagogicoIntegrado
-              enrollments={enrollments}
-              courses={courses}
-              classes={classes}
-            />
+            {loading ? (
+              <div className="space-y-3">
+                <GestaoModuleSkeleton
+                  count={3}
+                  message="Carregando Módulo Pedagógico Integrado..."
+                />
+              </div>
+            ) : (
+              <ModuloPedagogicoIntegrado
+                enrollments={enrollments}
+                courses={courses}
+                classes={classes}
+              />
+            )}
           </TabsContent>
         )}
 
@@ -1360,63 +1486,75 @@ export default function Gestao() {
                     Aulas ordenadas com cronograma, status e materiais.
                   </p>
                 </div>
-                <Dialog open={lessonModalOpen} onOpenChange={setLessonModalOpen}>
-                  <DialogTrigger asChild>
+                <div className="flex items-center gap-2">
+                  {perms.isAdminMaster && activeCourse && (
                     <Button
                       size="sm"
                       variant="outline"
-                      className="rounded-xl font-bold text-xs gap-1.5"
+                      onClick={() => setCourseSettingsOpen(true)}
+                      className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-bold gap-1.5 h-9"
                     >
-                      <Plus className="h-3.5 w-3.5" /> Adicionar Aula
+                      <Settings className="h-3.5 w-3.5" /> Edição Avançada do Curso
                     </Button>
-                  </DialogTrigger>
-                  <DialogContent className="rounded-[24px] border-violet-100 dark:border-violet-900 max-w-md">
-                    <DialogHeader>
-                      <DialogTitle className="text-xl font-black">Nova Aula na Grade</DialogTitle>
-                    </DialogHeader>
-                    <form onSubmit={handleCreateLesson} className="mt-3 space-y-4">
-                      <label className="field-label">
-                        <span>Título da Aula</span>
-                        <Input
-                          value={newLessonTitle}
-                          onChange={(e) => setNewLessonTitle(e.target.value)}
-                          placeholder="Ex: Resolução de Questões SERPRÓ"
-                          className="rounded-2xl"
-                        />
-                      </label>
-                      <div className="grid grid-cols-2 gap-3">
+                  )}
+                  <Dialog open={lessonModalOpen} onOpenChange={setLessonModalOpen}>
+                    <DialogTrigger asChild>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-xl font-bold text-xs gap-1.5"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Adicionar Aula
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="rounded-[24px] border-violet-100 dark:border-violet-900 max-w-md">
+                      <DialogHeader>
+                        <DialogTitle className="text-xl font-black">Nova Aula na Grade</DialogTitle>
+                      </DialogHeader>
+                      <form onSubmit={handleCreateLesson} className="mt-3 space-y-4">
                         <label className="field-label">
-                          <span>Ordem</span>
+                          <span>Título da Aula</span>
                           <Input
-                            type="number"
-                            value={newLessonOrder}
-                            onChange={(e) => setNewLessonOrder(Number(e.target.value))}
+                            value={newLessonTitle}
+                            onChange={(e) => setNewLessonTitle(e.target.value)}
+                            placeholder="Ex: Resolução de Questões SERPRÓ"
                             className="rounded-2xl"
                           />
                         </label>
+                        <div className="grid grid-cols-2 gap-3">
+                          <label className="field-label">
+                            <span>Ordem</span>
+                            <Input
+                              type="number"
+                              value={newLessonOrder}
+                              onChange={(e) => setNewLessonOrder(Number(e.target.value))}
+                              className="rounded-2xl"
+                            />
+                          </label>
+                          <label className="field-label">
+                            <span>Duração (min)</span>
+                            <Input
+                              type="number"
+                              value={newLessonDuration}
+                              onChange={(e) => setNewLessonDuration(Number(e.target.value))}
+                              className="rounded-2xl"
+                            />
+                          </label>
+                        </div>
                         <label className="field-label">
-                          <span>Duração (min)</span>
-                          <Input
-                            type="number"
-                            value={newLessonDuration}
-                            onChange={(e) => setNewLessonDuration(Number(e.target.value))}
-                            className="rounded-2xl"
+                          <span>Resumo / Tópicos</span>
+                          <Textarea
+                            value={newLessonSummary}
+                            onChange={(e) => setNewLessonSummary(e.target.value)}
+                            placeholder="Conteúdo que será abordado na aula..."
+                            className="rounded-2xl min-h-20"
                           />
                         </label>
-                      </div>
-                      <label className="field-label">
-                        <span>Resumo / Tópicos</span>
-                        <Textarea
-                          value={newLessonSummary}
-                          onChange={(e) => setNewLessonSummary(e.target.value)}
-                          placeholder="Conteúdo que será abordado na aula..."
-                          className="rounded-2xl min-h-20"
-                        />
-                      </label>
-                      <Button className="gradient-button w-full mt-2">Salvar Aula</Button>
-                    </form>
-                  </DialogContent>
-                </Dialog>
+                        <Button className="gradient-button w-full mt-2">Salvar Aula</Button>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </div>
 
               <div className="space-y-2.5">
@@ -2949,6 +3087,18 @@ export default function Gestao() {
           if (editingLesson?.id === deletedId) {
             setEditingLesson(null)
           }
+        }}
+      />
+
+      {/* Modal de Edição Avançada do Curso (Admin Master) */}
+      <CourseSettingsModal
+        isOpen={courseSettingsOpen}
+        course={activeCourse}
+        onClose={() => setCourseSettingsOpen(false)}
+        onSave={async () => {
+          const refreshed = await listCourses()
+          setCourses(refreshed)
+          toast.success('Configurações do curso salvas com sucesso!')
         }}
       />
 

@@ -50,6 +50,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
+import { GestaoModuleSkeleton } from '@/components/admin/GestaoModuleSkeleton'
 import type {
   EnrollmentRecord,
   CourseRecord,
@@ -112,6 +113,7 @@ export function ModuloPedagogicoIntegrado({
   const [students, setStudents] = useState<PedagogicoItem[]>([])
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([])
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([])
+  const [isLoadingStudents, setIsLoadingStudents] = useState(false)
 
   // Filtros Tela 1
   const [selectedCourseTela1, setSelectedCourseTela1] = useState(
@@ -209,6 +211,7 @@ export function ModuloPedagogicoIntegrado({
   }
 
   const loadEnrollmentsFromDb = async () => {
+    setIsLoadingStudents(true)
     try {
       const records = await pb.collection('enrollments').getFullList<EnrollmentRecord>({
         sort: '-created',
@@ -222,6 +225,8 @@ export function ModuloPedagogicoIntegrado({
     } catch (err) {
       console.warn('Erro ao carregar matrículas:', err)
       setStudents([])
+    } finally {
+      setIsLoadingStudents(false)
     }
   }
 
@@ -659,6 +664,14 @@ export function ModuloPedagogicoIntegrado({
       setStudents(students.filter((s) => s.id !== id))
       toast.success('Aluno removido do acompanhamento pedagógico.')
     }
+  }
+
+  if (isLoadingStudents) {
+    return (
+      <div className="space-y-3">
+        <GestaoModuleSkeleton count={3} message="Carregando dados pedagógicos..." />
+      </div>
+    )
   }
 
   return (
