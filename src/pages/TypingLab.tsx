@@ -47,6 +47,7 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { toast } from 'sonner'
 import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
 import {
   getLabConfig,
   listLabPracticeMaterials,
@@ -290,6 +291,7 @@ const sounds = new SoundPlayer()
 
 export default function TypingLabPage() {
   const { user } = useAuth()
+  const { isAdminMaster } = getUserPermissions(user)
   const navigate = useNavigate()
 
   // Estados de Configuração e Materiais
@@ -1284,27 +1286,35 @@ export default function TypingLabPage() {
               <Link to="/comunidade/feed" className="block py-1 hover:text-violet-600 transition">
                 👥 Centro Social
               </Link>
-              <button
-                type="button"
-                onClick={() => setShowConfigModal(true)}
-                className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
-              >
-                <span>📊 Dashboard Professor</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowConfigModal(true)}
-                className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
-              >
-                <span>👥 Turmas</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowConfigModal(true)}
-                className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
-              >
-                <span>📝 Exercícios</span>
-              </button>
+              {isAdminMaster ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowConfigModal(true)}
+                    className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
+                  >
+                    <span>📊 Dashboard Professor</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowConfigModal(true)}
+                    className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
+                  >
+                    <span>👥 Turmas</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowConfigModal(true)}
+                    className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
+                  >
+                    <span>📝 Exercícios</span>
+                  </button>
+                </>
+              ) : (
+                <div className="text-[11px] text-neutral-400 py-1">
+                  <span>🔒 Gestão do Lab restrita ao Admin Master</span>
+                </div>
+              )}
             </div>
           </div>
         </aside>
@@ -1366,16 +1376,19 @@ export default function TypingLabPage() {
           {/* Linha 2 de Botões de Ação (Fiel à Captura 3: Gerenciar Conteúdo, Editor Avançado, Salvar, Preview, Exportar) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowConfigModal(true)}
-                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-200 hover:bg-violet-50"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-violet-600" />
-                <span>+ Gerenciar Conteúdo</span>
-              </Button>
+              {isAdminMaster && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowConfigModal(true)}
+                  className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-200 hover:bg-violet-50"
+                  title="Configuração do Laboratório (Acesso Admin Master)"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-violet-600" />
+                  <span>+ Gerenciar Conteúdo</span>
+                </Button>
+              )}
 
               <Button
                 type="button"
@@ -2035,8 +2048,8 @@ export default function TypingLabPage() {
         </aside>
       </div>
 
-      {/* Modal 1: Configuração do Laboratório (Gerenciar Conteúdo) */}
-      {showConfigModal && (
+      {/* Modal 1: Configuração do Laboratório (Gerenciar Conteúdo — Acesso Restrito: Admin Master) */}
+      {showConfigModal && isAdminMaster && (
         <LabPracticalConfigModal
           open={showConfigModal}
           onClose={() => setShowConfigModal(false)}

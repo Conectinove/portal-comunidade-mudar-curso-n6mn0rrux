@@ -719,6 +719,217 @@ export async function deleteLabPracticeMaterial(id: string): Promise<void> {
   await pb.collection('lab_practice_materials').delete(id)
 }
 
+export interface LabRbacRoleRecord {
+  id: string
+  role: string
+  label: string
+  permissions: string[]
+  order?: number
+  created?: string
+  updated?: string
+}
+
+export interface LabProgramRecord {
+  id: string
+  lab_slug: string
+  name: string
+  total_modules: number
+  lessons_count: number
+  active: boolean
+  order?: number
+  created?: string
+  updated?: string
+}
+
+export const DEFAULT_RBAC_ROLES: LabRolePermission[] = [
+  { role: 'admin_master', label: 'Admin Master', permissions: ['all'] },
+  {
+    role: 'admin',
+    label: 'Administrador',
+    permissions: ['edit_config', 'view_logs', 'publish'],
+  },
+  {
+    role: 'instructor',
+    label: 'Professor / Instrutor',
+    permissions: ['view_pedagogico', 'edit_pedagogico'],
+  },
+  {
+    role: 'pedagogico',
+    label: 'Coordenação Pedagógica',
+    permissions: ['edit_ementa', 'edit_criterios'],
+  },
+  { role: 'student', label: 'Aluno', permissions: ['run_lab', 'view_ranking'] },
+  { role: 'visitor', label: 'Visitante', permissions: ['preview_only'] },
+]
+
+export const ALL_AVAILABLE_PERMISSIONS: { key: string; label: string; description: string }[] = [
+  { key: 'all', label: 'Acesso Total (all)', description: 'Superusuário com todas as permissões' },
+  {
+    key: 'edit_config',
+    label: 'Editar Configurações',
+    description: 'Permite alterar configurações do lab',
+  },
+  {
+    key: 'view_logs',
+    label: 'Visualizar Logs',
+    description: 'Acesso aos logs de auditoria e webhooks',
+  },
+  { key: 'publish', label: 'Publicar Laboratório', description: 'Alternar status público/privado' },
+  {
+    key: 'view_pedagogico',
+    label: 'Ver Conteúdo Pedagógico',
+    description: 'Consultar ementas e critérios',
+  },
+  {
+    key: 'edit_pedagogico',
+    label: 'Editar Pedagógico',
+    description: 'Alterar materiais e metodologia',
+  },
+  { key: 'edit_ementa', label: 'Editar Ementa', description: 'Atualizar ementa e bibliografia' },
+  {
+    key: 'edit_criterios',
+    label: 'Editar Critérios',
+    description: 'Alterar regras de avaliação e notas',
+  },
+  { key: 'run_lab', label: 'Executar Laboratório', description: 'Praticar sessões de digitação' },
+  {
+    key: 'view_ranking',
+    label: 'Visualizar Ranking',
+    description: 'Acesso ao placar de líderes da turma',
+  },
+  {
+    key: 'preview_only',
+    label: 'Somente Pré-visualização',
+    description: 'Visualizar sem gravar progresso',
+  },
+]
+
+export async function listLabRbacRoles(): Promise<LabRbacRoleRecord[]> {
+  try {
+    const list = await pb.collection('lab_rbac_roles').getFullList<LabRbacRoleRecord>({
+      sort: 'order',
+      requestKey: null,
+    })
+    return list
+  } catch (err) {
+    console.warn('Erro ao listar lab_rbac_roles:', err)
+    return []
+  }
+}
+
+export async function saveLabRbacRole(
+  role: string,
+  data: Partial<LabRbacRoleRecord>,
+): Promise<LabRbacRoleRecord> {
+  try {
+    const existing = await pb
+      .collection('lab_rbac_roles')
+      .getFirstListItem<LabRbacRoleRecord>(`role = "${role}"`, { requestKey: null })
+    return await pb.collection('lab_rbac_roles').update<LabRbacRoleRecord>(existing.id, data)
+  } catch {
+    return await pb.collection('lab_rbac_roles').create<LabRbacRoleRecord>({
+      role,
+      label: data.label || role,
+      permissions: data.permissions || [],
+      order: data.order ?? 99,
+    })
+  }
+}
+
+export async function saveAllLabRbacRoles(roles: LabRolePermission[]): Promise<void> {
+  for (let i = 0; i < roles.length; i++) {
+    const r = roles[i]
+    await saveLabRbacRole(r.role, {
+      label: r.label,
+      permissions: r.permissions,
+      order: i + 1,
+    })
+  }
+}
+
+export async function listLabPrograms(labSlug = 'digitacao'): Promise<LabProgramRecord[]> {
+  try {
+    const list = await pb.collection('lab_programs').getFullList<LabProgramRecord>({
+      filter: `lab_slug = "${labSlug}"`,
+      sort: 'order',
+      requestKey: null,
+    })
+    return list
+  } catch (err) {
+    console.warn('Erro ao listar lab_programs:', err)
+    return []
+  }
+}
+
+export async function saveAllLabPrograms(
+  labSlug: string,
+  programs: LabProgramItem[],
+): Promise<void> {
+  try {
+    const existing = await pb.collection('lab_programs').getFullList<LabProgramRecord>({
+      filter: `lab_slug = "${labSlug}"`,
+      requestKey: null,
+    })
+
+    const existingById = new Map(existing.map((e) => [e.id, e]))
+    const existingByName = new Map(existing.map((e) => [e.name, e]))
+
+    for (let i = 0; i < programs.length; i++) {
+      const p = programs[i]
+      const match = (p.id && existingById.get(p.id)) || existingByName.get(p.name) || existing[i]
+
+      const payload = {
+        lab_slug: labSlug,
+        name: p.name,
+        total_modules: Number(p.total_modules) || 1,
+        lessons_count: Number(p.lessons_count) || 1,
+        active: p.active !== false,
+        order: i + 1,
+      }
+
+      if (match) {
+        await pb.collection('lab_programs').update(match.id, payload)
+        existingById.delete(match.id)
+      } else {
+        await pb.collection('lab_programs').create(payload)
+      }
+    }
+
+    // Remove programas excluídos que existiam antes
+    for (const [remId] of existingById) {
+      if (!programs.some((p) => p.id === remId)) {
+        try {
+          await pb.collection('lab_programs').delete(remId)
+        } catch (_) {
+          /* ignore */
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Erro ao sincronizar lab_programs:', err)
+  }
+}
+
+export async function restoreLabDefaults(labSlug = 'digitacao'): Promise<LabConfigRecord> {
+  const seedRoles = DEFAULT_RBAC_ROLES
+  await saveAllLabRbacRoles(seedRoles)
+  await saveAllLabPrograms(labSlug, DEFAULT_LAB_CONFIG_DATA.programas)
+
+  const payload: Partial<LabConfigRecord> = {
+    lab_slug: labSlug,
+    name: 'Lab de Digitação CtOnline',
+    default_class: 'Turma Alpha — Digitação Profissional',
+    description:
+      'Laboratório prático de digitação com teclado virtual ABNT2, métricas em tempo real (WPM, precisão) e gamificação completa.',
+    is_published: false,
+    levels: DEFAULT_LAB_LEVELS,
+    config: DEFAULT_LAB_CONFIG_DATA,
+  }
+
+  const existing = await getLabConfig(labSlug)
+  return await saveLabConfig(existing.id, payload)
+}
+
 export interface LabRealtimeMetrics {
   programas_count: number
   modulos_count: number
@@ -728,21 +939,42 @@ export interface LabRealtimeMetrics {
 
 export async function calculateLabRealtimeMetrics(
   configData: LabConfigData,
+  labSlug = 'digitacao',
 ): Promise<LabRealtimeMetrics> {
   let programas_count = configData.programas?.length || 4
   let modulos_count = 0
   let licoes_count = 0
 
-  if (configData.programas) {
-    for (const prog of configData.programas) {
-      modulos_count += prog.total_modules || 0
-      licoes_count += prog.lessons_count || 0
+  // Consulta programas reais na coleção lab_programs caso existam
+  try {
+    const realPrograms = await pb.collection('lab_programs').getFullList<LabProgramRecord>({
+      filter: `lab_slug = "${labSlug}"`,
+      requestKey: null,
+    })
+    if (realPrograms.length > 0) {
+      programas_count = realPrograms.length
+      modulos_count = realPrograms.reduce((acc, p) => acc + (p.total_modules || 0), 0)
+      licoes_count = realPrograms.reduce((acc, p) => acc + (p.lessons_count || 0), 0)
+    } else if (configData.programas) {
+      for (const prog of configData.programas) {
+        modulos_count += prog.total_modules || 0
+        licoes_count += prog.lessons_count || 0
+      }
+    }
+  } catch {
+    if (configData.programas) {
+      for (const prog of configData.programas) {
+        modulos_count += prog.total_modules || 0
+        licoes_count += prog.lessons_count || 0
+      }
     }
   }
 
-  // Tenta sincronizar com as aulas reais cadastradas no PocketBase se houver
+  // Se licoes_count ainda for 0, busca contagem real de classroom_lessons
   try {
-    const lessonsCount = await pb.collection('classroom_lessons').getList(1, 1)
+    const lessonsCount = await pb
+      .collection('classroom_lessons')
+      .getList(1, 1, { requestKey: null })
     if (lessonsCount.totalItems > 0 && licoes_count === 0) {
       licoes_count = lessonsCount.totalItems
     }
@@ -752,7 +984,7 @@ export async function calculateLabRealtimeMetrics(
 
   // Contagem de recursos ativos
   let recursosAtivos = 0
-  const r = configData.recursos
+  const r = configData.recursos || DEFAULT_LAB_CONFIG_DATA.recursos
   if (r.cronometro?.enabled) recursosAtivos++
   if (r.teclado_virtual?.enabled) recursosAtivos++
   if (r.sons_audio?.enabled) recursosAtivos++
@@ -765,7 +997,7 @@ export async function calculateLabRealtimeMetrics(
   if (configData.gamificacao?.streaks_enabled) recursosAtivos++
 
   return {
-    programas_count,
+    programas_count: programas_count || 4,
     modulos_count: modulos_count || 16,
     licoes_count: licoes_count || 64,
     recursos_ativos_count: recursosAtivos || 10,

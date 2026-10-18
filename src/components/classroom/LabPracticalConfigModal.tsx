@@ -60,18 +60,29 @@ import {
   clearLabEventLogs,
   testLabWebhook,
   calculateLabRealtimeMetrics,
+  listLabRbacRoles,
+  saveAllLabRbacRoles,
+  listLabPrograms,
+  saveAllLabPrograms,
+  restoreLabDefaults,
   DEFAULT_LAB_CONFIG_DATA,
   DEFAULT_LAB_LEVELS,
+  DEFAULT_RBAC_ROLES,
+  ALL_AVAILABLE_PERMISSIONS,
   LabConfigData,
   LabConfigRecord,
   LabEventLogRecord,
   LabProgramItem,
   LabPageItem,
   LabPracticeMaterialRecord,
+  LabRbacRoleRecord,
+  LabRolePermission,
   listLabPracticeMaterials,
   saveLabPracticeMaterial,
   deleteLabPracticeMaterial,
 } from '@/services/labConfig'
+import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
 
 /** Normaliza qualquer config parcial (banco/importação) sobre os padrões completos. */
 function mergeLabConfig(incoming: Partial<LabConfigData> | null | undefined): LabConfigData {
@@ -121,10 +132,14 @@ interface LabPracticalConfigModalProps {
 }
 
 export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPracticalConfigModalProps) {
+  const { user } = useAuth()
+  const { isAdminMaster } = getUserPermissions(user)
+
   const [activeTab, setActiveTab] = useState<LabConfigTab>('geral')
   const [isLoading, setIsLoading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [isDirty, setIsDirty] = useState(false)
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
   // Dados do laboratório
   const [recordId, setRecordId] = useState<string>('')
@@ -182,7 +197,9 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
   const loadInitialData = async () => {
     setIsLoading(true)
     try {
+      // 1. Carrega configuração principal
       const rec = await getLabConfig('digitacao')
+      let merged = DEFAULT_LAB_CONFIG_DATA
       if (rec) {
         setRecordId(rec.id)
         setName(rec.name || 'Lab de Digitação CtOnline')
@@ -191,17 +208,54 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
         setDescription(rec.description || '')
         setIsPublished(Boolean(rec.is_published))
         if (rec.config) {
-          setConfig(mergeLabConfig(rec.config))
+          merged = mergeLabConfig(rec.config)
         }
-        const m = await calculateLabRealtimeMetrics(rec.config || DEFAULT_LAB_CONFIG_DATA)
-        setMetrics(m)
       }
+
+      // 2. Carrega RBAC real da coleção lab_rbac_roles
+      try {
+        const rbacDbList = await listLabRbacRoles()
+        if (rbacDbList.length > 0) {
+          merged.admin_master.rbac_roles = rbacDbList.map((r) => ({
+            role: r.role,
+            label: r.label,
+            permissions: Array.isArray(r.permissions) ? r.permissions : [],
+          }))
+        } else if (!merged.admin_master.rbac_roles || merged.admin_master.rbac_roles.length === 0) {
+          merged.admin_master.rbac_roles = DEFAULT_RBAC_ROLES
+        }
+      } catch (errRbac) {
+        console.warn('Erro ao carregar lab_rbac_roles:', errRbac)
+      }
+
+      // 3. Carrega programas reais da coleção lab_programs
+      try {
+        const programsDbList = await listLabPrograms('digitacao')
+        if (programsDbList.length > 0) {
+          merged.programas = programsDbList.map((p) => ({
+            id: p.id,
+            name: p.name,
+            total_modules: p.total_modules || 1,
+            lessons_count: p.lessons_count || 1,
+            active: p.active !== false,
+          }))
+        }
+      } catch (errProg) {
+        console.warn('Erro ao carregar lab_programs:', errProg)
+      }
+
+      setConfig(merged)
+      const m = await calculateLabRealtimeMetrics(merged, 'digitacao')
+      setMetrics(m)
+
       await refreshLogs()
       await refreshMaterials()
       setIsDirty(false)
+      setSaveStatus('saved')
     } catch (err) {
       console.error('Falha ao carregar configuração do laboratório:', err)
       toast.error('Erro ao carregar dados do laboratório.')
+      setSaveStatus('error')
     } finally {
       setIsLoading(false)
     }
@@ -312,8 +366,13 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
     }
   }, [name, labSlug, config, metrics])
 
-  // Salvar
+  // Salvar persistente em lab_configs, lab_rbac_roles e lab_programs
   const handleSave = async () => {
+    if (!isAdminMaster) {
+      toast.error('Acesso restrito. Somente Admin Master pode alterar as configurações do Lab.')
+      return
+    }
+
     const jsonRawCheck = validateJsonRaw(config.modulos?.raw_json || '')
     if (!jsonRawCheck.ok) {
       toast.error(
@@ -325,8 +384,21 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
       setActiveTab('portal_modulos')
       return
     }
+
     setIsSaving(true)
+    setSaveStatus('saving')
     try {
+      // 1. Persiste a matriz RBAC editável na coleção lab_rbac_roles
+      if (config.admin_master?.rbac_roles && config.admin_master.rbac_roles.length > 0) {
+        await saveAllLabRbacRoles(config.admin_master.rbac_roles)
+      }
+
+      // 2. Persiste os programas reais na coleção lab_programs
+      if (config.programas && config.programas.length > 0) {
+        await saveAllLabPrograms(labSlug, config.programas)
+      }
+
+      // 3. Persiste a configuração geral/institucional na coleção lab_configs
       const payloadToSave: Partial<LabConfigRecord> = {
         lab_slug: labSlug,
         name,
@@ -343,38 +415,60 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
         },
       }
 
-      await saveLabConfig(recordId, payloadToSave)
+      const saved = await saveLabConfig(recordId, payloadToSave)
+      if (saved?.id) {
+        setRecordId(saved.id)
+      }
+
+      const m = await calculateLabRealtimeMetrics(payloadToSave.config as LabConfigData, labSlug)
+      setMetrics(m)
+
       setIsDirty(false)
+      setSaveStatus('saved')
       toast.success('Configurações do Laboratório salvas com sucesso! 🚀', {
-        description: 'Todas as preferências, regras e integrações foram persistidas.',
+        description: 'Plataforma, RBAC e Programas persistidos no PocketBase.',
       })
       onSaved?.()
-    } catch (err) {
+    } catch (err: any) {
       console.error('Falha ao salvar configuração:', err)
-      toast.error('Erro ao salvar as configurações do laboratório.')
+      setSaveStatus('error')
+      toast.error('Erro ao salvar as configurações do laboratório: ' + (err?.message || ''))
     } finally {
       setIsSaving(false)
     }
   }
 
-  // Restaurar aos padrões
-  const handleRestoreDefaults = () => {
+  // Restaurar aos padrões semeados com gravação no banco
+  const handleRestoreDefaults = async () => {
+    if (!isAdminMaster) {
+      toast.error('Acesso restrito. Somente Admin Master pode restaurar as configurações.')
+      return
+    }
+
     if (
       !window.confirm(
-        'Tem certeza que deseja restaurar todas as configurações do laboratório para os valores padrões de fábrica?',
+        'Tem certeza que deseja restaurar todas as configurações do laboratório, matriz RBAC e programas para os valores padrões de fábrica no PocketBase?',
       )
     ) {
       return
     }
-    setConfig(DEFAULT_LAB_CONFIG_DATA)
-    setName('Lab de Digitação CtOnline')
-    setDefaultClass('Turma Alpha — Digitação Profissional')
-    setDescription(
-      'Laboratório prático de digitação com teclado virtual ABNT2, métricas em tempo real e gamificação.',
-    )
-    setIsPublished(false)
-    markDirty()
-    toast.info('Configurações restauradas para os padrões.')
+
+    setIsSaving(true)
+    setSaveStatus('saving')
+    try {
+      await restoreLabDefaults(labSlug)
+      await loadInitialData()
+      setIsDirty(false)
+      setSaveStatus('saved')
+      toast.success('Configurações e coleções restauradas com sucesso para os padrões originais!')
+      onSaved?.()
+    } catch (err: any) {
+      console.error('Erro ao restaurar padrões:', err)
+      setSaveStatus('error')
+      toast.error('Falha ao restaurar padrões: ' + (err?.message || ''))
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   // Exportar JSON

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T04:21:04.377Z",
+  "generatedAt": "2026-10-18T04:56:10.847Z",
   "collections": [
     {
       "name": "users",
@@ -9324,6 +9324,122 @@
         "CREATE INDEX idx_module_templates_category ON module_templates (category)",
         "CREATE INDEX idx_module_templates_official ON module_templates (is_official)"
       ]
+    },
+    {
+      "name": "lab_rbac_roles",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin_master'"
+      },
+      "fields": [
+        {
+          "name": "role",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "permissions",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_lab_rbac_role ON lab_rbac_roles (role)"]
+    },
+    {
+      "name": "lab_programs",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin_master'"
+      },
+      "fields": [
+        {
+          "name": "lab_slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "total_modules",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lessons_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_lab_programs_slug ON lab_programs (lab_slug)"]
     }
   ]
 }
