@@ -90,7 +90,7 @@ const navItems: NavItem[] = [
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
   { label: 'Certificados', path: '/comunidade/certificados', icon: Award },
   { label: 'Materiais', path: '/comunidade/materiais', icon: FileDown },
-  { label: 'Carreiras (101)', path: '/comunidade/carreiras', icon: Briefcase },
+  { label: 'Carreiras (114)', path: '/comunidade/carreiras', icon: Briefcase },
   { label: 'Calendário', path: '/comunidade/calendario', icon: CalendarDays },
   { label: 'Indicações', path: '/comunidade/indicacoes', icon: UserPlus },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
@@ -310,7 +310,7 @@ export default function Layout() {
         { label: 'Fazer Simulado & Ganhar XP', icon: Zap, path: '/comunidade/simulado' },
         { label: 'Séries Temáticas', icon: Layers, path: '/series' },
         { label: 'Materiais de Apoio (PDFs)', icon: FileDown, path: '/comunidade/materiais' },
-        { label: 'Carreiras (101 Profissões)', icon: Briefcase, path: '/comunidade/carreiras' },
+        { label: 'Carreiras (114 Profissões)', icon: Briefcase, path: '/comunidade/carreiras' },
         { label: 'Calendário Unificado', icon: CalendarDays, path: '/comunidade/calendario' },
         {
           label: 'Convidar Amigos (+20 XP bônus)',
@@ -682,7 +682,7 @@ export default function Layout() {
                   </Link>
                   <Link className="sheet-nav-item" to="/comunidade/carreiras">
                     <Briefcase />
-                    Carreiras & 101 Profissões
+                    Carreiras & 114 Profissões
                   </Link>
                   <Link className="sheet-nav-item" to="/comunidade/calendario">
                     <CalendarDays />
@@ -979,7 +979,7 @@ export default function Layout() {
               </Link>
               <Link className="sheet-nav-item" to="/comunidade/carreiras">
                 <Briefcase />
-                Carreiras & 101 Profissões
+                Carreiras & 114 Profissões
               </Link>
               <Link className="sheet-nav-item" to="/comunidade/calendario">
                 <CalendarDays />

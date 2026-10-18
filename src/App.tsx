@@ -36,7 +36,8 @@ const AssinarContratoPublico = lazy(() =>
   import('@/pages/AssinarContratoPublico').then((m) => ({ default: m.AssinarContratoPublico })),
 )
 const Materiais = lazy(() => import('@/pages/Materiais'))
-const Carreiras = lazy(() => import('@/pages/Carreiras'))
+const Carreiras = lazy(() => import('@/pages/CarreirasComunidade'))
+const CarreiraDetalhes = lazy(() => import('@/pages/CarreiraDetalhes'))
 const Calendario = lazy(() => import('@/pages/Calendario'))
 const Indicacoes = lazy(() => import('@/pages/Indicacoes'))
 const DashboardAluno = lazy(() => import('@/pages/DashboardAluno'))
@@ -86,7 +87,10 @@ function RouteTitleManager() {
       pageTitle = `Gestão Acadêmica & Matrículas · ${brand}`
     else if (path === '/comunidade/feed') pageTitle = `Feed da Comunidade · ${brand}`
     else if (path === '/comunidade/sala-de-aula') pageTitle = `Sala de Aula · ${brand}`
-    else if (path === '/comunidade/carreiras') pageTitle = `Trilhas & Carreiras · ${brand}`
+    else if (path === '/comunidade/carreiras')
+      pageTitle = `Carreiras nas Indústrias Criativas & Tech · ${brand}`
+    else if (path.startsWith('/comunidade/carreiras/'))
+      pageTitle = `Guia de Carreira Detalhado · ${brand}`
     else if (path === '/comunidade/metas') pageTitle = `Metas de Estudo · ${brand}`
     else if (path === '/comunidade/simulado') pageTitle = `Simulados & Desafios · ${brand}`
     else if (path === '/comunidade/certificados') pageTitle = `Meus Certificados · ${brand}`
@@ -175,6 +179,7 @@ export default function App() {
                 <Route path="/comunidade/feed" element={<Feed />} />
                 <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
                 <Route path="/comunidade/carreiras" element={<Carreiras />} />
+                <Route path="/comunidade/carreiras/:slug" element={<CarreiraDetalhes />} />
                 <Route path="/comunidade/metas" element={<Metas />} />
                 <Route path="/comunidade/simulado" element={<Simulado />} />
                 <Route path="/comunidade/certificados" element={<Certificados />} />

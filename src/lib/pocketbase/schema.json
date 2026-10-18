@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T05:19:43.587Z",
+  "generatedAt": "2026-10-18T05:39:37.088Z",
   "collections": [
     {
       "name": "users",
@@ -9505,6 +9505,130 @@
         "CREATE INDEX idx_post_comments_post_created ON post_comments (post, created)",
         "CREATE INDEX idx_post_comments_status ON post_comments (status)",
         "CREATE INDEX idx_post_comments_author ON post_comments (author)"
+      ]
+    },
+    {
+      "name": "careers",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "area",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Arquitetura",
+            "Audiovisual",
+            "Design",
+            "Escrita Criativa",
+            "Games",
+            "Marketing Digital",
+            "Moda",
+            "Música",
+            "Produção",
+            "Tecnologia"
+          ]
+        },
+        {
+          "name": "emoji",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "salary_min",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "salary_max",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "salary_display",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "level",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Iniciante", "Intermediário", "Sênior"]
+        },
+        {
+          "name": "skills",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "featured",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "related_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "details",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_careers_slug ON careers (slug)",
+        "CREATE INDEX idx_careers_area ON careers (area)",
+        "CREATE INDEX idx_careers_level ON careers (level)",
+        "CREATE INDEX idx_careers_featured ON careers (featured)"
       ]
     }
   ]
