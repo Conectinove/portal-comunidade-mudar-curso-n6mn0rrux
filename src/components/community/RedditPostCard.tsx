@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
+  Eye,
   EyeOff,
   ExternalLink,
   GraduationCap,
@@ -61,6 +62,7 @@ import {
   moderateComment,
   pinPost,
   togglePostLike,
+  updatePostRecord,
 } from '@/services/community'
 import type { CommentRecord, PostRecord, PostBlockItem } from '@/types/community'
 import { InteractiveBlockRenderer } from '@/components/community/InteractiveBlockRenderer'
@@ -106,6 +108,7 @@ export function RedditPostCard({
   const perms = getUserPermissions(user)
   const isVisitante = !user || perms.role === 'visitante'
   const isAdmin = perms.isAdminMaster
+  const isAdminMaster = perms.isAdminMaster
   const author = post.expand?.author
 
   // Votação vertical
@@ -938,8 +941,8 @@ export function RedditPostCard({
                               )}
                               <button
                                 type="button"
-                                onClick={() => requestDeleteComment(comment.id, comment.content)}
-                                disabled={modifyingCommentId === comment.id}
+                                onClick={() => requestDeleteComment(item.id, item.content)}
+                                disabled={modifyingCommentId === item.id}
                                 className="p-1 text-muted-foreground hover:text-red-600 rounded transition"
                                 title="Excluir comentário (com confirmação)"
                               >

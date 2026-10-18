@@ -129,7 +129,7 @@ export type CalendarUnifiedItem = {
   badgeColor: string
 }
 
-export type PostStatus = 'publicado' | 'pendente' | 'reprovado'
+export type PostStatus = 'publicado' | 'pendente' | 'reprovado' | 'rascunho'
 
 export type DuelPostData = {
   duel_friend_id: string

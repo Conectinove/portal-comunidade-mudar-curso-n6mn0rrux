@@ -48,7 +48,6 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
 import { Link } from 'react-router-dom'
-import { publishSeriesToFeed } from '@/services/thematicSeries'
 
 // Mapeamento dinâmico de ícones
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
