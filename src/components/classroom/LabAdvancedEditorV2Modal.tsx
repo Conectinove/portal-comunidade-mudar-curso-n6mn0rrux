@@ -64,6 +64,7 @@ import {
   EditorSettingsModal,
   SimpleLinkItem,
 } from './LabAdvancedEditorModals'
+import { LabDocumentImportModal } from './LabDocumentImportModal'
 
 export type LabContextTab =
   | 'CtLabs'
@@ -1298,13 +1299,19 @@ export function LabAdvancedEditorV2Modal({
         onInsertTags={(tags) => insertText(`\n${tags.map((t) => `#${t}`).join(' ')}\n`)}
       />
 
-      {/* 10. Modal de Importação Real */}
-      <EditorImportModal
+      {/* 10. Modal de Importação Real Avançado (PDF, Word, Excel, PPT, HTML, JSON) */}
+      <LabDocumentImportModal
         open={showImportModal}
         onClose={() => setShowImportModal(false)}
-        onImport={(importedText, suggestedTitle) => {
+        labSlug="digitacao"
+        defaultProgramName="Linha Guia"
+        allowDirectSaveToLab={true}
+        onTextImported={(importedText, suggestedTitle) => {
           updateContentWithHistory(importedText)
           if (suggestedTitle) setProjectName(suggestedTitle)
+        }}
+        onMaterialCreated={(saved) => {
+          onMaterialSaved?.(saved)
         }}
       />
 

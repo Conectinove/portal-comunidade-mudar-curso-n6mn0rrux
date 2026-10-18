@@ -57,6 +57,7 @@ import {
 import { toast } from 'sonner'
 import { LabPedagogicoExtras } from '@/components/classroom/LabPedagogicoExtras'
 import { LabPortalModulesTab, validateJsonRaw } from '@/components/classroom/LabPortalModulesTab'
+import { LabDocumentImportModal } from '@/components/classroom/LabDocumentImportModal'
 import {
   getLabConfig,
   saveLabConfig,
@@ -187,6 +188,7 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
     null,
   )
   const [isSavingMaterial, setIsSavingMaterial] = useState(false)
+  const [showDocImportModal, setShowDocImportModal] = useState(false)
 
   // Input file hidden para importar JSON
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -1643,26 +1645,38 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
                     </p>
                   </div>
 
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setEditingMaterial({
-                        title: '',
-                        category: 'Material do Curso',
-                        program_name: config.programas[0]?.name || 'Linha Guia',
-                        level: 'iniciante',
-                        content: '',
-                        min_wpm: 25,
-                        min_accuracy: 90,
-                        active: true,
-                        order: materials.length + 1,
-                      })
-                    }}
-                    className="bg-violet-600 hover:bg-violet-700 text-white gap-2 rounded-xl h-9 text-xs font-bold"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Novo Material de Prática
-                  </Button>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowDocImportModal(true)}
+                      className="border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 gap-2 rounded-xl h-9 text-xs font-bold shadow-2xs"
+                    >
+                      <Upload className="w-4 h-4 text-violet-600" />
+                      Importar Conteúdo (PDF, Word, Excel...)
+                    </Button>
+
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setEditingMaterial({
+                          title: '',
+                          category: 'Material do Curso',
+                          program_name: config.programas[0]?.name || 'Linha Guia',
+                          level: 'iniciante',
+                          content: '',
+                          min_wpm: 25,
+                          min_accuracy: 90,
+                          active: true,
+                          order: materials.length + 1,
+                        })
+                      }}
+                      className="bg-violet-600 hover:bg-violet-700 text-white gap-2 rounded-xl h-9 text-xs font-bold"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Novo Material de Prática
+                    </Button>
+                  </div>
                 </div>
 
                 {/* Formulário Inline / Modal de Criação e Edição de Material */}
@@ -3259,6 +3273,18 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
           </div>
         </div>
       </div>
+
+      {/* Modal de Importação de Documentos (PDF, Word, Excel, PPT, HTML, JSON) */}
+      <LabDocumentImportModal
+        open={showDocImportModal}
+        onClose={() => setShowDocImportModal(false)}
+        labSlug={labSlug}
+        defaultProgramName={config.programas[0]?.name || 'Linha Guia'}
+        allowDirectSaveToLab={true}
+        onMaterialCreated={(saved) => {
+          refreshMaterials()
+        }}
+      />
     </div>
   )
 }
