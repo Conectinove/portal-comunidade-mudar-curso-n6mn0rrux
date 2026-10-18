@@ -57,6 +57,8 @@ import { MagicVideoModal } from '@/components/classroom/MagicVideoModal'
 import { MagicEmbedModal } from '@/components/classroom/MagicEmbedModal'
 import { MagicCarouselModal } from '@/components/classroom/MagicCarouselModal'
 import { MagicAuthorPreviewModal } from '@/components/classroom/MagicAuthorPreviewModal'
+import { TemplateGalleryModal } from '@/components/classroom/TemplateGalleryModal'
+import type { ModuleTemplateRecord } from '@/services/templatesService'
 import {
   getCourseModuleBlocks,
   saveCourseModuleBlocks,
@@ -777,6 +779,8 @@ export function MagicAuthorModal({
   const [magicVideoModalOpen, setMagicVideoModalOpen] = useState(false)
   const [embedModalOpen, setEmbedModalOpen] = useState(false)
   const [carouselModalOpen, setCarouselModalOpen] = useState(false)
+  const [moduleTemplateGalleryOpen, setModuleTemplateGalleryOpen] = useState(false)
+  const [addModuleMenuOpen, setAddModuleMenuOpen] = useState(false)
 
   // Controle de abertura dos popovers
   const [textPopoverOpen, setTextPopoverOpen] = useState(false)
@@ -1498,12 +1502,14 @@ export function MagicAuthorModal({
     }
   }
 
-  // Adicionar Módulo de verdade e persistir
-  const handleAddNewModule = async () => {
+  // Adicionar Módulo a partir de Modelo ou em Branco
+  const handleCreateModuleFromTemplate = async (template?: ModuleTemplateRecord) => {
     try {
       const nextOrder = effectiveModules.length + 1
-      const defaultTitle = `Novo Módulo ${nextOrder}`
-      const defaultDesc = 'Defina o objetivo pedagógico e adicione blocos didáticos nesta aula.'
+      const defaultTitle = template?.name || `Novo Módulo ${nextOrder}`
+      const defaultDesc =
+        template?.description ||
+        'Defina o objetivo pedagógico e adicione blocos didáticos nesta aula.'
 
       const courseId =
         (activeModule as any).course || (activeModule as any).course_id || 'rquat03qlyrt9pz'
@@ -1515,8 +1521,11 @@ export function MagicAuthorModal({
           title: defaultTitle,
           description: defaultDesc,
           order: nextOrder,
-          icon: '✨',
-          badge_label: `Módulo ${nextOrder}`,
+          icon: template?.icon || '✨',
+          badge_label: template?.badge_label || `Módulo ${nextOrder}`,
+          tecnica_text: template?.tecnica_text || '',
+          mercado_text: template?.mercado_text || '',
+          portfolio_text: template?.portfolio_text || '',
         })
       } catch (backendErr) {
         console.warn('Fallback local ao criar módulo no backend:', backendErr)
@@ -1526,8 +1535,11 @@ export function MagicAuthorModal({
           title: defaultTitle,
           slug: `modulo-${Date.now()}`,
           description: defaultDesc,
-          icon: '✨',
-          badge_label: `Módulo ${nextOrder}`,
+          icon: template?.icon || '✨',
+          badge_label: template?.badge_label || `Módulo ${nextOrder}`,
+          tecnica_text: template?.tecnica_text || '',
+          mercado_text: template?.mercado_text || '',
+          portfolio_text: template?.portfolio_text || '',
           order: nextOrder,
           created: new Date().toISOString(),
           updated: new Date().toISOString(),
@@ -1538,35 +1550,52 @@ export function MagicAuthorModal({
         const modKey = newModRecord.id || `mod-${nextOrder}`
         setLocalModules((prev) => [...prev, newModRecord!])
 
-        // Inicializa com um bloco de título e um de parágrafo
+        // Injeta os blocos do template ou blocos padrão
+        const injectedBlocks: MagicAuthorBlock[] =
+          template && Array.isArray(template.blocks) && template.blocks.length > 0
+            ? template.blocks.map((b) => ({
+                ...b,
+                id: generateBlockId(),
+              }))
+            : [
+                {
+                  id: generateBlockId(),
+                  type: 'heading',
+                  level: 1,
+                  title: newModRecord.title,
+                  subtitle: newModRecord.description,
+                },
+                {
+                  id: generateBlockId(),
+                  type: 'paragraph',
+                  content:
+                    'Escreva aqui o conteúdo inicial desta nova aula ou utilize os menus da barra inferior.',
+                },
+              ]
+
         setModuleBlocksMap((prev) => ({
           ...prev,
-          [modKey]: [
-            {
-              id: generateBlockId(),
-              type: 'heading',
-              level: 1,
-              title: newModRecord!.title,
-              subtitle: newModRecord!.description,
-            },
-            {
-              id: generateBlockId(),
-              type: 'paragraph',
-              content:
-                'Escreva aqui o conteúdo inicial desta nova aula ou utilize os menus da barra inferior.',
-            },
-          ],
+          [modKey]: injectedBlocks,
         }))
 
         // Seleciona o novo módulo ativo
         setActiveModuleIndex(effectiveModules.length)
-        toast.success(`Módulo "${defaultTitle}" adicionado com sucesso!`)
+        setAddModuleMenuOpen(false)
+        setModuleTemplateGalleryOpen(false)
+        toast.success(
+          template
+            ? `Módulo "${defaultTitle}" criado a partir do modelo com ${injectedBlocks.length} blocos!`
+            : `Módulo "${defaultTitle}" criado com sucesso!`,
+        )
       }
     } catch (err: any) {
       console.error('Erro ao adicionar módulo:', err)
       toast.error('Erro ao adicionar novo módulo.')
     }
   }
+
+  // Fluxo em branco legado mantido
+  const handleAddNewModule = () => handleCreateModuleFromTemplate()
 
   // Vincular Quiz existente ao módulo
   const handleLinkExistingQuiz = async (quiz: QuizRecord) => {
@@ -1714,15 +1743,61 @@ export function MagicAuthorModal({
               )
             })}
 
-            {/* Botão "+ Adicionar Módulo" funcional conforme tela anexada pelo usuário */}
-            <button
-              type="button"
-              onClick={handleAddNewModule}
-              className="w-full mt-2 p-3 rounded-xl border border-dashed border-violet-300 hover:border-violet-500 hover:bg-violet-50 text-violet-700 dark:border-violet-500/50 dark:hover:border-violet-400 dark:hover:bg-violet-950/40 dark:text-violet-300 dark:hover:text-white transition-all flex items-center justify-center gap-2 text-xs font-bold shadow-xs group"
-            >
-              <Plus className="h-4 w-4 text-violet-500 dark:text-violet-400 group-hover:scale-110 transition-transform" />
-              <span>+ Adicionar Módulo</span>
-            </button>
+            {/* Botão "+ Adicionar Módulo" com menu de escolha: A partir de Modelo vs Criar do Zero */}
+            <Popover open={addModuleMenuOpen} onOpenChange={setAddModuleMenuOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="w-full mt-2 p-3 rounded-xl border border-dashed border-violet-300 hover:border-violet-500 hover:bg-violet-50 text-violet-700 dark:border-violet-500/50 dark:hover:border-violet-400 dark:hover:bg-violet-950/40 dark:text-violet-300 dark:hover:text-white transition-all flex items-center justify-center gap-2 text-xs font-bold shadow-xs group"
+                >
+                  <Plus className="h-4 w-4 text-violet-500 dark:text-violet-400 group-hover:scale-110 transition-transform" />
+                  <span>+ Adicionar Módulo</span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                side="bottom"
+                align="center"
+                className="w-64 p-2 rounded-2xl bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-800 shadow-xl space-y-1 z-50"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddModuleMenuOpen(false)
+                    setModuleTemplateGalleryOpen(true)
+                  }}
+                  className="w-full text-left p-2.5 rounded-xl hover:bg-violet-50 dark:hover:bg-violet-950/50 flex items-center gap-2.5 text-xs font-bold text-violet-900 dark:text-violet-200 transition"
+                >
+                  <span className="p-1.5 rounded-lg bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-2xs">
+                    <Sparkles className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate">A partir de um Modelo</p>
+                    <p className="text-[10px] text-muted-foreground font-normal">
+                      Grade estruturada com blocos prontos
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddModuleMenuOpen(false)
+                    void handleCreateModuleFromTemplate()
+                  }}
+                  className="w-full text-left p-2.5 rounded-xl hover:bg-violet-50 dark:hover:bg-violet-950/50 flex items-center gap-2.5 text-xs font-bold text-slate-800 dark:text-slate-200 transition"
+                >
+                  <span className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                    <Plus className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate">Criar do Zero</p>
+                    <p className="text-[10px] text-muted-foreground font-normal">
+                      Módulo em branco com introdução básica
+                    </p>
+                  </div>
+                </button>
+              </PopoverContent>
+            </Popover>
           </div>
         </aside>
 
@@ -2966,6 +3041,19 @@ export function MagicAuthorModal({
         courseTitle={courseSlug}
         enabledBlocksConfig={courseBlocksConfig as Record<string, boolean> | undefined}
         isBlockTypeEnabled={(t) => isBlockTypeEnabled(t as keyof CourseEnabledBlocksConfig)}
+      />
+
+      {/* MODAL 5: GALERIA DE MODELOS DE MÓDULO */}
+      <TemplateGalleryModal
+        open={moduleTemplateGalleryOpen}
+        mode="module"
+        onClose={() => setModuleTemplateGalleryOpen(false)}
+        onSelectModuleTemplate={(tpl) => {
+          void handleCreateModuleFromTemplate(tpl)
+        }}
+        onCreateBlank={() => {
+          void handleCreateModuleFromTemplate()
+        }}
       />
     </div>
   )

@@ -5274,6 +5274,9 @@ export async function duplicateClassroomLesson(lessonId: string): Promise<Classr
     material_url: original.material_url || '',
     tags: original.tags || [],
     embeds: original.embeds || [],
+    lab_config: original.lab_config,
+    quiz_config: original.quiz_config,
+    materials: original.materials || [],
   })
 }
 
@@ -5301,6 +5304,11 @@ export async function createClassroomLessonForModule(data: {
   content?: string
   video_url?: string
   material_url?: string
+  lab_config?: any
+  quiz_config?: any
+  embeds?: any[]
+  materials?: any[]
+  tags?: string[]
 }): Promise<ClassroomLessonRecord> {
   const track = data.track || 'Informática'
   let calculatedOrder = 1
@@ -5327,6 +5335,11 @@ export async function createClassroomLessonForModule(data: {
     published: true,
     material_url: data.material_url || 'https://www.mudarcurso.com.br/planner-360.html?v=0',
     video_url: data.video_url || '',
+    lab_config: data.lab_config,
+    quiz_config: data.quiz_config,
+    embeds: data.embeds || [],
+    materials: data.materials || [],
+    tags: data.tags || [],
   })
 }
 

@@ -29,10 +29,13 @@ import {
   Compass,
 } from 'lucide-react'
 import { UniversalOnboardingConfig } from './UniversalOnboardingConfig'
+import { createModuleTemplate } from '@/services/templatesService'
+import { useAuth } from '@/contexts/AuthContext'
 import {
   updateCourseModule,
   duplicateCourseModule,
   reorderCourseModules,
+  getCourseModuleBlocks,
 } from '@/services/community'
 import type { CourseModuleRecord } from '@/types/community'
 
@@ -98,9 +101,13 @@ export function ModuleAdvancedEditorModal({
   const [mercadoText, setMercadoText] = useState('')
   const [portfolioText, setPortfolioText] = useState('')
 
+  const { user } = useAuth()
+  const isAdminMaster = user?.role === 'admin_master'
+
   const [saving, setSaving] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
   const [reordering, setReordering] = useState(false)
+  const [savingAsTemplate, setSavingAsTemplate] = useState(false)
 
   useEffect(() => {
     if (targetModule && open) {
@@ -575,28 +582,77 @@ export function ModuleAdvancedEditorModal({
               </div>
 
               {/* Botões do Rodapé */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onClose}
-                  disabled={saving}
-                  className="rounded-xl text-xs font-bold h-9"
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-xs font-black shadow-xs gap-1.5 h-9"
-                >
-                  {saving ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Save className="h-3.5 w-3.5" />
-                  )}
-                  Salvar Alterações
-                </Button>
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-border flex-wrap">
+                {isAdminMaster ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={savingAsTemplate}
+                    onClick={async () => {
+                      setSavingAsTemplate(true)
+                      try {
+                        let blocksToSave: any[] = []
+                        try {
+                          const blocksMap = await getCourseModuleBlocks('domine-informatica')
+                          blocksToSave = blocksMap[targetModule.id] || []
+                        } catch {
+                          blocksToSave = []
+                        }
+
+                        const created = await createModuleTemplate({
+                          name: title.trim() || targetModule.title,
+                          description: description.trim() || targetModule.description || '',
+                          category: 'personalizado',
+                          icon: icon || targetModule.icon || '📚',
+                          badge_label: badgeLabel || targetModule.badge_label || 'Módulo',
+                          blocks: blocksToSave,
+                          lessons: [],
+                          tecnica_text: tecnicaText || targetModule.tecnica_text || '',
+                          mercado_text: mercadoText || targetModule.mercado_text || '',
+                          portfolio_text: portfolioText || targetModule.portfolio_text || '',
+                          is_official: false,
+                        })
+                        toast.success(`Módulo "${created.name}" salvo como modelo na biblioteca!`)
+                      } catch (err: any) {
+                        console.error(err)
+                        toast.error('Erro ao salvar módulo como modelo.')
+                      } finally {
+                        setSavingAsTemplate(false)
+                      }
+                    }}
+                    className="rounded-xl text-xs font-bold h-9 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 gap-1.5"
+                    title="Salvar este módulo como modelo permanente para reuso"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                    <span>{savingAsTemplate ? 'Salvando Modelo...' : 'Salvar como Modelo'}</span>
+                  </Button>
+                ) : (
+                  <div />
+                )}
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onClose}
+                    disabled={saving}
+                    className="rounded-xl text-xs font-bold h-9"
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={saving}
+                    className="rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-xs font-black shadow-xs gap-1.5 h-9"
+                  >
+                    {saving ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    Salvar Alterações
+                  </Button>
+                </div>
               </div>
             </form>
           </TabsContent>

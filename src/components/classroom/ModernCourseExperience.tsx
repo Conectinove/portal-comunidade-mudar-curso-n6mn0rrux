@@ -54,9 +54,27 @@ import {
   getCourseBonuses,
   createCourseModule,
   deleteCourseModule,
+  deleteClassroomLesson,
+  duplicateClassroomLesson,
+  updateClassroomLessonFull,
   createClassroomLessonForModule,
   updateCourseModule,
 } from '@/services/community'
+import { TemplateGalleryModal } from './TemplateGalleryModal'
+import { LessonPlayerModal } from './LessonPlayerModal'
+import { useAuth } from '@/contexts/AuthContext'
+import type { LessonTemplateRecord } from '@/services/templatesService'
+import {
+  CheckSquare,
+  Square,
+  Copy,
+  Layers,
+  FlaskConical,
+  HelpCircle,
+  FileText,
+  Timer,
+  FolderInput,
+} from 'lucide-react'
 import {
   Dialog as ModalDialog,
   DialogContent as ModalDialogContent,
@@ -212,12 +230,22 @@ export function ModernCourseExperience({
   const [lessonToEditProperties, setLessonToEditProperties] =
     useState<ClassroomLessonRecord | null>(null)
 
+  const { user } = useAuth()
+  const isAdminMaster = user?.role === 'admin_master'
+
   const [addLessonModalOpen, setAddLessonModalOpen] = useState(false)
+  const [lessonTemplateGalleryOpen, setLessonTemplateGalleryOpen] = useState(false)
   const [lessonFormTitle, setLessonFormTitle] = useState('')
   const [lessonFormDuration, setLessonFormDuration] = useState(15)
   const [lessonFormDescription, setLessonFormDescription] = useState('')
   const [lessonFormVideoUrl, setLessonFormVideoUrl] = useState('')
   const [savingLesson, setSavingLesson] = useState(false)
+  const [duplicatingLessonId, setDuplicatingLessonId] = useState<string | null>(null)
+
+  // Seleção múltipla e Ações em Lote (restrito a admin_master)
+  const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([])
+  const [batchTargetModuleId, setBatchTargetModuleId] = useState<string>('')
+  const [batchActionLoading, setBatchActionLoading] = useState(false)
 
   // Organizar módulos por ordem
   const sortedModules = useMemo(() => {
@@ -527,12 +555,17 @@ export function ModernCourseExperience({
     }
     setSavingLesson(true)
     try {
+      const activeMod = currentActiveModule
+      const targetCourseId =
+        (activeMod as any)?.course || (activeMod as any)?.course_id || 'rquat03qlyrt9pz'
+
       await createClassroomLessonForModule({
         title: lessonFormTitle.trim(),
         description: lessonFormDescription.trim() || undefined,
         duration_minutes: Number(lessonFormDuration) || 15,
         track: 'Informática',
-        course_id: 'rquat03qlyrt9pz',
+        course_id: targetCourseId,
+        module_id: activeMod?.id || undefined,
         video_url: lessonFormVideoUrl.trim() || undefined,
       })
       toast.success('Aula adicionada com sucesso ao curso!')
@@ -547,6 +580,139 @@ export function ModernCourseExperience({
       toast.error('Erro ao adicionar aula.')
     } finally {
       setSavingLesson(false)
+    }
+  }
+
+  // Criar nova aula diretamente a partir de um Modelo selecionado da Galeria
+  const handleCreateLessonFromTemplate = async (template: LessonTemplateRecord) => {
+    try {
+      const activeMod = currentActiveModule
+      const targetCourseId =
+        (activeMod as any)?.course || (activeMod as any)?.course_id || 'rquat03qlyrt9pz'
+
+      await createClassroomLessonForModule({
+        title: template.name,
+        description: template.description || undefined,
+        duration_minutes: template.duration_minutes || 15,
+        track: 'Informática',
+        course_id: targetCourseId,
+        module_id: activeMod?.id || undefined,
+        content: template.content || '',
+        lab_config: template.lab_config,
+        quiz_config: template.quiz_config,
+        embeds: template.embeds || [],
+        materials: template.materials || [],
+        tags: Array.isArray(template.tags) ? template.tags : ['Modelo'],
+      })
+
+      toast.success(`Aula criada com sucesso a partir do modelo "${template.name}"!`)
+      setLessonTemplateGalleryOpen(false)
+      onReloadLessons()
+    } catch (err: any) {
+      console.error('Erro ao criar aula a partir de modelo:', err)
+      toast.error('Falha ao instanciar aula a partir do modelo.')
+    }
+  }
+
+  // Duplicação rápida de aula no cronograma (sem abrir modal)
+  const handleQuickDuplicateLesson = async (
+    lesson: ClassroomLessonRecord,
+    e?: React.MouseEvent,
+  ) => {
+    if (e) e.stopPropagation()
+    setDuplicatingLessonId(lesson.id)
+    try {
+      const cloned = await duplicateClassroomLesson(lesson.id)
+      toast.success(
+        `Aula "${cloned.title}" duplicada com sucesso para a posição #${cloned.order || 0}!`,
+      )
+      onReloadLessons()
+    } catch (err: any) {
+      console.error('Erro ao duplicar aula rapidamente:', err)
+      toast.error('Falha ao duplicar a aula.')
+    } finally {
+      setDuplicatingLessonId(null)
+    }
+  }
+
+  // Ações em Lote para Aulas Selecionadas (Admin Master)
+  const handleToggleSelectAllLessons = () => {
+    if (selectedLessonIds.length === activeLessons.length) {
+      setSelectedLessonIds([])
+    } else {
+      setSelectedLessonIds(activeLessons.map((l) => l.id))
+    }
+  }
+
+  const handleToggleSelectLesson = (lessonId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation()
+    setSelectedLessonIds((prev) =>
+      prev.includes(lessonId) ? prev.filter((id) => id !== lessonId) : [...prev, lessonId],
+    )
+  }
+
+  const handleBatchDuplicate = async () => {
+    if (selectedLessonIds.length === 0) return
+    setBatchActionLoading(true)
+    try {
+      for (const id of selectedLessonIds) {
+        await duplicateClassroomLesson(id)
+      }
+      toast.success(`${selectedLessonIds.length} aulas duplicadas com sucesso!`)
+      setSelectedLessonIds([])
+      onReloadLessons()
+    } catch (err: any) {
+      console.error(err)
+      toast.error('Erro ao duplicar aulas em lote.')
+    } finally {
+      setBatchActionLoading(false)
+    }
+  }
+
+  const handleBatchDelete = async () => {
+    if (selectedLessonIds.length === 0) return
+    if (
+      !confirm(`Tem certeza que deseja excluir ${selectedLessonIds.length} aulas selecionadas?`)
+    ) {
+      return
+    }
+    setBatchActionLoading(true)
+    try {
+      for (const id of selectedLessonIds) {
+        await deleteClassroomLesson(id)
+      }
+      toast.success(`${selectedLessonIds.length} aulas excluídas com sucesso!`)
+      setSelectedLessonIds([])
+      onReloadLessons()
+    } catch (err: any) {
+      console.error(err)
+      toast.error('Erro ao excluir aulas em lote.')
+    } finally {
+      setBatchActionLoading(false)
+    }
+  }
+
+  const handleBatchMoveModule = async () => {
+    if (selectedLessonIds.length === 0 || !batchTargetModuleId) {
+      toast.error('Selecione o módulo de destino.')
+      return
+    }
+    setBatchActionLoading(true)
+    try {
+      for (const id of selectedLessonIds) {
+        await updateClassroomLessonFull(id, {
+          module_id: batchTargetModuleId,
+        })
+      }
+      toast.success(`${selectedLessonIds.length} aulas movidas para o módulo selecionado!`)
+      setSelectedLessonIds([])
+      setBatchTargetModuleId('')
+      onReloadLessons()
+    } catch (err: any) {
+      console.error(err)
+      toast.error('Erro ao mover aulas de módulo.')
+    } finally {
+      setBatchActionLoading(false)
     }
   }
 
@@ -1942,16 +2108,31 @@ export function ModernCourseExperience({
                 </div>
 
                 {isAdmin && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setAddLessonModalOpen(true)}
-                    className="h-7 px-3 text-xs font-bold rounded-lg border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/50 gap-1 shrink-0"
-                  >
-                    <Plus className="h-3 w-3 stroke-[3]" />
-                    Adicionar Aula
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    {/* Botão Nova Aula a partir de Modelo */}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setLessonTemplateGalleryOpen(true)}
+                      className="h-7 px-2.5 text-xs font-bold rounded-lg border-fuchsia-300 dark:border-fuchsia-800 text-fuchsia-700 dark:text-fuchsia-300 hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950/50 gap-1 shrink-0 shadow-2xs"
+                      title="Criar nova aula utilizando um modelo didático pronto"
+                    >
+                      <Sparkles className="h-3 w-3 text-fuchsia-600" />
+                      <span>+ Modelo</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setAddLessonModalOpen(true)}
+                      className="h-7 px-3 text-xs font-bold rounded-lg border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/50 gap-1 shrink-0"
+                    >
+                      <Plus className="h-3 w-3 stroke-[3]" />
+                      Adicionar Aula
+                    </Button>
+                  </div>
                 )}
               </div>
             </div>
@@ -1964,6 +2145,96 @@ export function ModernCourseExperience({
               />
             </div>
           </div>
+
+          {/* Barra de Ações em Lote para Admin Master (quando houver seleção ou botão de selecionar todas) */}
+          {isAdminMaster && activeLessons.length > 0 && (
+            <div className="p-2.5 rounded-xl bg-violet-50/80 dark:bg-violet-950/40 border border-violet-200/80 dark:border-violet-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleToggleSelectAllLessons}
+                  className="h-7 px-2 text-xs font-bold text-violet-800 dark:text-violet-200 gap-1.5"
+                >
+                  {selectedLessonIds.length === activeLessons.length ? (
+                    <CheckSquare className="w-3.5 h-3.5 text-violet-600" />
+                  ) : (
+                    <Square className="w-3.5 h-3.5 text-violet-400" />
+                  )}
+                  <span>
+                    {selectedLessonIds.length === activeLessons.length
+                      ? 'Desmarcar todas'
+                      : 'Selecionar todas'}
+                  </span>
+                </Button>
+                {selectedLessonIds.length > 0 && (
+                  <span className="font-bold text-violet-700 dark:text-violet-300 bg-violet-200/60 dark:bg-violet-900/60 px-2 py-0.5 rounded-full text-[11px]">
+                    {selectedLessonIds.length} selecionada(s)
+                  </span>
+                )}
+              </div>
+
+              {selectedLessonIds.length > 0 && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  {/* Mover para outro módulo */}
+                  <div className="flex items-center gap-1">
+                    <select
+                      value={batchTargetModuleId}
+                      onChange={(e) => setBatchTargetModuleId(e.target.value)}
+                      className="h-7 px-2 text-[11px] rounded-lg border border-violet-200 bg-white dark:bg-slate-900 text-foreground font-semibold"
+                    >
+                      <option value="">Mover para módulo...</option>
+                      {sortedModules
+                        .filter((m) => m.id !== currentActiveModule?.id)
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.badge_label || `M${m.order}`}: {m.title}
+                          </option>
+                        ))}
+                    </select>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={!batchTargetModuleId || batchActionLoading}
+                      onClick={handleBatchMoveModule}
+                      className="h-7 px-2 text-xs font-bold rounded-lg border-violet-300 text-violet-700 hover:bg-violet-100 gap-1"
+                    >
+                      <FolderInput className="w-3 h-3" />
+                      Mover
+                    </Button>
+                  </div>
+
+                  {/* Duplicar em lote */}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={batchActionLoading}
+                    onClick={handleBatchDuplicate}
+                    className="h-7 px-2.5 text-xs font-bold rounded-lg border-violet-300 text-violet-700 hover:bg-violet-100 gap-1"
+                  >
+                    <Copy className="w-3 h-3" />
+                    Duplicar ({selectedLessonIds.length})
+                  </Button>
+
+                  {/* Excluir em lote */}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={batchActionLoading}
+                    onClick={handleBatchDelete}
+                    className="h-7 px-2.5 text-xs font-bold rounded-lg border-red-300 text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 gap-1"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    Excluir ({selectedLessonIds.length})
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Lista de Aulas como Linhas Compactas (44–52px) com Sistema de Sequência */}
           <div className="space-y-1.5 pt-1">
@@ -2010,8 +2281,27 @@ export function ModernCourseExperience({
                           ),
                   )}
                 >
-                  {/* Lado Esquerdo: Círculo 26px + Título truncado + Descrição customizada (se houver) */}
+                  {/* Lado Esquerdo: Checkbox Lote (Admin Master) + Círculo 26px + Título truncado + Badges estendidos */}
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    {isAdminMaster && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleSelectLesson(lesson.id, e)}
+                        className="p-1 text-violet-600 hover:bg-violet-100 dark:hover:bg-violet-950/50 rounded-lg transition"
+                        title={
+                          selectedLessonIds.includes(lesson.id)
+                            ? 'Desmarcar esta aula'
+                            : 'Selecionar para ações em lote'
+                        }
+                      >
+                        {selectedLessonIds.includes(lesson.id) ? (
+                          <CheckSquare className="w-4 h-4 text-violet-600" />
+                        ) : (
+                          <Square className="w-4 h-4 text-violet-300 dark:text-violet-700" />
+                        )}
+                      </button>
+                    )}
+
                     {/* Círculo pequeno (26px) com número, check ou cadeado */}
                     <span
                       onClick={(e) => {
@@ -2048,7 +2338,7 @@ export function ModernCourseExperience({
                     </span>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                         <span
                           className={cn(
                             'text-xs font-bold truncate tracking-tight',
@@ -2062,23 +2352,57 @@ export function ModernCourseExperience({
                         >
                           {lesson.title}
                         </span>
+
                         {!unlocked && (
                           <span className="rounded bg-muted border border-border px-1.5 py-0.2 text-[8px] font-bold text-muted-foreground shrink-0 flex items-center gap-1">
                             <Lock className="h-2 w-2" /> Bloqueada
                           </span>
                         )}
+
+                        {/* BADGES ESTENDIDOS (tem quiz, tem lab, tem material, prova cronometrada, magicAuthor) */}
+                        {Boolean(lesson.lab_config?.enabled) && (
+                          <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300/60 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 px-1.5 py-0.2 text-[8.5px] font-bold shrink-0 flex items-center gap-0.5">
+                            <FlaskConical className="w-2.5 h-2.5 text-emerald-600" />
+                            Lab
+                          </span>
+                        )}
+
+                        {Boolean(lesson.quiz_config?.enabled) && (
+                          <span className="rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300/60 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-1.5 py-0.2 text-[8.5px] font-bold shrink-0 flex items-center gap-0.5">
+                            <HelpCircle className="w-2.5 h-2.5 text-amber-600" />
+                            Quiz
+                          </span>
+                        )}
+
+                        {Array.isArray(lesson.materials) && lesson.materials.length > 0 && (
+                          <span className="rounded-full bg-sky-100 dark:bg-sky-950/60 border border-sky-300/60 dark:border-sky-800 text-sky-800 dark:text-sky-300 px-1.5 py-0.2 text-[8.5px] font-bold shrink-0 flex items-center gap-0.5">
+                            <FileText className="w-2.5 h-2.5 text-sky-600" />
+                            Material
+                          </span>
+                        )}
+
+                        {(lesson.tags?.includes('cronometrada') ||
+                          lesson.tags?.includes('prova_final') ||
+                          lesson.title.toLowerCase().includes('cronometrada')) && (
+                          <span className="rounded-full bg-rose-100 dark:bg-rose-950/60 border border-rose-300/60 dark:border-rose-800 text-rose-800 dark:text-rose-300 px-1.5 py-0.2 text-[8.5px] font-black shrink-0 flex items-center gap-0.5">
+                            <Timer className="w-2.5 h-2.5 text-rose-600" />
+                            Cronometrada
+                          </span>
+                        )}
+
                         {Array.isArray(lesson.tags) && lesson.tags.includes('MagicAuthor') && (
                           <span className="rounded bg-gradient-to-r from-violet-600/20 to-fuchsia-600/20 border border-violet-400/40 px-1.5 py-0.5 text-[8.5px] font-black text-violet-700 dark:text-violet-300 shrink-0 flex items-center gap-1">
                             <Sparkles className="h-2.5 w-2.5 text-amber-500" />
                             MagicAuthor
                           </span>
                         )}
+
                         {idx === 0 &&
                           (!Array.isArray(lesson.tags) || !lesson.tags.includes('MagicAuthor')) && (
                             <span className="rounded bg-violet-100 dark:bg-violet-900/60 border border-violet-200 dark:border-violet-800 px-1 py-0.1 text-[8px] font-black text-violet-700 dark:text-violet-300 shrink-0">
                               Mídia
                             </span>
-                          )}{' '}
+                          )}
                       </div>
 
                       {hasCustomDesc && (
@@ -2089,7 +2413,7 @@ export function ModernCourseExperience({
                     </div>
                   </div>
 
-                  {/* Lado Direito: Duração com Clock discreto + Ações (Assistir / Edição Avançada) */}
+                  {/* Lado Direito: Duração com Clock discreto + Duplicação rápida + Ações */}
                   <div className="flex items-center gap-2 shrink-0">
                     {/* Duração como texto discreto com ícone Clock (respeita navConf) */}
                     {navConf.show_durations && (
@@ -2110,6 +2434,24 @@ export function ModernCourseExperience({
                         <Lock className="h-3 w-3" />
                         Bloqueada
                       </span>
+                    )}
+
+                    {/* Botão de DUPLICAÇÃO RÁPIDA (clone sem abrir modal) */}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleQuickDuplicateLesson(lesson, e)}
+                        disabled={duplicatingLessonId === lesson.id}
+                        className="h-7 w-7 rounded-full border border-violet-200 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:text-violet-300 flex items-center justify-center transition shadow-2xs group/clone"
+                        title="Duplicação rápida: clona esta aula para a posição seguinte sem abrir modal"
+                      >
+                        <Copy
+                          className={cn(
+                            'w-3.5 h-3.5',
+                            duplicatingLessonId === lesson.id && 'animate-spin',
+                          )}
+                        />
+                      </button>
                     )}
 
                     {/* Botão "Edição Avançada": SEMPRE VISÍVEL para admin_master / admin */}
@@ -2395,6 +2737,18 @@ export function ModernCourseExperience({
           </div>
         </div>
       </div>
+      {/* MODAL: Galeria de Modelos de Aula para "+ Modelo" */}
+      <TemplateGalleryModal
+        open={lessonTemplateGalleryOpen}
+        mode="lesson"
+        onClose={() => setLessonTemplateGalleryOpen(false)}
+        onSelectLessonTemplate={(tpl) => {
+          void handleCreateLessonFromTemplate(tpl)
+        }}
+        onCreateBlank={() => {
+          setAddLessonModalOpen(true)
+        }}
+      />
     </div>
   )
 }

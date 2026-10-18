@@ -21,10 +21,14 @@ import {
   Video,
   FileText,
   Search,
+  Download,
+  Upload,
 } from 'lucide-react'
 import {
   listLessonTemplates,
   listModuleTemplates,
+  createLessonTemplate,
+  createModuleTemplate,
   deleteLessonTemplate,
   deleteModuleTemplate,
   type LessonTemplateRecord,
@@ -62,6 +66,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   const [previewItem, setPreviewItem] = useState<
     LessonTemplateRecord | ModuleTemplateRecord | null
   >(null)
+  const [importing, setImporting] = useState(false)
 
   const loadTemplates = async () => {
     setLoading(true)
@@ -128,6 +133,128 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     }
   }
 
+  // Exportar modelo selecionado como JSON
+  const handleExportJson = (item: LessonTemplateRecord | ModuleTemplateRecord | null) => {
+    if (!item) return
+    try {
+      const cleanData = { ...item }
+      // remove id e timestamps para reimport limpo
+      delete (cleanData as any).id
+      delete (cleanData as any).created
+      delete (cleanData as any).updated
+      delete (cleanData as any).collectionId
+      delete (cleanData as any).collectionName
+
+      const exportPayload = {
+        template_type: isLessonMode ? 'lesson' : 'module',
+        exported_at: new Date().toISOString(),
+        version: '1.0',
+        data: cleanData,
+      }
+
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      const safeName = item.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '_')
+        .slice(0, 30)
+      a.href = url
+      a.download = `template_${mode}_${safeName || 'export'}.json`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+
+      toast({
+        title: 'Modelo exportado',
+        description: `Arquivo JSON do modelo "${item.name}" baixado com sucesso!`,
+      })
+    } catch (err: any) {
+      console.error('Erro ao exportar template JSON:', err)
+      toast({
+        title: 'Erro na exportação',
+        description: 'Não foi possível gerar o arquivo JSON.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Importar modelo externo a partir de arquivo JSON
+  const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setImporting(true)
+    try {
+      const text = await file.text()
+      const parsed = JSON.parse(text)
+
+      // Suporta formato exportado ou objeto direto
+      const rawData = parsed.data || parsed
+      const targetType = parsed.template_type || mode
+
+      if (!rawData.name) {
+        throw new Error('O arquivo JSON não possui a propriedade "name" do modelo.')
+      }
+
+      if (targetType === 'lesson' || mode === 'lesson') {
+        const created = await createLessonTemplate({
+          name: rawData.name,
+          description: rawData.description || '',
+          category: rawData.category || 'personalizado',
+          duration_minutes: rawData.duration_minutes || 15,
+          tags: Array.isArray(rawData.tags) ? rawData.tags : ['Importado'],
+          blocks: Array.isArray(rawData.blocks) ? rawData.blocks : [],
+          content: rawData.content || '',
+          lab_config: rawData.lab_config || { enabled: false },
+          quiz_config: rawData.quiz_config || { enabled: false },
+          embeds: Array.isArray(rawData.embeds) ? rawData.embeds : [],
+          materials: Array.isArray(rawData.materials) ? rawData.materials : [],
+          is_official: false,
+        })
+        setLessonTemplates((prev) => [created, ...prev])
+        setPreviewItem(created)
+        toast({
+          title: 'Modelo de Aula importado!',
+          description: `"${created.name}" adicionado à sua biblioteca com sucesso.`,
+        })
+      } else {
+        const created = await createModuleTemplate({
+          name: rawData.name,
+          description: rawData.description || '',
+          category: rawData.category || 'personalizado',
+          icon: rawData.icon || '📚',
+          badge_label: rawData.badge_label || 'Módulo',
+          blocks: Array.isArray(rawData.blocks) ? rawData.blocks : [],
+          lessons: Array.isArray(rawData.lessons) ? rawData.lessons : [],
+          tecnica_text: rawData.tecnica_text || '',
+          mercado_text: rawData.mercado_text || '',
+          portfolio_text: rawData.portfolio_text || '',
+          is_official: false,
+        })
+        setModuleTemplates((prev) => [created, ...prev])
+        setPreviewItem(created)
+        toast({
+          title: 'Modelo de Módulo importado!',
+          description: `"${created.name}" adicionado à sua biblioteca com sucesso.`,
+        })
+      }
+    } catch (err: any) {
+      console.error('Erro ao importar JSON:', err)
+      toast({
+        title: 'Falha na importação',
+        description: err?.message || 'Arquivo JSON inválido para modelo didático.',
+        variant: 'destructive',
+      })
+    } finally {
+      setImporting(false)
+      e.target.value = ''
+    }
+  }
+
   const isLessonMode = mode === 'lesson'
   const items = isLessonMode ? lessonTemplates : moduleTemplates
 
@@ -168,20 +295,38 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             </div>
           </div>
 
-          {onCreateBlank && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                onClose()
-                onCreateBlank()
-              }}
-              className="text-xs font-bold border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 rounded-xl"
-            >
-              Criar do Zero (Em Branco)
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {isAdminMaster && (
+              <label className="cursor-pointer">
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleImportJson}
+                  disabled={importing}
+                  className="hidden"
+                />
+                <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-violet-200 dark:border-violet-800 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-violet-50 transition shadow-2xs">
+                  <Upload className="w-3.5 h-3.5 text-violet-600" />
+                  <span>{importing ? 'Importando...' : 'Importar JSON'}</span>
+                </span>
+              </label>
+            )}
+
+            {onCreateBlank && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onClose()
+                  onCreateBlank()
+                }}
+                className="text-xs font-bold border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 rounded-xl"
+              >
+                Criar do Zero (Em Branco)
+              </Button>
+            )}
+          </div>
         </DialogHeader>
 
         {/* Search & Filter Bar */}
@@ -459,8 +604,20 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   </div>
                 )}
 
-                {/* Choose button */}
-                <div className="pt-4 border-t border-violet-100 dark:border-violet-900/30 flex justify-end">
+                {/* Choose button & Export */}
+                <div className="pt-4 border-t border-violet-100 dark:border-violet-900/30 flex items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleExportJson(previewItem)}
+                    className="h-9 px-3 text-xs font-bold border-violet-200 dark:border-violet-800 text-slate-700 dark:text-slate-200 hover:bg-violet-50 rounded-xl gap-1.5"
+                    title="Baixar cópia deste modelo em formato .JSON"
+                  >
+                    <Download className="w-3.5 h-3.5 text-violet-600" />
+                    <span>Baixar JSON</span>
+                  </Button>
+
                   <Button
                     type="button"
                     size="default"

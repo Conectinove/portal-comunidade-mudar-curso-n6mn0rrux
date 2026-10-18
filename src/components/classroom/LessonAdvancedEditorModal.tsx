@@ -44,6 +44,12 @@ import {
   Code,
   Layers,
 } from 'lucide-react'
+import {
+  Dialog as ModalDialog,
+  DialogContent as ModalDialogContent,
+  DialogHeader as ModalDialogHeader,
+  DialogTitle as ModalDialogTitle,
+} from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -93,7 +99,11 @@ import { LabSectionsEditor } from './LabSectionsEditor'
 import { CourseSetupWizardModal } from './CourseSetupWizardModal'
 import { MagicAuthorModal } from './MagicAuthorModal'
 import { LabPracticalConfigModal } from './LabPracticalConfigModal'
-import { GraduationCap, ArrowUpDown, Bot, Wand2, Sliders } from 'lucide-react'
+import { TemplateGalleryModal } from './TemplateGalleryModal'
+import { LessonPlayerModal } from './LessonPlayerModal'
+import { createLessonTemplate, type LessonTemplateRecord } from '@/services/templatesService'
+import { useAuth } from '@/contexts/AuthContext'
+import { GraduationCap, ArrowUpDown, Bot, Wand2, Sliders, Eye } from 'lucide-react'
 import { CourseModuleRecord } from '@/types/community'
 
 export type AdvancedEditorTab =
@@ -145,6 +155,18 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
 
   // Modal Labs Prático — Configuração do Laboratório (CtOnline)
   const [labPracticalConfigOpen, setLabPracticalConfigOpen] = useState(false)
+
+  const { user } = useAuth()
+  const isAdminMaster = user?.role === 'admin_master'
+
+  // Modais de Galeria, Prévia Aluno e Salvar como Modelo
+  const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false)
+  const [studentPreviewOpen, setStudentPreviewOpen] = useState(false)
+  const [saveAsTemplateOpen, setSaveAsTemplateOpen] = useState(false)
+  const [templateNameInput, setTemplateNameInput] = useState('')
+  const [templateDescInput, setTemplateDescInput] = useState('')
+  const [templateCategoryInput, setTemplateCategoryInput] = useState('pratica')
+  const [savingAsTemplate, setSavingAsTemplate] = useState(false)
 
   // Aba Básico
   const [title, setTitle] = useState('')
@@ -296,6 +318,70 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   const fileInputScormRef = useRef<HTMLInputElement>(null)
   const fileInputVideoRef = useRef<HTMLInputElement>(null)
   const fileInputPdfRef = useRef<HTMLInputElement>(null)
+
+  // Aplicar modelo de aula selecionado da galeria
+  const handleApplyLessonTemplate = (tpl: LessonTemplateRecord) => {
+    if (tpl.content) {
+      setContentHtml(tpl.content)
+    }
+    if (tpl.lab_config && tpl.lab_config.enabled) {
+      setLabConfig(tpl.lab_config)
+    }
+    if (tpl.quiz_config && tpl.quiz_config.enabled) {
+      setQuizConfig(tpl.quiz_config)
+    }
+    if (Array.isArray(tpl.materials) && tpl.materials.length > 0) {
+      setMaterials(tpl.materials)
+    }
+    if (Array.isArray(tpl.embeds) && tpl.embeds.length > 0) {
+      setEmbedsList(tpl.embeds)
+    }
+    if (Array.isArray(tpl.tags) && tpl.tags.length > 0) {
+      setTags((prev) => Array.from(new Set([...prev, ...(tpl.tags || [])])))
+    }
+    if (tpl.duration_minutes) {
+      setDurationMinutes(tpl.duration_minutes)
+    }
+    markDirty()
+    toast.success(`Modelo "${tpl.name}" aplicado à aula com sucesso!`)
+  }
+
+  // Salvar aula atual como modelo permanente no banco
+  const handleConfirmSaveAsTemplate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!templateNameInput.trim()) {
+      toast.error('Informe um nome para o modelo.')
+      return
+    }
+
+    setSavingAsTemplate(true)
+    try {
+      const created = await createLessonTemplate({
+        name: templateNameInput.trim(),
+        description: templateDescInput.trim() || description || '',
+        category: templateCategoryInput || 'personalizado',
+        duration_minutes: durationMinutes || 15,
+        tags: tags.length > 0 ? tags : ['Personalizado'],
+        blocks: [],
+        content: contentHtml || '',
+        lab_config: labConfig || { enabled: false },
+        quiz_config: quizConfig || { enabled: false },
+        embeds: embedsList || [],
+        materials: materials || [],
+        is_official: false,
+      })
+
+      toast.success(`Modelo "${created.name}" salvo na galeria com sucesso!`)
+      setSaveAsTemplateOpen(false)
+      setTemplateNameInput('')
+      setTemplateDescInput('')
+    } catch (err: any) {
+      console.error('Erro ao salvar aula como modelo:', err)
+      toast.error('Falha ao salvar modelo no banco de dados.')
+    } finally {
+      setSavingAsTemplate(false)
+    }
+  }
 
   // Carregar histórico de lab do banco
   const refreshLabHistory = async (targetLessonId?: string) => {
@@ -4679,7 +4765,45 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
             </span>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+            {/* Botão Carregar Modelo da Galeria */}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setTemplateGalleryOpen(true)}
+              className="border-fuchsia-300 text-fuchsia-700 hover:bg-fuchsia-50 font-bold text-xs rounded-xl h-10 px-4 gap-1.5"
+              title="Carregar modelo de aula da biblioteca"
+            >
+              <Sparkles className="w-4 h-4 text-fuchsia-600" />
+              <span>Carregar Modelo</span>
+            </Button>
+
+            {/* Botão Ver como Aluno */}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStudentPreviewOpen(true)}
+              className="border-violet-300 text-violet-700 hover:bg-violet-50 font-bold text-xs rounded-xl h-10 px-4 gap-1.5"
+              title="Pré-visualizar aula exatamente como o aluno verá"
+            >
+              <Eye className="w-4 h-4 text-violet-600" />
+              <span>Ver como Aluno</span>
+            </Button>
+
+            {/* Botão Salvar como Modelo (restrito a admin_master) */}
+            {isAdminMaster && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSaveAsTemplateOpen(true)}
+                className="border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-bold text-xs rounded-xl h-10 px-4 gap-1.5"
+                title="Salvar esta aula como modelo reutilizável na galeria"
+              >
+                <Sparkles className="w-4 h-4 text-amber-600" />
+                <span>Salvar como Modelo</span>
+              </Button>
+            )}
+
             <Button
               type="button"
               variant="outline"
@@ -4930,6 +5054,110 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           setSuccessNotice('Configurações do Laboratório CtOnline salvas com sucesso!')
         }}
       />
+
+      {/* Modal Galeria de Modelos de Aula */}
+      <TemplateGalleryModal
+        open={templateGalleryOpen}
+        mode="lesson"
+        onClose={() => setTemplateGalleryOpen(false)}
+        onSelectLessonTemplate={(tpl) => handleApplyLessonTemplate(tpl)}
+      />
+
+      {/* Modal "Ver como Aluno" — Pré-visualização somente leitura com dados reais e editados */}
+      {studentPreviewOpen && (
+        <LessonPlayerModal
+          open={studentPreviewOpen}
+          onClose={() => setStudentPreviewOpen(false)}
+          lesson={
+            {
+              ...lesson,
+              title: title || lesson.title,
+              description: description || lesson.description,
+              duration_minutes: durationMinutes || lesson.duration_minutes,
+              content: contentHtml,
+              embeds: embedsList,
+              lab_config: labConfig,
+              quiz_config: quizConfig,
+              materials: materials,
+              tags: tags,
+              video_url: videoUrl,
+              material_url: materialUrl,
+            } as ClassroomLessonRecord
+          }
+        />
+      )}
+
+      {/* Modal Salvar como Modelo (Admin Master) */}
+      <ModalDialog open={saveAsTemplateOpen} onOpenChange={setSaveAsTemplateOpen}>
+        <ModalDialogContent className="max-w-md rounded-3xl border border-violet-200 bg-card p-6 shadow-2xl dark:border-violet-800">
+          <ModalDialogHeader>
+            <ModalDialogTitle className="text-base font-black text-foreground flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-amber-500" />
+              Salvar Aula como Modelo Reutilizável
+            </ModalDialogTitle>
+          </ModalDialogHeader>
+          <form onSubmit={handleConfirmSaveAsTemplate} className="space-y-4 pt-2">
+            <div>
+              <Label className="text-xs font-bold text-foreground">Nome do Modelo *</Label>
+              <Input
+                required
+                placeholder="Ex: Aula Prática com Planilha + Quiz"
+                value={templateNameInput}
+                onChange={(e) => setTemplateNameInput(e.target.value)}
+                className="mt-1 rounded-xl"
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold text-foreground">Categoria</Label>
+              <Select
+                value={templateCategoryInput}
+                onValueChange={(val) => setTemplateCategoryInput(val)}
+              >
+                <SelectTrigger className="mt-1 rounded-xl">
+                  <SelectValue placeholder="Selecione a categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="fundamentos">Fundamentos</SelectItem>
+                  <SelectItem value="pratica">Prática e Exercícios</SelectItem>
+                  <SelectItem value="projeto">Projeto Integrador</SelectItem>
+                  <SelectItem value="avaliacao">Avaliação e Simulado</SelectItem>
+                  <SelectItem value="personalizado">Personalizado</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold text-foreground">Descrição do Modelo</Label>
+              <Textarea
+                rows={3}
+                placeholder="Explique o objetivo e o formato deste modelo..."
+                value={templateDescInput}
+                onChange={(e) => setTemplateDescInput(e.target.value)}
+                className="mt-1 rounded-xl text-xs resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSaveAsTemplateOpen(false)}
+                className="rounded-xl text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingAsTemplate}
+                className="rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 hover:opacity-95 text-white text-xs font-black shadow-xs"
+              >
+                {savingAsTemplate ? 'Salvando...' : 'Salvar Modelo'}
+              </Button>
+            </div>
+          </form>
+        </ModalDialogContent>
+      </ModalDialog>
     </div>
   )
 }
