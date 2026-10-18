@@ -18,15 +18,11 @@ import {
   Eye,
   Maximize2,
   Minimize2,
-  Type,
   FileText,
   FileVideo,
   FileSpreadsheet,
   Layers,
-  HelpCircle,
-  Link as LinkIcon,
-  Image as ImageIcon,
-  Check,
+  Palette,
   Undo2,
   Redo2,
   Bold,
@@ -34,29 +30,40 @@ import {
   Underline,
   Strikethrough,
   Code,
-  Superscript,
-  Subscript,
-  Palette,
   AlignLeft,
   AlignCenter,
   AlignRight,
-  AlignJustify,
   List,
   ListOrdered,
   ListTodo,
   Quote,
   Minus,
   Table as TableIcon,
-  Plus,
-  BookOpen,
   Layout,
   ExternalLink,
+  ImageIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { saveLabPracticeMaterial, LabPracticeMaterialRecord } from '@/services/labConfig'
+import { listLessonTemplates, LessonTemplateRecord } from '@/services/templatesService'
+import type { LessonQuizConfig, LessonLabConfig } from '@/types/community'
+import {
+  EditorTemplatesGalleryModal,
+  EditorAiAssistantModal,
+  EditorQuizModal,
+  EditorLabAulasModal,
+  EditorLinksModal,
+  EditorMediaModal,
+  EditorVideoModal,
+  EditorScormModal,
+  EditorTagsModal,
+  EditorImportModal,
+  EditorSettingsModal,
+  SimpleLinkItem,
+} from './LabAdvancedEditorModals'
 
 export type LabContextTab =
   | 'CtLabs'
@@ -159,7 +166,126 @@ export const TEMPLATES_GALLERY: EditorTemplate[] = [
     content:
       'Hierarquia visual forte: contraste entre títulos em caixa-alta e corpo de texto legível. Utilize paletas harmônicas com foco na retenção e conversão do público-alvo.',
   },
+  {
+    id: 'tpl-powerpoint',
+    title: 'Estrutura de Pitch & Apresentação Comercial',
+    category: 'Apresentação & Pitch',
+    context: 'PowerPoint',
+    description: 'Roteiro de slides de impacto para propostas comerciais.',
+    content:
+      'Slide 1: O Problema Real do Cliente. Slide 2: Nossa Solução Validada. Slide 3: Tração & Indicadores. Slide 4: Proposta de Parceria & Próximos Passos.',
+  },
+  {
+    id: 'tpl-illustrator',
+    title: 'Vetores & Ilustração Técnica para UI',
+    category: 'Design Vetorial',
+    context: 'Illustrator',
+    description: 'Atalhos e nomenclatura de camadas para design profissional.',
+    content:
+      'Pen Tool (P), Direct Selection (A) e Shape Builder (Shift+M). Organize camadas por Base, Vetores, Textos e Grid de 8 pontos com exportação SVG otimizada.',
+  },
 ]
+
+// Configurações visuais por contexto/tema
+interface ContextThemeConfig {
+  fontFamily: string
+  bgCardClass: string
+  textClass: string
+  badgeClass: string
+  defaultBlockType: string
+  placeholder: string
+}
+
+const CONTEXT_THEMES: Record<LabContextTab, ContextThemeConfig> = {
+  CtLabs: {
+    fontFamily: 'sans',
+    bgCardClass: 'bg-white dark:bg-neutral-900',
+    textClass: 'text-neutral-900 dark:text-neutral-100 font-sans',
+    badgeClass: 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300',
+    defaultBlockType: 'p',
+    placeholder: 'Comece a escrever ou insira blocos do CtLabs...',
+  },
+  'Designer UIX': {
+    fontFamily: 'sans',
+    bgCardClass: 'bg-white dark:bg-neutral-900 border-l-4 border-l-pink-500',
+    textClass: 'text-neutral-900 dark:text-neutral-100 font-sans tracking-wide',
+    badgeClass: 'bg-pink-100 text-pink-800 dark:bg-pink-950/60 dark:text-pink-300',
+    defaultBlockType: 'h2',
+    placeholder: 'Escreva microcopies, heurísticas e especificações de UI/UX...',
+  },
+  'Windows 11': {
+    fontFamily: 'mono',
+    bgCardClass: 'bg-slate-50 dark:bg-slate-950 border-l-4 border-l-sky-500',
+    textClass: 'text-slate-900 dark:text-slate-100 font-mono',
+    badgeClass: 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
+    defaultBlockType: 'p',
+    placeholder: 'Atalhos de teclado, comandos PowerShell e rotinas do Windows 11...',
+  },
+  Espaços: {
+    fontFamily: 'sans',
+    bgCardClass: 'bg-amber-50/30 dark:bg-amber-950/20 border-l-4 border-l-amber-500',
+    textClass: 'text-neutral-900 dark:text-neutral-100 font-sans leading-loose',
+    badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+    defaultBlockType: 'p',
+    placeholder: 'Espaço de rascunho livre, notas de aula e brainstorm...',
+  },
+  Word: {
+    fontFamily: 'serif',
+    bgCardClass: 'bg-white dark:bg-neutral-900 shadow-md border-t-4 border-t-blue-600',
+    textClass: 'text-neutral-900 dark:text-neutral-100 font-serif leading-relaxed',
+    badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
+    defaultBlockType: 'p',
+    placeholder: 'Redação oficial, contratos ABNT e ofícios formais...',
+  },
+  Excel: {
+    fontFamily: 'mono',
+    bgCardClass: 'bg-emerald-50/30 dark:bg-emerald-950/20 border-l-4 border-l-emerald-600',
+    textClass: 'text-neutral-900 dark:text-neutral-100 font-mono text-sm',
+    badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
+    defaultBlockType: 'p',
+    placeholder: 'Fórmulas, matrizes, valores monetários e tabelas dinâmicas...',
+  },
+  PowerPoint: {
+    fontFamily: 'sans',
+    bgCardClass: 'bg-orange-50/30 dark:bg-orange-950/20 border-l-4 border-l-orange-500',
+    textClass: 'text-neutral-900 dark:text-neutral-100 font-sans font-medium',
+    badgeClass: 'bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300',
+    defaultBlockType: 'h1',
+    placeholder: 'Roteiros de slides, pontos de impacto e apresentações...',
+  },
+  Imagem: {
+    fontFamily: 'sans',
+    bgCardClass: 'bg-rose-50/30 dark:bg-rose-950/20 border-l-4 border-l-rose-500',
+    textClass: 'text-neutral-900 dark:text-neutral-100 font-sans',
+    badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
+    defaultBlockType: 'p',
+    placeholder: 'Legendas visuais, prompts de geração de imagem e diretrizes...',
+  },
+  Vídeo: {
+    fontFamily: 'sans',
+    bgCardClass: 'bg-red-50/30 dark:bg-red-950/20 border-l-4 border-l-red-600',
+    textClass: 'text-neutral-900 dark:text-neutral-100 font-sans',
+    badgeClass: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300',
+    defaultBlockType: 'p',
+    placeholder: 'Roteiros de videoaulas, minutagem e falas de narração...',
+  },
+  Canva: {
+    fontFamily: 'sans',
+    bgCardClass: 'bg-cyan-50/30 dark:bg-cyan-950/20 border-l-4 border-l-cyan-500',
+    textClass: 'text-neutral-900 dark:text-neutral-100 font-sans',
+    badgeClass: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300',
+    defaultBlockType: 'p',
+    placeholder: 'Composição visual, paleta de cores e copies para redes sociais...',
+  },
+  Illustrator: {
+    fontFamily: 'mono',
+    bgCardClass: 'bg-amber-50/30 dark:bg-amber-950/20 border-l-4 border-l-amber-600',
+    textClass: 'text-neutral-900 dark:text-neutral-100 font-mono',
+    badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+    defaultBlockType: 'p',
+    placeholder: 'Nomenclatura de camadas vetoriais, atalhos de ferramenta...',
+  },
+}
 
 export function LabAdvancedEditorV2Modal({
   open,
@@ -176,10 +302,68 @@ export function LabAdvancedEditorV2Modal({
   const [content, setContent] = useState(initialContent)
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop')
   const [showPreviewModal, setShowPreviewModal] = useState(false)
-  const [showTemplatesModal, setShowTemplatesModal] = useState(false)
   const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false)
   const previewContainerRef = useRef<HTMLDivElement | null>(null)
 
+  // Configurações do editor
+  const [fontFamily, setFontFamily] = useState('sans')
+  const [fontSize, setFontSize] = useState('16')
+  const [minWpm, setMinWpm] = useState(25)
+  const [minAccuracy, setMinAccuracy] = useState(90)
+  const [isSaving, setIsSaving] = useState(false)
+
+  // Histórico de desfazer/refazer
+  const [history, setHistory] = useState<string[]>([initialContent])
+  const [historyIndex, setHistoryIndex] = useState(0)
+
+  // Estado dos dados complementares do material
+  const [quizConfig, setQuizConfig] = useState<LessonQuizConfig | undefined>(undefined)
+  const [labConfig, setLabConfig] = useState<LessonLabConfig | undefined>(undefined)
+  const [linksList, setLinksList] = useState<SimpleLinkItem[]>([])
+  const [tagsList, setTagsList] = useState<string[]>([
+    'CtLabs',
+    'DigitaçãoProfissional',
+    'ABNT2',
+    'Velocidade',
+  ])
+
+  // Modais auxiliares
+  const [showTemplatesGallery, setShowTemplatesGallery] = useState(false)
+  const [showAiAssistant, setShowAiAssistant] = useState(false)
+  const [showQuizModal, setShowQuizModal] = useState(false)
+  const [showLabAulasModal, setShowLabAulasModal] = useState(false)
+  const [showLinksModal, setShowLinksModal] = useState(false)
+  const [showMediaModal, setShowMediaModal] = useState(false)
+  const [showVideoModal, setShowVideoModal] = useState(false)
+  const [showScormModal, setShowScormModal] = useState(false)
+  const [showTagsModal, setShowTagsModal] = useState(false)
+  const [showImportModal, setShowImportModal] = useState(false)
+  const [showSettingsModal, setShowSettingsModal] = useState(false)
+
+  // Lista de templates reais vindos do backend
+  const [backendTemplates, setBackendTemplates] = useState<LessonTemplateRecord[]>([])
+
+  const editorRef = useRef<HTMLTextAreaElement | null>(null)
+
+  // Carregar templates do backend ao abrir
+  useEffect(() => {
+    if (open) {
+      listLessonTemplates()
+        .then((items) => setBackendTemplates(items))
+        .catch((err) => console.warn('Erro ao carregar templates do backend:', err))
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (initialTitle) setProjectName(initialTitle)
+    if (initialContent) {
+      setContent(initialContent)
+      setHistory([initialContent])
+      setHistoryIndex(0)
+    }
+  }, [initialTitle, initialContent, open])
+
+  // Gerenciamento de tela cheia no modal de preview
   useEffect(() => {
     const handleFsChange = () => {
       setIsPreviewFullscreen(!!document.fullscreenElement)
@@ -207,82 +391,117 @@ export function LabAdvancedEditorV2Modal({
       console.warn('Erro ao alternar tela cheia no preview:', err)
     }
   }
-  const [isSaving, setIsSaving] = useState(false)
-  const [fontFamily, setFontFamily] = useState('sans')
-  const [fontSize, setFontSize] = useState('16')
 
-  const editorRef = useRef<HTMLTextAreaElement | null>(null)
+  // Atualiza histórico ao alterar conteúdo
+  const updateContentWithHistory = (newVal: string) => {
+    setContent(newVal)
+    const newHist = history.slice(0, historyIndex + 1)
+    newHist.push(newVal)
+    if (newHist.length > 50) newHist.shift()
+    setHistory(newHist)
+    setHistoryIndex(newHist.length - 1)
+  }
 
-  useEffect(() => {
-    if (initialTitle) setProjectName(initialTitle)
-    if (initialContent) setContent(initialContent)
-  }, [initialTitle, initialContent, open])
+  const handleUndo = () => {
+    if (historyIndex > 0) {
+      const nextIdx = historyIndex - 1
+      setHistoryIndex(nextIdx)
+      setContent(history[nextIdx])
+      toast.info('Ação desfeita.')
+    } else {
+      toast.info('Nada para desfazer.')
+    }
+  }
 
-  // Inserir trecho ou marcação no editor
+  const handleRedo = () => {
+    if (historyIndex < history.length - 1) {
+      const nextIdx = historyIndex + 1
+      setHistoryIndex(nextIdx)
+      setContent(history[nextIdx])
+      toast.info('Ação refeita.')
+    } else {
+      toast.info('Nada para refazer.')
+    }
+  }
+
+  // Inserir trecho ou marcação no editor respeitando a seleção atual
   const insertText = (before: string, after = '') => {
     const el = editorRef.current
-    if (!el) return
+    if (!el) {
+      updateContentWithHistory(content + before + after)
+      return
+    }
     const start = el.selectionStart
     const end = el.selectionEnd
     const selected = content.substring(start, end)
     const replacement = `${before}${selected || ''}${after}`
     const newContent = content.substring(0, start) + replacement + content.substring(end)
-    setContent(newContent)
+    updateContentWithHistory(newContent)
     setTimeout(() => {
       el.focus()
-      el.setSelectionRange(start + before.length, start + before.length + selected.length)
+      const newCursorPos = start + before.length + (selected ? selected.length : 0)
+      el.setSelectionRange(newCursorPos, newCursorPos)
     }, 50)
   }
 
-  // Manipular clique nos blocos
+  // Trocar contexto/tema atual e aplicar efeitos visuais reais
+  const handleSelectContext = (ctx: LabContextTab) => {
+    setActiveContext(ctx)
+    const theme = CONTEXT_THEMES[ctx]
+    if (theme) {
+      setFontFamily(theme.fontFamily)
+    }
+    toast.info(`Contexto alterado para ${ctx}`, {
+      description: `Tipografia e layout ajustados para o estilo de ${ctx}.`,
+    })
+  }
+
+  // Manipular clique nos blocos da BlockBar
   const handleBlockClick = (block: BlockBarItem) => {
     setActiveBlock(block)
     switch (block) {
       case 'Conteúdo':
         insertText('\n### Título do Conteúdo\nDigite seu parágrafo estruturado aqui.\n')
+        toast.info('Bloco de Conteúdo inserido.')
         break
       case 'Apresentação':
-        insertText('\n> 💡 **Apresentação:** Seja bem-vindo ao laboratório prático.\n')
+        insertText('\n> 💡 **Apresentação:** Seja bem-vindo ao laboratório prático CtLabs.\n')
+        toast.info('Bloco de Apresentação inserido.')
         break
       case 'Importar':
-        insertText('\n// Conteúdo importado do arquivo externo\n')
+        setShowImportModal(true)
         break
       case 'IA':
-        insertText(
-          '\n[🤖 Dica da IA Pedagógica]: Mantenha os pulsos nivelados e digite num ritmo cadenciado.\n',
-        )
-        toast.info('Assistente de IA inseriu sugestão de prática!')
+        setShowAiAssistant(true)
         break
       case 'Vídeo':
-        insertText('\n📹 [Vídeo Tutorial]: https://youtube.com/watch?v=...\n')
+        setShowVideoModal(true)
         break
       case 'Quiz':
-        insertText(
-          '\n? [Quiz Rápido]: Qual é a posição correta dos dedos na Linha Guia?\n( ) ASDF e JKLÇ\n( ) QWER e UIOP\n',
-        )
+        setShowQuizModal(true)
         break
       case 'SCORM':
-        insertText('\n📦 [Pacote SCORM/xAPI]: Integrado ao módulo de prática.\n')
+        setShowScormModal(true)
         break
       case 'Links':
-        insertText('\n🔗 [Link Complementar](https://www.mudarcurso.com.br)\n')
+        setShowLinksModal(true)
         break
       case 'Mídia':
-        insertText('\n🖼️ ![Banner do Exercício](https://portal.mudarcurso.com.br/logo.png)\n')
+        setShowMediaModal(true)
         break
       case 'Tags':
-        insertText('\n#CtLabs #DigitacaoProfissional #ABNT2\n')
+        setShowTagsModal(true)
         break
       case 'Modelos':
-        setShowTemplatesModal(true)
+        setShowTemplatesGallery(true)
+        onOpenTemplates?.()
         break
       case 'Lab Aulas':
-        insertText(
-          '\n🎓 [Lab Aulas]: Lição interativa conectada à sala de aula Comunidade MudarCurso.\n',
-        )
+        setShowLabAulasModal(true)
         break
       case 'Notas':
         insertText('\n📝 *Notas do Instrutor:* Avaliar fluência e taxa de erros nesta lição.\n')
+        toast.info('Bloco de Notas do Instrutor inserido.')
         break
       default:
         break
@@ -310,8 +529,8 @@ export function LabAdvancedEditorV2Modal({
               : 'Linha Guia',
         level: 'iniciante',
         content: content.trim(),
-        min_wpm: 25,
-        min_accuracy: 90,
+        min_wpm: minWpm,
+        min_accuracy: minAccuracy,
         active: true,
       })
 
@@ -328,7 +547,7 @@ export function LabAdvancedEditorV2Modal({
     }
   }
 
-  // Exportar texto como arquivo
+  // Exportar texto como arquivo TXT ou JSON completo
   const handleExportText = () => {
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -339,7 +558,52 @@ export function LabAdvancedEditorV2Modal({
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
-    toast.success('Arquivo de texto exportado com sucesso!')
+    toast.success('Arquivo de texto (.txt) exportado com sucesso!')
+  }
+
+  const handleExportFullJson = () => {
+    const payload = {
+      version: '2.0',
+      title: projectName,
+      context: activeContext,
+      content,
+      min_wpm: minWpm,
+      min_accuracy: minAccuracy,
+      tags: tagsList,
+      links: linksList,
+      quiz_config: quizConfig,
+      lab_config: labConfig,
+      exported_at: new Date().toISOString(),
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${projectName.toLowerCase().replace(/\s+/g, '_')}_ctlabs.json`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    toast.success('Projeto completo exportado em JSON!')
+  }
+
+  // Compartilhar via link / copiar
+  const handleShare = async () => {
+    const shareUrl = window.location.href
+    try {
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl)
+        toast.success('Link do laboratório copiado para a área de transferência! 🔗', {
+          description: shareUrl,
+        })
+      } else {
+        toast.info('Link do laboratório: ' + shareUrl)
+      }
+    } catch {
+      toast.info('Link do laboratório: ' + shareUrl)
+    }
   }
 
   const contextTabs: LabContextTab[] = [
@@ -372,6 +636,8 @@ export function LabAdvancedEditorV2Modal({
     'Notas',
   ]
 
+  const currentTheme = CONTEXT_THEMES[activeContext] || CONTEXT_THEMES.CtLabs
+
   return (
     <>
       <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -395,10 +661,10 @@ export function LabAdvancedEditorV2Modal({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setShowTemplatesModal(true)
+                  setShowTemplatesGallery(true)
                   onOpenTemplates?.()
                 }}
-                className="rounded-xl h-8 text-xs font-bold gap-1.5 border-neutral-200 dark:border-neutral-700"
+                className="rounded-xl h-8 text-xs font-bold gap-1.5 border-neutral-200 dark:border-neutral-700 hover:bg-violet-50 hover:text-violet-700"
               >
                 <Layout className="w-3.5 h-3.5 text-neutral-500" />
                 <span>Modelos</span>
@@ -409,7 +675,7 @@ export function LabAdvancedEditorV2Modal({
                 size="sm"
                 disabled={isSaving}
                 onClick={handleSaveAsMaterial}
-                className="rounded-xl h-8 text-xs font-bold gap-1.5 border border-violet-200 dark:border-violet-700 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300"
+                className="rounded-xl h-8 text-xs font-bold gap-1.5 border border-violet-200 dark:border-violet-700 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300 shadow-xs"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{isSaving ? 'Salvando...' : 'Salvar como material'}</span>
@@ -432,27 +698,39 @@ export function LabAdvancedEditorV2Modal({
               <span className="font-semibold text-neutral-800 dark:text-neutral-200">
                 Contexto de Autoria:
               </span>
-              <Badge className="bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 text-[10px]">
+              <Badge className={`${currentTheme.badgeClass} text-[10px] font-bold shadow-xs`}>
                 {activeContext}
               </Badge>
+              {quizConfig?.enabled && (
+                <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300">
+                  ❓ Quiz ({quizConfig.questions?.length || 0})
+                </Badge>
+              )}
+              {labConfig?.enabled && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] text-emerald-600 border-emerald-300"
+                >
+                  ⚡ Lab ({labConfig.tasks?.length || 0})
+                </Badge>
+              )}
             </div>
 
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => window.open('/comunidade/sala-de-aula', '_blank')}
+                onClick={() => window.open('/sala-de-aula', '_blank')}
                 className="flex items-center gap-1 hover:text-violet-600 transition"
+                title="Abrir Sala de Aula do Portal"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Portal</span>
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(content)
-                  toast.info('Conteúdo copiado para a área de transferência.')
-                }}
+                onClick={handleShare}
                 className="flex items-center gap-1 hover:text-violet-600 transition"
+                title="Compartilhar Link do Laboratório"
               >
                 <Share2 className="w-3.5 h-3.5" />
                 <span>Compartilhar</span>
@@ -461,33 +739,32 @@ export function LabAdvancedEditorV2Modal({
                 type="button"
                 onClick={handleExportText}
                 className="flex items-center gap-1 hover:text-violet-600 transition"
+                title="Exportar como texto .txt"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Exportar</span>
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  insertText('// Cole aqui o texto do arquivo importado:\n')
-                  toast.info('Área de importação preparada no editor.')
-                }}
+                onClick={() => setShowImportModal(true)}
                 className="flex items-center gap-1 hover:text-violet-600 transition"
+                title="Importar arquivo .txt, .md ou .json"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>Importar</span>
               </button>
               <button
                 type="button"
-                onClick={() => toast.info('Configurações avançadas do editor ativas.')}
-                className="hover:text-violet-600 transition"
-                title="Configurações"
+                onClick={() => setShowSettingsModal(true)}
+                className="hover:text-violet-600 transition p-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                title="Configurações do Exercício"
               >
                 <Settings className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="hover:text-violet-600 transition"
+                className="hover:text-violet-600 transition p-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 title="Início"
               >
                 <Home className="w-3.5 h-3.5" />
@@ -503,10 +780,7 @@ export function LabAdvancedEditorV2Modal({
                 <button
                   key={ctx}
                   type="button"
-                  onClick={() => {
-                    setActiveContext(ctx)
-                    toast.info(`Contexto alterado para ${ctx}`)
-                  }}
+                  onClick={() => handleSelectContext(ctx)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
                     isActive
                       ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
@@ -550,8 +824,9 @@ export function LabAdvancedEditorV2Modal({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleExportText}
+                onClick={handleExportFullJson}
                 className="rounded-xl h-8 text-xs font-bold gap-1.5"
+                title="Exportar projeto completo com quiz e configs em JSON"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Exportar</span>
@@ -610,16 +885,16 @@ export function LabAdvancedEditorV2Modal({
             <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
-                onClick={() => toast.info('Desfazer')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600"
+                onClick={handleUndo}
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 transition"
                 title="Desfazer (Ctrl+Z)"
               >
                 <Undo2 className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => toast.info('Refazer')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600"
+                onClick={handleRedo}
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 transition"
                 title="Refazer (Ctrl+Y)"
               >
                 <Redo2 className="w-3.5 h-3.5" />
@@ -653,7 +928,7 @@ export function LabAdvancedEditorV2Modal({
               >
                 <option value="sans">Fonte: Sans (Inter)</option>
                 <option value="mono">Fonte: Mono (Código)</option>
-                <option value="serif">Fonte: Serif</option>
+                <option value="serif">Fonte: Serif (Oficial)</option>
               </select>
 
               <span className="h-4 w-px bg-neutral-200 dark:bg-neutral-700 mx-1" />
@@ -662,7 +937,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('**', '**')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 font-bold"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 font-bold text-neutral-700 dark:text-neutral-300"
                 title="Negrito (Ctrl+B)"
               >
                 <Bold className="w-3.5 h-3.5" />
@@ -670,7 +945,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('*', '*')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 italic"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 italic text-neutral-700 dark:text-neutral-300"
                 title="Itálico (Ctrl+I)"
               >
                 <Italic className="w-3.5 h-3.5" />
@@ -678,7 +953,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('<u>', '</u>')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 underline"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 underline text-neutral-700 dark:text-neutral-300"
                 title="Sublinhado"
               >
                 <Underline className="w-3.5 h-3.5" />
@@ -686,7 +961,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('~~', '~~')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Tachado"
               >
                 <Strikethrough className="w-3.5 h-3.5" />
@@ -695,7 +970,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('`', '`')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-mono"
                 title="Código inline"
               >
                 <Code className="w-3.5 h-3.5" />
@@ -707,7 +982,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Alinhar à esquerda"
               >
                 <AlignLeft className="w-3.5 h-3.5" />
@@ -715,7 +990,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('<center>', '</center>')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Centralizar"
               >
                 <AlignCenter className="w-3.5 h-3.5" />
@@ -723,7 +998,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('<right>', '</right>')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Alinhar à direita"
               >
                 <AlignRight className="w-3.5 h-3.5" />
@@ -735,7 +1010,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('\n- ')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Lista com marcadores"
               >
                 <List className="w-3.5 h-3.5" />
@@ -743,7 +1018,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('\n1. ')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Lista numerada"
               >
                 <ListOrdered className="w-3.5 h-3.5" />
@@ -751,7 +1026,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('\n- [ ] ')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Lista de tarefas"
               >
                 <ListTodo className="w-3.5 h-3.5" />
@@ -759,7 +1034,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('\n> ')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Citação"
               >
                 <Quote className="w-3.5 h-3.5" />
@@ -767,7 +1042,7 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={() => insertText('\n---\n')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Linha divisória"
               >
                 <Minus className="w-3.5 h-3.5" />
@@ -775,19 +1050,19 @@ export function LabAdvancedEditorV2Modal({
 
               <span className="h-4 w-px bg-neutral-200 dark:bg-neutral-700 mx-1" />
 
-              {/* Link, Imagem, Tabela, Inserir */}
+              {/* Link, Imagem, Tabela */}
               <button
                 type="button"
-                onClick={() => insertText('[Texto do link](https://...)')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                title="Inserir Link"
+                onClick={() => setShowLinksModal(true)}
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
+                title="Inserir / Gerenciar Links"
               >
-                <LinkIcon className="w-3.5 h-3.5" />
+                <ExternalLink className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => insertText('![Legenda](https://...)')}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                onClick={() => setShowMediaModal(true)}
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Inserir Imagem"
               >
                 <ImageIcon className="w-3.5 h-3.5" />
@@ -797,7 +1072,7 @@ export function LabAdvancedEditorV2Modal({
                 onClick={() =>
                   insertText('\n| Coluna 1 | Coluna 2 |\n| --- | --- |\n| Item A | Item B |\n')
                 }
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Inserir Tabela"
               >
                 <TableIcon className="w-3.5 h-3.5" />
@@ -859,7 +1134,9 @@ export function LabAdvancedEditorV2Modal({
           {/* Área Principal de Edição com suporte a layout responsivo de dispositivo */}
           <div className="flex-1 p-6 overflow-y-auto bg-neutral-50/30 dark:bg-neutral-950/30 flex justify-center">
             <div
-              className={`w-full transition-all duration-200 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm p-6 flex flex-col ${
+              className={`w-full transition-all duration-200 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm p-6 flex flex-col ${
+                currentTheme.bgCardClass
+              } ${
                 previewDevice === 'mobile'
                   ? 'max-w-sm'
                   : previewDevice === 'tablet'
@@ -872,18 +1149,26 @@ export function LabAdvancedEditorV2Modal({
                   {content.length} caracteres · {content.split(/\s+/).filter(Boolean).length}{' '}
                   palavras
                 </span>
-                <span className="text-[11px] bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 rounded">
-                  Modo: {previewDevice.toUpperCase()}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 rounded font-mono">
+                    Modo: {previewDevice.toUpperCase()}
+                  </span>
+                  <span className="text-[11px] bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300 px-2 py-0.5 rounded font-semibold">
+                    {activeContext}
+                  </span>
+                </div>
               </div>
 
               <textarea
                 ref={editorRef}
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Comece a escrever ou digite / para inserir um bloco..."
+                onChange={(e) => updateContentWithHistory(e.target.value)}
+                placeholder={currentTheme.placeholder}
                 rows={16}
-                className={`w-full flex-1 bg-transparent resize-none border-0 p-0 text-base leading-relaxed text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-300 dark:placeholder:text-neutral-600 focus:outline-none ${
+                style={{ fontSize: `${fontSize}px` }}
+                className={`w-full flex-1 bg-transparent resize-none border-0 p-0 leading-relaxed placeholder:text-neutral-300 dark:placeholder:text-neutral-600 focus:outline-none ${
+                  currentTheme.textClass
+                } ${
                   fontFamily === 'mono'
                     ? 'font-mono'
                     : fontFamily === 'serif'
@@ -926,116 +1211,251 @@ export function LabAdvancedEditorV2Modal({
         </DialogContent>
       </Dialog>
 
-      {/* Modal Galeria de Modelos */}
-      {showTemplatesModal && (
-        <Dialog open={showTemplatesModal} onOpenChange={setShowTemplatesModal}>
-          <DialogContent className="max-w-2xl bg-white dark:bg-neutral-900 rounded-3xl p-6 border border-neutral-200 dark:border-neutral-800">
-            <DialogHeader>
-              <DialogTitle className="text-base font-bold flex items-center gap-2">
-                <Layout className="w-4 h-4 text-violet-600" />
-                <span>Galeria de Modelos Prontos</span>
-              </DialogTitle>
-            </DialogHeader>
+      {/* 1. Modal Galeria de Modelos */}
+      <EditorTemplatesGalleryModal
+        open={showTemplatesGallery}
+        onClose={() => setShowTemplatesGallery(false)}
+        builtInTemplates={TEMPLATES_GALLERY}
+        backendTemplates={backendTemplates}
+        onSelect={({ title, content: newContent, context }) => {
+          setProjectName(title)
+          updateContentWithHistory(newContent)
+          if (context) handleSelectContext(context)
+        }}
+      />
 
-            <div className="space-y-3 max-h-[60vh] overflow-y-auto py-2">
-              {TEMPLATES_GALLERY.map((tpl) => (
-                <div
-                  key={tpl.id}
-                  className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 hover:border-violet-300 dark:hover:border-violet-700 transition flex items-start justify-between gap-4"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-sm text-neutral-900 dark:text-white">
-                        {tpl.title}
-                      </h4>
-                      <Badge className="text-[10px] bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
-                        {tpl.context}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-neutral-500">{tpl.description}</p>
-                    <p className="text-xs text-neutral-600 dark:text-neutral-400 italic line-clamp-1">
-                      "{tpl.content}"
-                    </p>
-                  </div>
+      {/* 2. Modal Assistente IA de Conteúdo */}
+      <EditorAiAssistantModal
+        open={showAiAssistant}
+        onClose={() => setShowAiAssistant(false)}
+        currentTitle={projectName}
+        currentContent={content}
+        onApplyContent={(text, mode) => {
+          if (mode === 'replace') {
+            updateContentWithHistory(text)
+          } else {
+            insertText(`\n\n${text}\n`)
+          }
+        }}
+      />
 
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setContent(tpl.content)
-                      setProjectName(tpl.title)
-                      setActiveContext(tpl.context)
-                      setShowTemplatesModal(false)
-                      toast.success(`Modelo "${tpl.title}" aplicado no editor!`)
-                    }}
-                    className="shrink-0 bg-violet-600 hover:bg-violet-700 text-white text-xs rounded-xl h-8 font-bold"
-                  >
-                    Usar Modelo
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
+      {/* 3. Modal Editor de Quiz */}
+      <EditorQuizModal
+        open={showQuizModal}
+        onClose={() => setShowQuizModal(false)}
+        initialConfig={quizConfig}
+        onSave={(cfg) => setQuizConfig(cfg)}
+      />
 
-      {/* Modal de Pré-visualização */}
+      {/* 4. Modal Editor de Lab Aulas */}
+      <EditorLabAulasModal
+        open={showLabAulasModal}
+        onClose={() => setShowLabAulasModal(false)}
+        initialConfig={labConfig}
+        onSave={(cfg) => setLabConfig(cfg)}
+      />
+
+      {/* 5. Modal Gerenciador de Links */}
+      <EditorLinksModal
+        open={showLinksModal}
+        onClose={() => setShowLinksModal(false)}
+        links={linksList}
+        onSave={(links) => setLinksList(links)}
+        onInsertMarkdownLink={(title, url) => insertText(`[${title}](${url})`)}
+      />
+
+      {/* 6. Modal Gerenciador de Mídia e Imagens */}
+      <EditorMediaModal
+        open={showMediaModal}
+        onClose={() => setShowMediaModal(false)}
+        onInsertImage={(caption, url) => insertText(`\n![${caption}](${url})\n`)}
+      />
+
+      {/* 7. Modal Vídeo Didático */}
+      <EditorVideoModal
+        open={showVideoModal}
+        onClose={() => setShowVideoModal(false)}
+        onInsertVideo={(url, title) =>
+          insertText(`\n📹 [Videoaula Didática: ${title || 'Tutorial'}](${url})\n`)
+        }
+      />
+
+      {/* 8. Modal SCORM */}
+      <EditorScormModal
+        open={showScormModal}
+        onClose={() => setShowScormModal(false)}
+        onInsertScorm={(pkg, ver) =>
+          insertText(`\n📦 [Pacote Educacional ${ver}]: ${pkg} (Rastreamento Ativo)\n`)
+        }
+      />
+
+      {/* 9. Modal Gerenciador de Tags */}
+      <EditorTagsModal
+        open={showTagsModal}
+        onClose={() => setShowTagsModal(false)}
+        tags={tagsList}
+        onSaveTags={(tags) => setTagsList(tags)}
+        onInsertTags={(tags) => insertText(`\n${tags.map((t) => `#${t}`).join(' ')}\n`)}
+      />
+
+      {/* 10. Modal de Importação Real */}
+      <EditorImportModal
+        open={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onImport={(importedText, suggestedTitle) => {
+          updateContentWithHistory(importedText)
+          if (suggestedTitle) setProjectName(suggestedTitle)
+        }}
+      />
+
+      {/* 11. Modal de Configurações de Autoria */}
+      <EditorSettingsModal
+        open={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
+        activeContext={activeContext}
+        onContextChange={handleSelectContext}
+        fontSize={fontSize}
+        onFontSizeChange={setFontSize}
+        minWpm={minWpm}
+        onMinWpmChange={setMinWpm}
+        minAccuracy={minAccuracy}
+        onMinAccuracyChange={setMinAccuracy}
+      />
+
+      {/* Modal de Pré-visualização com simulação exata de viewport */}
       {showPreviewModal && (
         <Dialog
           open={showPreviewModal}
-          onOpenChange={(open) => {
-            if (!open && document.fullscreenElement) {
+          onOpenChange={(openVal) => {
+            if (!openVal && document.fullscreenElement) {
               document.exitFullscreen?.().catch(() => {})
             }
-            setShowPreviewModal(open)
+            setShowPreviewModal(openVal)
           }}
         >
           <DialogContent
             ref={previewContainerRef}
             className={`transition-all ${
               isPreviewFullscreen
-                ? 'max-w-none w-screen h-screen rounded-none p-8 m-0 border-0 flex flex-col justify-between'
+                ? 'max-w-none w-screen h-screen rounded-none p-8 m-0 border-0 flex flex-col justify-between bg-white dark:bg-neutral-900'
                 : 'max-w-3xl bg-white dark:bg-neutral-900 rounded-3xl p-6 border border-neutral-200 dark:border-neutral-800'
             }`}
           >
             <DialogHeader className="flex-row items-center justify-between space-y-0 pb-2">
               <DialogTitle className="text-base font-bold flex items-center gap-2">
                 <Eye className="w-4 h-4 text-violet-600" />
-                <span>Pré-visualização do Material ({previewDevice})</span>
+                <span>
+                  Pré-visualização do Material — {previewDevice.toUpperCase()} ({activeContext})
+                </span>
               </DialogTitle>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={togglePreviewFullscreen}
-                className="rounded-xl h-8 px-2.5 text-xs font-bold gap-1 text-neutral-700 dark:text-neutral-300"
-                title={isPreviewFullscreen ? 'Sair da tela cheia' : 'Visualizar em tela cheia'}
-              >
-                {isPreviewFullscreen ? (
-                  <>
-                    <Minimize2 className="w-3.5 h-3.5" />
-                    <span>Sair da Tela Cheia</span>
-                  </>
-                ) : (
-                  <>
-                    <Maximize2 className="w-3.5 h-3.5" />
-                    <span>Tela Cheia</span>
-                  </>
-                )}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={togglePreviewFullscreen}
+                  className="rounded-xl h-8 px-2.5 text-xs font-bold gap-1 text-neutral-700 dark:text-neutral-300"
+                  title={isPreviewFullscreen ? 'Sair da tela cheia' : 'Visualizar em tela cheia'}
+                >
+                  {isPreviewFullscreen ? (
+                    <>
+                      <Minimize2 className="w-3.5 h-3.5" />
+                      <span>Sair da Tela Cheia</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="w-3.5 h-3.5" />
+                      <span>Tela Cheia</span>
+                    </>
+                  )}
+                </Button>
+              </div>
             </DialogHeader>
 
             <div
-              className={`p-6 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 my-2 overflow-y-auto ${
-                isPreviewFullscreen ? 'flex-1 max-h-none' : 'max-h-[60vh]'
+              className={`p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 my-2 overflow-y-auto ${
+                currentTheme.bgCardClass
+              } ${isPreviewFullscreen ? 'flex-1 max-h-none' : 'max-h-[60vh]'} ${
+                previewDevice === 'mobile'
+                  ? 'max-w-sm mx-auto'
+                  : previewDevice === 'tablet'
+                    ? 'max-w-xl mx-auto'
+                    : 'w-full'
               }`}
             >
-              <h2 className="text-xl font-bold text-neutral-900 dark:text-white mb-3">
-                {projectName}
-              </h2>
-              <div className="text-sm font-mono leading-relaxed whitespace-pre-wrap text-neutral-800 dark:text-neutral-200">
+              <div className="flex items-center justify-between mb-4 pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                <h2 className="text-xl font-bold text-neutral-900 dark:text-white">
+                  {projectName}
+                </h2>
+                <Badge className={currentTheme.badgeClass}>{activeContext}</Badge>
+              </div>
+
+              <div
+                style={{ fontSize: `${fontSize}px` }}
+                className={`leading-relaxed whitespace-pre-wrap ${currentTheme.textClass} ${
+                  fontFamily === 'mono'
+                    ? 'font-mono'
+                    : fontFamily === 'serif'
+                      ? 'font-serif'
+                      : 'font-sans'
+                }`}
+              >
                 {content || 'Nenhum conteúdo inserido ainda.'}
               </div>
+
+              {quizConfig?.enabled && quizConfig.questions && quizConfig.questions.length > 0 && (
+                <div className="mt-6 pt-4 border-t border-neutral-200 dark:border-neutral-800">
+                  <h3 className="text-sm font-bold text-neutral-900 dark:text-white mb-2 flex items-center gap-1.5">
+                    <span>❓ Quiz de Fixação</span>
+                    <Badge variant="outline" className="text-[10px]">
+                      Nota mínima: {quizConfig.passing_score_percent}%
+                    </Badge>
+                  </h3>
+                  <div className="space-y-2">
+                    {quizConfig.questions.map((q, idx) => (
+                      <div
+                        key={q.id || idx}
+                        className="p-2.5 rounded-xl bg-neutral-100/60 dark:bg-neutral-800/40 text-xs"
+                      >
+                        <p className="font-semibold text-neutral-800 dark:text-neutral-200">
+                          {idx + 1}. {q.statement}
+                        </p>
+                        <div className="mt-1 space-y-0.5 text-neutral-600 dark:text-neutral-400 pl-2">
+                          {q.options?.map((opt) => (
+                            <div key={opt.id} className="text-[11px]">
+                              • {opt.text}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {labConfig?.enabled && labConfig.tasks && labConfig.tasks.length > 0 && (
+                <div className="mt-4 pt-4 border-t border-neutral-200 dark:border-neutral-800">
+                  <h3 className="text-sm font-bold text-neutral-900 dark:text-white mb-2 flex items-center gap-1.5">
+                    <span>🎓 Lab Aulas: {labConfig.title}</span>
+                    <Badge variant="outline" className="text-[10px]">
+                      {labConfig.estimated_minutes} min
+                    </Badge>
+                  </h3>
+                  <div className="space-y-1.5">
+                    {labConfig.tasks.map((t, idx) => (
+                      <div
+                        key={t.id || idx}
+                        className="p-2 rounded-xl bg-neutral-100/60 dark:bg-neutral-800/40 text-xs flex items-center justify-between"
+                      >
+                        <span>{t.title}</span>
+                        <span className="text-[11px] font-bold text-violet-600">
+                          {t.points} pts
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
@@ -1060,4 +1480,5 @@ export function LabAdvancedEditorV2Modal({
     </>
   )
 }
+
 export default LabAdvancedEditorV2Modal

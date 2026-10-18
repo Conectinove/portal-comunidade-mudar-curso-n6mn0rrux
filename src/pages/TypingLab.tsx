@@ -1341,20 +1341,26 @@ export default function TypingLabPage() {
               ))}
             </select>
 
-            <select
-              value={selectedMaterialId}
-              onChange={(e) => handleSelectMaterial(e.target.value)}
-              className="h-9 px-3 max-w-xs truncate rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200"
-            >
-              {filteredMaterials.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.title}
-                </option>
-              ))}
-              {filteredMaterials.length === 0 && (
-                <option value="">Nenhum texto nessa categoria</option>
-              )}
-            </select>
+            {filteredMaterials.length > 0 ? (
+              <select
+                value={selectedMaterialId}
+                onChange={(e) => handleSelectMaterial(e.target.value)}
+                className="h-9 px-3 max-w-xs truncate rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200"
+              >
+                {filteredMaterials.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div
+                className="h-9 px-3 flex items-center rounded-xl border border-dashed border-amber-300 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-300 font-medium"
+                title="Crie um novo texto ou selecione outro módulo"
+              >
+                <span>Nenhum texto nesta categoria</span>
+              </div>
+            )}
           </div>
 
           {/* Linha 2 de Botões de Ação (Fiel à Captura 3: Gerenciar Conteúdo, Editor Avançado, Salvar, Preview, Exportar) */}
