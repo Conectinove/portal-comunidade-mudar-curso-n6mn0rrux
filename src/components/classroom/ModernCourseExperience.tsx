@@ -771,10 +771,13 @@ export function ModernCourseExperience({
   // Configurações de Layout normalizadas
   const layoutConf = {
     density: headerSettings.layout_settings?.density || 'comfortable',
-    sections_order: (headerSettings.layout_settings?.sections_order &&
-      headerSettings.layout_settings.sections_order.length > 0)
-      ? headerSettings.layout_settings.sections_order
-      : (['continue', 'modules', 'bonus', 'included'] as Array<'continue' | 'modules' | 'bonus' | 'included'>),
+    sections_order:
+      headerSettings.layout_settings?.sections_order &&
+      headerSettings.layout_settings.sections_order.length > 0
+        ? headerSettings.layout_settings.sections_order
+        : (['continue', 'modules', 'bonus', 'included'] as Array<
+            'continue' | 'modules' | 'bonus' | 'included'
+          >),
     show_stats: headerSettings.layout_settings?.show_stats ?? true,
   }
   const isCompact = layoutConf.density === 'compact'
@@ -1008,7 +1011,9 @@ export function ModernCourseExperience({
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5">
-                                    {mod.icon && <span className="text-xs shrink-0">{mod.icon}</span>}
+                                    {mod.icon && (
+                                      <span className="text-xs shrink-0">{mod.icon}</span>
+                                    )}
                                     <h3
                                       className={cn(
                                         'font-black text-foreground tracking-tight truncate',
@@ -1106,7 +1111,9 @@ export function ModernCourseExperience({
                                         color: isDone ? '#ffffff' : undefined,
                                       }}
                                     >
-                                      {isDone && <CheckCircle2 className="h-2.5 w-2.5 stroke-[3]" />}
+                                      {isDone && (
+                                        <CheckCircle2 className="h-2.5 w-2.5 stroke-[3]" />
+                                      )}
                                     </span>
                                     <span
                                       className={cn(
@@ -1182,7 +1189,8 @@ export function ModernCourseExperience({
                               </h3>
                             </div>
                             <p className="text-[10px] font-medium text-muted-foreground truncate mt-0.5">
-                              Bloqueado — faltam {st.remainingToUnlockNext || 4} aulas no módulo anterior
+                              Bloqueado — faltam {st.remainingToUnlockNext || 4} aulas no módulo
+                              anterior
                             </p>
                           </div>
                           {isAdmin && (
@@ -1261,7 +1269,8 @@ export function ModernCourseExperience({
                       </h2>
 
                       <span className="text-xs font-medium text-muted-foreground shrink-0">
-                        · {activeLessons.length} aulas · {activeModuleStatus?.completed || 0} concluídas
+                        · {activeLessons.length} aulas · {activeModuleStatus?.completed || 0}{' '}
+                        concluídas
                       </span>
 
                       {isAdmin && (
@@ -1465,7 +1474,8 @@ export function ModernCourseExperience({
                     const isDone = progressMap.get(lesson.id)?.status === 'concluida'
                     const unlocked = isLessonUnlocked(idx)
                     const durMinutes =
-                      lesson.duration_minutes || (idx === 0 ? 15 : idx === 1 ? 12 : idx === 2 ? 18 : 10)
+                      lesson.duration_minutes ||
+                      (idx === 0 ? 15 : idx === 1 ? 12 : idx === 2 ? 18 : 10)
                     const isGenericDesc = isGenericLessonDescription(
                       lesson.description,
                       currentActiveModule.title,
@@ -1538,7 +1548,9 @@ export function ModernCourseExperience({
                             }}
                             className={cn(
                               'rounded-full flex items-center justify-center font-black shrink-0 transition-transform',
-                              isCompact ? 'h-[22px] w-[22px] text-[10px]' : 'h-[26px] w-[26px] text-[11px]',
+                              isCompact
+                                ? 'h-[22px] w-[22px] text-[10px]'
+                                : 'h-[26px] w-[26px] text-[11px]',
                               !unlocked
                                 ? 'bg-muted text-muted-foreground border border-border cursor-not-allowed'
                                 : isDone
@@ -1615,15 +1627,17 @@ export function ModernCourseExperience({
                                 </span>
                               )}
 
-                              {Array.isArray(lesson.tags) && lesson.tags.includes('MagicAuthor') && (
-                                <span className="rounded bg-gradient-to-r from-violet-600/20 to-fuchsia-600/20 border border-violet-400/40 px-1.5 py-0.5 text-[8.5px] font-black text-violet-700 dark:text-violet-300 shrink-0 flex items-center gap-1">
-                                  <Sparkles className="h-2.5 w-2.5 text-amber-500" />
-                                  MagicAuthor
-                                </span>
-                              )}
+                              {Array.isArray(lesson.tags) &&
+                                lesson.tags.includes('MagicAuthor') && (
+                                  <span className="rounded bg-gradient-to-r from-violet-600/20 to-fuchsia-600/20 border border-violet-400/40 px-1.5 py-0.5 text-[8.5px] font-black text-violet-700 dark:text-violet-300 shrink-0 flex items-center gap-1">
+                                    <Sparkles className="h-2.5 w-2.5 text-amber-500" />
+                                    MagicAuthor
+                                  </span>
+                                )}
 
                               {idx === 0 &&
-                                (!Array.isArray(lesson.tags) || !lesson.tags.includes('MagicAuthor')) && (
+                                (!Array.isArray(lesson.tags) ||
+                                  !lesson.tags.includes('MagicAuthor')) && (
                                   <span className="rounded bg-violet-100 dark:bg-violet-900/60 border border-violet-200 dark:border-violet-800 px-1 py-0.1 text-[8px] font-black text-violet-700 dark:text-violet-300 shrink-0">
                                     Mídia
                                   </span>
@@ -1813,7 +1827,9 @@ export function ModernCourseExperience({
                         icon: '🥪',
                         title: 'TÉCNICA',
                         color: 'text-violet-700 dark:text-violet-300',
-                        text: currentActiveModule.tecnica_text || 'Prints protocolos + checklist diário.',
+                        text:
+                          currentActiveModule.tecnica_text ||
+                          'Prints protocolos + checklist diário.',
                       },
                       {
                         key: 'mercado',
@@ -2980,528 +2996,10 @@ export function ModernCourseExperience({
         scopeTitle={headerSettings.title || 'Domine a Informática do Zero ao Avançado'}
         fallbackTitle="Guia de Primeiros Passos no Curso"
       />
-
       {/* ========================================================
           SEÇÕES DINÂMICAS REORDENÁVEIS VIA LAYOUT_SETTINGS (DESPACHANTE)
           ======================================================== */}
       {normalizedSectionsOrder.map((sectionKey) => renderSection(sectionKey))}
-
-      {/* MODAL: Galeria de Modelos de Aula para "+ Modelo" */}
-      <TemplateGalleryModal
-        open={lessonTemplateGalleryOpen}
-        mode="lesson"
-        onClose={() => setLessonTemplateGalleryOpen(false)}
-        onSelectLessonTemplate={(tpl) => {
-          void handleCreateLessonFromTemplate(tpl)
-        }}
-        onCreateBlank={() => {
-          setAddLessonModalOpen(true)
-        }}
-      />
-    </div>
-  )
-}            {activeLessons.map((lesson, idx) => {
-              const isDone = progressMap.get(lesson.id)?.status === 'concluida'
-              const unlocked = isLessonUnlocked(idx)
-              const durMinutes =
-                lesson.duration_minutes || (idx === 0 ? 15 : idx === 1 ? 12 : idx === 2 ? 18 : 10)
-              const isGenericDesc = isGenericLessonDescription(
-                lesson.description,
-                currentActiveModule.title,
-              )
-              // Sanitiza exibição: limpa marcações soltas de markdown '##' caso existam
-              const sanitizedDesc = (lesson.description || '').replace(/^#+\s*/g, '').trim()
-              const hasCustomDesc = !!sanitizedDesc && !isGenericDesc
-
-              const lessonRow = (
-                <div
-                  key={lesson.id}
-                  onClick={() => {
-                    if (!unlocked) {
-                      toast.warning(
-                        `Aula bloqueada! Conclua a aula #${idx} para liberar esta sequência.`,
-                      )
-                      return
-                    }
-                    if (onPlayLesson) {
-                      onPlayLesson(lesson)
-                    }
-                  }}
-                  className={cn(
-                    'group relative flex items-center justify-between gap-2.5 min-h-[46px] px-3 py-1.5 rounded-xl border transition-all select-none',
-                    !unlocked
-                      ? 'opacity-65 bg-muted/30 border-dashed border-border/80 cursor-not-allowed'
-                      : isDone
-                        ? 'border-emerald-200/80 bg-emerald-50/20 dark:border-emerald-900/40 dark:bg-emerald-950/15 hover:border-emerald-400 cursor-pointer'
-                        : cn(
-                            'border-border/60 hover:bg-violet-50/60 dark:hover:bg-violet-950/30 hover:border-violet-300 dark:hover:border-violet-700/70 cursor-pointer',
-                            pageBgColor &&
-                              pageBgColor !== 'transparent' &&
-                              pageBgColor !== '#ffffff'
-                              ? ''
-                              : 'bg-card',
-                          ),
-                  )}
-                >
-                  {/* Lado Esquerdo: Checkbox Lote (Admin Master) + Círculo 26px + Título truncado + Badges estendidos */}
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    {isAdminMaster && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleToggleSelectLesson(lesson.id, e)}
-                        className="p-1 text-violet-600 hover:bg-violet-100 dark:hover:bg-violet-950/50 rounded-lg transition"
-                        title={
-                          selectedLessonIds.includes(lesson.id)
-                            ? 'Desmarcar esta aula'
-                            : 'Selecionar para ações em lote'
-                        }
-                      >
-                        {selectedLessonIds.includes(lesson.id) ? (
-                          <CheckSquare className="w-4 h-4 text-violet-600" />
-                        ) : (
-                          <Square className="w-4 h-4 text-violet-300 dark:text-violet-700" />
-                        )}
-                      </button>
-                    )}
-
-                    {/* Círculo pequeno (26px) com número, check ou cadeado */}
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        if (!unlocked) return
-                        void onToggleLessonComplete(
-                          lesson.id,
-                          isDone ? 'concluida' : 'nao_iniciada',
-                        )
-                      }}
-                      className={cn(
-                        'h-[26px] w-[26px] rounded-full flex items-center justify-center text-[11px] font-black shrink-0 transition-transform',
-                        !unlocked
-                          ? 'bg-muted text-muted-foreground border border-border cursor-not-allowed'
-                          : isDone
-                            ? 'bg-emerald-600 text-white shadow-2xs hover:scale-105 cursor-pointer'
-                            : 'bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60 hover:bg-violet-200 hover:scale-105 cursor-pointer',
-                      )}
-                      title={
-                        !unlocked
-                          ? 'Aula bloqueada na sequência'
-                          : isDone
-                            ? 'Marcar como não concluída'
-                            : 'Marcar como concluída'
-                      }
-                    >
-                      {!unlocked ? (
-                        <Lock className="h-3 w-3" />
-                      ) : isDone ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 stroke-[2.5]" />
-                      ) : (
-                        idx + 1
-                      )}
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                        <span
-                          className={cn(
-                            'text-xs font-bold truncate tracking-tight',
-                            !unlocked
-                              ? 'text-muted-foreground'
-                              : isDone
-                                ? 'line-through text-muted-foreground'
-                                : 'text-foreground',
-                          )}
-                          title={lesson.title}
-                        >
-                          {lesson.title}
-                        </span>
-
-                        {!unlocked && (
-                          <span className="rounded bg-muted border border-border px-1.5 py-0.2 text-[8px] font-bold text-muted-foreground shrink-0 flex items-center gap-1">
-                            <Lock className="h-2 w-2" /> Bloqueada
-                          </span>
-                        )}
-
-                        {/* BADGES ESTENDIDOS (tem quiz, tem lab, tem material, prova cronometrada, magicAuthor) */}
-                        {Boolean(lesson.lab_config?.enabled) && (
-                          <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300/60 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 px-1.5 py-0.2 text-[8.5px] font-bold shrink-0 flex items-center gap-0.5">
-                            <FlaskConical className="w-2.5 h-2.5 text-emerald-600" />
-                            Lab
-                          </span>
-                        )}
-
-                        {Boolean(lesson.quiz_config?.enabled) && (
-                          <span className="rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300/60 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-1.5 py-0.2 text-[8.5px] font-bold shrink-0 flex items-center gap-0.5">
-                            <HelpCircle className="w-2.5 h-2.5 text-amber-600" />
-                            Quiz
-                          </span>
-                        )}
-
-                        {Array.isArray(lesson.materials) && lesson.materials.length > 0 && (
-                          <span className="rounded-full bg-sky-100 dark:bg-sky-950/60 border border-sky-300/60 dark:border-sky-800 text-sky-800 dark:text-sky-300 px-1.5 py-0.2 text-[8.5px] font-bold shrink-0 flex items-center gap-0.5">
-                            <FileText className="w-2.5 h-2.5 text-sky-600" />
-                            Material
-                          </span>
-                        )}
-
-                        {(lesson.tags?.includes('cronometrada') ||
-                          lesson.tags?.includes('prova_final') ||
-                          lesson.title.toLowerCase().includes('cronometrada')) && (
-                          <span className="rounded-full bg-rose-100 dark:bg-rose-950/60 border border-rose-300/60 dark:border-rose-800 text-rose-800 dark:text-rose-300 px-1.5 py-0.2 text-[8.5px] font-black shrink-0 flex items-center gap-0.5">
-                            <Timer className="w-2.5 h-2.5 text-rose-600" />
-                            Cronometrada
-                          </span>
-                        )}
-
-                        {Array.isArray(lesson.tags) && lesson.tags.includes('MagicAuthor') && (
-                          <span className="rounded bg-gradient-to-r from-violet-600/20 to-fuchsia-600/20 border border-violet-400/40 px-1.5 py-0.5 text-[8.5px] font-black text-violet-700 dark:text-violet-300 shrink-0 flex items-center gap-1">
-                            <Sparkles className="h-2.5 w-2.5 text-amber-500" />
-                            MagicAuthor
-                          </span>
-                        )}
-
-                        {idx === 0 &&
-                          (!Array.isArray(lesson.tags) || !lesson.tags.includes('MagicAuthor')) && (
-                            <span className="rounded bg-violet-100 dark:bg-violet-900/60 border border-violet-200 dark:border-violet-800 px-1 py-0.1 text-[8px] font-black text-violet-700 dark:text-violet-300 shrink-0">
-                              Mídia
-                            </span>
-                          )}
-                      </div>
-
-                      {hasCustomDesc && (
-                        <p className="text-[10px] text-muted-foreground truncate leading-tight mt-0.5">
-                          {sanitizedDesc}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Lado Direito: Duração com Clock discreto + Duplicação rápida + Ações */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    {/* Duração como texto discreto com ícone Clock (respeita navConf) */}
-                    {navConf.show_durations && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                        <Clock className="h-3 w-3 text-muted-foreground/80" />
-                        {durMinutes} min
-                      </span>
-                    )}
-
-                    {/* Botão de Assistir compacto */}
-                    {unlocked ? (
-                      <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 dark:text-violet-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <PlayCircle className="h-3.5 w-3.5" />
-                        Assistir
-                      </span>
-                    ) : (
-                      <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
-                        <Lock className="h-3 w-3" />
-                        Bloqueada
-                      </span>
-                    )}
-
-                    {/* Botão de DUPLICAÇÃO RÁPIDA (clone sem abrir modal) */}
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleQuickDuplicateLesson(lesson, e)}
-                        disabled={duplicatingLessonId === lesson.id}
-                        className="h-7 w-7 rounded-full border border-violet-200 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:text-violet-300 flex items-center justify-center transition shadow-2xs group/clone"
-                        title="Duplicação rápida: clona esta aula para a posição seguinte sem abrir modal"
-                      >
-                        <Copy
-                          className={cn(
-                            'w-3.5 h-3.5',
-                            duplicatingLessonId === lesson.id && 'animate-spin',
-                          )}
-                        />
-                      </button>
-                    )}
-
-                    {/* Botão "Edição Avançada": SEMPRE VISÍVEL para admin_master / admin - abre diretamente o Editor Avançado unificado */}
-                    {isAdmin && (
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            if (onOpenAdvancedEditor) {
-                              onOpenAdvancedEditor(lesson)
-                            } else {
-                              setLessonToEditProperties(lesson)
-                              setLessonPropertiesModalOpen(true)
-                            }
-                          }}
-                          className="h-7 px-2.5 rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white text-[11px] font-bold shadow-xs gap-1.5 shrink-0 border-0"
-                          title="Edição Avançada da Aula"
-                        >
-                          <Sparkles className="h-3 w-3 text-amber-200 shrink-0" />
-                          <span>Edição Avançada</span>
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-
-              // Se a descrição for genérica, exibe tooltip na linha
-              if (isGenericDesc && lesson.description) {
-                return (
-                  <Tooltip key={lesson.id}>
-                    <TooltipTrigger asChild>{lessonRow}</TooltipTrigger>
-                    <TooltipContent side="top" className="max-w-xs text-xs">
-                      {sanitizedDesc || lesson.description}
-                    </TooltipContent>
-                  </Tooltip>
-                )
-              }
-
-              return lessonRow
-            })}
-          </div>
-
-          {/* ========================================================
-              PROVA DO MÓDULO (FAIXA HORIZONTAL ESTREITA NO RODAPÉ COM SISTEMA DE SEQUÊNCIA)
-              ======================================================== */}
-          {addons.enable_quiz && (
-            <div
-              className={cn(
-                'flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition-colors',
-                isExamUnlocked
-                  ? 'border-violet-200/80 dark:border-violet-900/60 bg-purple-50/40 dark:bg-violet-950/25'
-                  : 'border-border/60 bg-muted/20 opacity-80',
-              )}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  className={cn(
-                    'h-7 w-7 rounded-lg flex items-center justify-center shrink-0',
-                    isExamUnlocked
-                      ? 'bg-purple-100 dark:bg-violet-900/60 text-purple-600'
-                      : 'bg-muted text-muted-foreground',
-                  )}
-                >
-                  {isExamUnlocked ? '💬' : <Lock className="h-3.5 w-3.5" />}
-                </span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-foreground block truncate">
-                      Prova do Módulo · 4 questões
-                    </span>
-                    {!isExamUnlocked && (
-                      <span className="rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 border border-amber-300/60 dark:border-amber-800 text-[9px] font-bold px-1.5 py-0.2">
-                        Trava Sequencial
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[10px] text-muted-foreground block truncate">
-                    {isExamUnlocked
-                      ? 'Responda para validar e liberar os pontos do módulo'
-                      : 'Conclua todas as aulas da sequência para destravar a Prova'}
-                  </span>
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                onClick={() => openExam(currentActiveModule)}
-                disabled={!isExamUnlocked}
-                className={cn(
-                  'h-8 px-3.5 rounded-lg text-xs font-black shadow-xs shrink-0',
-                  isExamUnlocked
-                    ? 'bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] hover:opacity-95 text-white'
-                    : 'bg-muted text-muted-foreground cursor-not-allowed',
-                )}
-              >
-                {isExamUnlocked ? 'Iniciar Prova' : 'Prova Trancada'}
-              </Button>
-            </div>
-          )}
-
-          {/* ========================================================
-              CARD: MÉTODO CONECTINOVE COM 3 SUB-CARDS (PRINT 2)
-              ======================================================== */}
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-base">⭐</span>
-                <h3 className="text-sm font-black text-foreground">Método Conectinove</h3>
-              </div>
-
-              {isAdmin && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setModuleToEditConectinove(currentActiveModule)
-                    setConectinoveEditOpen(true)
-                  }}
-                  className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 h-8 text-xs font-black gap-1.5 shadow-2xs"
-                >
-                  <Settings className="h-3 w-3" />
-                  Editar Conectinove
-                </Button>
-              )}
-            </div>
-
-            {/* 3 Sub-Cards: TÉCNICA, MERCADO, PORTFÓLIO — título em 1 linha, descrição line-clamp-2 com Tooltip */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {[
-                {
-                  key: 'tecnica',
-                  icon: '🥪',
-                  title: 'TÉCNICA',
-                  color: 'text-violet-700 dark:text-violet-300',
-                  text: currentActiveModule.tecnica_text || 'Prints protocolos + checklist diário.',
-                },
-                {
-                  key: 'mercado',
-                  icon: '💼',
-                  title: 'MERCADO',
-                  color: 'text-fuchsia-700 dark:text-fuchsia-300',
-                  text:
-                    currentActiveModule.mercado_text ||
-                    'PDF-isca "10 Cuidados Essenciais" (3 grupos FB).',
-                },
-                {
-                  key: 'portfolio',
-                  icon: '📋',
-                  title: 'PORTFÓLIO',
-                  color: 'text-pink-700 dark:text-pink-300',
-                  text:
-                    currentActiveModule.portfolio_text ||
-                    'Apresentação "Confiança no Cuidado" (PDF + mockup).',
-                },
-              ].map((item) => (
-                <div
-                  key={item.key}
-                  className={cn(
-                    'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-3.5 space-y-1.5 shadow-2xs',
-                    pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
-                      ? ''
-                      : 'bg-card',
-                  )}
-                >
-                  <div
-                    className={cn(
-                      'text-[10px] font-black uppercase tracking-wider truncate flex items-center gap-1.5',
-                      item.color,
-                    )}
-                  >
-                    <span className="shrink-0">{item.icon}</span>
-                    <span className="truncate">{item.title}</span>
-                  </div>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <p className="text-xs text-foreground/80 leading-relaxed font-medium line-clamp-2 cursor-default">
-                        {item.text}
-                      </p>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="max-w-xs text-xs">
-                      {item.text}
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-              ))}
-            </div>
-          </div>
-        </Surface>
-      )}
-      {/* ========================================================
-          SEÇÃO 3: O QUE ESTÁ INCLUSO (4 CARDS - PRINT 3)
-          ======================================================== */}
-      <div className="space-y-3 pt-2">
-        <div className="flex items-center gap-2">
-          <span className="text-base">🎯</span>
-          <h2 className="text-base font-black tracking-tight text-foreground">
-            O que está incluso
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* Card 1 */}
-          <div
-            className={cn(
-              'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 flex items-start gap-3',
-              pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
-                ? ''
-                : 'bg-card',
-            )}
-          >
-            <div className="h-8 w-8 rounded-xl bg-violet-100 dark:bg-violet-900/60 text-violet-600 flex items-center justify-center shrink-0">
-              <Video className="h-4 w-4" />
-            </div>
-            <div>
-              <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
-                24 aulas em vídeo
-              </h4>
-              <span className="text-[11px] text-muted-foreground block mt-0.5">15min cada</span>
-            </div>
-          </div>
-
-          {/* Card 2 */}
-          <div
-            className={cn(
-              'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 flex items-start gap-3',
-              pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
-                ? ''
-                : 'bg-card',
-            )}
-          >
-            <div className="h-8 w-8 rounded-xl bg-pink-100 dark:bg-pink-900/60 text-pink-600 flex items-center justify-center shrink-0">
-              <UserCheck className="h-4 w-4" />
-            </div>
-            <div>
-              <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
-                Mentoria semanal
-              </h4>
-              <span className="text-[11px] text-muted-foreground block mt-0.5">Ao vivo</span>
-            </div>
-          </div>
-
-          {/* Card 3 */}
-          <div
-            className={cn(
-              'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 flex items-start gap-3',
-              pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
-                ? ''
-                : 'bg-card',
-            )}
-          >
-            <div className="h-8 w-8 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-600 flex items-center justify-center shrink-0">
-              <FileText className="h-4 w-4" />
-            </div>
-            <div>
-              <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
-                Kit PDF por módulo
-              </h4>
-              <span className="text-[11px] text-muted-foreground block mt-0.5">Templates</span>
-            </div>
-          </div>
-
-          {/* Card 4 */}
-          <div
-            className={cn(
-              'rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 flex items-start gap-3',
-              pageBgColor && pageBgColor !== 'transparent' && pageBgColor !== '#ffffff'
-                ? ''
-                : 'bg-card',
-            )}
-          >
-            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">
-              <Briefcase className="h-4 w-4" />
-            </div>
-            <div>
-              <h4 className={cn('text-xs font-black', pageTextColor ? '' : 'text-foreground')}>
-                Portfólio empregável
-              </h4>
-              <span className="text-[11px] text-muted-foreground block mt-0.5">
-                Estratégias reais
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
       {/* MODAL: Galeria de Modelos de Aula para "+ Modelo" */}
       <TemplateGalleryModal
         open={lessonTemplateGalleryOpen}
