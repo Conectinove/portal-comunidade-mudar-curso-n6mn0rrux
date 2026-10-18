@@ -22,9 +22,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { AdminPostsManagerModal } from '@/components/community/AdminPostsManagerModal'
-import { EmptyState } from '@/components/community/CommunityUI'
+import { EmptyState, MemberAvatar } from '@/components/community/CommunityUI'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
+import { EditPostModal } from '@/components/community/EditPostModal'
 import { CreateCommunityModal } from '@/components/community/CreateCommunityModal'
 import { RedditCommunityHeader } from '@/components/community/RedditCommunityHeader'
 import { ThematicSeriesSection } from '@/components/series/ThematicSeriesSection'
@@ -37,7 +38,7 @@ import { FeedPortfolioCard } from '@/components/community/FeedPortfolioCard'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRealtime } from '@/hooks/use-realtime'
 import { getUserPermissions } from '@/lib/roles'
-import { listPendingPosts, listPosts, listWeeklyHighlights } from '@/services/community'
+import { createPost, listPendingPosts, listPosts, listWeeklyHighlights } from '@/services/community'
 import { getPortfolioByUserId, type PortfolioRecord } from '@/services/portfolio'
 import type { PostRecord } from '@/types/community'
 
@@ -65,12 +66,20 @@ export default function Feed() {
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [moderationModalOpen, setModerationModalOpen] = useState(false)
   const [adminPostsOpen, setAdminPostsOpen] = useState(false)
+  const [editingPost, setEditingPost] = useState<PostRecord | null>(null)
   const [createCommunityModalOpen, setCreateCommunityModalOpen] = useState(false)
   const [guestAuthOpen, setGuestAuthOpen] = useState(false)
   const [guestActionText, setGuestActionText] = useState('participar do Feed')
   const [guestFeature, setGuestFeature] = useState<
     'curtir' | 'comentar' | 'publicar' | 'comunidade' | 'geral'
   >('geral')
+
+  // Quick Composer no Feed (Inserção rápida de post para Admin Master)
+  const [quickTitle, setQuickTitle] = useState('')
+  const [quickContent, setQuickContent] = useState('')
+  const [quickPin, setQuickPin] = useState(false)
+  const [quickSubmitting, setQuickSubmitting] = useState(false)
+  const [quickComposerExpanded, setQuickComposerExpanded] = useState(false)
 
   // Filtros / Visualização Reddit
   const [sortBy, setSortBy] = useState<SortOption>('melhores')
@@ -193,6 +202,63 @@ export default function Feed() {
 
   const updatePost = (post: PostRecord) => {
     setPosts((current) => current.map((item) => (item.id === post.id ? post : item)))
+  }
+
+  const removePost = (postId: string) => {
+    setPosts((current) => current.filter((item) => item.id !== postId))
+  }
+
+  const handleQuickCreatePost = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!quickTitle.trim() && !quickContent.trim()) {
+      toast.error('Informe pelo menos o título ou o texto do post.')
+      return
+    }
+
+    setQuickSubmitting(true)
+    try {
+      const fullContent = quickContent.trim() || quickTitle.trim()
+      const postTitle = quickTitle.trim() || undefined
+      const randomSuffix = Math.random().toString(36).substring(2, 7)
+      const baseSlug = (postTitle || fullContent.slice(0, 40))
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 50)
+      const finalSlug = `${baseSlug || 'post'}-${randomSuffix}`
+
+      const newPost = await createPost(fullContent, undefined, false, {
+        title: postTitle,
+        slug: finalSlug,
+        pin_to_top: quickPin,
+        layout: 'editorial',
+      })
+
+      const enriched: PostRecord = {
+        ...newPost,
+        expand: { author: user || undefined },
+        liked: false,
+        comments_count: 0,
+      }
+
+      setPosts((current) => [enriched, ...current])
+      setQuickTitle('')
+      setQuickContent('')
+      setQuickPin(false)
+      setQuickComposerExpanded(false)
+      toast.success(
+        quickPin
+          ? 'Publicação fixada no topo do Feed com sucesso! 📌'
+          : 'Publicação criada no Feed com sucesso! ✨',
+      )
+    } catch (err: any) {
+      console.error('Erro ao criar post rápido:', err)
+      toast.error(err?.message || 'Não foi possível publicar no feed.')
+    } finally {
+      setQuickSubmitting(false)
+    }
   }
 
   const handleInterceptGuestAction = (
@@ -343,6 +409,118 @@ export default function Feed() {
             onOpenCreateCommunity={handleOpenCreateCommunity}
           />
 
+          {/* Inserção Rápida de Post no Feed — Exclusivo Admin Master */}
+          {isAdmin && (
+            <div className="rounded-3xl border border-violet-200/80 bg-white p-4 sm:p-5 shadow-xs transition hover:border-violet-300 dark:border-violet-900/50 dark:bg-[#1E1B4B]">
+              <div className="flex items-center justify-between gap-2 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-[#7C3AED] to-[#F472B6] text-white shadow-xs">
+                    <ShieldCheck className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-black text-foreground flex items-center gap-1.5">
+                      Publicar no Feed Oficial
+                      <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                        Admin Master
+                      </span>
+                    </h3>
+                    <p className="text-[11px] text-muted-foreground">
+                      Crie um post rápido ou use o editor editorial avançado
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setCreateModalOpen(true)}
+                    className="h-8 rounded-full border-violet-200 text-xs font-black text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5 gap-1.5 shadow-2xs"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Editor Avançado
+                  </Button>
+                </div>
+              </div>
+
+              <form onSubmit={handleQuickCreatePost} className="space-y-2.5 mt-2">
+                <div className="flex gap-2.5 items-start">
+                  <MemberAvatar user={user || undefined} size="sm" className="mt-1" />
+                  <div className="flex-1 space-y-2">
+                    <input
+                      type="text"
+                      value={quickTitle}
+                      onChange={(e) => setQuickTitle(e.target.value)}
+                      onFocus={() => setQuickComposerExpanded(true)}
+                      placeholder="Título da publicação (ex: Novidades sobre a grade de cursos)..."
+                      className="w-full rounded-2xl border border-violet-100 bg-violet-50/40 px-3.5 py-2 text-xs font-bold text-foreground placeholder:text-muted-foreground/80 focus:border-violet-500 focus:bg-white focus:outline-hidden dark:border-white/10 dark:bg-black/20 dark:focus:bg-card"
+                    />
+
+                    {quickComposerExpanded && (
+                      <textarea
+                        rows={3}
+                        value={quickContent}
+                        onChange={(e) => setQuickContent(e.target.value)}
+                        placeholder="Escreva a mensagem ou aviso para os alunos e professores..."
+                        className="w-full rounded-2xl border border-violet-100 bg-violet-50/40 p-3 text-xs text-foreground placeholder:text-muted-foreground/80 focus:border-violet-500 focus:bg-white focus:outline-hidden dark:border-white/10 dark:bg-black/20 dark:focus:bg-card resize-none"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {quickComposerExpanded && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-violet-100/70 dark:border-white/5">
+                    <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-bold text-foreground/80 hover:text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={quickPin}
+                        onChange={(e) => setQuickPin(e.target.checked)}
+                        className="h-4 w-4 rounded border-violet-300 text-violet-600 focus:ring-violet-500 accent-[#7C3AED]"
+                      />
+                      <span>📌 Fixar este post no topo do feed</span>
+                    </label>
+
+                    <div className="flex items-center gap-2 justify-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setQuickComposerExpanded(false)
+                          setQuickTitle('')
+                          setQuickContent('')
+                          setQuickPin(false)
+                        }}
+                        className="h-8 rounded-full text-xs font-bold text-muted-foreground hover:text-foreground"
+                      >
+                        Cancelar
+                      </Button>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={quickSubmitting || (!quickTitle.trim() && !quickContent.trim())}
+                        className="h-8 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#F472B6] px-4 text-xs font-black text-white shadow-sm hover:opacity-95 gap-1.5"
+                      >
+                        {quickSubmitting ? (
+                          <>
+                            <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                            Publicando...
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="h-3.5 w-3.5" />
+                            Publicar Agora
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </form>
+            </div>
+          )}
+
           {/* Barra de Filtros Estilo Reddit: Ordenação ("Melhores", etc) + Ícone de Visualização */}
           <div className="flex items-center justify-between rounded-2xl border border-violet-100/90 bg-card px-4 py-2.5 shadow-2xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
             <div className="flex items-center gap-2">
@@ -489,15 +667,57 @@ export default function Feed() {
 
           {/* Lista de Posts */}
           {loading ? (
-            <div className="grid min-h-60 place-items-center">
-              <LoaderCircle className="animate-spin text-[#7C3AED] h-7 w-7" />
+            <div className="space-y-4">
+              {[1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="rounded-2xl border border-violet-100 bg-white p-4 dark:border-[#2e285d] dark:bg-[#1E1B4B] animate-pulse space-y-3"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-8 w-8 rounded-full bg-violet-100 dark:bg-white/10" />
+                    <div className="space-y-1.5 flex-1">
+                      <div className="h-3 w-32 rounded bg-violet-100 dark:bg-white/10" />
+                      <div className="h-2.5 w-20 rounded bg-violet-50 dark:bg-white/5" />
+                    </div>
+                  </div>
+                  <div className="h-4 w-3/4 rounded bg-violet-100 dark:bg-white/10" />
+                  <div className="space-y-1">
+                    <div className="h-3 w-full rounded bg-violet-50 dark:bg-white/5" />
+                    <div className="h-3 w-5/6 rounded bg-violet-50 dark:bg-white/5" />
+                  </div>
+                </div>
+              ))}
+              <div className="grid place-items-center py-2 text-xs font-bold text-violet-600 dark:text-violet-300">
+                <span className="flex items-center gap-2">
+                  <LoaderCircle className="animate-spin h-4 w-4" />
+                  Carregando publicações do feed...
+                </span>
+              </div>
             </div>
           ) : sortedPosts.length === 0 ? (
-            <EmptyState
-              icon={<MessageSquareText />}
-              title="Ainda não há publicações no feed"
-              description="Aguarde os administradores publicarem novidades ou participe dos comentários."
-            />
+            <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/30 p-10 text-center dark:border-violet-900/40 dark:bg-[#1E1B4B]/30">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+                <MessageSquareText className="h-7 w-7" />
+              </div>
+              <h3 className="mt-4 text-base font-black text-foreground">
+                Ainda não há publicações no feed
+              </h3>
+              <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground leading-relaxed">
+                {isAdmin
+                  ? 'Como Admin Master, você pode criar o primeiro post usando o compositor acima ou o botão "Novo Post".'
+                  : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'}
+              </p>
+              {isAdmin && (
+                <Button
+                  type="button"
+                  onClick={() => setCreateModalOpen(true)}
+                  className="mt-4 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-5 text-xs font-black text-white shadow-md hover:opacity-95 gap-1.5"
+                >
+                  <Plus className="h-4 w-4" />
+                  Criar Primeiro Post
+                </Button>
+              )}
+            </div>
           ) : (
             <div className="space-y-3 sm:space-y-4">
               {sortedPosts.map((post) => (
@@ -506,6 +726,8 @@ export default function Feed() {
                   post={post}
                   compact={viewMode === 'compact'}
                   onChange={updatePost}
+                  onDelete={removePost}
+                  onEdit={(target) => setEditingPost(target)}
                   onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
                   isJoined={isJoined}
                   onToggleJoin={() => {
@@ -569,13 +791,36 @@ export default function Feed() {
         />
       )}
 
-      {/* Modal de Publicação (Apenas Administrador) */}
+      {/* Modal de Publicação Completa (Apenas Administrador) */}
       {isAdmin && (
         <RedditAdminComposerModal
           open={createModalOpen}
           onOpenChange={setCreateModalOpen}
           onCreated={(newPost) => {
             setPosts((prev) => [newPost, ...prev])
+          }}
+        />
+      )}
+
+      {/* Modal de Edição Avançada de Post (Admin Master) */}
+      {isAdmin && editingPost && (
+        <EditPostModal
+          open={Boolean(editingPost)}
+          onOpenChange={(open) => {
+            if (!open) setEditingPost(null)
+          }}
+          post={editingPost}
+          onPostUpdated={(updated) => {
+            updatePost(updated)
+            setEditingPost(null)
+          }}
+          onPostDeleted={(postId) => {
+            removePost(postId)
+            setEditingPost(null)
+          }}
+          onPostDuplicated={(duplicated) => {
+            setPosts((prev) => [duplicated, ...prev])
+            setEditingPost(null)
           }}
         />
       )}

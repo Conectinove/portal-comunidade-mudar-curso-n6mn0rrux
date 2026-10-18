@@ -1,34 +1,65 @@
 import { useState, type FormEvent } from 'react'
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Award,
   Check,
   CheckCircle2,
   Copy,
+  Edit3,
   EyeOff,
   ExternalLink,
   GraduationCap,
   Heart,
   LoaderCircle,
   MessageCircle,
+  MoreHorizontal,
+  Pin,
+  PinOff,
   Repeat2,
   Send,
   Share2,
+  Shield,
   Sparkles,
   Swords,
+  Trash2,
   Trophy,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { MemberAvatar } from '@/components/community/CommunityUI'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import { cn } from '@/lib/utils'
-import { addComment, fileUrl, listComments, togglePostLike } from '@/services/community'
+import {
+  addComment,
+  deletePostAdmin,
+  fileUrl,
+  listComments,
+  pinPost,
+  togglePostLike,
+} from '@/services/community'
 import type { CommentRecord, PostRecord, PostBlockItem } from '@/types/community'
 import { InteractiveBlockRenderer } from '@/components/community/InteractiveBlockRenderer'
 
@@ -49,6 +80,8 @@ export interface RedditPostCardProps {
   post: PostRecord
   compact?: boolean
   onChange: (updated: PostRecord) => void
+  onDelete?: (postId: string) => void
+  onEdit?: (post: PostRecord) => void
   onActionAttempt?: (
     actionText: string,
     feature?: 'curtir' | 'comentar' | 'publicar' | 'comunidade' | 'geral',
@@ -61,6 +94,8 @@ export function RedditPostCard({
   post,
   compact = false,
   onChange,
+  onDelete,
+  onEdit,
   onActionAttempt,
   isJoined = false,
   onToggleJoin,
@@ -68,6 +103,7 @@ export function RedditPostCard({
   const { user } = useAuth()
   const perms = getUserPermissions(user)
   const isVisitante = !user || perms.role === 'visitante'
+  const isAdmin = perms.isAdminMaster
   const author = post.expand?.author
 
   // Votação vertical
@@ -88,6 +124,11 @@ export function RedditPostCard({
   // Modal para visitante
   const [guestModalOpen, setGuestModalOpen] = useState(false)
   const [guestActionText, setGuestActionText] = useState('participar do feed')
+
+  // Ações de Admin Master
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [isTogglingPin, setIsTogglingPin] = useState(false)
 
   const handleVote = async (direction: 'up' | 'down') => {
     if (!user || isVisitante) {
@@ -217,6 +258,42 @@ export function RedditPostCard({
     }
   }
 
+  const handleTogglePin = async () => {
+    if (!isAdmin || isTogglingPin) return
+    setIsTogglingPin(true)
+    const nextPin = !post.pin_to_top
+    try {
+      const updated = await pinPost(post.id, nextPin)
+      onChange({ ...post, pin_to_top: nextPin })
+      toast.success(
+        nextPin ? 'Publicação fixada no topo do Feed! 📌' : 'Publicação desafixada do topo.',
+      )
+    } catch (err) {
+      console.error('Erro ao alternar fixação do post:', err)
+      toast.error('Não foi possível alterar a fixação do post.')
+    } finally {
+      setIsTogglingPin(false)
+    }
+  }
+
+  const handleDeleteConfirm = async () => {
+    if (!isAdmin || isDeleting) return
+    setIsDeleting(true)
+    try {
+      await deletePostAdmin(post.id)
+      toast.success('Publicação excluída com sucesso.')
+      setDeleteConfirmOpen(false)
+      if (onDelete) {
+        onDelete(post.id)
+      }
+    } catch (err) {
+      console.error('Erro ao excluir post:', err)
+      toast.error('Não foi possível excluir a publicação.')
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   const displayTitle =
     post.title || (post.content.length > 80 ? post.content.slice(0, 77) + '...' : post.content)
   const displayBody = post.title ? post.content : ''
@@ -333,30 +410,92 @@ export function RedditPostCard({
             </div>
           </div>
 
-          {/* Botão Pill Escuro "Unir-se" estilo Reddit */}
-          <button
-            type="button"
-            onClick={() => {
-              if (isVisitante) {
-                if (onActionAttempt) {
-                  onActionAttempt('entrar como membro nesta comunidade', 'comunidade')
-                } else {
-                  setGuestActionText('entrar como membro nesta comunidade')
-                  setGuestModalOpen(true)
-                }
-                return
-              }
-              if (onToggleJoin) onToggleJoin()
-            }}
-            className={cn(
-              'rounded-full px-3 py-1 text-xs font-black transition-all shadow-xs shrink-0',
-              isJoined && !isVisitante
-                ? 'bg-violet-100 text-[#7C3AED] hover:bg-violet-200 dark:bg-white/10 dark:text-white'
-                : 'bg-black text-white hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/90',
+          {/* Grupo de Ações do Cabeçalho: Menu Admin Master + Botão "Unir-se" */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isAdmin && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-violet-50 dark:hover:bg-white/10"
+                    title="Ações de Admin Master"
+                    aria-label="Ações de administrador"
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52 rounded-2xl shadow-xl">
+                  <div className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 flex items-center gap-1">
+                    <Shield className="h-3 w-3" /> Painel Admin Master
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => {
+                      if (onEdit) {
+                        onEdit(post)
+                      }
+                    }}
+                    className="text-xs font-bold gap-2 cursor-pointer"
+                  >
+                    <Edit3 className="h-3.5 w-3.5 text-violet-600" />
+                    Editar publicação
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={handleTogglePin}
+                    disabled={isTogglingPin}
+                    className="text-xs font-bold gap-2 cursor-pointer"
+                  >
+                    {isPinned ? (
+                      <>
+                        <PinOff className="h-3.5 w-3.5 text-amber-500" />
+                        Desafixar do topo
+                      </>
+                    ) : (
+                      <>
+                        <Pin className="h-3.5 w-3.5 text-violet-600" />
+                        Fixar no topo
+                      </>
+                    )}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => setDeleteConfirmOpen(true)}
+                    className="text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 gap-2 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Excluir publicação
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
-          >
-            {isJoined && !isVisitante ? 'Membro' : 'Unir-se'}
-          </button>
+
+            {/* Botão Pill Escuro "Unir-se" estilo Reddit */}
+            <button
+              type="button"
+              onClick={() => {
+                if (isVisitante) {
+                  if (onActionAttempt) {
+                    onActionAttempt('entrar como membro nesta comunidade', 'comunidade')
+                  } else {
+                    setGuestActionText('entrar como membro nesta comunidade')
+                    setGuestModalOpen(true)
+                  }
+                  return
+                }
+                if (onToggleJoin) onToggleJoin()
+              }}
+              className={cn(
+                'rounded-full px-3 py-1 text-xs font-black transition-all shadow-xs shrink-0',
+                isJoined && !isVisitante
+                  ? 'bg-violet-100 text-[#7C3AED] hover:bg-violet-200 dark:bg-white/10 dark:text-white'
+                  : 'bg-black text-white hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/90',
+              )}
+            >
+              {isJoined && !isVisitante ? 'Membro' : 'Unir-se'}
+            </button>
+          </div>
         </div>
 
         {/* Título do Post em negrito grande */}
@@ -513,6 +652,47 @@ export function RedditPostCard({
               </>
             )}
           </button>
+
+          {/* Atalhos rápidos diretos na barra inferior para Admin Master */}
+          {isAdmin && (
+            <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onEdit) onEdit(post)
+                }}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-violet-700 bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/50 dark:text-violet-300 dark:hover:bg-violet-900/50 transition"
+                title="Editar post"
+              >
+                <Edit3 className="h-3 w-3" />
+                <span className="hidden sm:inline">Editar</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleTogglePin}
+                disabled={isTogglingPin}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition',
+                  isPinned
+                    ? 'text-amber-800 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300'
+                    : 'text-muted-foreground hover:bg-violet-50 dark:hover:bg-white/5',
+                )}
+                title={isPinned ? 'Desafixar do topo' : 'Fixar no topo'}
+              >
+                <Pin className="h-3 w-3" />
+                <span className="hidden sm:inline">{isPinned ? 'Fixado' : 'Fixar'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-red-600 bg-red-50/70 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-900/40 transition"
+                title="Excluir post"
+              >
+                <Trash2 className="h-3 w-3" />
+                <span className="hidden sm:inline">Excluir</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Sessão de Comentários Aberta */}
@@ -607,6 +787,47 @@ export function RedditPostCard({
         customDescription={`Para ${guestActionText}, votar e participar das conversas da Comunidade MudarCurso, crie sua conta gratuita em poucos segundos.`}
         actionLabel={guestActionText}
       />
+
+      {/* Confirmação de Exclusão (Admin Master) */}
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent className="rounded-3xl max-w-md p-6">
+          <AlertDialogHeader>
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400 mb-2">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <AlertDialogTitle className="text-lg font-black text-foreground">
+              Excluir publicação?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Tem certeza que deseja excluir esta publicação? O post
+              {post.title ? ` “${post.title}”` : ''} será apagado do banco de dados com todos os
+              seus comentários e curtidas. Não dá para desfazer esta ação.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-4 gap-2 sm:gap-2">
+            <AlertDialogCancel disabled={isDeleting} className="rounded-full text-xs font-bold">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                handleDeleteConfirm()
+              }}
+              disabled={isDeleting}
+              className="rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-black"
+            >
+              {isDeleting ? (
+                <>
+                  <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  Excluindo...
+                </>
+              ) : (
+                'Sim, excluir post'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </article>
   )
 }

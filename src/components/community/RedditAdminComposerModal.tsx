@@ -79,6 +79,7 @@ export function RedditAdminComposerModal({
   // Abas do compositor
   const [composerTab, setComposerTab] = useState<'geral' | 'capa' | 'blocos' | 'seo'>('geral')
   const [blocks, setBlocks] = useState<PostBlockItem[]>([])
+  const [pinToTop, setPinToTop] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [publishDirectly, setPublishDirectly] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -225,6 +226,7 @@ export function RedditAdminComposerModal({
             finalCoverImage ||
             (coverPreview && coverPreview.startsWith('data:') ? coverPreview : undefined),
           blocks: blocks.length > 0 ? blocks : undefined,
+          pin_to_top: pinToTop,
           seo_title: finalMetaTitle,
           seo_description: finalMetaDesc,
           meta_title: finalMetaTitle,
@@ -262,6 +264,7 @@ export function RedditAdminComposerModal({
       setKeywords('')
       setOgImage('')
       setBlocks([])
+      setPinToTop(false)
       setImage(undefined)
       setCoverUrl('')
       setCoverMode('upload')
@@ -817,32 +820,63 @@ export function RedditAdminComposerModal({
             </TabsContent>
           </Tabs>
 
-          {/* Opção Publicar Direto vs Pendente */}
-          <div className="flex items-center justify-between rounded-xl bg-violet-50/60 p-3 text-xs dark:bg-white/[.02]">
-            <div className="flex items-center gap-2">
-              <Eye className="h-4 w-4 text-[#7C3AED]" />
-              <div>
-                <strong className="block text-foreground font-black">Visibilidade Imediata</strong>
-                <span className="text-[11px] text-muted-foreground">
-                  {publishDirectly
-                    ? 'Aparecerá imediatamente no feed de todos os alunos e visitantes'
-                    : 'Ficará na fila de moderação pendente'}
-                </span>
+          {/* Opções de Publicação: Visibilidade Imediata & Fixar no Topo */}
+          <div className="space-y-2 rounded-2xl bg-violet-50/60 p-3.5 text-xs dark:bg-white/[.02] border border-violet-100/70 dark:border-white/5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Eye className="h-4 w-4 text-[#7C3AED]" />
+                <div>
+                  <strong className="block text-foreground font-black">
+                    Visibilidade Imediata
+                  </strong>
+                  <span className="text-[11px] text-muted-foreground">
+                    {publishDirectly
+                      ? 'Aparecerá imediatamente no feed de todos os alunos e visitantes'
+                      : 'Ficará na fila de moderação pendente'}
+                  </span>
+                </div>
               </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPublishDirectly(!publishDirectly)}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                publishDirectly ? 'bg-[#7C3AED]' : 'bg-slate-300 dark:bg-slate-700'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
-                  publishDirectly ? 'translate-x-5' : 'translate-x-0'
+              <button
+                type="button"
+                onClick={() => setPublishDirectly(!publishDirectly)}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                  publishDirectly ? 'bg-[#7C3AED]' : 'bg-slate-300 dark:bg-slate-700'
                 }`}
-              />
-            </button>
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                    publishDirectly ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-violet-100/60 dark:border-white/5">
+              <div className="flex items-center gap-2">
+                <span className="text-sm">📌</span>
+                <div>
+                  <strong className="block text-foreground font-black">
+                    Fixar no topo do Feed
+                  </strong>
+                  <span className="text-[11px] text-muted-foreground">
+                    O post ganhará destaque prioritário acima de todas as outras publicações
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPinToTop(!pinToTop)}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                  pinToTop ? 'bg-[#7C3AED]' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                    pinToTop ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-violet-100 dark:border-white/10">
