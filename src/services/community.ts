@@ -4280,10 +4280,14 @@ export async function updateClassLessonOrder(
 ): Promise<
   [import('@/types/community').ClassLessonRecord, import('@/types/community').ClassLessonRecord]
 > {
-  return Promise.all([
+  const [resA, resB] = await Promise.all([
     pb.collection('class_lessons').update(lessonAId, { order: newOrderA }),
     pb.collection('class_lessons').update(lessonBId, { order: newOrderB }),
   ])
+  return [
+    resA as unknown as import('@/types/community').ClassLessonRecord,
+    resB as unknown as import('@/types/community').ClassLessonRecord,
+  ]
 }
 
 export async function deleteClassLesson(id: string): Promise<boolean> {
