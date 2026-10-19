@@ -4,10 +4,21 @@ import {
   CheckCircle2,
   Clock,
   LoaderCircle,
+  Printer,
   UserCheck,
   Users,
   XCircle,
 } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Surface } from '@/components/community/CommunityUI'
@@ -146,6 +157,8 @@ export function PainelPresencaTab({ classes }: PainelPresencaTabProps) {
     })
   }
 
+  const [confirmMarkAllOpen, setConfirmMarkAllOpen] = useState(false)
+
   const handleMarkAllPresent = () => {
     setEntries((prev) => {
       const next = { ...prev }
@@ -154,6 +167,14 @@ export function PainelPresencaTab({ classes }: PainelPresencaTabProps) {
       }
       return next
     })
+    setConfirmMarkAllOpen(false)
+    toast.success(
+      'Todos os alunos marcados como presentes! Clique em "Salvar Chamada" para persistir.',
+    )
+  }
+
+  const handlePrintSheet = () => {
+    window.print()
   }
 
   // Upsert idempotente: busca user+class+date existente antes de criar
@@ -311,15 +332,25 @@ export function PainelPresencaTab({ classes }: PainelPresencaTabProps) {
           />
         </div>
 
-        <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2 print:hidden">
           <Button
             size="sm"
             variant="outline"
-            onClick={handleMarkAllPresent}
+            onClick={() => setConfirmMarkAllOpen(true)}
             disabled={loading || students.length === 0}
             className="h-10 rounded-2xl text-xs font-black border-emerald-200 text-emerald-700 hover:bg-emerald-50"
           >
             <CheckCircle2 className="mr-1.5 h-4 w-4" /> Marcar todos presentes
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handlePrintSheet}
+            disabled={loading || students.length === 0}
+            className="h-10 rounded-2xl text-xs font-black border-violet-200 text-violet-700 hover:bg-violet-50"
+            title="Imprimir lista de presença do dia"
+          >
+            <Printer className="mr-1.5 h-4 w-4" /> Imprimir Chamada
           </Button>
           <Button
             size="sm"
@@ -477,6 +508,53 @@ export function PainelPresencaTab({ classes }: PainelPresencaTabProps) {
         (mensagens de comunicação). O WhatsApp só é enviado quando o gate global (app_settings) e o
         opt-in do aluno (user_settings) estão ativos.
       </p>
+
+      {/* Confirmação de Marcar Todos Presentes */}
+      <AlertDialog open={confirmMarkAllOpen} onOpenChange={setConfirmMarkAllOpen}>
+        <AlertDialogContent className="rounded-3xl border-violet-100 dark:border-violet-900">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-black">
+              Marcar todos os alunos como presentes?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs">
+              Esta ação definirá o status de todos os {students.length} alunos da turma{' '}
+              <strong className="text-foreground">{selectedClass?.name || 'selecionada'}</strong>{' '}
+              como <strong>Presente</strong> na data de{' '}
+              {selectedDate.split('-').reverse().join('/')}. Em seguida, lembre-se de clicar em
+              "Salvar Chamada".
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-2xl text-xs font-bold">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleMarkAllPresent}
+              className="rounded-2xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              Confirmar Todos Presentes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Estilos para impressão limpa da folha de presença */}
+      <style>{`
+        @media print {
+          body {
+            background: white !important;
+            color: black !important;
+            font-size: 12pt !important;
+          }
+          nav, header, aside, .print\\:hidden, button, [role="tablist"] {
+            display: none !important;
+          }
+          .surface, div, table {
+            box-shadow: none !important;
+            border-color: #ccc !important;
+          }
+        }
+      `}</style>
     </div>
   )
 }

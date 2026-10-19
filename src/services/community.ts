@@ -3586,14 +3586,14 @@ export async function listStudyMaterials(options?: {
   const records = await pb.collection<StudyMaterialRecord>('study_materials').getFullList({
     filter,
     sort: '-created',
-    expand: 'uploaded_by',
+    expand: 'uploaded_by,lesson',
   })
   return records
 }
 
 export async function createStudyMaterial(formData: FormData): Promise<StudyMaterialRecord> {
   const record = await pb.collection<StudyMaterialRecord>('study_materials').create(formData, {
-    expand: 'uploaded_by',
+    expand: 'uploaded_by,lesson',
   })
   return record
 }
@@ -3603,7 +3603,7 @@ export async function updateStudyMaterial(
   formData: FormData | Partial<StudyMaterialRecord>,
 ): Promise<StudyMaterialRecord> {
   const record = await pb.collection<StudyMaterialRecord>('study_materials').update(id, formData, {
-    expand: 'uploaded_by',
+    expand: 'uploaded_by,lesson',
   })
   return record
 }
@@ -4173,6 +4173,61 @@ export async function updateCourseClass(
 
 export async function deleteCourseClass(id: string): Promise<boolean> {
   return pb.collection('course_classes').delete(id)
+}
+
+export async function duplicateCourseClass(
+  classId: string,
+  cloneLessons = true,
+): Promise<{
+  newClass: import('@/types/community').CourseClassRecord
+  clonedLessonsCount: number
+}> {
+  const original = await pb
+    .collection('course_classes')
+    .getOne<import('@/types/community').CourseClassRecord>(classId)
+
+  // Cria cópia com sufixo (Cópia)
+  const newName = `${original.name} (Cópia)`
+  const newClass = await pb
+    .collection('course_classes')
+    .create<import('@/types/community').CourseClassRecord>(
+      {
+        name: newName,
+        course: original.course,
+        teacher: original.teacher,
+        schedule_days: original.schedule_days,
+        schedule_start_time: original.schedule_start_time,
+        schedule_end_time: original.schedule_end_time,
+        status: 'planejada',
+        is_live: false,
+      },
+      {
+        expand: 'course,teacher',
+      },
+    )
+
+  let clonedLessonsCount = 0
+  if (cloneLessons) {
+    const originalLessons = await listClassLessons(classId)
+    for (const l of originalLessons) {
+      try {
+        await pb.collection('class_lessons').create({
+          class: newClass.id,
+          title: l.title,
+          order: l.order,
+          duration_minutes: l.duration_minutes || 90,
+          summary: l.summary || '',
+          material_url: l.material_url || '',
+          status: 'agendada',
+        })
+        clonedLessonsCount++
+      } catch (err) {
+        console.warn(`Erro ao clonar aula ${l.title} para nova turma:`, err)
+      }
+    }
+  }
+
+  return { newClass, clonedLessonsCount }
 }
 
 export async function listClassLessons(

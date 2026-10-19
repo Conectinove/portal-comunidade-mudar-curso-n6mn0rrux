@@ -55,8 +55,11 @@ export type StudyMaterialRecord = RecordModel & {
   file_size_formatted?: string
   downloads_count?: number
   uploaded_by?: string
+  status?: 'ativo' | 'rascunho'
+  lesson?: string
   expand?: {
     uploaded_by?: UserRecord
+    lesson?: ClassLessonRecord
   }
 }
 
