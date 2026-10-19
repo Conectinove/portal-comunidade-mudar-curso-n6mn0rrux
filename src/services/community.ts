@@ -3871,6 +3871,146 @@ export async function recordCourseShareEvent(data: {
   }
 }
 
+export async function recordFeedShareEvent(data: {
+  postId: string
+  channel: import('@/types/community').FeedShareChannel
+  shareUrl?: string
+}): Promise<{ shares_count: number }> {
+  const currentUserId = pb.authStore.record?.id
+  try {
+    await pb.collection('feed_share_events').create({
+      post: data.postId,
+      shared_by: currentUserId || null,
+      channel: data.channel,
+      share_url: data.shareUrl || '',
+    })
+  } catch (err) {
+    console.warn('Erro ao registrar feed_share_events:', err)
+  }
+
+  // Incrementa contador shares_count no post
+  try {
+    const postRecord = await pb
+      .collection('posts')
+      .getOne<import('@/types/community').PostRecord>(data.postId)
+    const nextShares = (postRecord.shares_count || 0) + 1
+    const updated = await pb
+      .collection('posts')
+      .update<import('@/types/community').PostRecord>(data.postId, {
+        shares_count: nextShares,
+      })
+    return { shares_count: updated.shares_count || nextShares }
+  } catch (err) {
+    console.warn('Erro ao atualizar shares_count do post:', err)
+    return { shares_count: 1 }
+  }
+}
+
+export async function recordPostVisitHistory(postId: string): Promise<void> {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId || !postId) return
+  try {
+    // Verifica se já visitou recentemente para evitar duplicatas em massa
+    const existing = await pb.collection('user_post_history').getList(1, 1, {
+      filter: `user = "${currentUserId}" && post = "${postId}"`,
+      sort: '-created',
+      requestKey: null,
+    })
+    if (existing.totalItems > 0) {
+      // atualiza o timestamp
+      await pb.collection('user_post_history').update(existing.items[0].id, {
+        updated: new Date().toISOString(),
+      })
+      return
+    }
+    await pb.collection('user_post_history').create({
+      user: currentUserId,
+      post: postId,
+    })
+  } catch (err) {
+    console.warn('recordPostVisitHistory notice:', err)
+  }
+}
+
+export async function listUserPostHistory(
+  userId?: string,
+): Promise<import('@/types/community').PostRecord[]> {
+  const uid = userId || pb.authStore.record?.id
+  if (!uid) return []
+  try {
+    const historyItems = await pb.collection('user_post_history').getFullList({
+      filter: `user = "${uid}"`,
+      sort: '-created',
+      expand: 'post.author,post.community',
+    })
+    const posts: import('@/types/community').PostRecord[] = []
+    for (const h of historyItems) {
+      const p = (h.expand as any)?.post
+      if (p && !posts.some((item) => item.id === p.id)) {
+        posts.push(p as import('@/types/community').PostRecord)
+      }
+    }
+    return posts
+  } catch (err) {
+    console.warn('listUserPostHistory error:', err)
+    return []
+  }
+}
+
+export async function listUserSavedPosts(
+  userId?: string,
+): Promise<import('@/types/community').PostRecord[]> {
+  const uid = userId || pb.authStore.record?.id
+  if (!uid) return []
+  try {
+    const savedStates = await pb.collection('user_post_states').getFullList({
+      filter: `user = "${uid}" && saved = true`,
+      sort: '-updated',
+      expand: 'post.author,post.community',
+    })
+    const posts: import('@/types/community').PostRecord[] = []
+    for (const s of savedStates) {
+      const p = (s.expand as any)?.post
+      if (p && !posts.some((item) => item.id === p.id)) {
+        posts.push(p as import('@/types/community').PostRecord)
+      }
+    }
+    return posts
+  } catch (err) {
+    console.warn('listUserSavedPosts error:', err)
+    return []
+  }
+}
+
+export async function listUserDraftPosts(
+  userId?: string,
+): Promise<import('@/types/community').PostRecord[]> {
+  const uid = userId || pb.authStore.record?.id
+  if (!uid) return []
+  try {
+    return await pb.collection('posts').getFullList<import('@/types/community').PostRecord>({
+      filter: `author = "${uid}" && status = "rascunho"`,
+      sort: '-updated',
+      expand: 'author,community',
+    })
+  } catch (err) {
+    console.warn('listUserDraftPosts error:', err)
+    return []
+  }
+}
+
+export async function setUserOnlineStatus(isOnline: boolean): Promise<boolean> {
+  const uid = pb.authStore.record?.id
+  if (!uid) return false
+  try {
+    await pb.collection('users').update(uid, { is_online: isOnline })
+    return true
+  } catch (err) {
+    console.warn('setUserOnlineStatus error:', err)
+    return false
+  }
+}
+
 export async function ensureStudentCourseEnrollment(courseId: string): Promise<{
   enrolled: boolean
   enrollmentId?: string
@@ -4849,6 +4989,8 @@ export async function updateUserProfile(data: {
   phone?: string
   topics?: string[]
   avatar?: File | null
+  avatar_config?: import('@/types/community').CustomAvatarConfig | null
+  is_online?: boolean
   removeAvatar?: boolean
   // Campos avançados (admin_master)
   xp_total?: number
@@ -4879,6 +5021,10 @@ export async function updateUserProfile(data: {
     if (data.name !== undefined) formData.append('name', data.name)
     if (data.bio !== undefined) formData.append('bio', data.bio)
     if (data.phone !== undefined) formData.append('phone', data.phone)
+    if (data.is_online !== undefined) formData.append('is_online', String(data.is_online))
+    if (data.avatar_config !== undefined) {
+      formData.append('avatar_config', JSON.stringify(data.avatar_config))
+    }
     if (data.xp_total !== undefined) formData.append('xp_total', String(data.xp_total))
     if (data.xp_month !== undefined) formData.append('xp_month', String(data.xp_month))
     if (data.level !== undefined) formData.append('level', String(data.level))
@@ -4897,6 +5043,12 @@ export async function updateUserProfile(data: {
   const payload: Record<string, any> = {}
   if (data.removeAvatar) {
     payload.avatar = null
+  }
+  if (data.avatar_config !== undefined) {
+    payload.avatar_config = data.avatar_config
+  }
+  if (data.is_online !== undefined) {
+    payload.is_online = data.is_online
   }
   if (data.name !== undefined) payload.name = data.name
   if (data.bio !== undefined) payload.bio = data.bio

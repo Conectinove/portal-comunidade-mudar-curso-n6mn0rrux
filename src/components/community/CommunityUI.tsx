@@ -31,11 +31,13 @@ export function MemberAvatar({
   size = 'md',
   decoration,
   className,
+  showOnlineStatus = false,
 }: {
   user?: Partial<UserRecord> | null
   size?: 'sm' | 'md' | 'lg' | 'xl'
   decoration?: string
   className?: string
+  showOnlineStatus?: boolean
 }) {
   const name = user?.name || 'Pessoa'
   const index =
@@ -47,9 +49,17 @@ export function MemberAvatar({
     xl: 'h-20 w-20 text-xl',
   }
 
-  // Verifica se o usuário tem avatar real armazenado no PocketBase
+  // Verifica avatar customizado via avatar_config
+  const customConfig = (user as any)?.avatar_config
+  const isRoundedSquare = customConfig?.shape === 'rounded'
+  const shapeClass = isRoundedSquare ? 'rounded-2xl' : 'rounded-full'
+
+  // Verifica se o usuário tem avatar real armazenado no PocketBase ou no avatar_config
   const [imageError, setImageError] = useState(false)
   const avatarUrl = useMemo(() => {
+    if (customConfig?.image_url) {
+      return customConfig.image_url
+    }
     if (!user || !user.avatar || !user.id) return null
     if (
       user.avatar.startsWith('http://') ||
@@ -59,9 +69,20 @@ export function MemberAvatar({
     ) {
       return user.avatar
     }
-    const colId = user.collectionId || user.collectionName || '_pb_users_auth_'
+    const colId = (user as any).collectionId || (user as any).collectionName || '_pb_users_auth_'
     return `/api/files/${colId}/${user.id}/${user.avatar}`
-  }, [user])
+  }, [user, customConfig])
+
+  // Se tiver um gradiente ou cor customizada no avatar_config
+  const customBgStyle = useMemo(() => {
+    if (customConfig?.bg_gradient) {
+      return { background: customConfig.bg_gradient }
+    }
+    if (customConfig?.bg_color) {
+      return { backgroundColor: customConfig.bg_color }
+    }
+    return undefined
+  }, [customConfig])
 
   return (
     <span className={cn('relative inline-flex shrink-0', className)}>
@@ -71,15 +92,30 @@ export function MemberAvatar({
           alt={name}
           onError={() => setImageError(true)}
           className={cn(
-            'inline-flex rounded-full object-cover shadow-md ring-2 ring-white/70 dark:ring-white/10',
+            'inline-flex object-cover shadow-md ring-2 ring-white/70 dark:ring-white/10',
+            shapeClass,
             sizes[size],
           )}
         />
+      ) : customConfig?.icon ? (
+        <span
+          style={customBgStyle}
+          className={cn(
+            'inline-flex items-center justify-center font-extrabold text-white shadow-md ring-2 ring-white/70 dark:ring-white/10 select-none',
+            !customBgStyle && 'bg-gradient-to-br ' + avatarGradients[index],
+            shapeClass,
+            sizes[size],
+          )}
+        >
+          <span className="scale-125 transform">{customConfig.icon}</span>
+        </span>
       ) : (
         <span
+          style={customBgStyle}
           className={cn(
-            'inline-flex items-center justify-center rounded-full bg-gradient-to-br font-extrabold text-white shadow-md ring-2 ring-white/70 dark:ring-white/10',
-            avatarGradients[index],
+            'inline-flex items-center justify-center font-extrabold text-white shadow-md ring-2 ring-white/70 dark:ring-white/10',
+            !customBgStyle && 'bg-gradient-to-br ' + avatarGradients[index],
+            shapeClass,
             sizes[size],
           )}
         >
@@ -88,6 +124,12 @@ export function MemberAvatar({
       )}
       {decoration && (
         <span className="absolute -bottom-1 -right-1 text-sm drop-shadow-sm">{decoration}</span>
+      )}
+      {showOnlineStatus && Boolean((user as any)?.is_online) && (
+        <span
+          title="Online agora"
+          className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 shadow-sm dark:border-zinc-900"
+        />
       )}
     </span>
   )

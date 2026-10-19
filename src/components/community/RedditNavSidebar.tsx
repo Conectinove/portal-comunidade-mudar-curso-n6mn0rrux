@@ -13,10 +13,17 @@ import {
   Trophy,
   Users,
   Briefcase,
+  Bookmark,
   Crown,
+  History,
+  Radio,
+  Settings,
+  Shirt,
+  User,
 } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { cn } from '@/lib/utils'
+import { MemberAvatar } from '@/components/community/CommunityUI'
 
 export interface RedditNavSidebarProps {
   isAdmin?: boolean
@@ -34,6 +41,23 @@ export interface RedditNavSidebarProps {
   onOpenAdminPosts?: () => void
   /** Exclusivo Admin Master: atalho direto para o Labs Prático / Digitação */
   onOpenLabConfig?: () => void
+  /** Abre o menu Minha conta estilo Reddit */
+  onOpenAccountMenu?: () => void
+  /** Abre o modal de Personalizar avatar */
+  onOpenAvatarBuilder?: () => void
+  /** Usuário autenticado para o bloco Minha conta */
+  user?: {
+    name?: string
+    avatar?: string
+    avatar_config?: {
+      shape?: 'circle' | 'rounded'
+      icon?: string
+      bg_color?: string
+      bg_gradient?: string
+      image_url?: string
+    }
+    is_online?: boolean
+  } | null
 }
 
 export function RedditNavSidebar({
@@ -47,6 +71,9 @@ export function RedditNavSidebar({
   onOpenCreateCommunity,
   onOpenAdminPosts,
   onOpenLabConfig,
+  onOpenAccountMenu,
+  onOpenAvatarBuilder,
+  user,
 }: RedditNavSidebarProps) {
   const location = useLocation()
   const [searchParams] = useSearchParams()
@@ -305,6 +332,66 @@ export function RedditNavSidebar({
           >
             <Sparkles className="h-4 w-4 text-[#7C3AED]" />
             <span>Painel Admin Geral</span>
+          </Link>
+        </div>
+      )}
+
+      {/* Seção Minha conta (estilo Reddit) */}
+      {!isGuest && (
+        <div className="border-t border-violet-100/70 pt-4 dark:border-white/5 space-y-1">
+          <div className="flex items-center gap-2.5 px-3 pb-1">
+            <MemberAvatar user={user || undefined} size="sm" showOnlineStatus />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-black text-foreground">
+                {user?.name || 'Minha conta'}
+              </p>
+              <p className="text-[10px] text-muted-foreground">
+                {user?.is_online ? 'Online agora' : 'Offline'}
+              </p>
+            </div>
+          </div>
+
+          {onOpenAccountMenu && (
+            <button
+              type="button"
+              onClick={onOpenAccountMenu}
+              className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 transition"
+            >
+              <User className="h-4 w-4 text-[#7C3AED]" />
+              <span>Minha conta</span>
+            </button>
+          )}
+
+          {onOpenAvatarBuilder && (
+            <button
+              type="button"
+              onClick={onOpenAvatarBuilder}
+              className="flex w-full items-center justify-between rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 transition"
+            >
+              <span className="flex items-center gap-2.5">
+                <Shirt className="h-4 w-4 text-[#7C3AED]" />
+                <span>Personalizar avatar</span>
+              </span>
+              <span className="rounded-full bg-violet-100 px-1.5 py-0.2 text-[9px] font-black text-violet-700 dark:bg-violet-900/60 dark:text-violet-200">
+                Novo
+              </span>
+            </button>
+          )}
+
+          <Link
+            to="/comunidade/perfil"
+            className="flex items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 transition"
+          >
+            <User className="h-4 w-4 text-[#7C3AED]" />
+            <span>Ver perfil</span>
+          </Link>
+
+          <Link
+            to="/configuracoes"
+            className="flex items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5 transition"
+          >
+            <Settings className="h-4 w-4 text-zinc-500" />
+            <span>Configurações</span>
           </Link>
         </div>
       )}

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-19T07:47:16.677Z",
+  "generatedAt": "2026-10-19T08:03:07.455Z",
   "collections": [
     {
       "name": "users",
@@ -111,6 +111,18 @@
           "type": "json",
           "required": false,
           "system": false
+        },
+        {
+          "name": "avatar_config",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_online",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -176,7 +188,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["publicado", "pendente", "reprovado"]
+          "selectValues": ["publicado", "pendente", "reprovado", "rascunho"]
         },
         {
           "name": "post_type",
@@ -425,6 +437,12 @@
         {
           "name": "meta_description",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "shares_count",
+          "type": "number",
           "required": false,
           "system": false
         }
@@ -10672,6 +10690,117 @@
       "indexes": [
         "CREATE INDEX idx_course_share_events_course ON course_share_events (course)",
         "CREATE INDEX idx_course_share_events_shared_by ON course_share_events (shared_by)"
+      ]
+    },
+    {
+      "name": "feed_share_events",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "shared_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "channel",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "copiar_link",
+            "whatsapp",
+            "telegram",
+            "facebook",
+            "email",
+            "incorporar",
+            "mais"
+          ]
+        },
+        {
+          "name": "share_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_feed_share_events_post ON feed_share_events (post)",
+        "CREATE INDEX idx_feed_share_events_shared_by ON feed_share_events (shared_by)"
+      ]
+    },
+    {
+      "name": "user_post_history",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_user_post_history_user ON user_post_history (user)",
+        "CREATE INDEX idx_user_post_history_post ON user_post_history (post)"
       ]
     }
   ]

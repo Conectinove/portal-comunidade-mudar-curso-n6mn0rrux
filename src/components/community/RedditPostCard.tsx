@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { FeedShareModal } from '@/components/community/FeedShareModal'
+import { recordPostVisitHistory } from '@/services/community'
 import {
   AlertTriangle,
   ArrowDown,
@@ -152,6 +154,7 @@ export function RedditPostCard({
 
   // Compartilhar
   const [copied, setCopied] = useState(false)
+  const [shareModalOpen, setShareModalOpen] = useState(false)
 
   // Modal para visitante
   const [guestModalOpen, setGuestModalOpen] = useState(false)
@@ -385,6 +388,10 @@ export function RedditPostCard({
   }
 
   const handleShare = () => {
+    setShareModalOpen(true)
+  }
+
+  const handleCopyLinkDirect = () => {
     const postUrl = `${window.location.origin}/comunidade/feed?post=${post.id}`
     if (navigator.clipboard) {
       navigator.clipboard.writeText(postUrl)
@@ -549,10 +556,18 @@ export function RedditPostCard({
   const displayBody = post.title ? post.content : ''
   const isPinned = Boolean(post.pin_to_top)
   const isHidden = Boolean(post.hidden)
+  const isAuthor = Boolean(user?.id && post.author === user.id)
+
+  const handlePostClickHistory = () => {
+    if (user?.id && post.id) {
+      void recordPostVisitHistory(post.id)
+    }
+  }
 
   return (
     <article
       id={`post-${post.id}`}
+      onClick={handlePostClickHistory}
       className={cn(
         'group relative flex overflow-hidden rounded-2xl border bg-white shadow-xs transition-all duration-200 hover:border-violet-300 dark:bg-[#1E1B4B] dark:hover:border-violet-600/60',
         isPinned
@@ -717,11 +732,19 @@ export function RedditPostCard({
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  onClick={handleShare}
+                  onClick={handleCopyLinkDirect}
                   className="text-xs font-bold gap-2.5 cursor-pointer py-2 rounded-xl"
                 >
                   <Copy className="h-4 w-4 text-muted-foreground" />
                   <span>Copiar link</span>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={handleShare}
+                  className="text-xs font-bold gap-2.5 cursor-pointer py-2 rounded-xl"
+                >
+                  <Share2 className="h-4 w-4 text-muted-foreground" />
+                  <span>Compartilhar</span>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
@@ -731,6 +754,29 @@ export function RedditPostCard({
                   <Flag className="h-4 w-4" />
                   <span>Denunciar</span>
                 </DropdownMenuItem>
+
+                {/* Opções do Autor do Post (Editar e Excluir) */}
+                {isAuthor && !isAdmin && (
+                  <>
+                    <DropdownMenuSeparator className="my-1" />
+                    <DropdownMenuItem
+                      onClick={() => {
+                        if (onEdit) onEdit(post)
+                      }}
+                      className="text-xs font-bold gap-2.5 cursor-pointer py-1.5 rounded-xl"
+                    >
+                      <Edit3 className="h-3.5 w-3.5 text-violet-600" />
+                      <span>Editar post</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setDeleteConfirmOpen(true)}
+                      className="text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 gap-2.5 cursor-pointer py-1.5 rounded-xl"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Excluir post</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
 
                 {/* Bloco Exclusivo de Admin Master */}
                 {isAdmin && (
@@ -966,23 +1012,35 @@ export function RedditPostCard({
             </button>
           )}
 
-          {/* Botão de Compartilhar */}
+          {/* Botão de Compartilhar com contador */}
           <button
             type="button"
             onClick={handleShare}
             className="flex items-center gap-1.5 rounded-full px-3 py-1 font-bold hover:bg-violet-50 dark:hover:bg-white/5 transition"
           >
-            {copied ? (
-              <>
-                <Check className="h-4 w-4 text-emerald-500" />
-                <span className="text-emerald-500">Copiado</span>
-              </>
-            ) : (
-              <>
-                <Share2 className="h-4 w-4" />
-                <span>Compartilhar</span>
-              </>
+            <Share2 className="h-4 w-4" />
+            <span>Compartilhar</span>
+            {Boolean(post.shares_count && post.shares_count > 0) && (
+              <span className="rounded-full bg-violet-100 px-1.5 py-0.2 text-[10px] font-extrabold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                {post.shares_count}
+              </span>
             )}
+          </button>
+
+          {/* Botão Salvar direto na barra estilo Reddit */}
+          <button
+            type="button"
+            onClick={handleToggleSave}
+            className={cn(
+              'flex items-center gap-1.5 rounded-full px-3 py-1 font-bold transition',
+              isSaved
+                ? 'text-violet-600 bg-violet-50 dark:bg-violet-950/40 dark:text-violet-300'
+                : 'hover:bg-violet-50 dark:hover:bg-white/5',
+            )}
+            title={isSaved ? 'Remover dos salvos' : 'Salvar post'}
+          >
+            <Bookmark className={cn('h-4 w-4', isSaved && 'fill-current')} />
+            <span>{isSaved ? 'Salvo' : 'Salvar'}</span>
           </button>
 
           {/* Atalhos rápidos diretos na barra inferior para Admin Master */}
@@ -1414,7 +1472,7 @@ export function RedditPostCard({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Confirmação de Exclusão (Admin Master) */}
+      {/* Confirmação de Exclusão (Admin Master ou Autor) */}
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <AlertDialogContent className="rounded-3xl max-w-md p-6">
           <AlertDialogHeader>
@@ -1454,6 +1512,16 @@ export function RedditPostCard({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Modal de Compartilhamento no Feed */}
+      <FeedShareModal
+        open={shareModalOpen}
+        onOpenChange={setShareModalOpen}
+        post={post}
+        onShared={(postId, newCount) => {
+          onChange({ ...post, shares_count: newCount })
+        }}
+      />
     </article>
   )
 }

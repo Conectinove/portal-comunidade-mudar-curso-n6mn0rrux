@@ -8,10 +8,20 @@ export type UserRole =
   | 'vendedor'
   | 'admin_master'
 
+export type CustomAvatarConfig = {
+  bg_gradient?: string
+  bg_color?: string
+  shape?: 'circle' | 'rounded'
+  icon?: string // emoji ou nome de ícone (ex: '🎓', '🚀', '💡', '🔥', '🦊', '⭐', '💻', '🎨')
+  image_url?: string
+}
+
 export type UserRecord = RecordModel & {
   name: string
   email?: string
   avatar?: string
+  avatar_config?: CustomAvatarConfig
+  is_online?: boolean
   role?: UserRole | 'admin' | 'member'
   disabled?: boolean
   phone?: string
@@ -310,6 +320,30 @@ export interface PortalLogoConfig {
   updated_at?: string
 }
 
+export type FeedShareChannel =
+  | 'copiar_link'
+  | 'whatsapp'
+  | 'telegram'
+  | 'facebook'
+  | 'email'
+  | 'incorporar'
+  | 'mais'
+
+export type FeedShareEventRecord = RecordModel & {
+  post: string
+  shared_by?: string
+  channel: FeedShareChannel
+  share_url?: string
+}
+
+export type UserPostHistoryRecord = RecordModel & {
+  user: string
+  post: string
+  expand?: {
+    post?: PostRecord
+  }
+}
+
 export type PostRecord = RecordModel & {
   author: string
   content: string
@@ -348,6 +382,7 @@ export type PostRecord = RecordModel & {
   image?: string
   community?: string
   likes_count: number
+  shares_count?: number
   status?: PostStatus
   post_type?: 'regular' | 'certificate' | 'duel'
   certificate?: string

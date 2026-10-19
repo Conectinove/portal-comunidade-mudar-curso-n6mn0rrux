@@ -36,6 +36,8 @@ import { RedditTrendingTopics } from '@/components/community/RedditTrendingTopic
 import { FeedNewsSection } from '@/components/community/FeedNewsSection'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
 import { RedditRecentPostsSidebar } from '@/components/community/RedditRecentPostsSidebar'
+import { AccountDrawerModal } from '@/components/community/AccountDrawerModal'
+import { AvatarBuilderModal } from '@/components/community/AvatarBuilderModal'
 import { FeedPortfolioCard } from '@/components/community/FeedPortfolioCard'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePageMeta } from '@/hooks/usePageMeta'
@@ -114,6 +116,8 @@ export default function Feed() {
   const [quickPin, setQuickPin] = useState(false)
   const [quickSubmitting, setQuickSubmitting] = useState(false)
   const [quickComposerExpanded, setQuickComposerExpanded] = useState(false)
+  const [accountDrawerOpen, setAccountDrawerOpen] = useState(false)
+  const [avatarBuilderOpen, setAvatarBuilderOpen] = useState(false)
 
   // Filtros / Visualização Reddit
   const [sortBy, setSortBy] = useState<SortOption>('melhores')
@@ -389,6 +393,9 @@ export default function Feed() {
             onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
             onOpenCreateCommunity={handleOpenCreateCommunity}
             onOpenAdminPosts={isAdmin ? () => setAdminPostsOpen(true) : undefined}
+            onOpenAccountMenu={() => setAccountDrawerOpen(true)}
+            onOpenAvatarBuilder={() => setAvatarBuilderOpen(true)}
+            user={user}
           />
         </aside>
 
@@ -745,6 +752,19 @@ export default function Feed() {
                       Publicar
                     </Button>
                   )}
+
+                  {/* Botão de Menu "Minha conta" estilo Reddit */}
+                  {!isVisitante && user && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setAccountDrawerOpen(true)}
+                      className="h-8 rounded-full text-xs font-black border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5 gap-1.5 shadow-2xs"
+                    >
+                      <MemberAvatar user={user} size="sm" showOnlineStatus />
+                      <span className="hidden sm:inline">Minha conta</span>
+                    </Button>
+                  )}
                 </div>
                 {/* Alternador de Visualização Cards / Lista Compacta */}
                 <div className="flex items-center gap-1">
@@ -972,6 +992,28 @@ export default function Feed() {
           />
         </aside>
       </div>
+
+      {/* Menu "Minha conta" estilo Reddit */}
+      <AccountDrawerModal
+        open={accountDrawerOpen}
+        onOpenChange={setAccountDrawerOpen}
+        user={user}
+        onSelectPost={(p) => {
+          const el = document.getElementById(`post-${p.id}`)
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            el.classList.add('ring-2', 'ring-[#7C3AED]')
+            setTimeout(() => el.classList.remove('ring-2', 'ring-[#7C3AED]'), 2500)
+          }
+        }}
+      />
+
+      {/* Modal de Personalizar Avatar */}
+      <AvatarBuilderModal
+        open={avatarBuilderOpen}
+        onOpenChange={setAvatarBuilderOpen}
+        user={user}
+      />
 
       {/* Modal de Criação de Comunidade (Apenas usuários autenticados) */}
       {!isVisitante && (

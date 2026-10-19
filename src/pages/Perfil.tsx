@@ -23,6 +23,7 @@ import {
   Crown,
   Lock,
   GraduationCap,
+  Shirt,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -36,6 +37,7 @@ import { useSearchParams } from 'react-router-dom'
 import { updateUserProfile } from '@/services/community'
 import { getUserPermissions, USER_ROLES, type UserRole } from '@/lib/roles'
 import { PortfolioEditorTab } from '@/components/community/PortfolioEditorTab'
+import { AvatarBuilderModal } from '@/components/community/AvatarBuilderModal'
 import { cn } from '@/lib/utils'
 
 // Trilhas de interesse disponíveis no Portal Comunidade MudarCurso
@@ -90,6 +92,9 @@ export default function Perfil() {
   const [adminLevel, setAdminLevel] = useState<number>(user?.level || 1)
   const [adminStreak, setAdminStreak] = useState<number>(user?.streak || 0)
   const [adminRole, setAdminRole] = useState<UserRole>(perms.role)
+
+  // Avatar builder modal
+  const [avatarBuilderOpen, setAvatarBuilderOpen] = useState(false)
 
   // Ranking dinâmico calculado do PocketBase
   const [rankPosition, setRankPosition] = useState<number | null>(null)
@@ -407,15 +412,25 @@ export default function Perfil() {
                   />
                 )}
 
-                {/* Botão de câmera sobre o avatar */}
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="absolute bottom-1 right-1 grid h-9 w-9 place-items-center rounded-full bg-gradient-to-tr from-pink-500 to-violet-600 text-white shadow-lg hover:scale-105 active:scale-95 transition"
-                  title="Trocar ou inserir foto de perfil"
-                >
-                  <Camera className="h-4 w-4" />
-                </button>
+                {/* Botões sobre o avatar: câmera e personalizar avatar */}
+                <div className="absolute bottom-0 right-0 flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setAvatarBuilderOpen(true)}
+                    className="grid h-8 w-8 place-items-center rounded-full bg-violet-600 text-white shadow-lg hover:scale-105 active:scale-95 transition"
+                    title="Personalizar avatar (cores, forma, emoji ou imagem)"
+                  >
+                    <Shirt className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-tr from-pink-500 to-violet-600 text-white shadow-lg hover:scale-105 active:scale-95 transition"
+                    title="Trocar ou inserir foto de perfil"
+                  >
+                    <Camera className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               {/* Informações centrais do perfil */}
@@ -454,6 +469,19 @@ export default function Perfil() {
                     acadêmico!
                   </p>
                 )}
+
+                {/* Botão de Personalizar Avatar em destaque */}
+                <div className="pt-2 flex justify-center sm:justify-start">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setAvatarBuilderOpen(true)}
+                    className="rounded-full bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs h-8 px-3.5 backdrop-blur-xs gap-1.5 shadow-sm border border-white/20"
+                  >
+                    <Shirt className="h-3.5 w-3.5 text-pink-300" />
+                    Personalizar avatar
+                  </Button>
+                </div>
 
                 {/* Métricas e Estatísticas Reais da Gamificação */}
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-3">
@@ -974,6 +1002,17 @@ export default function Perfil() {
           </form>
         </>
       )}
+
+      {/* Modal de personalização do avatar */}
+      <AvatarBuilderModal
+        open={avatarBuilderOpen}
+        onOpenChange={setAvatarBuilderOpen}
+        user={user}
+        onSaved={async () => {
+          await refreshUser()
+          toast.success('Avatar atualizado!')
+        }}
+      />
     </div>
   )
 }
