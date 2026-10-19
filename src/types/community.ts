@@ -1157,6 +1157,8 @@ export interface CourseRecord {
   workload_hours?: number
   badge?: string
   active: boolean
+  is_published?: boolean
+  published_at?: string
   course_cover?: string
   accent_color?: string
   font_family?: string

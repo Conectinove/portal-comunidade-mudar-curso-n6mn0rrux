@@ -61,6 +61,7 @@ export function SalaDeAulaCreationModal({
   const [courseFont, setCourseFont] = useState('Inter')
   const [courseSelo, setCourseSelo] = useState('Oficial Conectinove')
   const [courseSequential, setCourseSequential] = useState(true)
+  const [coursePublished, setCoursePublished] = useState(true)
 
   // 3. FORM MÓDULO
   const [modCourseId, setModCourseId] = useState(defaultCourseId || '')
@@ -162,12 +163,14 @@ export function SalaDeAulaCreationModal({
         active: true,
       })
 
-      // Atualizar campos complementares como badge, navigation_settings e duration_hours se suportado
+      // Atualizar campos complementares como badge, navigation_settings, duration_hours e is_published
       try {
         await client.collection('courses').update(newCourse.id, {
           duration_hours: Number(courseHours) || 15,
           badge: courseSelo,
           category: courseCategory,
+          is_published: coursePublished,
+          published_at: coursePublished ? new Date().toISOString() : null,
           navigation_settings: {
             progression_mode: courseSequential ? 'sequential' : 'free',
             show_durations: true,
@@ -545,6 +548,22 @@ export function SalaDeAulaCreationModal({
                   checked={courseSequential}
                   onCheckedChange={setCourseSequential}
                   className="data-[state=checked]:bg-violet-600"
+                />
+              </div>
+
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                <div className="space-y-0.5">
+                  <Label className="text-xs font-bold cursor-pointer">
+                    Status de Publicação (Publicado para alunos)
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Quando ativo, o curso aparece com o botão Iniciar Curso e links compartilháveis.
+                  </p>
+                </div>
+                <Switch
+                  checked={coursePublished}
+                  onCheckedChange={setCoursePublished}
+                  className="data-[state=checked]:bg-emerald-600"
                 />
               </div>
 

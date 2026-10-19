@@ -3830,6 +3830,102 @@ export async function listCourses(): Promise<import('@/types/community').CourseR
   })
 }
 
+export async function updateCourse(
+  id: string,
+  data: Partial<import('@/types/community').CourseRecord>,
+): Promise<import('@/types/community').CourseRecord> {
+  return pb.collection('courses').update<import('@/types/community').CourseRecord>(id, data)
+}
+
+export async function setCoursePublishedStatus(
+  courseId: string,
+  isPublished: boolean,
+): Promise<import('@/types/community').CourseRecord> {
+  const payload: Record<string, any> = {
+    is_published: isPublished,
+  }
+  if (isPublished) {
+    payload.published_at = new Date().toISOString()
+  }
+  return pb
+    .collection('courses')
+    .update<import('@/types/community').CourseRecord>(courseId, payload)
+}
+
+export async function recordCourseShareEvent(data: {
+  courseId: string
+  channel: 'copiar_link' | 'whatsapp' | 'telegram' | 'linkedin' | 'email' | 'incorporar' | 'qr_code'
+  shareUrl?: string
+}): Promise<void> {
+  try {
+    const currentUserId = pb.authStore.record?.id
+    await pb.collection('course_share_events').create({
+      course: data.courseId,
+      shared_by: currentUserId || null,
+      channel: data.channel,
+      share_url: data.shareUrl || '',
+    })
+  } catch (err) {
+    // Falha silenciosa de telemetria para não travar o compartilhamento
+    console.warn('Erro ao registrar evento de compartilhamento:', err)
+  }
+}
+
+export async function ensureStudentCourseEnrollment(courseId: string): Promise<{
+  enrolled: boolean
+  enrollmentId?: string
+}> {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) return { enrolled: false }
+
+  try {
+    // Verifica se já tem matrícula paga ou ativa para o curso
+    const existing = await pb.collection('enrollments').getList(1, 1, {
+      filter: `student = "${currentUserId}" && course = "${courseId}"`,
+      requestKey: null,
+    })
+    if (existing.totalItems > 0) {
+      return { enrolled: true, enrollmentId: existing.items[0].id }
+    }
+
+    // Busca uma turma existente do curso ou a primeira geral
+    let classId = ''
+    try {
+      const classes = await pb.collection('course_classes').getList(1, 1, {
+        filter: `course = "${courseId}"`,
+        sort: '-created',
+        requestKey: null,
+      })
+      if (classes.items.length > 0) {
+        classId = classes.items[0].id
+      }
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const currentUser = pb.authStore.record
+    const accessCode = `MC-${Math.random().toString(36).substring(2, 8).toUpperCase()}`
+
+    const newEnrollment = await pb.collection('enrollments').create({
+      student: currentUserId,
+      class: classId || null,
+      course: courseId,
+      payment_status: 'paga',
+      paid_at: new Date().toISOString(),
+      amount: 0,
+      access_code: accessCode,
+      student_name: currentUser?.name || 'Estudante',
+      student_email: currentUser?.email || '',
+      enrollment_origin: 'sala_de_aula_iniciar_curso',
+    })
+
+    return { enrolled: true, enrollmentId: newEnrollment.id }
+  } catch (err) {
+    console.warn('ensureStudentCourseEnrollment notice:', err)
+    return { enrolled: false }
+  }
+}
+
 export async function createCourse(data: {
   title: string
   slug: string

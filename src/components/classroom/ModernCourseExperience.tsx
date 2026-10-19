@@ -2792,66 +2792,97 @@ export function ModernCourseExperience({
           </div>
         </div>
 
-        {/* Hero do Curso com Capa 16:9 + Título + Metadados */}
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-8 space-y-2.5">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight flex items-center gap-3 text-foreground">
-              <span>💻</span>
-              <span>{headerSettings.title || 'Informática Essencial'}</span>
+        {/* Hero de Destaque Estilo MagicAuthor (Print 2 da referência) */}
+        <div className="mt-4 relative overflow-hidden rounded-3xl border border-violet-200/80 dark:border-violet-800/50 shadow-xl bg-slate-950 min-h-[260px] sm:min-h-[320px] flex flex-col justify-between p-6 sm:p-10 group">
+          {/* Imagem de Fundo com Overlay Tecnológico Neon */}
+          <img
+            src={courseCover}
+            alt={headerSettings.title || 'Marketing Digital Estratégico'}
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-40 group-hover:scale-105 transition duration-700 pointer-events-none"
+            onError={(e) => {
+              ;(e.target as HTMLImageElement).src =
+                'https://img.usecurling.com/p/1280/720?q=digital%20marketing%20network%20technology'
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-slate-950/40 pointer-events-none" />
+
+          {/* Card Central Glassmorphism com Título do Curso + Botão Rosa "Iniciar Curso" */}
+          <div className="relative z-10 my-auto mx-auto max-w-xl w-full text-center p-6 sm:p-8 rounded-3xl bg-slate-900/60 dark:bg-slate-900/80 backdrop-blur-xl border border-white/10 shadow-2xl space-y-4 sm:space-y-5">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white drop-shadow-md leading-tight">
+              {headerSettings.title || 'Marketing Digital Estratégico'}
             </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl font-medium leading-relaxed">
-              {headerSettings.tagline ||
-                'Portfólio + rotinas digitais. Domine o computador do zero!'}
-            </p>
 
-            {/* Metadados: módulos reais · aulas reais · 6h (Contagens reais prevalecem quando houver módulos persistidos) */}
-            {layoutConf.show_stats && (
-              <div className="flex items-center gap-3 text-xs text-muted-foreground font-bold pt-1">
-                <span className="flex items-center gap-1">
-                  <BookOpen className="h-3.5 w-3.5" />
-                  {effectiveModulesCount} módulos
-                </span>
-                <span>·</span>
-                <span className="flex items-center gap-1">
-                  <PlayCircle className="h-3.5 w-3.5" />
-                  {effectiveLessonsCount} aulas
-                </span>
-                <span>·</span>
-                <span className="flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" />
-                  {headerSettings.totalHours || '6h'}
-                </span>
-              </div>
+            {headerSettings.tagline && (
+              <p className="text-xs sm:text-sm text-slate-300 font-medium max-w-md mx-auto line-clamp-2">
+                {headerSettings.tagline}
+              </p>
             )}
 
-            {/* Mensagem de Boas-vindas Personalizada do Curso */}
-            {headerSettings.welcomeMessage && (
-              <div className="pt-1 text-xs text-foreground bg-violet-50 rounded-2xl p-2.5 border border-violet-100 dark:bg-violet-950/30 dark:border-violet-900/50">
-                ✨ {headerSettings.welcomeMessage}
-              </div>
-            )}
+            <div className="pt-1">
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => {
+                  if (onPlayLesson && nextLessonToResume) {
+                    onPlayLesson(nextLessonToResume)
+                  } else if (lessons.length > 0 && onPlayLesson) {
+                    onPlayLesson(lessons[0])
+                  } else {
+                    toast.info('Nenhuma aula cadastrada ainda neste curso.')
+                  }
+                }}
+                className="h-11 sm:h-12 px-8 rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-pink-600 hover:from-pink-600 hover:to-rose-600 text-white font-black text-sm shadow-xl shadow-pink-500/30 hover:shadow-pink-500/50 hover:scale-105 transition-all duration-200"
+              >
+                <span>Iniciar Curso</span>
+              </Button>
+            </div>
           </div>
 
-          {/* Capa do Curso configurada nas Configurações do Curso */}
-          <div className="md:col-span-4 flex justify-center md:justify-end">
-            <div className="relative aspect-video w-full max-w-[280px] rounded-2xl overflow-hidden shadow-md border border-violet-100 dark:border-white/10 group">
-              <img
-                src={courseCover}
-                alt={headerSettings.title}
-                className="w-full h-full object-cover transition duration-300 group-hover:scale-105"
-                onError={(e) => {
-                  ;(e.target as HTMLImageElement).src =
-                    'https://img.usecurling.com/p/1280/720?q=computer%20keyboard%20workspace'
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end p-2.5">
-                <span
-                  className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full text-white shadow-xs"
-                  style={{ backgroundColor: accentColor }}
-                >
-                  Capa Oficial
-                </span>
-              </div>
+          {/* Metadados e Chips de Navegação na base do Hero */}
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-3">
+            <div className="flex items-center gap-3 text-xs text-slate-300 font-bold">
+              <span className="flex items-center gap-1">
+                <BookOpen className="h-3.5 w-3.5 text-pink-400" />
+                {effectiveModulesCount} módulos
+              </span>
+              <span>·</span>
+              <span className="flex items-center gap-1">
+                <PlayCircle className="h-3.5 w-3.5 text-violet-400" />
+                {effectiveLessonsCount} aulas
+              </span>
+              <span>·</span>
+              <span className="flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5 text-amber-400" />
+                {headerSettings.totalHours || '6h'}
+              </span>
+            </div>
+
+            {/* Pills Translúcidas PodCaste / MapaMente / MagicVideo sobre o Hero (fiel ao Print 2) */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMagicCastOpen(true)}
+                className="h-8 rounded-full px-3.5 text-xs font-bold text-slate-200 bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-md transition-all flex items-center gap-1.5 shadow-sm"
+              >
+                <span>🎙️</span>
+                <span>PodCaste</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMindMapOpen(true)}
+                className="h-8 rounded-full px-3.5 text-xs font-bold text-slate-200 bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-md transition-all flex items-center gap-1.5 shadow-sm"
+              >
+                <span>🧠</span>
+                <span>MapaMente</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMagicVideoOpen(true)}
+                className="h-8 rounded-full px-3.5 text-xs font-bold text-slate-200 bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-md transition-all flex items-center gap-1.5 shadow-sm"
+              >
+                <span>🎬</span>
+                <span>MagicVideo</span>
+              </button>
             </div>
           </div>
         </div>

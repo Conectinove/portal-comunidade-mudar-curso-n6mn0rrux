@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-19T06:11:52.748Z",
+  "generatedAt": "2026-10-19T07:30:29.123Z",
   "collections": [
     {
       "name": "users",
@@ -2769,6 +2769,18 @@
         {
           "name": "addons_settings",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_published",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "published_at",
+          "type": "date",
           "required": false,
           "system": false
         }
@@ -10595,6 +10607,72 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "course_share_events",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "course",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "courses"
+        },
+        {
+          "name": "shared_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "channel",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "copiar_link",
+            "whatsapp",
+            "telegram",
+            "linkedin",
+            "email",
+            "incorporar",
+            "qr_code"
+          ]
+        },
+        {
+          "name": "share_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_course_share_events_course ON course_share_events (course)",
+        "CREATE INDEX idx_course_share_events_shared_by ON course_share_events (shared_by)"
+      ]
     }
   ]
 }

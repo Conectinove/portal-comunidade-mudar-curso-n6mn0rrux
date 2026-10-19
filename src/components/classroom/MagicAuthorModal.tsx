@@ -36,6 +36,7 @@ import {
   Tag,
   ExternalLink,
   PlayCircle,
+  Share2,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -82,6 +83,7 @@ import { getUserPermissions } from '@/lib/roles'
 import { MagicAuthorNewCourseModal } from '@/components/classroom/MagicAuthorNewCourseModal'
 import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
 import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
+import { CourseShareModal } from '@/components/classroom/CourseShareModal'
 
 export interface MagicAuthorProps {
   open: boolean
@@ -770,9 +772,11 @@ export function MagicAuthorModal({
   // Criação de cursos restrita a admin_master ou professor
   const canCreateNewCourse = perms.isAdminMaster || perms.isProfessor || perms.canCreateContent
 
-  // Modais de Curso (Novo Curso e Configurar Curso)
+  // Modais de Curso (Novo Curso, Configurar Curso e Compartilhar Curso)
   const [newCourseModalOpen, setNewCourseModalOpen] = useState(false)
   const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
+  const [shareCourseModalOpen, setShareCourseModalOpen] = useState(false)
+  const [courseIsPublished, setCourseIsPublished] = useState(true)
   const [currentCourseSlug, setCurrentCourseSlug] = useState<string>(
     courseSlug || 'domine-informatica',
   )
@@ -1627,7 +1631,20 @@ export function MagicAuthorModal({
         console.warn('Aviso ao sincronizar contadores reais no cabeçalho:', headerErr)
       }
 
-      toast.success('Módulos, blocos e aula sincronizados com o MagicAuthor com sucesso!')
+      // 4. Marca o curso como "Publicado" ao concluir a personalização/finalizar edição
+      try {
+        const primaryCourseId =
+          (activeModule as any).course || (activeModule as any).course_id || defaultCourseId
+        if (primaryCourseId) {
+          await setCoursePublishedStatus(primaryCourseId, true)
+        }
+      } catch (pubErr) {
+        console.warn('Aviso ao marcar curso publicado no MagicAuthor:', pubErr)
+      }
+
+      toast.success('Curso publicado e alterações salvas com sucesso! 🎉', {
+        description: 'O curso agora está visível para os alunos com o botão Iniciar Curso.',
+      })
       onSave?.(targetLessonSavedPayload)
       if (closeOnComplete) {
         onClose()
@@ -1991,6 +2008,19 @@ export function MagicAuthorModal({
             className="text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-violet-50 rounded-xl dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800"
           >
             Cancelar
+          </Button>
+
+          {/* Botão Compartilhar Curso */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShareCourseModalOpen(true)}
+            className="text-xs font-bold bg-white/90 border-violet-200 text-violet-800 hover:bg-violet-50 rounded-xl shadow-xs gap-1.5 transition-all dark:bg-slate-900 dark:border-violet-700 dark:text-violet-200"
+            title="Abrir opções avançadas de compartilhamento do curso"
+          >
+            <Share2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+            <span className="hidden sm:inline">Compartilhar</span>
           </Button>
 
           {/* Opção Criar / Atualizar Home do Curso */}
@@ -3473,6 +3503,19 @@ export function MagicAuthorModal({
             console.warn('Erro ao atualizar configurações de blocos:', e)
           }
         }}
+      />
+
+      {/* MODAL COMPARTILHAR CURSO (Fluxo inspirado no MagicAuthor Print 3) */}
+      <CourseShareModal
+        open={shareCourseModalOpen}
+        onClose={() => setShareCourseModalOpen(false)}
+        courseId={
+          (activeModule as any).course || (activeModule as any).course_id || 'rquat03qlyrt9pz'
+        }
+        courseTitle={currentCourseTitle || activeModule.title || 'Marketing Digital Estratégico'}
+        courseSlug={currentCourseSlug}
+        isPublished={courseIsPublished}
+        onTogglePublished={(val) => setCourseIsPublished(val)}
       />
 
       {/* Agente IA Nativo: Donna Explica no MagicAuthor */}

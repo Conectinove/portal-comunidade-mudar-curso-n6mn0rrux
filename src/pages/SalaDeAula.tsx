@@ -47,6 +47,7 @@ import type { CourseModuleRecord, CourseHeaderSettings } from '@/types/community
 import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
 import { SalaDeAulaCreationModal } from '@/components/classroom/SalaDeAulaCreationModal'
 import { CourseCompletionCertificateModal } from '@/components/classroom/CourseCompletionCertificateModal'
+import { CourseShareModal } from '@/components/classroom/CourseShareModal'
 
 export default function SalaDeAula() {
   const { user, refreshUser } = useAuth()
@@ -115,6 +116,7 @@ export default function SalaDeAula() {
   const [selectedCourseId, setSelectedCourseId] = useState<string>('')
   const [creationModalOpen, setCreationModalOpen] = useState(false)
   const [completionCertModalOpen, setCompletionCertModalOpen] = useState(false)
+  const [shareModalOpen, setShareModalOpen] = useState(false)
 
   // Modais de edição e player
   const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
