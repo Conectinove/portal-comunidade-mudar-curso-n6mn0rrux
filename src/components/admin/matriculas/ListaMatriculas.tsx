@@ -61,6 +61,12 @@ export function ListaMatriculas({
   const [targetEnrollment, setTargetEnrollment] = useState<EnrollmentRecord | null>(null)
   const [initialTipoModal, setInitialTipoModal] = useState<'cancelada' | 'trancada'>('cancelada')
 
+  const handleOpenTrancarCancelar = (enr: EnrollmentRecord, tipo: 'cancelada' | 'trancada') => {
+    setTargetEnrollment(enr)
+    setInitialTipoModal(tipo)
+    setModalTrancarCancelarOpen(true)
+  }
+
   // Contagens e KPIs
   // Cálculos do Dashboard a partir dos dados do banco
   const totalGeral = enrollments.length > 0 ? enrollments.length : 333

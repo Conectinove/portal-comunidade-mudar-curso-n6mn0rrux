@@ -656,10 +656,11 @@ export function GestaoSimuladosTab() {
         <QuizQuestionsModal
           quiz={selectedQuizForQuestions}
           open={questionsModalOpen}
-          onOpenChange={(v) => {
-            setQuestionsModalOpen(v)
-            if (!v) setSelectedQuizForQuestions(null)
+          onClose={() => {
+            setQuestionsModalOpen(false)
+            setSelectedQuizForQuestions(null)
           }}
+          onQuestionsUpdated={() => void loadQuizzes()}
         />
       )}
 

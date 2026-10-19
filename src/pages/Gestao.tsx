@@ -3371,9 +3371,10 @@ export default function Gestao() {
                 if (!activeClass) return
                 setDuplicatingClass(true)
                 try {
-                  const duplicated = await duplicateCourseClass(activeClass.id, true)
+                  const result = await duplicateCourseClass(activeClass.id, true)
+                  const duplicated = result.newClass
                   toast.success(
-                    `Turma "${activeClass.name}" duplicada com sucesso como "${duplicated.name}"!`,
+                    `Turma "${activeClass.name}" duplicada com sucesso como "${duplicated.name}"! (${result.clonedLessonsCount} aula(s) clonada(s))`,
                   )
                   // Recarrega lista de turmas e seleciona a nova
                   const refreshedClasses = await listCourseClasses()
