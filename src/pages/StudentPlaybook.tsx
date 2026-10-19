@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  Compass,
   FileCode,
   FileText,
   Copy,
@@ -20,16 +19,25 @@ import {
   Sparkles,
   ArrowLeft,
   Loader2,
-  MoveUp,
-  MoveDown,
-  Layers,
-  Brain,
-  Wrench,
-  Rocket,
-  RefreshCw,
-  MessageSquare,
-  Pin,
+  Share2,
+  BookOpen,
+  Calendar,
+  Clock,
+  Star,
+  ExternalLink,
+  GraduationCap,
+  Download,
 } from 'lucide-react'
+import { downloadPlaybookPdf } from '@/lib/playbookPdf'
+import { createPost } from '@/services/community'
+import {
+  listAvailableCourses,
+  listCourseStructureWithLessons,
+  PLAYBOOK_AREAS,
+  type PlaybookArea,
+  type PlaybookLessonNote,
+  type PlaybookLessonStatus,
+} from '@/services/studentPortal'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -78,6 +86,28 @@ export default function StudentPlaybookPage() {
   // Dialogs
   const [importModalOpen, setImportModalOpen] = useState(false)
   const [importJsonText, setImportJsonText] = useState('')
+  const [shareModalOpen, setShareModalOpen] = useState(false)
+  const [shareCustomNote, setShareCustomNote] = useState('')
+  const [sharingToCommunity, setSharingToCommunity] = useState(false)
+
+  // Filtro de Módulos (Todos / Favoritos / Atrasados)
+  const [moduleFilterTab, setModuleFilterTab] = useState<'todos' | 'favoritos' | 'atrasados'>(
+    'todos',
+  )
+
+  // Cursos e Aulas Reais
+  const [availableCourses, setAvailableCourses] = useState<
+    { id: string; title: string; track?: string }[]
+  >([])
+  const [courseStructure, setCourseStructure] = useState<{
+    modules: {
+      id: string
+      title: string
+      order: number
+      lessons: { id: string; title: string; order: number; duration_minutes?: number }[]
+    }[]
+  }>({ modules: [] })
+  const [loadingRealLessons, setLoadingRealLessons] = useState(false)
 
   // Accordion active items
   const [openAccordions, setOpenAccordions] = useState<string[]>([
@@ -96,12 +126,25 @@ export default function StudentPlaybookPage() {
 
     async function loadData() {
       try {
-        const pbData = await getStudentPlaybook(user!.id)
+        const [pbData, coursesList] = await Promise.all([
+          getStudentPlaybook(user!.id),
+          listAvailableCourses(),
+        ])
         if (isMounted) {
           setPlaybook(pbData)
+          setAvailableCourses(coursesList)
           if (pbData.last_autosaved_at) {
             setLastSavedTime(new Date(pbData.last_autosaved_at).toLocaleTimeString())
           }
+        }
+
+        // Tenta carregar estrutura real de aulas de acordo com o curso selecionado
+        const selectedCourse = coursesList.find(
+          (c) => c.title === pbData.dados_iniciais?.nome_curso || c.id === 'rquat03qlyrt9pz',
+        )
+        const struct = await listCourseStructureWithLessons(selectedCourse?.id)
+        if (isMounted) {
+          setCourseStructure(struct)
         }
       } catch (err) {
         console.error('Erro ao carregar playbook:', err)
@@ -115,6 +158,30 @@ export default function StudentPlaybookPage() {
       isMounted = false
     }
   }, [user])
+
+  // Recarregar aulas reais quando o curso mudar
+  const handleSelectCourse = async (courseTitle: string) => {
+    if (!playbook) return
+    const updated = {
+      ...playbook,
+      dados_iniciais: {
+        ...playbook.dados_iniciais,
+        nome_curso: courseTitle,
+      },
+    }
+    setPlaybook(updated)
+
+    const foundCourse = availableCourses.find((c) => c.title === courseTitle)
+    if (foundCourse) {
+      setLoadingRealLessons(true)
+      try {
+        const struct = await listCourseStructureWithLessons(foundCourse.id)
+        setCourseStructure(struct)
+      } finally {
+        setLoadingRealLessons(false)
+      }
+    }
+  }
 
   // Save changes
   const handleSavePlaybook = async (silent = false) => {
@@ -273,17 +340,26 @@ ${playbook.nota_importa}
     }
   }
 
-  // Handlers para adicionar itens nas anotações de módulo
+  // Handlers para Módulos
   const handleAddModule = () => {
     if (!playbook) return
     const nextNum = (playbook.anotacoes_modulos.length || 0) + 1
     const newModule: PlaybookModuleNote = {
       id: `mod-${Date.now()}`,
       modulo_numero: nextNum,
-      modulo_titulo: `Módulo ${nextNum}: Novo Módulo de Aprendizado`,
-      conceitos_chave: 'Anotar os conceitos fundamentais desta etapa.',
-      insights_praticos: 'Exemplos práticos e lições aprendidas.',
-      acao_imediata: 'Aplicação imediata em um exercício ou case.',
+      modulo_titulo: `Módulo ${nextNum}: Novo Módulo`,
+      data: new Date().toLocaleDateString('pt-BR'),
+      prioridade: 'Media',
+      status: 'pendente',
+      is_favorito: false,
+      ideias_chave: ['', '', ''],
+      como_aplicar_7_dias: '',
+      exemplo_pratico: '',
+      anotacoes_livres: '',
+      conceitos_chave: '',
+      insights_praticos: '',
+      acao_imediata: '',
+      aulas: [],
     }
     const updated = {
       ...playbook,
@@ -299,6 +375,198 @@ ${playbook.nota_importa}
       anotacoes_modulos: playbook.anotacoes_modulos.filter((m) => m.id !== id),
     }
     setPlaybook(updated)
+  }
+
+  const handleToggleModuleFavorite = (modId: string) => {
+    if (!playbook) return
+    const updated = {
+      ...playbook,
+      anotacoes_modulos: playbook.anotacoes_modulos.map((m) =>
+        m.id === modId ? { ...m, is_favorito: !m.is_favorito } : m,
+      ),
+    }
+    setPlaybook(updated)
+  }
+
+  // Handlers para AULAS dentro do Módulo
+  const handleAddLessonManual = (modId: string) => {
+    if (!playbook) return
+    const updatedModulos = playbook.anotacoes_modulos.map((m) => {
+      if (m.id !== modId) return m
+      const existingLessons = m.aulas || []
+      const nextLNum = existingLessons.length + 1
+      const newLesson: PlaybookLessonNote = {
+        id: `les-${Date.now()}-${nextLNum}`,
+        titulo: `Aula ${nextLNum}: Anotação da Aula`,
+        status: 'pendente',
+        ideias_chave: ['', '', ''],
+        como_aplicar_7_dias: '',
+        exemplo_pratico: '',
+        anotacoes_livres: '',
+      }
+      return {
+        ...m,
+        aulas: [...existingLessons, newLesson],
+      }
+    })
+    setPlaybook({ ...playbook, anotacoes_modulos: updatedModulos })
+  }
+
+  const handlePullRealLessonsForModule = (modId: string, realModuleId?: string) => {
+    if (!playbook) return
+
+    // Tenta encontrar o módulo real correspondente
+    let matchedRealMod = courseStructure.modules.find((rm) => rm.id === realModuleId)
+    if (!matchedRealMod) {
+      // Tenta pelo índice do módulo no array
+      const modIndex = playbook.anotacoes_modulos.findIndex((m) => m.id === modId)
+      matchedRealMod = courseStructure.modules[modIndex] || courseStructure.modules[0]
+    }
+
+    if (!matchedRealMod || matchedRealMod.lessons.length === 0) {
+      toast({
+        title: 'Nenhuma aula cadastrada encontrada',
+        description: 'Você pode usar o botão "Adicionar Aula" para anotar manualmente.',
+      })
+      return
+    }
+
+    const updatedModulos = playbook.anotacoes_modulos.map((m) => {
+      if (m.id !== modId) return m
+      const currentLessons = m.aulas || []
+      const currentLessonIds = new Set(currentLessons.map((l) => l.aula_id || l.titulo))
+
+      const pulled: PlaybookLessonNote[] = matchedRealMod!.lessons
+        .filter((rl) => !currentLessonIds.has(rl.id) && !currentLessonIds.has(rl.title))
+        .map((rl) => ({
+          id: `les-real-${rl.id}`,
+          aula_id: rl.id,
+          titulo: rl.title,
+          status: 'pendente',
+          ideias_chave: ['', '', ''],
+          como_aplicar_7_dias: '',
+          exemplo_pratico: '',
+          anotacoes_livres: '',
+        }))
+
+      if (pulled.length === 0) {
+        return m
+      }
+
+      return {
+        ...m,
+        modulo_real_id: matchedRealMod!.id,
+        aulas: [...currentLessons, ...pulled],
+      }
+    })
+
+    setPlaybook({ ...playbook, anotacoes_modulos: updatedModulos })
+    toast({
+      title: 'Aulas vinculadas com sucesso!',
+      description: `Aulas reais do módulo "${matchedRealMod.title}" foram importadas para suas anotações.`,
+    })
+  }
+
+  const handleRemoveLesson = (modId: string, lessonId: string) => {
+    if (!playbook) return
+    const updatedModulos = playbook.anotacoes_modulos.map((m) => {
+      if (m.id !== modId) return m
+      return {
+        ...m,
+        aulas: (m.aulas || []).filter((l) => l.id !== lessonId),
+      }
+    })
+    setPlaybook({ ...playbook, anotacoes_modulos: updatedModulos })
+  }
+
+  // Exportar PDF oficial com a marca Comunidade MudarCurso
+  const handleExportPdf = () => {
+    if (!playbook) return
+    downloadPlaybookPdf({
+      playbook,
+      studentName: user?.name || 'Estudante MudarCurso',
+      studentEmail: user?.email,
+    })
+    toast({
+      title: 'PDF gerado com sucesso! 📄',
+      description: 'O Playbook oficial do Método MUDAR foi baixado no formato A4.',
+    })
+  }
+
+  // Compartilhar na Comunidade
+  const handleOpenShareModal = () => {
+    const courseTitle = playbook?.dados_iniciais?.nome_curso || 'Curso Profissional'
+    setShareCustomNote(
+      `Acabei de atualizar meu Playbook do Método MUDAR focado no curso ${courseTitle}! Rumo à execução prática e portfólio de alto nível. 🚀✨`,
+    )
+    setShareModalOpen(true)
+  }
+
+  const handleConfirmShareToCommunity = async () => {
+    if (!playbook || !user) return
+    setSharingToCommunity(true)
+
+    try {
+      // Calcula estatísticas do playbook
+      const totalModules = playbook.anotacoes_modulos.length
+      const completedModules = playbook.anotacoes_modulos.filter(
+        (m) => m.status === 'concluido',
+      ).length
+
+      let totalLessons = 0
+      let completedLessons = 0
+      playbook.anotacoes_modulos.forEach((m) => {
+        const aulas = m.aulas || []
+        totalLessons += aulas.length
+        completedLessons += aulas.filter((l) => l.status === 'concluido').length
+      })
+
+      const postTitle = `📖 Meu Playbook: ${playbook.dados_iniciais?.nome_curso || 'Método MUDAR'}`
+      const postContent = `${shareCustomNote.trim()}\n\n🎯 Minha Meta: ${playbook.dados_iniciais?.minha_meta || playbook.dados_iniciais?.objetivo_principal || 'Evolução prática contínua'}\n📚 Progresso: ${completedModules}/${totalModules} módulos concluídos${totalLessons > 0 ? ` · ${completedLessons}/${totalLessons} aulas anotadas` : ''}\n\n"Conhecimento sem prática vira peso." — Método MUDAR`
+
+      await createPost(postContent, undefined, false, {
+        title: postTitle,
+        post_type: 'playbook',
+        playbook_summary: {
+          course_name: playbook.dados_iniciais?.nome_curso || 'Método MUDAR',
+          area: playbook.dados_iniciais?.area || 'Tecnologia',
+          goal: playbook.dados_iniciais?.minha_meta || playbook.dados_iniciais?.objetivo_principal,
+          completed_modules: completedModules,
+          total_modules: totalModules,
+          completed_lessons: completedLessons,
+          total_lessons: totalLessons,
+          playbook_id: playbook.id,
+        },
+      })
+
+      // Incrementa contagem de compartilhamentos no playbook
+      const newShares = (playbook.community_shares_count || 0) + 1
+      const updatedPlaybook = {
+        ...playbook,
+        community_shares_count: newShares,
+        last_shared_at: new Date().toISOString(),
+      }
+      setPlaybook(updatedPlaybook)
+      await saveStudentPlaybook(playbook.id, {
+        community_shares_count: newShares,
+        last_shared_at: updatedPlaybook.last_shared_at,
+      })
+
+      setShareModalOpen(false)
+      toast({
+        title: 'Compartilhado no Feed com sucesso! 🚀',
+        description: 'Seu playbook agora está visível para a comunidade MudarCurso.',
+      })
+    } catch (err) {
+      console.error('Erro ao compartilhar no feed:', err)
+      toast({
+        title: 'Erro ao compartilhar',
+        description: 'Não foi possível publicar no feed. Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSharingToCommunity(false)
+    }
   }
 
   // Handlers para plano de ação
@@ -469,19 +737,35 @@ ${playbook.nota_importa}
               </DropdownMenu>
             </div>
 
-            {/* Copiar Link */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCopyLink}
-              className="border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-bold h-8"
-            >
-              <Link2 className="mr-1.5 h-3.5 w-3.5" />
-              Copiar link
-            </Button>
+            {/* Copiar Link e Compartilhar */}
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCopyLink}
+                className="border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-bold h-8"
+              >
+                <Link2 className="mr-1.5 h-3.5 w-3.5" />
+                Copiar link
+              </Button>
+
+              <Button
+                size="sm"
+                onClick={handleOpenShareModal}
+                className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white text-xs font-black h-8 shadow-xs"
+              >
+                <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                Compartilhar na Comunidade
+                {Boolean(playbook.community_shares_count) && (
+                  <Badge className="ml-1.5 bg-white/20 text-white text-[10px] px-1.5 py-0 hover:bg-white/30">
+                    {playbook.community_shares_count}
+                  </Badge>
+                )}
+              </Button>
+            </div>
           </div>
 
-          {/* Linha inferior de botões */}
+          {/* Linha inferior de botões: JSON, TXT, Copiar, PDF Oficial, Imprimir, Importar, Salvar */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -511,6 +795,18 @@ ${playbook.nota_importa}
                 <Copy className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
                 Copiar
               </Button>
+
+              {/* Botão PDF com Identidade Oficial MudarCurso */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportPdf}
+                className="border-violet-300 bg-violet-50/50 text-xs font-extrabold text-violet-700 hover:bg-violet-100 hover:text-violet-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-violet-300 h-8 shadow-2xs"
+              >
+                <Download className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
+                PDF
+              </Button>
+
               <Button
                 variant="outline"
                 size="sm"
@@ -592,9 +888,195 @@ ${playbook.nota_importa}
 
             {openAccordions.includes('dados-iniciais') && (
               <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-4">
-                <div className="grid sm:grid-cols-2 gap-4">
+                {/* Metadados do Curso: Nome do Curso, Data de Início, Carga Horária, Área */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-violet-50/40 dark:bg-zinc-800/40 p-3.5 rounded-xl border border-violet-100 dark:border-zinc-800">
                   <div>
-                    <label className="font-extrabold text-zinc-700 dark:text-zinc-300 block mb-1">
+                    <label className="font-black text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                      Nome do Curso
+                    </label>
+                    {isEditMode ? (
+                      <div>
+                        <Input
+                          value={playbook.dados_iniciais?.nome_curso || ''}
+                          onChange={(e) =>
+                            setPlaybook({
+                              ...playbook,
+                              dados_iniciais: {
+                                ...playbook.dados_iniciais,
+                                nome_curso: e.target.value,
+                              },
+                            })
+                          }
+                          placeholder="Ex: Gestão em Tecnologia & Métodos"
+                          className="h-8 text-xs font-semibold bg-white dark:bg-zinc-900"
+                        />
+                        {availableCourses.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {availableCourses.slice(0, 3).map((c) => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => handleSelectCourse(c.title)}
+                                className="text-[10px] text-violet-600 dark:text-violet-400 hover:underline"
+                              >
+                                {c.title.split('—')[0].trim()}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="font-extrabold text-xs text-zinc-900 dark:text-zinc-100">
+                        {playbook.dados_iniciais?.nome_curso || 'Não informado'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="font-black text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                      Data de Início
+                    </label>
+                    {isEditMode ? (
+                      <Input
+                        value={playbook.dados_iniciais?.data_inicio || ''}
+                        onChange={(e) =>
+                          setPlaybook({
+                            ...playbook,
+                            dados_iniciais: {
+                              ...playbook.dados_iniciais,
+                              data_inicio: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="dd/mm/aaaa"
+                        className="h-8 text-xs font-semibold bg-white dark:bg-zinc-900"
+                      />
+                    ) : (
+                      <p className="font-bold text-xs text-zinc-800 dark:text-zinc-200">
+                        {playbook.dados_iniciais?.data_inicio || 'dd/mm/aaaa'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="font-black text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                      Carga Horária
+                    </label>
+                    {isEditMode ? (
+                      <Input
+                        value={playbook.dados_iniciais?.carga_horaria || ''}
+                        onChange={(e) =>
+                          setPlaybook({
+                            ...playbook,
+                            dados_iniciais: {
+                              ...playbook.dados_iniciais,
+                              carga_horaria: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Ex: 120h"
+                        className="h-8 text-xs font-semibold bg-white dark:bg-zinc-900"
+                      />
+                    ) : (
+                      <p className="font-bold text-xs text-zinc-800 dark:text-zinc-200">
+                        {playbook.dados_iniciais?.carga_horaria || '—'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="font-black text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                      Área Profissional
+                    </label>
+                    {isEditMode ? (
+                      <select
+                        value={playbook.dados_iniciais?.area || 'Tecnologia'}
+                        onChange={(e) =>
+                          setPlaybook({
+                            ...playbook,
+                            dados_iniciais: {
+                              ...playbook.dados_iniciais,
+                              area: e.target.value as PlaybookArea,
+                            },
+                          })
+                        }
+                        className="w-full h-8 px-2 rounded-md border border-input bg-white dark:bg-zinc-900 text-xs font-semibold"
+                      >
+                        {PLAYBOOK_AREAS.map((a) => (
+                          <option key={a} value={a}>
+                            {a}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <Badge className="bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300 font-extrabold text-xs">
+                        {playbook.dados_iniciais?.area || 'Tecnologia'}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                {/* Por que escolhi este curso? & Minha Meta */}
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="rounded-xl border border-violet-100 dark:border-zinc-800 p-3 bg-violet-50/20">
+                    <label className="font-extrabold text-violet-900 dark:text-violet-300 block mb-1 text-xs">
+                      Por que escolhi este curso?
+                    </label>
+                    {isEditMode ? (
+                      <Textarea
+                        rows={2}
+                        value={playbook.dados_iniciais?.por_que_escolhi || ''}
+                        onChange={(e) =>
+                          setPlaybook({
+                            ...playbook,
+                            dados_iniciais: {
+                              ...playbook.dados_iniciais,
+                              por_que_escolhi: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="O que motivou sua decisão e onde quer chegar..."
+                        className="text-xs"
+                      />
+                    ) : (
+                      <p className="text-zinc-700 dark:text-zinc-300 font-medium text-xs leading-relaxed">
+                        {playbook.dados_iniciais?.por_que_escolhi || 'Não preenchido'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-violet-100 dark:border-zinc-800 p-3 bg-violet-50/20">
+                    <label className="font-extrabold text-violet-900 dark:text-violet-300 block mb-1 text-xs">
+                      Minha Meta Principal
+                    </label>
+                    {isEditMode ? (
+                      <Textarea
+                        rows={2}
+                        value={playbook.dados_iniciais?.minha_meta || ''}
+                        onChange={(e) =>
+                          setPlaybook({
+                            ...playbook,
+                            dados_iniciais: {
+                              ...playbook.dados_iniciais,
+                              minha_meta: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Minha meta prática e mensurável nos próximos meses..."
+                        className="text-xs"
+                      />
+                    ) : (
+                      <p className="text-zinc-700 dark:text-zinc-300 font-medium text-xs leading-relaxed">
+                        {playbook.dados_iniciais?.minha_meta || 'Não preenchido'}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Projeto & Proposta de Valor */}
+                <div className="grid sm:grid-cols-2 gap-4 pt-2">
+                  <div>
+                    <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1 text-xs">
                       Nome do Projeto / Transição
                     </label>
                     {isEditMode ? (
@@ -609,17 +1091,18 @@ ${playbook.nota_importa}
                             },
                           })
                         }
+                        className="text-xs"
                       />
                     ) : (
-                      <p className="p-2.5 rounded-xl bg-violet-50/50 dark:bg-zinc-800/60 font-semibold text-zinc-800 dark:text-zinc-200">
+                      <p className="p-2.5 rounded-xl bg-violet-50/50 dark:bg-zinc-800/60 font-semibold text-zinc-800 dark:text-zinc-200 text-xs">
                         {playbook.dados_iniciais.nome_projeto}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <label className="font-extrabold text-zinc-700 dark:text-zinc-300 block mb-1">
-                      Objetivo Principal
+                    <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1 text-xs">
+                      Objetivo Principal do Projeto
                     </label>
                     {isEditMode ? (
                       <Input
@@ -633,18 +1116,19 @@ ${playbook.nota_importa}
                             },
                           })
                         }
+                        className="text-xs"
                       />
                     ) : (
-                      <p className="p-2.5 rounded-xl bg-violet-50/50 dark:bg-zinc-800/60 font-semibold text-zinc-800 dark:text-zinc-200">
+                      <p className="p-2.5 rounded-xl bg-violet-50/50 dark:bg-zinc-800/60 font-semibold text-zinc-800 dark:text-zinc-200 text-xs">
                         {playbook.dados_iniciais.objetivo_principal}
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="grid sm:grid-cols-3 gap-4">
+                <div className="grid sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="font-extrabold text-zinc-700 dark:text-zinc-300 block mb-1">
+                    <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1 text-xs">
                       Público-Alvo
                     </label>
                     {isEditMode ? (
@@ -659,16 +1143,17 @@ ${playbook.nota_importa}
                             },
                           })
                         }
+                        className="text-xs"
                       />
                     ) : (
-                      <p className="p-2.5 rounded-xl bg-violet-50/50 dark:bg-zinc-800/60 font-semibold text-zinc-800 dark:text-zinc-200">
+                      <p className="p-2 rounded-lg bg-violet-50/50 dark:bg-zinc-800/60 font-semibold text-zinc-800 dark:text-zinc-200 text-xs">
                         {playbook.dados_iniciais.publico_alvo}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <label className="font-extrabold text-zinc-700 dark:text-zinc-300 block mb-1">
+                    <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1 text-xs">
                       Dor a Resolver
                     </label>
                     {isEditMode ? (
@@ -683,16 +1168,17 @@ ${playbook.nota_importa}
                             },
                           })
                         }
+                        className="text-xs"
                       />
                     ) : (
-                      <p className="p-2.5 rounded-xl bg-violet-50/50 dark:bg-zinc-800/60 font-semibold text-zinc-800 dark:text-zinc-200">
+                      <p className="p-2 rounded-lg bg-violet-50/50 dark:bg-zinc-800/60 font-semibold text-zinc-800 dark:text-zinc-200 text-xs">
                         {playbook.dados_iniciais.dor_a_resolver}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <label className="font-extrabold text-zinc-700 dark:text-zinc-300 block mb-1">
+                    <label className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1 text-xs">
                       Proposta de Valor
                     </label>
                     {isEditMode ? (
@@ -707,9 +1193,10 @@ ${playbook.nota_importa}
                             },
                           })
                         }
+                        className="text-xs"
                       />
                     ) : (
-                      <p className="p-2.5 rounded-xl bg-violet-50/50 dark:bg-zinc-800/60 font-semibold text-zinc-800 dark:text-zinc-200">
+                      <p className="p-2 rounded-lg bg-violet-50/50 dark:bg-zinc-800/60 font-semibold text-zinc-800 dark:text-zinc-200 text-xs">
                         {playbook.dados_iniciais.proposta_valor}
                       </p>
                     )}
@@ -752,119 +1239,568 @@ ${playbook.nota_importa}
 
             {openAccordions.includes('anotacoes-modulos') && (
               <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-4">
-                <div className="space-y-4">
-                  {playbook.anotacoes_modulos.map((mod, idx) => (
-                    <div
-                      key={mod.id}
-                      className="rounded-xl border border-violet-100 bg-violet-50/30 p-4 dark:border-zinc-800 dark:bg-zinc-900/60"
+                {/* Tabs de Filtro: Todos / Favoritos / Atrasados */}
+                <div className="flex items-center justify-between flex-wrap gap-2 pt-2">
+                  <div className="inline-flex rounded-xl border border-violet-200 bg-violet-50/50 p-1 dark:border-zinc-800 dark:bg-zinc-800/60">
+                    <button
+                      type="button"
+                      onClick={() => setModuleFilterTab('todos')}
+                      className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                        moduleFilterTab === 'todos'
+                          ? 'bg-white text-violet-700 shadow-2xs dark:bg-zinc-900 dark:text-white'
+                          : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400'
+                      }`}
                     >
-                      <div className="flex items-center justify-between mb-3">
-                        {isEditMode ? (
-                          <Input
-                            value={mod.modulo_titulo}
-                            onChange={(e) => {
-                              const updated = [...playbook.anotacoes_modulos]
-                              updated[idx].modulo_titulo = e.target.value
-                              setPlaybook({ ...playbook, anotacoes_modulos: updated })
-                            }}
-                            className="font-extrabold text-sm max-w-md"
-                          />
-                        ) : (
-                          <h4 className="font-extrabold text-sm text-zinc-900 dark:text-zinc-100">
-                            {mod.modulo_titulo}
-                          </h4>
-                        )}
+                      Todos ({playbook.anotacoes_modulos.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModuleFilterTab('favoritos')}
+                      className={`flex items-center gap-1 px-3 py-1 text-xs font-bold rounded-lg transition ${
+                        moduleFilterTab === 'favoritos'
+                          ? 'bg-white text-violet-700 shadow-2xs dark:bg-zinc-900 dark:text-white'
+                          : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400'
+                      }`}
+                    >
+                      <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                      Favoritos ({playbook.anotacoes_modulos.filter((m) => m.is_favorito).length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModuleFilterTab('atrasados')}
+                      className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                        moduleFilterTab === 'atrasados'
+                          ? 'bg-white text-violet-700 shadow-2xs dark:bg-zinc-900 dark:text-white'
+                          : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400'
+                      }`}
+                    >
+                      Atrasados / Pendentes (
+                      {playbook.anotacoes_modulos.filter((m) => m.status === 'pendente').length})
+                    </button>
+                  </div>
 
-                        {isEditMode && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveModule(mod.id)}
-                            className="text-zinc-400 hover:text-red-500 p-1"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="grid sm:grid-cols-3 gap-3">
-                        <div>
-                          <span className="font-bold text-violet-700 dark:text-violet-400 text-xs block mb-1">
-                            Conceitos-chave
-                          </span>
-                          {isEditMode ? (
-                            <Textarea
-                              rows={2}
-                              value={mod.conceitos_chave}
-                              onChange={(e) => {
-                                const updated = [...playbook.anotacoes_modulos]
-                                updated[idx].conceitos_chave = e.target.value
-                                setPlaybook({ ...playbook, anotacoes_modulos: updated })
-                              }}
-                            />
-                          ) : (
-                            <p className="text-zinc-700 dark:text-zinc-300 font-medium">
-                              {mod.conceitos_chave}
-                            </p>
-                          )}
-                        </div>
-
-                        <div>
-                          <span className="font-bold text-violet-700 dark:text-violet-400 text-xs block mb-1">
-                            Insights Práticos
-                          </span>
-                          {isEditMode ? (
-                            <Textarea
-                              rows={2}
-                              value={mod.insights_praticos}
-                              onChange={(e) => {
-                                const updated = [...playbook.anotacoes_modulos]
-                                updated[idx].insights_praticos = e.target.value
-                                setPlaybook({ ...playbook, anotacoes_modulos: updated })
-                              }}
-                            />
-                          ) : (
-                            <p className="text-zinc-700 dark:text-zinc-300 font-medium">
-                              {mod.insights_praticos}
-                            </p>
-                          )}
-                        </div>
-
-                        <div>
-                          <span className="font-bold text-violet-700 dark:text-violet-400 text-xs block mb-1">
-                            Ação Imediata
-                          </span>
-                          {isEditMode ? (
-                            <Textarea
-                              rows={2}
-                              value={mod.acao_imediata}
-                              onChange={(e) => {
-                                const updated = [...playbook.anotacoes_modulos]
-                                updated[idx].acao_imediata = e.target.value
-                                setPlaybook({ ...playbook, anotacoes_modulos: updated })
-                              }}
-                            />
-                          ) : (
-                            <p className="text-zinc-700 dark:text-zinc-300 font-medium">
-                              {mod.acao_imediata}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                  {isEditMode && (
+                    <Button
+                      size="sm"
+                      onClick={handleAddModule}
+                      variant="outline"
+                      className="border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 font-bold h-8 text-xs"
+                    >
+                      <Plus className="mr-1 h-3.5 w-3.5" />
+                      Adicionar Módulo
+                    </Button>
+                  )}
                 </div>
 
-                {isEditMode && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleAddModule}
-                    className="w-full border-dashed border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 font-bold"
-                  >
-                    <Plus className="mr-1.5 h-4 w-4" />
-                    Adicionar Novo Módulo
-                  </Button>
-                )}
+                {/* Lista de Módulos */}
+                <div className="space-y-6">
+                  {playbook.anotacoes_modulos
+                    .filter((mod) => {
+                      if (moduleFilterTab === 'favoritos') return Boolean(mod.is_favorito)
+                      if (moduleFilterTab === 'atrasados') return mod.status === 'pendente'
+                      return true
+                    })
+                    .map((mod) => {
+                      const modActualIndex = playbook.anotacoes_modulos.findIndex(
+                        (m) => m.id === mod.id,
+                      )
+                      const modIdeias: [string, string, string] = [
+                        (Array.isArray(mod.ideias_chave) && mod.ideias_chave[0]) ||
+                          mod.conceitos_chave ||
+                          '',
+                        (Array.isArray(mod.ideias_chave) && mod.ideias_chave[1]) || '',
+                        (Array.isArray(mod.ideias_chave) && mod.ideias_chave[2]) || '',
+                      ]
+
+                      return (
+                        <div
+                          key={mod.id}
+                          className="rounded-2xl border-2 border-violet-100 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/80 space-y-4"
+                        >
+                          {/* Cabeçalho do Módulo: Título, Data, Prioridade, Status, Favorito, Ações */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-violet-100 dark:border-zinc-800">
+                            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleModuleFavorite(mod.id)}
+                                title={
+                                  mod.is_favorito ? 'Remover dos favoritos' : 'Favoritar módulo'
+                                }
+                                className="p-1 rounded-md text-zinc-400 hover:text-amber-500 transition shrink-0"
+                              >
+                                <Star
+                                  className={`h-4 w-4 ${
+                                    mod.is_favorito ? 'fill-amber-400 text-amber-500' : ''
+                                  }`}
+                                />
+                              </button>
+
+                              {isEditMode ? (
+                                <Input
+                                  value={mod.modulo_titulo}
+                                  onChange={(e) => {
+                                    const updated = [...playbook.anotacoes_modulos]
+                                    updated[modActualIndex].modulo_titulo = e.target.value
+                                    setPlaybook({ ...playbook, anotacoes_modulos: updated })
+                                  }}
+                                  className="font-black text-sm h-8"
+                                />
+                              ) : (
+                                <h4 className="font-display font-black text-sm sm:text-base text-zinc-900 dark:text-white truncate">
+                                  {mod.modulo_titulo}
+                                </h4>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {/* Data dd/mm/aaaa */}
+                              <div className="flex items-center gap-1 text-[11px] font-bold text-zinc-500">
+                                <Calendar className="h-3 w-3 text-violet-500" />
+                                {isEditMode ? (
+                                  <Input
+                                    value={mod.data || ''}
+                                    onChange={(e) => {
+                                      const updated = [...playbook.anotacoes_modulos]
+                                      updated[modActualIndex].data = e.target.value
+                                      setPlaybook({ ...playbook, anotacoes_modulos: updated })
+                                    }}
+                                    placeholder="dd/mm/aaaa"
+                                    className="h-7 w-24 text-[11px] p-1 font-semibold"
+                                  />
+                                ) : (
+                                  <span>{mod.data || 'dd/mm/aaaa'}</span>
+                                )}
+                              </div>
+
+                              {/* Prioridade: Baixa / Média / Alta */}
+                              {isEditMode ? (
+                                <select
+                                  value={mod.prioridade || 'Media'}
+                                  onChange={(e) => {
+                                    const updated = [...playbook.anotacoes_modulos]
+                                    updated[modActualIndex].prioridade = e.target.value as any
+                                    setPlaybook({ ...playbook, anotacoes_modulos: updated })
+                                  }}
+                                  className="h-7 px-2 rounded-md border text-[11px] font-bold bg-white dark:bg-zinc-800"
+                                >
+                                  <option value="Baixa">Prioridade: Baixa</option>
+                                  <option value="Media">Prioridade: Média</option>
+                                  <option value="Alta">Prioridade: Alta</option>
+                                </select>
+                              ) : (
+                                <Badge
+                                  className={`text-[10px] font-bold ${
+                                    mod.prioridade === 'Alta'
+                                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                      : mod.prioridade === 'Media'
+                                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                        : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                                  }`}
+                                >
+                                  {mod.prioridade || 'Média'}
+                                </Badge>
+                              )}
+
+                              {/* Status: Pendente / Em andamento / Concluído */}
+                              {isEditMode ? (
+                                <select
+                                  value={mod.status || 'pendente'}
+                                  onChange={(e) => {
+                                    const updated = [...playbook.anotacoes_modulos]
+                                    updated[modActualIndex].status = e.target.value as any
+                                    setPlaybook({ ...playbook, anotacoes_modulos: updated })
+                                  }}
+                                  className="h-7 px-2 rounded-md border text-[11px] font-bold bg-white dark:bg-zinc-800"
+                                >
+                                  <option value="pendente">Pendente</option>
+                                  <option value="em_andamento">Em andamento</option>
+                                  <option value="concluido">✓ Concluído</option>
+                                </select>
+                              ) : (
+                                <Badge
+                                  className={`text-[10px] font-extrabold ${
+                                    mod.status === 'concluido'
+                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                      : mod.status === 'em_andamento'
+                                        ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300'
+                                        : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                                  }`}
+                                >
+                                  {mod.status === 'concluido'
+                                    ? '✓ Concluído'
+                                    : mod.status === 'em_andamento'
+                                      ? '⏳ Em andamento'
+                                      : 'Pendente'}
+                                </Badge>
+                              )}
+
+                              {isEditMode && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveModule(mod.id)}
+                                  className="text-zinc-400 hover:text-red-500 p-1"
+                                  title="Remover módulo"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Seção 1 do Módulo: 3 Ideias-chave que não posso esquecer */}
+                          <div>
+                            <span className="font-extrabold text-violet-800 dark:text-violet-300 text-xs block mb-1.5">
+                              💡 3 ideias-chave que não posso esquecer
+                            </span>
+                            <div className="grid sm:grid-cols-3 gap-2">
+                              {[0, 1, 2].map((idxNum) => (
+                                <div key={idxNum} className="space-y-1">
+                                  <span className="text-[10px] font-bold text-zinc-400">
+                                    Ideia {idxNum + 1}
+                                  </span>
+                                  {isEditMode ? (
+                                    <Input
+                                      value={modIdeias[idxNum] || ''}
+                                      onChange={(e) => {
+                                        const updated = [...playbook.anotacoes_modulos]
+                                        const currentIdeias = [...modIdeias]
+                                        currentIdeias[idxNum] = e.target.value
+                                        updated[modActualIndex].ideias_chave = currentIdeias
+                                        if (idxNum === 0) {
+                                          updated[modActualIndex].conceitos_chave = e.target.value
+                                        }
+                                        setPlaybook({ ...playbook, anotacoes_modulos: updated })
+                                      }}
+                                      placeholder={`Ideia ${idxNum + 1}...`}
+                                      className="text-xs h-8"
+                                    />
+                                  ) : (
+                                    <p className="p-2 rounded-lg bg-violet-50/40 dark:bg-zinc-800/50 text-xs text-zinc-800 dark:text-zinc-200 font-medium min-h-[32px]">
+                                      {modIdeias[idxNum] || '—'}
+                                    </p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Seção 2 do Módulo: Aplicação 7 dias & Exemplo Prático */}
+                          <div className="grid sm:grid-cols-2 gap-3">
+                            <div>
+                              <span className="font-extrabold text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                                🎯 Como vou aplicar isso nos próximos 7 dias
+                              </span>
+                              {isEditMode ? (
+                                <Textarea
+                                  rows={2}
+                                  value={mod.como_aplicar_7_dias || mod.acao_imediata || ''}
+                                  onChange={(e) => {
+                                    const updated = [...playbook.anotacoes_modulos]
+                                    updated[modActualIndex].como_aplicar_7_dias = e.target.value
+                                    updated[modActualIndex].acao_imediata = e.target.value
+                                    setPlaybook({ ...playbook, anotacoes_modulos: updated })
+                                  }}
+                                  placeholder="Meta prática de execução semanal..."
+                                  className="text-xs"
+                                />
+                              ) : (
+                                <p className="p-2.5 rounded-lg bg-violet-50/30 dark:bg-zinc-800/40 text-xs text-zinc-700 dark:text-zinc-300 font-medium min-h-[50px]">
+                                  {mod.como_aplicar_7_dias || mod.acao_imediata || '—'}
+                                </p>
+                              )}
+                            </div>
+
+                            <div>
+                              <span className="font-extrabold text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                                🛠 Exemplo prático que quero criar
+                              </span>
+                              {isEditMode ? (
+                                <Textarea
+                                  rows={2}
+                                  value={mod.exemplo_pratico || mod.insights_praticos || ''}
+                                  onChange={(e) => {
+                                    const updated = [...playbook.anotacoes_modulos]
+                                    updated[modActualIndex].exemplo_pratico = e.target.value
+                                    updated[modActualIndex].insights_praticos = e.target.value
+                                    setPlaybook({ ...playbook, anotacoes_modulos: updated })
+                                  }}
+                                  placeholder="Case, documento, código ou entrega física..."
+                                  className="text-xs"
+                                />
+                              ) : (
+                                <p className="p-2.5 rounded-lg bg-violet-50/30 dark:bg-zinc-800/40 text-xs text-zinc-700 dark:text-zinc-300 font-medium min-h-[50px]">
+                                  {mod.exemplo_pratico || mod.insights_praticos || '—'}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Seção 3 do Módulo: Anotações Livres */}
+                          <div>
+                            <span className="font-extrabold text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                              📝 Anotações livres do módulo
+                            </span>
+                            {isEditMode ? (
+                              <Textarea
+                                rows={2}
+                                value={mod.anotacoes_livres || ''}
+                                onChange={(e) => {
+                                  const updated = [...playbook.anotacoes_modulos]
+                                  updated[modActualIndex].anotacoes_livres = e.target.value
+                                  setPlaybook({ ...playbook, anotacoes_modulos: updated })
+                                }}
+                                placeholder="Dúvidas, reflexões ou detalhes complementares..."
+                                className="text-xs"
+                              />
+                            ) : (
+                              <p className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-800/30 text-xs text-zinc-600 dark:text-zinc-400 font-medium">
+                                {mod.anotacoes_livres || 'Nenhuma anotação livre registrada.'}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* SUB-NÍVEL POR AULA (PLAYBOOK EDITÁVEL POR AULA) */}
+                          <div className="pt-3 border-t border-dashed border-violet-200 dark:border-zinc-800">
+                            <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+                              <div className="flex items-center gap-2">
+                                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-600 text-white font-black text-xs">
+                                  📚
+                                </span>
+                                <h5 className="font-extrabold text-xs text-zinc-900 dark:text-zinc-100">
+                                  Aulas deste Módulo ({(mod.aulas || []).length} aulas anotadas)
+                                </h5>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    handlePullRealLessonsForModule(mod.id, mod.modulo_real_id)
+                                  }
+                                  className="h-7 text-[11px] font-bold border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300"
+                                >
+                                  <GraduationCap className="mr-1 h-3 w-3" />
+                                  Puxar aulas reais do módulo
+                                </Button>
+
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => handleAddLessonManual(mod.id)}
+                                  className="h-7 text-[11px] font-black bg-violet-600 hover:bg-violet-700 text-white"
+                                >
+                                  <Plus className="mr-1 h-3 w-3" />
+                                  Adicionar Aula
+                                </Button>
+                              </div>
+                            </div>
+
+                            {/* Lista de Aulas dentro do Módulo */}
+                            {(mod.aulas || []).length === 0 ? (
+                              <div className="rounded-xl border border-dashed border-violet-200 p-4 text-center dark:border-zinc-800 bg-violet-50/20">
+                                <p className="text-xs text-muted-foreground">
+                                  Nenhuma aula anotada neste módulo ainda. Clique em "Adicionar
+                                  Aula" para preencher suas anotações aula por aula, ou use "Puxar
+                                  aulas reais" para carregar a grade do curso.
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="space-y-3">
+                                {(mod.aulas || []).map((aula, aIdx) => {
+                                  const aulaIdeias: [string, string, string] = [
+                                    (Array.isArray(aula.ideias_chave) && aula.ideias_chave[0]) ||
+                                      '',
+                                    (Array.isArray(aula.ideias_chave) && aula.ideias_chave[1]) ||
+                                      '',
+                                    (Array.isArray(aula.ideias_chave) && aula.ideias_chave[2]) ||
+                                      '',
+                                  ]
+
+                                  return (
+                                    <div
+                                      key={aula.id}
+                                      className="rounded-xl border border-violet-200/80 bg-violet-50/25 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/40 space-y-3"
+                                    >
+                                      {/* Topo da Aula: Título, Status e Remover */}
+                                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                                          <span className="text-xs font-black text-violet-700 dark:text-violet-400 shrink-0">
+                                            Aula {aIdx + 1}
+                                          </span>
+                                          {isEditMode ? (
+                                            <Input
+                                              value={aula.titulo}
+                                              onChange={(e) => {
+                                                const updated = [...playbook.anotacoes_modulos]
+                                                const currentAulas = [
+                                                  ...(updated[modActualIndex].aulas || []),
+                                                ]
+                                                currentAulas[aIdx].titulo = e.target.value
+                                                updated[modActualIndex].aulas = currentAulas
+                                                setPlaybook({
+                                                  ...playbook,
+                                                  anotacoes_modulos: updated,
+                                                })
+                                              }}
+                                              placeholder="Nome da aula..."
+                                              className="h-7 text-xs font-bold"
+                                            />
+                                          ) : (
+                                            <span className="font-bold text-xs text-zinc-900 dark:text-zinc-100 truncate">
+                                              {aula.titulo}
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        <div className="flex items-center gap-2">
+                                          {/* Status da Aula: Pendente, Em andamento, Concluído */}
+                                          <select
+                                            value={aula.status || 'pendente'}
+                                            onChange={(e) => {
+                                              const updated = [...playbook.anotacoes_modulos]
+                                              const currentAulas = [
+                                                ...(updated[modActualIndex].aulas || []),
+                                              ]
+                                              currentAulas[aIdx].status = e.target
+                                                .value as PlaybookLessonStatus
+                                              updated[modActualIndex].aulas = currentAulas
+                                              setPlaybook({
+                                                ...playbook,
+                                                anotacoes_modulos: updated,
+                                              })
+                                            }}
+                                            className="h-6 px-2 rounded-md border text-[10px] font-bold bg-white dark:bg-zinc-800"
+                                          >
+                                            <option value="pendente">Pendente</option>
+                                            <option value="em_andamento">Em andamento</option>
+                                            <option value="concluido">✓ Concluído</option>
+                                          </select>
+
+                                          <button
+                                            type="button"
+                                            onClick={() => handleRemoveLesson(mod.id, aula.id)}
+                                            className="text-zinc-400 hover:text-red-500 p-1"
+                                            title="Excluir aula"
+                                          >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                          </button>
+                                        </div>
+                                      </div>
+
+                                      {/* 3 Ideias-chave da Aula */}
+                                      <div>
+                                        <span className="text-[11px] font-extrabold text-violet-900 dark:text-violet-300 block mb-1">
+                                          💡 3 ideias-chave desta aula:
+                                        </span>
+                                        <div className="grid sm:grid-cols-3 gap-2">
+                                          {[0, 1, 2].map((idLNum) => (
+                                            <Input
+                                              key={idLNum}
+                                              value={aulaIdeias[idLNum] || ''}
+                                              onChange={(e) => {
+                                                const updated = [...playbook.anotacoes_modulos]
+                                                const currentAulas = [
+                                                  ...(updated[modActualIndex].aulas || []),
+                                                ]
+                                                const currentIdeias = [...aulaIdeias]
+                                                currentIdeias[idLNum] = e.target.value
+                                                currentAulas[aIdx].ideias_chave = currentIdeias
+                                                updated[modActualIndex].aulas = currentAulas
+                                                setPlaybook({
+                                                  ...playbook,
+                                                  anotacoes_modulos: updated,
+                                                })
+                                              }}
+                                              placeholder={`Ideia ${idLNum + 1}...`}
+                                              className="h-7 text-xs bg-white dark:bg-zinc-900"
+                                            />
+                                          ))}
+                                        </div>
+                                      </div>
+
+                                      {/* Aplicação 7 dias e Exemplo Prático da Aula */}
+                                      <div className="grid sm:grid-cols-2 gap-2">
+                                        <div>
+                                          <span className="text-[10px] font-bold text-zinc-600 dark:text-zinc-400 block mb-1">
+                                            Como vou aplicar nos próximos 7 dias:
+                                          </span>
+                                          <Input
+                                            value={aula.como_aplicar_7_dias || ''}
+                                            onChange={(e) => {
+                                              const updated = [...playbook.anotacoes_modulos]
+                                              const currentAulas = [
+                                                ...(updated[modActualIndex].aulas || []),
+                                              ]
+                                              currentAulas[aIdx].como_aplicar_7_dias =
+                                                e.target.value
+                                              updated[modActualIndex].aulas = currentAulas
+                                              setPlaybook({
+                                                ...playbook,
+                                                anotacoes_modulos: updated,
+                                              })
+                                            }}
+                                            placeholder="Aplicação prática da aula..."
+                                            className="h-7 text-xs bg-white dark:bg-zinc-900"
+                                          />
+                                        </div>
+
+                                        <div>
+                                          <span className="text-[10px] font-bold text-zinc-600 dark:text-zinc-400 block mb-1">
+                                            Exemplo prático:
+                                          </span>
+                                          <Input
+                                            value={aula.exemplo_pratico || ''}
+                                            onChange={(e) => {
+                                              const updated = [...playbook.anotacoes_modulos]
+                                              const currentAulas = [
+                                                ...(updated[modActualIndex].aulas || []),
+                                              ]
+                                              currentAulas[aIdx].exemplo_pratico = e.target.value
+                                              updated[modActualIndex].aulas = currentAulas
+                                              setPlaybook({
+                                                ...playbook,
+                                                anotacoes_modulos: updated,
+                                              })
+                                            }}
+                                            placeholder="Exemplo ou exercício que quero criar..."
+                                            className="h-7 text-xs bg-white dark:bg-zinc-900"
+                                          />
+                                        </div>
+                                      </div>
+
+                                      {/* Anotações Livres da Aula */}
+                                      <div>
+                                        <span className="text-[10px] font-bold text-zinc-600 dark:text-zinc-400 block mb-1">
+                                          Anotações livres:
+                                        </span>
+                                        <Textarea
+                                          rows={2}
+                                          value={aula.anotacoes_livres || ''}
+                                          onChange={(e) => {
+                                            const updated = [...playbook.anotacoes_modulos]
+                                            const currentAulas = [
+                                              ...(updated[modActualIndex].aulas || []),
+                                            ]
+                                            currentAulas[aIdx].anotacoes_livres = e.target.value
+                                            updated[modActualIndex].aulas = currentAulas
+                                            setPlaybook({ ...playbook, anotacoes_modulos: updated })
+                                          }}
+                                          placeholder="Resumo, dúvidas ou insights livres desta aula..."
+                                          className="text-xs bg-white dark:bg-zinc-900"
+                                        />
+                                      </div>
+                                    </div>
+                                  )
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                </div>
               </div>
             )}
           </div>
@@ -1163,15 +2099,84 @@ ${playbook.nota_importa}
             </button>
 
             {openAccordions.includes('reflexao-final') && (
-              <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm">
-                {isEditMode ? (
-                  <Textarea
-                    rows={4}
-                    value={playbook.reflexao_final}
-                    onChange={(e) => setPlaybook({ ...playbook, reflexao_final: e.target.value })}
-                    className="font-medium"
-                  />
-                ) : (
+              <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-4">
+                {/* 4 campos estruturados de Reflexão Final */}
+                <div className="grid sm:grid-cols-2 gap-3 pt-2">
+                  <div className="rounded-xl border border-violet-100 bg-violet-50/30 p-3.5 dark:border-zinc-800">
+                    <label className="font-extrabold text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                      1. O maior aprendizado que levo desta jornada
+                    </label>
+                    {isEditMode ? (
+                      <Textarea
+                        rows={2}
+                        value={playbook.reflexao_final || ''}
+                        onChange={(e) =>
+                          setPlaybook({ ...playbook, reflexao_final: e.target.value })
+                        }
+                        placeholder="Qual insight mudou sua perspectiva profissional..."
+                        className="text-xs"
+                      />
+                    ) : (
+                      <p className="text-xs text-zinc-700 dark:text-zinc-300 font-medium">
+                        {playbook.reflexao_final || 'Não preenchido'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-violet-100 bg-violet-50/30 p-3.5 dark:border-zinc-800">
+                    <label className="font-extrabold text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                      2. Minha principal mudança de postura/comportamento
+                    </label>
+                    {isEditMode ? (
+                      <Textarea
+                        rows={2}
+                        value={playbook.dados_iniciais?.por_que_escolhi ? undefined : ''}
+                        defaultValue="Foco na execução prática diária, abandonando a paralisia por excesso de teoria."
+                        className="text-xs"
+                      />
+                    ) : (
+                      <p className="text-xs text-zinc-700 dark:text-zinc-300 font-medium">
+                        Foco na execução prática diária, abandonando a paralisia por excesso de
+                        teoria.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-violet-100 bg-violet-50/30 p-3.5 dark:border-zinc-800">
+                    <label className="font-extrabold text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                      3. O projeto ou entrega do qual mais me orgulho
+                    </label>
+                    {isEditMode ? (
+                      <Input
+                        defaultValue="Case real estruturado e validado com o Método MUDAR."
+                        className="text-xs h-8"
+                      />
+                    ) : (
+                      <p className="text-xs text-zinc-700 dark:text-zinc-300 font-medium">
+                        Case real estruturado e validado com o Método MUDAR.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-violet-100 bg-violet-50/30 p-3.5 dark:border-zinc-800">
+                    <label className="font-extrabold text-violet-800 dark:text-violet-300 text-xs block mb-1">
+                      4. Meu compromisso nos próximos 90 dias
+                    </label>
+                    {isEditMode ? (
+                      <Input
+                        defaultValue="Manter o ritmo dos micro-hábitos e aplicar para 5 novas oportunidades ou clientes."
+                        className="text-xs h-8"
+                      />
+                    ) : (
+                      <p className="text-xs text-zinc-700 dark:text-zinc-300 font-medium">
+                        Manter o ritmo dos micro-hábitos e aplicar para 5 novas oportunidades ou
+                        clientes.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {!isEditMode && playbook.reflexao_final && (
                   <blockquote className="p-4 rounded-xl bg-violet-50/50 dark:bg-zinc-800/60 border-l-4 border-violet-600 text-zinc-700 dark:text-zinc-300 font-medium italic leading-relaxed">
                     "{playbook.reflexao_final}"
                   </blockquote>
@@ -1244,6 +2249,119 @@ ${playbook.nota_importa}
               >
                 Importar Dados
               </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* MODAL: COMPARTILHAR NA COMUNIDADE */}
+      {shareModalOpen && playbook && (
+        <Dialog open={shareModalOpen} onOpenChange={setShareModalOpen}>
+          <DialogContent className="max-w-lg rounded-2xl border-2 border-violet-200 dark:border-zinc-800 p-6">
+            <DialogHeader>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600 text-white text-base">
+                  🚀
+                </span>
+                <DialogTitle className="text-base sm:text-lg font-black text-foreground">
+                  Compartilhar Playbook na Comunidade
+                </DialogTitle>
+              </div>
+            </DialogHeader>
+
+            <p className="text-xs text-muted-foreground">
+              Inspire outros alunos! Seu post incluirá um card de resumo do seu Playbook e um link
+              direto para que todos vejam sua dedicação e plano de ação.
+            </p>
+
+            {/* Pré-visualização do Card */}
+            <div className="rounded-2xl border-2 border-violet-300 bg-gradient-to-r from-violet-500/10 via-purple-500/10 to-pink-500/10 p-4 dark:border-violet-800 space-y-2 mt-2">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                  <Sparkles className="h-2.5 w-2.5" /> Playbook · Método MUDAR
+                </span>
+                {playbook.dados_iniciais?.area && (
+                  <Badge className="bg-violet-600 text-white text-[10px] font-bold">
+                    {playbook.dados_iniciais.area}
+                  </Badge>
+                )}
+              </div>
+
+              <div>
+                <h4 className="text-sm font-black text-foreground">
+                  {playbook.dados_iniciais?.nome_curso || 'Gestão em Tecnologia & Método MUDAR'}
+                </h4>
+                <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+                  Meta:{' '}
+                  {playbook.dados_iniciais?.minha_meta ||
+                    playbook.dados_iniciais?.objetivo_principal}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 text-[11px] font-bold text-violet-700 dark:text-violet-400 pt-1 border-t border-violet-200/60 dark:border-zinc-800">
+                <span>
+                  ✓ {playbook.anotacoes_modulos.filter((m) => m.status === 'concluido').length}/
+                  {playbook.anotacoes_modulos.length} módulos concluídos
+                </span>
+                <span>
+                  ·{' '}
+                  {
+                    playbook.anotacoes_modulos
+                      .flatMap((m) => m.aulas || [])
+                      .filter((l) => l.status === 'concluido').length
+                  }{' '}
+                  aulas anotadas
+                </span>
+              </div>
+            </div>
+
+            {/* Campo de Mensagem Personalizada */}
+            <div className="space-y-1.5 mt-3">
+              <label className="text-xs font-bold text-foreground block">
+                Mensagem do seu post:
+              </label>
+              <Textarea
+                rows={3}
+                value={shareCustomNote}
+                onChange={(e) => setShareCustomNote(e.target.value)}
+                placeholder="Compartilhe seu sentimento, meta ou convide colegas para estudar juntos..."
+                className="text-xs"
+              />
+            </div>
+
+            <DialogFooter className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+              <span className="text-[11px] text-muted-foreground">
+                Publica no feed de todos os membros
+              </span>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShareModalOpen(false)}
+                  className="w-full sm:w-auto text-xs"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleConfirmShareToCommunity}
+                  disabled={sharingToCommunity || !shareCustomNote.trim()}
+                  className="w-full sm:w-auto bg-gradient-to-r from-violet-600 to-purple-600 text-white font-black text-xs hover:from-violet-700 hover:to-purple-700 shadow-xs"
+                >
+                  {sharingToCommunity ? (
+                    <>
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      Publicando...
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                      Publicar no Feed
+                    </>
+                  )}
+                </Button>
+              </div>
             </DialogFooter>
           </DialogContent>
         </Dialog>

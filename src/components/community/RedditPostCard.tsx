@@ -672,6 +672,11 @@ export function RedditPostCard({
                   <Swords className="h-2.5 w-2.5" /> Duelo
                 </span>
               )}
+              {post.post_type === 'playbook' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                  <Sparkles className="h-2.5 w-2.5" /> Playbook
+                </span>
+              )}
             </div>
           </div>
 
@@ -952,6 +957,57 @@ export function RedditPostCard({
                 className="text-xs font-bold text-[#7C3AED] hover:underline"
               >
                 Ver Duelo →
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Card Especial de Playbook */}
+        {post.post_type === 'playbook' && (
+          <div className="mt-3 rounded-2xl border-2 border-violet-300 bg-gradient-to-r from-violet-500/10 via-purple-500/10 to-pink-500/10 p-4 dark:border-violet-800">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white shadow-md text-xl">
+                  📖
+                </span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black text-foreground">
+                      Playbook · Método MUDAR
+                    </span>
+                    {post.playbook_summary?.area && (
+                      <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                        {post.playbook_summary.area}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs font-medium text-muted-foreground mt-0.5">
+                    {post.playbook_summary?.course_name || 'Plano de Estudos & Ação Prática'}
+                  </p>
+                  {(post.playbook_summary?.completed_modules !== undefined ||
+                    post.playbook_summary?.completed_lessons !== undefined) && (
+                    <div className="flex items-center gap-2 text-[11px] text-violet-700 dark:text-violet-400 font-bold mt-1">
+                      {post.playbook_summary?.completed_modules !== undefined && (
+                        <span>
+                          ✓ {post.playbook_summary.completed_modules}/
+                          {post.playbook_summary.total_modules || 4} módulos
+                        </span>
+                      )}
+                      {post.playbook_summary?.completed_lessons !== undefined && (
+                        <span>
+                          · {post.playbook_summary.completed_lessons}/
+                          {post.playbook_summary.total_lessons || 0} aulas anotadas
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <Link
+                to="/aluno/playbook"
+                className="rounded-full bg-violet-600 hover:bg-violet-700 px-4 py-1.5 text-xs font-black text-white shadow-xs transition shrink-0"
+              >
+                Abrir Playbook →
               </Link>
             </div>
           </div>

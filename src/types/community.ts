@@ -384,7 +384,17 @@ export type PostRecord = RecordModel & {
   likes_count: number
   shares_count?: number
   status?: PostStatus
-  post_type?: 'regular' | 'certificate' | 'duel'
+  post_type?: 'regular' | 'certificate' | 'duel' | 'playbook'
+  playbook_summary?: {
+    course_name?: string
+    area?: string
+    goal?: string
+    completed_modules?: number
+    total_modules?: number
+    completed_lessons?: number
+    total_lessons?: number
+    playbook_id?: string
+  }
   certificate?: string
   certificate_code?: string
   certificate_track?: string

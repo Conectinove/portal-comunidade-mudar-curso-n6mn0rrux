@@ -470,7 +470,17 @@ export async function createPost(
   image?: File,
   requireApproval?: boolean,
   extra?: {
-    post_type?: 'regular' | 'certificate' | 'duel'
+    post_type?: 'regular' | 'certificate' | 'duel' | 'playbook'
+    playbook_summary?: {
+      course_name?: string
+      area?: string
+      goal?: string
+      completed_modules?: number
+      total_modules?: number
+      completed_lessons?: number
+      total_lessons?: number
+      playbook_id?: string
+    }
     certificate?: string
     certificate_code?: string
     certificate_track?: string
@@ -510,6 +520,8 @@ export async function createPost(
     data.append('status', requireApproval ? 'pendente' : 'publicado')
   }
   if (extra?.post_type) data.append('post_type', extra.post_type)
+  if (extra?.playbook_summary)
+    data.append('playbook_summary', JSON.stringify(extra.playbook_summary))
   if (extra?.certificate) data.append('certificate', extra.certificate)
   if (extra?.certificate_code) data.append('certificate_code', extra.certificate_code)
   if (extra?.certificate_track) data.append('certificate_track', extra.certificate_track)
