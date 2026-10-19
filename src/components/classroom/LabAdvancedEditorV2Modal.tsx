@@ -42,14 +42,23 @@ import {
   Layout,
   ExternalLink,
   ImageIcon,
+  Search,
+  Printer,
+  Copy,
+  Scissors,
+  ClipboardPaste,
+  FileCode,
+  Replace,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { saveLabPracticeMaterial, LabPracticeMaterialRecord } from '@/services/labConfig'
 import { listLessonTemplates, LessonTemplateRecord } from '@/services/templatesService'
 import type { LessonQuizConfig, LessonLabConfig } from '@/types/community'
+import { WORD_TEMPLATES, WordTemplate } from '@/data/wordTemplates'
 import {
   EditorTemplatesGalleryModal,
   EditorAiAssistantModal,
@@ -313,9 +322,17 @@ export function LabAdvancedEditorV2Modal({
   const [minAccuracy, setMinAccuracy] = useState(90)
   const [isSaving, setIsSaving] = useState(false)
 
-  // Histórico de desfazer/refazer
+  // Histórico de desfazer/refazer em ref para não perder referências em atalhos
   const [history, setHistory] = useState<string[]>([initialContent])
   const [historyIndex, setHistoryIndex] = useState(0)
+  const historyRef = useRef<string[]>([initialContent])
+  const historyIndexRef = useRef<number>(0)
+
+  // Painel Localizar & Substituir
+  const [showFindReplace, setShowFindReplace] = useState(false)
+  const [findQuery, setFindQuery] = useState('')
+  const [replaceQuery, setReplaceQuery] = useState('')
+  const [findMatchCase, setFindMatchCase] = useState(false)
 
   // Estado dos dados complementares do material
   const [quizConfig, setQuizConfig] = useState<LessonQuizConfig | undefined>(undefined)
@@ -355,12 +372,37 @@ export function LabAdvancedEditorV2Modal({
     }
   }, [open])
 
+  // Aplicar modelo com confirmação de substituição se o documento não estiver vazio
+  const handleSelectTemplate = (tpl: {
+    title: string
+    content: string
+    context?: LabContextTab
+    category?: string
+  }) => {
+    const isNotEmpty = content.trim().length > 0
+    if (isNotEmpty) {
+      const confirmed = window.confirm(
+        'Substituir o conteúdo atual do documento pelo modelo selecionado? Alterações não salvas serão substituídas.',
+      )
+      if (!confirmed) return
+    }
+
+    setProjectName(tpl.title)
+    updateContentWithHistory(tpl.content)
+    if (tpl.context) {
+      handleSelectContext(tpl.context)
+    }
+    toast.success(`Modelo "${tpl.title}" aplicado no editor!`)
+  }
+
   useEffect(() => {
     if (initialTitle) setProjectName(initialTitle)
     if (initialContent) {
       setContent(initialContent)
       setHistory([initialContent])
       setHistoryIndex(0)
+      historyRef.current = [initialContent]
+      historyIndexRef.current = 0
     }
   }, [initialTitle, initialContent, open])
 
@@ -393,36 +435,415 @@ export function LabAdvancedEditorV2Modal({
     }
   }
 
-  // Atualiza histórico ao alterar conteúdo
+  // Atualiza histórico ao alterar conteúdo com sincronização de ref
   const updateContentWithHistory = (newVal: string) => {
     setContent(newVal)
-    const newHist = history.slice(0, historyIndex + 1)
+    const currentIdx = historyIndexRef.current
+    const newHist = historyRef.current.slice(0, currentIdx + 1)
     newHist.push(newVal)
     if (newHist.length > 50) newHist.shift()
+    const nextIdx = newHist.length - 1
+    historyRef.current = newHist
+    historyIndexRef.current = nextIdx
     setHistory(newHist)
-    setHistoryIndex(newHist.length - 1)
+    setHistoryIndex(nextIdx)
   }
 
   const handleUndo = () => {
-    if (historyIndex > 0) {
-      const nextIdx = historyIndex - 1
+    const currentIdx = historyIndexRef.current
+    if (currentIdx > 0) {
+      const nextIdx = currentIdx - 1
+      historyIndexRef.current = nextIdx
       setHistoryIndex(nextIdx)
-      setContent(history[nextIdx])
-      toast.info('Ação desfeita.')
+      const prevVal = historyRef.current[nextIdx]
+      setContent(prevVal)
+      toast.info('Ação desfeita (Ctrl+Z).')
     } else {
       toast.info('Nada para desfazer.')
     }
   }
 
   const handleRedo = () => {
-    if (historyIndex < history.length - 1) {
-      const nextIdx = historyIndex + 1
+    const currentIdx = historyIndexRef.current
+    if (currentIdx < historyRef.current.length - 1) {
+      const nextIdx = currentIdx + 1
+      historyIndexRef.current = nextIdx
       setHistoryIndex(nextIdx)
-      setContent(history[nextIdx])
-      toast.info('Ação refeita.')
+      const nextVal = historyRef.current[nextIdx]
+      setContent(nextVal)
+      toast.info('Ação refeita (Ctrl+Y).')
     } else {
       toast.info('Nada para refazer.')
     }
+  }
+
+  // Atalhos de teclado (Ctrl+Z / Ctrl+Y / Ctrl+F / Ctrl+P) dentro do modal
+  useEffect(() => {
+    if (!open) return
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignora se estiver fora do modal
+      const isCtrlOrMeta = e.ctrlKey || e.metaKey
+
+      if (isCtrlOrMeta && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        handleUndo()
+        return
+      }
+
+      if (
+        (isCtrlOrMeta && e.key.toLowerCase() === 'y') ||
+        (isCtrlOrMeta && e.shiftKey && e.key.toLowerCase() === 'z')
+      ) {
+        e.preventDefault()
+        handleRedo()
+        return
+      }
+
+      if (isCtrlOrMeta && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        setShowFindReplace(true)
+        return
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [open])
+
+  // Ações da Área de Transferência: Copiar, Colar, Recortar
+  const handleCopy = async () => {
+    const el = editorRef.current
+    let textToCopy = ''
+    if (el && el.selectionStart !== el.selectionEnd) {
+      textToCopy = content.substring(el.selectionStart, el.selectionEnd)
+    } else {
+      textToCopy = content
+    }
+
+    if (!textToCopy) {
+      toast.info('Nenhum texto para copiar.')
+      return
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(textToCopy)
+        toast.success(
+          el && el.selectionStart !== el.selectionEnd
+            ? 'Trecho selecionado copiado!'
+            : 'Documento completo copiado!',
+        )
+      } else {
+        // Fallback document.execCommand
+        const textarea = document.createElement('textarea')
+        textarea.value = textToCopy
+        document.body.appendChild(textarea)
+        textarea.select()
+        document.execCommand('copy')
+        document.body.removeChild(textarea)
+        toast.success('Texto copiado com sucesso!')
+      }
+    } catch {
+      toast.error('Não foi possível acessar a área de transferência.')
+    }
+  }
+
+  const handleCut = async () => {
+    const el = editorRef.current
+    if (!el || el.selectionStart === el.selectionEnd) {
+      toast.info('Selecione um trecho de texto para recortar.')
+      return
+    }
+
+    const start = el.selectionStart
+    const end = el.selectionEnd
+    const selectedText = content.substring(start, end)
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(selectedText)
+      } else {
+        const textarea = document.createElement('textarea')
+        textarea.value = selectedText
+        document.body.appendChild(textarea)
+        textarea.select()
+        document.execCommand('copy')
+        document.body.removeChild(textarea)
+      }
+
+      const nextContent = content.substring(0, start) + content.substring(end)
+      updateContentWithHistory(nextContent)
+      setTimeout(() => {
+        el.focus()
+        el.setSelectionRange(start, start)
+      }, 50)
+      toast.success('Trecho recortado para a área de transferência!')
+    } catch {
+      toast.error('Não foi possível recortar.')
+    }
+  }
+
+  const handlePaste = async () => {
+    try {
+      let pasteText = ''
+      if (navigator.clipboard?.readText) {
+        pasteText = await navigator.clipboard.readText()
+      } else {
+        toast.info('Use Ctrl+V diretamente no editor para colar da área de transferência.')
+        return
+      }
+
+      if (!pasteText) {
+        toast.info('A área de transferência está vazia.')
+        return
+      }
+
+      insertText(pasteText)
+      toast.success('Texto colado no editor!')
+    } catch {
+      toast.info('Permissão para colar não concedida. Use Ctrl+V no campo de texto.')
+    }
+  }
+
+  // Localizar & Substituir: substituir primeira ocorrência ou todas
+  const handleReplaceAll = () => {
+    if (!findQuery) {
+      toast.error('Digite o texto a ser localizado.')
+      return
+    }
+
+    let regex: RegExp
+    try {
+      const escaped = findQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      regex = new RegExp(escaped, findMatchCase ? 'g' : 'gi')
+    } catch {
+      toast.error('Expressão de busca inválida.')
+      return
+    }
+
+    const matches = content.match(regex)
+    const count = matches ? matches.length : 0
+
+    if (count === 0) {
+      toast.info('Nenhuma ocorrência encontrada para substituição.')
+      return
+    }
+
+    const newContent = content.replace(regex, replaceQuery)
+    updateContentWithHistory(newContent)
+    toast.success(`${count} ocorrência(s) substituída(s) com sucesso!`)
+  }
+
+  const handleReplaceNext = () => {
+    if (!findQuery) {
+      toast.error('Digite o texto a ser localizado.')
+      return
+    }
+
+    let regex: RegExp
+    try {
+      const escaped = findQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      regex = new RegExp(escaped, findMatchCase ? '' : 'i')
+    } catch {
+      toast.error('Expressão de busca inválida.')
+      return
+    }
+
+    const match = regex.exec(content)
+    if (!match) {
+      toast.info('Nenhuma ocorrência encontrada.')
+      return
+    }
+
+    const matchStart = match.index
+    const matchEnd = matchStart + match[0].length
+    const newContent = content.substring(0, matchStart) + replaceQuery + content.substring(matchEnd)
+    updateContentWithHistory(newContent)
+
+    setTimeout(() => {
+      if (editorRef.current) {
+        editorRef.current.focus()
+        const newCursorPos = matchStart + replaceQuery.length
+        editorRef.current.setSelectionRange(newCursorPos, newCursorPos)
+      }
+    }, 50)
+    toast.success('Ocorrência substituída!')
+  }
+
+  // Imprimir documento com CSS @media print
+  const handlePrint = () => {
+    if (!content.trim()) {
+      toast.error('O documento está vazio. Não há conteúdo para imprimir.')
+      return
+    }
+
+    // Cria janela ou iframe dedicado para impressão estilizada e limpa do documento
+    const printWindow = window.open('', '_blank', 'width=800,height=900')
+    if (!printWindow) {
+      // Fallback: window.print() na própria página
+      window.print()
+      return
+    }
+
+    const docHtml = `
+      <!DOCTYPE html>
+      <html lang="pt-BR">
+      <head>
+        <meta charset="UTF-8">
+        <title>${projectName || 'Documento CtLabs'}</title>
+        <style>
+          @page {
+            size: A4;
+            margin: 25mm 20mm 25mm 20mm;
+          }
+          body {
+            font-family: ${fontFamily === 'serif' ? 'Georgia, "Times New Roman", serif' : fontFamily === 'mono' ? 'Consolas, monospace' : 'Inter, system-ui, sans-serif'};
+            font-size: 12pt;
+            line-height: 1.6;
+            color: #111827;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+          }
+          h1.doc-title {
+            font-size: 18pt;
+            font-weight: 800;
+            margin-bottom: 8px;
+            color: #0f172a;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 8px;
+          }
+          .doc-meta {
+            font-size: 9pt;
+            color: #64748b;
+            margin-bottom: 24px;
+          }
+          @media print {
+            body { padding: 0; }
+            .no-print { display: none; }
+          }
+        </style>
+      </head>
+      <body>
+        <h1 class="doc-title">${projectName || 'Documento CtLabs'}</h1>
+        <div class="doc-meta">Contexto: ${activeContext} • Emitido em: ${new Date().toLocaleDateString('pt-BR')} • Portal Comunidade MudarCurso</div>
+        <div>${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+        <script>
+          window.onload = () => {
+            window.print();
+            setTimeout(() => { window.close(); }, 500);
+          };
+        </script>
+      </body>
+      </html>
+    `
+
+    printWindow.document.open()
+    printWindow.document.write(docHtml)
+    printWindow.document.close()
+    toast.success('Diálogo de impressão aberto!')
+  }
+
+  // Exportar HTML (Blob + download .html)
+  const handleExportHtml = () => {
+    if (!content.trim()) {
+      toast.error('O editor está vazio. Digite um conteúdo antes de exportar HTML.')
+      return
+    }
+
+    const safeTitle = projectName.trim() || 'Documento CtLabs'
+    const paragraphs = content
+      .split('\n\n')
+      .map((p) => {
+        const trimmed = p.trim()
+        if (trimmed.startsWith('# ')) {
+          return `<h1>${trimmed.replace(/^#\s+/, '')}</h1>`
+        }
+        if (trimmed.startsWith('## ')) {
+          return `<h2>${trimmed.replace(/^##\s+/, '')}</h2>`
+        }
+        if (trimmed.startsWith('### ')) {
+          return `<h3>${trimmed.replace(/^###\s+/, '')}</h3>`
+        }
+        if (trimmed.startsWith('> ')) {
+          return `<blockquote>${trimmed.replace(/^>\s+/, '')}</blockquote>`
+        }
+        return `<p>${trimmed.replace(/\n/g, '<br/>')}</p>`
+      })
+      .join('\n')
+
+    const htmlContent = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${safeTitle}</title>
+  <style>
+    body {
+      font-family: ${fontFamily === 'serif' ? 'Georgia, "Times New Roman", serif' : fontFamily === 'mono' ? 'Consolas, monospace' : 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'};
+      max-width: 860px;
+      margin: 40px auto;
+      padding: 0 24px;
+      line-height: 1.7;
+      color: #1f2937;
+      background: #ffffff;
+    }
+    header {
+      border-bottom: 2px solid #e5e7eb;
+      padding-bottom: 16px;
+      margin-bottom: 32px;
+    }
+    h1.header-title {
+      font-size: 28px;
+      color: #111827;
+      margin: 0 0 8px 0;
+    }
+    .meta {
+      font-size: 13px;
+      color: #6b7280;
+    }
+    blockquote {
+      border-left: 4px solid #8b5cf6;
+      padding-left: 16px;
+      margin: 16px 0;
+      color: #4b5563;
+      font-style: italic;
+    }
+    p { margin: 16px 0; }
+    h1 { font-size: 24px; margin-top: 28px; }
+    h2 { font-size: 20px; margin-top: 24px; }
+    h3 { font-size: 18px; margin-top: 20px; }
+    @media print {
+      body { margin: 0; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 class="header-title">${safeTitle}</h1>
+    <div class="meta">
+      <strong>Portal Comunidade MudarCurso</strong> • Laboratório CtLabs (${activeContext}) • Data: ${new Date().toLocaleDateString('pt-BR')}
+    </div>
+  </header>
+  <main>
+${paragraphs}
+  </main>
+</body>
+</html>`
+
+    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${safeTitle.toLowerCase().replace(/\s+/g, '_')}.html`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    toast.success('Arquivo HTML (.html) exportado com sucesso! 🌐')
   }
 
   // Inserir trecho ou marcação no editor respeitando a seleção atual
@@ -738,12 +1159,30 @@ export function LabAdvancedEditorV2Modal({
               </button>
               <button
                 type="button"
+                onClick={handlePrint}
+                className="flex items-center gap-1 hover:text-violet-600 transition"
+                title="Imprimir documento (window.print)"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Imprimir</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportHtml}
+                className="flex items-center gap-1 hover:text-violet-600 transition"
+                title="Exportar como HTML (.html)"
+              >
+                <FileCode className="w-3.5 h-3.5" />
+                <span>Exportar HTML</span>
+              </button>
+              <button
+                type="button"
                 onClick={handleExportText}
                 className="flex items-center gap-1 hover:text-violet-600 transition"
                 title="Exportar como texto .txt"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Exportar</span>
+                <span>TXT</span>
               </button>
               <button
                 type="button"
@@ -823,6 +1262,34 @@ export function LabAdvancedEditorV2Modal({
             <div className="flex items-center gap-2">
               <Button
                 type="button"
+                variant={showFindReplace ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setShowFindReplace((prev) => !prev)}
+                className={`rounded-xl h-8 text-xs font-bold gap-1.5 ${
+                  showFindReplace
+                    ? 'bg-violet-600 text-white hover:bg-violet-700'
+                    : 'text-neutral-700 dark:text-neutral-300'
+                }`}
+                title="Localizar e Substituir (Ctrl+F)"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>Localizar & Substituir</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleExportHtml}
+                className="rounded-xl h-8 text-xs font-bold gap-1.5"
+                title="Exportar como página HTML formatada"
+              >
+                <FileCode className="w-3.5 h-3.5 text-blue-600" />
+                <span>Exportar HTML</span>
+              </Button>
+
+              <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleExportFullJson}
@@ -830,7 +1297,7 @@ export function LabAdvancedEditorV2Modal({
                 title="Exportar projeto completo com quiz e configs em JSON"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Exportar</span>
+                <span>JSON</span>
               </Button>
 
               <Button
@@ -887,7 +1354,8 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={handleUndo}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 transition"
+                disabled={historyIndex <= 0}
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed transition"
                 title="Desfazer (Ctrl+Z)"
               >
                 <Undo2 className="w-3.5 h-3.5" />
@@ -895,10 +1363,62 @@ export function LabAdvancedEditorV2Modal({
               <button
                 type="button"
                 onClick={handleRedo}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 transition"
+                disabled={historyIndex >= history.length - 1}
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed transition"
                 title="Refazer (Ctrl+Y)"
               >
                 <Redo2 className="w-3.5 h-3.5" />
+              </button>
+
+              <span className="h-4 w-px bg-neutral-200 dark:bg-neutral-700 mx-1" />
+
+              {/* Botões Copiar / Colar / Recortar funcionais */}
+              <button
+                type="button"
+                onClick={handleCut}
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition"
+                title="Recortar seleção (Ctrl+X)"
+              >
+                <Scissors className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition"
+                title="Copiar texto / seleção (Ctrl+C)"
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handlePaste}
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition"
+                title="Colar texto da área de transferência (Ctrl+V)"
+              >
+                <ClipboardPaste className="w-3.5 h-3.5" />
+              </button>
+
+              <span className="h-4 w-px bg-neutral-200 dark:bg-neutral-700 mx-1" />
+
+              <button
+                type="button"
+                onClick={() => setShowFindReplace((prev) => !prev)}
+                className={`p-1.5 rounded-lg transition ${
+                  showFindReplace
+                    ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 font-bold'
+                    : 'hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300'
+                }`}
+                title="Localizar e Substituir (Ctrl+F)"
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition"
+                title="Imprimir documento (window.print)"
+              >
+                <Printer className="w-3.5 h-3.5" />
               </button>
 
               <span className="h-4 w-px bg-neutral-200 dark:bg-neutral-700 mx-1" />
@@ -1143,6 +1663,79 @@ export function LabAdvancedEditorV2Modal({
             </div>
           </div>
 
+          {/* Painel Expansível de Localizar & Substituir */}
+          {showFindReplace && (
+            <div className="px-5 py-2.5 bg-violet-50/70 dark:bg-violet-950/30 border-b border-violet-200 dark:border-violet-850 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 animate-in fade-in slide-in-from-top-1">
+              <div className="flex flex-wrap items-center gap-2 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <Search className="w-3.5 h-3.5 text-violet-600" />
+                  <Input
+                    placeholder="Localizar no documento..."
+                    value={findQuery}
+                    onChange={(e) => setFindQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleReplaceNext()
+                    }}
+                    className="h-7 text-xs w-48 rounded-lg bg-white dark:bg-neutral-900"
+                    autoFocus
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <Replace className="w-3.5 h-3.5 text-violet-600" />
+                  <Input
+                    placeholder="Substituir por..."
+                    value={replaceQuery}
+                    onChange={(e) => setReplaceQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleReplaceNext()
+                    }}
+                    className="h-7 text-xs w-48 rounded-lg bg-white dark:bg-neutral-900"
+                  />
+                </div>
+
+                <label className="flex items-center gap-1.5 text-[11px] text-neutral-600 dark:text-neutral-400 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={findMatchCase}
+                    onChange={(e) => setFindMatchCase(e.target.checked)}
+                    className="rounded accent-violet-600"
+                  />
+                  <span>Diferenciar Maiúsculas/Minúsculas</span>
+                </label>
+
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleReplaceNext}
+                    className="h-7 px-2.5 text-xs font-semibold rounded-lg bg-white dark:bg-neutral-900"
+                  >
+                    Substituir Próxima
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleReplaceAll}
+                    className="h-7 px-2.5 text-xs font-bold rounded-lg bg-violet-600 hover:bg-violet-700 text-white"
+                  >
+                    Substituir Todas
+                  </Button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowFindReplace(false)}
+                className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-white/60 dark:hover:bg-neutral-800"
+                title="Fechar painel de busca"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Área Principal de Edição com suporte a layout responsivo de dispositivo */}
           <div className="flex-1 p-6 overflow-y-auto bg-neutral-50/30 dark:bg-neutral-950/30 flex justify-center">
             <div
@@ -1228,12 +1821,9 @@ export function LabAdvancedEditorV2Modal({
         open={showTemplatesGallery}
         onClose={() => setShowTemplatesGallery(false)}
         builtInTemplates={TEMPLATES_GALLERY}
+        wordTemplates={WORD_TEMPLATES}
         backendTemplates={backendTemplates}
-        onSelect={({ title, content: newContent, context }) => {
-          setProjectName(title)
-          updateContentWithHistory(newContent)
-          if (context) handleSelectContext(context)
-        }}
+        onSelect={handleSelectTemplate}
       />
 
       {/* 2. Modal Assistente IA de Conteúdo */}

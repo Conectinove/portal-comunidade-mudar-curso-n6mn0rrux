@@ -49,13 +49,15 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import type { LessonTemplateRecord } from '@/services/templatesService'
 import type { LessonQuizConfig, LessonLabConfig } from '@/types/community'
+import type { WordTemplate } from '@/data/wordTemplates'
 import type { LabContextTab, EditorTemplate } from './LabAdvancedEditorV2Modal'
 
-// 1. MODAL MODELOS: exibe modelos estáticos + modelos reais do backend
+// 1. MODAL MODELOS: exibe modelos de documentos Word (11 modelos), modelos de digitação e modelos do backend
 interface TemplatesModalProps {
   open: boolean
   onClose: () => void
   builtInTemplates: EditorTemplate[]
+  wordTemplates?: WordTemplate[]
   backendTemplates: LessonTemplateRecord[]
   onSelect: (item: {
     title: string
@@ -69,11 +71,20 @@ export function EditorTemplatesGalleryModal({
   open,
   onClose,
   builtInTemplates,
+  wordTemplates = [],
   backendTemplates,
   onSelect,
 }: TemplatesModalProps) {
-  const [tab, setTab] = useState<'builtin' | 'backend'>('builtin')
+  const [tab, setTab] = useState<'word' | 'builtin' | 'backend'>('word')
   const [search, setSearch] = useState('')
+
+  const filteredWord = wordTemplates.filter(
+    (t) =>
+      t.title.toLowerCase().includes(search.toLowerCase()) ||
+      t.description.toLowerCase().includes(search.toLowerCase()) ||
+      t.category.toLowerCase().includes(search.toLowerCase()) ||
+      t.content.toLowerCase().includes(search.toLowerCase()),
+  )
 
   const filteredBuiltin = builtInTemplates.filter(
     (t) =>
@@ -91,14 +102,25 @@ export function EditorTemplatesGalleryModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-3xl bg-white dark:bg-neutral-900 rounded-3xl p-6 border border-neutral-200 dark:border-neutral-800">
+      <DialogContent className="max-w-4xl bg-white dark:bg-neutral-900 rounded-3xl p-6 border border-neutral-200 dark:border-neutral-800">
         <DialogHeader>
-          <DialogTitle className="text-base font-bold flex items-center justify-between">
+          <DialogTitle className="text-base font-bold flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2">
               <Layout className="w-4 h-4 text-violet-600" />
-              <span>Modelos de Conteúdo & Exercícios</span>
+              <span>Modelos de Documentos & Exercícios</span>
             </span>
             <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setTab('word')}
+                className={`px-3 py-1 rounded-lg transition ${
+                  tab === 'word'
+                    ? 'bg-white dark:bg-neutral-700 text-blue-700 dark:text-blue-300 shadow-xs'
+                    : 'text-neutral-500 hover:text-neutral-900'
+                }`}
+              >
+                Modelos Word ({wordTemplates.length})
+              </button>
               <button
                 type="button"
                 onClick={() => setTab('builtin')}
@@ -108,7 +130,7 @@ export function EditorTemplatesGalleryModal({
                     : 'text-neutral-500 hover:text-neutral-900'
                 }`}
               >
-                Modelos de Digitação ({builtInTemplates.length})
+                Modelos CtLabs ({builtInTemplates.length})
               </button>
               <button
                 type="button"
@@ -127,7 +149,7 @@ export function EditorTemplatesGalleryModal({
 
         <div className="py-2">
           <Input
-            placeholder="Buscar modelos por título, contexto ou palavra-chave..."
+            placeholder="Buscar modelos por título, categoria, descrição ou conteúdo..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="rounded-xl h-9 text-xs"
@@ -135,18 +157,85 @@ export function EditorTemplatesGalleryModal({
         </div>
 
         <div className="space-y-3 max-h-[55vh] overflow-y-auto py-1 pr-1">
-          {tab === 'builtin' ? (
+          {tab === 'word' ? (
+            filteredWord.length === 0 ? (
+              <p className="text-center py-8 text-xs text-neutral-400">
+                Nenhum modelo Word encontrado.
+              </p>
+            ) : (
+              filteredWord.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  onClick={() => {
+                    onSelect({
+                      title: tpl.title,
+                      content: tpl.content,
+                      context: 'Word',
+                      category: tpl.category,
+                    })
+                    onClose()
+                  }}
+                  className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 hover:border-blue-400 dark:hover:border-blue-600 transition flex items-start justify-between gap-4 bg-neutral-50/50 dark:bg-neutral-900/50 cursor-pointer group"
+                >
+                  <div className="space-y-1.5 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <FileText className="w-4 h-4 text-blue-600 shrink-0" />
+                      <h4 className="font-bold text-sm text-neutral-900 dark:text-white group-hover:text-blue-600 transition">
+                        {tpl.title}
+                      </h4>
+                      <Badge className="text-[10px] bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                        Word
+                      </Badge>
+                      <Badge variant="outline" className="text-[10px]">
+                        {tpl.category}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-neutral-500">{tpl.description}</p>
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400 italic line-clamp-2 font-serif bg-white/70 dark:bg-neutral-950/50 p-2 rounded-lg border border-neutral-100 dark:border-neutral-850">
+                      "{tpl.content.slice(0, 180)}..."
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onSelect({
+                        title: tpl.title,
+                        content: tpl.content,
+                        context: 'Word',
+                        category: tpl.category,
+                      })
+                      onClose()
+                    }}
+                    className="shrink-0 bg-blue-600 hover:bg-blue-700 text-white text-xs rounded-xl h-8 font-bold"
+                  >
+                    Usar Modelo
+                  </Button>
+                </div>
+              ))
+            )
+          ) : tab === 'builtin' ? (
             filteredBuiltin.length === 0 ? (
               <p className="text-center py-8 text-xs text-neutral-400">Nenhum modelo encontrado.</p>
             ) : (
               filteredBuiltin.map((tpl) => (
                 <div
                   key={tpl.id}
-                  className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 hover:border-violet-300 dark:hover:border-violet-700 transition flex items-start justify-between gap-4 bg-neutral-50/50 dark:bg-neutral-900/50"
+                  onClick={() => {
+                    onSelect({
+                      title: tpl.title,
+                      content: tpl.content,
+                      context: tpl.context,
+                      category: tpl.category,
+                    })
+                    onClose()
+                  }}
+                  className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 hover:border-violet-300 dark:hover:border-violet-700 transition flex items-start justify-between gap-4 bg-neutral-50/50 dark:bg-neutral-900/50 cursor-pointer group"
                 >
                   <div className="space-y-1 flex-1">
                     <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-sm text-neutral-900 dark:text-white">
+                      <h4 className="font-bold text-sm text-neutral-900 dark:text-white group-hover:text-violet-600 transition">
                         {tpl.title}
                       </h4>
                       <Badge className="text-[10px] bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
@@ -164,7 +253,8 @@ export function EditorTemplatesGalleryModal({
                   <Button
                     type="button"
                     size="sm"
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation()
                       onSelect({
                         title: tpl.title,
                         content: tpl.content,
@@ -172,7 +262,6 @@ export function EditorTemplatesGalleryModal({
                         category: tpl.category,
                       })
                       onClose()
-                      toast.success(`Modelo "${tpl.title}" aplicado no editor!`)
                     }}
                     className="shrink-0 bg-violet-600 hover:bg-violet-700 text-white text-xs rounded-xl h-8 font-bold"
                   >
@@ -194,11 +283,19 @@ export function EditorTemplatesGalleryModal({
               return (
                 <div
                   key={tpl.id}
-                  className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 hover:border-violet-300 dark:hover:border-violet-700 transition flex items-start justify-between gap-4 bg-neutral-50/50 dark:bg-neutral-900/50"
+                  onClick={() => {
+                    onSelect({
+                      title: tpl.name,
+                      content: plainContent || tpl.name,
+                      category: tpl.category || 'Material do Curso',
+                    })
+                    onClose()
+                  }}
+                  className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 hover:border-violet-300 dark:hover:border-violet-700 transition flex items-start justify-between gap-4 bg-neutral-50/50 dark:bg-neutral-900/50 cursor-pointer group"
                 >
                   <div className="space-y-1 flex-1">
                     <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-sm text-neutral-900 dark:text-white">
+                      <h4 className="font-bold text-sm text-neutral-900 dark:text-white group-hover:text-violet-600 transition">
                         {tpl.name}
                       </h4>
                       {tpl.category && (
@@ -224,14 +321,14 @@ export function EditorTemplatesGalleryModal({
                   <Button
                     type="button"
                     size="sm"
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation()
                       onSelect({
                         title: tpl.name,
                         content: plainContent || tpl.name,
                         category: tpl.category || 'Material do Curso',
                       })
                       onClose()
-                      toast.success(`Modelo de aula "${tpl.name}" aplicado no editor!`)
                     }}
                     className="shrink-0 bg-violet-600 hover:bg-violet-700 text-white text-xs rounded-xl h-8 font-bold"
                   >
