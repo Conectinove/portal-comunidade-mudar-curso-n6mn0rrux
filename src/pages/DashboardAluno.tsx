@@ -43,10 +43,16 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { MemberAvatar, Surface } from '@/components/community/CommunityUI'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
-import { ThematicSeriesSection } from '@/components/series/ThematicSeriesSection'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
+import { isMasterAdmin } from '@/lib/roles'
+import {
+  DEFAULT_DASHBOARD_AI_CONFIG,
+  DashboardAiConfig,
+  getDashboardAiConfig,
+} from '@/services/dashboardAiService'
+import { DashboardAiSection } from '@/components/dashboard/DashboardAiSection'
 import {
   getPushPermission,
   isPushEnabledByUser,
@@ -126,9 +132,30 @@ export default function DashboardAluno() {
 
   // Estado de tópicos (expandir/recolher)
 
-  // Refresh animation para "Recomendado para você"
-  const [recommendationSeed, setRecommendationSeed] = useState(0)
+  // Configuração editável por admin_master das Recomendações de IA
+  const [dashboardAiConfig, setDashboardAiConfig] = useState<DashboardAiConfig>(
+    DEFAULT_DASHBOARD_AI_CONFIG,
+  )
   const [isRefreshingRecs, setIsRefreshingRecs] = useState(false)
+
+  const isAdminMaster = isMasterAdmin(user)
+
+  // Carregar configuração persistida de IA do dashboard
+  useEffect(() => {
+    let isMounted = true
+    getDashboardAiConfig()
+      .then((cfg) => {
+        if (isMounted && cfg) {
+          setDashboardAiConfig(cfg)
+        }
+      })
+      .catch((err) => {
+        console.warn('Erro ao carregar IA do dashboard:', err)
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   // Onboarding da comunidade (mesmo wiring do Index.tsx)
   const [onboardingSteps, setOnboardingSteps] = useState<OnboardingStep[]>([])
@@ -431,42 +458,6 @@ export default function DashboardAluno() {
     }
   }
 
-  // Recomendações personalizadas "Recomendado para você"
-  const personalizedCards = useMemo(() => {
-    const list = [
-      {
-        title: 'Português & Sintaxe Aplicada',
-        category: 'Comunicação & Escrita',
-        match: 96,
-        description:
-          'O aluno demonstrou forte interesse em Redação e Português. Esta trilha aprofunda regência verbal e crase, acelerando o fechamento do edital.',
-        link: '/comunidade/sala-de-aula',
-      },
-      {
-        title: 'Segurança da Informação e Redes',
-        category: 'Tecnologia & Inovação',
-        match: 94,
-        description:
-          'Baseado no seu desempenho nos simulados de informática, este módulo fecha as 3 lacunas mais frequentes em provas de tecnologia.',
-        link: '/comunidade/sala-de-aula',
-      },
-      {
-        title: 'Gestão do Tempo e Método 360',
-        category: 'Alta Performance',
-        match: 91,
-        description:
-          'Otimize sua rotina de estudos com blocos de foco de 45 minutos e revisões espaçadas, reduzindo o cansaço diário.',
-        link: '/comunidade/metas',
-      },
-    ]
-
-    // Se mudar a seed (refresh do botão), rotaciona a ordem
-    if (recommendationSeed % 2 === 1) {
-      return [...list].reverse()
-    }
-    return list
-  }, [recommendationSeed])
-
   // Matrícula ativa do aluno (SERPRÓ ou Conectinove)
   const activeEnrollment = useMemo(() => {
     if (enrollments.length > 0) {
@@ -603,13 +594,6 @@ export default function DashboardAluno() {
         rankingPosition={studentRank}
         activeEnrollment={activeEnrollment}
       />
-
-      {/* =========================================================================
-          1.5 SÉRIES TEMÁTICAS COM EDIÇÃO AVANÇADA, GERADOR IA E BANNERS
-          ========================================================================= */}
-      <section aria-label="Séries Temáticas" className="pt-2">
-        <ThematicSeriesSection isPublicView={false} />
-      </section>
 
       {/* =========================================================================
           2. AÇÃO IMEDIATA: CONTINUAÇÃO DE ESTUDO
@@ -1241,56 +1225,27 @@ export default function DashboardAluno() {
       {/* =========================================================================
           6. RECURSOS COMPLEMENTARES & MATRÍCULA SERPRÓ
           Mantém as informações da assinatura e recomendações de inteligência artificial.
+          Editáveis pelo admin_master e salvas no PocketBase (app_settings).
           ========================================================================= */}
       <section aria-label="Assinatura e Recomendações" className="grid gap-6 lg:grid-cols-12">
-        {/* Recomendado por IA */}
-        <div className="space-y-3 lg:col-span-8">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-              <h2 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
-                Recomendado pela IA
-              </h2>
-            </div>
-            <button
-              onClick={() => {
-                setIsRefreshingRecs(true)
-                setTimeout(() => {
-                  setRecommendationSeed((v) => v + 1)
-                  setIsRefreshingRecs(false)
-                  toast.success('Sugestões de IA atualizadas!')
-                }, 350)
-              }}
-              className="grid h-8 w-8 place-items-center rounded-xl border border-violet-100 bg-white/80 text-muted-foreground transition hover:border-violet-300 hover:text-violet-600 dark:border-violet-900/40 dark:bg-card/80"
-              title="Recalcular recomendações"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${isRefreshingRecs ? 'animate-spin text-violet-600' : ''}`}
-              />
-            </button>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {personalizedCards.slice(0, 2).map((rec) => (
-              <Link
-                key={rec.title}
-                to={rec.link}
-                className="group block rounded-2xl border border-violet-100/90 bg-white/90 p-4 shadow-xs transition hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
-                    {rec.match}% afinidade
-                  </span>
-                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-violet-600" />
-                </div>
-                <strong className="mt-2 block text-xs font-black text-foreground group-hover:text-violet-600">
-                  {rec.title}
-                </strong>
-                <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{rec.description}</p>
-              </Link>
-            ))}
-          </div>
-        </div>
+        {/* Recomendado por IA — Totalmente editável pelo Admin Master */}
+        <DashboardAiSection
+          isAdminMaster={isAdminMaster}
+          config={dashboardAiConfig}
+          onConfigChange={setDashboardAiConfig}
+          isRefreshing={isRefreshingRecs}
+          onRefreshRotate={() => {
+            setIsRefreshingRecs(true)
+            setTimeout(() => {
+              setDashboardAiConfig((prev) => ({
+                ...prev,
+                cards: [...prev.cards].reverse(),
+              }))
+              setIsRefreshingRecs(false)
+              toast.success('Sugestões alternadas!')
+            }, 300)
+          }}
+        />
 
         {/* Informações da Assinatura / Matrícula */}
         <div className="space-y-3 lg:col-span-4">
