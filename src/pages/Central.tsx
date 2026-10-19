@@ -292,17 +292,17 @@ export default function Central() {
       <div className="sticky top-0 z-30 border-b border-border/80 bg-background/95 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4 shadow-2xs">
         <div className="flex items-center gap-3">
           <Link
-            to="/gestao"
+            to="/comunidade/central"
             className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground transition rounded-lg px-2.5 py-1.5 hover:bg-muted"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Voltar</span>
+            <span>Painel Central</span>
           </Link>
           <div className="h-4 w-px bg-border hidden sm:block" />
           <div className="flex items-center gap-2">
             <span className="font-extrabold text-sm sm:text-base tracking-tight text-foreground flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              Central de Comando
+              Configurações da Publicação
             </span>
             <Badge
               variant="outline"
@@ -314,6 +314,15 @@ export default function Central() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/comunidade/central/posts/novo/editor')}
+            className="hidden sm:inline-flex rounded-xl text-xs font-bold gap-1.5"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+            Editor Avançado
+          </Button>
           <Button
             variant="outline"
             size="sm"

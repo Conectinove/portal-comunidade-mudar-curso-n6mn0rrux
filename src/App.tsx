@@ -89,7 +89,7 @@ function RouteTitleManager() {
       pageTitle = `Painel do Instrutor · ${brand}`
     else if (path === '/gestao' || path === '/comunidade/gestao')
       pageTitle = `Gestão Acadêmica & Matrículas · ${brand}`
-    else if (path === '/central' || path === '/comunidade/central')
+    else if (path.startsWith('/comunidade/central') || path.startsWith('/central'))
       pageTitle = `Central de Comando · ${brand}`
     else if (path === '/comunidade/feed') pageTitle = `Feed da Comunidade · ${brand}`
     else if (path === '/comunidade/sala-de-aula') pageTitle = `Sala de Aula · ${brand}`
@@ -129,6 +129,11 @@ const SitemapRedirect = lazy(() => import('@/pages/SitemapRedirect'))
 const RobotsTxtView = lazy(() => import('@/pages/RobotsTxtView'))
 const HomePublica = lazy(() => import('@/pages/HomePublica'))
 const QuizCarreira = lazy(() => import('@/pages/QuizCarreira'))
+const CentralDashboard = lazy(() => import('@/pages/CentralDashboard'))
+const CentralAdNetwork = lazy(() => import('@/pages/CentralAdNetwork'))
+const CentralPostsList = lazy(() => import('@/pages/CentralPostsList'))
+const CentralPostAdvancedEditor = lazy(() => import('@/pages/CentralPostAdvancedEditor'))
+const CentralPlaceholderPage = lazy(() => import('@/pages/CentralPlaceholderPage'))
 
 export default function App() {
   useEffect(() => {
@@ -181,7 +186,17 @@ export default function App() {
               <Route path="/home" element={<HomePublica />} />
               <Route path="/inicio" element={<HomePublica />} />
               <Route path="/quiz-carreira" element={<QuizCarreira />} />
+              {/* Editor Avançado de Posts com Canvas Roxo e barra superior própria estilo beehiiv */}
+              <Route
+                path="/comunidade/central/posts/:id/editor"
+                element={<CentralPostAdvancedEditor />}
+              />
+              <Route
+                path="/comunidade/central/posts/novo/editor"
+                element={<CentralPostAdvancedEditor />}
+              />
               <Route element={<Layout />}>
+                {' '}
                 <Route path="/dashboard" element={<DashboardAluno />} />
                 <Route path="/comunidade/dashboard" element={<DashboardAluno />} />
                 <Route path="/comunidade" element={<Index />} />
@@ -189,9 +204,14 @@ export default function App() {
                 <Route path="/comunidade/instructor" element={<Instructor />} />
                 <Route path="/gestao" element={<Gestao />} />
                 <Route path="/comunidade/gestao" element={<Gestao />} />
-                <Route path="/central" element={<Central />} />
-                <Route path="/comunidade/central" element={<Central />} />
-                <Route path="/comunidade/feed" element={<Feed />} />
+                <Route path="/central" element={<CentralDashboard />} />
+                <Route path="/comunidade/central" element={<CentralDashboard />} />
+                <Route path="/comunidade/central/painel" element={<CentralDashboard />} />
+                <Route path="/comunidade/central/anuncios" element={<CentralAdNetwork />} />
+                <Route path="/comunidade/central/posts" element={<CentralPostsList />} />
+                <Route path="/comunidade/central/configuracoes" element={<Central />} />
+                <Route path="/comunidade/central/:section" element={<CentralPlaceholderPage />} />
+                <Route path="/comunidade/feed" element={<Feed />} />{' '}
                 <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
                 <Route path="/comunidade/carreiras" element={<Carreiras />} />
                 <Route path="/comunidade/carreiras/:slug" element={<CarreiraDetalhes />} />

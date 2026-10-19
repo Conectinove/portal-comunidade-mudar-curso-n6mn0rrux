@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-19T03:34:07.393Z",
+  "generatedAt": "2026-10-19T03:58:19.602Z",
   "collections": [
     {
       "name": "users",
@@ -9917,6 +9917,296 @@
         "CREATE INDEX idx_feed_news_published ON feed_news (published_at DESC)",
         "CREATE INDEX idx_feed_news_pinned ON feed_news (pinned)"
       ]
+    },
+    {
+      "name": "central_posts",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "subtitle",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["rascunho", "publicado", "agendado"]
+        },
+        {
+          "name": "author",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "content_html",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "words_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "preview_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "canvas_bg_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "post_bg_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "border_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "margin_px",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "margin_mode",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "padding_px",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "padding_mode",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "border_radius_px",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "border_width_px",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "advanced_styles",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recipients_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "open_rate",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "click_rate",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unsubscribe_rate",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "published_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_central_posts_status ON central_posts (status)",
+        "CREATE INDEX idx_central_posts_created ON central_posts (created DESC)"
+      ]
+    },
+    {
+      "name": "central_ad_offers",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "partner_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "partner_logo_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "partner_category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "headline",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payout_text",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "payout_cpc",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payout_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["cpc", "cpm", "fixo"]
+        },
+        {
+          "name": "earnings_cap_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cta_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "accent_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "badge_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_central_ad_offers_order ON central_ad_offers (order, created)"]
     }
   ]
 }
