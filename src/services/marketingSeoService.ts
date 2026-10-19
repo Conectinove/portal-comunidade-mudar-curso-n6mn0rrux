@@ -860,43 +860,60 @@ export async function getAllPagesWithSeo(): Promise<PageSeoItemWithValidation[]>
 
   // 2. Buscar cursos reais ativos do banco PocketBase para indexar dinamicamente
   try {
-    const courses = await pb.collection('courses').getFullList({
+    // Tentar primeiro com filtro explícito active = true
+    let courses = await pb.collection('courses').getFullList({
       filter: 'active = true',
-      fields: 'id,title,slug,description,course_cover',
-      sort: '-created',
+      fields: 'id,title,slug,description,course_cover,active',
+      sort: 'title',
     })
 
+    // Caso a busca filtrada não retorne nenhum curso (ex: schema de booleano ou permissão), buscar geral e filtrar em memória
+    if (!courses || courses.length === 0) {
+      const allCourses = await pb.collection('courses').getFullList({
+        fields: 'id,title,slug,description,course_cover,active',
+        sort: 'title',
+      })
+      courses = allCourses.filter(
+        (c: any) => c.active === true || c.active === 1 || c.active === 'true',
+      )
+    }
+
     for (const c of courses) {
-      if (!c.slug) continue
-      const coursePath = `/cursos/${c.slug}`
+      const rawSlug = (c.slug || '').trim()
+      if (!rawSlug) continue
+      // Normalizar slug (remover leading slash se houver)
+      const cleanSlug = rawSlug.startsWith('/') ? rawSlug.slice(1) : rawSlug
+      const coursePath = `/cursos/${cleanSlug}`
       const override = overrides[coursePath]
       const hasOverride = Boolean(
         override && (override.title || override.description || override.ogImage),
       )
 
-      const defaultTitle = `${c.title} — Curso Oficial MudarCurso`
+      const courseTitle = c.title || cleanSlug
+      const defaultTitle = `${courseTitle} — Curso Oficial MudarCurso`
       const defaultDesc = c.description
         ? c.description.slice(0, 155)
-        : `Curso ${c.title} com aulas práticas, mentoria e certificado oficial reconhecido.`
+        : `Curso ${courseTitle} com aulas práticas, mentoria e certificado oficial reconhecido.`
       const defaultCover = c.course_cover || '/og-image.png'
 
       pagesMap.set(coursePath, {
         path: coursePath,
-        name: `Curso: ${c.title}`,
+        name: `Curso: ${courseTitle}`,
         category: 'curso',
         title: override?.title || defaultTitle,
         description: override?.description || defaultDesc,
         canonicalUrl: override?.canonicalUrl || `${origin}${coursePath}`,
         ogImage: override?.ogImage || defaultCover,
-        keywords: `curso ${c.title.toLowerCase()}, certificado oficial, mudarcurso`,
+        keywords: `curso ${courseTitle.toLowerCase()}, certificado oficial, mudarcurso`,
         isDynamic: true,
         isIndexed: true,
         hasOverride,
-        h1Text: c.title,
+        h1Text: courseTitle,
       })
     }
-  } catch {
-    // fallback se courses falhar
+  } catch (err) {
+    // Tolerante a falha: se a busca dos cursos falhar, o XML ainda sai com as rotas estáticas
+    console.warn('[SEO] Falha ao carregar cursos para sitemap:', err)
   }
 
   // 3. Montar lista validada
@@ -971,9 +988,10 @@ export async function generateDynamicSitemapXml(): Promise<{ xml: string; urlsCo
         p.path === '/comunidade' || p.path === '/home'
           ? '1.0'
           : p.category === 'curso'
-            ? '0.9'
+            ? '0.8'
             : '0.8'
-      const freq = p.category === 'curso' || p.path === '/comunidade/feed' ? 'daily' : 'weekly'
+      const freq =
+        p.category === 'curso' ? 'weekly' : p.path === '/comunidade/feed' ? 'daily' : 'weekly'
       const fullUrl = p.canonicalUrl.startsWith('http') ? p.canonicalUrl : `${origin}${p.path}`
       return `  <url>
     <loc>${fullUrl}</loc>

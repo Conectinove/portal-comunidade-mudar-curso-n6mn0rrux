@@ -516,6 +516,31 @@ routerAdd('GET', '/backend/v1/sitemap.xml', (e) => {
       xml += '  </url>\n'
     }
 
+    // Cursos reais ativos da coleção courses (/cursos/:slug)
+    try {
+      const courses = $app.findRecordsByFilter('courses', 'active = true', 'title', 500, 0)
+
+      for (const c of courses) {
+        const rawSlug = (c.getString('slug') || '').trim()
+        if (!rawSlug) continue
+        const cleanSlug = rawSlug.indexOf('/') === 0 ? rawSlug.substring(1) : rawSlug
+
+        const updated = c.getString('updated') || ''
+        const lastMod = updated ? updated.split('T')[0] || updated.split(' ')[0] : ''
+
+        xml += '  <url>\n'
+        xml += '    <loc>' + domain + '/cursos/' + cleanSlug + '</loc>\n'
+        if (lastMod) {
+          xml += '    <lastmod>' + lastMod + '</lastmod>\n'
+        }
+        xml += '    <changefreq>weekly</changefreq>\n'
+        xml += '    <priority>0.8</priority>\n'
+        xml += '  </url>\n'
+      }
+    } catch (courseErr) {
+      console.log('Aviso ao consultar cursos para sitemap:', String(courseErr))
+    }
+
     // Landing pages publicadas (apenas com robots indexável)
     try {
       const landings = $app.findRecordsByFilter(
