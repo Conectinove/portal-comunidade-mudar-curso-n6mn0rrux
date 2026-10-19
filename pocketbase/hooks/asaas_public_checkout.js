@@ -550,6 +550,34 @@ routerAdd('POST', '/backend/v1/asaas/public-checkout', (e) => {
   if (appliedCoupon) {
     enrollment.set('coupon_code', appliedCoupon.getString('code'))
     enrollment.set('discount_amount', discountAmount)
+
+    // Incrementar used_count do cupom e registrar na coleção coupon_usages
+    try {
+      const currentUses = appliedCoupon.getInt('used_count') || 0
+      appliedCoupon.set('used_count', currentUses + 1)
+      $app.save(appliedCoupon)
+
+      // Registrar auditoria de uso detalhada
+      const couponUsagesCol = $app.findCollectionByNameOrId('coupon_usages')
+      if (couponUsagesCol) {
+        const usageRec = new Record(couponUsagesCol, {
+          coupon_code: appliedCoupon.getString('code'),
+          coupon_id: appliedCoupon.id,
+          user_name: studentName,
+          user_email: studentEmail,
+          user_cpf: rawCpf,
+          product_slug: effectiveProductSlug,
+          discount_amount: discountAmount,
+          original_amount: basePrice + bumpPrice,
+          final_amount: finalTotalAmount,
+          access_code: accessCode,
+          enrollment_id: enrollment.id || '',
+        })
+        $app.save(usageRec)
+      }
+    } catch (couponErr) {
+      console.log('Aviso ao registrar uso do cupom:', couponErr)
+    }
   }
   if (asaasPaymentId) enrollment.set('asaas_payment_id', asaasPaymentId)
   if (asaasInstallmentId) enrollment.set('asaas_installment_id', asaasInstallmentId)

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-19T19:05:21.796Z",
+  "generatedAt": "2026-10-19T19:59:26.686Z",
   "collections": [
     {
       "name": "users",
@@ -11984,6 +11984,100 @@
         },
         {
           "name": "tipo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "coupon_usages",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "coupon_code",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "coupon_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user_cpf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "product_slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "discount_amount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "original_amount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "final_amount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "access_code",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "enrollment_id",
           "type": "text",
           "required": false,
           "system": false
