@@ -16,8 +16,11 @@ import {
   LayoutGrid,
   Table as TableIcon,
   ChevronDown,
+  Lock,
+  UserX,
 } from 'lucide-react'
 import { Surface, MemberAvatar } from '@/components/community/CommunityUI'
+import { ModalTrancarCancelarMatricula } from './ModalTrancarCancelarMatricula'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -54,6 +57,9 @@ export function ListaMatriculas({
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [batchLoading, setBatchLoading] = useState(false)
+  const [modalTrancarCancelarOpen, setModalTrancarCancelarOpen] = useState(false)
+  const [targetEnrollment, setTargetEnrollment] = useState<EnrollmentRecord | null>(null)
+  const [initialTipoModal, setInitialTipoModal] = useState<'cancelada' | 'trancada'>('cancelada')
 
   // Contagens e KPIs
   // Cálculos do Dashboard a partir dos dados do banco
@@ -681,8 +687,26 @@ export function ListaMatriculas({
                   </div>
                 </div>
 
-                {/* Rodapé com data/hora */}
-                <div className="mt-4 pt-3 border-t border-border/40 text-right">
+                {/* Rodapé com Ações Rápidas de Trancar / Cancelar com Justificativa e Data */}
+                <div className="mt-4 pt-3 border-t border-border/40 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenTrancarCancelar(enr, 'trancada')}
+                      title="Trancar matrícula com justificativa"
+                      className="px-2 py-0.5 rounded-lg text-[10px] font-black border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 transition inline-flex items-center gap-1"
+                    >
+                      <Lock className="h-2.5 w-2.5" /> Trancar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenTrancarCancelar(enr, 'cancelada')}
+                      title="Cancelar matrícula com justificativa"
+                      className="px-2 py-0.5 rounded-lg text-[10px] font-black border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300 hover:bg-rose-100 transition inline-flex items-center gap-1"
+                    >
+                      <UserX className="h-2.5 w-2.5" /> Cancelar
+                    </button>
+                  </div>
                   <span className="text-[11px] text-muted-foreground font-mono">
                     {formatCardDate(enr.created)}
                   </span>
@@ -842,6 +866,24 @@ export function ListaMatriculas({
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
+                              onClick={() => handleOpenTrancarCancelar(enr, 'trancada')}
+                              title="Trancar matrícula com justificativa obrigatória"
+                              className="p-1.5 text-amber-600 hover:text-amber-800 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                            >
+                              <Lock className="h-4 w-4" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleOpenTrancarCancelar(enr, 'cancelada')}
+                              title="Cancelar matrícula com justificativa obrigatória"
+                              className="p-1.5 text-rose-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            >
+                              <UserX className="h-4 w-4" />
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => onOpenEnrollmentModal && onOpenEnrollmentModal(enr)}
                               title="Ver detalhes da matrícula"
                               className="p-1.5 text-muted-foreground hover:text-violet-600 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40"
@@ -852,10 +894,10 @@ export function ListaMatriculas({
                             <button
                               type="button"
                               onClick={() => onDeleteEnrollment(enr.id)}
-                              title="Remover matrícula"
-                              className="p-1.5 text-rose-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                              title="Remover matrícula definitivamente"
+                              className="p-1.5 text-zinc-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </td>
@@ -868,6 +910,20 @@ export function ListaMatriculas({
           </div>
         </Surface>
       )}
+
+      {/* Modal Reutilizável de Trancar / Cancelar com Justificativa Obrigatória */}
+      <ModalTrancarCancelarMatricula
+        enrollment={targetEnrollment}
+        open={modalTrancarCancelarOpen}
+        onClose={() => {
+          setModalTrancarCancelarOpen(false)
+          setTargetEnrollment(null)
+        }}
+        initialTipo={initialTipoModal}
+        onSuccess={() => {
+          onRefresh?.()
+        }}
+      />
     </div>
   )
 }

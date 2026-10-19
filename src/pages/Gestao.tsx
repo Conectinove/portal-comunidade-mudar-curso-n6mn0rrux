@@ -29,8 +29,24 @@ import {
   Mail,
   Settings,
   Compass,
+  Lock,
+  UserX,
+  ChevronUp,
+  ChevronDown,
+  Loader2,
 } from 'lucide-react'
 import { Store } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { ModalTrancarCancelarMatricula } from '@/components/admin/matriculas/ModalTrancarCancelarMatricula'
 import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
 import { GestaoModuleSkeleton } from '@/components/admin/GestaoModuleSkeleton'
 import { downloadFinancialReportPdf } from '@/lib/financialPdf'
@@ -93,10 +109,12 @@ import {
   createCourseClass,
   updateCourseClass,
   deleteCourseClass,
+  duplicateCourseClass,
   listClassLessons,
   createClassLesson,
   updateClassLesson,
   deleteClassLesson,
+  updateClassLessonOrder,
   listEnrollments,
   createEnrollment,
   updateEnrollmentPaymentStatus,
@@ -371,6 +389,15 @@ export default function Gestao() {
   const [magicAuthorModalOpen, setMagicAuthorModalOpen] = useState(false)
   const [magicAuthorSelectedLessonId, setMagicAuthorSelectedLessonId] = useState<string>('')
   const [courseSettingsOpen, setCourseSettingsOpen] = useState(false)
+  const [modalTrancarOpen, setModalTrancarOpen] = useState(false)
+  const [selectedEnrollmentForCancel, setSelectedEnrollmentForCancel] =
+    useState<EnrollmentRecord | null>(null)
+  const [tipoModalCancel, setTipoModalCancel] = useState<'cancelada' | 'trancada'>('cancelada')
+
+  // Duplicação de Turma e Reordenação de Aulas
+  const [duplicateConfirmOpen, setDuplicateConfirmOpen] = useState(false)
+  const [duplicatingClass, setDuplicatingClass] = useState(false)
+  const [reorderingLessonId, setReorderingLessonId] = useState<string | null>(null)
 
   // Formulário Nova Turma
   const [newClassName, setNewClassName] = useState('')
@@ -1157,16 +1184,34 @@ export default function Gestao() {
             ))}
           </select>
           {activeClass && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setEditClassModalOpen(true)}
-              className="rounded-2xl h-10 text-xs font-bold gap-1.5 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
-              title="Editar Turma Avançada (dias, horários, professor, ao vivo)"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              Editar Turma
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setEditClassModalOpen(true)}
+                className="rounded-2xl h-10 text-xs font-bold gap-1.5 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                title="Editar Turma Avançada (dias, horários, professor, ao vivo)"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Editar Turma
+              </Button>
+
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setDuplicateConfirmOpen(true)}
+                disabled={duplicatingClass}
+                className="rounded-2xl h-10 text-xs font-bold gap-1.5 border-pink-200 dark:border-pink-800 text-pink-700 dark:text-pink-300 hover:bg-pink-50 dark:hover:bg-pink-950/40 shadow-2xs"
+                title="Duplicar turma e clonar toda a grade de aulas"
+              >
+                {duplicatingClass ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-pink-500" />
+                )}
+                <span>Duplicar</span>
+              </Button>
+            </>
           )}
         </div>
       </Surface>
@@ -1585,7 +1630,7 @@ export default function Gestao() {
                     description="Adicione a primeira aula desta turma para iniciar o cronograma pedagógico."
                   />
                 ) : (
-                  lessons.map((lesson) => {
+                  lessons.map((lesson, index) => {
                     const isCompleted = lesson.status === 'concluida'
                     const isInProgress = lesson.status === 'em_andamento'
                     return (
@@ -1638,6 +1683,89 @@ export default function Gestao() {
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
+                          {/* Botões Subir / Descer Ordem da Aula */}
+                          <div className="flex items-center bg-violet-50/80 dark:bg-violet-950/40 p-0.5 rounded-xl border border-violet-200/60 dark:border-violet-800/40">
+                            <button
+                              type="button"
+                              disabled={index === 0 || reorderingLessonId !== null}
+                              onClick={async () => {
+                                if (index === 0) return
+                                const prevLesson = lessons[index - 1]
+                                if (!prevLesson) return
+                                setReorderingLessonId(lesson.id)
+                                try {
+                                  const [updatedA, updatedB] = await updateClassLessonOrder(
+                                    lesson.id,
+                                    prevLesson.order,
+                                    prevLesson.id,
+                                    lesson.order,
+                                  )
+                                  setLessons((prev) => {
+                                    const next = prev.map((l) => {
+                                      if (l.id === updatedA.id) return updatedA
+                                      if (l.id === updatedB.id) return updatedB
+                                      return l
+                                    })
+                                    return [...next].sort((a, b) => a.order - b.order)
+                                  })
+                                  toast.success(
+                                    `Aula "${lesson.title}" subiu para a posição ${prevLesson.order}.`,
+                                  )
+                                } catch (err) {
+                                  toast.error('Erro ao reordenar aula.')
+                                } finally {
+                                  setReorderingLessonId(null)
+                                }
+                              }}
+                              title={index === 0 ? 'Primeira aula da grade' : 'Mover para cima'}
+                              className="p-1 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900 disabled:opacity-30 disabled:cursor-not-allowed transition"
+                            >
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={index === lessons.length - 1 || reorderingLessonId !== null}
+                              onClick={async () => {
+                                if (index === lessons.length - 1) return
+                                const nextLesson = lessons[index + 1]
+                                if (!nextLesson) return
+                                setReorderingLessonId(lesson.id)
+                                try {
+                                  const [updatedA, updatedB] = await updateClassLessonOrder(
+                                    lesson.id,
+                                    nextLesson.order,
+                                    nextLesson.id,
+                                    lesson.order,
+                                  )
+                                  setLessons((prev) => {
+                                    const next = prev.map((l) => {
+                                      if (l.id === updatedA.id) return updatedA
+                                      if (l.id === updatedB.id) return updatedB
+                                      return l
+                                    })
+                                    return [...next].sort((a, b) => a.order - b.order)
+                                  })
+                                  toast.success(
+                                    `Aula "${lesson.title}" desceu para a posição ${nextLesson.order}.`,
+                                  )
+                                } catch (err) {
+                                  toast.error('Erro ao reordenar aula.')
+                                } finally {
+                                  setReorderingLessonId(null)
+                                }
+                              }}
+                              title={
+                                index === lessons.length - 1
+                                  ? 'Última aula da grade'
+                                  : 'Mover para baixo'
+                              }
+                              className="p-1 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-200/60 dark:hover:bg-violet-900 disabled:opacity-30 disabled:cursor-not-allowed transition"
+                            >
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+
                           <Button
                             size="sm"
                             variant="outline"
@@ -1793,20 +1921,47 @@ export default function Gestao() {
                           </div>
                         </div>
 
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={async () => {
-                            if (confirm('Deseja desmatricular este aluno?')) {
-                              await deleteEnrollment(enr.id)
-                              setEnrollments((prev) => prev.filter((item) => item.id !== enr.id))
-                              toast.success('Matrícula removida.')
-                            }
-                          }}
-                          className="h-7 w-7 text-red-500 hover:text-red-700 rounded-lg shrink-0"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedEnrollmentForCancel(enr)
+                              setTipoModalCancel('trancada')
+                              setModalTrancarOpen(true)
+                            }}
+                            title="Trancar matrícula com justificativa obrigatória"
+                            className="p-1 text-amber-600 hover:text-amber-800 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedEnrollmentForCancel(enr)
+                              setTipoModalCancel('cancelada')
+                              setModalTrancarOpen(true)
+                            }}
+                            title="Cancelar matrícula com justificativa obrigatória"
+                            className="p-1 text-rose-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          >
+                            <UserX className="h-3.5 w-3.5" />
+                          </button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={async () => {
+                              if (confirm('Deseja desmatricular este aluno?')) {
+                                await deleteEnrollment(enr.id)
+                                setEnrollments((prev) => prev.filter((item) => item.id !== enr.id))
+                                toast.success('Matrícula removida.')
+                              }
+                            }}
+                            className="h-7 w-7 text-zinc-400 hover:text-red-700 rounded-lg shrink-0"
+                            title="Excluir matrícula"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
                       </Surface>
                     )
                   })
@@ -3145,6 +3300,110 @@ export default function Gestao() {
           })
         }}
       />
+
+      {/* Modal de Trancar / Cancelar Matrícula com Justificativa Obrigatória */}
+      <ModalTrancarCancelarMatricula
+        open={modalTrancarOpen}
+        onClose={() => {
+          setModalTrancarOpen(false)
+          setSelectedEnrollmentForCancel(null)
+        }}
+        enrollment={selectedEnrollmentForCancel}
+        initialTipo={tipoModalCancel}
+        onSuccess={(updated) => {
+          setEnrollments((prev) =>
+            prev.map((e) => (e.id === updated.id ? { ...e, ...updated } : e)),
+          )
+        }}
+      />
+
+      {/* AlertDialog de Confirmação para Duplicar Turma com Grade de Aulas */}
+      <AlertDialog open={duplicateConfirmOpen} onOpenChange={setDuplicateConfirmOpen}>
+        <AlertDialogContent className="rounded-3xl border-violet-100 dark:border-violet-900 max-w-md p-6">
+          <AlertDialogHeader className="space-y-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300 shadow-xs">
+                <Copy className="h-5 w-5" />
+              </span>
+              <div>
+                <AlertDialogTitle className="text-base sm:text-lg font-black tracking-tight text-foreground">
+                  Duplicar Turma e Grade
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-xs text-muted-foreground font-semibold">
+                  Turma de origem: <strong className="text-foreground">{activeClass?.name}</strong>
+                </AlertDialogDescription>
+              </div>
+            </div>
+          </AlertDialogHeader>
+
+          <div className="rounded-2xl bg-violet-50/70 border border-violet-200/80 p-3.5 text-xs text-violet-950 dark:bg-violet-950/30 dark:border-violet-800 dark:text-violet-200 space-y-1.5 mt-2">
+            <div className="font-bold flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-pink-500" />
+              <span>O que será clonado:</span>
+            </div>
+            <ul className="list-disc list-inside space-y-1 text-[11px] leading-relaxed">
+              <li>
+                A grade inteira de <strong>{lessons.length} aula(s)</strong> vinculadas será clonada
+                na íntegra.
+              </li>
+              <li>
+                A nova turma nasce com status <strong>"planejada"</strong> e o sufixo{' '}
+                <strong>"(Cópia)"</strong> no nome.
+              </li>
+              <li>
+                Alunos e matrículas NÃO são copiados (turma nasce pronta para novas matrículas).
+              </li>
+            </ul>
+          </div>
+
+          <AlertDialogFooter className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-border mt-3">
+            <AlertDialogCancel
+              disabled={duplicatingClass}
+              className="rounded-2xl text-xs font-bold h-10"
+            >
+              Cancelar
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              disabled={duplicatingClass || !activeClass}
+              onClick={async (e) => {
+                e.preventDefault()
+                if (!activeClass) return
+                setDuplicatingClass(true)
+                try {
+                  const duplicated = await duplicateCourseClass(activeClass.id, true)
+                  toast.success(
+                    `Turma "${activeClass.name}" duplicada com sucesso como "${duplicated.name}"!`,
+                  )
+                  // Recarrega lista de turmas e seleciona a nova
+                  const refreshedClasses = await listCourseClasses()
+                  setClasses(refreshedClasses)
+                  setSelectedClassId(duplicated.id)
+                  setDuplicateConfirmOpen(false)
+                } catch (err: any) {
+                  console.error('Erro ao duplicar turma:', err)
+                  toast.error(err?.message || 'Erro ao duplicar turma e clonar a grade.')
+                } finally {
+                  setDuplicatingClass(false)
+                }
+              }}
+              className="rounded-2xl text-xs font-black h-10 px-5 text-white bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 hover:opacity-95 shadow-md gap-1.5"
+            >
+              {duplicatingClass ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Clonando turma...</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Confirmar Duplicação</span>
+                </>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
