@@ -431,6 +431,13 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
 
       setIsDirty(false)
       setSaveStatus('saved')
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('typing-lab:config-updated', {
+            detail: { labSlug, config: payloadToSave.config },
+          }),
+        )
+      }
       toast.success('Configurações do Laboratório salvas com sucesso! 🚀', {
         description: 'Plataforma, RBAC e Programas persistidos no PocketBase.',
       })
@@ -466,6 +473,9 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
       await loadInitialData()
       setIsDirty(false)
       setSaveStatus('saved')
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('typing-lab:config-updated', { detail: { labSlug } }))
+      }
       toast.success('Configurações e coleções restauradas com sucesso para os padrões originais!')
       onSaved?.()
     } catch (err: any) {
