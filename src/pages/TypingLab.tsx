@@ -76,6 +76,10 @@ import {
   EditorTemplate,
 } from '@/components/classroom/LabAdvancedEditorV2Modal'
 import { LabSessionPreviewModal } from '@/components/classroom/LabSessionPreviewModal'
+import {
+  LabSessionResultScreen,
+  SessionResultData,
+} from '@/components/classroom/LabSessionResultScreen'
 import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConfigModal'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
@@ -568,7 +572,7 @@ export default function TypingLabPage() {
   const [editorPreloadContent, setEditorPreloadContent] = useState<string>('')
   const [editorPreloadTitle, setEditorPreloadTitle] = useState<string>('')
 
-  // Sessão final salva para alimentar o preview
+  // Sessão final salva para alimentar o preview e a tela final
   const [lastSavedSession, setLastSavedSession] = useState<{
     id?: string
     dateStr: string
@@ -587,6 +591,10 @@ export default function TypingLabPage() {
     typedText: string
     isPersonalBest?: boolean
     past10Sessions?: TypingSessionRecord[]
+    xpEarned?: number
+    backspacesCount?: number
+    speedTimeline?: SpeedDataPoint[]
+    reason?: 'concluido' | 'tempo_esgotado' | 'interrompido'
   } | null>(null)
 
   // Referência do textarea invisível para foco contínuo
@@ -1191,6 +1199,10 @@ export default function TypingLabPage() {
         typedText: finalTyped,
         isPersonalBest: isPb,
         past10Sessions: pastSessions,
+        xpEarned,
+        backspacesCount,
+        speedTimeline,
+        reason,
       })
 
       if (reason === 'tempo_esgotado') {
@@ -1215,6 +1227,12 @@ export default function TypingLabPage() {
   // Ação de reenvio manual quando o status for "não sincronizado" (badge âmbar)
   const handleRetrySync = async () => {
     if (!lastSavedSession || isRetryingSync) return
+    // Evita duplicar se já foi confirmado como salvo
+    if (syncStatus === 'saved' && lastSavedRecord?.id) {
+      toast.info('Esta sessão já está salva no banco de dados.')
+      return
+    }
+
     setIsRetryingSync(true)
     setSyncStatus('saving')
 
@@ -1238,18 +1256,20 @@ export default function TypingLabPage() {
         correctChars: lastSavedSession.correctChars,
         totalChars: lastSavedSession.totalChars,
         durationSeconds: lastSavedSession.durationSeconds,
-        completed: true,
-        speedTimeline,
+        completed: lastSavedSession.reason !== 'interrompido',
+        speedTimeline: lastSavedSession.speedTimeline || speedTimeline,
         typedText: lastSavedSession.typedText,
-        xpEarned: 35,
+        xpEarned: lastSavedSession.xpEarned || 35,
         isPersonalBest: lastSavedSession.isPersonalBest,
-        backspacesCount,
+        backspacesCount: lastSavedSession.backspacesCount ?? backspacesCount,
       })
 
       setLastSavedRecord(res.record)
       if (res.savedToBackend) {
         setSyncStatus('saved')
         setSyncError(null)
+        // Atualiza o id no lastSavedSession para consistência do preview
+        setLastSavedSession((prev) => (prev ? { ...prev, id: res.record.id } : prev))
         toast.success('Sessão sincronizada com sucesso no banco de dados!')
         refreshStats()
       } else {
@@ -2417,75 +2437,381 @@ export default function TypingLabPage() {
             </div>
           </div>
 
-          {/* Breadcrumb e Info do Exercício */}
-          <div className="space-y-0.5 pt-2">
-            <div className="text-xs font-bold text-violet-700 dark:text-violet-400 flex items-center gap-1.5">
-              <span>{currentMaterial?.title || 'Manifesto — Por que existimos'}</span>
-              <span className="text-neutral-400 font-normal">
-                {selectedCategory} › {selectedModule}
-              </span>
-            </div>
-            <p className="text-[11px] text-neutral-500">
-              Texto do exercício — não copiável · foco na precisão
-            </p>
-          </div>
+          {/* SE A SESSÃO FOI FINALIZADA: TELA FINAL PÓS-SESSÃO COM MÉTRICAS E BADGE HONESTO */}
+          {isFinished && lastSavedSession ? (
+            <LabSessionResultScreen
+              session={{
+                id: lastSavedSession.id,
+                dateStr: lastSavedSession.dateStr,
+                aluno: lastSavedSession.aluno,
+                turma: lastSavedSession.turma,
+                programa: lastSavedSession.programa,
+                modulo: lastSavedSession.modulo,
+                licao: lastSavedSession.licao,
+                wpm: lastSavedSession.wpm,
+                wpmPeak: lastSavedSession.wpmPeak,
+                accuracy: lastSavedSession.accuracy,
+                errors: lastSavedSession.errors,
+                correctChars: lastSavedSession.correctChars,
+                totalChars: lastSavedSession.totalChars,
+                durationSeconds: lastSavedSession.durationSeconds,
+                typedText: lastSavedSession.typedText,
+                isPersonalBest: lastSavedSession.isPersonalBest,
+                xpEarned: lastSavedSession.xpEarned || 35,
+                backspacesCount: lastSavedSession.backspacesCount ?? backspacesCount,
+                speedTimeline: lastSavedSession.speedTimeline || speedTimeline,
+                reason: lastSavedSession.reason || 'concluido',
+              }}
+              syncStatus={syncStatus}
+              syncError={syncError}
+              isRetryingSync={isRetryingSync}
+              lastSavedRecord={lastSavedRecord}
+              userXp={userXp}
+              bestWpm={bestWpm}
+              streakDays={dailyGoals?.currentStreakDays ?? 0}
+              onRetrySync={handleRetrySync}
+              onNewSession={resetPractice}
+              onOpenPreview={() => setShowPreviewModal(true)}
+              hasNextLesson={(() => {
+                const curIdx = materials.findIndex((m) => m.id === selectedMaterialId)
+                return curIdx >= 0 && curIdx < materials.length - 1
+              })()}
+              nextLessonTitle={(() => {
+                const curIdx = materials.findIndex((m) => m.id === selectedMaterialId)
+                if (curIdx >= 0 && curIdx < materials.length - 1) {
+                  return materials[curIdx + 1]?.title
+                }
+                return undefined
+              })()}
+              onNextLesson={() => {
+                const curIdx = materials.findIndex((m) => m.id === selectedMaterialId)
+                if (curIdx >= 0 && curIdx < materials.length - 1) {
+                  const nextMat = materials[curIdx + 1]
+                  handleSelectMaterial(nextMat.id)
+                  resetPractice()
+                  toast.success(`Carregando lição: ${nextMat.title}`)
+                }
+              }}
+            />
+          ) : (
+            <>
+              {/* Breadcrumb e Info do Exercício */}
+              <div className="space-y-0.5 pt-2">
+                <div className="text-xs font-bold text-violet-700 dark:text-violet-400 flex items-center gap-1.5">
+                  <span>{currentMaterial?.title || 'Manifesto — Por que existimos'}</span>
+                  <span className="text-neutral-400 font-normal">
+                    {selectedCategory} › {selectedModule}
+                  </span>
+                </div>
+                <p className="text-[11px] text-neutral-500">
+                  Texto do exercício — não copiável · foco na precisão
+                </p>
+              </div>
 
-          {/* ÁREA DE PRÁTICA: MODO CLÁSSICO vs MODO DUAS JANELAS (SPLIT SCREEN) */}
-          {splitScreenMode ? (
-            /* MODO DUAS JANELAS: Painel esquerdo/topo com Material de Referência + Painel direito/baixo com Digitação */
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-              {/* JANELA 1: MATERIAL DE REFERÊNCIA (Texto-fonte legível com auto-scroll suave e destaque do cursor) */}
-              <div
-                className={`rounded-3xl bg-white dark:bg-neutral-900 border-2 border-violet-200 dark:border-neutral-800 shadow-sm flex flex-col transition-all overflow-hidden ${
-                  referencePanelCollapsed
-                    ? 'max-h-14 sm:max-h-16'
-                    : 'min-h-[280px] lg:min-h-[360px]'
-                }`}
-              >
-                {/* Header da Janela de Referência */}
-                <div className="px-5 py-3 border-b border-neutral-100 dark:border-neutral-800 bg-violet-50/50 dark:bg-violet-950/20 flex items-center justify-between shrink-0">
-                  <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-xl bg-violet-600 text-white flex items-center justify-center text-xs font-black shadow-2xs">
-                      1
-                    </span>
-                    <div>
-                      <h4 className="text-xs font-extrabold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                        <BookOpen className="w-3.5 h-3.5 text-violet-600" />
-                        <span>Material de Referência (Copiar)</span>
-                      </h4>
-                      <p className="text-[10px] text-neutral-400">
-                        {targetText.length} caracteres · Acompanha a leitura
-                      </p>
+              {/* ÁREA DE PRÁTICA: MODO CLÁSSICO vs MODO DUAS JANELAS (SPLIT SCREEN) */}
+              {splitScreenMode ? (
+                /* MODO DUAS JANELAS: Painel esquerdo/topo com Material de Referência + Painel direito/baixo com Digitação */
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                  {/* JANELA 1: MATERIAL DE REFERÊNCIA (Texto-fonte legível com auto-scroll suave e destaque do cursor) */}
+                  <div
+                    className={`rounded-3xl bg-white dark:bg-neutral-900 border-2 border-violet-200 dark:border-neutral-800 shadow-sm flex flex-col transition-all overflow-hidden ${
+                      referencePanelCollapsed
+                        ? 'max-h-14 sm:max-h-16'
+                        : 'min-h-[280px] lg:min-h-[360px]'
+                    }`}
+                  >
+                    {/* Header da Janela de Referência */}
+                    <div className="px-5 py-3 border-b border-neutral-100 dark:border-neutral-800 bg-violet-50/50 dark:bg-violet-950/20 flex items-center justify-between shrink-0">
+                      <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-xl bg-violet-600 text-white flex items-center justify-center text-xs font-black shadow-2xs">
+                          1
+                        </span>
+                        <div>
+                          <h4 className="text-xs font-extrabold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                            <BookOpen className="w-3.5 h-3.5 text-violet-600" />
+                            <span>Material de Referência (Copiar)</span>
+                          </h4>
+                          <p className="text-[10px] text-neutral-400">
+                            {targetText.length} caracteres · Acompanha a leitura
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        {/* Botão de colapsar no mobile */}
+                        <button
+                          type="button"
+                          onClick={() => setReferencePanelCollapsed((c) => !c)}
+                          className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] p-1.5 text-neutral-400 hover:text-violet-600 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition flex items-center justify-center"
+                          title={
+                            referencePanelCollapsed ? 'Expandir material' : 'Recolher material'
+                          }
+                          aria-label="Expandir ou recolher material de referência"
+                        >
+                          {referencePanelCollapsed ? (
+                            <ChevronDown className="w-4 h-4" />
+                          ) : (
+                            <ChevronUp className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
                     </div>
+
+                    {/* Conteúdo do Material com Cursor de Leitura Ativo — Proteção contra Cópia Ativada */}
+                    {!referencePanelCollapsed && (
+                      <div
+                        ref={referenceContainerRef}
+                        onCopy={(e) => {
+                          e.preventDefault()
+                          toast.warning(
+                            'Proteção ativa: a cópia do texto de prática está bloqueada.',
+                            {
+                              description:
+                                'Pratique a digitação no teclado para desenvolver fluência.',
+                            },
+                          )
+                        }}
+                        onCut={(e) => e.preventDefault()}
+                        onContextMenu={(e) => e.preventDefault()}
+                        onDragStart={(e) => e.preventDefault()}
+                        style={{
+                          userSelect: 'none',
+                          WebkitUserSelect: 'none',
+                          MozUserSelect: 'none',
+                          msUserSelect: 'none',
+                        }}
+                        className="p-6 overflow-y-auto flex-1 text-base md:text-lg leading-relaxed font-sans text-neutral-800 dark:text-neutral-200 select-none tracking-normal max-h-[380px] lg:max-h-[440px] space-y-1 relative"
+                      >
+                        {targetText.split('').map((char, index) => {
+                          const isPast = index < typedText.length
+                          const isCurrent = index === typedText.length
+
+                          if (isCurrent) {
+                            return (
+                              <span
+                                key={index}
+                                ref={currentRefCharSpanRef}
+                                className="bg-violet-600 text-white font-bold px-1 py-0.5 rounded shadow-sm ring-2 ring-violet-300 dark:ring-violet-700 animate-pulse inline-block"
+                              >
+                                {char === ' ' ? '␣' : char}
+                              </span>
+                            )
+                          }
+
+                          if (isPast) {
+                            return (
+                              <span
+                                key={index}
+                                className="text-neutral-400 dark:text-neutral-500 line-through opacity-80"
+                              >
+                                {char}
+                              </span>
+                            )
+                          }
+
+                          return (
+                            <span key={index} className="text-neutral-900 dark:text-neutral-100">
+                              {char}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-1">
-                    {/* Botão de colapsar no mobile */}
-                    <button
-                      type="button"
-                      onClick={() => setReferencePanelCollapsed((c) => !c)}
-                      className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] p-1.5 text-neutral-400 hover:text-violet-600 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition flex items-center justify-center"
-                      title={referencePanelCollapsed ? 'Expandir material' : 'Recolher material'}
-                      aria-label="Expandir ou recolher material de referência"
-                    >
-                      {referencePanelCollapsed ? (
-                        <ChevronDown className="w-4 h-4" />
-                      ) : (
-                        <ChevronUp className="w-4 h-4" />
-                      )}
-                    </button>
+                  {/* JANELA 2: DIGITAÇÃO (Campo interativo com WPM, precisão e métricas no topo do pane) */}
+                  <div
+                    onClick={() => {
+                      if (!isPaused && countdown === null) {
+                        inputRef.current?.focus()
+                      }
+                    }}
+                    className="relative p-6 sm:p-7 rounded-3xl bg-white dark:bg-neutral-900 border-2 border-violet-400 dark:border-violet-600 shadow-md min-h-[280px] lg:min-h-[360px] flex flex-col justify-between cursor-text transition overflow-hidden ring-1 ring-violet-300/40"
+                  >
+                    {/* Header da Janela de Digitação com Mini-Métricas */}
+                    <div className="flex items-center justify-between pb-3 mb-2 border-b border-neutral-100 dark:border-neutral-800 shrink-0">
+                      <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-xl bg-gradient-to-br from-violet-600 to-pink-600 text-white flex items-center justify-center text-xs font-black shadow-2xs">
+                          2
+                        </span>
+                        <div>
+                          <h4 className="text-xs font-extrabold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                            <PenTool className="w-3.5 h-3.5 text-violet-600" />
+                            <span>Sua Digitação em Tempo Real</span>
+                          </h4>
+                          <p className="text-[10px] text-neutral-400">
+                            {typedText.length}/{targetText.length} caracteres digitados
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="px-2.5 py-1 rounded-xl bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-900/60 flex items-center gap-1.5 text-xs font-black text-violet-700 dark:text-violet-300">
+                          <Zap className="w-3.5 h-3.5 text-violet-600" />
+                          <span>{currentMetrics.wpm} WPM</span>
+                        </div>
+
+                        <div className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/60 flex items-center gap-1.5 text-xs font-black text-emerald-700 dark:text-emerald-300">
+                          <Target className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>{currentMetrics.accuracy}%</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            resetPractice()
+                          }}
+                          className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] text-neutral-400 hover:text-violet-600 p-1.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition flex items-center justify-center"
+                          title="Recomeçar exercício"
+                          aria-label="Recomeçar exercício"
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Overlay da Contagem Regressiva 3-2-1 */}
+                    {countdown !== null && (
+                      <div className="absolute inset-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm z-20 flex flex-col items-center justify-center space-y-2 animate-in fade-in duration-150">
+                        <span className="text-xs uppercase font-extrabold tracking-widest text-violet-600">
+                          Prepare-se!
+                        </span>
+                        <span className="text-6xl md:text-7xl font-black text-violet-600 animate-pulse">
+                          {countdown === 0 ? 'VAI!' : countdown}
+                        </span>
+                        <span className="text-xs text-neutral-500">
+                          Posicione os dedos na Linha Guia (ASDF / JKLÇ)
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Overlay de Pausa */}
+                    {isPaused && (
+                      <div className="absolute inset-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm z-20 flex flex-col items-center justify-center space-y-3">
+                        <span className="text-2xl font-black text-neutral-800 dark:text-neutral-100 flex items-center gap-2">
+                          <Pause className="w-6 h-6 text-amber-500" />
+                          Sessão Pausada
+                        </span>
+                        <p className="text-xs text-neutral-500 max-w-xs text-center">
+                          O cronômetro está congelado. Respire fundo e retome a prática.
+                        </p>
+                        <Button
+                          type="button"
+                          onClick={togglePause}
+                          className="bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl h-10 px-5 text-xs gap-1.5 shadow-md"
+                        >
+                          <Play className="w-3.5 h-3.5" />
+                          <span>Retomar Digitação</span>
+                        </Button>
+                      </div>
+                    )}
+
+                    {/* Texto da Digitação com Caracteres Coloridos */}
+                    <div className="text-lg md:text-xl font-mono leading-relaxed select-none tracking-wide text-neutral-700 dark:text-neutral-300 flex-1 overflow-y-auto max-h-[300px] py-2">
+                      {targetText.split('').map((char, index) => {
+                        let charClass = 'text-neutral-300 dark:text-neutral-650 opacity-60'
+                        const typedChar = typedText[index]
+
+                        if (index < typedText.length) {
+                          if (typedChar === char) {
+                            charClass = 'text-emerald-600 dark:text-emerald-400 font-medium'
+                          } else {
+                            charClass =
+                              'text-red-500 bg-red-100 dark:bg-red-950/60 rounded px-0.5 font-bold'
+                          }
+                        } else if (index === typedText.length) {
+                          charClass =
+                            'text-violet-700 dark:text-violet-300 font-bold underline decoration-violet-600 decoration-4 underline-offset-4 bg-violet-100/70 dark:bg-violet-950/70 rounded px-0.5 shadow-xs'
+                        }
+
+                        return (
+                          <span key={index} className={charClass}>
+                            {char}
+                          </span>
+                        )
+                      })}
+                    </div>
+
+                    {/* Barra de Progresso no rodapé da janela de digitação */}
+                    <div className="pt-3 border-t border-neutral-100 dark:border-neutral-800 space-y-1 shrink-0">
+                      <div className="flex items-center justify-between text-[11px] font-bold">
+                        <span className="text-neutral-500">Progresso do Exercício</span>
+                        <span className="text-violet-600 font-mono">
+                          {currentMetrics.progressPct}%
+                        </span>
+                      </div>
+                      <Progress
+                        value={currentMetrics.progressPct}
+                        className="h-1.5 bg-neutral-100 dark:bg-neutral-800"
+                      />
+                    </div>
+
+                    {/* Textarea invisível para captura contínua */}
+                    <textarea
+                      ref={inputRef}
+                      value={typedText}
+                      onChange={handleInputChange}
+                      onKeyDown={handleKeyDown}
+                      rows={1}
+                      autoFocus
+                      disabled={isPaused || countdown !== null || isFinished}
+                      className="opacity-0 absolute inset-0 cursor-text resize-none"
+                      aria-label="Área de digitação do exercício"
+                    />
                   </div>
                 </div>
+              ) : (
+                /* MODO CLÁSSICO: Card Único com Contagem Regressiva e Sublinhado do Cursor */
+                <div
+                  onClick={() => {
+                    if (!isPaused && countdown === null) {
+                      inputRef.current?.focus()
+                    }
+                  }}
+                  className="relative p-8 md:p-10 rounded-3xl bg-white dark:bg-neutral-900 border-2 border-neutral-200 dark:border-neutral-800 shadow-sm min-h-[200px] flex flex-col justify-between cursor-text transition hover:border-violet-300 overflow-hidden"
+                >
+                  {/* Overlay da Contagem Regressiva 3-2-1 */}
+                  {countdown !== null && (
+                    <div className="absolute inset-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm z-20 flex flex-col items-center justify-center space-y-2 animate-in fade-in duration-150">
+                      <span className="text-xs uppercase font-extrabold tracking-widest text-violet-600">
+                        Prepare-se!
+                      </span>
+                      <span className="text-6xl md:text-7xl font-black text-violet-600 animate-pulse">
+                        {countdown === 0 ? 'VAI!' : countdown}
+                      </span>
+                      <span className="text-xs text-neutral-500">
+                        Posicione os dedos na Linha Guia (ASDF / JKLÇ)
+                      </span>
+                    </div>
+                  )}
 
-                {/* Conteúdo do Material com Cursor de Leitura Ativo — Proteção contra Cópia Ativada */}
-                {!referencePanelCollapsed && (
+                  {/* Overlay de Pausa */}
+                  {isPaused && (
+                    <div className="absolute inset-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm z-20 flex flex-col items-center justify-center space-y-3">
+                      <span className="text-2xl font-black text-neutral-800 dark:text-neutral-100 flex items-center gap-2">
+                        <Pause className="w-6 h-6 text-amber-500" />
+                        Sessão Pausada
+                      </span>
+                      <p className="text-xs text-neutral-500 max-w-xs text-center">
+                        O cronômetro está congelado. Respire fundo e retome a prática.
+                      </p>
+                      <Button
+                        type="button"
+                        onClick={togglePause}
+                        className="bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl h-10 px-5 text-xs gap-1.5 shadow-md"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        <span>Retomar Digitação</span>
+                      </Button>
+                    </div>
+                  )}
+
+                  {/* Texto com caracteres coloridos e cursor sublinhado — Proteção contra cópia ativa */}
                   <div
-                    ref={referenceContainerRef}
                     onCopy={(e) => {
                       e.preventDefault()
-                      toast.warning('Proteção ativa: a cópia do texto de prática está bloqueada.', {
-                        description: 'Pratique a digitação no teclado para desenvolver fluência.',
-                      })
+                      toast.warning('Proteção ativa: a cópia do texto de prática está bloqueada.')
                     }}
                     onCut={(e) => e.preventDefault()}
                     onContextMenu={(e) => e.preventDefault()}
@@ -2496,379 +2822,145 @@ export default function TypingLabPage() {
                       MozUserSelect: 'none',
                       msUserSelect: 'none',
                     }}
-                    className="p-6 overflow-y-auto flex-1 text-base md:text-lg leading-relaxed font-sans text-neutral-800 dark:text-neutral-200 select-none tracking-normal max-h-[380px] lg:max-h-[440px] space-y-1 relative"
+                    className="text-xl md:text-2xl font-mono leading-relaxed select-none tracking-wide text-neutral-700 dark:text-neutral-300"
                   >
                     {targetText.split('').map((char, index) => {
-                      const isPast = index < typedText.length
-                      const isCurrent = index === typedText.length
+                      let charClass = 'text-neutral-400 dark:text-neutral-600'
+                      const typedChar = typedText[index]
 
-                      if (isCurrent) {
-                        return (
-                          <span
-                            key={index}
-                            ref={currentRefCharSpanRef}
-                            className="bg-violet-600 text-white font-bold px-1 py-0.5 rounded shadow-sm ring-2 ring-violet-300 dark:ring-violet-700 animate-pulse inline-block"
-                          >
-                            {char === ' ' ? '␣' : char}
-                          </span>
-                        )
-                      }
-
-                      if (isPast) {
-                        return (
-                          <span
-                            key={index}
-                            className="text-neutral-400 dark:text-neutral-500 line-through opacity-80"
-                          >
-                            {char}
-                          </span>
-                        )
+                      if (index < typedText.length) {
+                        if (typedChar === char) {
+                          charClass = 'text-emerald-600 dark:text-emerald-400 font-medium'
+                        } else {
+                          charClass =
+                            'text-red-500 bg-red-100 dark:bg-red-950/60 rounded px-0.5 font-bold'
+                        }
+                      } else if (index === typedText.length) {
+                        // Cursor atual com sublinhado nítido e fundo roxo translúcido
+                        charClass =
+                          'text-violet-700 dark:text-violet-300 font-bold underline decoration-violet-600 decoration-4 underline-offset-4 bg-violet-100/70 dark:bg-violet-950/70 rounded px-0.5 shadow-xs'
                       }
 
                       return (
-                        <span key={index} className="text-neutral-900 dark:text-neutral-100">
+                        <span key={index} className={charClass}>
                           {char}
                         </span>
                       )
                     })}
                   </div>
-                )}
-              </div>
 
-              {/* JANELA 2: DIGITAÇÃO (Campo interativo com WPM, precisão e métricas no topo do pane) */}
-              <div
-                onClick={() => {
-                  if (!isPaused && countdown === null) {
-                    inputRef.current?.focus()
-                  }
-                }}
-                className="relative p-6 sm:p-7 rounded-3xl bg-white dark:bg-neutral-900 border-2 border-violet-400 dark:border-violet-600 shadow-md min-h-[280px] lg:min-h-[360px] flex flex-col justify-between cursor-text transition overflow-hidden ring-1 ring-violet-300/40"
-              >
-                {/* Header da Janela de Digitação com Mini-Métricas */}
-                <div className="flex items-center justify-between pb-3 mb-2 border-b border-neutral-100 dark:border-neutral-800 shrink-0">
-                  <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-xl bg-gradient-to-br from-violet-600 to-pink-600 text-white flex items-center justify-center text-xs font-black shadow-2xs">
-                      2
-                    </span>
-                    <div>
-                      <h4 className="text-xs font-extrabold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                        <PenTool className="w-3.5 h-3.5 text-violet-600" />
-                        <span>Sua Digitação em Tempo Real</span>
-                      </h4>
-                      <p className="text-[10px] text-neutral-400">
-                        {typedText.length}/{targetText.length} caracteres digitados
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <div className="px-2.5 py-1 rounded-xl bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-900/60 flex items-center gap-1.5 text-xs font-black text-violet-700 dark:text-violet-300">
-                      <Zap className="w-3.5 h-3.5 text-violet-600" />
-                      <span>{currentMetrics.wpm} WPM</span>
-                    </div>
-
-                    <div className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/60 flex items-center gap-1.5 text-xs font-black text-emerald-700 dark:text-emerald-300">
-                      <Target className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>{currentMetrics.accuracy}%</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        resetPractice()
-                      }}
-                      className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] text-neutral-400 hover:text-violet-600 p-1.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition flex items-center justify-center"
-                      title="Recomeçar exercício"
-                      aria-label="Recomeçar exercício"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Overlay da Contagem Regressiva 3-2-1 */}
-                {countdown !== null && (
-                  <div className="absolute inset-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm z-20 flex flex-col items-center justify-center space-y-2 animate-in fade-in duration-150">
-                    <span className="text-xs uppercase font-extrabold tracking-widest text-violet-600">
-                      Prepare-se!
-                    </span>
-                    <span className="text-6xl md:text-7xl font-black text-violet-600 animate-pulse">
-                      {countdown === 0 ? 'VAI!' : countdown}
-                    </span>
-                    <span className="text-xs text-neutral-500">
-                      Posicione os dedos na Linha Guia (ASDF / JKLÇ)
-                    </span>
-                  </div>
-                )}
-
-                {/* Overlay de Pausa */}
-                {isPaused && (
-                  <div className="absolute inset-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm z-20 flex flex-col items-center justify-center space-y-3">
-                    <span className="text-2xl font-black text-neutral-800 dark:text-neutral-100 flex items-center gap-2">
-                      <Pause className="w-6 h-6 text-amber-500" />
-                      Sessão Pausada
-                    </span>
-                    <p className="text-xs text-neutral-500 max-w-xs text-center">
-                      O cronômetro está congelado. Respire fundo e retome a prática.
-                    </p>
-                    <Button
-                      type="button"
-                      onClick={togglePause}
-                      className="bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl h-10 px-5 text-xs gap-1.5 shadow-md"
-                    >
-                      <Play className="w-3.5 h-3.5" />
-                      <span>Retomar Digitação</span>
-                    </Button>
-                  </div>
-                )}
-
-                {/* Texto da Digitação com Caracteres Coloridos */}
-                <div className="text-lg md:text-xl font-mono leading-relaxed select-none tracking-wide text-neutral-700 dark:text-neutral-300 flex-1 overflow-y-auto max-h-[300px] py-2">
-                  {targetText.split('').map((char, index) => {
-                    let charClass = 'text-neutral-300 dark:text-neutral-650 opacity-60'
-                    const typedChar = typedText[index]
-
-                    if (index < typedText.length) {
-                      if (typedChar === char) {
-                        charClass = 'text-emerald-600 dark:text-emerald-400 font-medium'
-                      } else {
-                        charClass =
-                          'text-red-500 bg-red-100 dark:bg-red-950/60 rounded px-0.5 font-bold'
-                      }
-                    } else if (index === typedText.length) {
-                      charClass =
-                        'text-violet-700 dark:text-violet-300 font-bold underline decoration-violet-600 decoration-4 underline-offset-4 bg-violet-100/70 dark:bg-violet-950/70 rounded px-0.5 shadow-xs'
-                    }
-
-                    return (
-                      <span key={index} className={charClass}>
-                        {char}
-                      </span>
-                    )
-                  })}
-                </div>
-
-                {/* Barra de Progresso no rodapé da janela de digitação */}
-                <div className="pt-3 border-t border-neutral-100 dark:border-neutral-800 space-y-1 shrink-0">
-                  <div className="flex items-center justify-between text-[11px] font-bold">
-                    <span className="text-neutral-500">Progresso do Exercício</span>
-                    <span className="text-violet-600 font-mono">{currentMetrics.progressPct}%</span>
-                  </div>
-                  <Progress
-                    value={currentMetrics.progressPct}
-                    className="h-1.5 bg-neutral-100 dark:bg-neutral-800"
+                  {/* Textarea invisível para captura contínua */}
+                  <textarea
+                    ref={inputRef}
+                    value={typedText}
+                    onChange={handleInputChange}
+                    onKeyDown={handleKeyDown}
+                    rows={1}
+                    autoFocus
+                    disabled={isPaused || countdown !== null || isFinished}
+                    className="opacity-0 absolute inset-0 cursor-text resize-none"
+                    aria-label="Área de digitação do exercício"
                   />
-                </div>
 
-                {/* Textarea invisível para captura contínua */}
-                <textarea
-                  ref={inputRef}
-                  value={typedText}
-                  onChange={handleInputChange}
-                  onKeyDown={handleKeyDown}
-                  rows={1}
-                  autoFocus
-                  disabled={isPaused || countdown !== null || isFinished}
-                  className="opacity-0 absolute inset-0 cursor-text resize-none"
-                  aria-label="Área de digitação do exercício"
-                />
-              </div>
-            </div>
-          ) : (
-            /* MODO CLÁSSICO: Card Único com Contagem Regressiva e Sublinhado do Cursor */
-            <div
-              onClick={() => {
-                if (!isPaused && countdown === null) {
-                  inputRef.current?.focus()
-                }
-              }}
-              className="relative p-8 md:p-10 rounded-3xl bg-white dark:bg-neutral-900 border-2 border-neutral-200 dark:border-neutral-800 shadow-sm min-h-[200px] flex flex-col justify-between cursor-text transition hover:border-violet-300 overflow-hidden"
-            >
-              {/* Overlay da Contagem Regressiva 3-2-1 */}
-              {countdown !== null && (
-                <div className="absolute inset-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm z-20 flex flex-col items-center justify-center space-y-2 animate-in fade-in duration-150">
-                  <span className="text-xs uppercase font-extrabold tracking-widest text-violet-600">
-                    Prepare-se!
-                  </span>
-                  <span className="text-6xl md:text-7xl font-black text-violet-600 animate-pulse">
-                    {countdown === 0 ? 'VAI!' : countdown}
-                  </span>
-                  <span className="text-xs text-neutral-500">
-                    Posicione os dedos na Linha Guia (ASDF / JKLÇ)
-                  </span>
-                </div>
-              )}
-
-              {/* Overlay de Pausa */}
-              {isPaused && (
-                <div className="absolute inset-0 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm z-20 flex flex-col items-center justify-center space-y-3">
-                  <span className="text-2xl font-black text-neutral-800 dark:text-neutral-100 flex items-center gap-2">
-                    <Pause className="w-6 h-6 text-amber-500" />
-                    Sessão Pausada
-                  </span>
-                  <p className="text-xs text-neutral-500 max-w-xs text-center">
-                    O cronômetro está congelado. Respire fundo e retome a prática.
-                  </p>
-                  <Button
+                  {/* Botão de reset no canto superior direito */}
+                  <button
                     type="button"
-                    onClick={togglePause}
-                    className="bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl h-10 px-5 text-xs gap-1.5 shadow-md"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      resetPractice()
+                    }}
+                    className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] absolute top-4 right-4 text-neutral-400 hover:text-violet-600 p-2 rounded-xl transition flex items-center justify-center"
+                    title="Recomeçar exercício"
+                    aria-label="Recomeçar exercício"
                   >
-                    <Play className="w-3.5 h-3.5" />
-                    <span>Retomar Digitação</span>
-                  </Button>
+                    <RotateCcw className="w-5 h-5" />
+                  </button>
                 </div>
               )}
 
-              {/* Texto com caracteres coloridos e cursor sublinhado — Proteção contra cópia ativa */}
-              <div
-                onCopy={(e) => {
-                  e.preventDefault()
-                  toast.warning('Proteção ativa: a cópia do texto de prática está bloqueada.')
-                }}
-                onCut={(e) => e.preventDefault()}
-                onContextMenu={(e) => e.preventDefault()}
-                onDragStart={(e) => e.preventDefault()}
-                style={{
-                  userSelect: 'none',
-                  WebkitUserSelect: 'none',
-                  MozUserSelect: 'none',
-                  msUserSelect: 'none',
-                }}
-                className="text-xl md:text-2xl font-mono leading-relaxed select-none tracking-wide text-neutral-700 dark:text-neutral-300"
-              >
-                {targetText.split('').map((char, index) => {
-                  let charClass = 'text-neutral-400 dark:text-neutral-600'
-                  const typedChar = typedText[index]
-
-                  if (index < typedText.length) {
-                    if (typedChar === char) {
-                      charClass = 'text-emerald-600 dark:text-emerald-400 font-medium'
-                    } else {
-                      charClass =
-                        'text-red-500 bg-red-100 dark:bg-red-950/60 rounded px-0.5 font-bold'
-                    }
-                  } else if (index === typedText.length) {
-                    // Cursor atual com sublinhado nítido e fundo roxo translúcido
-                    charClass =
-                      'text-violet-700 dark:text-violet-300 font-bold underline decoration-violet-600 decoration-4 underline-offset-4 bg-violet-100/70 dark:bg-violet-950/70 rounded px-0.5 shadow-xs'
-                  }
-
-                  return (
-                    <span key={index} className={charClass}>
-                      {char}
-                    </span>
-                  )
-                })}
-              </div>
-
-              {/* Textarea invisível para captura contínua */}
-              <textarea
-                ref={inputRef}
-                value={typedText}
-                onChange={handleInputChange}
-                onKeyDown={handleKeyDown}
-                rows={1}
-                autoFocus
-                disabled={isPaused || countdown !== null || isFinished}
-                className="opacity-0 absolute inset-0 cursor-text resize-none"
-                aria-label="Área de digitação do exercício"
-              />
-
-              {/* Botão de reset no canto superior direito */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  resetPractice()
-                }}
-                className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] absolute top-4 right-4 text-neutral-400 hover:text-violet-600 p-2 rounded-xl transition flex items-center justify-center"
-                title="Recomeçar exercício"
-                aria-label="Recomeçar exercício"
-              >
-                <RotateCcw className="w-5 h-5" />
-              </button>
-            </div>
-          )}
-
-          {/* TECLADO VIRTUAL INTERATIVO (ABNT2 ou US configurado pelo Admin Master) */}
-          {showKeyboard && (
-            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-4 md:p-5 shadow-sm space-y-2 animate-in fade-in duration-200">
-              <div className="flex items-center justify-between text-xs text-neutral-500 pb-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold flex items-center gap-1.5 text-neutral-700 dark:text-neutral-300">
-                    <Keyboard className="w-4 h-4 text-violet-600" />
-                    Teclado Virtual ({keyboardLayout})
-                  </span>
-                  <Badge variant="outline" className="text-[10px] font-mono uppercase py-0 px-1.5">
-                    {keyboardLayout === 'US' ? 'ANSI (US)' : 'ABNT2 Brasil'}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-3 text-[11px] font-mono">
-                  {highlightKey && (
-                    <span>
-                      Próxima tecla:{' '}
-                      <strong className="text-violet-600 uppercase font-black">
-                        {nextChar === ' ' ? 'Espaço' : nextChar || 'Fim'}
-                      </strong>
-                    </span>
-                  )}
-                  {lastPhysicalKey && (
-                    <span
-                      className={`font-bold px-1.5 py-0.5 rounded ${
-                        lastPhysicalIsError
-                          ? 'bg-red-100 text-red-600 dark:bg-red-950/60'
-                          : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60'
-                      }`}
-                    >
-                      Pressionada: {lastPhysicalKey === ' ' ? 'Espaço' : lastPhysicalKey}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-1.5 overflow-x-auto py-1">
-                {(keyboardLayout === 'US' ? US_ROWS : ABNT2_ROWS).map((row, rowIdx) => (
-                  <div key={rowIdx} className="flex justify-center gap-1 min-w-[680px]">
-                    {row.map((k, kIdx) => {
-                      const kKeyLower = k.key.toLowerCase()
-                      const isNextKey =
-                        highlightKey &&
-                        (nextCharNormalized === kKeyLower || (k.key === ' ' && nextChar === ' '))
-
-                      const isPhysicalMatch =
-                        lastPhysicalKey.toLowerCase() === kKeyLower ||
-                        (k.key === ' ' && lastPhysicalKey === ' ')
-
-                      let keyStyle =
-                        'bg-neutral-50 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100'
-
-                      if (isPhysicalMatch && lastPhysicalIsError) {
-                        keyStyle =
-                          'bg-red-500 text-white border-red-600 shadow-md scale-105 z-20 animate-shake'
-                      } else if (isNextKey) {
-                        keyStyle =
-                          'bg-violet-600 text-white border-violet-700 shadow-lg scale-105 z-10 font-black ring-2 ring-violet-400 ring-offset-1'
-                      } else if (isPhysicalMatch) {
-                        keyStyle = 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
-                      }
-
-                      return (
-                        <div
-                          key={kIdx}
-                          className={`h-10 px-2 rounded-lg border text-xs font-mono font-bold flex items-center justify-center transition select-none ${
-                            k.width || 'w-10'
-                          } ${keyStyle}`}
+              {/* TECLADO VIRTUAL INTERATIVO (ABNT2 ou US configurado pelo Admin Master) */}
+              {showKeyboard && (
+                <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-4 md:p-5 shadow-sm space-y-2 animate-in fade-in duration-200">
+                  <div className="flex items-center justify-between text-xs text-neutral-500 pb-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold flex items-center gap-1.5 text-neutral-700 dark:text-neutral-300">
+                        <Keyboard className="w-4 h-4 text-violet-600" />
+                        Teclado Virtual ({keyboardLayout})
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-mono uppercase py-0 px-1.5"
+                      >
+                        {keyboardLayout === 'US' ? 'ANSI (US)' : 'ABNT2 Brasil'}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-3 text-[11px] font-mono">
+                      {highlightKey && (
+                        <span>
+                          Próxima tecla:{' '}
+                          <strong className="text-violet-600 uppercase font-black">
+                            {nextChar === ' ' ? 'Espaço' : nextChar || 'Fim'}
+                          </strong>
+                        </span>
+                      )}
+                      {lastPhysicalKey && (
+                        <span
+                          className={`font-bold px-1.5 py-0.5 rounded ${
+                            lastPhysicalIsError
+                              ? 'bg-red-100 text-red-600 dark:bg-red-950/60'
+                              : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60'
+                          }`}
                         >
-                          {k.display || k.key}
-                        </div>
-                      )
-                    })}
+                          Pressionada: {lastPhysicalKey === ' ' ? 'Espaço' : lastPhysicalKey}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
+
+                  <div className="space-y-1.5 overflow-x-auto py-1">
+                    {(keyboardLayout === 'US' ? US_ROWS : ABNT2_ROWS).map((row, rowIdx) => (
+                      <div key={rowIdx} className="flex justify-center gap-1 min-w-[680px]">
+                        {row.map((k, kIdx) => {
+                          const kKeyLower = k.key.toLowerCase()
+                          const isNextKey =
+                            highlightKey &&
+                            (nextCharNormalized === kKeyLower ||
+                              (k.key === ' ' && nextChar === ' '))
+
+                          const isPhysicalMatch =
+                            lastPhysicalKey.toLowerCase() === kKeyLower ||
+                            (k.key === ' ' && lastPhysicalKey === ' ')
+
+                          let keyStyle =
+                            'bg-neutral-50 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100'
+
+                          if (isPhysicalMatch && lastPhysicalIsError) {
+                            keyStyle =
+                              'bg-red-500 text-white border-red-600 shadow-md scale-105 z-20 animate-shake'
+                          } else if (isNextKey) {
+                            keyStyle =
+                              'bg-violet-600 text-white border-violet-700 shadow-lg scale-105 z-10 font-black ring-2 ring-violet-400 ring-offset-1'
+                          } else if (isPhysicalMatch) {
+                            keyStyle = 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                          }
+
+                          return (
+                            <div
+                              key={kIdx}
+                              className={`h-10 px-2 rounded-lg border text-xs font-mono font-bold flex items-center justify-center transition select-none ${
+                                k.width || 'w-10'
+                              } ${keyStyle}`}
+                            >
+                              {k.display || k.key}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {/* RODAPÉ DO LAB DE DIGITAÇÃO: Callout "Precisa de ajuda?" + Botão "Voltar ao portal" */}
