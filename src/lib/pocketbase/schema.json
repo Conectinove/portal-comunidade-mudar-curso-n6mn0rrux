@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T23:35:43.360Z",
+  "generatedAt": "2026-10-19T00:41:12.853Z",
   "collections": [
     {
       "name": "users",
@@ -9816,6 +9816,106 @@
         "CREATE UNIQUE INDEX idx_user_post_states_pair ON user_post_states (user, post)",
         "CREATE INDEX idx_user_post_states_saved ON user_post_states (user, saved)",
         "CREATE INDEX idx_user_post_states_hidden ON user_post_states (user, hidden)"
+      ]
+    },
+    {
+      "name": "feed_news",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin_master'"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "content",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Carreiras",
+            "Mercado de Trabalho",
+            "Concursos",
+            "Emprego & Vagas",
+            "Tecnologia & IA",
+            "Educação Profissional"
+          ]
+        },
+        {
+          "name": "source_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reading_time_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "upvotes_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pinned",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "published_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_feed_news_category ON feed_news (category)",
+        "CREATE INDEX idx_feed_news_published ON feed_news (published_at DESC)",
+        "CREATE INDEX idx_feed_news_pinned ON feed_news (pinned)"
       ]
     }
   ]

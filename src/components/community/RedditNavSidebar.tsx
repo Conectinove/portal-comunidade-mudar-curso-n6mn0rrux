@@ -5,6 +5,7 @@ import {
   GraduationCap,
   Home,
   MessageSquare,
+  Newspaper,
   PlusCircle,
   Shield,
   ShieldCheck,
@@ -14,7 +15,7 @@ import {
   Briefcase,
   Crown,
 } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 
 export interface RedditNavSidebarProps {
@@ -48,13 +49,25 @@ export function RedditNavSidebar({
   onOpenLabConfig,
 }: RedditNavSidebarProps) {
   const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const isNewsActive =
+    location.pathname === '/comunidade/feed' && searchParams.get('tab') === 'noticias'
+  const isMainFeedActive =
+    location.pathname === '/comunidade/feed' && searchParams.get('tab') !== 'noticias'
 
   const mainLinks = [
     {
       label: 'Feed principal',
       path: '/comunidade/feed',
       icon: Home,
-      active: location.pathname === '/comunidade/feed',
+      active: isMainFeedActive,
+    },
+    {
+      label: 'Notícias',
+      path: '/comunidade/feed?tab=noticias',
+      icon: Newspaper,
+      active: isNewsActive,
+      badge: 'IA',
     },
     {
       label: 'Popular & Destaques',
@@ -107,14 +120,22 @@ export function RedditNavSidebar({
               key={item.label}
               to={item.path}
               className={cn(
-                'flex items-center gap-3 rounded-2xl px-3 py-2 text-xs font-bold transition-all',
+                'flex items-center justify-between rounded-2xl px-3 py-2 text-xs font-bold transition-all',
                 item.active
                   ? 'bg-violet-100/90 text-[#7C3AED] dark:bg-white/10 dark:text-white font-black shadow-2xs'
                   : 'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
               )}
             >
-              <Icon className={cn('h-4 w-4', item.active && 'stroke-[2.5]')} />
-              <span>{item.label}</span>
+              <div className="flex items-center gap-3">
+                <Icon className={cn('h-4 w-4', item.active && 'stroke-[2.5]')} />
+                <span>{item.label}</span>
+              </div>
+              {item.badge && (
+                <span className="flex items-center gap-0.5 rounded-full bg-pink-100 dark:bg-pink-950 px-1.5 py-0.2 text-[9px] font-black text-pink-700 dark:text-pink-300">
+                  <Sparkles className="h-2.5 w-2.5" />
+                  {item.badge}
+                </span>
+              )}
             </Link>
           )
         })}
