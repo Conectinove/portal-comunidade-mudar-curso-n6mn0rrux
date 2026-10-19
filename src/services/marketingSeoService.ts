@@ -45,6 +45,52 @@ export interface PromotionRow {
   progresso: number
   ativa: boolean
   expiraEm?: string | null
+  descontoPercentual?: number
+  tipo?: string
+}
+
+export interface CouponItem {
+  id: string
+  code: string
+  discount_type: 'percentage' | 'fixed'
+  discount_value: number
+  expires_at?: string | null
+  max_uses: number
+  used_count: number
+  active: boolean
+  description?: string
+  course_slug?: string
+}
+
+export interface CentralCampaignItem {
+  id: string
+  nome: string
+  subtitulo: string
+  atos: number
+  semanas: number
+  ofertas: number
+  slug: string
+  publicada: boolean
+  leadCount: number
+  metricas: {
+    whatsappLeads: number
+    diagnosticos: number
+    qualificados: number
+    matriculasTrilha: number
+  }
+}
+
+export interface UtmLinkItem {
+  id: string
+  url_base: string
+  utm_source: string
+  utm_medium: string
+  utm_campaign: string
+  utm_term: string
+  utm_content: string
+  full_url: string
+  clicks_count: number
+  created?: string
 }
 
 export interface ScrapeEventLog {
@@ -1051,72 +1097,445 @@ Sitemap: https://www.mudarcurso.com.br/backend/v1/sitemap.xml`
 /**
  * Carrega métricas consolidadas do Dashboard
  */
+// =============================================================
+// CRUD REAL DE CUPONS (coleção "coupons")
+// =============================================================
+export async function listCoupons(): Promise<CouponItem[]> {
+  try {
+    const records = await pb.collection('coupons').getFullList({
+      sort: '-created',
+    })
+    return records.map((r: any) => ({
+      id: r.id,
+      code: r.code,
+      discount_type: r.discount_type || 'percentage',
+      discount_value: Number(r.discount_value) || 0,
+      expires_at: r.expires_at || null,
+      max_uses: Number(r.max_uses) || 0,
+      used_count: Number(r.used_count) || 0,
+      active: Boolean(r.active),
+      description: r.description || '',
+      course_slug: r.course_slug || '',
+    }))
+  } catch (err) {
+    console.error('[SEO] Erro ao listar cupons:', err)
+    return []
+  }
+}
+
+export async function toggleCouponActive(
+  couponId: string,
+  currentActive: boolean,
+): Promise<boolean> {
+  try {
+    await pb.collection('coupons').update(couponId, { active: !currentActive })
+    return true
+  } catch (err) {
+    console.error('[SEO] Erro ao alterar status do cupom:', err)
+    return false
+  }
+}
+
+export async function saveCoupon(data: {
+  id?: string
+  code: string
+  discount_type: 'percentage' | 'fixed'
+  discount_value: number
+  expires_at?: string | null
+  max_uses?: number
+  description?: string
+  active?: boolean
+}): Promise<boolean> {
+  const payload: any = {
+    code: data.code.toUpperCase().trim(),
+    discount_type: data.discount_type,
+    discount_value: Number(data.discount_value),
+    description: data.description || '',
+    active: data.active ?? true,
+    max_uses: Number(data.max_uses) || 0,
+  }
+  if (data.expires_at) {
+    payload.expires_at = data.expires_at
+  }
+
+  try {
+    if (data.id) {
+      await pb.collection('coupons').update(data.id, payload)
+    } else {
+      payload.used_count = 0
+      await pb.collection('coupons').create(payload)
+    }
+    return true
+  } catch (err) {
+    console.error('[SEO] Erro ao salvar cupom:', err)
+    return false
+  }
+}
+
+export async function deleteCoupon(couponId: string): Promise<boolean> {
+  try {
+    await pb.collection('coupons').delete(couponId)
+    return true
+  } catch (err) {
+    console.error('[SEO] Erro ao excluir cupom:', err)
+    return false
+  }
+}
+
+// =============================================================
+// CRUD REAL DE PROMOÇÕES (coleção "marketing_promotions")
+// =============================================================
+export async function listPromotions(): Promise<PromotionRow[]> {
+  try {
+    const records = await pb.collection('marketing_promotions').getFullList({
+      sort: '-created',
+    })
+    if (records.length > 0) {
+      return records.map((r: any) => {
+        const usosAtuais = Number(r.usos_atuais) || 0
+        const usosLimite = Number(r.usos_limite) > 0 ? Number(r.usos_limite) : null
+        const usosTexto = usosLimite ? `${usosAtuais}/${usosLimite}` : `${usosAtuais}/∞`
+        const progresso = usosLimite
+          ? Math.min(100, Math.round((usosAtuais / usosLimite) * 100))
+          : 50
+
+        return {
+          id: r.id,
+          nome: r.nome,
+          badge: r.badge || `${r.desconto_percentual || 0}% OFF`,
+          descricao: r.descricao || '',
+          usosAtuais,
+          usosLimite,
+          usosTexto,
+          progresso,
+          ativa: Boolean(r.ativa),
+          expiraEm: r.expira_em || null,
+          descontoPercentual: Number(r.desconto_percentual) || 0,
+          tipo: r.tipo || 'promocao',
+        }
+      })
+    }
+  } catch (err) {
+    console.warn('[SEO] Tentando fallback para app_settings em promotions:', err)
+  }
+
+  // Fallback app_settings se marketing_promotions ainda não retornou
+  try {
+    const promoRecord = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_PROMOS}'`)
+    if (promoRecord?.value_text) {
+      return JSON.parse(promoRecord.value_text)
+    }
+  } catch {
+    // fallback final
+  }
+  return []
+}
+
+export async function savePromotion(data: {
+  id?: string
+  nome: string
+  badge?: string
+  descricao: string
+  desconto_percentual?: number
+  usos_limite?: number | null
+  usos_atuais?: number
+  ativa?: boolean
+  expira_em?: string | null
+  tipo?: string
+}): Promise<boolean> {
+  const payload: any = {
+    nome: data.nome.trim(),
+    badge: data.badge || `${data.desconto_percentual || 0}% OFF`,
+    descricao: data.descricao || '',
+    desconto_percentual: Number(data.desconto_percentual) || 0,
+    usos_limite: Number(data.usos_limite) || 0,
+    usos_atuais: Number(data.usos_atuais) || 0,
+    ativa: data.ativa ?? true,
+    tipo: data.tipo || 'promocao',
+  }
+  if (data.expira_em) {
+    payload.expira_em = data.expira_em
+  }
+
+  try {
+    if (data.id) {
+      await pb.collection('marketing_promotions').update(data.id, payload)
+    } else {
+      await pb.collection('marketing_promotions').create(payload)
+    }
+    return true
+  } catch (err) {
+    console.error('[SEO] Erro ao salvar promoção no PocketBase:', err)
+    return false
+  }
+}
+
+export async function duplicatePromotion(promo: PromotionRow): Promise<boolean> {
+  try {
+    await pb.collection('marketing_promotions').create({
+      nome: `${promo.nome} (Cópia)`,
+      badge: promo.badge,
+      descricao: promo.descricao,
+      desconto_percentual: promo.descontoPercentual || 10,
+      usos_limite: promo.usosLimite || 0,
+      usos_atuais: 0,
+      ativa: false,
+      expira_em: promo.expiraEm || null,
+      tipo: promo.tipo || 'promocao',
+    })
+    return true
+  } catch (err) {
+    console.error('[SEO] Erro ao duplicar promoção:', err)
+    return false
+  }
+}
+
+export async function deletePromotion(promoId: string): Promise<boolean> {
+  try {
+    await pb.collection('marketing_promotions').delete(promoId)
+    return true
+  } catch (err) {
+    console.error('[SEO] Erro ao excluir promoção:', err)
+    return false
+  }
+}
+
+// =============================================================
+// CAMPANHAS CENTRAIS & CRM & FLUXO WHATSAPP DONNA
+// =============================================================
+const SETTING_KEY_CENTRAL_CAMPAIGNS = 'marketing_central_campaigns'
+const SETTING_KEY_DONNA_FLOW = 'marketing_donna_flow_messages'
+
+export async function getCentralCampaigns(): Promise<CentralCampaignItem[]> {
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_CENTRAL_CAMPAIGNS}'`)
+    if (record?.value_text) {
+      const parsed = JSON.parse(record.value_text)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        // Enriquecer métricas reais a partir de crm_leads e newsletter_leads
+        try {
+          const leads = await pb
+            .collection('crm_leads')
+            .getFullList({ fields: 'id,origem_canal,status' })
+          const waLeads = leads.filter((l: any) => l.origem_canal === 'WhatsApp').length
+          const qualificados = leads.filter(
+            (l: any) => l.status === 'negociacao' || l.status === 'ganho',
+          ).length
+          const matriculas = leads.filter((l: any) => l.status === 'ganho').length
+
+          parsed[0].leadCount = leads.length
+          parsed[0].metricas = {
+            whatsappLeads: waLeads,
+            diagnosticos: leads.length,
+            qualificados,
+            matriculasTrilha: matriculas,
+          }
+        } catch {
+          // ignore metrics enrichment if crm_leads fails
+        }
+        return parsed
+      }
+    }
+  } catch {
+    // fallback
+  }
+
+  return [
+    {
+      id: 'camp-conectinove-20',
+      nome: 'Conectinove 20 Anos — Profissões Lucrativas para uma Nova Geração',
+      subtitulo: '20 anos Conectinove: do primeiro curso à próxima profissão lucrativa',
+      atos: 4,
+      semanas: 4,
+      ofertas: 4,
+      slug: '/c/conectinove-20-anos-profissoes-lucrativa',
+      publicada: true,
+      leadCount: 0,
+      metricas: {
+        whatsappLeads: 0,
+        diagnosticos: 0,
+        qualificados: 0,
+        matriculasTrilha: 0,
+      },
+    },
+  ]
+}
+
+export async function saveCentralCampaigns(campaigns: CentralCampaignItem[]): Promise<boolean> {
+  const textValue = JSON.stringify(campaigns)
+  try {
+    const existing = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_CENTRAL_CAMPAIGNS}'`)
+    await pb.collection('app_settings').update(existing.id, {
+      value_text: textValue,
+      value_bool: true,
+    })
+    return true
+  } catch {
+    try {
+      await pb.collection('app_settings').create({
+        key: SETTING_KEY_CENTRAL_CAMPAIGNS,
+        value_text: textValue,
+        value_bool: true,
+        description: 'Campanhas centrais de marketing institucional com briefing e narrativa',
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
+export async function getDonnaFlowMessages(): Promise<Record<string, string>> {
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_DONNA_FLOW}'`)
+    if (record?.value_text) {
+      return JSON.parse(record.value_text)
+    }
+  } catch {
+    // fallback
+  }
+
+  return {
+    tecnologia:
+      'Boa escolha! Tecnologia é a trilha com mais demanda em Rondônia. Te indico começar por Lógica de Programação + JavaScript. Posso te enviar a grade?',
+    redacao:
+      'Excelente foco! Redação Nota 1000 abre portas para aprovação rápida em concursos e vestibulares. Quer conhecer o método das 5 etapas?',
+    informatica:
+      'Perfeito! Informática Essencial e Pacote Office são a base para qualquer rotina de escritório bem remunerada. Posso te enviar as vagas abertas?',
+    concursos:
+      'Parabéns pela decisão! Carreiras públicas oferecem a estabilidade que você procura. Vamos montar seu cronograma de estudos?',
+    marketing:
+      'Ótimo direcionamento! Marketing Digital e Vendas colocam você direto no mercado de trabalho e rendimentos rápidos. Deseja conferir o plano?',
+  }
+}
+
+export async function saveDonnaFlowMessages(messages: Record<string, string>): Promise<boolean> {
+  const textValue = JSON.stringify(messages)
+  try {
+    const existing = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_DONNA_FLOW}'`)
+    await pb.collection('app_settings').update(existing.id, {
+      value_text: textValue,
+      value_bool: true,
+    })
+    return true
+  } catch {
+    try {
+      await pb.collection('app_settings').create({
+        key: SETTING_KEY_DONNA_FLOW,
+        value_text: textValue,
+        value_bool: true,
+        description: 'Mensagens por trilha da assistente Donna no fluxo de WhatsApp',
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
+// =============================================================
+// UTM BUILDER PERSISTENTE (coleção "utm_links")
+// =============================================================
+export async function listUtmLinks(): Promise<UtmLinkItem[]> {
+  try {
+    const records = await pb.collection('utm_links').getFullList({
+      sort: '-created',
+    })
+    return records.map((r: any) => ({
+      id: r.id,
+      url_base: r.url_base,
+      utm_source: r.utm_source,
+      utm_medium: r.utm_medium || '',
+      utm_campaign: r.utm_campaign || '',
+      utm_term: r.utm_term || '',
+      utm_content: r.utm_content || '',
+      full_url: r.full_url,
+      clicks_count: Number(r.clicks_count) || 0,
+      created: r.created,
+    }))
+  } catch (err) {
+    console.warn('[SEO] Falha ao listar utm_links:', err)
+    return []
+  }
+}
+
+export async function saveUtmLink(data: {
+  url_base: string
+  utm_source: string
+  utm_medium: string
+  utm_campaign: string
+  utm_term: string
+  utm_content: string
+  full_url: string
+}): Promise<boolean> {
+  try {
+    await pb.collection('utm_links').create({
+      ...data,
+      clicks_count: 0,
+    })
+    return true
+  } catch (err) {
+    console.error('[SEO] Erro ao salvar UTM link:', err)
+    return false
+  }
+}
+
+export async function deleteUtmLink(id: string): Promise<boolean> {
+  try {
+    await pb.collection('utm_links').delete(id)
+    return true
+  } catch (err) {
+    console.error('[SEO] Erro ao excluir UTM link:', err)
+    return false
+  }
+}
+
+/**
+ * Carrega métricas consolidadas do Dashboard
+ */
 export async function getMarketingDashboardMetrics(): Promise<{
   summary: MarketingMetricSummary
   campaigns: CampaignRow[]
   promotions: PromotionRow[]
 }> {
   // 1. Cupons
-  let activeCoupons = 3
+  let activeCoupons = 0
   let couponUses = 0
   try {
-    const coupons = await pb.collection('coupons').getFullList({ filter: 'active = true' })
-    if (coupons.length > 0) {
-      activeCoupons = coupons.length
-      couponUses = coupons.reduce((acc, c: any) => acc + (Number(c.used_count) || 0), 0)
-    }
+    const coupons = await pb.collection('coupons').getFullList()
+    activeCoupons = coupons.filter((c: any) => c.active).length
+    couponUses = coupons.reduce((acc, c: any) => acc + (Number(c.used_count) || 0), 0)
   } catch {
     // fallback
   }
 
   // 2. Promoções ativas
-  let activePromotionsCount = 2
-  let promotionsList: PromotionRow[] = [
-    {
-      id: 'promo-flash-sale',
-      nome: 'Flash Sale Março',
-      badge: '40% OFF',
-      descricao: '⚡ FLASH SALE: 40% OFF em todos os cursos!',
-      usosAtuais: 89,
-      usosLimite: 200,
-      usosTexto: '89/200',
-      progresso: 44.5,
-      ativa: true,
-      expiraEm: '2026-03-31T23:59:59.000Z',
-    },
-    {
-      id: 'promo-indique-ganhe',
-      nome: 'Indique e Ganhe',
-      badge: '15% OFF',
-      descricao: '🎁 Indique um amigo e ambos ganham 15% OFF',
-      usosAtuais: 234,
-      usosLimite: null,
-      usosTexto: '234/∞',
-      progresso: 65,
-      ativa: true,
-      expiraEm: null,
-    },
-  ]
-
-  try {
-    const promoRecord = await pb
-      .collection('app_settings')
-      .getFirstListItem(`key = '${SETTING_KEY_PROMOS}'`)
-    if (promoRecord?.value_text) {
-      const parsedPromos = JSON.parse(promoRecord.value_text) as PromotionRow[]
-      if (Array.isArray(parsedPromos) && parsedPromos.length > 0) {
-        promotionsList = parsedPromos
-        activePromotionsCount = parsedPromos.filter((p) => p.ativa).length
-      }
-    }
-  } catch {
-    // manter os 2 de referência
-  }
+  const promotionsList = await listPromotions()
+  const activePromotionsCount = promotionsList.filter((p) => p.ativa).length
 
   // 3. Campanhas
   const campaignsList: CampaignRow[] = [
     {
       id: 'camp-1',
+      nome: 'Conectinove 20 Anos — Profissões Lucrativas',
+      status: 'Ativa',
+      enviados: 1850,
+      aberturas: 1120,
+      cliques: 495,
+      taxa: '44.2%',
+    },
+    {
+      id: 'camp-2',
       nome: 'Lançamento Curso Propósito',
       status: 'Enviada',
       enviados: 2340,
@@ -1125,19 +1544,10 @@ export async function getMarketingDashboardMetrics(): Promise<{
       taxa: '62.2%',
     },
     {
-      id: 'camp-2',
+      id: 'camp-3',
       nome: 'Black Friday 2026',
       status: 'Agendada',
       enviados: 5120,
-      aberturas: 0,
-      cliques: 0,
-      taxa: '0.0%',
-    },
-    {
-      id: 'camp-3',
-      nome: 'Reengajamento Inativos',
-      status: 'Rascunho',
-      enviados: 890,
       aberturas: 0,
       cliques: 0,
       taxa: '0.0%',
@@ -1146,9 +1556,8 @@ export async function getMarketingDashboardMetrics(): Promise<{
 
   try {
     const pbCamps = await pb.collection('marketing_campaigns').getFullList({
-      filter:
-        "nome = 'Lançamento Curso Propósito' || nome = 'Black Friday 2026' || nome = 'Reengajamento Inativos'",
       sort: '-created',
+      limit: 10,
     })
 
     if (pbCamps.length > 0) {
@@ -1174,15 +1583,15 @@ export async function getMarketingDashboardMetrics(): Promise<{
   }
 
   // 4. Cliques UTM
-  let utmClicks = 1923
+  let utmClicks = 0
   try {
+    const utms = await pb.collection('utm_links').getFullList()
     const lps = await pb.collection('landing_pages').getFullList()
-    const totalClicks = lps.reduce((acc, p: any) => acc + (Number(p.clicks_count) || 0), 0)
-    if (totalClicks > 0) {
-      utmClicks = Math.max(1923, totalClicks)
-    }
+    const utmSum = utms.reduce((acc, u: any) => acc + (Number(u.clicks_count) || 0), 0)
+    const lpSum = lps.reduce((acc, p: any) => acc + (Number(p.clicks_count) || 0), 0)
+    utmClicks = utmSum + lpSum
   } catch {
-    // manter 1.923
+    // manter 0
   }
 
   return {
