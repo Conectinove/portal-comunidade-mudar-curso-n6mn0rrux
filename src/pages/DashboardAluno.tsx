@@ -502,7 +502,67 @@ export default function DashboardAluno() {
     }
   }
 
-  // Cálculo da porcentagem global de conclusão do aluno
+  // Cursos da trilha Gestão em Tecnologia - SERPRO para exibição detalhada
+  const serproCourses = useMemo(() => {
+    const definitions = [
+      { slug: 'windows-11', title: 'Windows 11', defaultLessons: 18 },
+      { slug: 'excel-basico-e-avancado', title: 'Excel Básico e Avançado', defaultLessons: 18 },
+      { slug: 'microsoft-word', title: 'Microsoft Word', defaultLessons: 40 },
+      { slug: 'illustrator-2022', title: 'Illustrator 2022', defaultLessons: 18 },
+      { slug: 'photoshop-cc', title: 'PhotoShop CC', defaultLessons: 18 },
+      { slug: 'canva', title: 'Canva', defaultLessons: 18 },
+      { slug: 'corel-draw-x8', title: 'Corel Draw X8', defaultLessons: 18 },
+      { slug: 'digitacao-interativa', title: 'Digitação Interativa', defaultLessons: 18 },
+      { slug: 'indesign', title: 'InDesign', defaultLessons: 18 },
+      { slug: 'introducao-a-informatica', title: 'Introdução a Informática', defaultLessons: 18 },
+      { slug: 'power-point', title: 'Power Point', defaultLessons: 18 },
+      { slug: 'seguranca-na-internet', title: 'Segurança na Internet', defaultLessons: 18 },
+    ]
+
+    return definitions.map((c) => {
+      // Filtrar aulas deste curso específico através das tags da aula ou correspondência do título
+      const courseLessons = lessons.filter(
+        (l) =>
+          (l.tags && l.tags.includes(c.title)) ||
+          l.id_da_aula?.startsWith('GT-' + c.slug.slice(0, 3).toUpperCase()) ||
+          l.title?.toLowerCase().includes(c.title.toLowerCase()),
+      )
+
+      const totalLessonsCount = courseLessons.length > 0 ? courseLessons.length : c.defaultLessons
+      const completedCount = courseLessons.filter(
+        (l) => progressMap.get(l.id)?.status === 'concluida',
+      ).length
+
+      const pct =
+        totalLessonsCount > 0
+          ? Math.min(100, Math.round((completedCount / totalLessonsCount) * 100))
+          : 0
+
+      return {
+        slug: c.slug,
+        title: c.title,
+        totalLessons: totalLessonsCount,
+        completedLessons: completedCount,
+        pct,
+        firstLessonId: courseLessons[0]?.id || null,
+      }
+    })
+  }, [lessons, progressMap])
+
+  // Progresso agregado dos cursos SERPRO (238 aulas no total)
+  const serproAggregateStats = useMemo(() => {
+    const total = serproCourses.reduce((acc, c) => acc + c.totalLessons, 0)
+    const completed = serproCourses.reduce((acc, c) => acc + c.completedLessons, 0)
+    const pct = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0
+    return { total, completed, pct }
+  }, [serproCourses])
+
+  // Outras trilhas do aluno que não são puramente SERPRO/Informática duplicada
+  const nonSerproTracks = useMemo(() => {
+    return tracksList.filter((t) => t !== 'Informática')
+  }, [tracksList])
+
+  // Cálculo da porcentagem global de conclusão do aluno (levando em conta SERPRO + outras trilhas)
   const overallCompletedPct = useMemo(() => {
     if (lessons.length === 0) return 0
     return Math.min(100, Math.round((completedLessons.length / lessons.length) * 100))
@@ -743,47 +803,107 @@ export default function DashboardAluno() {
           </div>
 
           <div className="space-y-3">
-            {tracksList.map((track) => {
-              const trackLessons = lessons.filter((l) => l.track === track)
-              const trackCompleted = trackLessons.filter(
-                (l) => progressMap.get(l.id)?.status === 'concluida',
-              ).length
-              const pct =
-                trackLessons.length > 0
-                  ? Math.round((trackCompleted / trackLessons.length) * 100)
-                  : 0
+            {/* Bloco Trilha Gestão em Tecnologia - SERPRO com seus cursos detalhados */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[11px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  Trilha: Gestão em Tecnologia - SERPRO
+                </span>
+                <span className="text-[11px] font-bold text-muted-foreground">
+                  {serproAggregateStats.completed}/{serproAggregateStats.total} aulas (
+                  {serproAggregateStats.pct}%)
+                </span>
+              </div>
 
-              return (
-                <Link
-                  key={track}
-                  to="/comunidade/sala-de-aula"
-                  className="group flex items-center justify-between gap-4 rounded-2xl border border-violet-100/90 bg-white/90 p-4 shadow-xs transition hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 group-hover:bg-violet-600 group-hover:text-white transition dark:bg-violet-950/60 dark:text-violet-300">
-                      <GraduationCap className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="truncate text-xs font-black sm:text-sm text-foreground">
-                          {track}
-                        </strong>
-                        <span className="shrink-0 text-xs font-bold text-muted-foreground">
-                          {trackCompleted}/{trackLessons.length} aulas ({pct}%)
-                        </span>
+              {serproCourses.map((course) => {
+                const targetUrl = course.firstLessonId
+                  ? `/comunidade/sala-de-aula?aula=${course.firstLessonId}`
+                  : `/comunidade/sala-de-aula?curso=${course.slug}`
+
+                return (
+                  <Link
+                    key={course.slug}
+                    to={targetUrl}
+                    className="group flex items-center justify-between gap-4 rounded-2xl border border-violet-100/90 bg-white/90 p-3.5 shadow-xs transition hover:border-indigo-400 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#6366f1]/10 text-[#6366f1] group-hover:bg-[#6366f1] group-hover:text-white transition shadow-xs">
+                        <GraduationCap className="h-5 w-5" />
                       </div>
-                      <div className="mt-2 h-2 w-full rounded-full bg-violet-100 dark:bg-violet-950/50 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all duration-500"
-                          style={{ width: `${pct}%` }}
-                        />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <strong className="truncate text-xs font-black sm:text-sm text-foreground group-hover:text-[#6366f1] transition">
+                            {course.title}
+                          </strong>
+                          <span className="shrink-0 text-xs font-bold text-muted-foreground">
+                            {course.completedLessons}/{course.totalLessons} aulas ({course.pct}%)
+                          </span>
+                        </div>
+                        <div className="mt-2 h-2 w-full rounded-full bg-violet-100 dark:bg-violet-950/50 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#6366f1] to-purple-500 transition-all duration-500"
+                            style={{ width: `${course.pct}%` }}
+                          />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-violet-600" />
-                </Link>
-              )
-            })}
+                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-[#6366f1]" />
+                  </Link>
+                )
+              })}
+            </div>
+
+            {/* Outras trilhas do aluno que não são puramente SERPRO */}
+            {nonSerproTracks.length > 0 && (
+              <div className="space-y-2 pt-2">
+                <div className="px-1">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                    Outras Trilhas & Cursos
+                  </span>
+                </div>
+                {nonSerproTracks.map((track) => {
+                  const trackLessons = lessons.filter((l) => l.track === track)
+                  const trackCompleted = trackLessons.filter(
+                    (l) => progressMap.get(l.id)?.status === 'concluida',
+                  ).length
+                  const pct =
+                    trackLessons.length > 0
+                      ? Math.round((trackCompleted / trackLessons.length) * 100)
+                      : 0
+
+                  return (
+                    <Link
+                      key={track}
+                      to="/comunidade/sala-de-aula"
+                      className="group flex items-center justify-between gap-4 rounded-2xl border border-violet-100/90 bg-white/90 p-4 shadow-xs transition hover:border-violet-300 hover:shadow-md dark:border-violet-900/40 dark:bg-card/90"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 group-hover:bg-violet-600 group-hover:text-white transition dark:bg-violet-950/60 dark:text-violet-300">
+                          <GraduationCap className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className="truncate text-xs font-black sm:text-sm text-foreground">
+                              {track}
+                            </strong>
+                            <span className="shrink-0 text-xs font-bold text-muted-foreground">
+                              {trackCompleted}/{trackLessons.length} aulas ({pct}%)
+                            </span>
+                          </div>
+                          <div className="mt-2 h-2 w-full rounded-full bg-violet-100 dark:bg-violet-950/50 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all duration-500"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-violet-600" />
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
           {/* Resumo de métricas rápidas (4 cards) */}
@@ -1183,26 +1303,78 @@ export default function DashboardAluno() {
 
           <div className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-xs dark:border-violet-900/40 dark:bg-card/90 space-y-3">
             <div className="flex items-center justify-between">
-              <strong className="text-xs font-black text-foreground">
-                {activeEnrollment
-                  ? activeEnrollment.expand?.course?.title || 'Curso SERPRÓ Oficial'
-                  : 'Plano Conectinove'}
-              </strong>
+              <div>
+                <strong className="text-xs font-black text-foreground block">
+                  {activeEnrollment?.expand?.course?.title
+                    ? activeEnrollment.expand.course.title
+                    : 'Informática Essencial — SERPRO'}
+                </strong>
+                <span className="text-[10px] text-muted-foreground">
+                  Trilha Gestão em Tecnologia - SERPRO
+                </span>
+              </div>
               <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 uppercase">
                 ATIVO
               </span>
             </div>
 
-            {activeEnrollment && (
-              <div className="rounded-xl bg-violet-50/70 p-2 text-[11px] font-bold text-violet-800 dark:bg-violet-950/30 dark:text-violet-300">
-                <span>Código de Acesso: </span>
-                <code className="font-mono text-xs">{activeEnrollment.access_code}</code>
+            <div className="rounded-xl bg-violet-50/70 p-2.5 text-[11px] font-bold text-violet-900 dark:bg-violet-950/30 dark:text-violet-300">
+              <div className="flex items-center justify-between">
+                <span>Código de Acesso:</span>
+                <code className="font-mono text-xs font-black text-indigo-700 dark:text-indigo-400">
+                  {activeEnrollment?.access_code || 'CTR-202608-N4UCS1'}
+                </code>
               </div>
-            )}
+            </div>
 
-            <p className="text-xs text-muted-foreground">
-              Acesso liberado a todas as aulas gravadas, monitorias ao vivo e simulados
-              preparatórios.
+            {/* Cursos liberados na matrícula */}
+            <div className="space-y-1.5 pt-1">
+              <span className="block text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Cursos Liberados na Formação (12 Cursos)
+              </span>
+              <div className="grid grid-cols-2 gap-1.5 text-[10px] font-medium text-foreground">
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Windows 11
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Excel Avançado
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Microsoft Word
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Illustrator 2022
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> PhotoShop CC
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Canva
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Corel Draw X8
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Digitação Interat.
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> InDesign
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Intro. Informática
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Power Point
+                </span>
+                <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Segurança Internet
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground pt-1">
+              Acesso liberado a todas as aulas gravadas, laboratórios práticos, materiais e
+              simulados preparatórios.
             </p>
 
             <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 flex items-center justify-between text-xs font-bold">
@@ -1212,14 +1384,12 @@ export default function DashboardAluno() {
               >
                 Gerenciar conta →
               </Link>
-              {activeEnrollment && (
-                <Link
-                  to={`/aluno/${activeEnrollment.access_code}`}
-                  className="text-muted-foreground hover:text-violet-600"
-                >
-                  Portal do Aluno →
-                </Link>
-              )}
+              <Link
+                to={`/aluno/${activeEnrollment?.access_code || 'CTR-202608-N4UCS1'}`}
+                className="text-muted-foreground hover:text-violet-600"
+              >
+                Portal do Aluno →
+              </Link>
             </div>
           </div>
         </div>
