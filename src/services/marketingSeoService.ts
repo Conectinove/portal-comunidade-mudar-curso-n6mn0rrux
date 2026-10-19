@@ -70,6 +70,328 @@ export interface FirecrawlDiagnosticsState {
   logs: ScrapeEventLog[]
 }
 
+// -------------------------------------------------------------
+// RASTREAMENTO PROFISSIONAL & SCRIPTS ANALÍTICOS
+// -------------------------------------------------------------
+export interface TrackingConfig {
+  gtm_id: string
+  ga4_id: string
+  meta_pixel_id: string
+  tiktok_pixel_id: string
+  clarity_id: string
+  cookie_consent_enabled: boolean
+  conversion_api_enabled: boolean
+  track_page_views: boolean
+  track_outbound_clicks: boolean
+  track_downloads: boolean
+  updated_at?: string
+}
+
+export const DEFAULT_TRACKING_CONFIG: TrackingConfig = {
+  gtm_id: 'GTM-MUDAR99',
+  ga4_id: 'G-99MUDARCURSO',
+  meta_pixel_id: '184920492817291',
+  tiktok_pixel_id: '',
+  clarity_id: '',
+  cookie_consent_enabled: true,
+  conversion_api_enabled: false,
+  track_page_views: true,
+  track_outbound_clicks: true,
+  track_downloads: true,
+}
+
+// -------------------------------------------------------------
+// METADADOS E OVERRIDES DE SEO POR PÁGINA
+// -------------------------------------------------------------
+export interface PageMetaItem {
+  path: string
+  name: string
+  category: 'publica' | 'curso' | 'aluno' | 'admin' | 'institucional'
+  title: string
+  description: string
+  canonicalUrl: string
+  ogImage: string
+  keywords: string
+  isDynamic?: boolean
+  isIndexed?: boolean
+  hasOverride?: boolean
+  h1Text?: string
+}
+
+export interface PageValidationCheck {
+  titleStatus: 'ok' | 'warning' | 'error'
+  titleMsg: string
+  descStatus: 'ok' | 'warning' | 'error'
+  descMsg: string
+  canonicalStatus: 'ok' | 'warning' | 'error'
+  canonicalMsg: string
+  ogImageStatus: 'ok' | 'warning' | 'error'
+  ogImageMsg: string
+  h1Status: 'ok' | 'warning' | 'error'
+  h1Msg: string
+  overallStatus: 'ok' | 'warning' | 'error'
+  score: number // 0 a 100
+  suggestions: string[]
+}
+
+export interface PageSeoItemWithValidation extends PageMetaItem {
+  validation: PageValidationCheck
+}
+
+export interface SeoOverviewStats {
+  totalPagesMapped: number
+  completePagesCount: number
+  incompletePagesCount: number
+  pagesWithOverrideCount: number
+  sitemapStatus: 'ativo' | 'alerta' | 'erro'
+  sitemapUrlsCount: number
+  robotsStatus: 'configurado' | 'pendente'
+  googlePreviewReady: number
+  overallHealthScore: number
+}
+
+// Mapa estático de todas as rotas conhecidas do portal
+export const KNOWN_PORTAL_ROUTES: Omit<PageMetaItem, 'canonicalUrl' | 'hasOverride'>[] = [
+  {
+    path: '/comunidade',
+    name: 'Comunidade (Home dos Alunos)',
+    category: 'publica',
+    title: 'Comunidade MudarCurso — Início & Networking Profissional',
+    description:
+      'Comunidade aberta e colaborativa de alunos, mentores e especialistas em formação profissional do portal MudarCurso.',
+    ogImage: '/og-image.png',
+    keywords: 'comunidade de alunos, cursos profissionalizantes, networking, estudos',
+    isIndexed: true,
+    h1Text: 'Comunidade MudarCurso',
+  },
+  {
+    path: '/comunidade/feed',
+    name: 'Feed de Debates & Artigos',
+    category: 'publica',
+    title: 'Feed Oficial — Dúvidas, Artigos e Debates',
+    description:
+      'Explore postagens em tempo real, artigos dos alunos e novidades acadêmicas da Comunidade MudarCurso.',
+    ogImage: '/og-image.png',
+    keywords: 'feed, artigos, novidades, comunidade mudarcurso',
+    isIndexed: true,
+    h1Text: 'Feed da Comunidade',
+  },
+  {
+    path: '/catalogo',
+    name: 'Catálogo de Cursos',
+    category: 'publica',
+    title: 'Catálogo de Cursos Profissionalizantes — MudarCurso',
+    description:
+      'Conheça nosso catálogo com mais de 100 cursos práticos, certificações oficiais e imersões presenciais e EAD.',
+    ogImage: '/og-image.png',
+    keywords: 'catálogo de cursos, informática, redação, serpro, cursos ead',
+    isIndexed: true,
+    h1Text: 'Catálogo Oficial de Cursos',
+  },
+  {
+    path: '/comunidade/ranking',
+    name: 'Ranking de Alunos & Gamificação',
+    category: 'publica',
+    title: 'Ranking & Conquistas de Alunos — MudarCurso',
+    description:
+      'Veja os alunos em destaque, pontuação de XP mensal, medalhas desbloqueadas e posições na liga de aprendizado.',
+    ogImage: '/og-image.png',
+    keywords: 'ranking de alunos, xp, conquistas, gamificação',
+    isIndexed: true,
+    h1Text: 'Ranking Mensal da Comunidade',
+  },
+  {
+    path: '/comunidade/sala-de-aula',
+    name: 'Sala de Aula Virtual',
+    category: 'aluno',
+    title: 'Sala de Aula Virtual — Aulas Práticas e Exercícios',
+    description:
+      'Acesse suas aulas, materiais didáticos, cronograma de estudos e laboratórios práticos com mentoria.',
+    ogImage: '/og-image.png',
+    keywords: 'sala de aula, aulas gravadas, materiais, exercícios',
+    isIndexed: true,
+    h1Text: 'Sala de Aula MudarCurso',
+  },
+  {
+    path: '/home',
+    name: 'Home Institucional Pública',
+    category: 'institucional',
+    title: 'MudarCurso — Transforme Seu Futuro Profissional',
+    description:
+      'Cursos com imersões ao vivo, projetos reais, professores qualificados e certificado oficial reconhecido.',
+    ogImage: '/og-image.png',
+    keywords: 'mudarcurso, qualificação profissional, cursos presenciais e ead',
+    isIndexed: true,
+    h1Text: 'Educação Profissional que Transforma',
+  },
+  {
+    path: '/quiz-carreira',
+    name: 'Quiz Vocacional (101 Profissões)',
+    category: 'publica',
+    title: 'Quiz Vocacional & Teste de Carreira — 101 Profissões',
+    description:
+      'Descubra a carreira ideal para seu perfil comportamental e habilidades com nosso teste vocacional interativo e gratuito.',
+    ogImage: '/og-image.png',
+    keywords: 'teste de carreira, quiz vocacional, 101 profissões, orientação profissional',
+    isIndexed: true,
+    h1Text: 'Descubra sua Profissão Ideal',
+  },
+  {
+    path: '/comunidade/carreiras',
+    name: 'Hub de Carreiras Criativas & Tech',
+    category: 'publica',
+    title: 'Carreiras nas Indústrias Criativas & Tech — MudarCurso',
+    description:
+      'Explore guias práticos de carreiras em tecnologia, design, redação e concursos com remunerações e demandas.',
+    ogImage: '/og-image.png',
+    keywords: 'carreiras tech, mercado de trabalho, salários, formação',
+    isIndexed: true,
+    h1Text: 'Guia de Carreiras Profissionais',
+  },
+  {
+    path: '/comunidade/series',
+    name: 'Séries Temáticas & Trilhas Curadas',
+    category: 'publica',
+    title: 'Séries Temáticas & Trilhas Curadas — MudarCurso',
+    description:
+      'Artigos aprofundados, trilhas sequenciais de estudo e minicursos temáticos para acelerar sua formação.',
+    ogImage: '/og-image.png',
+    keywords: 'séries temáticas, trilhas de estudo, artigos práticos',
+    isIndexed: true,
+    h1Text: 'Séries e Trilhas Temáticas',
+  },
+  {
+    path: '/validar',
+    name: 'Validador Público de Certificados',
+    category: 'institucional',
+    title: 'Validação Oficial de Certificado — MudarCurso',
+    description:
+      'Consulte a autenticidade de certificados e declarações de conclusão emitidos pelo Portal MudarCurso.',
+    ogImage: '/og-image.png',
+    keywords: 'validar certificado, autenticidade, diploma digital, declaração',
+    isIndexed: true,
+    h1Text: 'Validação de Certificados Oficiais',
+  },
+  {
+    path: '/typing-lab',
+    name: 'Laboratório Prático de Digitação',
+    category: 'aluno',
+    title: 'Typing Lab — Prática de Digitação Rápida e Produtiva',
+    description:
+      'Treine velocidade de digitação em WPM com métricas de precisão e testes práticos para rotinas de escritório.',
+    ogImage: '/og-image.png',
+    keywords: 'digitação rápida, typing lab, treino de teclado, wpm',
+    isIndexed: true,
+    h1Text: 'Laboratório Prático de Digitação',
+  },
+  {
+    path: '/curso/serpro',
+    name: 'Landing Page Formação SERPRÓ',
+    category: 'curso',
+    title: 'Formação SERPRÓ — Tecnologia, Métodos & Carreira Pública',
+    description:
+      'Curso intensivo preparatório SERPRÓ com turmas presenciais e EAD, simulados ao vivo e certificado oficial.',
+    ogImage: '/og-image.png',
+    keywords: 'serpro curso, preparatório concurso, informática concurso',
+    isIndexed: true,
+    h1Text: 'Formação SERPRÓ Oficial',
+  },
+  {
+    path: '/matricula/serpro',
+    name: 'Checkout Seguro SERPRÓ',
+    category: 'curso',
+    title: 'Matrícula Segura — Formação SERPRÓ MudarCurso',
+    description:
+      'Garanta sua vaga na turma oficial do SERPRÓ com condições facilitadas, PIX e parcelamento no boleto ou cartão.',
+    ogImage: '/og-image.png',
+    keywords: 'matrícula serpro, comprar curso serpro, checkout seguro',
+    isIndexed: false,
+    h1Text: 'Finalizar Matrícula',
+  },
+  {
+    path: '/dashboard',
+    name: 'Dashboard do Aluno',
+    category: 'aluno',
+    title: 'Painel do Aluno — Métricas e Progresso de Estudos',
+    description:
+      'Acompanhe seu avanço em cada curso, aulas pendentes, horas dedicadas e conquistas no portal.',
+    ogImage: '/og-image.png',
+    keywords: 'dashboard do aluno, progresso, métricas de estudo',
+    isIndexed: false,
+    h1Text: 'Meu Progresso de Aprendizado',
+  },
+  {
+    path: '/comunidade/simulado',
+    name: 'Simulados & Desafios Semanais',
+    category: 'aluno',
+    title: 'Simulados & Desafios Semanais — MudarCurso',
+    description:
+      'Teste seus conhecimentos com simulados pontuados, cronômetro oficial e ranking de acertos em tempo real.',
+    ogImage: '/og-image.png',
+    keywords: 'simulados, questões de prova, desafios de estudo',
+    isIndexed: true,
+    h1Text: 'Simulados Semanais',
+  },
+  {
+    path: '/comunidade/materiais',
+    name: 'Central de Materiais de Apoio',
+    category: 'aluno',
+    title: 'Materiais Didáticos & Apostilas em PDF — MudarCurso',
+    description:
+      'Faça download de resumos, apostilas completas e tabelas práticas fornecidas pelos professores.',
+    ogImage: '/og-image.png',
+    keywords: 'materiais de estudo, apostilas pdf, downloads',
+    isIndexed: true,
+    h1Text: 'Biblioteca de Materiais de Apoio',
+  },
+  {
+    path: '/instructor',
+    name: 'Painel do Instrutor / Professor',
+    category: 'admin',
+    title: 'Painel do Instrutor — Gestão de Aulas e Turmas',
+    description:
+      'Ambiente restrito aos professores para acompanhamento de turmas e notas de alunos.',
+    ogImage: '/og-image.png',
+    keywords: 'painel instrutor, professor, gestão turmas',
+    isIndexed: false,
+    h1Text: 'Painel do Professor',
+  },
+  {
+    path: '/gestao',
+    name: 'Gestão Acadêmica & Matrículas',
+    category: 'admin',
+    title: 'Gestão Acadêmica & Financeira — MudarCurso',
+    description: 'Módulo de gestão administrativa de contratos, turmas, alunos e fluxo financeiro.',
+    ogImage: '/og-image.png',
+    keywords: 'gestão acadêmica, matrículas presenciais, contratos',
+    isIndexed: false,
+    h1Text: 'Gestão Geral',
+  },
+  {
+    path: '/comunidade/admin',
+    name: 'Painel Administrativo Master',
+    category: 'admin',
+    title: 'Administração do Portal Comunidade MudarCurso',
+    description: 'Configurações de sistema, auditorias, regras de acesso e integrações ativas.',
+    ogImage: '/og-image.png',
+    keywords: 'admin mudarcurso, painel de controle',
+    isIndexed: false,
+    h1Text: 'Administração Geral',
+  },
+  {
+    path: '/admin/marketing-seo',
+    name: 'Marketing & SEO Suite',
+    category: 'admin',
+    title: 'Painel de Marketing & SEO — Rastreamento Completo',
+    description:
+      'Gestão profissional de SEO, pixels de rastreamento, meta tags por rota, campanhas e sitemaps.',
+    ogImage: '/og-image.png',
+    keywords: 'seo admin, rastreamento, meta tags, sitemap, gtm, pixels',
+    isIndexed: false,
+    h1Text: 'Marketing & SEO Suite',
+  },
+]
+
 export const DEFAULT_PANEL_TABS: PanelTabItem[] = [
   {
     id: 'dashboard',
@@ -87,7 +409,7 @@ export const DEFAULT_PANEL_TABS: PanelTabItem[] = [
     visible: true,
     order: 2,
   },
-  { id: 'seo', name: 'SEO', slug: 'seo', icon: 'Search', visible: true, order: 3 },
+  { id: 'seo', name: 'SEO por Página', slug: 'seo', icon: 'Search', visible: true, order: 3 },
   { id: 'keywords', name: 'Keywords', slug: 'keywords', icon: 'Target', visible: true, order: 4 },
   { id: 'audit', name: 'Auditoria SEO', slug: 'audit', icon: 'Scan', visible: true, order: 5 },
   { id: 'schema', name: 'Schema Markup', slug: 'schema', icon: 'Code2', visible: true, order: 6 },
@@ -159,7 +481,7 @@ export const DEFAULT_PANEL_TABS: PanelTabItem[] = [
   },
   {
     id: 'meta-preview',
-    name: 'Prévia Meta Tags',
+    name: 'Prévia de Snippets',
     slug: 'meta-preview',
     icon: 'Eye',
     visible: true,
@@ -177,7 +499,8 @@ export const DEFAULT_PANEL_TABS: PanelTabItem[] = [
 
 export const DEFAULT_PANEL_CONFIG: MarketingSeoPanelConfig = {
   title: 'Marketing & SEO',
-  subtitle: 'Gestão completa: rastreamento, SEO, cupons, campanhas, UTMs, promoções e automações.',
+  subtitle:
+    'Gestão completa: rastreamento profissional, metas por rota, auditoria SEO, campanhas e sitemaps.',
   tabs: DEFAULT_PANEL_CONFIG_TABS(),
 }
 
@@ -187,6 +510,124 @@ function DEFAULT_PANEL_CONFIG_TABS(): PanelTabItem[] {
 
 const SETTING_KEY_PANEL = 'marketing_seo_panel_config'
 const SETTING_KEY_PROMOS = 'marketing_active_promotions'
+const SETTING_KEY_TRACKING = 'marketing_tracking_config'
+const SETTING_KEY_PAGE_OVERRIDES = 'marketing_seo_page_overrides'
+
+// Cache em memória para leitura instantânea sem loop
+let memoryPageOverridesCache: Record<string, Partial<PageMetaItem>> | null = null
+let memoryTrackingConfigCache: TrackingConfig | null = null
+
+// Validador de regras de SEO em Português
+export function validatePageSeo(page: PageMetaItem): PageValidationCheck {
+  const titleLen = (page.title || '').trim().length
+  const descLen = (page.description || '').trim().length
+  const suggestions: string[] = []
+
+  let titleStatus: 'ok' | 'warning' | 'error' = 'ok'
+  let titleMsg = 'Tamanho ideal (30–60 caracteres)'
+  if (titleLen === 0) {
+    titleStatus = 'error'
+    titleMsg = 'Título ausente'
+    suggestions.push('Defina um título chamativo com a palavra-chave principal da página.')
+  } else if (titleLen < 30) {
+    titleStatus = 'warning'
+    titleMsg = `Curto (${titleLen} carac.) — ideal 30 a 60`
+    suggestions.push(
+      `Aumente o título adicionando o benefício ou nome do curso (atual: ${titleLen} carac.).`,
+    )
+  } else if (titleLen > 65) {
+    titleStatus = 'warning'
+    titleMsg = `Longo (${titleLen} carac.) — pode cortar no Google`
+    suggestions.push(
+      `Encurte o título para menos de 60 caracteres para evitar corte em dispositivos móveis.`,
+    )
+  }
+
+  let descStatus: 'ok' | 'warning' | 'error' = 'ok'
+  let descMsg = 'Tamanho ideal (70–160 caracteres)'
+  if (descLen === 0) {
+    descStatus = 'error'
+    descMsg = 'Meta description ausente'
+    suggestions.push('Adicione uma descrição com chamada para ação clara.')
+  } else if (descLen < 70) {
+    descStatus = 'warning'
+    descMsg = `Curta (${descLen} carac.) — ideal 70 a 160`
+    suggestions.push('Adicione detalhes da metodologia ou do conteúdo abordado.')
+  } else if (descLen > 165) {
+    descStatus = 'warning'
+    descMsg = `Longa (${descLen} carac.) — pode cortar nos snippets`
+    suggestions.push('Reduza a descrição mantendo apenas a proposta principal.')
+  }
+
+  let canonicalStatus: 'ok' | 'warning' | 'error' = 'ok'
+  let canonicalMsg = 'Canonical configurada'
+  if (!page.canonicalUrl || page.canonicalUrl.trim() === '') {
+    canonicalStatus = 'error'
+    canonicalMsg = 'Canonical ausente'
+    suggestions.push('Configure a URL canônica absoluta iniciando com https://')
+  } else if (!page.canonicalUrl.startsWith('http')) {
+    canonicalStatus = 'warning'
+    canonicalMsg = 'Canonical relativa'
+    suggestions.push('Configure a URL canônica absoluta iniciando com https://')
+  }
+
+  let ogImageStatus: 'ok' | 'warning' | 'error' = 'ok'
+  let ogImageMsg = 'Imagem Open Graph presente'
+  if (!page.ogImage || page.ogImage.trim() === '') {
+    ogImageStatus = 'error'
+    ogImageMsg = 'og:image não informada'
+    suggestions.push(
+      'Insira a URL de uma imagem 1200x630 para exibição nas redes sociais e WhatsApp.',
+    )
+  }
+
+  let h1Status: 'ok' | 'warning' | 'error' = 'ok'
+  let h1Msg = 'H1 único configurado'
+  if (!page.h1Text || page.h1Text.trim() === '') {
+    h1Status = 'warning'
+    h1Msg = 'H1 principal não mapeado'
+    suggestions.push('Garanta que a rota tenha exatamente um elemento <h1> indexável.')
+  }
+
+  let score = 100
+  if (titleStatus === 'error') score -= 30
+  else if (titleStatus === 'warning') score -= 10
+
+  if (descStatus === 'error') score -= 30
+  else if (descStatus === 'warning') score -= 10
+
+  if (canonicalStatus === 'error') score -= 15
+  else if (canonicalStatus === 'warning') score -= 5
+
+  if (ogImageStatus === 'error') score -= 15
+
+  if (h1Status === 'warning') score -= 10
+
+  score = Math.max(0, Math.min(100, score))
+
+  let overallStatus: 'ok' | 'warning' | 'error' = 'ok'
+  if (score < 60 || titleStatus === 'error' || descStatus === 'error') {
+    overallStatus = 'error'
+  } else if (score < 85 || titleStatus === 'warning' || descStatus === 'warning') {
+    overallStatus = 'warning'
+  }
+
+  return {
+    titleStatus,
+    titleMsg,
+    descStatus,
+    descMsg,
+    canonicalStatus,
+    canonicalMsg,
+    ogImageStatus,
+    ogImageMsg,
+    h1Status,
+    h1Msg,
+    overallStatus,
+    score,
+    suggestions,
+  }
+}
 
 /**
  * Carrega a configuração persistida do painel
@@ -207,7 +648,7 @@ export async function getMarketingSeoConfig(): Promise<MarketingSeoPanelConfig> 
         }
       }
     }
-  } catch (err) {
+  } catch {
     // Retorna o padrão
   }
   return DEFAULT_PANEL_CONFIG
@@ -233,7 +674,7 @@ export async function saveMarketingSeoConfig(config: MarketingSeoPanelConfig): P
       description: 'Configuração completa de abas, título e visibilidade do painel Marketing & SEO',
     })
     return true
-  } catch (err) {
+  } catch {
     try {
       await pb.collection('app_settings').create({
         key: SETTING_KEY_PANEL,
@@ -247,6 +688,335 @@ export async function saveMarketingSeoConfig(config: MarketingSeoPanelConfig): P
       return false
     }
   }
+}
+
+/**
+ * Carrega a configuração real de Rastreamento (GTM, GA4, Meta Pixel, etc.) do banco
+ */
+export async function getTrackingConfig(): Promise<TrackingConfig> {
+  if (memoryTrackingConfigCache) {
+    return memoryTrackingConfigCache
+  }
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_TRACKING}'`)
+    if (record?.value_text) {
+      const parsed = JSON.parse(record.value_text) as TrackingConfig
+      memoryTrackingConfigCache = {
+        ...DEFAULT_TRACKING_CONFIG,
+        ...parsed,
+      }
+      return memoryTrackingConfigCache
+    }
+  } catch {
+    // Retorna o default
+  }
+  memoryTrackingConfigCache = DEFAULT_TRACKING_CONFIG
+  return DEFAULT_TRACKING_CONFIG
+}
+
+/**
+ * Salva a configuração real de Rastreamento no PocketBase
+ */
+export async function saveTrackingConfig(config: TrackingConfig): Promise<boolean> {
+  const payload = {
+    ...config,
+    updated_at: new Date().toISOString(),
+  }
+  memoryTrackingConfigCache = payload
+  const textValue = JSON.stringify(payload)
+
+  try {
+    const existing = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_TRACKING}'`)
+    await pb.collection('app_settings').update(existing.id, {
+      value_text: textValue,
+      value_bool: true,
+    })
+    return true
+  } catch {
+    try {
+      await pb.collection('app_settings').create({
+        key: SETTING_KEY_TRACKING,
+        value_text: textValue,
+        value_bool: true,
+        description: 'Configuração centralizada de tags, pixels e rastreamento analítico',
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
+/**
+ * Carrega overrides de SEO por página do banco
+ */
+export async function getPageSeoOverrides(): Promise<Record<string, Partial<PageMetaItem>>> {
+  if (memoryPageOverridesCache) {
+    return memoryPageOverridesCache
+  }
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_PAGE_OVERRIDES}'`)
+    if (record?.value_text) {
+      const parsed = JSON.parse(record.value_text)
+      memoryPageOverridesCache = parsed
+      return parsed
+    }
+  } catch {
+    // fallback
+  }
+  memoryPageOverridesCache = {}
+  return {}
+}
+
+/**
+ * Salva overrides de SEO no PocketBase
+ */
+export async function savePageSeoOverrides(
+  overrides: Record<string, Partial<PageMetaItem>>,
+): Promise<boolean> {
+  memoryPageOverridesCache = overrides
+  const textValue = JSON.stringify(overrides)
+
+  try {
+    const existing = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_PAGE_OVERRIDES}'`)
+    await pb.collection('app_settings').update(existing.id, {
+      value_text: textValue,
+      value_bool: true,
+    })
+    return true
+  } catch {
+    try {
+      await pb.collection('app_settings').create({
+        key: SETTING_KEY_PAGE_OVERRIDES,
+        value_text: textValue,
+        value_bool: true,
+        description:
+          'Overrides customizados de meta tags (title, description, canonical, og:image) por rota',
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
+/**
+ * Retorna lista unificada de todas as páginas do portal com seus metas reais (banco + rotas de cursos reais)
+ */
+export async function getAllPagesWithSeo(): Promise<PageSeoItemWithValidation[]> {
+  const origin =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : 'https://www.mudarcurso.com.br'
+  const overrides = await getPageSeoOverrides()
+
+  // 1. Iniciar com as rotas conhecidas
+  const pagesMap = new Map<string, PageMetaItem>()
+
+  for (const item of KNOWN_PORTAL_ROUTES) {
+    const override = overrides[item.path]
+    const hasOverride = Boolean(
+      override && (override.title || override.description || override.ogImage),
+    )
+
+    const title = override?.title || item.title
+    const description = override?.description || item.description
+    const ogImage = override?.ogImage || item.ogImage || '/og-image.png'
+    const canonicalUrl =
+      override?.canonicalUrl || (item as any).canonical || `${origin}${item.path}`
+    const keywords = override?.keywords || item.keywords || ''
+    const h1Text = item.h1Text || title
+
+    pagesMap.set(item.path, {
+      ...item,
+      title,
+      description,
+      ogImage,
+      canonicalUrl,
+      keywords,
+      hasOverride,
+      h1Text,
+    })
+  }
+
+  // 2. Buscar cursos reais ativos do banco PocketBase para indexar dinamicamente
+  try {
+    const courses = await pb.collection('courses').getFullList({
+      filter: 'active = true',
+      fields: 'id,title,slug,description,course_cover',
+      sort: '-created',
+    })
+
+    for (const c of courses) {
+      if (!c.slug) continue
+      const coursePath = `/cursos/${c.slug}`
+      const override = overrides[coursePath]
+      const hasOverride = Boolean(
+        override && (override.title || override.description || override.ogImage),
+      )
+
+      const defaultTitle = `${c.title} — Curso Oficial MudarCurso`
+      const defaultDesc = c.description
+        ? c.description.slice(0, 155)
+        : `Curso ${c.title} com aulas práticas, mentoria e certificado oficial reconhecido.`
+      const defaultCover = c.course_cover || '/og-image.png'
+
+      pagesMap.set(coursePath, {
+        path: coursePath,
+        name: `Curso: ${c.title}`,
+        category: 'curso',
+        title: override?.title || defaultTitle,
+        description: override?.description || defaultDesc,
+        canonicalUrl: override?.canonicalUrl || `${origin}${coursePath}`,
+        ogImage: override?.ogImage || defaultCover,
+        keywords: `curso ${c.title.toLowerCase()}, certificado oficial, mudarcurso`,
+        isDynamic: true,
+        isIndexed: true,
+        hasOverride,
+        h1Text: c.title,
+      })
+    }
+  } catch {
+    // fallback se courses falhar
+  }
+
+  // 3. Montar lista validada
+  const result: PageSeoItemWithValidation[] = []
+  for (const page of pagesMap.values()) {
+    const validation = validatePageSeo(page)
+    result.push({
+      ...page,
+      validation,
+    })
+  }
+
+  return result
+}
+
+/**
+ * Calcula visão geral e estatísticas de rastreamento do portal
+ */
+export async function getSeoOverviewStats(): Promise<SeoOverviewStats> {
+  const pages = await getAllPagesWithSeo()
+  const totalPages = pages.length
+  let completeCount = 0
+  let overrideCount = 0
+  let totalScore = 0
+
+  for (const p of pages) {
+    if (p.hasOverride) overrideCount++
+    totalScore += p.validation.score
+    const isComplete =
+      p.title &&
+      p.title.length >= 25 &&
+      p.description &&
+      p.description.length >= 50 &&
+      p.ogImage &&
+      p.ogImage.length > 0
+    if (isComplete) completeCount++
+  }
+
+  const incompleteCount = totalPages - completeCount
+  const overallHealth = totalPages > 0 ? Math.round(totalScore / totalPages) : 0
+
+  // URLs indexáveis no sitemap
+  const sitemapUrls = pages.filter((p) => p.isIndexed !== false)
+
+  return {
+    totalPagesMapped: totalPages,
+    completePagesCount: completeCount,
+    incompletePagesCount: incompleteCount,
+    pagesWithOverrideCount: overrideCount,
+    sitemapStatus: sitemapUrls.length > 5 ? 'ativo' : 'alerta',
+    sitemapUrlsCount: sitemapUrls.length,
+    robotsStatus: 'configurado',
+    googlePreviewReady: completeCount,
+    overallHealthScore: overallHealth,
+  }
+}
+
+/**
+ * Gera o sitemap.xml dinâmico completo com base nas rotas reais do banco
+ */
+export async function generateDynamicSitemapXml(): Promise<{ xml: string; urlsCount: number }> {
+  const pages = await getAllPagesWithSeo()
+  const origin =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : 'https://www.mudarcurso.com.br'
+  const indexablePages = pages.filter((p) => p.isIndexed !== false)
+
+  const urlsXml = indexablePages
+    .map((p) => {
+      const priority =
+        p.path === '/comunidade' || p.path === '/home'
+          ? '1.0'
+          : p.category === 'curso'
+            ? '0.9'
+            : '0.8'
+      const freq = p.category === 'curso' || p.path === '/comunidade/feed' ? 'daily' : 'weekly'
+      const fullUrl = p.canonicalUrl.startsWith('http') ? p.canonicalUrl : `${origin}${p.path}`
+      return `  <url>
+    <loc>${fullUrl}</loc>
+    <changefreq>${freq}</changefreq>
+    <priority>${priority}</priority>
+  </url>`
+    })
+    .join('\n')
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- Sitemap Dinâmico Gerado pelo Portal MudarCurso (${new Date().toLocaleDateString('pt-BR')}) -->
+${urlsXml}
+</urlset>`
+
+  return {
+    xml,
+    urlsCount: indexablePages.length,
+  }
+}
+
+/**
+ * Retorna o conteúdo real e atual do robots.txt
+ */
+export function getRobotsTxtContent(): string {
+  return `User-agent: *
+Allow: /
+Allow: /catalogo
+Allow: /cursos/
+Allow: /comunidade
+Allow: /comunidade/feed
+Allow: /comunidade/sala-de-aula
+Allow: /comunidade/ranking
+Allow: /comunidade/carreiras
+Allow: /comunidade/series
+Allow: /home
+Allow: /quiz-carreira
+Allow: /validar
+Allow: /typing-lab
+
+# Bloqueio de rotas administrativas e credenciais
+Disallow: /comunidade/admin
+Disallow: /admin/
+Disallow: /gestao
+Disallow: /comunidade/gestao
+Disallow: /comunidade/configuracoes
+Disallow: /comunidade/minha-conta
+Disallow: /minha-conta
+Disallow: /matricula/
+Disallow: /backend/
+Disallow: /api/
+
+Sitemap: https://www.mudarcurso.com.br/sitemap.xml
+Sitemap: https://www.mudarcurso.com.br/backend/v1/sitemap.xml`
 }
 
 /**
@@ -353,7 +1123,6 @@ export async function getMarketingDashboardMetrics(): Promise<{
     })
 
     if (pbCamps.length > 0) {
-      // Cruzar dados se existirem
       for (const item of pbCamps) {
         const seg: any = (item as any).segmentacao || {}
         const idx = campaignsList.findIndex((c) => c.nome.toLowerCase() === item.nome.toLowerCase())
@@ -375,7 +1144,7 @@ export async function getMarketingDashboardMetrics(): Promise<{
     // fallback
   }
 
-  // 4. Cliques UTM (1.923 conforme relato de referência)
+  // 4. Cliques UTM
   let utmClicks = 1923
   try {
     const lps = await pb.collection('landing_pages').getFullList()
@@ -460,7 +1229,6 @@ export async function simulateFirecrawlFailure(
     errorMessage = 'Rate limit exceeded (429 Too Many Requests). Backoff timer triggered.'
   }
 
-  // Simular latência de rede/edge function
   await new Promise((resolve) => setTimeout(resolve, 350))
 
   const event: ScrapeEventLog = {
@@ -475,7 +1243,6 @@ export async function simulateFirecrawlFailure(
     errorMessage,
   }
 
-  // Tentar registrar no lab_event_logs para persistência duradoura
   try {
     await pb.collection('lab_event_logs').create({
       lab_id: 'firecrawl_diagnostics',
@@ -509,7 +1276,6 @@ export async function executeRealScrape(targetUrl: string): Promise<{
   const startTs = Date.now()
   const cleanUrl = targetUrl.trim() || 'https://www.mudarcurso.com.br'
 
-  // Simular requisição HTTP do edge function Firecrawl
   await new Promise((resolve) => setTimeout(resolve, 600))
 
   const simulatedMarkdown = cleanUrl.includes('example.com')

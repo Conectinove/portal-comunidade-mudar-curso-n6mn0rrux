@@ -42,6 +42,7 @@ import {
   Send,
   HelpCircle,
   X,
+  Share2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -78,11 +79,22 @@ import {
   simulateFirecrawlFailure,
   executeRealScrape,
   DEFAULT_PANEL_TABS,
+  getTrackingConfig,
+  saveTrackingConfig,
+  getPageSeoOverrides,
+  savePageSeoOverrides,
+  getAllPagesWithSeo,
+  getSeoOverviewStats,
+  generateDynamicSitemapXml,
+  getRobotsTxtContent,
   type PanelTabItem,
   type MarketingSeoPanelConfig,
   type CampaignRow,
   type PromotionRow,
   type ScrapeEventLog,
+  type TrackingConfig,
+  type PageSeoItemWithValidation,
+  type SeoOverviewStats,
 } from '@/services/marketingSeoService'
 
 // Mapa de ícones aceitos
@@ -188,19 +200,39 @@ export function AdminMarketingSeoDashboard({
     },
   ])
 
-  // Estados locais das outras 17 abas para que TODAS tenham conteúdo interativo rico
-  const [trackingGtmId, setTrackingGtmId] = useState('GTM-MUDAR99')
-  const [trackingGa4Id, setTrackingGa4Id] = useState('G-99MUDARCURSO')
-  const [trackingPixelId, setTrackingPixelId] = useState('184920492817291')
+  // Rastreamento Profissional Real (PocketBase)
+  const [trackingConfig, setTrackingConfigState] = useState<TrackingConfig>({
+    gtm_id: 'GTM-MUDAR99',
+    ga4_id: 'G-99MUDARCURSO',
+    meta_pixel_id: '184920492817291',
+    tiktok_pixel_id: '',
+    clarity_id: '',
+    cookie_consent_enabled: true,
+    conversion_api_enabled: false,
+    track_page_views: true,
+    track_outbound_clicks: true,
+    track_downloads: true,
+  })
   const [trackingSaving, setTrackingSaving] = useState(false)
 
-  const [seoTitle, setSeoTitle] = useState('MudarCurso — Cursos Online e Carreiras Criativas')
-  const [seoDescription, setSeoDescription] = useState(
-    'Portal com 186+ cursos práticos, projetos reais e certificado oficial para transformar sua vida profissional.',
-  )
-  const [seoKeywords, setSeoKeywords] = useState(
-    'cursos online, carreira pública, pacote office, informática essencial, redação 1000',
-  )
+  // Metadados & SEO por Página Reais
+  const [pagesSeo, setPagesSeo] = useState<PageSeoItemWithValidation[]>([])
+  const [seoOverview, setSeoOverview] = useState<SeoOverviewStats | null>(null)
+  const [pageCategoryFilter, setPageCategoryFilter] = useState<string>('todas')
+  const [pageSearchFilter, setPageSearchFilter] = useState<string>('')
+  const [selectedEditPath, setSelectedEditPath] = useState<string>('/comunidade')
+  const [editMetaTitle, setEditMetaTitle] = useState('')
+  const [editMetaDesc, setEditMetaDesc] = useState('')
+  const [editMetaOgImage, setEditMetaOgImage] = useState('/og-image.png')
+  const [editMetaCanonical, setEditMetaCanonical] = useState('')
+  const [editMetaKeywords, setEditMetaKeywords] = useState('')
+  const [savingPageMeta, setSavingPageMeta] = useState(false)
+
+  // Sitemap & Robots dinâmicos
+  const [dynamicSitemapXml, setDynamicSitemapXml] = useState<string>('')
+  const [dynamicSitemapCount, setDynamicSitemapCount] = useState<number>(0)
+  const [robotsTxtValue, setRobotsTxtValue] = useState<string>('')
+  const [loadingSitemap, setLoadingSitemap] = useState(false)
 
   // UTM Builder
   const [utmUrl, setUtmUrl] = useState('https://www.mudarcurso.com.br/matricula/serpro')
@@ -210,18 +242,39 @@ export function AdminMarketingSeoDashboard({
   const [utmTerm, setUtmTerm] = useState('link_bio')
   const [utmContent, setUtmContent] = useState('banner_rosa')
 
-  // Carregar dados
+  // Carregar dados completos do painel
   const loadData = useCallback(async () => {
     try {
       setLoading(true)
-      const [cfg, data] = await Promise.all([
+      const [cfg, data, trk, pages, overview, sitemapData] = await Promise.all([
         getMarketingSeoConfig(),
         getMarketingDashboardMetrics(),
+        getTrackingConfig(),
+        getAllPagesWithSeo(),
+        getSeoOverviewStats(),
+        generateDynamicSitemapXml(),
       ])
       setConfig(cfg)
       setMetrics(data.summary)
       setCampaigns(data.campaigns)
       setPromotions(data.promotions)
+      setTrackingConfigState(trk)
+      setPagesSeo(pages)
+      setSeoOverview(overview)
+      setDynamicSitemapXml(sitemapData.xml)
+      setDynamicSitemapCount(sitemapData.urlsCount)
+      setRobotsTxtValue(getRobotsTxtContent())
+
+      // Inicializa campos de edição com a primeira página ou comunidade
+      const initPage = pages.find((p) => p.path === '/comunidade') || pages[0]
+      if (initPage) {
+        setSelectedEditPath(initPage.path)
+        setEditMetaTitle(initPage.title || '')
+        setEditMetaDesc(initPage.description || '')
+        setEditMetaOgImage(initPage.ogImage || '/og-image.png')
+        setEditMetaCanonical(initPage.canonicalUrl || '')
+        setEditMetaKeywords(initPage.keywords || '')
+      }
     } catch (err) {
       toast.error('Erro ao sincronizar informações de Marketing & SEO.')
     } finally {
@@ -967,114 +1020,729 @@ export function AdminMarketingSeoDashboard({
         </div>
       )}
 
-      {/* 2. ABA RASTREAMENTO */}
+      {/* 2. ABA RASTREAMENTO PROFISSIONAL (POCKETBASE REAL) */}
       {currentTabSlug === 'tracking' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <Activity className="h-5 w-5 text-violet-600" />
-              Gestão de Rastreamento & Pixels de Conversão
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Configure contêineres Google Tag Manager, Google Analytics 4 e Meta Pixel ativos no
-              portal.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5 max-w-2xl">
-            <div className="space-y-2">
-              <Label className="text-xs font-bold">Google Tag Manager (ID)</Label>
-              <Input
-                value={trackingGtmId}
-                onChange={(e) => setTrackingGtmId(e.target.value)}
-                placeholder="GTM-XXXXXX"
-                className="h-10 rounded-xl text-xs font-mono"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-xs font-bold">Google Analytics 4 (Measurement ID)</Label>
-              <Input
-                value={trackingGa4Id}
-                onChange={(e) => setTrackingGa4Id(e.target.value)}
-                placeholder="G-XXXXXXXXXX"
-                className="h-10 rounded-xl text-xs font-mono"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-xs font-bold">Meta Pixel ID (Facebook Ads)</Label>
-              <Input
-                value={trackingPixelId}
-                onChange={(e) => setTrackingPixelId(e.target.value)}
-                placeholder="1234567890"
-                className="h-10 rounded-xl text-xs font-mono"
-              />
-            </div>
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card className="rounded-[20px] border-violet-100 dark:border-violet-900/50 shadow-sm">
+              <CardContent className="p-5 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-muted-foreground uppercase">GTM Ativo</p>
+                  <p className="text-xl font-black text-foreground mt-1 font-mono">
+                    {trackingConfig.gtm_id || 'Não configurado'}
+                  </p>
+                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                    ● Disparado no head
+                  </span>
+                </div>
+                <div className="h-11 w-11 rounded-2xl bg-violet-100 dark:bg-violet-950/60 text-violet-600 flex items-center justify-center">
+                  <Activity className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
 
-            <div className="pt-2">
-              <Button
-                onClick={() => {
-                  setTrackingSaving(true)
-                  setTimeout(() => {
-                    setTrackingSaving(false)
-                    toast.success('Configurações de rastreamento salvas com sucesso!')
-                  }, 400)
-                }}
-                disabled={trackingSaving}
-                className="rounded-xl gradient-button text-white font-black text-xs h-11 px-5 shadow-sm min-h-[44px]"
-              >
-                <Save className="h-4 w-4 mr-1.5" />
-                Salvar Rastreamento
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+            <Card className="rounded-[20px] border-violet-100 dark:border-violet-900/50 shadow-sm">
+              <CardContent className="p-5 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-muted-foreground uppercase">GA4 Medição</p>
+                  <p className="text-xl font-black text-foreground mt-1 font-mono">
+                    {trackingConfig.ga4_id || 'Não configurado'}
+                  </p>
+                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                    ● Eventos automáticos
+                  </span>
+                </div>
+                <div className="h-11 w-11 rounded-2xl bg-pink-100 dark:bg-pink-950/60 text-pink-600 flex items-center justify-center">
+                  <BarChart3 className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-[20px] border-violet-100 dark:border-violet-900/50 shadow-sm">
+              <CardContent className="p-5 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-muted-foreground uppercase">Meta Pixel</p>
+                  <p className="text-xl font-black text-foreground mt-1 font-mono">
+                    {trackingConfig.meta_pixel_id || 'Não configurado'}
+                  </p>
+                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                    ● PageView & Leads
+                  </span>
+                </div>
+                <div className="h-11 w-11 rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 flex items-center justify-center">
+                  <Target className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-2 rounded-[20px] border-border shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-base font-black flex items-center gap-2">
+                  <Activity className="h-5 w-5 text-violet-600" />
+                  Rastreamento & Scripts Analíticos Centralizados
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  IDs reais de contêineres e pixels injetados no portal e salvos no PocketBase
+                  (app_settings).
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Google Tag Manager (GTM ID)</Label>
+                    <Input
+                      value={trackingConfig.gtm_id}
+                      onChange={(e) =>
+                        setTrackingConfigState((prev) => ({ ...prev, gtm_id: e.target.value }))
+                      }
+                      placeholder="GTM-XXXXXXX"
+                      className="h-10 rounded-xl text-xs font-mono"
+                    />
+                    <span className="text-[10px] text-muted-foreground">
+                      Contêiner principal do portal
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Google Analytics 4 (GA4 ID)</Label>
+                    <Input
+                      value={trackingConfig.ga4_id}
+                      onChange={(e) =>
+                        setTrackingConfigState((prev) => ({ ...prev, ga4_id: e.target.value }))
+                      }
+                      placeholder="G-XXXXXXXXXX"
+                      className="h-10 rounded-xl text-xs font-mono"
+                    />
+                    <span className="text-[10px] text-muted-foreground">
+                      Medição avançada de sessões
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">Meta Pixel ID (Facebook Ads)</Label>
+                    <Input
+                      value={trackingConfig.meta_pixel_id}
+                      onChange={(e) =>
+                        setTrackingConfigState((prev) => ({
+                          ...prev,
+                          meta_pixel_id: e.target.value,
+                        }))
+                      }
+                      placeholder="184920492817291"
+                      className="h-10 rounded-xl text-xs font-mono"
+                    />
+                    <span className="text-[10px] text-muted-foreground">
+                      Disparo de PageView e AddToCart
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">TikTok Pixel ID</Label>
+                    <Input
+                      value={trackingConfig.tiktok_pixel_id}
+                      onChange={(e) =>
+                        setTrackingConfigState((prev) => ({
+                          ...prev,
+                          tiktok_pixel_id: e.target.value,
+                        }))
+                      }
+                      placeholder="CXXXXXXXXXXXXXX"
+                      className="h-10 rounded-xl text-xs font-mono"
+                    />
+                    <span className="text-[10px] text-muted-foreground">
+                      Rastreio de campanhas TikTok Ads
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs font-bold">
+                      Microsoft Clarity Project ID (Heatmaps)
+                    </Label>
+                    <Input
+                      value={trackingConfig.clarity_id}
+                      onChange={(e) =>
+                        setTrackingConfigState((prev) => ({ ...prev, clarity_id: e.target.value }))
+                      }
+                      placeholder="Ex: kl920m4n10"
+                      className="h-10 rounded-xl text-xs font-mono"
+                    />
+                    <span className="text-[10px] text-muted-foreground">
+                      Gravação de sessões e mapas de calor de rolagem/cliques
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <Button
+                    onClick={async () => {
+                      setTrackingSaving(true)
+                      try {
+                        const ok = await saveTrackingConfig(trackingConfig)
+                        if (ok) {
+                          toast.success('Configurações de rastreamento salvas no PocketBase!')
+                        } else {
+                          toast.error('Não foi possível salvar o rastreamento.')
+                        }
+                      } catch {
+                        toast.error('Erro ao comunicar com o banco de dados.')
+                      } finally {
+                        setTrackingSaving(false)
+                      }
+                    }}
+                    disabled={trackingSaving}
+                    className="rounded-xl gradient-button text-white font-black text-xs h-11 px-6 shadow-sm min-h-[44px]"
+                  >
+                    {trackingSaving ? (
+                      <RefreshCw className="h-4 w-4 mr-1.5 animate-spin" />
+                    ) : (
+                      <Save className="h-4 w-4 mr-1.5" />
+                    )}
+                    Salvar Rastreamento no Banco
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-[20px] border-border shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-sm font-black flex items-center gap-2">
+                  <Sliders className="h-4 w-4 text-pink-600" />
+                  Gatilhos de Telemetria
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Controle as políticas de privacidade e disparo automático de eventos.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between p-3 rounded-xl border bg-muted/20">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-foreground">
+                      Banner de Cookies LGPD
+                    </span>
+                    <p className="text-[11px] text-muted-foreground">
+                      Exigir consentimento antes de tags
+                    </p>
+                  </div>
+                  <Switch
+                    checked={trackingConfig.cookie_consent_enabled}
+                    onCheckedChange={(checked) =>
+                      setTrackingConfigState((p) => ({ ...p, cookie_consent_enabled: checked }))
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between p-3 rounded-xl border bg-muted/20">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-foreground">
+                      Rastrear PageViews SPA
+                    </span>
+                    <p className="text-[11px] text-muted-foreground">
+                      Disparar a cada troca de rota
+                    </p>
+                  </div>
+                  <Switch
+                    checked={trackingConfig.track_page_views}
+                    onCheckedChange={(checked) =>
+                      setTrackingConfigState((p) => ({ ...p, track_page_views: checked }))
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between p-3 rounded-xl border bg-muted/20">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-foreground">
+                      Cliques Externos (Outbound)
+                    </span>
+                    <p className="text-[11px] text-muted-foreground">
+                      WhatsApp, Instagram e parceiros
+                    </p>
+                  </div>
+                  <Switch
+                    checked={trackingConfig.track_outbound_clicks}
+                    onCheckedChange={(checked) =>
+                      setTrackingConfigState((p) => ({ ...p, track_outbound_clicks: checked }))
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between p-3 rounded-xl border bg-muted/20">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-foreground">Downloads de Arquivos</span>
+                    <p className="text-[11px] text-muted-foreground">
+                      Apostilas, PDFs e certificados
+                    </p>
+                  </div>
+                  <Switch
+                    checked={trackingConfig.track_downloads}
+                    onCheckedChange={(checked) =>
+                      setTrackingConfigState((p) => ({ ...p, track_downloads: checked }))
+                    }
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       )}
 
-      {/* 3. ABA SEO */}
+      {/* 3. ABA SEO POR PÁGINA (GERENCIADOR & VALIDADOR REAL POR ROTA) */}
       {currentTabSlug === 'seo' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <Search className="h-5 w-5 text-violet-600" />
-              Otimização de Mecanismos de Busca (SEO Global)
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Títulos canônicos, descrições para motores de busca e configuração de rastreio
-              orgânico.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 max-w-2xl">
-            <div className="space-y-2">
-              <Label className="text-xs font-bold">Meta Title Principal (máx. 60 caracteres)</Label>
-              <Input
-                value={seoTitle}
-                onChange={(e) => setSeoTitle(e.target.value)}
-                className="h-10 rounded-xl text-xs"
-              />
-              <span className="text-[10px] text-muted-foreground block text-right">
-                {seoTitle.length}/60 caracteres
-              </span>
+        <div className="space-y-6">
+          {/* Card Resumo de Auditoria Rápida */}
+          {seoOverview && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card className="rounded-[20px] border-violet-100 dark:border-violet-900/50 shadow-sm">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold text-muted-foreground uppercase">
+                      Rotas Mapeadas
+                    </p>
+                    <p className="text-2xl font-black text-foreground mt-0.5">
+                      {seoOverview.totalPagesMapped}
+                    </p>
+                    <span className="text-[10px] font-bold text-violet-600">
+                      Rotas públicas + cursos
+                    </span>
+                  </div>
+                  <div className="h-10 w-10 rounded-xl bg-violet-100 dark:bg-violet-950/60 text-violet-600 flex items-center justify-center">
+                    <Globe className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="rounded-[20px] border-emerald-100 dark:border-emerald-900/50 shadow-sm">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold text-muted-foreground uppercase">
+                      Metas Completas
+                    </p>
+                    <p className="text-2xl font-black text-emerald-600 mt-0.5">
+                      {seoOverview.completePagesCount}
+                    </p>
+                    <span className="text-[10px] font-bold text-emerald-600">
+                      Título + Descrição + OG
+                    </span>
+                  </div>
+                  <div className="h-10 w-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center">
+                    <CheckCircle2 className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="rounded-[20px] border-amber-100 dark:border-amber-900/50 shadow-sm">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold text-muted-foreground uppercase">
+                      Personalizadas no Banco
+                    </p>
+                    <p className="text-2xl font-black text-amber-600 mt-0.5">
+                      {seoOverview.pagesWithOverrideCount}
+                    </p>
+                    <span className="text-[10px] font-bold text-amber-600">
+                      Overrides persistidos
+                    </span>
+                  </div>
+                  <div className="h-10 w-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center">
+                    <Sliders className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="rounded-[20px] border-purple-100 dark:border-purple-900/50 shadow-sm">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold text-muted-foreground uppercase">
+                      Saúde Geral de SEO
+                    </p>
+                    <p className="text-2xl font-black text-purple-600 mt-0.5">
+                      {seoOverview.overallHealthScore}%
+                    </p>
+                    <span className="text-[10px] font-bold text-purple-600">
+                      Média de conformidade
+                    </span>
+                  </div>
+                  <div className="h-10 w-10 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 flex items-center justify-center">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
             </div>
-            <div className="space-y-2">
-              <Label className="text-xs font-bold">Meta Description (máx. 160 caracteres)</Label>
-              <textarea
-                value={seoDescription}
-                onChange={(e) => setSeoDescription(e.target.value)}
-                rows={3}
-                className="w-full rounded-xl border border-input bg-background p-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              <span className="text-[10px] text-muted-foreground block text-right">
-                {seoDescription.length}/160 caracteres
-              </span>
+          )}
+
+          {/* Gerenciador em 2 colunas: Lista de Rotas à esquerda / Editor e Validador à direita */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Lista com Busca e Filtros (5 colunas) */}
+            <div className="lg:col-span-5 space-y-3">
+              <Card className="rounded-[20px] border-border shadow-sm">
+                <CardHeader className="pb-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-sm font-black flex items-center gap-2">
+                      <Search className="h-4 w-4 text-violet-600" />
+                      Rotas do Portal ({pagesSeo.length})
+                    </CardTitle>
+                    <Badge variant="outline" className="text-[10px] font-bold">
+                      {pageCategoryFilter === 'todas' ? 'Todas' : pageCategoryFilter}
+                    </Badge>
+                  </div>
+                  <Input
+                    placeholder="Filtrar rota ou título..."
+                    value={pageSearchFilter}
+                    onChange={(e) => setPageSearchFilter(e.target.value)}
+                    className="h-9 rounded-xl text-xs"
+                  />
+                  {/* Pílulas de filtro por categoria */}
+                  <div className="flex items-center gap-1 overflow-x-auto pb-1 text-[11px]">
+                    {[
+                      { id: 'todas', label: 'Todas' },
+                      { id: 'publica', label: 'Públicas' },
+                      { id: 'curso', label: 'Cursos' },
+                      { id: 'aluno', label: 'Aluno' },
+                      { id: 'admin', label: 'Admin' },
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setPageCategoryFilter(cat.id)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-lg font-bold transition-colors whitespace-nowrap',
+                          pageCategoryFilter === cat.id
+                            ? 'bg-violet-600 text-white'
+                            : 'bg-muted text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                </CardHeader>
+                <CardContent className="p-3 pt-0">
+                  <div className="max-h-[520px] overflow-y-auto space-y-2 pr-1">
+                    {pagesSeo
+                      .filter((p) => {
+                        const matchesCategory =
+                          pageCategoryFilter === 'todas' || p.category === pageCategoryFilter
+                        const matchesSearch =
+                          !pageSearchFilter ||
+                          p.path.toLowerCase().includes(pageSearchFilter.toLowerCase()) ||
+                          p.name.toLowerCase().includes(pageSearchFilter.toLowerCase()) ||
+                          p.title.toLowerCase().includes(pageSearchFilter.toLowerCase())
+                        return matchesCategory && matchesSearch
+                      })
+                      .map((item) => {
+                        const isSelected = item.path === selectedEditPath
+                        const statusColor =
+                          item.validation.overallStatus === 'ok'
+                            ? 'text-emerald-500'
+                            : item.validation.overallStatus === 'warning'
+                              ? 'text-amber-500'
+                              : 'text-rose-500'
+
+                        return (
+                          <div
+                            key={item.path}
+                            onClick={() => {
+                              setSelectedEditPath(item.path)
+                              setEditMetaTitle(item.title)
+                              setEditMetaDesc(item.description)
+                              setEditMetaOgImage(item.ogImage || '/og-image.png')
+                              setEditMetaCanonical(item.canonicalUrl)
+                              setEditMetaKeywords(item.keywords || '')
+                            }}
+                            className={cn(
+                              'p-3 rounded-xl border cursor-pointer transition-all duration-150 space-y-1',
+                              isSelected
+                                ? 'bg-violet-50/70 border-violet-400 dark:bg-violet-950/40 dark:border-violet-700 shadow-sm'
+                                : 'bg-card border-border hover:bg-muted/40',
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-[11px] font-black text-violet-700 dark:text-violet-300 truncate">
+                                {item.path}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {item.hasOverride && (
+                                  <Badge className="bg-amber-500 text-white text-[9px] px-1.5 py-0 font-bold">
+                                    Override
+                                  </Badge>
+                                )}
+                                <span className={cn('text-xs font-black', statusColor)}>
+                                  {item.validation.score}%
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-xs font-bold text-foreground truncate">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground truncate">
+                              {item.title}
+                            </p>
+                          </div>
+                        )
+                      })}
+                  </div>
+                </CardContent>
+              </Card>
             </div>
-            <Button
-              onClick={() => toast.success('Parâmetros de SEO salvos com sucesso!')}
-              className="rounded-xl gradient-button text-white font-black text-xs h-11 px-5 shadow-sm min-h-[44px]"
-            >
-              <Save className="h-4 w-4 mr-1.5" />
-              Salvar SEO
-            </Button>
-          </CardContent>
-        </Card>
+
+            {/* Formulário de Edição + Validador em Tempo Real (7 colunas) */}
+            <div className="lg:col-span-7 space-y-4">
+              {(() => {
+                const currentPage = pagesSeo.find((p) => p.path === selectedEditPath)
+                if (!currentPage) return null
+
+                // Simulação de validação ao vivo conforme os campos editados
+                const liveValidation = {
+                  titleLen: editMetaTitle.trim().length,
+                  descLen: editMetaDesc.trim().length,
+                  hasCanonical: editMetaCanonical.startsWith('http'),
+                  hasOg: Boolean(editMetaOgImage && editMetaOgImage.trim().length > 0),
+                }
+
+                return (
+                  <Card className="rounded-[20px] border-border shadow-sm">
+                    <CardHeader className="pb-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                          <CardTitle className="text-base font-black flex items-center gap-2">
+                            <Pencil className="h-4 w-4 text-violet-600" />
+                            Editar Metadados: {currentPage.name}
+                          </CardTitle>
+                          <CardDescription className="text-xs font-mono text-violet-600">
+                            {currentPage.path}
+                          </CardDescription>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-xs font-bold self-start sm:self-auto',
+                            currentPage.validation.overallStatus === 'ok'
+                              ? 'border-emerald-300 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
+                              : currentPage.validation.overallStatus === 'warning'
+                                ? 'border-amber-300 text-amber-600 bg-amber-50 dark:bg-amber-950/40'
+                                : 'border-rose-300 text-rose-600 bg-rose-50 dark:bg-rose-950/40',
+                          )}
+                        >
+                          Score de SEO: {currentPage.validation.score}/100
+                        </Badge>
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="space-y-4">
+                      {/* Validação ao vivo dos requisitos em Português */}
+                      <div className="rounded-xl border border-border p-3.5 bg-muted/20 space-y-2">
+                        <strong className="text-xs font-black text-foreground block">
+                          Diagnóstico & Validação Automática:
+                        </strong>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                          <div className="flex items-center gap-1.5">
+                            {liveValidation.titleLen >= 30 && liveValidation.titleLen <= 65 ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                            ) : (
+                              <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+                            )}
+                            <span>
+                              Título: <strong>{liveValidation.titleLen} carac.</strong> (ideal:
+                              30–60)
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {liveValidation.descLen >= 70 && liveValidation.descLen <= 165 ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                            ) : (
+                              <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+                            )}
+                            <span>
+                              Descrição: <strong>{liveValidation.descLen} carac.</strong> (ideal:
+                              70–160)
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {liveValidation.hasCanonical ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                            ) : (
+                              <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+                            )}
+                            <span>Canonical absoluta (https://)</span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {liveValidation.hasOg ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                            ) : (
+                              <AlertTriangle className="h-4 w-4 text-rose-500 shrink-0" />
+                            )}
+                            <span>og:image definida</span>
+                          </div>
+                        </div>
+
+                        {currentPage.validation.suggestions.length > 0 && (
+                          <div className="pt-1 border-t text-[11px] text-muted-foreground space-y-0.5">
+                            <span className="font-bold text-violet-700 dark:text-violet-300">
+                              Sugestões de melhoria:
+                            </span>
+                            <ul className="list-disc list-inside space-y-0.5">
+                              {currentPage.validation.suggestions.map((sug, i) => (
+                                <li key={i}>{sug}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Inputs do Formulário */}
+                      <div className="space-y-3">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs font-bold">Meta Title</Label>
+                            <span
+                              className={cn(
+                                'text-[11px] font-mono',
+                                liveValidation.titleLen > 65
+                                  ? 'text-rose-500 font-bold'
+                                  : 'text-muted-foreground',
+                              )}
+                            >
+                              {liveValidation.titleLen}/60 caracteres
+                            </span>
+                          </div>
+                          <Input
+                            value={editMetaTitle}
+                            onChange={(e) => setEditMetaTitle(e.target.value)}
+                            className="h-10 rounded-xl text-xs"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs font-bold">Meta Description</Label>
+                            <span
+                              className={cn(
+                                'text-[11px] font-mono',
+                                liveValidation.descLen > 165
+                                  ? 'text-rose-500 font-bold'
+                                  : 'text-muted-foreground',
+                              )}
+                            >
+                              {liveValidation.descLen}/160 caracteres
+                            </span>
+                          </div>
+                          <textarea
+                            value={editMetaDesc}
+                            onChange={(e) => setEditMetaDesc(e.target.value)}
+                            rows={3}
+                            className="w-full rounded-xl border border-input bg-background p-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <Label className="text-xs font-bold">URL Canônica (Canonical)</Label>
+                            <Input
+                              value={editMetaCanonical}
+                              onChange={(e) => setEditMetaCanonical(e.target.value)}
+                              placeholder="https://www.mudarcurso.com.br/..."
+                              className="h-10 rounded-xl text-xs font-mono"
+                            />
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <Label className="text-xs font-bold">Open Graph Image (og:image)</Label>
+                            <Input
+                              value={editMetaOgImage}
+                              onChange={(e) => setEditMetaOgImage(e.target.value)}
+                              placeholder="/og-image.png ou https://..."
+                              className="h-10 rounded-xl text-xs font-mono"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-bold">Palavras-Chave (Keywords)</Label>
+                          <Input
+                            value={editMetaKeywords}
+                            onChange={(e) => setEditMetaKeywords(e.target.value)}
+                            placeholder="palavra 1, palavra 2, termo 3"
+                            className="h-10 rounded-xl text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Botões de Ação */}
+                      <div className="pt-2 flex items-center justify-between border-t">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            // Restaura valores originais
+                            setEditMetaTitle(currentPage.title)
+                            setEditMetaDesc(currentPage.description)
+                            setEditMetaOgImage(currentPage.ogImage || '/og-image.png')
+                            setEditMetaCanonical(currentPage.canonicalUrl)
+                            setEditMetaKeywords(currentPage.keywords || '')
+                            toast.info('Valores originais restaurados no editor.')
+                          }}
+                          className="rounded-xl text-xs font-bold min-h-[44px]"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                          Restaurar
+                        </Button>
+
+                        <Button
+                          onClick={async () => {
+                            setSavingPageMeta(true)
+                            try {
+                              const currentOverrides = await getPageSeoOverrides()
+                              const nextOverrides = {
+                                ...currentOverrides,
+                                [selectedEditPath]: {
+                                  title: editMetaTitle.trim(),
+                                  description: editMetaDesc.trim(),
+                                  canonicalUrl: editMetaCanonical.trim(),
+                                  ogImage: editMetaOgImage.trim(),
+                                  keywords: editMetaKeywords.trim(),
+                                },
+                              }
+                              const ok = await savePageSeoOverrides(nextOverrides)
+                              if (ok) {
+                                toast.success(
+                                  `Metas da rota ${selectedEditPath} salvas no PocketBase!`,
+                                )
+                                // Recarrega lista
+                                const updatedPages = await getAllPagesWithSeo()
+                                setPagesSeo(updatedPages)
+                                const updatedOverview = await getSeoOverviewStats()
+                                setSeoOverview(updatedOverview)
+                              } else {
+                                toast.error('Não foi possível salvar as meta tags.')
+                              }
+                            } catch {
+                              toast.error('Erro ao comunicar com o servidor.')
+                            } finally {
+                              setSavingPageMeta(false)
+                            }
+                          }}
+                          disabled={savingPageMeta}
+                          className="rounded-xl gradient-button text-white font-black text-xs h-11 px-6 shadow-sm min-h-[44px]"
+                        >
+                          {savingPageMeta ? (
+                            <RefreshCw className="h-4 w-4 mr-1.5 animate-spin" />
+                          ) : (
+                            <Save className="h-4 w-4 mr-1.5" />
+                          )}
+                          Salvar Metas desta Rota
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })()}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* 4. ABA KEYWORDS */}
@@ -1656,81 +2324,352 @@ export function AdminMarketingSeoDashboard({
         </Card>
       )}
 
-      {/* 17. ABA PRÉVIA META TAGS */}
+      {/* 17. ABA PRÉVIA META TAGS & GOOGLE SNIPPETS AO VIVO */}
       {currentTabSlug === 'meta-preview' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <Eye className="h-5 w-5 text-violet-600" />
-              Pré-Visualização de Compartilhamento (Open Graph & Twitter Card)
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Como os links do portal aparecem no WhatsApp, Facebook, LinkedIn e Twitter.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 max-w-lg">
-            <div className="rounded-2xl border border-border overflow-hidden bg-card shadow-sm space-y-0">
-              <div className="h-44 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 flex items-center justify-center text-white font-black text-lg p-4 text-center">
-                MudarCurso — Cursos Online e Carreiras Criativas
-              </div>
-              <div className="p-4 space-y-1">
-                <span className="text-[10px] uppercase font-mono text-muted-foreground">
-                  mudarcurso.com.br
-                </span>
-                <h4 className="text-sm font-black text-foreground">
-                  Aprender • Aplicar • Comprovar • Prosperar
-                </h4>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Cursos práticos com imersões ao vivo, projetos reais e certificado oficial para
-                  transformar sua vida profissional.
-                </p>
-              </div>
+        <div className="space-y-6">
+          {/* Seletor da Rota para Teste de Snippet */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-[20px] border border-border bg-card">
+            <div>
+              <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+                <Eye className="h-4 w-4 text-violet-600" />
+                Simulador de Snippets nos Mecanismos e Redes
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Selecione uma rota para testar como o Google, WhatsApp e redes sociais enxergam a
+                página.
+              </p>
             </div>
-          </CardContent>
-        </Card>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-muted-foreground">Rota:</span>
+              <select
+                value={selectedEditPath}
+                onChange={(e) => {
+                  const target = pagesSeo.find((p) => p.path === e.target.value)
+                  if (target) {
+                    setSelectedEditPath(target.path)
+                    setEditMetaTitle(target.title)
+                    setEditMetaDesc(target.description)
+                    setEditMetaOgImage(target.ogImage || '/og-image.png')
+                    setEditMetaCanonical(target.canonicalUrl)
+                    setEditMetaKeywords(target.keywords || '')
+                  }
+                }}
+                className="h-10 rounded-xl border border-input bg-background px-3 text-xs font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {pagesSeo.map((p) => (
+                  <option key={p.path} value={p.path}>
+                    {p.path} — {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Card Google Search Live Snippet */}
+            <Card className="rounded-[20px] border-border shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-black flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-blue-500" />
+                  Google Search Snippet (Desktop & Mobile)
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Prévia em tempo real de como o Google indexa e apresenta os resultados de busca.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Google Card Simulation */}
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-1.5 shadow-sm font-sans">
+                  <div className="flex items-center gap-2 text-[12px] text-slate-600 dark:text-slate-400">
+                    <div className="h-5 w-5 rounded-full bg-violet-600 flex items-center justify-center text-white text-[10px] font-black">
+                      M
+                    </div>
+                    <div className="flex flex-col leading-tight">
+                      <span className="text-slate-900 dark:text-slate-200 font-medium">
+                        Portal MudarCurso
+                      </span>
+                      <span className="text-[11px] text-slate-500 truncate max-w-sm">
+                        {editMetaCanonical || `https://www.mudarcurso.com.br${selectedEditPath}`}
+                      </span>
+                    </div>
+                  </div>
+
+                  <h3 className="text-base sm:text-lg font-medium text-blue-700 dark:text-blue-400 hover:underline cursor-pointer leading-snug line-clamp-2">
+                    {editMetaTitle || 'MudarCurso — Transforme Seu Futuro Profissional'}
+                  </h3>
+
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
+                    {editMetaDesc ||
+                      'Portal com imersões ao vivo, projetos reais, professores qualificados e certificado oficial reconhecido.'}
+                  </p>
+                </div>
+
+                <div className="text-[11px] text-muted-foreground flex items-center justify-between border-t pt-2">
+                  <span>
+                    Título: <strong className="text-foreground">{editMetaTitle.length}/60</strong>
+                  </span>
+                  <span>
+                    Descrição:{' '}
+                    <strong className="text-foreground">{editMetaDesc.length}/160</strong>
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Card Open Graph / WhatsApp / Facebook Share Preview */}
+            <Card className="rounded-[20px] border-border shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-black flex items-center gap-2">
+                  <Share2 className="h-4 w-4 text-emerald-500" />
+                  Social Card (WhatsApp, Telegram, LinkedIn, Meta)
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Card de compartilhamento gerado a partir das tags og:title, og:description e
+                  og:image.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="rounded-2xl border border-border overflow-hidden bg-card shadow-sm">
+                  {/* Banner da imagem com fallback */}
+                  <div className="h-44 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 relative flex items-center justify-center text-white overflow-hidden">
+                    {editMetaOgImage && editMetaOgImage.startsWith('http') ? (
+                      <img
+                        src={editMetaOgImage}
+                        alt="OG Preview"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          ;(e.target as any).style.display = 'none'
+                        }}
+                      />
+                    ) : (
+                      <div className="p-6 text-center space-y-1">
+                        <div className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-black">
+                          MUDARCURSO
+                        </div>
+                        <h4 className="text-lg font-black">{editMetaTitle}</h4>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-4 space-y-1 bg-muted/20">
+                    <span className="text-[10px] uppercase font-mono text-muted-foreground">
+                      {new URL(
+                        editMetaCanonical || 'https://www.mudarcurso.com.br',
+                      ).hostname.toUpperCase()}
+                    </span>
+                    <h4 className="text-sm font-black text-foreground line-clamp-1">
+                      {editMetaTitle}
+                    </h4>
+                    <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                      {editMetaDesc}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground border-t pt-2">
+                  <span>
+                    og:image:{' '}
+                    <code className="text-foreground font-mono text-[10px]">{editMetaOgImage}</code>
+                  </span>
+                  <Badge variant="outline" className="text-[10px] font-bold">
+                    1200 x 630 px
+                  </Badge>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       )}
 
-      {/* 18. ABA SITEMAP & ROBOTS */}
+      {/* 18. ABA SITEMAP & ROBOTS FUNCIONAL COM BANCO */}
       {currentTabSlug === 'sitemap-robots' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <FileCode2 className="h-5 w-5 text-violet-600" />
-              Sitemap.xml & Robots.txt
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Rotas indexáveis e instruções para os robôs do Google e Bing.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label className="text-xs font-bold">Conteúdo do robots.txt</Label>
-              <pre className="p-3.5 rounded-xl border bg-card font-mono text-xs text-foreground">
-                {`User-agent: *
-Allow: /
-Allow: /catalogo
-Allow: /cursos/
-Disallow: /backend/
-Disallow: /comunidade/admin
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Card className="rounded-[20px] border-violet-100 dark:border-violet-900/50 shadow-sm">
+              <CardContent className="p-5 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-muted-foreground uppercase">
+                    Status do Sitemap
+                  </p>
+                  <p className="text-2xl font-black text-foreground mt-1">
+                    {dynamicSitemapCount} URLs Indexadas
+                  </p>
+                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                    ● Gerado dinamicamente das rotas e cursos ativos
+                  </span>
+                </div>
+                <div className="h-11 w-11 rounded-2xl bg-violet-100 dark:bg-violet-950/60 text-violet-600 flex items-center justify-center">
+                  <FileCode2 className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
 
-Sitemap: https://www.mudarcurso.com.br/sitemap.xml`}
-              </pre>
-            </div>
+            <Card className="rounded-[20px] border-violet-100 dark:border-violet-900/50 shadow-sm">
+              <CardContent className="p-5 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-muted-foreground uppercase">
+                    Robots.txt Oficial
+                  </p>
+                  <p className="text-2xl font-black text-emerald-600 mt-1">Configurado</p>
+                  <span className="text-[11px] font-bold text-muted-foreground">
+                    Regras de rastreio para Googlebot e Bingbot
+                  </span>
+                </div>
+                <div className="h-11 w-11 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                window.open('/sitemap.xml', '_blank')
-                toast.success('Abrindo sitemap oficial...')
-              }}
-              className="rounded-xl text-xs font-bold min-h-[44px]"
-            >
-              <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-              Visualizar sitemap.xml
-            </Button>
-          </CardContent>
-        </Card>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Sitemap.xml */}
+            <Card className="rounded-[20px] border-border shadow-sm">
+              <CardHeader className="pb-3 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-base font-black flex items-center gap-2">
+                    <FileCode2 className="h-5 w-5 text-violet-600" />
+                    sitemap.xml Dinâmico
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Inclui rotas públicas e cursos cadastrados no banco PocketBase.
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      setLoadingSitemap(true)
+                      try {
+                        const data = await generateDynamicSitemapXml()
+                        setDynamicSitemapXml(data.xml)
+                        setDynamicSitemapCount(data.urlsCount)
+                        toast.success('Sitemap recalculado a partir do banco!')
+                      } finally {
+                        setLoadingSitemap(false)
+                      }
+                    }}
+                    disabled={loadingSitemap}
+                    className="rounded-xl text-xs font-bold h-9 min-h-[36px]"
+                  >
+                    <RefreshCw className={cn('h-3.5 w-3.5', loadingSitemap && 'animate-spin')} />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard.writeText(dynamicSitemapXml)
+                      toast.success('XML do sitemap copiado para a área de transferência!')
+                    }}
+                    className="rounded-xl text-xs font-bold h-9 min-h-[36px]"
+                  >
+                    <Copy className="h-3.5 w-3.5 mr-1" />
+                    Copiar
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const blob = new Blob([dynamicSitemapXml], { type: 'application/xml' })
+                      const url = URL.createObjectURL(blob)
+                      const a = document.createElement('a')
+                      a.href = url
+                      a.download = 'sitemap.xml'
+                      a.click()
+                      URL.revokeObjectURL(url)
+                      toast.success('Download do sitemap.xml concluído!')
+                    }}
+                    className="rounded-xl text-xs font-bold h-9 min-h-[36px]"
+                  >
+                    <Download className="h-3.5 w-3.5 mr-1" />
+                    Baixar
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <pre className="p-3.5 rounded-xl border bg-card font-mono text-xs text-foreground max-h-80 overflow-y-auto whitespace-pre">
+                  {dynamicSitemapXml}
+                </pre>
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Total de rotas indexáveis: {dynamicSitemapCount}</span>
+                  <a
+                    href="/sitemap.xml"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-violet-600 hover:underline flex items-center gap-1 font-bold"
+                  >
+                    Abrir URL do sitemap no navegador <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Robots.txt */}
+            <Card className="rounded-[20px] border-border shadow-sm">
+              <CardHeader className="pb-3 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-base font-black flex items-center gap-2">
+                    <Scan className="h-5 w-5 text-violet-600" />
+                    robots.txt
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Instruções para bots (liberação de páginas públicas e bloqueio de rotas admin).
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard.writeText(robotsTxtValue)
+                      toast.success('robots.txt copiado!')
+                    }}
+                    className="rounded-xl text-xs font-bold h-9 min-h-[36px]"
+                  >
+                    <Copy className="h-3.5 w-3.5 mr-1" />
+                    Copiar
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const blob = new Blob([robotsTxtValue], { type: 'text/plain' })
+                      const url = URL.createObjectURL(blob)
+                      const a = document.createElement('a')
+                      a.href = url
+                      a.download = 'robots.txt'
+                      a.click()
+                      URL.revokeObjectURL(url)
+                      toast.success('Download do robots.txt concluído!')
+                    }}
+                    className="rounded-xl text-xs font-bold h-9 min-h-[36px]"
+                  >
+                    <Download className="h-3.5 w-3.5 mr-1" />
+                    Baixar
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <pre className="p-3.5 rounded-xl border bg-card font-mono text-xs text-foreground max-h-80 overflow-y-auto whitespace-pre">
+                  {robotsTxtValue}
+                </pre>
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Proteção contra indexação de painéis administrativos</span>
+                  <a
+                    href="/robots.txt"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-violet-600 hover:underline flex items-center gap-1 font-bold"
+                  >
+                    Ver robots.txt no navegador <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       )}
 
       {/* ============================================================== */}

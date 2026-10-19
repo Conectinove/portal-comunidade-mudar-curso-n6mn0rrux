@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { getPageSeoOverrides, type PageMetaItem } from '@/services/marketingSeoService'
 
 export interface BreadcrumbItem {
   name: string
@@ -116,9 +117,35 @@ export function usePageMeta(options: PageMetaOptions) {
   const optionsRef = useRef(options)
   optionsRef.current = options
 
+  // 4. Overrides do PocketBase salvos pelo painel Marketing & SEO
+  const [overrideState, setOverrideState] = useState<Partial<PageMetaItem> | null>(null)
+
+  useEffect(() => {
+    let isMounted = true
+    const currentPath =
+      typeof window !== 'undefined' && window.location.pathname ? window.location.pathname : '/'
+
+    getPageSeoOverrides()
+      .then((allOverrides) => {
+        if (!isMounted) return
+        const match = allOverrides[currentPath]
+        if (match && (match.title || match.description || match.ogImage)) {
+          setOverrideState(match)
+        }
+      })
+      .catch(() => {
+        // silencioso
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
   useEffect(() => {
     const current = optionsRef.current
-    const rawTitle = current.title || title || ''
+    // Aplica override persistido se existir
+    const rawTitle = overrideState?.title || current.title || title || ''
     const fullTitle = !rawTitle
       ? DEFAULT_BRAND
       : rawTitle.includes('MudarCurso')
@@ -137,7 +164,7 @@ export function usePageMeta(options: PageMetaOptions) {
         : `${origin}${current.canonicalUrl}`
       : `${origin}${currentPath}`
 
-    const rawOgImage = current.ogImage
+    const rawOgImage = overrideState?.ogImage || current.ogImage
     const resolvedImage = rawOgImage
       ? rawOgImage.startsWith('http')
         ? rawOgImage
@@ -145,10 +172,11 @@ export function usePageMeta(options: PageMetaOptions) {
       : `${origin}${DEFAULT_IMAGE}`
 
     const resolvedDescription =
+      overrideState?.description ||
       current.description ||
       'Portal MudarCurso — Formação profissional prática, certificações oficiais reconhecidas, séries temáticas curadas e comunidade colaborativa ativa.'
 
-    const resolvedKeywords = current.keywords || ''
+    const resolvedKeywords = overrideState?.keywords || current.keywords || ''
     const resolvedOgType = current.ogType || 'website'
 
     // 4. Se todos os metadados resolvidos forem idênticos ao último aplicado, não faz nada
@@ -263,5 +291,15 @@ export function usePageMeta(options: PageMetaOptions) {
       breadcrumbsKey,
       jsonLdExtraKey,
     }
-  }, [title, description, canonicalUrl, ogImage, ogType, keywords, breadcrumbsKey, jsonLdExtraKey])
+  }, [
+    title,
+    description,
+    canonicalUrl,
+    ogImage,
+    ogType,
+    keywords,
+    breadcrumbsKey,
+    jsonLdExtraKey,
+    overrideState,
+  ])
 }
