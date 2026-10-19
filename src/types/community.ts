@@ -1283,6 +1283,7 @@ export interface EnrollmentRecord {
   class: string
   course?: string
   notes?: string
+  justificativa_cancelamento?: string
   payment_status: 'pendente' | 'paga' | 'cancelada'
   paid_at?: string
   amount: number

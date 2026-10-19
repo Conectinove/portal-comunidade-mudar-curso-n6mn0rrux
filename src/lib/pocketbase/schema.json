@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-19T21:03:46.751Z",
+  "generatedAt": "2026-10-19T21:33:28.056Z",
   "collections": [
     {
       "name": "users",
@@ -3324,6 +3324,18 @@
         {
           "name": "student_photo",
           "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "justificativa_cancelamento",
+          "type": "text",
           "required": false,
           "system": false
         }

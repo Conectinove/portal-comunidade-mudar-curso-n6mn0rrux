@@ -4272,6 +4272,20 @@ export async function updateClassLesson(
   return pb.collection('class_lessons').update(id, data)
 }
 
+export async function updateClassLessonOrder(
+  lessonAId: string,
+  newOrderA: number,
+  lessonBId: string,
+  newOrderB: number,
+): Promise<
+  [import('@/types/community').ClassLessonRecord, import('@/types/community').ClassLessonRecord]
+> {
+  return Promise.all([
+    pb.collection('class_lessons').update(lessonAId, { order: newOrderA }),
+    pb.collection('class_lessons').update(lessonBId, { order: newOrderB }),
+  ])
+}
+
 export async function deleteClassLesson(id: string): Promise<boolean> {
   return pb.collection('class_lessons').delete(id)
 }
@@ -4307,10 +4321,31 @@ export async function listUserEnrollments(
 export async function updateEnrollmentPaymentStatus(
   enrollmentId: string,
   status: 'pendente' | 'paga' | 'cancelada',
+  justificativa?: string,
 ): Promise<import('@/types/community').EnrollmentRecord> {
   const updateData: Record<string, unknown> = { payment_status: status }
   if (status === 'paga') {
     updateData.paid_at = new Date().toISOString()
+  }
+  if (justificativa) {
+    updateData.justificativa_cancelamento = justificativa
+    updateData.notes = justificativa
+  }
+  return pb.collection('enrollments').update(enrollmentId, updateData, {
+    expand: 'student,class,course',
+  })
+}
+
+export async function trancarOuCancelarMatricula(
+  enrollmentId: string,
+  tipo: 'cancelada' | 'trancada',
+  justificativa: string,
+): Promise<import('@/types/community').EnrollmentRecord> {
+  const updateData: Record<string, unknown> = {
+    payment_status: 'cancelada',
+    status_aluno: tipo === 'trancada' ? 'TRANCADA' : 'CANCELADA',
+    justificativa_cancelamento: justificativa,
+    notes: `[${tipo.toUpperCase()} em ${new Date().toLocaleDateString('pt-BR')}]: ${justificativa}`,
   }
   return pb.collection('enrollments').update(enrollmentId, updateData, {
     expand: 'student,class,course',
