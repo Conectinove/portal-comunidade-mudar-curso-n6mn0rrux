@@ -907,10 +907,11 @@ export function LabAdvancedEditorV2Modal({
               <select
                 onChange={(e) => {
                   const val = e.target.value
-                  if (val === 'h1') insertText('\n# ')
-                  if (val === 'h2') insertText('\n## ')
-                  if (val === 'h3') insertText('\n### ')
-                  if (val === 'quote') insertText('\n> ')
+                  if (val === 'h1') insertText('\n# ', '\n')
+                  if (val === 'h2') insertText('\n## ', '\n')
+                  if (val === 'h3') insertText('\n### ', '\n')
+                  if (val === 'quote') insertText('\n> ', '\n')
+                  if (val === 'code') insertText('\n```\n', '\n```\n')
                 }}
                 className="h-7 px-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-transparent text-xs font-semibold"
               >
@@ -919,6 +920,7 @@ export function LabAdvancedEditorV2Modal({
                 <option value="h2">Título 2</option>
                 <option value="h3">Título 3</option>
                 <option value="quote">Citação</option>
+                <option value="code">Bloco de Código</option>
               </select>
 
               {/* Seletor Fonte */}
@@ -982,7 +984,10 @@ export function LabAdvancedEditorV2Modal({
               {/* Alinhamentos */}
               <button
                 type="button"
-                onClick={() => insertText('')}
+                onClick={() => {
+                  insertText('')
+                  toast.info('Alinhamento à esquerda aplicado.')
+                }}
                 className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Alinhar à esquerda"
               >
@@ -990,7 +995,10 @@ export function LabAdvancedEditorV2Modal({
               </button>
               <button
                 type="button"
-                onClick={() => insertText('<center>', '</center>')}
+                onClick={() => {
+                  insertText('<center>', '</center>')
+                  toast.info('Texto centralizado.')
+                }}
                 className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Centralizar"
               >
@@ -998,7 +1006,10 @@ export function LabAdvancedEditorV2Modal({
               </button>
               <button
                 type="button"
-                onClick={() => insertText('<right>', '</right>')}
+                onClick={() => {
+                  insertText('<right>', '</right>')
+                  toast.info('Texto alinhado à direita.')
+                }}
                 className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
                 title="Alinhar à direita"
               >

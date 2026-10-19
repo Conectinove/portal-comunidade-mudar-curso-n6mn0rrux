@@ -1336,6 +1336,16 @@ export default function TypingLabPage() {
               <Sliders className="w-4 h-4 text-neutral-500" />
               <span>Config. Teclado</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setShowAdvancedEditorModal(true)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-extrabold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900/50 hover:bg-violet-100 transition mt-2"
+              title="Abrir Editor Avançado v2.0"
+            >
+              <Sparkles className="w-4 h-4 text-violet-600" />
+              <span>Habilitar Edição Avançada</span>
+            </button>
           </div>
 
           <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
@@ -1583,10 +1593,11 @@ export default function TypingLabPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setShowAdvancedEditorModal(true)}
-                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-200 hover:bg-violet-50"
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 bg-violet-50/80 text-violet-700 border-violet-300 hover:bg-violet-100 shadow-2xs dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-700"
+                title="Habilitar e abrir o Editor Avançado v2.0"
               >
-                <PenTool className="w-3.5 h-3.5 text-violet-600" />
-                <span>Editor Avançado</span>
+                <Sparkles className="w-3.5 h-3.5 text-violet-600 animate-pulse" />
+                <span className="font-extrabold">Edição Avançada</span>
               </Button>
 
               <Button
@@ -1641,50 +1652,54 @@ export default function TypingLabPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={currentMetrics.progressPct < 70}
                 onClick={() => {
+                  if (currentMetrics.progressPct < 70) {
+                    toast.warning(
+                      `Exportação bloqueada: atinja ao menos 70% de progresso na digitação (atual: ${currentMetrics.progressPct}%).`,
+                    )
+                    return
+                  }
                   setShowPreviewModal(true)
                 }}
-                className={`h-9 rounded-xl text-xs font-bold gap-1.5 ${
+                className={`h-9 rounded-xl text-xs font-bold gap-1.5 transition ${
                   currentMetrics.progressPct >= 70
                     ? 'text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700'
-                    : 'text-neutral-400 border-neutral-200 disabled:opacity-50'
+                    : 'text-neutral-400 border-neutral-200 opacity-70 hover:border-amber-300 hover:text-amber-700'
                 }`}
                 title={
                   currentMetrics.progressPct < 70
-                    ? 'Disponível ao atingir 70% de progresso'
+                    ? `Disponível após 70% (atual: ${currentMetrics.progressPct}%)`
                     : 'Ver relatório de exportação'
                 }
               >
                 {currentMetrics.progressPct < 70 ? (
-                  <Lock className="w-3.5 h-3.5" />
+                  <Lock className="w-3.5 h-3.5 text-amber-500" />
                 ) : (
                   <Eye className="w-3.5 h-3.5 text-violet-600" />
                 )}
                 <span>Exportar ({currentMetrics.progressPct}%/70%)</span>
               </Button>
 
-              {/* Cluster de Cópia e Download com trava de 70% */}
+              {/* Cluster de Cópia e Download com trava obrigatória de 70% */}
               <div className="flex items-center gap-1 pl-1 border-l border-neutral-200 dark:border-neutral-700">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={currentMetrics.progressPct < 70}
                   onClick={handleCopyDocument}
                   className={`h-9 rounded-xl text-xs font-bold gap-1.5 transition ${
                     currentMetrics.progressPct >= 70
                       ? 'text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700'
-                      : 'text-neutral-400 border-neutral-200 opacity-60 cursor-not-allowed'
+                      : 'text-neutral-400 border-neutral-200 opacity-70 hover:border-amber-300 hover:text-amber-700'
                   }`}
                   title={
                     currentMetrics.progressPct < 70
-                      ? 'Disponível ao atingir 70%'
+                      ? `Disponível somente após 70% de digitação (atual: ${currentMetrics.progressPct}%)`
                       : 'Copiar texto completo do documento da lição'
                   }
                 >
                   {currentMetrics.progressPct < 70 ? (
-                    <Lock className="w-3.5 h-3.5 text-neutral-400" />
+                    <Lock className="w-3.5 h-3.5 text-amber-500" />
                   ) : (
                     <Copy className="w-3.5 h-3.5 text-violet-600" />
                   )}
@@ -1695,21 +1710,20 @@ export default function TypingLabPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={currentMetrics.progressPct < 70}
                   onClick={handleDownloadDocument}
                   className={`h-9 rounded-xl text-xs font-bold gap-1.5 transition ${
                     currentMetrics.progressPct >= 70
                       ? 'text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700'
-                      : 'text-neutral-400 border-neutral-200 opacity-60 cursor-not-allowed'
+                      : 'text-neutral-400 border-neutral-200 opacity-70 hover:border-amber-300 hover:text-amber-700'
                   }`}
                   title={
                     currentMetrics.progressPct < 70
-                      ? 'Disponível ao atingir 70%'
+                      ? `Download bloqueado: exige 70% de progresso (atual: ${currentMetrics.progressPct}%)`
                       : 'Baixar texto do exercício (.txt)'
                   }
                 >
                   {currentMetrics.progressPct < 70 ? (
-                    <Lock className="w-3.5 h-3.5 text-neutral-400" />
+                    <Lock className="w-3.5 h-3.5 text-amber-500" />
                   ) : (
                     <Download className="w-3.5 h-3.5 text-violet-600" />
                   )}
@@ -2153,10 +2167,25 @@ export default function TypingLabPage() {
                   </div>
                 </div>
 
-                {/* Conteúdo do Material com Cursor de Leitura Ativo */}
+                {/* Conteúdo do Material com Cursor de Leitura Ativo — Proteção contra Cópia Ativada */}
                 {!referencePanelCollapsed && (
                   <div
                     ref={referenceContainerRef}
+                    onCopy={(e) => {
+                      e.preventDefault()
+                      toast.warning('Proteção ativa: a cópia do texto de prática está bloqueada.', {
+                        description: 'Pratique a digitação no teclado para desenvolver fluência.',
+                      })
+                    }}
+                    onCut={(e) => e.preventDefault()}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onDragStart={(e) => e.preventDefault()}
+                    style={{
+                      userSelect: 'none',
+                      WebkitUserSelect: 'none',
+                      MozUserSelect: 'none',
+                      msUserSelect: 'none',
+                    }}
                     className="p-6 overflow-y-auto flex-1 text-base md:text-lg leading-relaxed font-sans text-neutral-800 dark:text-neutral-200 select-none tracking-normal max-h-[380px] lg:max-h-[440px] space-y-1 relative"
                   >
                     {targetText.split('').map((char, index) => {
@@ -2381,8 +2410,23 @@ export default function TypingLabPage() {
                 </div>
               )}
 
-              {/* Texto com caracteres coloridos e cursor sublinhado */}
-              <div className="text-xl md:text-2xl font-mono leading-relaxed select-none tracking-wide text-neutral-700 dark:text-neutral-300">
+              {/* Texto com caracteres coloridos e cursor sublinhado — Proteção contra cópia ativa */}
+              <div
+                onCopy={(e) => {
+                  e.preventDefault()
+                  toast.warning('Proteção ativa: a cópia do texto de prática está bloqueada.')
+                }}
+                onCut={(e) => e.preventDefault()}
+                onContextMenu={(e) => e.preventDefault()}
+                onDragStart={(e) => e.preventDefault()}
+                style={{
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                  MozUserSelect: 'none',
+                  msUserSelect: 'none',
+                }}
+                className="text-xl md:text-2xl font-mono leading-relaxed select-none tracking-wide text-neutral-700 dark:text-neutral-300"
+              >
                 {targetText.split('').map((char, index) => {
                   let charClass = 'text-neutral-400 dark:text-neutral-600'
                   const typedChar = typedText[index]
