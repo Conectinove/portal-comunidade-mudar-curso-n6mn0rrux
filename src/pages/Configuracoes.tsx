@@ -59,6 +59,7 @@ import {
   type ColorThemeKey,
   type FontSizeKey,
 } from '@/lib/accessibility'
+import { AccessibilityQuickControl } from '@/components/common/AccessibilityQuickControl'
 
 const accents: Array<{
   key: UserSettingsRecord['accent']
@@ -752,13 +753,31 @@ export default function Configuracoes() {
             className="settings-card settings-wide border-violet-200/80 dark:border-violet-800/60 shadow-md"
           >
             <div className="settings-title">
-              <Eye className="text-violet-600 dark:text-violet-400" />
+              <Eye className="text-[#6B03ED] dark:text-violet-400" />
               <div>
-                <h2>Acessibilidade & Visual</h2>
+                <h2>Centro de Acessibilidade & Visual</h2>
                 <p>
-                  Esquema de cores alternável e opção de aumentar a letra para acessibilidade em
+                  Esquemas de cores, escala tipográfica e recursos avançados de acessibilidade em
                   todo o portal.
                 </p>
+              </div>
+            </div>
+
+            <div className="p-3 my-2 rounded-xl bg-violet-50/80 dark:bg-violet-950/40 border border-violet-100 dark:border-violet-900/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="text-xs">
+                <strong className="block text-foreground font-black">
+                  ♿ Centro de Acessibilidade Avançado
+                </strong>
+                <span className="text-muted-foreground text-[11px]">
+                  Alto contraste, redução de movimento, fonte para dislexia, filtros para
+                  daltonismo, cursor ampliado e leitor de tela.
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <AccessibilityQuickControl />
+                <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300">
+                  Abrir painel
+                </span>
               </div>
             </div>
 
@@ -766,7 +785,7 @@ export default function Configuracoes() {
               {/* 1. Cola Esquema de Cores */}
               <div className="space-y-3 p-4 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40">
                 <div className="flex items-center gap-2">
-                  <Palette className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                  <Palette className="h-4 w-4 text-[#6B03ED] dark:text-violet-400" />
                   <div>
                     <strong className="block text-xs font-black text-foreground uppercase tracking-wider">
                       Esquema de Cores de Destaque
@@ -792,7 +811,7 @@ export default function Configuracoes() {
                         className={cn(
                           'flex items-center gap-2.5 p-3 rounded-xl border text-left transition relative',
                           active
-                            ? 'border-violet-600 bg-white dark:bg-card text-foreground font-black shadow-xs ring-2 ring-violet-500/30'
+                            ? 'border-[#6B03ED] bg-white dark:bg-card text-foreground font-black shadow-xs ring-2 ring-[#6B03ED]/30'
                             : 'border-border bg-card/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                         )}
                       >
@@ -819,7 +838,7 @@ export default function Configuracoes() {
               {/* 2. Aumento de Fonte para Acessibilidade */}
               <div className="space-y-3 p-4 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40">
                 <div className="flex items-center gap-2">
-                  <Type className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                  <Type className="h-4 w-4 text-[#6B03ED] dark:text-violet-400" />
                   <div>
                     <strong className="block text-xs font-black text-foreground uppercase tracking-wider">
                       Aumento de Fonte para Acessibilidade
@@ -845,7 +864,7 @@ export default function Configuracoes() {
                         className={cn(
                           'flex flex-col items-center justify-center p-3 rounded-xl border text-center transition min-h-[58px]',
                           active
-                            ? 'border-violet-600 bg-violet-600 text-white font-black shadow-md'
+                            ? 'border-[#6B03ED] bg-[#6B03ED] text-white font-black shadow-md'
                             : 'border-border bg-card/60 text-muted-foreground font-bold hover:bg-muted/60 hover:text-foreground',
                         )}
                       >

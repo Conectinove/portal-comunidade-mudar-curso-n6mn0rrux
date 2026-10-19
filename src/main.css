@@ -666,3 +666,140 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================
+   CENTRO DE ACESSIBILIDADE AVANÇADO - REGRAS GLOBAIS NO ROOT
+   ========================================================== */
+
+/* 1. Redução Forçada de Movimento */
+html.a11y-reduced-motion *,
+html.a11y-reduced-motion *::before,
+html.a11y-reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* 2. Alto Contraste */
+html.a11y-high-contrast {
+  filter: contrast(125%) !important;
+}
+html.a11y-high-contrast body {
+  font-weight: 500 !important;
+}
+html.a11y-high-contrast a,
+html.a11y-high-contrast button {
+  text-shadow: 0 0 0.5px currentColor;
+}
+html.a11y-high-contrast.dark {
+  --background: 255 48% 3%;
+  --foreground: 0 0% 100%;
+  --card: 243 50% 10%;
+  --border: 243 40% 45%;
+}
+html.a11y-high-contrast:not(.dark) {
+  --background: 0 0% 100%;
+  --foreground: 0 0% 0%;
+  --card: 0 0% 100%;
+  --border: 0 0% 20%;
+}
+
+/* 3. Fonte Amigável para Dislexia */
+html.a11y-dyslexic-font,
+html.a11y-dyslexic-font body,
+html.a11y-dyslexic-font p,
+html.a11y-dyslexic-font span,
+html.a11y-dyslexic-font div,
+html.a11y-dyslexic-font a,
+html.a11y-dyslexic-font button,
+html.a11y-dyslexic-font input,
+html.a11y-dyslexic-font textarea {
+  font-family:
+    'Comic Sans MS', 'OpenDyslexic', 'Segoe UI', 'Trebuchet MS', 'Nunito', sans-serif !important;
+  letter-spacing: 0.035em !important;
+  word-spacing: 0.08em !important;
+}
+
+/* 4. Sublinhar Todos os Links */
+html.a11y-underline-links a:not([role='button']) {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 3px !important;
+}
+
+/* 5. Espaçamento de Texto */
+html.a11y-spacing-amplo body,
+html.a11y-spacing-amplo p,
+html.a11y-spacing-amplo li,
+html.a11y-spacing-amplo span {
+  line-height: 1.8 !important;
+  letter-spacing: 0.03em !important;
+  word-spacing: 0.06em !important;
+}
+
+html.a11y-spacing-extra body,
+html.a11y-spacing-extra p,
+html.a11y-spacing-extra li,
+html.a11y-spacing-extra span {
+  line-height: 2.1 !important;
+  letter-spacing: 0.06em !important;
+  word-spacing: 0.12em !important;
+}
+
+/* 6. Cursor Ampliado */
+html.a11y-large-cursor,
+html.a11y-large-cursor * {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='%236B03ED' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 3 7 18 3-7 7-3L3 3z'/%3E%3C/svg%3E"),
+    auto !important;
+}
+html.a11y-large-cursor button,
+html.a11y-large-cursor a,
+html.a11y-large-cursor [role='button'] {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='%23EC4899' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0'/><path d='M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2'/><path d='M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8'/><path d='M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'/></svg%3E"),
+    pointer !important;
+}
+
+/* 7. Monocromático / Reduzir Cores */
+html.a11y-monochrome {
+  filter: grayscale(100%) !important;
+}
+
+/* 8. Daltonismo (Filtros Ópticos CSS) */
+/* Protanopia (dificuldade com vermelho): reforça componente azul e suaviza vermelho */
+html.a11y-cb-protanopia {
+  filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='protanopia'%3E%3CfeColorMatrix type='matrix' values='0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E#protanopia")
+    sepia(20%) hue-rotate(-15deg) !important;
+}
+
+/* Deuteranopia (dificuldade com verde): ajusta espectro verde-vermelho */
+html.a11y-cb-deuteranopia {
+  filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='deuteranopia'%3E%3CfeColorMatrix type='matrix' values='0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E#deuteranopia")
+    sepia(25%) saturate(120%) !important;
+}
+
+/* Tritanopia (dificuldade com azul/amarelo) */
+html.a11y-cb-tritanopia {
+  filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='tritanopia'%3E%3CfeColorMatrix type='matrix' values='0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E#tritanopia")
+    hue-rotate(25deg) !important;
+}
+
+/* 9. Leitor de Tela Aprimorado e Anéis de Foco Reforçados */
+html.a11y-enhanced-screenreader *:focus-visible {
+  outline: 3px solid #6b03ed !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 6px rgba(107, 3, 237, 0.35) !important;
+}
+html.a11y-enhanced-screenreader .sr-only:focus {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 0.5rem 1rem !important;
+  background: #6b03ed !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  border-radius: 9999px !important;
+  z-index: 99999 !important;
+}

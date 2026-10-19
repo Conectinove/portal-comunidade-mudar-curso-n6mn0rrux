@@ -1,8 +1,11 @@
-// Gerenciador centralizado de temas de cor de destaque e acessibilidade visual (tamanho de fonte)
-// Persistido em localStorage e sincronizado via CSS custom properties no root
+// Gerenciador centralizado de acessibilidade visual, auditiva e cognitiva do Portal MudarCurso
+// Persistido em localStorage e sincronizado na coleção 'accessibility_preferences' no PocketBase
+import pb from '@/lib/pocketbase/client'
 
 export type ColorThemeKey = 'padrao' | 'azul' | 'verde' | 'rosa' | 'ambar'
 export type FontSizeKey = 'padrao' | 'grande' | 'muito_grande'
+export type TextSpacingLevel = 'normal' | 'amplo' | 'extra'
+export type ColorBlindMode = 'nenhum' | 'protanopia' | 'deuteranopia' | 'tritanopia'
 
 export interface ColorThemeDef {
   key: ColorThemeKey
@@ -25,6 +28,20 @@ export interface FontSizeDef {
   scale: string // ex: "100%", "112.5%", "125%"
   fontSizePx: string // ex: "16px", "18px", "20px"
   description: string
+}
+
+export interface AdvancedAccessibilityPreferences {
+  colorTheme: ColorThemeKey
+  fontSize: FontSizeKey
+  highContrast: boolean
+  reducedMotion: boolean
+  dyslexicFont: boolean
+  underlineLinks: boolean
+  textSpacing: TextSpacingLevel
+  largeCursor: boolean
+  colorBlindMode: ColorBlindMode
+  monochrome: boolean
+  enhancedScreenReader: boolean
 }
 
 export const COLOR_THEMES: ColorThemeDef[] = [
@@ -109,8 +126,23 @@ export const FONT_SIZES: FontSizeDef[] = [
   },
 ]
 
+export const DEFAULT_ACCESSIBILITY_PREFERENCES: AdvancedAccessibilityPreferences = {
+  colorTheme: 'padrao',
+  fontSize: 'padrao',
+  highContrast: false,
+  reducedMotion: false,
+  dyslexicFont: false,
+  underlineLinks: false,
+  textSpacing: 'normal',
+  largeCursor: false,
+  colorBlindMode: 'nenhum',
+  monochrome: false,
+  enhancedScreenReader: false,
+}
+
 const STORAGE_THEME_KEY = 'mc_color_scheme'
 const STORAGE_FONT_KEY = 'mc_font_size'
+const STORAGE_ALL_PREFS_KEY = 'mc_accessibility_prefs'
 
 export function getStoredColorTheme(): ColorThemeKey {
   if (typeof window === 'undefined') return 'padrao'
@@ -118,7 +150,6 @@ export function getStoredColorTheme(): ColorThemeKey {
   if (val && COLOR_THEMES.some((t) => t.key === val)) {
     return val as ColorThemeKey
   }
-  // Suporte a compatibilidade com 'comunidade-accent'
   const legacy = localStorage.getItem('comunidade-accent')
   if (legacy === 'rosa') return 'rosa'
   if (legacy === 'oceano') return 'azul'
@@ -134,6 +165,43 @@ export function getStoredFontSize(): FontSizeKey {
   return 'padrao'
 }
 
+export function getStoredAccessibilityPreferences(): AdvancedAccessibilityPreferences {
+  const defaults = {
+    ...DEFAULT_ACCESSIBILITY_PREFERENCES,
+    colorTheme: getStoredColorTheme(),
+    fontSize: getStoredFontSize(),
+  }
+
+  if (typeof window === 'undefined') return defaults
+
+  try {
+    const raw = localStorage.getItem(STORAGE_ALL_PREFS_KEY)
+    if (!raw) return defaults
+    const parsed = JSON.parse(raw)
+    return {
+      ...defaults,
+      ...parsed,
+      colorTheme: COLOR_THEMES.some((t) => t.key === parsed.colorTheme)
+        ? parsed.colorTheme
+        : defaults.colorTheme,
+      fontSize: FONT_SIZES.some((f) => f.key === parsed.fontSize)
+        ? parsed.fontSize
+        : defaults.fontSize,
+      textSpacing: ['normal', 'amplo', 'extra'].includes(parsed.textSpacing)
+        ? parsed.textSpacing
+        : 'normal',
+      colorBlindMode: ['nenhum', 'protanopia', 'deuteranopia', 'tritanopia'].includes(
+        parsed.colorBlindMode,
+      )
+        ? parsed.colorBlindMode
+        : 'nenhum',
+    }
+  } catch {
+    return defaults
+  }
+}
+
+// Aplicação de cada recurso individual no elemento <html> (root)
 export function applyColorTheme(themeKey: ColorThemeKey) {
   if (typeof document === 'undefined') return
   const def = COLOR_THEMES.find((t) => t.key === themeKey) || COLOR_THEMES[0]
@@ -148,12 +216,11 @@ export function applyColorTheme(themeKey: ColorThemeKey) {
 
   try {
     localStorage.setItem(STORAGE_THEME_KEY, def.key)
-    // Sincroniza retrocompatibilidade
     if (def.key === 'azul') localStorage.setItem('comunidade-accent', 'oceano')
     else if (def.key === 'rosa') localStorage.setItem('comunidade-accent', 'rosa')
     else localStorage.setItem('comunidade-accent', 'violeta')
   } catch {
-    // ignorar falha de localStorage em modo privado estrito
+    // ignorar
   }
 }
 
@@ -172,11 +239,200 @@ export function applyFontSize(fontKey: FontSizeKey) {
   }
 }
 
-// Inicializa no carregamento da aplicação
+export function applyAccessibilityPreferences(prefs: AdvancedAccessibilityPreferences) {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+
+  // 1. Esquema de cores e tamanho de fonte
+  applyColorTheme(prefs.colorTheme)
+  applyFontSize(prefs.fontSize)
+
+  // 2. Alto contraste
+  if (prefs.highContrast) {
+    root.classList.add('a11y-high-contrast')
+    root.setAttribute('data-high-contrast', 'true')
+  } else {
+    root.classList.remove('a11y-high-contrast')
+    root.removeAttribute('data-high-contrast')
+  }
+
+  // 3. Reduzir movimento
+  if (prefs.reducedMotion) {
+    root.classList.add('a11y-reduced-motion')
+    root.setAttribute('data-reduced-motion', 'true')
+  } else {
+    root.classList.remove('a11y-reduced-motion')
+    root.removeAttribute('data-reduced-motion')
+  }
+
+  // 4. Fonte amigável para dislexia
+  if (prefs.dyslexicFont) {
+    root.classList.add('a11y-dyslexic-font')
+    root.setAttribute('data-dyslexic-font', 'true')
+  } else {
+    root.classList.remove('a11y-dyslexic-font')
+    root.removeAttribute('data-dyslexic-font')
+  }
+
+  // 5. Sublinhar links
+  if (prefs.underlineLinks) {
+    root.classList.add('a11y-underline-links')
+    root.setAttribute('data-underline-links', 'true')
+  } else {
+    root.classList.remove('a11y-underline-links')
+    root.removeAttribute('data-underline-links')
+  }
+
+  // 6. Espaçamento de texto
+  root.classList.remove('a11y-spacing-normal', 'a11y-spacing-amplo', 'a11y-spacing-extra')
+  root.classList.add(`a11y-spacing-${prefs.textSpacing}`)
+  root.setAttribute('data-text-spacing', prefs.textSpacing)
+
+  // 7. Cursor ampliado
+  if (prefs.largeCursor) {
+    root.classList.add('a11y-large-cursor')
+    root.setAttribute('data-large-cursor', 'true')
+  } else {
+    root.classList.remove('a11y-large-cursor')
+    root.removeAttribute('data-large-cursor')
+  }
+
+  // 8. Modo daltônico
+  root.classList.remove('a11y-cb-protanopia', 'a11y-cb-deuteranopia', 'a11y-cb-tritanopia')
+  if (prefs.colorBlindMode && prefs.colorBlindMode !== 'nenhum') {
+    root.classList.add(`a11y-cb-${prefs.colorBlindMode}`)
+    root.setAttribute('data-colorblind-mode', prefs.colorBlindMode)
+  } else {
+    root.removeAttribute('data-colorblind-mode')
+  }
+
+  // 9. Monocromático
+  if (prefs.monochrome) {
+    root.classList.add('a11y-monochrome')
+    root.setAttribute('data-monochrome', 'true')
+  } else {
+    root.classList.remove('a11y-monochrome')
+    root.removeAttribute('data-monochrome')
+  }
+
+  // 10. Leitor de tela aprimorado / foco visível
+  if (prefs.enhancedScreenReader) {
+    root.classList.add('a11y-enhanced-screenreader')
+    root.setAttribute('data-enhanced-screenreader', 'true')
+  } else {
+    root.classList.remove('a11y-enhanced-screenreader')
+    root.removeAttribute('data-enhanced-screenreader')
+  }
+
+  // Salvar no localStorage de forma resiliente
+  try {
+    localStorage.setItem(STORAGE_ALL_PREFS_KEY, JSON.stringify(prefs))
+  } catch {
+    // ignorar
+  }
+
+  // Disparar evento personalizado para sincronizar abas ou componentes escutando
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('accessibilityPreferencesChanged', { detail: prefs }))
+  }
+}
+
+// Carregar preferências persistidas no PocketBase (ou default se deslogado / não configurado)
+export async function fetchUserAccessibilityPreferences(): Promise<{
+  preferences: AdvancedAccessibilityPreferences
+  persistedInCloud: boolean
+}> {
+  const local = getStoredAccessibilityPreferences()
+  const userId = pb.authStore.record?.id
+
+  if (!userId) {
+    return { preferences: local, persistedInCloud: false }
+  }
+
+  try {
+    const record = await pb.collection('accessibility_preferences').getFirstListItem<{
+      id: string
+      user: string
+      preferences: Partial<AdvancedAccessibilityPreferences>
+    }>(`user = "${userId}"`)
+
+    if (record && record.preferences && typeof record.preferences === 'object') {
+      const merged: AdvancedAccessibilityPreferences = {
+        ...local,
+        ...record.preferences,
+      }
+      applyAccessibilityPreferences(merged)
+      return { preferences: merged, persistedInCloud: true }
+    }
+  } catch (err: any) {
+    // 404 é normal se o usuário ainda não gravou
+    if (err?.status !== 404) {
+      console.warn('Erro ao carregar accessibility_preferences:', err)
+    }
+  }
+
+  return { preferences: local, persistedInCloud: false }
+}
+
+// Salvar preferências no PocketBase para o usuário atual + localStorage
+export async function saveUserAccessibilityPreferences(
+  prefs: AdvancedAccessibilityPreferences,
+): Promise<{ success: boolean; persistedInCloud: boolean }> {
+  // Aplica imediatamente em tempo real
+  applyAccessibilityPreferences(prefs)
+
+  const userId = pb.authStore.record?.id
+  if (!userId) {
+    return { success: true, persistedInCloud: false }
+  }
+
+  try {
+    const existing = await pb
+      .collection('accessibility_preferences')
+      .getFirstListItem(`user = "${userId}"`)
+
+    await pb.collection('accessibility_preferences').update(existing.id, {
+      preferences: prefs,
+    })
+
+    return { success: true, persistedInCloud: true }
+  } catch (err: any) {
+    if (err?.status === 404) {
+      try {
+        await pb.collection('accessibility_preferences').create({
+          user: userId,
+          preferences: prefs,
+        })
+        return { success: true, persistedInCloud: true }
+      } catch (createErr) {
+        console.error('Erro ao criar accessibility_preferences:', createErr)
+        return { success: true, persistedInCloud: false }
+      }
+    }
+    console.error('Erro ao atualizar accessibility_preferences:', err)
+    return { success: true, persistedInCloud: false }
+  }
+}
+
+// Inicializa no boot da aplicação
 export function initAccessibilitySettings() {
   if (typeof window === 'undefined') return
-  const theme = getStoredColorTheme()
-  const font = getStoredFontSize()
-  applyColorTheme(theme)
-  applyFontSize(font)
+  const prefs = getStoredAccessibilityPreferences()
+  applyAccessibilityPreferences(prefs)
+
+  // Tenta sincronizar da nuvem em segundo plano se o usuário estiver autenticado
+  if (pb.authStore.isValid && pb.authStore.record?.id) {
+    fetchUserAccessibilityPreferences().catch(() => {
+      /* fallback silently to local */
+    })
+  }
+
+  // Escuta mudanças de authStore para puxar as preferências da nuvem no login
+  pb.authStore.onChange(() => {
+    if (pb.authStore.isValid && pb.authStore.record?.id) {
+      fetchUserAccessibilityPreferences().catch(() => {
+        /* fallback */
+      })
+    }
+  })
 }
