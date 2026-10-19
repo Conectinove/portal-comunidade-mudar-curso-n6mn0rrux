@@ -57,72 +57,107 @@ const Catalogo = lazy(() => import('@/pages/Catalogo'))
 const Perfil = lazy(() => import('@/pages/Perfil'))
 const Notificacoes = lazy(() => import('@/pages/Notificacoes'))
 
+import { getPageSeoOverrides } from '@/services/marketingSeoService'
+
 function RouteTitleManager() {
   const location = useLocation()
 
   useEffect(() => {
-    const path = location.pathname
+    let isCancelled = false
+    const path = location.pathname.replace(/\/+$/, '') || '/'
     const brand = 'Portal MudarCurso.com.br'
 
-    let pageTitle = brand
-    if (path === '/login') pageTitle = `Entrar · ${brand}`
+    let defaultTitle = brand
+    if (path === '/login') defaultTitle = `Entrar · ${brand}`
     else if (path === '/home' || path === '/inicio')
-      pageTitle = `MudarCurso — Cursos Profissionalizantes & Formação SERPRÓ · ${brand}`
+      defaultTitle = `MudarCurso — Cursos Profissionalizantes & Formação SERPRÓ · ${brand}`
     else if (path === '/quiz-carreira')
-      pageTitle = `Quiz Vocacional & Teste de Carreira — 101 Profissões · ${brand}`
-    else if (path === '/catalogo') pageTitle = `Catálogo de Cursos — MudarCurso · ${brand}`
-    else if (path.startsWith('/cursos/')) pageTitle = `Curso Oficial · ${brand}`
-    else if (path.startsWith('/portfolio/')) pageTitle = `Portfólio Profissional · ${brand}`
+      defaultTitle = `Quiz Vocacional & Teste de Carreira — 101 Profissões · ${brand}`
+    else if (path === '/catalogo') defaultTitle = `Catálogo de Cursos — MudarCurso · ${brand}`
+    else if (path.startsWith('/cursos/')) defaultTitle = `Curso Oficial · ${brand}`
+    else if (path.startsWith('/portfolio/')) defaultTitle = `Portfólio Profissional · ${brand}`
     else if (path.startsWith('/p/') || path.startsWith('/comunidade/post/'))
-      pageTitle = `Artigo · ${brand}`
+      defaultTitle = `Artigo · ${brand}`
     else if (path.startsWith('/validar-contrato') || path.startsWith('/contrato/validar'))
-      pageTitle = `Validação de Contrato · ${brand}`
+      defaultTitle = `Validação de Contrato · ${brand}`
     else if (path.startsWith('/assinar-contrato') || path.startsWith('/contrato/assinar'))
-      pageTitle = `Assinatura Eletrônica de Contrato · ${brand}`
+      defaultTitle = `Assinatura Eletrônica de Contrato · ${brand}`
     else if (path.startsWith('/validar') || path.startsWith('/certificado'))
-      pageTitle = `Validação de Certificado · ${brand}`
-    else if (path === '/curso/serpro') pageTitle = `Formação SERPRÓ Planner 360 · ${brand}`
-    else if (path.startsWith('/matricula')) pageTitle = `Matrícula Online Segura · ${brand}`
+      defaultTitle = `Validação de Certificado · ${brand}`
+    else if (path === '/curso/serpro') defaultTitle = `Formação SERPRÓ Planner 360 · ${brand}`
+    else if (path.startsWith('/matricula')) defaultTitle = `Matrícula Online Segura · ${brand}`
     else if (path === '/dashboard' || path === '/comunidade/dashboard')
-      pageTitle = `Dashboard do Aluno · ${brand}`
-    else if (path === '/comunidade' || path === '/') pageTitle = `Comunidade de Alunos · ${brand}`
+      defaultTitle = `Dashboard do Aluno · ${brand}`
+    else if (path === '/comunidade' || path === '/')
+      defaultTitle = `Comunidade de Alunos · ${brand}`
     else if (path === '/instructor' || path === '/comunidade/instructor')
-      pageTitle = `Painel do Instrutor · ${brand}`
+      defaultTitle = `Painel do Instrutor · ${brand}`
     else if (path === '/consultor' || path === '/comunidade/consultor')
-      pageTitle = `Painel do Consultor Comercial · ${brand}`
+      defaultTitle = `Painel do Consultor Comercial · ${brand}`
     else if (path === '/gestao' || path === '/comunidade/gestao')
-      pageTitle = `Gestão Acadêmica & Matrículas · ${brand}`
+      defaultTitle = `Gestão Acadêmica & Matrículas · ${brand}`
     else if (path.startsWith('/comunidade/central') || path.startsWith('/central'))
-      pageTitle = `Central de Comando · ${brand}`
-    else if (path === '/comunidade/feed') pageTitle = `Feed da Comunidade · ${brand}`
-    else if (path === '/comunidade/sala-de-aula') pageTitle = `Sala de Aula · ${brand}`
+      defaultTitle = `Central de Comando · ${brand}`
+    else if (path === '/comunidade/feed') defaultTitle = `Feed da Comunidade · ${brand}`
+    else if (path === '/comunidade/sala-de-aula') defaultTitle = `Sala de Aula · ${brand}`
     else if (path === '/comunidade/carreiras')
-      pageTitle = `Carreiras nas Indústrias Criativas & Tech · ${brand}`
+      defaultTitle = `Carreiras nas Indústrias Criativas & Tech · ${brand}`
     else if (path.startsWith('/comunidade/carreiras/'))
-      pageTitle = `Guia de Carreira Detalhado · ${brand}`
-    else if (path === '/comunidade/metas') pageTitle = `Metas de Estudo · ${brand}`
-    else if (path === '/comunidade/simulado') pageTitle = `Simulados & Desafios · ${brand}`
-    else if (path === '/comunidade/certificados') pageTitle = `Meus Certificados · ${brand}`
-    else if (path === '/comunidade/eventos') pageTitle = `Aulas & Eventos · ${brand}`
-    else if (path === '/comunidade/materiais') pageTitle = `Materiais de Apoio · ${brand}`
-    else if (path === '/comunidade/calendario') pageTitle = `Calendário de Estudos · ${brand}`
-    else if (path === '/comunidade/indicacoes') pageTitle = `Indique & Ganhe · ${brand}`
-    else if (path === '/comunidade/ranking') pageTitle = `Ranking de Pontos · ${brand}`
-    else if (path === '/comunidade/recompensas') pageTitle = `Loja de Recompensas · ${brand}`
-    else if (path === '/comunidade/conquistas') pageTitle = `Conquistas & Badges · ${brand}`
-    else if (path === '/comunidade/assistente') pageTitle = `Donna Simpática (IA) · ${brand}`
-    else if (path === '/comunidade/perfil') pageTitle = `Meu Perfil · ${brand}`
-    else if (path === '/comunidade/notificacoes') pageTitle = `Tipos de Notificações · ${brand}`
-    else if (path === '/comunidade/configuracoes') pageTitle = `Configurações da Conta · ${brand}`
-    else if (path.includes('/minha-conta')) pageTitle = `Minha Conta · ${brand}`
+      defaultTitle = `Guia de Carreira Detalhado · ${brand}`
+    else if (path === '/comunidade/metas') defaultTitle = `Metas de Estudo · ${brand}`
+    else if (path === '/comunidade/simulado') defaultTitle = `Simulados & Desafios · ${brand}`
+    else if (path === '/comunidade/certificados') defaultTitle = `Meus Certificados · ${brand}`
+    else if (path === '/comunidade/eventos') defaultTitle = `Aulas & Eventos · ${brand}`
+    else if (path === '/comunidade/materiais') defaultTitle = `Materiais de Apoio · ${brand}`
+    else if (path === '/comunidade/calendario') defaultTitle = `Calendário de Estudos · ${brand}`
+    else if (path === '/comunidade/indicacoes') defaultTitle = `Indique & Ganhe · ${brand}`
+    else if (path === '/comunidade/ranking') defaultTitle = `Ranking de Pontos · ${brand}`
+    else if (path === '/comunidade/recompensas') defaultTitle = `Loja de Recompensas · ${brand}`
+    else if (path === '/comunidade/conquistas') defaultTitle = `Conquistas & Badges · ${brand}`
+    else if (path === '/comunidade/assistente') defaultTitle = `Donna Simpática (IA) · ${brand}`
+    else if (path === '/comunidade/perfil') defaultTitle = `Meu Perfil · ${brand}`
+    else if (path === '/comunidade/notificacoes') defaultTitle = `Tipos de Notificações · ${brand}`
+    else if (path === '/comunidade/configuracoes')
+      defaultTitle = `Configurações da Conta · ${brand}`
+    else if (path.includes('/minha-conta')) defaultTitle = `Minha Conta · ${brand}`
     else if (path === '/comunidade/admin' || path.startsWith('/admin/marketing-seo'))
-      pageTitle = `Marketing & SEO · Painel Administrativo · ${brand}`
-    else if (path === '/typing-lab') pageTitle = `Laboratório Prático de Digitação · ${brand}`
-    else if (path === '/aluno/onboarding') pageTitle = `Primeiros Passos · Onboarding · ${brand}`
-    else if (path === '/aluno/playbook') pageTitle = `Playbook · Método MUDAR · ${brand}`
-    else if (path === '/aluno' || path.startsWith('/aluno')) pageTitle = `Sala do Aluno · ${brand}`
+      defaultTitle = `Marketing & SEO · Painel Administrativo · ${brand}`
+    else if (path === '/typing-lab') defaultTitle = `Laboratório Prático de Digitação · ${brand}`
+    else if (path === '/aluno/onboarding') defaultTitle = `Primeiros Passos · Onboarding · ${brand}`
+    else if (path === '/aluno/playbook') defaultTitle = `Playbook · Método MUDAR · ${brand}`
+    else if (path === '/aluno' || path.startsWith('/aluno'))
+      defaultTitle = `Sala do Aluno · ${brand}`
 
-    document.title = pageTitle
+    // Prioriza override persistido de SEO se existir
+    getPageSeoOverrides()
+      .then((overrides) => {
+        if (isCancelled) return
+        const match = overrides[path] || overrides[`${path}/`]
+        if (match?.title) {
+          const finalTitle = match.title.includes('MudarCurso')
+            ? match.title
+            : `${match.title} · ${brand}`
+          document.title = finalTitle
+        } else {
+          document.title = defaultTitle
+        }
+        if (match?.description) {
+          let descMeta = document.querySelector('meta[name="description"]')
+          if (!descMeta) {
+            descMeta = document.createElement('meta')
+            descMeta.setAttribute('name', 'description')
+            document.head.appendChild(descMeta)
+          }
+          descMeta.setAttribute('content', match.description)
+        }
+      })
+      .catch(() => {
+        if (!isCancelled) document.title = defaultTitle
+      })
+
+    return () => {
+      isCancelled = true
+    }
   }, [location.pathname])
 
   return null

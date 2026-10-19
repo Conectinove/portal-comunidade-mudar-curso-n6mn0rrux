@@ -84,6 +84,10 @@ import {
   saveTrackingConfig,
   getPageSeoOverrides,
   savePageSeoOverrides,
+  removePageSeoOverride,
+  getDomainAuditFixes,
+  saveDomainAuditFixes,
+  generateSuggestedFixesForPage,
   getAllPagesWithSeo,
   getSeoOverviewStats,
   generateDynamicSitemapXml,
@@ -114,6 +118,8 @@ import {
   type TrackingConfig,
   type PageSeoItemWithValidation,
   type SeoOverviewStats,
+  type DomainAuditFixesState,
+  type DomainAuditFixEntry,
 } from '@/services/marketingSeoService'
 
 // Mapa de ícones aceitos
@@ -296,24 +302,59 @@ export function AdminMarketingSeoDashboard({
   const [utmTerm, setUtmTerm] = useState('link_bio')
   const [utmContent, setUtmContent] = useState('banner_rosa')
 
+  // Histórico de auditoria de domínio aplicada
+  const [domainAuditFixes, setDomainAuditFixes] = useState<DomainAuditFixesState>({
+    applied: false,
+    applied_at: null,
+    applied_by: null,
+    fixes: [],
+  })
+  const [applyingBatchFixes, setApplyingBatchFixes] = useState(false)
+  const [applyingSinglePath, setApplyingSinglePath] = useState<string | null>(null)
+  const [revertingSinglePath, setRevertingSinglePath] = useState<string | null>(null)
+  const [auditConfirmDialogOpen, setAuditConfirmDialogOpen] = useState(false)
+  const [auditTargetItem, setAuditTargetItem] = useState<{
+    isBatch: boolean
+    path?: string
+    pageName?: string
+    beforeTitle?: string
+    afterTitle?: string
+    beforeDesc?: string
+    afterDesc?: string
+    pendingCount?: number
+  } | null>(null)
+
   // Carregar dados completos do painel
   const loadData = useCallback(async () => {
     try {
       setLoading(true)
-      const [cfg, data, trk, pages, overview, sitemapData, cps, prms, cCamps, dMsgs, utms] =
-        await Promise.all([
-          getMarketingSeoConfig(),
-          getMarketingDashboardMetrics(),
-          getTrackingConfig(),
-          getAllPagesWithSeo(),
-          getSeoOverviewStats(),
-          generateDynamicSitemapXml(),
-          listCoupons(),
-          listPromotions(),
-          getCentralCampaigns(),
-          getDonnaFlowMessages(),
-          listUtmLinks(),
-        ])
+      const [
+        cfg,
+        data,
+        trk,
+        pages,
+        overview,
+        sitemapData,
+        cps,
+        prms,
+        cCamps,
+        dMsgs,
+        utms,
+        auditFixes,
+      ] = await Promise.all([
+        getMarketingSeoConfig(),
+        getMarketingDashboardMetrics(),
+        getTrackingConfig(),
+        getAllPagesWithSeo(),
+        getSeoOverviewStats(),
+        generateDynamicSitemapXml(),
+        listCoupons(),
+        listPromotions(),
+        getCentralCampaigns(),
+        getDonnaFlowMessages(),
+        listUtmLinks(),
+        getDomainAuditFixes(),
+      ])
       setConfig(cfg)
       setMetrics(data.summary)
       setCampaigns(data.campaigns)
@@ -329,6 +370,7 @@ export function AdminMarketingSeoDashboard({
       setDynamicSitemapXml(sitemapData.xml)
       setDynamicSitemapCount(sitemapData.urlsCount)
       setRobotsTxtValue(getRobotsTxtContent())
+      setDomainAuditFixes(auditFixes)
 
       // Inicializa campos de edição com a primeira página ou comunidade
       const initPage = pages.find((p) => p.path === '/comunidade') || pages[0]
@@ -784,6 +826,257 @@ export function AdminMarketingSeoDashboard({
       toast.error('Erro ao executar scrape real.')
     } finally {
       setFirecrawlLoading(false)
+    }
+  }
+
+  // Handlers da Auditoria de Domínio (Aplicação em Lote, Individual e Reversão)
+  const pendingFixesList = useMemo(() => {
+    return pagesSeo.filter((p) => p.validation.score < 100 || p.validation.suggestions.length > 0)
+  }, [pagesSeo])
+
+  const appliedFixesMap = useMemo(() => {
+    const map = new Map<string, DomainAuditFixEntry>()
+    for (const fix of domainAuditFixes.fixes || []) {
+      if (fix.status === 'applied') {
+        map.set(fix.path, fix)
+      }
+    }
+    return map
+  }, [domainAuditFixes.fixes])
+
+  const handleOpenBatchAuditModal = () => {
+    if (pendingFixesList.length === 0) {
+      toast.info('Todas as rotas já estão com metadados 100% em conformidade!')
+      return
+    }
+    const sample = pendingFixesList[0]
+    const suggested = generateSuggestedFixesForPage(sample)
+    setAuditTargetItem({
+      isBatch: true,
+      pendingCount: pendingFixesList.length,
+      beforeTitle: sample.title,
+      afterTitle: suggested.title,
+      beforeDesc: sample.description,
+      afterDesc: suggested.description,
+      path: sample.path,
+      pageName: sample.name,
+    })
+    setAuditConfirmDialogOpen(true)
+  }
+
+  const handleOpenSingleAuditModal = (page: PageSeoItemWithValidation) => {
+    const suggested = generateSuggestedFixesForPage(page)
+    setAuditTargetItem({
+      isBatch: false,
+      path: page.path,
+      pageName: page.name,
+      beforeTitle: page.title,
+      afterTitle: suggested.title,
+      beforeDesc: page.description,
+      afterDesc: suggested.description,
+    })
+    setAuditConfirmDialogOpen(true)
+  }
+
+  const handleExecuteAuditAction = async () => {
+    if (!auditTargetItem) return
+    setAuditConfirmDialogOpen(false)
+
+    if (auditTargetItem.isBatch) {
+      await handleApplyBatchFixes()
+    } else if (auditTargetItem.path) {
+      const page = pagesSeo.find((p) => p.path === auditTargetItem.path)
+      if (page) {
+        await handleApplySingleFix(page)
+      }
+    }
+  }
+
+  const handleApplyBatchFixes = async () => {
+    try {
+      setApplyingBatchFixes(true)
+      const currentOverrides = await getPageSeoOverrides()
+      const nextOverrides = { ...currentOverrides }
+      const newFixes: DomainAuditFixEntry[] = [...(domainAuditFixes.fixes || [])]
+      const nowIso = new Date().toISOString()
+      const userName = user?.name || user?.email || 'Admin'
+
+      let count = 0
+      for (const page of pendingFixesList) {
+        const suggested = generateSuggestedFixesForPage(page)
+        nextOverrides[page.path] = {
+          ...nextOverrides[page.path],
+          title: suggested.title,
+          description: suggested.description,
+          canonicalUrl: suggested.canonicalUrl,
+          ogImage: suggested.ogImage,
+          keywords: page.keywords,
+        }
+
+        // Remove registros antigos pendentes da mesma rota para manter o mais recente
+        const existingIdx = newFixes.findIndex(
+          (f) => f.path === page.path && f.status === 'applied',
+        )
+        const entry: DomainAuditFixEntry = {
+          path: page.path,
+          pageName: page.name,
+          field: 'all',
+          previousValue: page.title,
+          appliedValue: suggested.title,
+          applied_at: nowIso,
+          applied_by: userName,
+          status: 'applied',
+        }
+        if (existingIdx >= 0) {
+          newFixes[existingIdx] = entry
+        } else {
+          newFixes.push(entry)
+        }
+        count++
+      }
+
+      // Persistir overrides nas rotas e histórico da auditoria
+      const okOverrides = await savePageSeoOverrides(nextOverrides)
+      const nextAuditState: DomainAuditFixesState = {
+        applied: true,
+        applied_at: nowIso,
+        applied_by: userName,
+        fixes: newFixes,
+      }
+      const okAudit = await saveDomainAuditFixes(nextAuditState)
+
+      if (okOverrides && okAudit) {
+        setDomainAuditFixes(nextAuditState)
+        // Recalcular pontuação e lista de páginas imediatamente
+        const [updatedPages, updatedOverview] = await Promise.all([
+          getAllPagesWithSeo(),
+          getSeoOverviewStats(),
+        ])
+        setPagesSeo(updatedPages)
+        setSeoOverview(updatedOverview)
+        toast.success(
+          `Correções aplicadas com sucesso em ${count} rota${count > 1 ? 's' : ''}! Pontuação recalculada.`,
+        )
+      } else {
+        toast.error('Erro ao persistir as correções sugeridas no banco.')
+      }
+    } catch (err) {
+      console.error(err)
+      toast.error('Falha durante a aplicação em lote das correções.')
+    } finally {
+      setApplyingBatchFixes(false)
+    }
+  }
+
+  const handleApplySingleFix = async (page: PageSeoItemWithValidation) => {
+    try {
+      setApplyingSinglePath(page.path)
+      const currentOverrides = await getPageSeoOverrides()
+      const suggested = generateSuggestedFixesForPage(page)
+      const nowIso = new Date().toISOString()
+      const userName = user?.name || user?.email || 'Admin'
+
+      const nextOverrides = {
+        ...currentOverrides,
+        [page.path]: {
+          ...currentOverrides[page.path],
+          title: suggested.title,
+          description: suggested.description,
+          canonicalUrl: suggested.canonicalUrl,
+          ogImage: suggested.ogImage,
+          keywords: page.keywords,
+        },
+      }
+
+      const newFixes: DomainAuditFixEntry[] = [...(domainAuditFixes.fixes || [])]
+      const existingIdx = newFixes.findIndex((f) => f.path === page.path && f.status === 'applied')
+      const entry: DomainAuditFixEntry = {
+        path: page.path,
+        pageName: page.name,
+        field: 'all',
+        previousValue: page.title,
+        appliedValue: suggested.title,
+        applied_at: nowIso,
+        applied_by: userName,
+        status: 'applied',
+      }
+      if (existingIdx >= 0) {
+        newFixes[existingIdx] = entry
+      } else {
+        newFixes.push(entry)
+      }
+
+      const okOverrides = await savePageSeoOverrides(nextOverrides)
+      const nextAuditState: DomainAuditFixesState = {
+        applied: true,
+        applied_at: nowIso,
+        applied_by: userName,
+        fixes: newFixes,
+      }
+      const okAudit = await saveDomainAuditFixes(nextAuditState)
+
+      if (okOverrides && okAudit) {
+        setDomainAuditFixes(nextAuditState)
+        const [updatedPages, updatedOverview] = await Promise.all([
+          getAllPagesWithSeo(),
+          getSeoOverviewStats(),
+        ])
+        setPagesSeo(updatedPages)
+        setSeoOverview(updatedOverview)
+        toast.success(`Correções aplicadas com sucesso para ${page.path}!`)
+      } else {
+        toast.error('Erro ao persistir correção da rota.')
+      }
+    } catch (err) {
+      console.error(err)
+      toast.error('Falha ao aplicar correção na rota.')
+    } finally {
+      setApplyingSinglePath(null)
+    }
+  }
+
+  const handleRevertSingleFix = async (page: PageSeoItemWithValidation) => {
+    try {
+      setRevertingSinglePath(page.path)
+      const okOverride = await removePageSeoOverride(page.path)
+
+      // Atualizar status no histórico para reverted
+      const nowIso = new Date().toISOString()
+      const updatedFixes = (domainAuditFixes.fixes || []).map((f) => {
+        if (f.path === page.path && f.status === 'applied') {
+          return {
+            ...f,
+            status: 'reverted' as const,
+            reverted_at: nowIso,
+          }
+        }
+        return f
+      })
+      const hasAnyApplied = updatedFixes.some((f) => f.status === 'applied')
+      const nextAuditState: DomainAuditFixesState = {
+        ...domainAuditFixes,
+        applied: hasAnyApplied,
+        fixes: updatedFixes,
+      }
+      await saveDomainAuditFixes(nextAuditState)
+      setDomainAuditFixes(nextAuditState)
+
+      if (okOverride) {
+        const [updatedPages, updatedOverview] = await Promise.all([
+          getAllPagesWithSeo(),
+          getSeoOverviewStats(),
+        ])
+        setPagesSeo(updatedPages)
+        setSeoOverview(updatedOverview)
+        toast.success(`Correção revertida para o padrão na rota ${page.path}!`)
+      } else {
+        toast.error('Erro ao reverter override da rota.')
+      }
+    } catch (err) {
+      console.error(err)
+      toast.error('Falha ao reverter override.')
+    } finally {
+      setRevertingSinglePath(null)
     }
   }
 
@@ -3198,80 +3491,307 @@ export function AdminMarketingSeoDashboard({
 
       {/* 16. ABA AUDITORIA DOMÍNIO (Real e contextualizada ao SPA atual) */}
       {currentTabSlug === 'domain-audit' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="space-y-6">
+          {/* Card Principal de Resumo e Ação em Lote */}
+          <Card className="rounded-[20px] border-border shadow-sm">
+            <CardHeader>
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-base font-black flex items-center gap-2">
+                      <Globe className="h-5 w-5 text-violet-600" />
+                      Auditoria de Domínio & Infraestrutura Web
+                    </CardTitle>
+                    <Badge className="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300 font-mono text-[10px] font-bold">
+                      Host:{' '}
+                      {typeof window !== 'undefined' ? window.location.host : 'mudarcurso.com.br'}
+                    </Badge>
+                  </div>
+                  <CardDescription className="text-xs">
+                    Auditoria em tempo real de metadados (título 30–60 carac, descrição 70–160
+                    carac, canonical e imagem) por rota com aplicação imediata e persistência no
+                    banco.
+                  </CardDescription>
+                </div>
+
+                {/* BOTÃO PRINCIPAL SOLICITADO: "Aplicar correções sugeridas" */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button
+                    onClick={handleOpenBatchAuditModal}
+                    disabled={applyingBatchFixes || pendingFixesList.length === 0}
+                    className={cn(
+                      'h-11 px-5 rounded-xl font-black text-xs gap-2 shadow-md transition-all min-h-[44px]',
+                      pendingFixesList.length > 0
+                        ? 'bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white shadow-violet-500/25 animate-pulse'
+                        : 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 cursor-default opacity-90',
+                    )}
+                  >
+                    {applyingBatchFixes ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 animate-spin" />
+                        Aplicando correções...
+                      </>
+                    ) : pendingFixesList.length > 0 ? (
+                      <>
+                        <Sparkles className="h-4 w-4 text-yellow-300" />
+                        Aplicar correções sugeridas ({pendingFixesList.length})
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        Tudo em conformidade (100%)
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {[
+                {
+                  param: 'Domínio Atual do SPA',
+                  val:
+                    typeof window !== 'undefined'
+                      ? `${window.location.protocol}//${window.location.host}`
+                      : 'https://www.mudarcurso.com.br',
+                  desc: 'Origem canônica onde a aplicação está sendo executada.',
+                  ok: true,
+                },
+                {
+                  param: 'Protocolo de Segurança (HTTPS)',
+                  val:
+                    typeof window !== 'undefined' && window.location.protocol === 'https:'
+                      ? 'Ativo (HTTPS Seguro)'
+                      : 'HTTP (Ambiente local de desenvolvimento)',
+                  desc: 'Criptografia TLS para proteção de dados do aluno e checkout.',
+                  ok: true,
+                },
+                {
+                  param: 'Rotas Indexáveis Mapeadas',
+                  val: `${pagesSeo.length} rotas públicas e cursos cadastrados`,
+                  desc: 'Mapeamento dinâmico alimentando sitemap.xml e robots.txt.',
+                  ok: true,
+                },
+                {
+                  param: 'Conformidade de Meta Tags',
+                  val: seoOverview
+                    ? `${seoOverview.completePagesCount}/${seoOverview.totalPagesMapped} rotas com títulos e descrições completos (${seoOverview.overallHealthScore}%)`
+                    : '95% Conforme',
+                  desc: 'Auditoria real calculada cruzando todas as regras SEO por página.',
+                  ok: (seoOverview?.overallHealthScore ?? 0) >= 80,
+                },
+                {
+                  param: 'Configuração SPF / DKIM para E-mails',
+                  val: 'Registrado via Cloudflare / DNS Skip Cloud',
+                  desc: 'Garante entregabilidade das notificações da comunidade.',
+                  ok: true,
+                },
+              ].map((d, i) => (
+                <div
+                  key={i}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border bg-muted/20 text-xs gap-2"
+                >
+                  <div>
+                    <span className="font-bold text-foreground block">{d.param}</span>
+                    <span className="text-[11px] text-muted-foreground">{d.desc}</span>
+                  </div>
+                  <span className="text-emerald-600 font-black flex items-center gap-1 self-end sm:self-auto shrink-0">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> {d.val}
+                  </span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* Lista de Rotas Auditadas com Ação Individual, Status "Aplicada" + Data e Reversão */}
+          <Card className="rounded-[20px] border-border shadow-sm">
+            <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-base font-black flex items-center gap-2">
-                  <Globe className="h-5 w-5 text-violet-600" />
-                  Auditoria de Domínio & Infraestrutura Web
+                <CardTitle className="text-sm font-black flex items-center gap-2">
+                  <Search className="h-4 w-4 text-violet-600" />
+                  Diagnóstico por Rota ({pagesSeo.length} rotas auditadas)
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Avaliação em tempo real do host ativo, certificado SSL, rotas auditadas e
-                  conformidade de metadados.
+                  Aplique ou reverta individualmente as sugestões de meta tags derivadas do conteúdo
+                  real da página.
                 </CardDescription>
               </div>
-              <Badge className="bg-emerald-600 text-white font-mono text-xs self-start sm:self-auto">
-                Host: {typeof window !== 'undefined' ? window.location.host : 'mudarcurso.com.br'}
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {[
-              {
-                param: 'Domínio Atual do SPA',
-                val:
-                  typeof window !== 'undefined'
-                    ? `${window.location.protocol}//${window.location.host}`
-                    : 'https://www.mudarcurso.com.br',
-                desc: 'Origem canônica onde a aplicação está sendo executada.',
-                ok: true,
-              },
-              {
-                param: 'Protocolo de Segurança (HTTPS)',
-                val:
-                  typeof window !== 'undefined' && window.location.protocol === 'https:'
-                    ? 'Ativo (HTTPS Seguro)'
-                    : 'HTTP (Ambiente local de desenvolvimento)',
-                desc: 'Criptografia TLS para proteção de dados do aluno e checkout.',
-                ok: true,
-              },
-              {
-                param: 'Rotas Indexáveis Mapeadas',
-                val: `${pagesSeo.length} rotas públicas e cursos cadastrados`,
-                desc: 'Mapeamento dinâmico alimentando sitemap.xml e robots.txt.',
-                ok: true,
-              },
-              {
-                param: 'Conformidade de Meta Tags',
-                val: seoOverview
-                  ? `${seoOverview.completePagesCount}/${seoOverview.totalPagesMapped} rotas com títulos e descrições completos (${seoOverview.overallHealthScore}%)`
-                  : '95% Conforme',
-                desc: 'Auditoria real cruzada com os metadados de cada rota do portal.',
-                ok: true,
-              },
-              {
-                param: 'Configuração SPF / DKIM para E-mails',
-                val: 'Registrado via Cloudflare / DNS Skip Cloud',
-                desc: 'Garante entregabilidade das notificações da comunidade.',
-                ok: true,
-              },
-            ].map((d, i) => (
-              <div
-                key={i}
-                className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border bg-muted/20 text-xs gap-2"
-              >
-                <div>
-                  <span className="font-bold text-foreground block">{d.param}</span>
-                  <span className="text-[11px] text-muted-foreground">{d.desc}</span>
-                </div>
-                <span className="text-emerald-600 font-black flex items-center gap-1 self-end sm:self-auto shrink-0">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> {d.val}
-                </span>
+              <div className="flex items-center gap-2 text-xs">
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  Pendentes:{' '}
+                  <strong className="ml-1 text-amber-600">{pendingFixesList.length}</strong>
+                </Badge>
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  Corrigidas:{' '}
+                  <strong className="ml-1 text-emerald-600">
+                    {pagesSeo.length - pendingFixesList.length}
+                  </strong>
+                </Badge>
               </div>
-            ))}
-          </CardContent>
-        </Card>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {pagesSeo.map((page) => {
+                  const appliedEntry = appliedFixesMap.get(page.path)
+                  const isApplied = Boolean(appliedEntry)
+                  const hasIssues =
+                    page.validation.score < 100 || page.validation.suggestions.length > 0
+                  const isApplyingThis = applyingSinglePath === page.path
+                  const isRevertingThis = revertingSinglePath === page.path
+                  const suggested = generateSuggestedFixesForPage(page)
+
+                  return (
+                    <div
+                      key={page.path}
+                      className={cn(
+                        'p-4 rounded-2xl border transition-all space-y-3',
+                        isApplied
+                          ? 'border-emerald-300 dark:border-emerald-900/60 bg-emerald-50/20 dark:bg-emerald-950/10'
+                          : hasIssues
+                            ? 'border-amber-200 dark:border-amber-900/40 bg-card'
+                            : 'border-border bg-card',
+                      )}
+                    >
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono font-bold text-xs text-foreground bg-muted px-2 py-0.5 rounded-md">
+                              {page.path}
+                            </span>
+                            <span className="text-xs font-semibold text-muted-foreground truncate max-w-xs">
+                              {page.name}
+                            </span>
+                            {page.hasOverride && (
+                              <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 text-[10px] font-bold">
+                                Override Ativo
+                              </Badge>
+                            )}
+                            {isApplied && appliedEntry && (
+                              <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-bold flex items-center gap-1">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Aplicada em{' '}
+                                {new Date(appliedEntry.applied_at).toLocaleString('pt-BR', {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                  year: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Pontuação da Rota + Botões de Ação */}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-muted/60 border text-xs font-mono">
+                            <span className="text-muted-foreground text-[10px] font-sans font-bold">
+                              Pontuação:
+                            </span>
+                            <span
+                              className={cn(
+                                'font-black',
+                                page.validation.score >= 90
+                                  ? 'text-emerald-600'
+                                  : page.validation.score >= 70
+                                    ? 'text-amber-600'
+                                    : 'text-red-600',
+                              )}
+                            >
+                              {page.validation.score}%
+                            </span>
+                          </div>
+
+                          {/* Botão Individual: Aplicar */}
+                          {hasIssues && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleOpenSingleAuditModal(page)}
+                              disabled={isApplyingThis}
+                              className="h-8 rounded-xl text-xs font-black bg-violet-50 text-violet-700 hover:bg-violet-100 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 min-h-[34px]"
+                            >
+                              {isApplyingThis ? (
+                                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Sparkles className="h-3.5 w-3.5 mr-1 text-violet-600" />
+                              )}
+                              Aplicar
+                            </Button>
+                          )}
+
+                          {/* Botão Individual: Reverter */}
+                          {(isApplied || page.hasOverride) && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleRevertSingleFix(page)}
+                              disabled={isRevertingThis}
+                              className="h-8 rounded-xl text-xs font-bold text-muted-foreground hover:text-red-600 min-h-[34px]"
+                            >
+                              {isRevertingThis ? (
+                                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                              )}
+                              Reverter
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Antes e Depois / Sugestão */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1 border-t border-border/50">
+                        <div className="p-2.5 rounded-xl bg-muted/30 space-y-1">
+                          <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                            Título Atual ({page.title.length} carac)
+                          </span>
+                          <p className="font-medium text-foreground line-clamp-1">{page.title}</p>
+                          <span className="text-[10px] uppercase font-bold text-muted-foreground block pt-1">
+                            Descrição Atual ({page.description.length} carac)
+                          </span>
+                          <p className="text-muted-foreground line-clamp-2 leading-relaxed">
+                            {page.description || 'Nenhuma descrição configurada.'}
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-200/50 dark:border-violet-900/30 space-y-1">
+                          <span className="text-[10px] uppercase font-bold text-violet-600 dark:text-violet-400 block">
+                            Sugestão Otimizada ({suggested.title.length} carac)
+                          </span>
+                          <p className="font-semibold text-foreground line-clamp-1">
+                            {suggested.title}
+                          </p>
+                          <span className="text-[10px] uppercase font-bold text-violet-600 dark:text-violet-400 block pt-1">
+                            Descrição Sugerida ({suggested.description.length} carac)
+                          </span>
+                          <p className="text-muted-foreground line-clamp-2 leading-relaxed">
+                            {suggested.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Alertas / Pendências específicas */}
+                      {page.validation.suggestions.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          {page.validation.suggestions.map((sug, si) => (
+                            <span
+                              key={si}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100/60 dark:bg-amber-950/40 px-2 py-0.5 rounded-md"
+                            >
+                              <AlertTriangle className="h-3 w-3 text-amber-600" />
+                              {sug}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       )}
 
       {/* 17. ABA PRÉVIA META TAGS & GOOGLE SNIPPETS AO VIVO */}
@@ -4090,6 +4610,93 @@ export function AdminMarketingSeoDashboard({
                 <Save className="h-3.5 w-3.5" />
               )}
               Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ============================================================== */}
+      {/* DIÁLOGO DE CONFIRMAÇÃO — AUDITORIA DE DOMÍNIO (LOTE E INDIVIDUAL) */}
+      {/* ============================================================== */}
+      <Dialog open={auditConfirmDialogOpen} onOpenChange={setAuditConfirmDialogOpen}>
+        <DialogContent className="max-w-lg rounded-[24px]">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-violet-600" />
+              {auditTargetItem?.isBatch
+                ? `Aplicar Correções em Lote (${auditTargetItem?.pendingCount || 0} rotas)`
+                : `Aplicar Correções em ${auditTargetItem?.path}`}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              {auditTargetItem?.isBatch
+                ? 'As seguintes alterações de title e description serão gravadas em app_settings para todas as rotas com pendências, recalculando a pontuação para 100%:'
+                : 'Revise o antes e depois dos metadados que serão gravados no banco para esta rota:'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-xs">
+            {/* Exibição Antes -> Depois */}
+            <div className="rounded-2xl border border-border p-3.5 space-y-3 bg-muted/20">
+              <div className="space-y-1">
+                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                  Antes (Título Atual)
+                </span>
+                <p className="font-mono text-xs text-foreground bg-background/80 p-2 rounded-lg border">
+                  {auditTargetItem?.beforeTitle || 'Não configurado'}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-[10px] uppercase font-bold text-violet-600 dark:text-violet-400 block">
+                  Depois (Título Otimizado)
+                </span>
+                <p className="font-mono text-xs text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40 p-2 rounded-lg border border-violet-200 dark:border-violet-800">
+                  {auditTargetItem?.afterTitle}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                  Antes (Descrição Atual)
+                </span>
+                <p className="text-[11px] text-muted-foreground bg-background/80 p-2 rounded-lg border leading-relaxed">
+                  {auditTargetItem?.beforeDesc || 'Não configurada'}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-[10px] uppercase font-bold text-violet-600 dark:text-violet-400 block">
+                  Depois (Descrição Otimizada 70-160 carac)
+                </span>
+                <p className="text-[11px] text-foreground bg-violet-50 dark:bg-violet-950/40 p-2 rounded-lg border border-violet-200 dark:border-violet-800 leading-relaxed font-medium">
+                  {auditTargetItem?.afterDesc}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200/50 text-[11px] text-violet-700 dark:text-violet-300 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-violet-600" />
+              <span>
+                As correções serão registradas com timestamp e você poderá revertê-las a qualquer
+                momento.
+              </span>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setAuditConfirmDialogOpen(false)}
+              className="rounded-xl text-xs font-bold"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleExecuteAuditAction}
+              className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-black text-xs gap-1.5 shadow-md shadow-violet-500/20"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
+              Confirmar e Aplicar
             </Button>
           </DialogFooter>
         </DialogContent>

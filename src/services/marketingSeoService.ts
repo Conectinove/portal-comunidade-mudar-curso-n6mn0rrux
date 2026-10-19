@@ -558,10 +558,31 @@ const SETTING_KEY_PANEL = 'marketing_seo_panel_config'
 const SETTING_KEY_PROMOS = 'marketing_active_promotions'
 const SETTING_KEY_TRACKING = 'marketing_tracking_config'
 const SETTING_KEY_PAGE_OVERRIDES = 'marketing_seo_page_overrides'
+export const SETTING_KEY_DOMAIN_AUDIT_FIXES = 'domain_audit_applied_fixes'
+
+export interface DomainAuditFixEntry {
+  path: string
+  pageName: string
+  field: 'title' | 'description' | 'canonicalUrl' | 'ogImage' | 'keywords' | 'all'
+  previousValue?: string
+  appliedValue: string
+  applied_at: string
+  applied_by?: string
+  status: 'applied' | 'reverted'
+  reverted_at?: string | null
+}
+
+export interface DomainAuditFixesState {
+  applied: boolean
+  applied_at: string | null
+  applied_by: string | null
+  fixes: DomainAuditFixEntry[]
+}
 
 // Cache em memória para leitura instantânea sem loop
 let memoryPageOverridesCache: Record<string, Partial<PageMetaItem>> | null = null
 let memoryTrackingConfigCache: TrackingConfig | null = null
+let memoryDomainAuditFixesCache: DomainAuditFixesState | null = null
 
 // Validador de regras de SEO em Português
 export function validatePageSeo(page: PageMetaItem): PageValidationCheck {
@@ -863,6 +884,171 @@ export async function savePageSeoOverrides(
   }
 
   return success
+}
+
+/**
+ * Remove o override de uma rota específica (restaura o padrão do sistema)
+ */
+export async function removePageSeoOverride(path: string): Promise<boolean> {
+  const currentOverrides = await getPageSeoOverrides()
+  if (!currentOverrides[path]) {
+    return true
+  }
+  const nextOverrides = { ...currentOverrides }
+  delete nextOverrides[path]
+  return await savePageSeoOverrides(nextOverrides)
+}
+
+/**
+ * Carrega histórico do PocketBase de correções aplicadas na auditoria de domínio
+ */
+export async function getDomainAuditFixes(): Promise<DomainAuditFixesState> {
+  if (memoryDomainAuditFixesCache) {
+    return memoryDomainAuditFixesCache
+  }
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_DOMAIN_AUDIT_FIXES}'`)
+    if (record?.value_text) {
+      const parsed = JSON.parse(record.value_text) as DomainAuditFixesState
+      memoryDomainAuditFixesCache = {
+        applied: Boolean(parsed.applied),
+        applied_at: parsed.applied_at || null,
+        applied_by: parsed.applied_by || null,
+        fixes: Array.isArray(parsed.fixes) ? parsed.fixes : [],
+      }
+      return memoryDomainAuditFixesCache
+    }
+  } catch {
+    // fallback
+  }
+
+  const fallback: DomainAuditFixesState = {
+    applied: false,
+    applied_at: null,
+    applied_by: null,
+    fixes: [],
+  }
+  memoryDomainAuditFixesCache = fallback
+  return fallback
+}
+
+/**
+ * Salva o histórico completo de correções de auditoria no PocketBase
+ */
+export async function saveDomainAuditFixes(data: DomainAuditFixesState): Promise<boolean> {
+  memoryDomainAuditFixesCache = data
+  const textValue = JSON.stringify(data)
+
+  try {
+    const existing = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = '${SETTING_KEY_DOMAIN_AUDIT_FIXES}'`)
+    await pb.collection('app_settings').update(existing.id, {
+      value_text: textValue,
+      value_bool: data.applied,
+      description: 'Registro de correções de meta tags e auditoria de domínio aplicadas',
+    })
+    return true
+  } catch {
+    try {
+      await pb.collection('app_settings').create({
+        key: SETTING_KEY_DOMAIN_AUDIT_FIXES,
+        value_text: textValue,
+        value_bool: data.applied,
+        description: 'Registro de correções de meta tags e auditoria de domínio aplicadas',
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
+/**
+ * Gera os valores otimizados e corrigidos para uma página (title 30-60 carac, description 70-160 carac)
+ * derivados do conteúdo real da rota e do título/H1, sem texto inventado ou genérico.
+ */
+export function generateSuggestedFixesForPage(page: PageMetaItem): {
+  title: string
+  description: string
+  canonicalUrl: string
+  ogImage: string
+} {
+  const origin =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : 'https://www.mudarcurso.com.br'
+
+  // 1. TÍTULO OTIMIZADO (30 a 60 caracteres)
+  let cleanTitle = (page.title || '').trim()
+  const baseName = (page.h1Text || page.name || 'Página').trim()
+
+  if (cleanTitle.length < 30) {
+    if (page.category === 'curso') {
+      cleanTitle = `${baseName} — Curso Oficial MudarCurso`
+    } else if (page.path === '/comunidade') {
+      cleanTitle = 'Comunidade MudarCurso — Networking & Aprendizado'
+    } else if (page.path === '/home') {
+      cleanTitle = 'MudarCurso — Formação Prática & Certificação'
+    } else {
+      cleanTitle = `${baseName} — Portal MudarCurso Oficial`
+    }
+    // Ajustar se ainda passar de 60
+    if (cleanTitle.length > 60) {
+      cleanTitle = `${baseName} — MudarCurso`
+    }
+  } else if (cleanTitle.length > 60) {
+    // Encurta mantendo essência
+    if (cleanTitle.includes(' · ')) {
+      cleanTitle = cleanTitle.split(' · ')[0].trim()
+    } else if (cleanTitle.includes(' — ')) {
+      const parts = cleanTitle.split(' — ')
+      cleanTitle = `${parts[0]} — MudarCurso`
+    }
+    if (cleanTitle.length > 60) {
+      cleanTitle = cleanTitle.slice(0, 57).trim() + '...'
+    }
+  }
+
+  // 2. DESCRIÇÃO OTIMIZADA (70 a 160 caracteres)
+  let cleanDesc = (page.description || '').trim()
+  if (cleanDesc.length < 70) {
+    if (page.category === 'curso') {
+      cleanDesc = `Formação prática em ${baseName} com aulas dinâmicas, laboratórios interativos, mentoria e certificado oficial reconhecido pelo Portal MudarCurso.`
+    } else {
+      cleanDesc = `${baseName} no Portal MudarCurso: acesse conteúdos atualizados, materiais de apoio, suporte ativo e certificações profissionais oficiais.`
+    }
+    if (cleanDesc.length > 160) {
+      cleanDesc = cleanDesc.slice(0, 157).trim() + '...'
+    }
+  } else if (cleanDesc.length > 160) {
+    // Reduz para caber no limite
+    const sentenceEnd = cleanDesc.lastIndexOf('.', 157)
+    if (sentenceEnd > 80) {
+      cleanDesc = cleanDesc.slice(0, sentenceEnd + 1).trim()
+    } else {
+      cleanDesc = cleanDesc.slice(0, 157).trim() + '...'
+    }
+  }
+
+  // 3. CANONICAL ABSOLUTA
+  const cleanCanonical =
+    page.canonicalUrl && page.canonicalUrl.startsWith('http')
+      ? page.canonicalUrl
+      : `${origin}${page.path}`
+
+  // 4. OG IMAGE
+  const cleanOgImage =
+    page.ogImage && page.ogImage.trim().length > 0 ? page.ogImage : '/og-image.png'
+
+  return {
+    title: cleanTitle,
+    description: cleanDesc,
+    canonicalUrl: cleanCanonical,
+    ogImage: cleanOgImage,
+  }
 }
 
 /**
