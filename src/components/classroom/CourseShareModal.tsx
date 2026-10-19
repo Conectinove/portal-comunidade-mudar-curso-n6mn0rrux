@@ -211,10 +211,7 @@ export function CourseShareModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent
-        className="max-w-md w-[94vw] sm:max-w-md rounded-3xl p-0 overflow-hidden border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-950"
-        hideClose={false}
-      >
+      <DialogContent className="max-w-md w-[94vw] sm:max-w-md rounded-3xl p-0 overflow-hidden border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-950">
         <div className="px-6 pt-6 pb-4">
           <DialogHeader className="space-y-2 text-center sm:text-center">
             <DialogTitle className="text-xl font-black tracking-tight text-slate-900 dark:text-white">

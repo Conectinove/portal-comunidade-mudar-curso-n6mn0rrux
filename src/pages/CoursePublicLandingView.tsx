@@ -103,7 +103,12 @@ export const CoursePublicLandingView: React.FC = () => {
         try {
           courseRec = await pb
             .collection('courses')
-            .getFirstListItem<CourseRecord>(`slug = "${effectiveSlug}"`, { requestKey: null })
+            .getFirstListItem<CourseRecord>(
+              `slug = "${effectiveSlug}" || id = "${effectiveSlug}"`,
+              {
+                requestKey: null,
+              },
+            )
         } catch {
           // Fallback se não encontrar por slug exato
           const allCourses = await pb.collection('courses').getList<CourseRecord>(1, 10, {

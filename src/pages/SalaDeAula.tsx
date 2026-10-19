@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Sparkles, Award, Layers, PlusCircle, Compass } from 'lucide-react'
+import { Plus, Sparkles, Award, Layers, PlusCircle, Compass, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -154,17 +154,21 @@ export default function SalaDeAula() {
       setLessons(fetchedLessons)
       setProgressList(fetchedProgress)
       setCertificates(fetchedCerts)
-      setAllCourses(fetchedAllCourses)
+      setAllCourses(visibleCourses)
 
       // Determinar curso ativo inicial: query param `?curso=...`, ou Windows 11 (bitwkxar7t45g38), ou primeiro curso
       const paramCourse = searchParams.get('curso')
-      const windowsCourse = fetchedAllCourses.find(
+      // Alunos comuns só veem cursos publicados (Admin Master/Professor veem todos)
+      const visibleCourses = canManageCourse
+        ? fetchedAllCourses
+        : fetchedAllCourses.filter((c) => c.is_published !== false)
+      const windowsCourse = visibleCourses.find(
         (c) => c.slug === 'windows-11' || c.id === 'bitwkxar7t45g38',
       )
       const initialCourse =
-        fetchedAllCourses.find((c) => c.id === paramCourse || c.slug === paramCourse) ||
+        visibleCourses.find((c) => c.id === paramCourse || c.slug === paramCourse) ||
         windowsCourse ||
-        fetchedAllCourses[0]
+        visibleCourses[0]
 
       const activeCourseId = initialCourse?.id || 'bitwkxar7t45g38'
       setSelectedCourseId(activeCourseId)
@@ -528,6 +532,29 @@ export default function SalaDeAula() {
           setConfetti(true)
         }}
       />
+      {/* Modal de Compartilhamento Avançado do Curso Ativo (Admin Master) */}
+      <CourseShareModal
+        open={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+        courseId={activeCourse?.id || selectedCourseId}
+        courseTitle={activeCourse?.title || headerSettings.title}
+        courseSlug={activeCourse?.slug || ''}
+        isPublished={Boolean(activeCourse?.is_published ?? true)}
+        onTogglePublished={(newValue) => {
+          const targetId = activeCourse?.id || selectedCourseId
+          setAllCourses((prev) =>
+            prev.map((c) =>
+              c.id === targetId
+                ? {
+                    ...c,
+                    is_published: newValue,
+                    published_at: newValue ? new Date().toISOString() : c.published_at,
+                  }
+                : c,
+            ),
+          )
+        }}
+      />{' '}
       <div
         className="mx-auto max-w-6xl space-y-6"
         style={{
@@ -566,6 +593,19 @@ export default function SalaDeAula() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
+            {perms.isAdminMaster && activeCourse && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShareModalOpen(true)}
+                className="h-9 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs"
+                title="Compartilhar o curso ativo: link público, WhatsApp, QR Code e status Publicado/Privado"
+              >
+                <Share2 className="h-4 w-4 text-violet-600" />
+                <span>Compartilhar</span>
+              </Button>
+            )}
+
             {canManageCourse && (
               <Button
                 type="button"
