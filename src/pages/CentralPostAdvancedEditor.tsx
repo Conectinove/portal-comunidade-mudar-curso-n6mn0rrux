@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import React, { useState, useEffect, useRef } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   ChevronDown,
@@ -12,24 +12,21 @@ import {
   Save,
   ArrowUpDown,
   Sparkles,
-  Zap,
-  Check,
   ChevronRight,
   Maximize2,
-  Smartphone,
-  Monitor,
   Droplet,
   Layers,
   Square,
   Anchor,
   X,
-  ExternalLink,
   RefreshCw,
   Plus,
+  GripVertical,
+  Type,
+  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
@@ -44,10 +41,19 @@ import {
   getCentralPostById,
   saveCentralPost,
   DEFAULT_POST_STYLES,
+  DEFAULT_PARAGRAPH_STYLES,
+  INITIAL_POST_BLOCKS,
   type CentralPost,
   type CentralPostStyles,
+  type CentralParagraphStyles,
+  type CentralBlock,
+  type CentralBlockType,
 } from '@/services/centralNewsletterService'
 import { listCentralAdOffers, type CentralAdOffer } from '@/services/centralAdNetworkService'
+import { CentralSlashMenu } from '@/components/central/CentralSlashMenu'
+import { CentralBlockContextMenu } from '@/components/central/CentralBlockContextMenu'
+import { CentralInteractiveBlock } from '@/components/central/CentralInteractiveBlock'
+import { CentralParagraphStylePanel } from '@/components/central/CentralParagraphStylePanel'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -75,8 +81,21 @@ export default function CentralPostAdvancedEditor() {
     padding_mode: 'all',
     border_radius_px: 10,
     border_width_px: 0,
-    advanced_styles: DEFAULT_POST_STYLES,
+    advanced_styles: {
+      ...DEFAULT_POST_STYLES,
+      paragraphStyles: DEFAULT_PARAGRAPH_STYLES,
+      blocks: INITIAL_POST_BLOCKS,
+    },
   })
+
+  // Blocos estruturados do post
+  const [blocks, setBlocks] = useState<CentralBlock[]>(INITIAL_POST_BLOCKS)
+
+  // Bloco selecionado para edição de parágrafo / estilos
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>('block-p-1')
+
+  // Alternador da barra lateral de estilo: 'post' (Estilo > Post) ou 'paragraph' (Estilo > Postagem > Parágrafo)
+  const [styleTab, setStyleTab] = useState<'post' | 'paragraph'>('paragraph')
 
   // Alternância de modo de visualização do canvas: 'email' | 'web'
   const [previewMode, setPreviewMode] = useState<'email' | 'web'>('email')
@@ -95,6 +114,18 @@ export default function CentralPostAdvancedEditor() {
   // Modal / painel lateral colapsado ou aberto
   const [sidebarOpen, setSidebarOpen] = useState(true)
 
+  // Menu Slash "/" estado
+  const [slashMenuOpen, setSlashMenuOpen] = useState(false)
+  const [slashInsertIndex, setSlashInsertIndex] = useState<number | null>(null)
+  const [slashSearch, setSlashSearch] = useState('')
+
+  // Menu de Contexto do Bloco (Handle dos 6 pontinhos)
+  const [contextMenuBlockId, setContextMenuBlockId] = useState<string | null>(null)
+  const [contextMenuPos, setContextMenuPos] = useState<{ x: number; y: number } | null>(null)
+
+  // Referência do container do editor
+  const editorContainerRef = useRef<HTMLDivElement>(null)
+
   // Carregar post existente ou novo
   useEffect(() => {
     let isMounted = true
@@ -105,6 +136,10 @@ export default function CentralPostAdvancedEditor() {
           const loaded = await getCentralPostById(id)
           if (loaded && isMounted) {
             setPost(loaded)
+            if (loaded.advanced_styles?.blocks && loaded.advanced_styles.blocks.length > 0) {
+              setBlocks(loaded.advanced_styles.blocks)
+              setSelectedBlockId(loaded.advanced_styles.blocks[0].id)
+            }
           }
         }
         const offers = await listCentralAdOffers()
@@ -135,7 +170,7 @@ export default function CentralPostAdvancedEditor() {
     )
   }
 
-  // Estilos em tempo real
+  // Estilos em tempo real do Post
   const currentStyles: CentralPostStyles = {
     canvasBg: post.canvas_bg_color || DEFAULT_POST_STYLES.canvasBg,
     postBg: post.post_bg_color || DEFAULT_POST_STYLES.postBg,
@@ -148,9 +183,19 @@ export default function CentralPostAdvancedEditor() {
     borderWidth: post.border_width_px ?? DEFAULT_POST_STYLES.borderWidth,
     fontFamily: post.advanced_styles?.fontFamily || 'Inter',
     textColor: post.advanced_styles?.textColor || '#1f1035',
+    paragraphStyles: post.advanced_styles?.paragraphStyles || DEFAULT_PARAGRAPH_STYLES,
+    blockStyles: post.advanced_styles?.blockStyles || {},
   }
 
-  // Manipuladores de estilo
+  // Estilos do parágrafo ativo / global
+  const activeBlock = blocks.find((b) => b.id === selectedBlockId)
+  const paragraphStyles: CentralParagraphStyles = {
+    ...DEFAULT_PARAGRAPH_STYLES,
+    ...(currentStyles.paragraphStyles || {}),
+    ...(activeBlock?.styles || {}),
+  }
+
+  // Manipulador de estilo de post
   const updateStyle = (key: keyof CentralPostStyles, value: any) => {
     setPost((prev) => {
       const updatedStyles: CentralPostStyles = {
@@ -168,9 +213,265 @@ export default function CentralPostAdvancedEditor() {
         padding_mode: updatedStyles.paddingMode,
         border_radius_px: updatedStyles.borderRadius,
         border_width_px: updatedStyles.borderWidth,
-        advanced_styles: updatedStyles,
+        advanced_styles: {
+          ...updatedStyles,
+          blocks,
+        },
       }
     })
+  }
+
+  // Manipulador de estilo de parágrafo (aplica ao bloco selecionado e ao post)
+  const updateParagraphStyle = (key: keyof CentralParagraphStyles, value: any) => {
+    const updatedP = {
+      ...paragraphStyles,
+      [key]: value,
+    }
+
+    // Se temos um bloco selecionado, guarda no bloco também
+    if (selectedBlockId) {
+      setBlocks((prev) =>
+        prev.map((b) =>
+          b.id === selectedBlockId ? { ...b, styles: { ...(b.styles || {}), [key]: value } } : b,
+        ),
+      )
+    }
+
+    setPost((prev) => ({
+      ...prev,
+      advanced_styles: {
+        ...currentStyles,
+        paragraphStyles: updatedP,
+        blocks,
+      },
+    }))
+  }
+
+  // Adicionar novo bloco a partir do menu Slash
+  const handleInsertBlockFromSlash = (type: CentralBlockType) => {
+    const newId = `block-${Date.now()}`
+    let newBlock: CentralBlock
+
+    switch (type) {
+      case 'poll':
+        newBlock = {
+          id: newId,
+          type: 'poll',
+          content: 'Qual assunto você quer ver na próxima edição?',
+          meta: {
+            question: 'Qual assunto você quer ver na próxima edição?',
+            options: [
+              { id: 'opt-1', text: 'Inteligência Artificial e Produtividade', votes: 45 },
+              { id: 'opt-2', text: 'Carreiras Tech e Concursos', votes: 72 },
+              { id: 'opt-3', text: 'Redação 1000 e Atualidades', votes: 31 },
+            ],
+          },
+          styles: { ...paragraphStyles },
+        }
+        break
+      case 'survey':
+        newBlock = {
+          id: newId,
+          type: 'survey',
+          content: 'Pesquisa com a Comunidade',
+          meta: {
+            title: 'Pesquisa de Opinião e Satisfação',
+            description: 'Compartilhe seu feedback para orientar as próximas publicações.',
+            fields: [
+              { id: 'f-1', label: 'Como você avalia este boletim?', type: 'rating' },
+              { id: 'f-2', label: 'Qual sua principal dúvida ou sugestão?', type: 'textarea' },
+            ],
+          },
+          styles: { ...paragraphStyles },
+        }
+        break
+      case 'embed':
+        newBlock = {
+          id: newId,
+          type: 'embed',
+          content: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          meta: {
+            url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+            title: 'Vídeo em Destaque',
+          },
+        }
+        break
+      case 'table':
+        newBlock = {
+          id: newId,
+          type: 'table',
+          content: 'Tabela de Dados',
+        }
+        break
+      case 'merge_tags':
+        newBlock = {
+          id: newId,
+          type: 'merge_tags',
+          content: '{{primeiro_nome}}',
+          meta: { tag: '{{primeiro_nome}}' },
+        }
+        break
+      case 'money_tags':
+        newBlock = {
+          id: newId,
+          type: 'money_tags',
+          content: 'R$ 197,00',
+          meta: { value: 'R$ 197,00', plan: 'Acesso VIP' },
+        }
+        break
+      case 'subscribe_break':
+        newBlock = {
+          id: newId,
+          type: 'subscribe_break',
+          content: 'Intervalo de Assinatura',
+        }
+        break
+      case 'paywall_break':
+        newBlock = {
+          id: newId,
+          type: 'paywall_break',
+          content: 'Quebra de Paywall',
+        }
+        break
+      case 'ad_network':
+        newBlock = {
+          id: newId,
+          type: 'ad_network',
+          content: 'Rede de Anúncios beehiiv',
+        }
+        break
+      case 'products':
+        newBlock = {
+          id: newId,
+          type: 'products',
+          content: 'Produtos Recomendados',
+        }
+        break
+      case 'recommendations':
+        newBlock = {
+          id: newId,
+          type: 'recommendations',
+          content: 'Recomendações da Semana',
+        }
+        break
+      case 'referral_program':
+        newBlock = {
+          id: newId,
+          type: 'referral_program',
+          content: 'Programa de Encaminhamento',
+        }
+        break
+      case 'image':
+        newBlock = {
+          id: newId,
+          type: 'image',
+          content: 'https://img.usecurling.com/p/800/400?q=newsletter',
+          meta: { url: 'https://img.usecurling.com/p/800/400?q=newsletter' },
+        }
+        break
+      case 'file':
+        newBlock = {
+          id: newId,
+          type: 'file',
+          content: 'Material_Complementar_Edicao.pdf',
+        }
+        break
+      case 'code':
+        newBlock = {
+          id: newId,
+          type: 'code',
+          content: '// Bloco de código\nconsole.log("beehiiv editor ativo");',
+        }
+        break
+      case 'paragraph':
+      default:
+        newBlock = {
+          id: newId,
+          type: 'paragraph',
+          content:
+            'Novo parágrafo editável. Selecione para ajustar tipografia e espaçamento à direita.',
+          styles: { ...paragraphStyles },
+        }
+        break
+    }
+
+    setBlocks((prev) => {
+      const idx = slashInsertIndex !== null ? slashInsertIndex : prev.length
+      const next = [...prev]
+      next.splice(idx, 0, newBlock)
+      return next
+    })
+    setSelectedBlockId(newId)
+    setStyleTab('paragraph')
+    setSlashMenuOpen(false)
+    setSlashInsertIndex(null)
+    toast.success(`Bloco inserido com sucesso!`)
+  }
+
+  // Operações do Menu de Contexto do Bloco
+  const handleGroupSection = (blockId: string) => {
+    setBlocks((prev) =>
+      prev.map((b) => (b.id === blockId ? { ...b, sectionId: `section-${Date.now()}` } : b)),
+    )
+    toast.success('Bloco agrupado na seção!')
+  }
+
+  const handleAddComment = (blockId: string, comment: string) => {
+    setBlocks((prev) => prev.map((b) => (b.id === blockId ? { ...b, comment } : b)))
+  }
+
+  const handleApplyStylePreset = (blockId: string, patch: Partial<CentralParagraphStyles>) => {
+    setBlocks((prev) =>
+      prev.map((b) => (b.id === blockId ? { ...b, styles: { ...(b.styles || {}), ...patch } } : b)),
+    )
+    toast.success('Estilo predefinido aplicado ao bloco!')
+  }
+
+  const handleSetVisibility = (blockId: string, visibility: CentralBlock['visibility']) => {
+    setBlocks((prev) => prev.map((b) => (b.id === blockId ? { ...b, visibility } : b)))
+  }
+
+  const handleSetAnchor = (blockId: string, anchor: string) => {
+    setBlocks((prev) => prev.map((b) => (b.id === blockId ? { ...b, anchor } : b)))
+  }
+
+  const handleResetFormatting = (blockId: string) => {
+    setBlocks((prev) =>
+      prev.map((b) => (b.id === blockId ? { ...b, styles: { ...DEFAULT_PARAGRAPH_STYLES } } : b)),
+    )
+    toast.info('Formatação de texto redefinida para o padrão.')
+  }
+
+  const handleDuplicateBlock = (blockId: string) => {
+    const target = blocks.find((b) => b.id === blockId)
+    if (!target) return
+    const duplicated: CentralBlock = {
+      ...target,
+      id: `block-${Date.now()}`,
+      content: target.content ? `${target.content} (cópia)` : '',
+    }
+    const idx = blocks.findIndex((b) => b.id === blockId)
+    const next = [...blocks]
+    next.splice(idx + 1, 0, duplicated)
+    setBlocks(next)
+    setSelectedBlockId(duplicated.id)
+    toast.success('Bloco duplicado!')
+  }
+
+  const handleCopyToClipboard = (blockId: string) => {
+    const target = blocks.find((b) => b.id === blockId)
+    if (target?.content) {
+      navigator.clipboard.writeText(target.content)
+      toast.success('Conteúdo copiado para a área de transferência!')
+    }
+  }
+
+  const handleDeleteBlock = (blockId: string) => {
+    setBlocks((prev) => prev.filter((b) => b.id !== blockId))
+    if (selectedBlockId === blockId) {
+      setSelectedBlockId(null)
+    }
+    toast.info('Bloco removido.')
   }
 
   // Salvar no PocketBase
@@ -181,13 +482,17 @@ export default function CentralPostAdvancedEditor() {
         ...post,
         id: post.id || (id !== 'novo' ? id : undefined),
         status: statusOverride || post.status || 'rascunho',
+        advanced_styles: {
+          ...currentStyles,
+          blocks,
+        },
       }
       const saved = await saveCentralPost(toSave)
       setPost(saved)
       toast.success(
         statusOverride === 'publicado'
           ? 'Post publicado com sucesso!'
-          : 'Alterações salvas com sucesso!',
+          : 'Alterações e blocos salvos com sucesso!',
       )
       if (id === 'novo' && saved.id) {
         navigate(`/comunidade/central/posts/${saved.id}/editor`, { replace: true })
@@ -209,7 +514,7 @@ export default function CentralPostAdvancedEditor() {
   return (
     <div className="min-h-screen bg-[#fcfbfe] dark:bg-[#0c0916] text-foreground flex flex-col antialiased">
       {/* ========================================================= */}
-      {/* BARRA SUPERIOR (Fiel à Captura 1) */}
+      {/* BARRA SUPERIOR (Fiel à Captura 1 e 2) */}
       {/* ========================================================= */}
       <header className="sticky top-0 z-40 h-14 border-b border-border/80 bg-background/95 backdrop-blur-md px-4 flex items-center justify-between gap-3 shadow-2xs">
         {/* Lado Esquerdo: Botão "← Saída" + Breadcrumb de Passos */}
@@ -242,14 +547,14 @@ export default function CentralPostAdvancedEditor() {
 
         {/* Centro / Direita: Status, Palavras, Ícones, Pré-visualização, Próximo, Avatar */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Status Badge: Rascunho | Inicializado ● */}
+          {/* Status Badge: Rascunho | Sincronizado / Inicializado */}
           <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-muted/40 text-[11px] font-bold text-muted-foreground">
             <span className="text-foreground font-black capitalize">
               {post.status || 'Rascunho'}
             </span>
             <span>|</span>
             <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-              Inicializado{' '}
+              Sincronizado{' '}
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             </span>
           </div>
@@ -293,6 +598,7 @@ export default function CentralPostAdvancedEditor() {
               size="icon"
               className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
               title="Comentários"
+              onClick={() => toast.info('Visualizador de comentários ativo')}
             >
               <MessageSquare className="h-3.5 w-3.5" />
             </Button>
@@ -300,7 +606,7 @@ export default function CentralPostAdvancedEditor() {
               variant="ghost"
               size="icon"
               className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
-              title="Copiar link"
+              title="Copiar link do editor"
               onClick={() => {
                 navigator.clipboard.writeText(window.location.href)
                 toast.success('Link do editor copiado!')
@@ -399,6 +705,7 @@ export default function CentralPostAdvancedEditor() {
       <div className="flex-1 flex overflow-hidden relative">
         {/* CANVAS ROXO (Cor de fundo configurável ao vivo) */}
         <main
+          ref={editorContainerRef}
           className="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col items-center justify-start transition-colors duration-200 relative min-h-[calc(100vh-56px)]"
           style={{ backgroundColor: currentStyles.canvasBg }}
         >
@@ -450,7 +757,7 @@ export default function CentralPostAdvancedEditor() {
             </div>
           )}
 
-          {/* CARTÃO DO POST — O NÚCLEO DO EDITOR AO VIVO (Captura 1) */}
+          {/* CARTÃO DO POST — O NÚCLEO DO EDITOR AO VIVO (Capturas 1, 2 e 3) */}
           <div
             className={cn(
               'w-full transition-all duration-150 relative shadow-2xl',
@@ -469,11 +776,11 @@ export default function CentralPostAdvancedEditor() {
               fontFamily: currentStyles.fontFamily,
             }}
           >
-            {/* Âncoras Roxas Laterais (Alças de seleção fiéis à captura 1) */}
-            <div className="absolute -left-3 top-1/3 -translate-y-1/2 h-7 w-7 rounded-lg bg-violet-700 text-white flex items-center justify-center shadow-md cursor-grab active:cursor-grabbing">
+            {/* Âncoras Roxas Laterais (Alças de seleção fiéis à captura 1 e 2) */}
+            <div className="absolute -left-3 top-1/4 -translate-y-1/2 h-7 w-7 rounded-lg bg-violet-700 text-white flex items-center justify-center shadow-md cursor-grab active:cursor-grabbing">
               <Anchor className="h-3.5 w-3.5" />
             </div>
-            <div className="absolute -left-3 top-2/3 -translate-y-1/2 h-7 w-7 rounded-lg bg-violet-700 text-white flex items-center justify-center shadow-md cursor-grab active:cursor-grabbing">
+            <div className="absolute -left-3 top-3/4 -translate-y-1/2 h-7 w-7 rounded-lg bg-violet-700 text-white flex items-center justify-center shadow-md cursor-grab active:cursor-grabbing">
               <Anchor className="h-3.5 w-3.5" />
             </div>
 
@@ -542,29 +849,144 @@ export default function CentralPostAdvancedEditor() {
                   </h4>
                 </div>
 
-                {/* Box de Citação / Destaque com Borda Roxa fina */}
-                <div className="rounded-xl border border-violet-400/60 dark:border-violet-600/60 p-4 bg-white/40 dark:bg-black/20 text-xs sm:text-sm italic font-medium leading-relaxed text-foreground">
-                  "Quanto mais você expande os horizontes da sua imaginação, mais descobre que a
-                  verdadeira abundância sempre esteve ao seu alcance."
+                {/* ======================================================= */}
+                {/* LISTA DE BLOCOS DINÂMICOS DO POST COM HANDLE E SLASH */}
+                {/* ======================================================= */}
+                <div className="space-y-3 pt-2">
+                  {blocks.map((b, index) => {
+                    const isSelected = selectedBlockId === b.id
+
+                    return (
+                      <div key={b.id} className="relative group/block transition-all">
+                        {/* HANDLE LATERAL COM OS 6 PONTINHOS (Fiel à Captura 2) */}
+                        <div className="absolute -left-10 top-2 flex items-center gap-1 opacity-0 group-hover/block:opacity-100 transition-opacity">
+                          {/* Botão + rápido para inserir */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSlashInsertIndex(index + 1)
+                              setSlashMenuOpen(true)
+                            }}
+                            className="h-6 w-6 rounded-md bg-white/90 dark:bg-card/90 shadow-sm border border-border flex items-center justify-center text-muted-foreground hover:text-violet-600 hover:bg-violet-50 transition"
+                            title="Inserir bloco abaixo"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+
+                          {/* Handle de 6 pontinhos que abre o MENU DE CONTEXTO DO BLOCO */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelectedBlockId(b.id)
+                              setStyleTab('paragraph')
+                              if (contextMenuBlockId === b.id) {
+                                setContextMenuBlockId(null)
+                              } else {
+                                setContextMenuBlockId(b.id)
+                              }
+                            }}
+                            className={cn(
+                              'h-6 w-6 rounded-md bg-white/90 dark:bg-card/90 shadow-sm border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition cursor-pointer',
+                              contextMenuBlockId === b.id
+                                ? 'bg-violet-600 text-white border-violet-600'
+                                : '',
+                            )}
+                            title="Opções do bloco"
+                          >
+                            <GripVertical className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Renderizador do Bloco Interativo */}
+                        <div
+                          onClick={() => {
+                            setSelectedBlockId(b.id)
+                            setStyleTab('paragraph')
+                          }}
+                        >
+                          <CentralInteractiveBlock
+                            block={b}
+                            isEditing={true}
+                            isSelected={isSelected}
+                            inheritedStyles={paragraphStyles}
+                            onUpdateBlock={(patch) => {
+                              setBlocks((prev) =>
+                                prev.map((item) =>
+                                  item.id === b.id ? { ...item, ...patch } : item,
+                                ),
+                              )
+                            }}
+                            onSelectBlock={() => {
+                              setSelectedBlockId(b.id)
+                              setStyleTab('paragraph')
+                            }}
+                          />
+                        </div>
+
+                        {/* MENU DE CONTEXTO DO BLOCO POPUP (Fiel à Captura 2) */}
+                        {contextMenuBlockId === b.id && (
+                          <div className="absolute left-0 top-8 z-50">
+                            <CentralBlockContextMenu
+                              block={b}
+                              onGroupSection={handleGroupSection}
+                              onAddComment={handleAddComment}
+                              onApplyStylePreset={handleApplyStylePreset}
+                              onSetVisibility={handleSetVisibility}
+                              onSetAnchor={handleSetAnchor}
+                              onResetFormatting={handleResetFormatting}
+                              onDuplicate={handleDuplicateBlock}
+                              onCopyToClipboard={handleCopyToClipboard}
+                              onDelete={handleDeleteBlock}
+                              onClose={() => setContextMenuBlockId(null)}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
 
-                {/* Área de Texto Livre para Redigir o Restante do Post */}
-                <div className="pt-2">
-                  <Textarea
-                    rows={4}
-                    value={post.content_text || ''}
-                    onChange={(e) => {
-                      const text = e.target.value
-                      const words = text.trim() ? text.trim().split(/\s+/).length : 0
-                      setPost({
-                        ...post,
-                        content_text: text,
-                        words_count: words + 600, // soma do template
-                      })
-                    }}
-                    placeholder="Continue digitando o corpo do seu post aqui... O estilo avançado à direita se aplica em tempo real em todo o cartão."
-                    className="rounded-xl bg-white/60 dark:bg-black/30 border border-black/10 dark:border-white/10 text-xs sm:text-sm font-medium resize-y"
-                  />
+                {/* BOTÃO E TRIGGER DO SLASH MENU "/" (Fiel à Captura 3) */}
+                <div className="relative pt-3 border-t border-dashed border-border/80">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSlashInsertIndex(blocks.length)
+                        setSlashMenuOpen(!slashMenuOpen)
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-violet-200 dark:border-violet-800 bg-white/80 dark:bg-card/80 text-violet-700 dark:text-violet-300 font-bold text-xs hover:bg-violet-50 transition shadow-2xs"
+                    >
+                      <span className="font-mono font-black text-sm">/</span>
+                      <span>
+                        Digite '/' para inserir blocos (Enquete, Pesquisa, Embed, Dados...)
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Popover do Slash Menu */}
+                  {slashMenuOpen && (
+                    <div className="absolute left-0 top-12 z-50 animate-in fade-in zoom-in-95">
+                      <div className="p-2 mb-1 bg-white dark:bg-card rounded-xl border border-border shadow-md">
+                        <Input
+                          placeholder="Buscar bloco ou ferramenta..."
+                          value={slashSearch}
+                          onChange={(e) => setSlashSearch(e.target.value)}
+                          className="h-8 text-xs bg-muted/30"
+                          autoFocus
+                        />
+                      </div>
+                      <CentralSlashMenu
+                        searchFilter={slashSearch}
+                        onSelect={handleInsertBlockFromSlash}
+                        onClose={() => {
+                          setSlashMenuOpen(false)
+                          setSlashSearch('')
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -602,7 +1024,7 @@ export default function CentralPostAdvancedEditor() {
         </main>
 
         {/* ========================================================= */}
-        {/* PAINEL DIREITO DE ESTILO AVANÇADO (Fiel à Captura 1) */}
+        {/* PAINEL DIREITO DE ESTILO (Capturas 1 e 2) */}
         {/* ========================================================= */}
         <aside
           className={cn(
@@ -611,346 +1033,396 @@ export default function CentralPostAdvancedEditor() {
           )}
           style={{ height: 'calc(100vh - 56px)' }}
         >
-          {/* Topo do Painel: "Estilo > Post" + Botão de Layout */}
+          {/* Topo do Painel com Breadcrumb Interativo de Estilo */}
           <div className="p-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-black tracking-tight text-foreground">
               <span className="text-muted-foreground">Estilo</span>
               <span className="text-muted-foreground">&gt;</span>
-              <span className="text-violet-600 dark:text-violet-400">Post</span>
+              {styleTab === 'paragraph' ? (
+                <>
+                  <span
+                    onClick={() => setStyleTab('post')}
+                    className="hover:underline cursor-pointer text-muted-foreground"
+                  >
+                    Postagem
+                  </span>
+                  <span className="text-muted-foreground">&gt;</span>
+                  <span className="text-violet-600 dark:text-violet-400">Parágrafo</span>
+                </>
+              ) : (
+                <span className="text-violet-600 dark:text-violet-400">Post</span>
+              )}
             </div>
 
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => handleSave()}
-              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
-              title="Salvar Estilo"
-            >
-              <Save className="h-4 w-4" />
-            </Button>
+            <div className="flex items-center gap-1">
+              {/* Alternar abas Post / Parágrafo */}
+              <Button
+                variant={styleTab === 'paragraph' ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setStyleTab(styleTab === 'paragraph' ? 'post' : 'paragraph')}
+                className={cn(
+                  'h-7 px-2 rounded-lg text-[10px] font-bold',
+                  styleTab === 'paragraph' ? 'bg-violet-600 text-white' : 'text-muted-foreground',
+                )}
+                title="Alternar entre estilo geral do Post e estilo do Parágrafo"
+              >
+                {styleTab === 'paragraph' ? 'Parágrafo' : 'Post'}
+              </Button>
+
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => handleSave()}
+                className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+                title="Salvar Estilo"
+              >
+                <Save className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
 
-          {/* Lista de Grupos Colapsáveis */}
+          {/* Conteúdo do Painel Lateral */}
           <div className="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
-            {/* --------------------------------------------------------- */}
-            {/* GRUPO 1: PREENCHER (Tela, Publicar, Fronteira postal) */}
-            {/* --------------------------------------------------------- */}
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => toggleSection('preencher')}
-                className="w-full flex items-center justify-between font-black text-xs text-foreground uppercase tracking-wider py-1"
-              >
-                <div className="flex items-center gap-2">
-                  <Droplet className="h-3.5 w-3.5 text-violet-600" />
-                  <span>Preencher</span>
-                </div>
-                <ChevronDown
-                  className={cn(
-                    'h-3.5 w-3.5 transition-transform text-muted-foreground',
-                    openSections.preencher ? 'rotate-180' : '',
+            {/* Se aba for PARÁGRAFO (Fiel à Captura 2: Estilo > Postagem > Parágrafo) */}
+            {styleTab === 'paragraph' ? (
+              <CentralParagraphStylePanel
+                styles={paragraphStyles}
+                onChange={updateParagraphStyle}
+                selectedBlockId={selectedBlockId || undefined}
+              />
+            ) : (
+              /* Se aba for POST (Fiel à Captura 1: Estilo > Post) */
+              <>
+                {/* --------------------------------------------------------- */}
+                {/* GRUPO 1: PREENCHER (Tela, Publicar, Fronteira postal) */}
+                {/* --------------------------------------------------------- */}
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSection('preencher')}
+                    className="w-full flex items-center justify-between font-black text-xs text-foreground uppercase tracking-wider py-1"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Droplet className="h-3.5 w-3.5 text-violet-600" />
+                      <span>Preencher</span>
+                    </div>
+                    <ChevronDown
+                      className={cn(
+                        'h-3.5 w-3.5 transition-transform text-muted-foreground',
+                        openSections.preencher ? 'rotate-180' : '',
+                      )}
+                    />
+                  </button>
+
+                  {openSections.preencher && (
+                    <div className="space-y-3 pt-1">
+                      {/* Cor da Tela (Canvas #6B03ED) */}
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-muted-foreground">Tela</span>
+                        <div className="flex items-center gap-2">
+                          <div className="relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-card shadow-2xs">
+                            <input
+                              type="color"
+                              value={currentStyles.canvasBg}
+                              onChange={(e) => updateStyle('canvasBg', e.target.value)}
+                              className="h-4 w-4 rounded cursor-pointer border-0 p-0 bg-transparent"
+                            />
+                            <span className="font-mono text-[11px] font-black uppercase">
+                              {currentStyles.canvasBg}
+                            </span>
+                            <ChevronRight className="h-3 w-3 text-muted-foreground opacity-60" />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Cor do Post / Publicar (#F8EAFF) */}
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-muted-foreground">Publicar</span>
+                        <div className="flex items-center gap-2">
+                          <div className="relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-card shadow-2xs">
+                            <input
+                              type="color"
+                              value={currentStyles.postBg}
+                              onChange={(e) => updateStyle('postBg', e.target.value)}
+                              className="h-4 w-4 rounded cursor-pointer border-0 p-0 bg-transparent"
+                            />
+                            <span className="font-mono text-[11px] font-black uppercase">
+                              {currentStyles.postBg}
+                            </span>
+                            <ChevronRight className="h-3 w-3 text-muted-foreground opacity-60" />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Cor da Fronteira Postal (#6B03ED) */}
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-muted-foreground">Fronteira postal</span>
+                        <div className="flex items-center gap-2">
+                          <div className="relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-card shadow-2xs">
+                            <input
+                              type="color"
+                              value={currentStyles.borderColor}
+                              onChange={(e) => updateStyle('borderColor', e.target.value)}
+                              className="h-4 w-4 rounded cursor-pointer border-0 p-0 bg-transparent"
+                            />
+                            <span className="font-mono text-[11px] font-black uppercase">
+                              {currentStyles.borderColor}
+                            </span>
+                            <ChevronRight className="h-3 w-3 text-muted-foreground opacity-60" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   )}
-                />
-              </button>
-
-              {openSections.preencher && (
-                <div className="space-y-3 pt-1">
-                  {/* Cor da Tela (Canvas #6B03ED) */}
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-muted-foreground">Tela</span>
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-card shadow-2xs">
-                        <input
-                          type="color"
-                          value={currentStyles.canvasBg}
-                          onChange={(e) => updateStyle('canvasBg', e.target.value)}
-                          className="h-4 w-4 rounded cursor-pointer border-0 p-0 bg-transparent"
-                        />
-                        <span className="font-mono text-[11px] font-black uppercase">
-                          {currentStyles.canvasBg}
-                        </span>
-                        <ChevronRight className="h-3 w-3 text-muted-foreground opacity-60" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Cor do Post / Publicar (#F8EAFF) */}
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-muted-foreground">Publicar</span>
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-card shadow-2xs">
-                        <input
-                          type="color"
-                          value={currentStyles.postBg}
-                          onChange={(e) => updateStyle('postBg', e.target.value)}
-                          className="h-4 w-4 rounded cursor-pointer border-0 p-0 bg-transparent"
-                        />
-                        <span className="font-mono text-[11px] font-black uppercase">
-                          {currentStyles.postBg}
-                        </span>
-                        <ChevronRight className="h-3 w-3 text-muted-foreground opacity-60" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Cor da Fronteira Postal (#6B03ED) */}
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-muted-foreground">Fronteira postal</span>
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-card shadow-2xs">
-                        <input
-                          type="color"
-                          value={currentStyles.borderColor}
-                          onChange={(e) => updateStyle('borderColor', e.target.value)}
-                          className="h-4 w-4 rounded cursor-pointer border-0 p-0 bg-transparent"
-                        />
-                        <span className="font-mono text-[11px] font-black uppercase">
-                          {currentStyles.borderColor}
-                        </span>
-                        <ChevronRight className="h-3 w-3 text-muted-foreground opacity-60" />
-                      </div>
-                    </div>
-                  </div>
                 </div>
-              )}
-            </div>
 
-            <div className="h-px bg-border/80" />
+                <div className="h-px bg-border/80" />
 
-            {/* --------------------------------------------------------- */}
-            {/* GRUPO 2: ESPAÇAMENTO (Margem, Acolchoamento 30) */}
-            {/* --------------------------------------------------------- */}
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => toggleSection('espacamento')}
-                className="w-full flex items-center justify-between font-black text-xs text-foreground uppercase tracking-wider py-1"
-              >
-                <div className="flex items-center gap-2">
-                  <Layers className="h-3.5 w-3.5 text-violet-600" />
-                  <span>Espaçamento</span>
-                </div>
-                <ChevronDown
-                  className={cn(
-                    'h-3.5 w-3.5 transition-transform text-muted-foreground',
-                    openSections.espacamento ? 'rotate-180' : '',
-                  )}
-                />
-              </button>
+                {/* --------------------------------------------------------- */}
+                {/* GRUPO 2: ESPAÇAMENTO (Margem, Acolchoamento 30) */}
+                {/* --------------------------------------------------------- */}
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSection('espacamento')}
+                    className="w-full flex items-center justify-between font-black text-xs text-foreground uppercase tracking-wider py-1"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Layers className="h-3.5 w-3.5 text-violet-600" />
+                      <span>Espaçamento</span>
+                    </div>
+                    <ChevronDown
+                      className={cn(
+                        'h-3.5 w-3.5 transition-transform text-muted-foreground',
+                        openSections.espacamento ? 'rotate-180' : '',
+                      )}
+                    />
+                  </button>
 
-              {openSections.espacamento && (
-                <div className="space-y-4 pt-1">
-                  {/* Margem: input + px + botões aplicar 4 lados/individual */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-muted-foreground">Margem</span>
-                      <div className="flex items-center gap-1.5">
-                        <div className="flex items-center border border-border rounded-lg bg-card px-2 py-0.5 shadow-2xs">
-                          <input
-                            type="number"
-                            min={0}
-                            max={120}
-                            value={currentStyles.margin}
-                            onChange={(e) =>
-                              updateStyle('margin', Math.max(0, parseInt(e.target.value) || 0))
-                            }
-                            className="w-10 text-center font-bold text-xs bg-transparent border-0 p-0 focus:outline-none"
-                          />
-                          <span className="text-[10px] text-muted-foreground font-mono">px</span>
+                  {openSections.espacamento && (
+                    <div className="space-y-4 pt-1">
+                      {/* Margem */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-muted-foreground">Margem</span>
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex items-center border border-border rounded-lg bg-card px-2 py-0.5 shadow-2xs">
+                              <input
+                                type="number"
+                                min={0}
+                                max={120}
+                                value={currentStyles.margin}
+                                onChange={(e) =>
+                                  updateStyle('margin', Math.max(0, parseInt(e.target.value) || 0))
+                                }
+                                className="w-10 text-center font-bold text-xs bg-transparent border-0 p-0 focus:outline-none"
+                              />
+                              <span className="text-[10px] text-muted-foreground font-mono">
+                                px
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => updateStyle('marginMode', 'all')}
+                              className={cn(
+                                'p-1.5 rounded-lg border text-muted-foreground transition',
+                                currentStyles.marginMode === 'all'
+                                  ? 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950/60 dark:text-violet-300'
+                                  : 'bg-card border-border hover:bg-muted',
+                              )}
+                              title="Aplicar aos 4 lados"
+                            >
+                              <Square className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateStyle('marginMode', 'individual')}
+                              className={cn(
+                                'p-1.5 rounded-lg border text-muted-foreground transition',
+                                currentStyles.marginMode === 'individual'
+                                  ? 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950/60 dark:text-violet-300'
+                                  : 'bg-card border-border hover:bg-muted',
+                              )}
+                              title="Lados individuais"
+                            >
+                              <Maximize2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Acolchoamento */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-muted-foreground">Acolchoamento</span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => updateStyle('paddingMode', 'all')}
+                              className={cn(
+                                'p-1.5 rounded-lg border text-muted-foreground transition',
+                                currentStyles.paddingMode === 'all'
+                                  ? 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950/60 dark:text-violet-300'
+                                  : 'bg-card border-border hover:bg-muted',
+                              )}
+                            >
+                              <Square className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateStyle('paddingMode', 'vertical')}
+                              className={cn(
+                                'p-1.5 rounded-lg border text-muted-foreground transition',
+                                currentStyles.paddingMode === 'vertical'
+                                  ? 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950/60 dark:text-violet-300'
+                                  : 'bg-card border-border hover:bg-muted',
+                              )}
+                            >
+                              <Maximize2 className="h-3 w-3" />
+                            </button>
+                          </div>
                         </div>
 
-                        {/* Botões de aplicar aos 4 lados / individual */}
-                        <button
-                          type="button"
-                          onClick={() => updateStyle('marginMode', 'all')}
-                          className={cn(
-                            'p-1.5 rounded-lg border text-muted-foreground transition',
-                            currentStyles.marginMode === 'all'
-                              ? 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950/60 dark:text-violet-300'
-                              : 'bg-card border-border hover:bg-muted',
-                          )}
-                          title="Aplicar aos 4 lados"
-                        >
-                          <Square className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateStyle('marginMode', 'individual')}
-                          className={cn(
-                            'p-1.5 rounded-lg border text-muted-foreground transition',
-                            currentStyles.marginMode === 'individual'
-                              ? 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950/60 dark:text-violet-300'
-                              : 'bg-card border-border hover:bg-muted',
-                          )}
-                          title="Lados individuais"
-                        >
-                          <Maximize2 className="h-3 w-3" />
-                        </button>
+                        <div className="flex items-center justify-between border border-border rounded-xl bg-card p-1.5">
+                          <div className="flex items-center gap-1 text-[11px] font-mono text-muted-foreground px-2">
+                            <span>⊤</span>
+                            <span>/</span>
+                            <span>⊥</span>
+                          </div>
+                          <div className="flex items-center gap-1 pr-1">
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={currentStyles.padding}
+                              onChange={(e) =>
+                                updateStyle('padding', Math.max(0, parseInt(e.target.value) || 0))
+                              }
+                              className="w-12 text-center font-black text-xs bg-muted/40 rounded-lg py-1 border-0 focus:outline-none"
+                            />
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
+                </div>
 
-                  {/* Acolchoamento (Padding): controles ⊤/⊥ e valor 30 */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-muted-foreground">Acolchoamento</span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => updateStyle('paddingMode', 'all')}
-                          className={cn(
-                            'p-1.5 rounded-lg border text-muted-foreground transition',
-                            currentStyles.paddingMode === 'all'
-                              ? 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950/60 dark:text-violet-300'
-                              : 'bg-card border-border hover:bg-muted',
-                          )}
-                        >
-                          <Square className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateStyle('paddingMode', 'vertical')}
-                          className={cn(
-                            'p-1.5 rounded-lg border text-muted-foreground transition',
-                            currentStyles.paddingMode === 'vertical'
-                              ? 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950/60 dark:text-violet-300'
-                              : 'bg-card border-border hover:bg-muted',
-                          )}
-                        >
-                          <Maximize2 className="h-3 w-3" />
-                        </button>
-                      </div>
+                <div className="h-px bg-border/80" />
+
+                {/* --------------------------------------------------------- */}
+                {/* GRUPO 3: CONTORNO (Raio do Canto 10px, Largura da borda 0px) */}
+                {/* --------------------------------------------------------- */}
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSection('contorno')}
+                    className="w-full flex items-center justify-between font-black text-xs text-foreground uppercase tracking-wider py-1"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Square className="h-3.5 w-3.5 text-violet-600" />
+                      <span>Contorno</span>
                     </div>
+                    <ChevronDown
+                      className={cn(
+                        'h-3.5 w-3.5 transition-transform text-muted-foreground',
+                        openSections.contorno ? 'rotate-180' : '',
+                      )}
+                    />
+                  </button>
 
-                    {/* Controles de direção superior/inferior */}
-                    <div className="flex items-center justify-between border border-border rounded-xl bg-card p-1.5">
-                      <div className="flex items-center gap-1 text-[11px] font-mono text-muted-foreground px-2">
-                        <span>⊤</span>
-                        <span>/</span>
-                        <span>⊥</span>
-                      </div>
-                      <div className="flex items-center gap-1 pr-1">
+                  {openSections.contorno && (
+                    <div className="space-y-4 pt-1">
+                      {/* Raio do canto */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-muted-foreground">raio do canto</span>
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex items-center border border-border rounded-lg bg-card px-2 py-0.5 shadow-2xs">
+                              <input
+                                type="number"
+                                min={0}
+                                max={60}
+                                value={currentStyles.borderRadius}
+                                onChange={(e) =>
+                                  updateStyle(
+                                    'borderRadius',
+                                    Math.max(0, parseInt(e.target.value) || 0),
+                                  )
+                                }
+                                className="w-10 text-center font-bold text-xs bg-transparent border-0 p-0 focus:outline-none"
+                              />
+                              <span className="text-[10px] text-muted-foreground font-mono">
+                                px
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted"
+                            >
+                              <Square className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
                         <input
-                          type="number"
+                          type="range"
                           min={0}
-                          max={100}
-                          value={currentStyles.padding}
+                          max={40}
+                          value={currentStyles.borderRadius}
                           onChange={(e) =>
-                            updateStyle('padding', Math.max(0, parseInt(e.target.value) || 0))
+                            updateStyle('borderRadius', parseInt(e.target.value) || 0)
                           }
-                          className="w-12 text-center font-black text-xs bg-muted/40 rounded-lg py-1 border-0 focus:outline-none"
+                          className="w-full accent-violet-600"
+                        />
+                      </div>
+
+                      {/* Largura da borda */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-muted-foreground">Largura da borda</span>
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex items-center border border-border rounded-lg bg-card px-2 py-0.5 shadow-2xs">
+                              <input
+                                type="number"
+                                min={0}
+                                max={20}
+                                value={currentStyles.borderWidth}
+                                onChange={(e) =>
+                                  updateStyle(
+                                    'borderWidth',
+                                    Math.max(0, parseInt(e.target.value) || 0),
+                                  )
+                                }
+                                className="w-10 text-center font-bold text-xs bg-transparent border-0 p-0 focus:outline-none"
+                              />
+                              <span className="text-[10px] text-muted-foreground font-mono">
+                                px
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted"
+                            >
+                              <Square className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={12}
+                          value={currentStyles.borderWidth}
+                          onChange={(e) =>
+                            updateStyle('borderWidth', parseInt(e.target.value) || 0)
+                          }
+                          className="w-full accent-violet-600"
                         />
                       </div>
                     </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="h-px bg-border/80" />
-
-            {/* --------------------------------------------------------- */}
-            {/* GRUPO 3: CONTORNO (Raio do Canto 10px, Largura da borda 0px) */}
-            {/* --------------------------------------------------------- */}
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => toggleSection('contorno')}
-                className="w-full flex items-center justify-between font-black text-xs text-foreground uppercase tracking-wider py-1"
-              >
-                <div className="flex items-center gap-2">
-                  <Square className="h-3.5 w-3.5 text-violet-600" />
-                  <span>Contorno</span>
-                </div>
-                <ChevronDown
-                  className={cn(
-                    'h-3.5 w-3.5 transition-transform text-muted-foreground',
-                    openSections.contorno ? 'rotate-180' : '',
                   )}
-                />
-              </button>
-
-              {openSections.contorno && (
-                <div className="space-y-4 pt-1">
-                  {/* Raio do canto: input (10) + slider */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-muted-foreground">raio do canto</span>
-                      <div className="flex items-center gap-1.5">
-                        <div className="flex items-center border border-border rounded-lg bg-card px-2 py-0.5 shadow-2xs">
-                          <input
-                            type="number"
-                            min={0}
-                            max={60}
-                            value={currentStyles.borderRadius}
-                            onChange={(e) =>
-                              updateStyle(
-                                'borderRadius',
-                                Math.max(0, parseInt(e.target.value) || 0),
-                              )
-                            }
-                            className="w-10 text-center font-bold text-xs bg-transparent border-0 p-0 focus:outline-none"
-                          />
-                          <span className="text-[10px] text-muted-foreground font-mono">px</span>
-                        </div>
-                        <button
-                          type="button"
-                          className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted"
-                        >
-                          <Square className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                    {/* Slider */}
-                    <input
-                      type="range"
-                      min={0}
-                      max={40}
-                      value={currentStyles.borderRadius}
-                      onChange={(e) => updateStyle('borderRadius', parseInt(e.target.value) || 0)}
-                      className="w-full accent-violet-600"
-                    />
-                  </div>
-
-                  {/* Largura da borda: input (0) + slider */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-muted-foreground">Largura da borda</span>
-                      <div className="flex items-center gap-1.5">
-                        <div className="flex items-center border border-border rounded-lg bg-card px-2 py-0.5 shadow-2xs">
-                          <input
-                            type="number"
-                            min={0}
-                            max={20}
-                            value={currentStyles.borderWidth}
-                            onChange={(e) =>
-                              updateStyle('borderWidth', Math.max(0, parseInt(e.target.value) || 0))
-                            }
-                            className="w-10 text-center font-bold text-xs bg-transparent border-0 p-0 focus:outline-none"
-                          />
-                          <span className="text-[10px] text-muted-foreground font-mono">px</span>
-                        </div>
-                        <button
-                          type="button"
-                          className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted"
-                        >
-                          <Square className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                    {/* Slider */}
-                    <input
-                      type="range"
-                      min={0}
-                      max={12}
-                      value={currentStyles.borderWidth}
-                      onChange={(e) => updateStyle('borderWidth', parseInt(e.target.value) || 0)}
-                      className="w-full accent-violet-600"
-                    />
-                  </div>
                 </div>
-              )}
-            </div>
+              </>
+            )}
           </div>
 
           {/* Rodapé do Painel de Estilo: Botão Salvar e Status */}

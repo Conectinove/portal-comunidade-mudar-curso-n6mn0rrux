@@ -1,5 +1,23 @@
 import pb from '@/lib/pocketbase/client'
 
+export interface CentralParagraphStyles {
+  fontFamily: string
+  fontWeight: string
+  fontSizePx: number
+  lineHeightEm: number
+  color: string
+  gapPx: number
+}
+
+export const DEFAULT_PARAGRAPH_STYLES: CentralParagraphStyles = {
+  fontFamily: 'Raleway',
+  fontWeight: 'Regular',
+  fontSizePx: 18,
+  lineHeightEm: 1.5,
+  color: '#532299',
+  gapPx: 6,
+}
+
 export interface CentralPostStyles {
   canvasBg: string
   postBg: string
@@ -12,6 +30,41 @@ export interface CentralPostStyles {
   borderWidth: number
   fontFamily?: string
   textColor?: string
+  paragraphStyles?: CentralParagraphStyles
+  blockStyles?: Record<string, Partial<CentralParagraphStyles>>
+}
+
+export type CentralBlockType =
+  | 'paragraph'
+  | 'heading'
+  | 'quote'
+  | 'image'
+  | 'file'
+  | 'code'
+  | 'table'
+  | 'merge_tags'
+  | 'money_tags'
+  | 'subscribe_break'
+  | 'paywall_break'
+  | 'ad_network'
+  | 'products'
+  | 'recommendations'
+  | 'referral_program'
+  | 'embed'
+  | 'poll'
+  | 'survey'
+  | 'section_group'
+
+export interface CentralBlock {
+  id: string
+  type: CentralBlockType
+  content: string
+  meta?: Record<string, any>
+  styles?: Partial<CentralParagraphStyles>
+  sectionId?: string
+  anchor?: string
+  comment?: string
+  visibility?: 'all' | 'subscribers' | 'paid_only' | 'members'
 }
 
 export interface CentralPost {
@@ -34,7 +87,7 @@ export interface CentralPost {
   padding_mode: 'all' | 'vertical' | 'horizontal'
   border_radius_px: number
   border_width_px: number
-  advanced_styles: CentralPostStyles
+  advanced_styles: CentralPostStyles & { blocks?: CentralBlock[] }
   recipients_count?: number
   open_rate?: number
   click_rate?: number
@@ -56,7 +109,47 @@ export const DEFAULT_POST_STYLES: CentralPostStyles = {
   borderWidth: 0,
   fontFamily: 'Inter',
   textColor: '#1f1035',
+  paragraphStyles: DEFAULT_PARAGRAPH_STYLES,
+  blockStyles: {},
 }
+
+export const INITIAL_POST_BLOCKS: CentralBlock[] = [
+  {
+    id: 'block-quote-1',
+    type: 'quote',
+    content:
+      'Quanto mais você expande os horizontes da sua imaginação, mais descobre que a verdadeira abundância sempre esteve ao seu alcance.',
+    meta: {
+      author: 'Author',
+      placeholder: 'Quote...',
+    },
+    styles: {
+      fontFamily: 'Raleway',
+      fontWeight: 'Regular',
+      fontSizePx: 16,
+      lineHeightEm: 1.5,
+      color: '#532299',
+      gapPx: 6,
+    },
+  },
+  {
+    id: 'block-p-1',
+    type: 'paragraph',
+    content:
+      'Você tem dois minutos? Comece suas manhãs com uma DOSE de inspiração carregada de energia nuclear que vai acender o seu dia.',
+    styles: {
+      fontFamily: 'Raleway',
+      fontWeight: 'Regular',
+      fontSizePx: 18,
+      lineHeightEm: 1.5,
+      color: '#532299',
+      gapPx: 6,
+    },
+    meta: {
+      anchor: 'dose-inspiracao',
+    },
+  },
+]
 
 export async function listCentralPosts(filter?: string): Promise<CentralPost[]> {
   try {
@@ -98,8 +191,14 @@ export async function getLatestCentralPost(): Promise<CentralPost | null> {
 export async function saveCentralPost(
   postData: Partial<CentralPost> & { id?: string },
 ): Promise<CentralPost> {
-  const styles: CentralPostStyles = {
+  const styles: CentralPostStyles & { blocks?: CentralBlock[] } = {
     ...DEFAULT_POST_STYLES,
+    paragraphStyles: {
+      ...DEFAULT_PARAGRAPH_STYLES,
+      ...(postData.advanced_styles?.paragraphStyles || {}),
+    },
+    blockStyles: postData.advanced_styles?.blockStyles || {},
+    blocks: postData.advanced_styles?.blocks || [],
     ...(postData.advanced_styles || {}),
     canvasBg:
       postData.canvas_bg_color ||
@@ -183,26 +282,41 @@ export async function deleteCentralPost(id: string): Promise<boolean> {
 }
 
 function mapRecordToPost(rec: any): CentralPost {
-  const styles: CentralPostStyles = {
-    ...DEFAULT_POST_STYLES,
-    ...(typeof rec.advanced_styles === 'object' && rec.advanced_styles !== null
+  const rawAdv =
+    typeof rec.advanced_styles === 'object' && rec.advanced_styles !== null
       ? rec.advanced_styles
-      : {}),
-    canvasBg: rec.canvas_bg_color || DEFAULT_POST_STYLES.canvasBg,
-    postBg: rec.post_bg_color || DEFAULT_POST_STYLES.postBg,
-    borderColor: rec.border_color || DEFAULT_POST_STYLES.borderColor,
-    margin: typeof rec.margin_px === 'number' ? rec.margin_px : DEFAULT_POST_STYLES.margin,
-    marginMode: rec.margin_mode || DEFAULT_POST_STYLES.marginMode,
-    padding: typeof rec.padding_px === 'number' ? rec.padding_px : DEFAULT_POST_STYLES.padding,
-    paddingMode: rec.padding_mode || DEFAULT_POST_STYLES.paddingMode,
+      : {}
+
+  const styles: CentralPostStyles & { blocks?: CentralBlock[] } = {
+    ...DEFAULT_POST_STYLES,
+    paragraphStyles: {
+      ...DEFAULT_PARAGRAPH_STYLES,
+      ...(rawAdv.paragraphStyles || {}),
+    },
+    blockStyles: rawAdv.blockStyles || {},
+    blocks: Array.isArray(rawAdv.blocks) ? rawAdv.blocks : undefined,
+    ...rawAdv,
+    canvasBg: rec.canvas_bg_color || rawAdv.canvasBg || DEFAULT_POST_STYLES.canvasBg,
+    postBg: rec.post_bg_color || rawAdv.postBg || DEFAULT_POST_STYLES.postBg,
+    borderColor: rec.border_color || rawAdv.borderColor || DEFAULT_POST_STYLES.borderColor,
+    margin:
+      typeof rec.margin_px === 'number'
+        ? rec.margin_px
+        : (rawAdv.margin ?? DEFAULT_POST_STYLES.margin),
+    marginMode: rec.margin_mode || rawAdv.marginMode || DEFAULT_POST_STYLES.marginMode,
+    padding:
+      typeof rec.padding_px === 'number'
+        ? rec.padding_px
+        : (rawAdv.padding ?? DEFAULT_POST_STYLES.padding),
+    paddingMode: rec.padding_mode || rawAdv.paddingMode || DEFAULT_POST_STYLES.paddingMode,
     borderRadius:
       typeof rec.border_radius_px === 'number'
         ? rec.border_radius_px
-        : DEFAULT_POST_STYLES.borderRadius,
+        : (rawAdv.borderRadius ?? DEFAULT_POST_STYLES.borderRadius),
     borderWidth:
       typeof rec.border_width_px === 'number'
         ? rec.border_width_px
-        : DEFAULT_POST_STYLES.borderWidth,
+        : (rawAdv.borderWidth ?? DEFAULT_POST_STYLES.borderWidth),
   }
 
   return {
