@@ -176,6 +176,15 @@ export function normalizeUserRole(rawRole?: string | null): UserRole {
 /**
  * Retorna as permissões consolidadas do usuário atual
  */
+/**
+ * Helper para verificar se um usuário possui privilégios de Admin Master
+ */
+export function isMasterAdmin(user: UserRecord | null | undefined): boolean {
+  if (!user) return false
+  if (user.email === 'ronaldoconectinove@gmail.com') return true
+  return normalizeUserRole(user.role) === 'admin_master'
+}
+
 export function getUserPermissions(user: UserRecord | null | undefined) {
   if (!user) {
     return {
@@ -205,7 +214,7 @@ export function getUserPermissions(user: UserRecord | null | undefined) {
   const role: UserRole = isHardcodedMaster ? 'admin_master' : normalizeUserRole(user.role)
   const config = USER_ROLES[role]
 
-  const isAdminMaster = role === 'admin_master'
+  const isAdminMaster = isMasterAdmin(user)
   const isProfessor = role === 'professor' || isAdminMaster
   const isVendedor = role === 'vendedor' || isAdminMaster
   const isPremium = role === 'estudante_premium' || isAdminMaster

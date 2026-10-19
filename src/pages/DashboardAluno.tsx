@@ -53,6 +53,7 @@ import {
   getDashboardAiConfig,
 } from '@/services/dashboardAiService'
 import { DashboardAiSection } from '@/components/dashboard/DashboardAiSection'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import {
   getPushPermission,
   isPushEnabledByUser,
@@ -107,6 +108,13 @@ import type {
 export default function DashboardAluno() {
   const { user } = useAuth()
   const navigate = useNavigate()
+
+  usePageMeta({
+    title: 'Central do Aluno',
+    description:
+      'Acompanhe seu progresso, próximas aulas ao vivo, metas de estudo, recomendações com inteligência artificial e histórico da formação.',
+    canonicalUrl: '/comunidade/dashboard',
+  })
 
   // Estados de dados
   const [lessons, setLessons] = useState<ClassroomLessonRecord[]>([])
