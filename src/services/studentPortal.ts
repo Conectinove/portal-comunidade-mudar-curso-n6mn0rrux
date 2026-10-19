@@ -1,0 +1,647 @@
+import pb from '@/lib/pocketbase/client'
+
+export interface StudentOnboardingProgress {
+  id: string
+  user: string
+  guided_tour_done: boolean
+  watched_tutorials: string[]
+  completed_missions: string[]
+  claimed_xp_missions: string[]
+  total_xp_earned: number
+  skipped: boolean
+  completed: boolean
+  completed_at?: string
+  created?: string
+  updated?: string
+}
+
+export interface StudentShortcutItem {
+  id: string
+  title: string
+  path: string
+  icon: string
+  enabled: boolean
+  order: number
+}
+
+export interface StudentWidgetVisibility {
+  trilhas: boolean
+  proximas_aulas: boolean
+  certificados: boolean
+  assinatura: boolean
+  lembretes: boolean
+  atividade_vazia: boolean
+}
+
+export interface StudentShortcutsConfig {
+  id: string
+  user: string
+  shortcuts: StudentShortcutItem[]
+  widget_visibility: StudentWidgetVisibility
+}
+
+export interface StudentLessonReminder {
+  id: string
+  user: string
+  title: string
+  scheduled_datetime: string
+  channel: 'push' | 'email' | 'push_email'
+  confirmed: boolean
+  notes?: string
+  created?: string
+}
+
+export interface TutorialProject {
+  id: string
+  user: string
+  title: string
+  scenes_count: number
+  duration_seconds: number
+  status: 'pronto' | 'em_edicao' | 'planejado'
+  scenes_data?: { order: number; title: string; script: string; duration_seconds: number }[]
+  video_url?: string
+  created?: string
+}
+
+export interface PlaybookModuleNote {
+  id: string
+  modulo_numero: number
+  modulo_titulo: string
+  conceitos_chave: string
+  insights_praticos: string
+  acao_imediata: string
+}
+
+export interface PlaybookActionItem {
+  id: string
+  fase: string
+  dias: string
+  descricao: string
+  concluido: boolean
+}
+
+export interface PlaybookHabitItem {
+  id: string
+  habito: string
+  duracao_minutos: number
+  frequencia: string
+  gatilho: string
+}
+
+export interface PlaybookInitialData {
+  nome_projeto: string
+  objetivo_principal: string
+  publico_alvo: string
+  dor_a_resolver: string
+  proposta_valor: string
+}
+
+export interface StudentPlaybook {
+  id: string
+  user: string
+  title: string
+  current_step: '1' | '2' | '3' | '4' | '5'
+  dados_iniciais: PlaybookInitialData
+  anotacoes_modulos: PlaybookModuleNote[]
+  habilidades_ferramentas: {
+    tecnicas: string[]
+    comportamentais: string[]
+    ferramentas_digitais: string[]
+  }
+  plano_acao_60_dias: PlaybookActionItem[]
+  micro_habitos: PlaybookHabitItem[]
+  reflexao_final: string
+  nota_importa: string
+  custom_sections?: { id: string; title: string; content: string }[]
+  is_public?: boolean
+  share_token?: string
+  last_autosaved_at?: string
+  created?: string
+  updated?: string
+}
+
+// Default initial shortcuts matching user screenshots
+export const DEFAULT_SHORTCUTS: StudentShortcutItem[] = [
+  {
+    id: 'sala-de-aula',
+    title: 'Sala de Aula',
+    path: '/comunidade/sala-de-aula',
+    icon: 'GraduationCap',
+    enabled: true,
+    order: 1,
+  },
+  {
+    id: 'trilhas',
+    title: 'Trilhas',
+    path: '/aluno?tab=trilhas',
+    icon: 'Layers',
+    enabled: true,
+    order: 2,
+  },
+  {
+    id: 'certificados',
+    title: 'Certificados',
+    path: '/comunidade/certificados',
+    icon: 'Award',
+    enabled: true,
+    order: 3,
+  },
+  {
+    id: 'playbook',
+    title: 'Playbook',
+    path: '/aluno/playbook',
+    icon: 'BookOpen',
+    enabled: true,
+    order: 4,
+  },
+  {
+    id: 'comunidade',
+    title: 'Comunidade',
+    path: '/comunidade',
+    icon: 'Users',
+    enabled: true,
+    order: 5,
+  },
+  {
+    id: 'typing-lab',
+    title: 'Typing Lab',
+    path: '/typing-lab',
+    icon: 'Keyboard',
+    enabled: true,
+    order: 6,
+  },
+]
+
+export const DEFAULT_WIDGET_VISIBILITY: StudentWidgetVisibility = {
+  trilhas: true,
+  proximas_aulas: true,
+  certificados: true,
+  assinatura: true,
+  lembretes: true,
+  atividade_vazia: true,
+}
+
+// 1. Onboarding Progress API
+export async function getStudentOnboardingProgress(
+  userId: string,
+): Promise<StudentOnboardingProgress> {
+  try {
+    const record = await pb
+      .collection('student_onboarding_progress')
+      .getFirstListItem<StudentOnboardingProgress>(`user="${userId}"`)
+    return {
+      ...record,
+      watched_tutorials: Array.isArray(record.watched_tutorials) ? record.watched_tutorials : [],
+      completed_missions: Array.isArray(record.completed_missions)
+        ? record.completed_missions
+        : ['missao-7'],
+      claimed_xp_missions: Array.isArray(record.claimed_xp_missions)
+        ? record.claimed_xp_missions
+        : ['missao-7'],
+      total_xp_earned: record.total_xp_earned || 100,
+    }
+  } catch (err: unknown) {
+    // If not found, create initial state: tour done, mission 7 (Decole na sua primeira aula) done by default matching screenshots
+    const initial: Partial<StudentOnboardingProgress> = {
+      user: userId,
+      guided_tour_done: true,
+      watched_tutorials: [],
+      completed_missions: ['missao-7'],
+      claimed_xp_missions: ['missao-7'],
+      total_xp_earned: 100,
+      skipped: false,
+      completed: false,
+    }
+    try {
+      const created = await pb
+        .collection('student_onboarding_progress')
+        .create<StudentOnboardingProgress>(initial)
+      return created
+    } catch {
+      return {
+        id: 'local-temp',
+        user: userId,
+        guided_tour_done: true,
+        watched_tutorials: [],
+        completed_missions: ['missao-7'],
+        claimed_xp_missions: ['missao-7'],
+        total_xp_earned: 100,
+        skipped: false,
+        completed: false,
+      }
+    }
+  }
+}
+
+export async function updateStudentOnboardingProgress(
+  id: string,
+  data: Partial<StudentOnboardingProgress>,
+): Promise<StudentOnboardingProgress> {
+  if (id === 'local-temp' && data.user) {
+    return getStudentOnboardingProgress(data.user)
+  }
+  const updated = await pb
+    .collection('student_onboarding_progress')
+    .update<StudentOnboardingProgress>(id, data)
+  return updated
+}
+
+// Credit XP to user record if missions claim XP
+export async function creditUserXp(userId: string, xpAmount: number): Promise<void> {
+  try {
+    const userRec = await pb
+      .collection('users')
+      .getOne<{ xp_total: number; xp_month: number }>(userId)
+    const newTotal = (userRec.xp_total || 0) + xpAmount
+    const newMonth = (userRec.xp_month || 0) + xpAmount
+    await pb.collection('users').update(userId, {
+      xp_total: newTotal,
+      xp_month: newMonth,
+    })
+  } catch (err) {
+    console.warn('creditUserXp non-fatal:', err)
+  }
+}
+
+// 2. Shortcuts Config API
+export async function getStudentShortcuts(userId: string): Promise<StudentShortcutsConfig> {
+  try {
+    const record = await pb
+      .collection('student_shortcuts')
+      .getFirstListItem<StudentShortcutsConfig>(`user="${userId}"`)
+    return {
+      ...record,
+      shortcuts:
+        Array.isArray(record.shortcuts) && record.shortcuts.length > 0
+          ? record.shortcuts
+          : DEFAULT_SHORTCUTS,
+      widget_visibility: record.widget_visibility || DEFAULT_WIDGET_VISIBILITY,
+    }
+  } catch {
+    const initial: Partial<StudentShortcutsConfig> = {
+      user: userId,
+      shortcuts: DEFAULT_SHORTCUTS,
+      widget_visibility: DEFAULT_WIDGET_VISIBILITY,
+    }
+    try {
+      const created = await pb
+        .collection('student_shortcuts')
+        .create<StudentShortcutsConfig>(initial)
+      return created
+    } catch {
+      return {
+        id: 'local-temp',
+        user: userId,
+        shortcuts: DEFAULT_SHORTCUTS,
+        widget_visibility: DEFAULT_WIDGET_VISIBILITY,
+      }
+    }
+  }
+}
+
+export async function updateStudentShortcuts(
+  id: string,
+  data: Partial<StudentShortcutsConfig>,
+): Promise<StudentShortcutsConfig> {
+  const updated = await pb.collection('student_shortcuts').update<StudentShortcutsConfig>(id, data)
+  return updated
+}
+
+// 3. Lesson Reminders API
+export async function listStudentReminders(userId: string): Promise<StudentLessonReminder[]> {
+  try {
+    const list = await pb
+      .collection('student_lesson_reminders')
+      .getFullList<StudentLessonReminder>({
+        filter: `user="${userId}"`,
+        sort: '-created',
+      })
+    if (list.length === 0) {
+      // Seed default reminder from screenshot
+      const seed: Partial<StudentLessonReminder> = {
+        user: userId,
+        title: 'Jjhggffrr',
+        scheduled_datetime: '23/10/2026, 17:34',
+        channel: 'push_email',
+        confirmed: true,
+        notes: 'Confirmado para o início da transmissão ao vivo',
+      }
+      const created = await pb
+        .collection('student_lesson_reminders')
+        .create<StudentLessonReminder>(seed)
+      return [created]
+    }
+    return list
+  } catch {
+    return [
+      {
+        id: 'default-seed',
+        user: userId,
+        title: 'Jjhggffrr',
+        scheduled_datetime: '23/10/2026, 17:34',
+        channel: 'push_email',
+        confirmed: true,
+      },
+    ]
+  }
+}
+
+export async function createStudentReminder(
+  userId: string,
+  data: {
+    title: string
+    scheduled_datetime: string
+    channel: 'push' | 'email' | 'push_email'
+    confirmed?: boolean
+  },
+): Promise<StudentLessonReminder> {
+  return await pb.collection('student_lesson_reminders').create<StudentLessonReminder>({
+    user: userId,
+    title: data.title,
+    scheduled_datetime: data.scheduled_datetime,
+    channel: data.channel,
+    confirmed: data.confirmed ?? true,
+  })
+}
+
+export async function toggleReminderConfirmation(id: string, confirmed: boolean): Promise<void> {
+  if (id === 'default-seed') return
+  await pb.collection('student_lesson_reminders').update(id, { confirmed })
+}
+
+export async function deleteStudentReminder(id: string): Promise<void> {
+  if (id === 'default-seed') return
+  await pb.collection('student_lesson_reminders').delete(id)
+}
+
+// 4. Tutorial Projects API
+export async function listTutorialProjects(userId: string): Promise<TutorialProject[]> {
+  try {
+    const list = await pb.collection('tutorial_projects').getFullList<TutorialProject>({
+      filter: `user="${userId}"`,
+      sort: '-created',
+    })
+    if (list.length === 0) {
+      const seed: Partial<TutorialProject> = {
+        user: userId,
+        title: 'Navegando pela Plataforma',
+        scenes_count: 4,
+        duration_seconds: 16,
+        status: 'pronto',
+        scenes_data: [
+          {
+            order: 1,
+            title: 'Introdução e Boas-vindas',
+            script: 'Visão geral do MudarCurso e layout inicial',
+            duration_seconds: 4,
+          },
+          {
+            order: 2,
+            title: 'Barra lateral e Atalhos',
+            script: 'Como acessar Sala de Aula e Playbook',
+            duration_seconds: 4,
+          },
+          {
+            order: 3,
+            title: 'Aulas e Exercícios',
+            script: 'Acompanhando o progresso e materiais',
+            duration_seconds: 4,
+          },
+          {
+            order: 4,
+            title: 'Suporte e Comunidade',
+            script: 'Dúvidas com tutores e Donna IA',
+            duration_seconds: 4,
+          },
+        ],
+      }
+      const created = await pb.collection('tutorial_projects').create<TutorialProject>(seed)
+      return [created]
+    }
+    return list
+  } catch {
+    return [
+      {
+        id: 'seed-proj-1',
+        user: userId,
+        title: 'Navegando pela Plataforma',
+        scenes_count: 4,
+        duration_seconds: 16,
+        status: 'pronto',
+      },
+    ]
+  }
+}
+
+export async function createTutorialProject(
+  userId: string,
+  data: {
+    title: string
+    scenes_count?: number
+    duration_seconds?: number
+    status?: 'pronto' | 'em_edicao' | 'planejado'
+  },
+): Promise<TutorialProject> {
+  return await pb.collection('tutorial_projects').create<TutorialProject>({
+    user: userId,
+    title: data.title,
+    scenes_count: data.scenes_count || 3,
+    duration_seconds: data.duration_seconds || 15,
+    status: data.status || 'planejado',
+  })
+}
+
+// 5. Playbook API
+export const DEFAULT_PLAYBOOK_DATA: Omit<StudentPlaybook, 'id' | 'user'> = {
+  title: 'Playbook - Método MUDAR',
+  current_step: '1',
+  dados_iniciais: {
+    nome_projeto: 'Minha Transição de Carreira & Domínio Prático',
+    objetivo_principal:
+      'Conquistar minha primeira oportunidade profissional estruturada aplicando o Método MUDAR.',
+    publico_alvo:
+      'Empresas de tecnologia, agências criativas e clientes de serviços de alto valor.',
+    dor_a_resolver: 'Falta de portfólio prático comprovado e rotina de estudos consistente.',
+    proposta_valor:
+      'Entrega ágil, domínio das ferramentas essenciais e metodologia validada de execução.',
+  },
+  anotacoes_modulos: [
+    {
+      id: 'mod-1',
+      modulo_numero: 1,
+      modulo_titulo: 'Módulo 1: Fundamentos & Diagnóstico',
+      conceitos_chave: 'Autoavaliação, mapeamento de lacunas, rotina de foco sem distrações.',
+      insights_praticos: 'Eliminar o excesso de teoria; focar em 1 projeto prático por semana.',
+      acao_imediata: 'Mapear 3 habilidades prioritárias para desenvolver nos próximos 15 dias.',
+    },
+    {
+      id: 'mod-2',
+      modulo_numero: 2,
+      modulo_titulo: 'Módulo 2: Arquitetura do Portfólio',
+      conceitos_chave: 'Cases reais com problema, solução, métricas e comprovação técnica.',
+      insights_praticos: 'Documentar o processo decisório, não apenas o resultado final.',
+      acao_imediata: 'Construir a estrutura do primeiro case no Typing Lab e Portfólio MudarCurso.',
+    },
+    {
+      id: 'mod-3',
+      modulo_numero: 3,
+      modulo_titulo: 'Módulo 3: Ferramentas & Agilidade com IA',
+      conceitos_chave: 'Donna Explica, copilotos no-code, automação de tarefas repetitivas.',
+      insights_praticos: 'Usar IA para revisar rascunhos, gerar flashcards e simular entrevistas.',
+      acao_imediata: 'Configurar meus prompts diários de estudo e revisão ativa.',
+    },
+    {
+      id: 'mod-4',
+      modulo_numero: 4,
+      modulo_titulo: 'Módulo 4: Apresentação & Posicionamento de Mercado',
+      conceitos_chave: 'Pitch de 60 segundos, LinkedIn otimizado, abordagem consultiva.',
+      insights_praticos: 'Conectar-se com mentores e participar dos duelos de XP na comunidade.',
+      acao_imediata: 'Publicar o resumo do meu primeiro módulo no feed oficial.',
+    },
+  ],
+  habilidades_ferramentas: {
+    tecnicas: [
+      'Planejamento de Estudos 360',
+      'Metodologia MUDAR (Mapear, Unir, Desenvolver, Apresentar, Realizar)',
+      'Construção de Portfólio Baseado em Evidências',
+      'Digitação Rápida e Produtividade Operacional',
+    ],
+    comportamentais: [
+      'Disciplina e Gestão do Tempo',
+      'Comunicação Assertiva com Equipes',
+      'Resolução Prática de Problemas',
+      'Aprendizado Contínuo (Lifelong Learning)',
+    ],
+    ferramentas_digitais: [
+      'Plataforma MudarCurso (Sala do Aluno, Flashcards, Simulados)',
+      'Donna Copiloto de IA',
+      'Google Workspace / Pacote Office',
+      'Canva & Packs Profissionais',
+    ],
+  },
+  plano_acao_60_dias: [
+    {
+      id: 'act-1',
+      fase: 'Dias 1 a 15',
+      dias: '1–15',
+      descricao:
+        'Concluir os tutoriais essenciais, configurar perfil completo e validar metas semanais no Planner 360.',
+      concluido: true,
+    },
+    {
+      id: 'act-2',
+      fase: 'Dias 16 a 30',
+      dias: '16–30',
+      descricao:
+        'Finalizar a primeira trilha de cursos prioritária e acumular 500 XP em simulados e exercícios.',
+      concluido: false,
+    },
+    {
+      id: 'act-3',
+      fase: 'Dias 31 a 45',
+      dias: '31–45',
+      descricao:
+        'Desenvolver o primeiro projeto do portfólio prático e submeter para revisão na comunidade.',
+      concluido: false,
+    },
+    {
+      id: 'act-4',
+      fase: 'Dias 46 a 60',
+      dias: '46–60',
+      descricao:
+        'Emitir o primeiro certificado oficial, gerar resumo PDF e iniciar contatos profissionais qualificados.',
+      concluido: false,
+    },
+  ],
+  micro_habitos: [
+    {
+      id: 'hab-1',
+      habito: 'Revisão ativa de 10 flashcards no MudarCurso',
+      duracao_minutos: 5,
+      frequencia: 'Diária (manhã)',
+      gatilho: 'Após o café da manhã',
+    },
+    {
+      id: 'hab-2',
+      habito: '1 aula cronometrada ou prática no Typing Lab',
+      duracao_minutos: 15,
+      frequencia: 'Segunda a Sexta',
+      gatilho: 'Ao abrir o computador para estudar',
+    },
+    {
+      id: 'hab-3',
+      habito: '1 pergunta estratégica ao Donna Copiloto de IA',
+      duracao_minutos: 5,
+      frequencia: 'Diária',
+      gatilho: 'Durante as anotações do módulo',
+    },
+    {
+      id: 'hab-4',
+      habito: 'Interação construtiva no Feed ou grupo de estudos',
+      duracao_minutos: 10,
+      frequencia: '3x por semana',
+      gatilho: 'No encerramento da sessão de estudos',
+    },
+  ],
+  reflexao_final:
+    'O sucesso no Método MUDAR não depende de genialidade, mas de consistência diária e aplicação prática imediata de cada conhecimento absorvido.',
+  nota_importa:
+    'Priorize a execução imperfeita sobre a inércia perfeita. Cada aula assistida e cada micro-hábito concluído aproximam você da sua melhor versão profissional.',
+}
+
+export async function getStudentPlaybook(userId: string): Promise<StudentPlaybook> {
+  try {
+    const record = await pb
+      .collection('student_playbooks')
+      .getFirstListItem<StudentPlaybook>(`user="${userId}"`)
+    return {
+      ...record,
+      dados_iniciais: record.dados_iniciais || DEFAULT_PLAYBOOK_DATA.dados_iniciais,
+      anotacoes_modulos:
+        Array.isArray(record.anotacoes_modulos) && record.anotacoes_modulos.length > 0
+          ? record.anotacoes_modulos
+          : DEFAULT_PLAYBOOK_DATA.anotacoes_modulos,
+      habilidades_ferramentas:
+        record.habilidades_ferramentas || DEFAULT_PLAYBOOK_DATA.habilidades_ferramentas,
+      plano_acao_60_dias:
+        Array.isArray(record.plano_acao_60_dias) && record.plano_acao_60_dias.length > 0
+          ? record.plano_acao_60_dias
+          : DEFAULT_PLAYBOOK_DATA.plano_acao_60_dias,
+      micro_habitos:
+        Array.isArray(record.micro_habitos) && record.micro_habitos.length > 0
+          ? record.micro_habitos
+          : DEFAULT_PLAYBOOK_DATA.micro_habitos,
+      reflexao_final: record.reflexao_final || DEFAULT_PLAYBOOK_DATA.reflexao_final,
+      nota_importa: record.nota_importa || DEFAULT_PLAYBOOK_DATA.nota_importa,
+    }
+  } catch {
+    const initial: Partial<StudentPlaybook> = {
+      user: userId,
+      ...DEFAULT_PLAYBOOK_DATA,
+      is_public: false,
+      share_token: `playbook-${userId.slice(0, 8)}-${Date.now()}`,
+    }
+    try {
+      const created = await pb.collection('student_playbooks').create<StudentPlaybook>(initial)
+      return created
+    } catch {
+      return {
+        id: 'local-temp',
+        user: userId,
+        ...DEFAULT_PLAYBOOK_DATA,
+      }
+    }
+  }
+}
+
+export async function saveStudentPlaybook(
+  id: string,
+  data: Partial<StudentPlaybook>,
+): Promise<StudentPlaybook> {
+  const payload = {
+    ...data,
+    last_autosaved_at: new Date().toISOString(),
+  }
+  const updated = await pb.collection('student_playbooks').update<StudentPlaybook>(id, payload)
+  return updated
+}

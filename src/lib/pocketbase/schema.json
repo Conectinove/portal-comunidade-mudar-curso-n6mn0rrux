@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-19T08:03:07.455Z",
+  "generatedAt": "2026-10-19T08:26:14.715Z",
   "collections": [
     {
       "name": "users",
@@ -10802,6 +10802,390 @@
         "CREATE INDEX idx_user_post_history_user ON user_post_history (user)",
         "CREATE INDEX idx_user_post_history_post ON user_post_history (post)"
       ]
+    },
+    {
+      "name": "student_onboarding_progress",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "guided_tour_done",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "watched_tutorials",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed_missions",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "claimed_xp_missions",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_xp_earned",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "skipped",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_student_onboarding_user ON student_onboarding_progress (user)"
+      ]
+    },
+    {
+      "name": "student_shortcuts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "shortcuts",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "widget_visibility",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_student_shortcuts_user ON student_shortcuts (user)"]
+    },
+    {
+      "name": "student_lesson_reminders",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "scheduled_datetime",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "channel",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["push", "email", "push_email"]
+        },
+        {
+          "name": "confirmed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_student_reminders_user ON student_lesson_reminders (user)"]
+    },
+    {
+      "name": "tutorial_projects",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "scenes_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duration_seconds",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["pronto", "em_edicao", "planejado"]
+        },
+        {
+          "name": "scenes_data",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "video_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_tutorial_projects_user ON tutorial_projects (user)"]
+    },
+    {
+      "name": "student_playbooks",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (user = @request.auth.id || is_public = true)",
+        "view": "@request.auth.id != '' && (user = @request.auth.id || is_public = true)",
+        "create": "@request.auth.id != '' && @request.body.user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "current_step",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["1", "2", "3", "4", "5"]
+        },
+        {
+          "name": "dados_iniciais",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "anotacoes_modulos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "habilidades_ferramentas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "plano_acao_60_dias",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "micro_habitos",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reflexao_final",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nota_importa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "custom_sections",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_public",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "share_token",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_autosaved_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_student_playbook_user ON student_playbooks (user)"]
     }
   ]
 }

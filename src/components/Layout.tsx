@@ -80,6 +80,9 @@ type NavItem = {
 }
 
 const navItems: NavItem[] = [
+  { label: 'Sala do Aluno', path: '/aluno', icon: GraduationCap },
+  { label: 'Playbook', path: '/aluno/playbook', icon: BookOpen },
+  { label: 'Primeiros Passos', path: '/aluno/onboarding', icon: Sparkles },
   { label: 'Central do Aluno', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Comunidade', path: '/comunidade', icon: Home, exact: true },
   { label: 'Matrículas', path: '/gestao?tab=matriculas', icon: GraduationCap },
@@ -102,10 +105,10 @@ const navItems: NavItem[] = [
 ]
 
 const mobileItems = [
-  { label: 'Central', path: '/dashboard', icon: LayoutDashboard },
+  { label: 'Sala Aluno', path: '/aluno', icon: GraduationCap },
+  { label: 'Playbook', path: '/aluno/playbook', icon: BookOpen },
   { label: 'Início', path: '/comunidade', icon: Home, exact: true },
-  { label: 'Aulas', path: '/comunidade/sala-de-aula', icon: GraduationCap },
-  { label: 'Simulado', path: '/comunidade/simulado', icon: Zap },
+  { label: 'Aulas', path: '/comunidade/sala-de-aula', icon: Layers },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
 ]
 
@@ -304,6 +307,9 @@ export default function Layout() {
 
   const quickActions = user
     ? [
+        { label: 'Sala do Aluno (MudarCurso)', icon: GraduationCap, path: '/aluno' },
+        { label: 'Playbook - Método MUDAR', icon: BookOpen, path: '/aluno/playbook' },
+        { label: 'Primeiros Passos (Onboarding)', icon: Sparkles, path: '/aluno/onboarding' },
         { label: 'Central do Aluno', icon: LayoutDashboard, path: '/dashboard' },
         { label: 'Vendas & CRM (Conversão)', icon: Store, path: '/gestao?tab=portal-vendas' },
         { label: 'Painel do Consultor', icon: Briefcase, path: '/consultor' },
@@ -543,7 +549,28 @@ export default function Layout() {
                       </small>
                     </div>
                     <Link
+                      className="popover-menu-item text-violet-600 dark:text-violet-400 font-black"
+                      to="/aluno"
+                    >
+                      <GraduationCap className="h-4 w-4 text-violet-600" />
+                      Sala do Aluno
+                    </Link>
+                    <Link
                       className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                      to="/aluno/playbook"
+                    >
+                      <BookOpen className="h-4 w-4 text-violet-600" />
+                      Playbook Método MUDAR
+                    </Link>
+                    <Link
+                      className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                      to="/aluno/onboarding"
+                    >
+                      <Sparkles className="h-4 w-4 text-violet-600" />
+                      Primeiros Passos
+                    </Link>
+                    <Link
+                      className="popover-menu-item text-muted-foreground font-extrabold"
                       to="/dashboard"
                     >
                       <LayoutDashboard className="h-4 w-4" />

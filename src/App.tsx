@@ -117,6 +117,9 @@ function RouteTitleManager() {
     else if (path === '/comunidade/admin' || path.startsWith('/admin/marketing-seo'))
       pageTitle = `Marketing & SEO · Painel Administrativo · ${brand}`
     else if (path === '/typing-lab') pageTitle = `Laboratório Prático de Digitação · ${brand}`
+    else if (path === '/aluno/onboarding') pageTitle = `Primeiros Passos · Onboarding · ${brand}`
+    else if (path === '/aluno/playbook') pageTitle = `Playbook · Método MUDAR · ${brand}`
+    else if (path === '/aluno' || path.startsWith('/aluno')) pageTitle = `Sala do Aluno · ${brand}`
 
     document.title = pageTitle
   }, [location.pathname])
@@ -137,6 +140,9 @@ const CentralPostsList = lazy(() => import('@/pages/CentralPostsList'))
 const CentralPostAdvancedEditor = lazy(() => import('@/pages/CentralPostAdvancedEditor'))
 const CentralPlaceholderPage = lazy(() => import('@/pages/CentralPlaceholderPage'))
 const ConsultorPage = lazy(() => import('@/pages/Consultor'))
+const StudentOnboarding = lazy(() => import('@/pages/StudentOnboarding'))
+const StudentPortal = lazy(() => import('@/pages/StudentPortal'))
+const StudentPlaybook = lazy(() => import('@/pages/StudentPlaybook'))
 
 export default function App() {
   useEffect(() => {
@@ -167,6 +173,11 @@ export default function App() {
               <Route path="/validar-contrato/:codigo" element={<ValidarContratoPublico />} />
               <Route path="/contrato/assinar/:token" element={<AssinarContratoPublico />} />
               <Route path="/assinar-contrato/:token" element={<AssinarContratoPublico />} />
+              {/* Rotas autenticadas do Portal do Aluno */}
+              <Route path="/aluno" element={<StudentPortal />} />
+              <Route path="/aluno/onboarding" element={<StudentOnboarding />} />
+              <Route path="/aluno/playbook" element={<StudentPlaybook />} />
+              <Route path="/sala-do-aluno" element={<Navigate to="/aluno" replace />} />
               <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
               <Route path="/catalogo" element={<Catalogo />} />
               <Route path="/curso/serpro" element={<CursoSerpro />} />
