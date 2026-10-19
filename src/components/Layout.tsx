@@ -572,6 +572,16 @@ export default function Layout() {
                       <ShieldCheck className="h-4 w-4 text-muted-foreground" />
                       Minha Conta
                     </Link>
+                    {(getUserPermissions(user).isProfessor ||
+                      getUserPermissions(user).isAdminMaster) && (
+                      <Link
+                        className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                        to="/instructor"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        Painel do Instrutor
+                      </Link>
+                    )}
                     {getUserPermissions(user).isAdminMaster && (
                       <>
                         <Link
@@ -660,6 +670,16 @@ export default function Layout() {
                     <LayoutDashboard />
                     Central do Aluno
                   </Link>
+                  {(getUserPermissions(user).isProfessor ||
+                    getUserPermissions(user).isAdminMaster) && (
+                    <Link
+                      className="sheet-nav-item text-violet-600 font-bold dark:text-violet-400"
+                      to="/instructor"
+                    >
+                      <Sparkles />
+                      Painel do Instrutor
+                    </Link>
+                  )}
                   <Link className="sheet-nav-item" to="/gestao">
                     <Sparkles />
                     Gestão de Turmas & Ao Vivo
@@ -941,6 +961,15 @@ export default function Layout() {
                     </Link>
                   ),
                 )}
+              {(getUserPermissions(user).isProfessor || getUserPermissions(user).isAdminMaster) && (
+                <Link
+                  className="sheet-nav-item text-violet-600 font-bold dark:text-violet-400"
+                  to="/instructor"
+                >
+                  <Sparkles />
+                  Painel do Instrutor
+                </Link>
+              )}
               <Link className="sheet-nav-item" to="/gestao">
                 <Sparkles />
                 Gestão

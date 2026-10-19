@@ -549,6 +549,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Progresso, presença, evasão e avisos aos responsáveis',
   },
   {
+    id: 'instructor-panel',
+    label: 'Painel do Instrutor',
+    category: 'sala-admin',
+    icon: Sparkles,
+    isDirectLink: '/instructor',
+    description: 'Dashboard exclusivo: turmas atribuídas, alunos, entregas e atalhos rápidos',
+  },
+  {
     id: 'painel-professor',
     label: 'Painel do Professor (Ao Vivo)',
     category: 'sala-admin',
@@ -930,6 +938,7 @@ export function GestaoUnifiedNav({
     if (perms.isProfessor) {
       return GESTAO_NAV_ITEMS.filter((item) =>
         [
+          'instructor-panel',
           'turmas',
           'painel-professor',
           'chat-turma',
