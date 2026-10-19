@@ -154,14 +154,15 @@ export default function SalaDeAula() {
       setLessons(fetchedLessons)
       setProgressList(fetchedProgress)
       setCertificates(fetchedCerts)
-      setAllCourses(visibleCourses)
 
-      // Determinar curso ativo inicial: query param `?curso=...`, ou Windows 11 (bitwkxar7t45g38), ou primeiro curso
-      const paramCourse = searchParams.get('curso')
       // Alunos comuns só veem cursos publicados (Admin Master/Professor veem todos)
       const visibleCourses = canManageCourse
         ? fetchedAllCourses
         : fetchedAllCourses.filter((c) => c.is_published !== false)
+      setAllCourses(visibleCourses)
+
+      // Determinar curso ativo inicial: query param `?curso=...`, ou Windows 11 (bitwkxar7t45g38), ou primeiro curso
+      const paramCourse = searchParams.get('curso')
       const windowsCourse = visibleCourses.find(
         (c) => c.slug === 'windows-11' || c.id === 'bitwkxar7t45g38',
       )

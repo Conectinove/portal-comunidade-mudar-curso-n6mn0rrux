@@ -77,6 +77,7 @@ import {
   generateTurboLessonContent,
   listQuizzes,
   listQuizQuestions,
+  setCoursePublishedStatus,
 } from '@/services/community'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
