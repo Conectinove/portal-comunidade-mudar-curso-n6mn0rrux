@@ -160,6 +160,78 @@ const ABNT2_ROWS: KeyDef[][] = [
   ],
 ]
 
+// Teclado virtual padrão US (ANSI internacional sem Ç dedicado)
+const US_ROWS: KeyDef[][] = [
+  [
+    { key: '`', display: '` ~', finger: 'esq-minimo' },
+    { key: '1', display: '1 !', finger: 'esq-minimo' },
+    { key: '2', display: '2 @', finger: 'esq-anelar' },
+    { key: '3', display: '3 #', finger: 'esq-medio' },
+    { key: '4', display: '4 $', finger: 'esq-indicador' },
+    { key: '5', display: '5 %', finger: 'esq-indicador' },
+    { key: '6', display: '6 ^', finger: 'dir-indicador' },
+    { key: '7', display: '7 &', finger: 'dir-indicador' },
+    { key: '8', display: '8 *', finger: 'dir-medio' },
+    { key: '9', display: '9 (', finger: 'dir-anelar' },
+    { key: '0', display: '0 )', finger: 'dir-minimo' },
+    { key: '-', display: '- _', finger: 'dir-minimo' },
+    { key: '=', display: '= +', finger: 'dir-minimo' },
+    { key: 'Backspace', display: 'Backspace', width: 'w-16', finger: 'dir-minimo' },
+  ],
+  [
+    { key: 'Tab', display: 'Tab', width: 'w-14', finger: 'esq-minimo' },
+    { key: 'q', display: 'Q', finger: 'esq-minimo' },
+    { key: 'w', display: 'W', finger: 'esq-anelar' },
+    { key: 'e', display: 'E', finger: 'esq-medio' },
+    { key: 'r', display: 'R', finger: 'esq-indicador' },
+    { key: 't', display: 'T', finger: 'esq-indicador' },
+    { key: 'y', display: 'Y', finger: 'dir-indicador' },
+    { key: 'u', display: 'U', finger: 'dir-indicador' },
+    { key: 'i', display: 'I', finger: 'dir-medio' },
+    { key: 'o', display: 'O', finger: 'dir-anelar' },
+    { key: 'p', display: 'P', finger: 'dir-minimo' },
+    { key: '[', display: '[ {', finger: 'dir-minimo' },
+    { key: ']', display: '] }', finger: 'dir-minimo' },
+    { key: '\\', display: '\\ |', width: 'w-12', finger: 'dir-minimo' },
+  ],
+  [
+    { key: 'CapsLock', display: 'Caps', width: 'w-16', finger: 'esq-minimo' },
+    { key: 'a', display: 'A', finger: 'esq-minimo' },
+    { key: 's', display: 'S', finger: 'esq-anelar' },
+    { key: 'd', display: 'D', finger: 'esq-medio' },
+    { key: 'f', display: 'F', finger: 'esq-indicador' },
+    { key: 'g', display: 'G', finger: 'esq-indicador' },
+    { key: 'h', display: 'H', finger: 'dir-indicador' },
+    { key: 'j', display: 'J', finger: 'dir-indicador' },
+    { key: 'k', display: 'K', finger: 'dir-medio' },
+    { key: 'l', display: 'L', finger: 'dir-anelar' },
+    { key: ';', display: '; :', finger: 'dir-minimo' },
+    { key: "'", display: '\' "', finger: 'dir-minimo' },
+    { key: 'Enter', display: 'Enter', width: 'w-20', finger: 'dir-minimo' },
+  ],
+  [
+    { key: 'Shift', display: 'Shift', width: 'w-20', finger: 'esq-minimo' },
+    { key: 'z', display: 'Z', finger: 'esq-minimo' },
+    { key: 'x', display: 'X', finger: 'esq-anelar' },
+    { key: 'c', display: 'C', finger: 'esq-medio' },
+    { key: 'v', display: 'V', finger: 'esq-indicador' },
+    { key: 'b', display: 'B', finger: 'esq-indicador' },
+    { key: 'n', display: 'N', finger: 'dir-indicador' },
+    { key: 'm', display: 'M', finger: 'dir-indicador' },
+    { key: ',', display: ', <', finger: 'dir-medio' },
+    { key: '.', display: '. >', finger: 'dir-anelar' },
+    { key: '/', display: '/ ?', finger: 'dir-minimo' },
+    { key: 'ShiftRight', display: 'Shift', width: 'w-20', finger: 'dir-minimo' },
+  ],
+  [
+    { key: 'Control', display: 'Ctrl', width: 'w-14', finger: 'esq-minimo' },
+    { key: 'Alt', display: 'Alt', width: 'w-14', finger: 'polegar' },
+    { key: ' ', display: 'Space', width: 'flex-1 max-w-sm', finger: 'polegar' },
+    { key: 'AltRight', display: 'Alt', width: 'w-14', finger: 'polegar' },
+    { key: 'ControlRight', display: 'Ctrl', width: 'w-14', finger: 'dir-minimo' },
+  ],
+]
+
 // Mapeamento de caracteres acentuados para sua tecla base no teclado ABNT2
 function normalizeCharToKey(c: string): string {
   if (!c) return ''
@@ -329,14 +401,28 @@ export default function TypingLabPage() {
   const [lastPhysicalKey, setLastPhysicalKey] = useState<string>('')
   const [lastPhysicalIsError, setLastPhysicalIsError] = useState<boolean>(false)
 
+  // Contador de backspaces da sessão e penalidade
+  const [backspacesCount, setBackspacesCount] = useState<number>(0)
+
   // Timeline de velocidade (SpeedDataPoint[])
   const [speedTimeline, setSpeedTimeline] = useState<SpeedDataPoint[]>([])
   const [peakWpm, setPeakWpm] = useState<number>(0)
 
-  // Configurações ativas da interface (vindas da config do laboratório)
+  // Configurações ativas da interface (vindas da config do laboratório pelo Admin Master)
   const [showKeyboard, setShowKeyboard] = useState<boolean>(true)
+  const [keyboardLayout, setKeyboardLayout] = useState<'ABNT2' | 'US'>('ABNT2')
+  const [sessionDurationSeconds, setSessionDurationSeconds] = useState<number>(60)
+  const [highlightKey, setHighlightKey] = useState<boolean>(true)
+  const [liveWpmEnabled, setLiveWpmEnabled] = useState<boolean>(true)
+  const [backspacePenaltyEnabled, setBackspacePenaltyEnabled] = useState<boolean>(true)
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true)
-  const [soundVolume, setSoundVolume] = useState<number>(60)
+  const [soundVolume, setSoundVolume] = useState<number>(70)
+
+  // Estado de sincronização e gravação da sessão final (honesto)
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'unsynced'>('idle')
+  const [syncError, setSyncError] = useState<string | null>(null)
+  const [lastSavedRecord, setLastSavedRecord] = useState<TypingSessionRecord | null>(null)
+  const [isRetryingSync, setIsRetryingSync] = useState<boolean>(false)
   const [activeTab, setActiveTab] = useState<
     'praticar' | 'curso' | 'boas_praticas' | 'corrida' | 'progresso' | 'teclado'
   >('praticar')
@@ -539,6 +625,62 @@ export default function TypingLabPage() {
     }
   }, [user?.id])
 
+  // Função auxiliar para aplicar as preferências vindas do Admin Master
+  const applyMasterLabConfig = useCallback((cfg: LabConfigRecord | null) => {
+    if (!cfg?.config) {
+      // Padrões se não houver config: ABNT2, 60s, volume 70, teclado visível, destaque on, WPM on, penalidade on
+      setKeyboardLayout('ABNT2')
+      setSessionDurationSeconds(60)
+      setSoundVolume(70)
+      setSoundEnabled(true)
+      setShowKeyboard(true)
+      setHighlightKey(true)
+      setLiveWpmEnabled(true)
+      setBackspacePenaltyEnabled(true)
+      return
+    }
+
+    const d: any = cfg.config
+    // 1. Layout ABNT2 vs US
+    const rawLayout =
+      d.recursos?.teclado_virtual?.layout || d.geral?.keyboard_layout || d.layout || 'ABNT2'
+    setKeyboardLayout(String(rawLayout).toUpperCase().includes('US') ? 'US' : 'ABNT2')
+
+    // 2. Tempo da sessão (segundos, padrão 60)
+    const rawDuration =
+      Number(d.geral?.session_duration_seconds) ||
+      Number(d.regras_pedagogicas?.tempo_limite_sessao_segundos) ||
+      Number(d.tempo_sessao_segundos) ||
+      60
+    setSessionDurationSeconds(rawDuration > 0 ? rawDuration : 60)
+
+    // 3. Volume dos sons (%)
+    const rawVolume = d.geral?.sound_volume ?? d.recursos?.sons_audio?.volume ?? 70
+    setSoundVolume(typeof rawVolume === 'number' ? Math.max(0, Math.min(100, rawVolume)) : 70)
+    setSoundEnabled(d.recursos?.sons_audio?.enabled !== false)
+
+    // 4. Exibir/ocultar teclado virtual
+    const kbVisible = d.recursos?.teclado_virtual?.enabled !== false
+    setShowKeyboard(kbVisible)
+
+    // 5. Destacar próxima tecla
+    const highlight =
+      d.recursos?.teclado_virtual?.highlight_next_key !== false &&
+      d.recursos?.destacar_proxima_tecla !== false
+    setHighlightKey(highlight)
+
+    // 6. WPM em tempo real on/off
+    const liveWpm =
+      d.recursos?.medicao_tempo_real?.enabled !== false && d.recursos?.wpm_tempo_real !== false
+    setLiveWpmEnabled(liveWpm)
+
+    // 7. Penalidade de backspace on/off
+    const backspacePen =
+      d.regras_pedagogicas?.penalidade_backspace !== false &&
+      d.recursos?.penalidade_backspace !== false
+    setBackspacePenaltyEnabled(backspacePen)
+  }, [])
+
   // Carregar Configuração e Materiais ao montar
   const loadData = useCallback(async () => {
     setIsLoading(true)
@@ -553,13 +695,8 @@ export default function TypingLabPage() {
       setMaterials(mats)
       setPrograms(progsList)
 
-      // Aplicar toggles da config salva
-      if (configRec?.config) {
-        const d = configRec.config
-        setShowKeyboard(d.recursos?.teclado_virtual?.enabled !== false)
-        setSoundEnabled(d.recursos?.sons_audio?.enabled !== false)
-        setSoundVolume(d.geral?.sound_volume ?? 60)
-      }
+      // Aplicar preferências do Admin Master
+      applyMasterLabConfig(configRec)
 
       // Definir texto inicial (priorizando "Manifesto — Por que existimos" se houver)
       if (mats && mats.length > 0) {
@@ -577,6 +714,7 @@ export default function TypingLabPage() {
       }
     } catch (err) {
       console.warn('Erro ao carregar dados do laboratório de digitação:', err)
+      applyMasterLabConfig(null)
       const fallbackText =
         'Transformar paixão em negócio vivo. Menos promessa, mais prática. Valor que aparece no mundo e volta como renda.'
       setTargetText(fallbackText)
@@ -584,11 +722,39 @@ export default function TypingLabPage() {
       setIsLoading(false)
       refreshStats()
     }
-  }, [refreshStats])
+  }, [applyMasterLabConfig, refreshStats])
 
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  // Escutar eventos de atualização do Admin Master sem reload
+  useEffect(() => {
+    const handleConfigEvent = async (event: Event) => {
+      const customEvt = event as CustomEvent<any>
+      const detail = customEvt.detail
+      // Se for para o laboratório de digitação ou broadcast geral
+      if (!detail || detail.slug === 'digitacao' || !detail.slug) {
+        try {
+          const fresh = await getLabConfig('digitacao')
+          if (fresh) {
+            setLabConfig(fresh)
+            applyMasterLabConfig(fresh)
+            toast.info('Configurações do Laboratório atualizadas pelo Admin Master!')
+          }
+        } catch (err) {
+          console.warn('Erro ao atualizar config após evento:', err)
+        }
+      }
+    }
+
+    window.addEventListener('typing-lab:config-updated', handleConfigEvent)
+    window.addEventListener('lab-config-updated', handleConfigEvent)
+    return () => {
+      window.removeEventListener('typing-lab:config-updated', handleConfigEvent)
+      window.removeEventListener('lab-config-updated', handleConfigEvent)
+    }
+  }, [applyMasterLabConfig])
 
   // Categorias disponíveis
   const categories = useMemo(() => {
@@ -703,7 +869,11 @@ export default function TypingLabPage() {
     setStartTime(null)
     setElapsedSeconds(0)
     setErrorsCount(0)
+    setBackspacesCount(0)
     setIsFinished(false)
+    setSyncStatus('idle')
+    setSyncError(null)
+    setLastSavedRecord(null)
     setSpeedTimeline([])
     setPeakWpm(0)
     setLastPhysicalKey('')
@@ -791,7 +961,7 @@ export default function TypingLabPage() {
     }
   }
 
-  // Cálculo de Métricas em Tempo Real
+  // Cálculo de Métricas em Tempo Real (com suporte à penalidade de backspace e exibição liveWpm)
   const currentMetrics = useMemo(() => {
     const timeInMinutes = Math.max(elapsedSeconds / 60, 1 / 60)
     const totalChars = typedText.length
@@ -803,23 +973,42 @@ export default function TypingLabPage() {
       }
     }
 
-    const correctChars = Math.max(0, totalChars - errors)
-    const rawWpm = Math.round(correctChars / 5 / timeInMinutes)
-    const wpm = isNaN(rawWpm) || rawWpm < 0 ? 0 : rawWpm
+    // Se penalidade de backspace estiver ativa, desconta backspaces no cálculo de caracteres úteis líquidos
+    const effectiveCorrectChars = Math.max(
+      0,
+      totalChars - errors - (backspacePenaltyEnabled ? Math.round(backspacesCount * 0.5) : 0),
+    )
+    const rawWpm = Math.round(effectiveCorrectChars / 5 / timeInMinutes)
+    const calculatedWpm = isNaN(rawWpm) || rawWpm < 0 ? 0 : rawWpm
 
-    const accuracy = totalChars > 0 ? Math.round(((totalChars - errors) / totalChars) * 100) : 100
+    // Se liveWpmEnabled for falso, durante a digitação ativa mostra traço ou 0 para não distrair o aluno
+    const displayWpm = liveWpmEnabled ? calculatedWpm : 0
+
+    // Precisão calculada levando em conta caracteres digitados e erros
+    const accuracy =
+      totalChars > 0
+        ? Math.max(0, Math.min(100, Math.round(((totalChars - errors) / totalChars) * 100)))
+        : 100
 
     const progressPct =
       targetText.length > 0 ? Math.min(100, Math.round((totalChars / targetText.length) * 100)) : 0
 
     return {
-      wpm,
-      accuracy: Math.max(0, Math.min(100, accuracy)),
+      wpm: displayWpm,
+      actualWpm: calculatedWpm,
+      accuracy,
       errors,
       progressPct,
-      correctChars,
+      correctChars: Math.max(0, totalChars - errors),
     }
-  }, [typedText, targetText, elapsedSeconds])
+  }, [
+    typedText,
+    targetText,
+    elapsedSeconds,
+    backspacesCount,
+    backspacePenaltyEnabled,
+    liveWpmEnabled,
+  ])
 
   // Timer Tick e registro de Speed Timeline a cada segundo
   useEffect(() => {
@@ -827,16 +1016,25 @@ export default function TypingLabPage() {
       timerIntervalRef.current = setInterval(() => {
         setElapsedSeconds((prev) => {
           const nextSec = prev + 1
+
+          // Verifica se o tempo da sessão atingiu o limite configurado pelo Admin Master (padrão 60s)
+          if (sessionDurationSeconds > 0 && nextSec >= sessionDurationSeconds) {
+            // Tempo esgotado! Finaliza a sessão imediatamente com os caracteres atuais
+            setTimeout(() => {
+              handleFinishSession(typedText, 'tempo_esgotado')
+            }, 0)
+          }
+
           // Atualiza pico de WPM
-          if (currentMetrics.wpm > peakWpm) {
-            setPeakWpm(currentMetrics.wpm)
+          if (currentMetrics.actualWpm > peakWpm) {
+            setPeakWpm(currentMetrics.actualWpm)
           }
           // Registra ponto na timeline de velocidade para o gráfico
           setSpeedTimeline((tl) => [
             ...tl.slice(-30), // mantém últimos 30 segundos
             {
               second: nextSec,
-              wpm: currentMetrics.wpm,
+              wpm: currentMetrics.actualWpm,
               accuracy: currentMetrics.accuracy,
               errors: currentMetrics.errors,
             },
@@ -854,7 +1052,9 @@ export default function TypingLabPage() {
     isTypingActive,
     isFinished,
     isPaused,
-    currentMetrics.wpm,
+    sessionDurationSeconds,
+    typedText,
+    currentMetrics.actualWpm,
     currentMetrics.accuracy,
     currentMetrics.errors,
     peakWpm,
@@ -864,8 +1064,11 @@ export default function TypingLabPage() {
   const nextChar = targetText[typedText.length] || ''
   const nextCharNormalized = normalizeCharToKey(nextChar)
 
-  // Finalizar e Persistir Sessão ao Concluir
-  const handleFinishSession = async (finalTyped: string) => {
+  // Finalizar e Persistir Sessão ao Concluir (ou por tempo esgotado / interrupção voluntária)
+  const handleFinishSession = async (
+    finalTyped: string,
+    reason: 'concluido' | 'tempo_esgotado' | 'interrompido' = 'concluido',
+  ) => {
     setIsFinished(true)
     setIsTypingActive(false)
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
@@ -874,9 +1077,35 @@ export default function TypingLabPage() {
       sounds.playSuccess(soundVolume)
     }
 
-    const finalWpm = currentMetrics.wpm
+    // Calcula métricas finais honestas e coerentes com a duração efetiva
+    const effectiveSecs = Math.max(1, elapsedSeconds)
+    const effectiveMins = Math.max(effectiveSecs / 60, 1 / 60)
+    let totalErrors = 0
+    for (let i = 0; i < finalTyped.length; i++) {
+      if (i < targetText.length && finalTyped[i] !== targetText[i]) {
+        totalErrors++
+      }
+    }
+    const usefulChars = Math.max(
+      0,
+      finalTyped.length -
+        totalErrors -
+        (backspacePenaltyEnabled ? Math.round(backspacesCount * 0.5) : 0),
+    )
+    const finalWpm = Math.max(0, Math.round(usefulChars / 5 / effectiveMins))
     const finalPeak = Math.max(peakWpm, finalWpm)
-    const isPb = finalWpm > bestWpm
+    const finalAccuracy =
+      finalTyped.length > 0
+        ? Math.max(
+            0,
+            Math.min(
+              100,
+              Math.round(((finalTyped.length - totalErrors) / finalTyped.length) * 100),
+            ),
+          )
+        : 100
+
+    const isPb = finalWpm > bestWpm && finalWpm > 0
 
     if (isPb) {
       setBestWpm(finalWpm)
@@ -887,7 +1116,7 @@ export default function TypingLabPage() {
       }
     }
 
-    const xpEarned = 35 + (isPb ? 25 : 0)
+    const xpEarned = (reason === 'concluido' ? 35 : 15) + (isPb ? 25 : 0)
     setUserXp((prev) => {
       const next = prev + xpEarned
       try {
@@ -904,9 +1133,12 @@ export default function TypingLabPage() {
     const studentEmail = user?.email || 'aluno@conectinove.com'
     const studentName = user?.name || user?.username || studentEmail.split('@')[0]
 
-    // Salvar sessão via serviço persistente
+    // Iniciar gravação honesta na coleção typing_sessions
+    setSyncStatus('saving')
+    setSyncError(null)
+
     try {
-      const savedRecord = await saveTypingSession({
+      const saveRes = await saveTypingSession({
         userId: user?.id,
         userEmail: studentEmail,
         userName: studentName,
@@ -917,21 +1149,32 @@ export default function TypingLabPage() {
         materialId: selectedMaterialId,
         wpm: finalWpm,
         wpmPeak: finalPeak,
-        accuracy: currentMetrics.accuracy,
-        errors: currentMetrics.errors,
-        correctChars: currentMetrics.correctChars,
+        accuracy: finalAccuracy,
+        errors: totalErrors,
+        correctChars: Math.max(0, finalTyped.length - totalErrors),
         totalChars: targetText.length,
-        durationSeconds: Math.max(1, elapsedSeconds),
-        completed: true,
+        durationSeconds: effectiveSecs,
+        completed: reason === 'concluido',
         speedTimeline,
         typedText: finalTyped,
         xpEarned,
         isPersonalBest: isPb,
+        backspacesCount,
       })
 
-      // Preparar payload para o modal de Preview
+      setLastSavedRecord(saveRes.record)
+
+      if (saveRes.savedToBackend) {
+        setSyncStatus('saved')
+        setSyncError(null)
+      } else {
+        setSyncStatus('unsynced')
+        setSyncError(saveRes.error || 'Não sincronizado com a nuvem')
+      }
+
+      // Preparar payload para o modal de Preview e tela final
       setLastSavedSession({
-        id: savedRecord.id,
+        id: saveRes.record.id,
         dateStr: new Date().toLocaleDateString('pt-BR'),
         aluno: studentEmail,
         turma: 'CtOnline',
@@ -940,28 +1183,86 @@ export default function TypingLabPage() {
         licao: lessonTitle,
         wpm: finalWpm,
         wpmPeak: finalPeak,
-        accuracy: currentMetrics.accuracy,
-        errors: currentMetrics.errors,
-        correctChars: currentMetrics.correctChars,
+        accuracy: finalAccuracy,
+        errors: totalErrors,
+        correctChars: Math.max(0, finalTyped.length - totalErrors),
         totalChars: targetText.length,
-        durationSeconds: Math.max(1, elapsedSeconds),
+        durationSeconds: effectiveSecs,
         typedText: finalTyped,
         isPersonalBest: isPb,
         past10Sessions: pastSessions,
       })
 
-      if (isPb) {
+      if (reason === 'tempo_esgotado') {
+        toast.info(`⏰ Tempo esgotado! (${sessionDurationSeconds}s). Resultado processado.`)
+      } else if (isPb) {
         toast.success(`🎉 NOVO RECORDE PESSOAL: ${finalWpm} WPM! (+${xpEarned} XP)`)
       } else {
         toast.success(
-          `Lição concluída! WPM: ${finalWpm} · Precisão: ${currentMetrics.accuracy}% · +${xpEarned} XP`,
+          `Lição finalizada! WPM: ${finalWpm} · Precisão: ${finalAccuracy}% · +${xpEarned} XP`,
         )
       }
 
       // Atualiza metas e ranking
       refreshStats()
-    } catch (saveErr) {
+    } catch (saveErr: any) {
       console.error('Erro ao finalizar e salvar sessão de digitação:', saveErr)
+      setSyncStatus('unsynced')
+      setSyncError(saveErr?.message || 'Falha na gravação')
+    }
+  }
+
+  // Ação de reenvio manual quando o status for "não sincronizado" (badge âmbar)
+  const handleRetrySync = async () => {
+    if (!lastSavedSession || isRetryingSync) return
+    setIsRetryingSync(true)
+    setSyncStatus('saving')
+
+    try {
+      const studentEmail = user?.email || 'aluno@conectinove.com'
+      const studentName = user?.name || user?.username || studentEmail.split('@')[0]
+
+      const res = await saveTypingSession({
+        userId: user?.id,
+        userEmail: studentEmail,
+        userName: studentName,
+        turma: lastSavedSession.turma,
+        programa: lastSavedSession.programa,
+        modulo: lastSavedSession.modulo,
+        licao: lastSavedSession.licao,
+        materialId: selectedMaterialId,
+        wpm: lastSavedSession.wpm,
+        wpmPeak: lastSavedSession.wpmPeak,
+        accuracy: lastSavedSession.accuracy,
+        errors: lastSavedSession.errors,
+        correctChars: lastSavedSession.correctChars,
+        totalChars: lastSavedSession.totalChars,
+        durationSeconds: lastSavedSession.durationSeconds,
+        completed: true,
+        speedTimeline,
+        typedText: lastSavedSession.typedText,
+        xpEarned: 35,
+        isPersonalBest: lastSavedSession.isPersonalBest,
+        backspacesCount,
+      })
+
+      setLastSavedRecord(res.record)
+      if (res.savedToBackend) {
+        setSyncStatus('saved')
+        setSyncError(null)
+        toast.success('Sessão sincronizada com sucesso no banco de dados!')
+        refreshStats()
+      } else {
+        setSyncStatus('unsynced')
+        setSyncError(res.error || 'Falha ao sincronizar com o banco')
+        toast.error('Ainda não foi possível gravar na nuvem. Verifique a conexão ou login.')
+      }
+    } catch (err: any) {
+      setSyncStatus('unsynced')
+      setSyncError(err?.message || 'Erro de rede')
+      toast.error('Erro ao reenviar sessão.')
+    } finally {
+      setIsRetryingSync(false)
     }
   }
 
@@ -999,7 +1300,16 @@ export default function TypingLabPage() {
 
     // Finalizar ao atingir a quantidade de caracteres
     if (val.length >= targetText.length && targetText.length > 0) {
-      handleFinishSession(val)
+      handleFinishSession(val, 'concluido')
+    }
+  }
+
+  // Tratar Backspace no textarea para contagem de penalidade e animação
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Backspace') {
+      setBackspacesCount((prev) => prev + 1)
+      setLastPhysicalKey('Backspace')
+      setLastPhysicalIsError(false)
     }
   }
 
@@ -2356,9 +2666,10 @@ export default function TypingLabPage() {
                   ref={inputRef}
                   value={typedText}
                   onChange={handleInputChange}
+                  onKeyDown={handleKeyDown}
                   rows={1}
                   autoFocus
-                  disabled={isPaused || countdown !== null}
+                  disabled={isPaused || countdown !== null || isFinished}
                   className="opacity-0 absolute inset-0 cursor-text resize-none"
                   aria-label="Área de digitação do exercício"
                 />
@@ -2457,9 +2768,10 @@ export default function TypingLabPage() {
                 ref={inputRef}
                 value={typedText}
                 onChange={handleInputChange}
+                onKeyDown={handleKeyDown}
                 rows={1}
                 autoFocus
-                disabled={isPaused || countdown !== null}
+                disabled={isPaused || countdown !== null || isFinished}
                 className="opacity-0 absolute inset-0 cursor-text resize-none"
                 aria-label="Área de digitação do exercício"
               />
@@ -2480,21 +2792,28 @@ export default function TypingLabPage() {
             </div>
           )}
 
-          {/* TECLADO VIRTUAL INTERATIVO ABNT2 */}
+          {/* TECLADO VIRTUAL INTERATIVO (ABNT2 ou US configurado pelo Admin Master) */}
           {showKeyboard && (
             <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-4 md:p-5 shadow-sm space-y-2 animate-in fade-in duration-200">
               <div className="flex items-center justify-between text-xs text-neutral-500 pb-1">
-                <span className="font-bold flex items-center gap-1.5 text-neutral-700 dark:text-neutral-300">
-                  <Keyboard className="w-4 h-4 text-violet-600" />
-                  Mostrar Teclado
-                </span>
-                <div className="flex items-center gap-3 text-[11px] font-mono">
-                  <span>
-                    Próxima tecla:{' '}
-                    <strong className="text-violet-600 uppercase font-black">
-                      {nextChar === ' ' ? 'Espaço' : nextChar || 'Fim'}
-                    </strong>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold flex items-center gap-1.5 text-neutral-700 dark:text-neutral-300">
+                    <Keyboard className="w-4 h-4 text-violet-600" />
+                    Teclado Virtual ({keyboardLayout})
                   </span>
+                  <Badge variant="outline" className="text-[10px] font-mono uppercase py-0 px-1.5">
+                    {keyboardLayout === 'US' ? 'ANSI (US)' : 'ABNT2 Brasil'}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-3 text-[11px] font-mono">
+                  {highlightKey && (
+                    <span>
+                      Próxima tecla:{' '}
+                      <strong className="text-violet-600 uppercase font-black">
+                        {nextChar === ' ' ? 'Espaço' : nextChar || 'Fim'}
+                      </strong>
+                    </span>
+                  )}
                   {lastPhysicalKey && (
                     <span
                       className={`font-bold px-1.5 py-0.5 rounded ${
@@ -2510,12 +2829,13 @@ export default function TypingLabPage() {
               </div>
 
               <div className="space-y-1.5 overflow-x-auto py-1">
-                {ABNT2_ROWS.map((row, rowIdx) => (
+                {(keyboardLayout === 'US' ? US_ROWS : ABNT2_ROWS).map((row, rowIdx) => (
                   <div key={rowIdx} className="flex justify-center gap-1 min-w-[680px]">
                     {row.map((k, kIdx) => {
                       const kKeyLower = k.key.toLowerCase()
                       const isNextKey =
-                        nextCharNormalized === kKeyLower || (k.key === ' ' && nextChar === ' ')
+                        highlightKey &&
+                        (nextCharNormalized === kKeyLower || (k.key === ' ' && nextChar === ' '))
 
                       const isPhysicalMatch =
                         lastPhysicalKey.toLowerCase() === kKeyLower ||

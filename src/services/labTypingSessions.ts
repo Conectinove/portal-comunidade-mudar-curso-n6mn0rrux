@@ -36,6 +36,7 @@ export interface TypingSessionRecord {
   teacher_notes?: string
   created: string
   updated: string
+  _sync_status?: 'saved' | 'unsynced'
 }
 
 export interface DailyGoalProgress {
@@ -78,7 +79,7 @@ const LOCAL_SESSIONS_KEY = 'mudarcurso_typing_sessions_cache'
  * Salva uma nova sessão de prática de digitação.
  * Tenta salvar no PocketBase (typing_sessions) e mantém backup no localStorage.
  */
-export async function saveTypingSession(data: {
+export interface SaveTypingSessionInput {
   userId?: string
   userEmail?: string
   userName?: string
@@ -99,7 +100,23 @@ export async function saveTypingSession(data: {
   typedText?: string
   xpEarned: number
   isPersonalBest?: boolean
-}): Promise<TypingSessionRecord> {
+  backspacesCount?: number
+}
+
+export interface SaveTypingSessionResult {
+  record: TypingSessionRecord
+  savedToBackend: boolean
+  error?: string
+}
+
+/**
+ * Salva uma nova sessão de prática de digitação.
+ * Grava na coleção typing_sessions do PocketBase quando o usuário está autenticado
+ * e retorna explicitamente se a gravação no backend foi bem sucedida (savedToBackend).
+ */
+export async function saveTypingSession(
+  data: SaveTypingSessionInput,
+): Promise<SaveTypingSessionResult> {
   const currentAuthUser = pb.authStore.record
   const uid = data.userId || currentAuthUser?.id || ''
   const email = data.userEmail || currentAuthUser?.email || ''
@@ -136,18 +153,23 @@ export async function saveTypingSession(data: {
   }
 
   let savedRecord: TypingSessionRecord | null = null
+  let backendError: string | undefined
 
   if (uid) {
     try {
       savedRecord = await pb.collection('typing_sessions').create<TypingSessionRecord>(payload)
-    } catch (pbErr) {
+    } catch (pbErr: any) {
+      backendError = pbErr?.message || 'Erro ao comunicar com o banco de dados PocketBase'
       console.error('Falha ao salvar typing_sessions no PocketBase:', pbErr)
     }
   } else {
-    console.error(
-      'Falha ao salvar typing_sessions no PocketBase: usuário não autenticado (uid ausente).',
-    )
+    backendError = 'Usuário não autenticado no PocketBase (uid ausente).'
+    console.error('Falha ao salvar typing_sessions no PocketBase: usuário não autenticado.')
   }
+
+  const savedToBackend = Boolean(
+    savedRecord && savedRecord.id && !savedRecord.id.startsWith('local_'),
+  )
 
   // Backup e consistência local
   const finalRecord: TypingSessionRecord = savedRecord || {
@@ -155,19 +177,23 @@ export async function saveTypingSession(data: {
     ...payload,
     created: new Date().toISOString(),
     updated: new Date().toISOString(),
+    _sync_status: savedToBackend ? 'saved' : 'unsynced',
   }
 
   try {
     const existingRaw = localStorage.getItem(LOCAL_SESSIONS_KEY)
     const list: TypingSessionRecord[] = existingRaw ? JSON.parse(existingRaw) : []
     list.unshift(finalRecord)
-    // Limita a 100 no cache local
     localStorage.setItem(LOCAL_SESSIONS_KEY, JSON.stringify(list.slice(0, 100)))
   } catch {
     /* ignore localStorage errors */
   }
 
-  return finalRecord
+  return {
+    record: finalRecord,
+    savedToBackend,
+    error: backendError,
+  }
 }
 
 /**
