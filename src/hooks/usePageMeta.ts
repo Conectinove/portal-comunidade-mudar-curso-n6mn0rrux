@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 export interface BreadcrumbItem {
   name: string
@@ -16,46 +16,66 @@ export interface PageMetaOptions {
   jsonLdExtra?: Record<string, unknown>
 }
 
+interface AppliedMetaState {
+  title: string
+  description: string
+  canonicalUrl: string
+  ogImage: string
+  ogType: string
+  keywords: string
+  breadcrumbsKey: string
+  jsonLdExtraKey: string
+}
+
 const DEFAULT_ORIGIN = 'https://www.mudarcurso.com.br'
 const DEFAULT_IMAGE = '/og-image.png'
 const DEFAULT_BRAND = 'Comunidade MudarCurso'
 
 function upsertMeta(nameOrProp: 'name' | 'property', key: string, content: string) {
-  if (!content) return
+  if (typeof document === 'undefined' || !content) return
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${nameOrProp}="${key}"]`)
   if (!el) {
     el = document.createElement('meta')
     el.setAttribute(nameOrProp, key)
     document.head.appendChild(el)
   }
-  el.setAttribute('content', content)
+  if (el.getAttribute('content') !== content) {
+    el.setAttribute('content', content)
+  }
 }
 
 function upsertLink(rel: string, href: string) {
-  if (!href) return
+  if (typeof document === 'undefined' || !href) return
   let el = document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`)
   if (!el) {
     el = document.createElement('link')
     el.setAttribute('rel', rel)
     document.head.appendChild(el)
   }
-  el.setAttribute('href', href)
+  if (el.getAttribute('href') !== href) {
+    el.setAttribute('href', href)
+  }
 }
 
 function upsertJsonLd(id: string, data: Record<string, unknown> | null) {
+  if (typeof document === 'undefined') return
   const existing = document.head.querySelector<HTMLScriptElement>(`script#${id}`)
   if (!data) {
     if (existing) existing.remove()
     return
   }
-  let script = existing
-  if (!script) {
-    script = document.createElement('script')
-    script.id = id
-    script.type = 'application/ld+json'
-    document.head.appendChild(script)
+  const serialized = JSON.stringify(data)
+  if (existing) {
+    if (existing.textContent !== serialized) {
+      existing.textContent = serialized
+    }
+    return
   }
-  script.textContent = JSON.stringify(data)
+  const script = document.createElement('script')
+  script.id = id
+  script.type = 'application/ld+json'
+  script.textContent = serialized
+  document.head.appendChild(script)
 }
 
 /**
@@ -66,6 +86,11 @@ function upsertJsonLd(id: string, data: Record<string, unknown> | null) {
  * - Twitter Card (twitter:card, twitter:title, twitter:description, twitter:image)
  * - link canonical
  * - JSON-LD dinâmico (Organization + WebSite com SearchAction + BreadcrumbList)
+ *
+ * Imunizado contra loops infinitos de renderização:
+ * - Serializa arrays/objetos literais (breadcrumbs, jsonLdExtra) em chaves primitivas para dependências estáveis
+ * - Mantém ref dos últimos valores aplicados no DOM
+ * - Só toca no document / document.head quando os valores realmente mudarem
  */
 export function usePageMeta(options: PageMetaOptions) {
   const {
@@ -79,10 +104,26 @@ export function usePageMeta(options: PageMetaOptions) {
     jsonLdExtra,
   } = options
 
+  // 1. Estabiliza arrays e objetos com identidade volátil a cada render
+  const breadcrumbsKey = breadcrumbs && breadcrumbs.length > 0 ? JSON.stringify(breadcrumbs) : ''
+  const jsonLdExtraKey =
+    jsonLdExtra && Object.keys(jsonLdExtra).length > 0 ? JSON.stringify(jsonLdExtra) : ''
+
+  // 2. Ref para guardar a última configuração aplicada no DOM
+  const lastAppliedRef = useRef<AppliedMetaState | null>(null)
+
+  // 3. Ref sempre atualizada das opções
+  const optionsRef = useRef(options)
+  optionsRef.current = options
+
   useEffect(() => {
-    // 1. Título do Documento
-    const fullTitle = title.includes('MudarCurso') ? title : `${title} · ${DEFAULT_BRAND}`
-    document.title = fullTitle
+    const current = optionsRef.current
+    const rawTitle = current.title || title || ''
+    const fullTitle = !rawTitle
+      ? DEFAULT_BRAND
+      : rawTitle.includes('MudarCurso')
+        ? rawTitle
+        : `${rawTitle} · ${DEFAULT_BRAND}`
 
     const origin =
       typeof window !== 'undefined' && window.location.origin
@@ -90,47 +131,72 @@ export function usePageMeta(options: PageMetaOptions) {
         : DEFAULT_ORIGIN
     const currentPath =
       typeof window !== 'undefined' && window.location.pathname ? window.location.pathname : '/'
-    const fullCanonical = canonicalUrl
-      ? canonicalUrl.startsWith('http')
-        ? canonicalUrl
-        : `${origin}${canonicalUrl}`
+    const fullCanonical = current.canonicalUrl
+      ? current.canonicalUrl.startsWith('http')
+        ? current.canonicalUrl
+        : `${origin}${current.canonicalUrl}`
       : `${origin}${currentPath}`
 
-    const resolvedImage = ogImage
-      ? ogImage.startsWith('http')
-        ? ogImage
-        : `${origin}${ogImage.startsWith('/') ? '' : '/'}${ogImage}`
+    const rawOgImage = current.ogImage
+    const resolvedImage = rawOgImage
+      ? rawOgImage.startsWith('http')
+        ? rawOgImage
+        : `${origin}${rawOgImage.startsWith('/') ? '' : '/'}${rawOgImage}`
       : `${origin}${DEFAULT_IMAGE}`
 
     const resolvedDescription =
-      description ||
+      current.description ||
       'Portal MudarCurso — Formação profissional prática, certificações oficiais reconhecidas, séries temáticas curadas e comunidade colaborativa ativa.'
 
-    // 2. Metas básicas
-    upsertMeta('name', 'description', resolvedDescription)
-    if (keywords) {
-      upsertMeta('name', 'keywords', keywords)
+    const resolvedKeywords = current.keywords || ''
+    const resolvedOgType = current.ogType || 'website'
+
+    // 4. Se todos os metadados resolvidos forem idênticos ao último aplicado, não faz nada
+    const prev = lastAppliedRef.current
+    if (
+      prev &&
+      prev.title === fullTitle &&
+      prev.description === resolvedDescription &&
+      prev.canonicalUrl === fullCanonical &&
+      prev.ogImage === resolvedImage &&
+      prev.ogType === resolvedOgType &&
+      prev.keywords === resolvedKeywords &&
+      prev.breadcrumbsKey === breadcrumbsKey &&
+      prev.jsonLdExtraKey === jsonLdExtraKey
+    ) {
+      return
     }
 
-    // 3. Canonical
+    // 5. Título do Documento (apenas se for diferente)
+    if (typeof document !== 'undefined' && document.title !== fullTitle) {
+      document.title = fullTitle
+    }
+
+    // 6. Metas básicas
+    upsertMeta('name', 'description', resolvedDescription)
+    if (resolvedKeywords) {
+      upsertMeta('name', 'keywords', resolvedKeywords)
+    }
+
+    // 7. Canonical
     upsertLink('canonical', fullCanonical)
 
-    // 4. Open Graph
+    // 8. Open Graph
     upsertMeta('property', 'og:site_name', DEFAULT_BRAND)
     upsertMeta('property', 'og:title', fullTitle)
     upsertMeta('property', 'og:description', resolvedDescription)
     upsertMeta('property', 'og:url', fullCanonical)
-    upsertMeta('property', 'og:type', ogType)
+    upsertMeta('property', 'og:type', resolvedOgType)
     upsertMeta('property', 'og:image', resolvedImage)
     upsertMeta('property', 'og:locale', 'pt_BR')
 
-    // 5. Twitter Card
+    // 9. Twitter Card
     upsertMeta('name', 'twitter:card', 'summary_large_image')
     upsertMeta('name', 'twitter:title', fullTitle)
     upsertMeta('name', 'twitter:description', resolvedDescription)
     upsertMeta('name', 'twitter:image', resolvedImage)
 
-    // 6. Dados estruturados JSON-LD do Site e da Organização
+    // 10. Dados estruturados JSON-LD do Site e da Organização
     const baseJsonLd: Record<string, unknown> = {
       '@context': 'https://schema.org',
       '@graph': [
@@ -167,11 +233,11 @@ export function usePageMeta(options: PageMetaOptions) {
           },
           inLanguage: 'pt-BR',
         },
-        ...(breadcrumbs && breadcrumbs.length > 0
+        ...(current.breadcrumbs && current.breadcrumbs.length > 0
           ? [
               {
                 '@type': 'BreadcrumbList',
-                itemListElement: breadcrumbs.map((item, index) => ({
+                itemListElement: current.breadcrumbs.map((item, index) => ({
                   '@type': 'ListItem',
                   position: index + 1,
                   name: item.name,
@@ -180,10 +246,22 @@ export function usePageMeta(options: PageMetaOptions) {
               },
             ]
           : []),
-        ...(jsonLdExtra ? [jsonLdExtra] : []),
+        ...(current.jsonLdExtra ? [current.jsonLdExtra] : []),
       ],
     }
 
     upsertJsonLd('mudarcurso-seo-jsonld', baseJsonLd)
-  }, [title, description, canonicalUrl, ogImage, ogType, keywords, breadcrumbs, jsonLdExtra])
+
+    // 11. Guarda o estado aplicado no ref
+    lastAppliedRef.current = {
+      title: fullTitle,
+      description: resolvedDescription,
+      canonicalUrl: fullCanonical,
+      ogImage: resolvedImage,
+      ogType: resolvedOgType,
+      keywords: resolvedKeywords,
+      breadcrumbsKey,
+      jsonLdExtraKey,
+    }
+  }, [title, description, canonicalUrl, ogImage, ogType, keywords, breadcrumbsKey, jsonLdExtraKey])
 }
