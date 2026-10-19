@@ -135,6 +135,8 @@ interface ModernCourseExperienceProps {
   progressMap: Map<string, LessonProgressRecord>
   headerSettings: CourseHeaderSettings
   isAdmin: boolean
+  courseSlug?: string
+  currentCourseRecord?: any
   onToggleLessonComplete: (lessonId: string, currentStatus: string) => Promise<void>
   onSaveHeaderSettings: (newSettings: CourseHeaderSettings) => Promise<void>
   onSaveModuleConectinove: (moduleId: string, data: Partial<CourseModuleRecord>) => Promise<void>
@@ -148,6 +150,7 @@ interface ModernCourseExperienceProps {
   onOpenCourseSettings?: () => void
   /** Exclusivo Admin Master / Sala de Aula: abre o Labs Prático diretamente */
   onOpenLabPractical?: () => void
+  onOpenCreationModal?: () => void
 }
 
 export function ModernCourseExperience({
@@ -156,6 +159,8 @@ export function ModernCourseExperience({
   progressMap,
   headerSettings,
   isAdmin,
+  courseSlug = 'windows-11',
+  currentCourseRecord,
   onToggleLessonComplete,
   onSaveHeaderSettings,
   onSaveModuleConectinove,
@@ -168,6 +173,7 @@ export function ModernCourseExperience({
   onOpenMagicAuthor,
   onOpenCourseSettings,
   onOpenLabPractical,
+  onOpenCreationModal,
 }: ModernCourseExperienceProps) {
   // Módulo selecionado/expandido (por padrão Módulo 1)
   const [activeModuleId, setActiveModuleId] = useState<string>('')
@@ -293,32 +299,27 @@ export function ModernCourseExperience({
     // Função auxiliar para desduplicar lista de aulas por ID e por Título canônico
     const deduplicateLessons = (list: ClassroomLessonRecord[]) => {
       const seenIds = new Set<string>()
-      const seenTitles = new Set<string>()
       const result: ClassroomLessonRecord[] = []
 
       for (const item of list) {
         if (!item || !item.id) continue
-        const normTitle = (item.title || '').trim().toLowerCase()
         if (seenIds.has(item.id)) continue
-        if (normTitle && seenTitles.has(normTitle)) continue
-
         seenIds.add(item.id)
-        if (normTitle) seenTitles.add(normTitle)
         result.push(item)
       }
       return result
     }
 
-    const infLessons = deduplicateLessons(
-      lessons
-        .filter((l) => l.track === 'Informática')
-        .sort((a, b) => (a.order || 0) - (b.order || 0)),
+    const availableLessons = deduplicateLessons(
+      [...lessons].sort(
+        (a, b) => (a.order || (a as any).posicao || 0) - (b.order || (b as any).posicao || 0),
+      ),
     )
 
     sortedModules.forEach((m) => {
       // 1. Aulas explicitamente vinculadas pelo ID do módulo
       const directLessons = deduplicateLessons(
-        infLessons.filter((l) => (l as any).module_id === m.id),
+        availableLessons.filter((l) => (l as any).module_id === m.id),
       )
 
       if (directLessons.length > 0) {
@@ -326,20 +327,14 @@ export function ModernCourseExperience({
         return
       }
 
-      // 2. Módulos legados (M1 a M11) sem module_id atribuído ainda:
-      // Módulo 1 ao 10 têm 2 aulas cada (10 * 2 = 20 aulas)
-      // Módulo 11 (projeto final) tem 4 aulas (20 + 4 = 24 aulas)
+      // 2. Fallback de fatiamento sequencial para módulos sem module_id estrito
       let modLessons: ClassroomLessonRecord[] = []
       if (m.order <= 10) {
-        const sliceStart = (m.order - 1) * 2
-        modLessons = infLessons.slice(sliceStart, sliceStart + 2)
-      } else if (m.order === 11) {
-        modLessons = infLessons.slice(20, 24)
+        const sliceStart = (m.order - 1) * 3
+        modLessons = availableLessons.slice(sliceStart, sliceStart + 3)
       } else {
-        // Módulos novos criados (M12, M13, etc.): se não tiverem aula com module_id direto,
-        // procuram por qualquer aula com título/ordem além do bloco legado
-        const sliceStart = 24 + (m.order - 12) * 2
-        modLessons = infLessons.slice(sliceStart, sliceStart + 2)
+        const sliceStart = (m.order - 1) * 3
+        modLessons = availableLessons.slice(sliceStart, sliceStart + 3)
       }
 
       map.set(m.order, deduplicateLessons(modLessons))
@@ -396,6 +391,7 @@ export function ModernCourseExperience({
 
   // Progresso Geral do Curso e Contagens Reais
   const infLessons = useMemo(() => {
+    if (lessons.length > 0) return lessons
     return lessons.filter((l) => l.track === 'Informática')
   }, [lessons])
 
@@ -463,12 +459,24 @@ export function ModernCourseExperience({
   const isModuleAllUnlocked = Boolean(currentActiveModule?.unlock_all_lessons)
 
   // Status de bloqueio de cada aula na sequência (por índice)
+  // Regra Sequencial: Aula só desbloqueia se TODAS as anteriores estiverem concluídas
   const isLessonUnlocked = (lessonIndex: number): boolean => {
     if (isAdmin || isModuleAllUnlocked || lessonIndex === 0) return true
     const previousLesson = activeLessons[lessonIndex - 1]
     if (!previousLesson) return true
     return progressMap.get(previousLesson.id)?.status === 'concluida'
   }
+
+  // Identifica a próxima aula ativa do aluno dentro do módulo selecionado (ou da lista geral)
+  const nextActiveLessonInModule = useMemo(() => {
+    for (let i = 0; i < activeLessons.length; i++) {
+      const l = activeLessons[i]
+      if (progressMap.get(l.id)?.status !== 'concluida') {
+        return l
+      }
+    }
+    return null
+  }, [activeLessons, progressMap])
 
   // A Prova do Módulo só é liberada se todas as aulas da sequência estiverem concluídas (ou se admin)
   const allActiveLessonsCompleted =
@@ -517,8 +525,9 @@ export function ModernCourseExperience({
     }
     setSavingModule(true)
     try {
+      const activeCourseTarget = currentCourseRecord?.id || 'bitwkxar7t45g38'
       const newMod = await createCourseModule({
-        course: 'rquat03qlyrt9pz',
+        course: activeCourseTarget,
         title: moduleFormTitle.trim(),
         icon: moduleFormIcon.trim() || '📚',
         badge_label: moduleFormBadge.trim() || undefined,
@@ -569,7 +578,10 @@ export function ModernCourseExperience({
     try {
       const activeMod = currentActiveModule
       const targetCourseId =
-        (activeMod as any)?.course || (activeMod as any)?.course_id || 'rquat03qlyrt9pz'
+        (activeMod as any)?.course ||
+        (activeMod as any)?.course_id ||
+        currentCourseRecord?.id ||
+        'bitwkxar7t45g38'
 
       await createClassroomLessonForModule({
         title: lessonFormTitle.trim(),
@@ -600,7 +612,10 @@ export function ModernCourseExperience({
     try {
       const activeMod = currentActiveModule
       const targetCourseId =
-        (activeMod as any)?.course || (activeMod as any)?.course_id || 'rquat03qlyrt9pz'
+        (activeMod as any)?.course ||
+        (activeMod as any)?.course_id ||
+        currentCourseRecord?.id ||
+        'bitwkxar7t45g38'
 
       await createClassroomLessonForModule({
         title: template.name,
@@ -812,40 +827,48 @@ export function ModernCourseExperience({
 
   const renderSection = (sectionKey: 'continue' | 'modules' | 'bonus' | 'included') => {
     switch (sectionKey) {
-      case 'continue':
+      case 'continue': {
         if (!nextLessonToResume) return null
+        const isFirstLessonOfCourse = completedCourseLessons === 0
         return (
           <div
             key="continue"
             className={cn(
-              'flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-violet-50/80 via-purple-50/60 to-pink-50/80 dark:from-violet-950/40 dark:via-purple-950/30 dark:to-pink-950/40 border border-violet-200/80 dark:border-violet-800/60 shadow-xs hover:shadow-md transition-all duration-200',
+              'flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-violet-50/90 via-purple-50/70 to-pink-50/90 dark:from-violet-950/50 dark:via-purple-950/40 dark:to-pink-950/50 border border-violet-200 dark:border-violet-800 shadow-sm hover:shadow-md transition-all duration-200',
               isCompact ? 'p-3 sm:p-3.5' : 'p-4 sm:p-5',
             )}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3.5">
               <div
                 className={cn(
                   'rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm font-bold',
-                  isCompact ? 'w-9 h-9 text-base' : 'w-11 h-11 text-lg',
+                  isCompact ? 'w-10 h-10 text-base' : 'w-12 h-12 text-lg',
                 )}
                 style={{ backgroundColor: accentColor }}
               >
                 ▶️
               </div>
               <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300">
-                  Continuar de onde parou
+                <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                  <Sparkles className="h-3 w-3 text-pink-500" />
+                  {isFirstLessonOfCourse ? 'Início da Sua Jornada' : 'Continuar de onde parou'}
                 </span>
                 <h3
                   className={cn(
-                    'font-bold text-slate-900 dark:text-slate-100 line-clamp-1',
-                    isCompact ? 'text-xs sm:text-sm' : 'text-sm',
+                    'font-black text-slate-900 dark:text-slate-100 line-clamp-1',
+                    isCompact ? 'text-xs sm:text-sm' : 'text-sm sm:text-base',
                   )}
                 >
                   {nextLessonToResume.title}
                 </h3>
-                <p className={cn('text-slate-500', isCompact ? 'text-[11px]' : 'text-xs')}>
-                  {nextLessonToResume.duration_minutes || 15} min • Próxima etapa da sua jornada
+                <p
+                  className={cn(
+                    'text-muted-foreground font-medium',
+                    isCompact ? 'text-[11px]' : 'text-xs',
+                  )}
+                >
+                  {nextLessonToResume.duration_minutes || 15} min • Sequência obrigatória passo a
+                  passo
                 </p>
               </div>
             </div>
@@ -879,11 +902,12 @@ export function ModernCourseExperience({
                 className="h-9 px-5 rounded-full text-xs font-black shadow-md hover:shadow-lg hover:opacity-95 transition-all duration-200"
                 style={{ backgroundColor: accentColor, color: '#ffffff' }}
               >
-                Iniciar Curso
+                {isFirstLessonOfCourse ? 'Iniciar Primeira Aula' : 'Continuar onde parou'}
               </Button>
             </div>
           </div>
         )
+      }
 
       case 'modules':
         return (
@@ -894,20 +918,35 @@ export function ModernCourseExperience({
                 <div className="flex items-center gap-2">
                   <span className="text-lg">🎓</span>
                   <h2 className="text-base font-black tracking-tight text-foreground">
-                    Módulos do Programa
+                    Módulos do Programa (Sequência Obrigatória)
                   </h2>
                 </div>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setAddModuleModalOpen(true)}
-                  className="rounded-full text-white text-xs font-black shadow-xs gap-1.5 px-3.5 h-8 hover:opacity-95"
-                  style={{ backgroundColor: accentColor }}
-                >
-                  <Plus className="h-3.5 w-3.5 stroke-[3]" />
-                  Adicionar Módulo{' '}
-                </Button>
+                <div className="flex items-center gap-2">
+                  {onOpenCreationModal && isAdmin && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onOpenCreationModal}
+                      className="rounded-full border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 text-xs font-black shadow-2xs gap-1.5 px-3 h-8"
+                    >
+                      <Plus className="h-3.5 w-3.5 stroke-[3]" />
+                      <span>Central de Criação</span>
+                    </Button>
+                  )}
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setAddModuleModalOpen(true)}
+                    className="rounded-full text-white text-xs font-black shadow-xs gap-1.5 px-3.5 h-8 hover:opacity-95"
+                    style={{ backgroundColor: accentColor }}
+                  >
+                    <Plus className="h-3.5 w-3.5 stroke-[3]" />
+                    Adicionar Módulo{' '}
+                  </Button>
+                </div>
               </div>
 
               <div
@@ -1473,6 +1512,12 @@ export function ModernCourseExperience({
                   {activeLessons.map((lesson, idx) => {
                     const isDone = progressMap.get(lesson.id)?.status === 'concluida'
                     const unlocked = isLessonUnlocked(idx)
+                    const isCurrentFocus =
+                      unlocked &&
+                      !isDone &&
+                      (nextActiveLessonInModule?.id === lesson.id ||
+                        (!nextActiveLessonInModule && idx === 0))
+                    const previousLesson = idx > 0 ? activeLessons[idx - 1] : null
                     const durMinutes =
                       lesson.duration_minutes ||
                       (idx === 0 ? 15 : idx === 1 ? 12 : idx === 2 ? 18 : 10)
@@ -1489,7 +1534,11 @@ export function ModernCourseExperience({
                         onClick={() => {
                           if (!unlocked) {
                             toast.warning(
-                              `Aula bloqueada! Conclua a aula #${idx} para liberar esta sequência.`,
+                              `Aula bloqueada! 🔒 Conclua "${previousLesson?.title || `Aula #${idx}`}" para liberar esta sequência.`,
+                              {
+                                description:
+                                  'A Sala de Aula segue uma ordem lógica pedagógica estrita.',
+                              },
                             )
                             return
                           }
@@ -1498,20 +1547,22 @@ export function ModernCourseExperience({
                           }
                         }}
                         className={cn(
-                          'group relative flex items-center justify-between gap-2.5 rounded-xl border transition-all select-none',
-                          isCompact ? 'py-1.5 px-3 min-h-[44px]' : 'py-3 px-4 min-h-[58px]',
+                          'group relative flex items-center justify-between gap-2.5 rounded-2xl border transition-all select-none',
+                          isCompact ? 'py-2 px-3 min-h-[46px]' : 'py-3 px-4 min-h-[60px]',
                           !unlocked
-                            ? 'opacity-65 bg-muted/30 border-dashed border-border/80 cursor-not-allowed'
+                            ? 'opacity-60 bg-muted/20 border-dashed border-border/80 cursor-not-allowed hover:bg-muted/30'
                             : isDone
-                              ? 'border-emerald-200/80 bg-emerald-50/20 dark:border-emerald-900/40 dark:bg-emerald-950/15 hover:border-emerald-400 cursor-pointer'
-                              : cn(
-                                  'border-border/60 hover:bg-violet-50/60 dark:hover:bg-violet-950/30 hover:border-violet-300 dark:hover:border-violet-700/70 cursor-pointer',
-                                  pageBgColor &&
-                                    pageBgColor !== 'transparent' &&
-                                    pageBgColor !== '#ffffff'
-                                    ? ''
-                                    : 'bg-card',
-                                ),
+                              ? 'border-emerald-200/80 bg-emerald-50/25 dark:border-emerald-900/40 dark:bg-emerald-950/20 hover:border-emerald-400 cursor-pointer'
+                              : isCurrentFocus
+                                ? 'border-violet-400 dark:border-violet-500 bg-violet-50/70 dark:bg-violet-950/40 shadow-sm ring-1 ring-violet-400 cursor-pointer hover:border-violet-500'
+                                : cn(
+                                    'border-border/60 hover:bg-violet-50/60 dark:hover:bg-violet-950/30 hover:border-violet-300 dark:hover:border-violet-700/70 cursor-pointer',
+                                    pageBgColor &&
+                                      pageBgColor !== 'transparent' &&
+                                      pageBgColor !== '#ffffff'
+                                      ? ''
+                                      : 'bg-card',
+                                  ),
                         )}
                       >
                         {/* Lado Esquerdo */}
@@ -1584,16 +1635,27 @@ export function ModernCourseExperience({
                                     ? 'text-muted-foreground'
                                     : isDone
                                       ? 'line-through text-muted-foreground'
-                                      : 'text-foreground',
+                                      : isCurrentFocus
+                                        ? 'text-violet-950 dark:text-violet-100 font-black'
+                                        : 'text-foreground',
                                 )}
                                 title={lesson.title}
                               >
                                 {lesson.title}
                               </span>
 
+                              {isCurrentFocus && (
+                                <span className="rounded-full bg-violet-600 text-white px-2 py-0.5 text-[9px] font-black uppercase tracking-wider shrink-0 shadow-2xs animate-pulse">
+                                  Sua Próxima Aula
+                                </span>
+                              )}
+
                               {!unlocked && (
-                                <span className="rounded bg-muted border border-border px-1.5 py-0.2 text-[8px] font-bold text-muted-foreground shrink-0 flex items-center gap-1">
-                                  <Lock className="h-2 w-2" /> Bloqueada
+                                <span
+                                  className="rounded bg-muted border border-border px-1.5 py-0.5 text-[8.5px] font-bold text-muted-foreground shrink-0 flex items-center gap-1"
+                                  title={`Conclua "${previousLesson?.title || 'a aula anterior'}" para liberar`}
+                                >
+                                  <Lock className="h-2.5 w-2.5" /> Bloqueada
                                 </span>
                               )}
 
@@ -1667,18 +1729,39 @@ export function ModernCourseExperience({
                           )}
 
                           {unlocked ? (
-                            <span
-                              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold opacity-0 group-hover:opacity-100 transition-opacity"
-                              style={{ color: accentColor }}
-                            >
-                              <PlayCircle className="h-3.5 w-3.5" />
-                              Assistir
-                            </span>
+                            isCurrentFocus ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (onPlayLesson) onPlayLesson(lesson)
+                                }}
+                                className="h-7 px-3 rounded-full text-white text-[11px] font-black shadow-2xs gap-1 hover:opacity-95"
+                                style={{ backgroundColor: accentColor }}
+                              >
+                                <PlayCircle className="h-3.5 w-3.5" />
+                                <span>{idx === 0 ? 'Iniciar Aula' : 'Continuar onde parou'}</span>
+                              </Button>
+                            ) : (
+                              <span
+                                className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold opacity-0 group-hover:opacity-100 transition-opacity"
+                                style={{ color: accentColor }}
+                              >
+                                <PlayCircle className="h-3.5 w-3.5" />
+                                {isDone ? 'Rever' : 'Assistir'}
+                              </span>
+                            )
                           ) : (
-                            <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
-                              <Lock className="h-3 w-3" />
-                              Bloqueada
-                            </span>
+                            <div className="flex flex-col items-end text-right">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                                <Lock className="h-3 w-3" />
+                                Bloqueada
+                              </span>
+                              <span className="text-[9px] text-muted-foreground/80 hidden sm:inline">
+                                Conclua a aula #{idx}
+                              </span>
+                            </div>
                           )}
 
                           {isAdmin && (

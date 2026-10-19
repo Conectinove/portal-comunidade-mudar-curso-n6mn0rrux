@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Sparkles } from 'lucide-react'
+import { Plus, Sparkles, Award, Layers, PlusCircle, Compass } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -45,6 +45,8 @@ import {
 } from '@/services/community'
 import type { CourseModuleRecord, CourseHeaderSettings } from '@/types/community'
 import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
+import { SalaDeAulaCreationModal } from '@/components/classroom/SalaDeAulaCreationModal'
+import { CourseCompletionCertificateModal } from '@/components/classroom/CourseCompletionCertificateModal'
 
 export default function SalaDeAula() {
   const { user, refreshUser } = useAuth()
@@ -110,6 +112,9 @@ export default function SalaDeAula() {
   const [loading, setLoading] = useState(true)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [confetti, setConfetti] = useState(false)
+  const [selectedCourseId, setSelectedCourseId] = useState<string>('')
+  const [creationModalOpen, setCreationModalOpen] = useState(false)
+  const [completionCertModalOpen, setCompletionCertModalOpen] = useState(false)
 
   // Modais de edição e player
   const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
@@ -149,15 +154,43 @@ export default function SalaDeAula() {
       setCertificates(fetchedCerts)
       setAllCourses(fetchedAllCourses)
 
-      // Filtrar os módulos vinculados ao curso de Informática Essencial ou com identificador do curso
-      const informaticaCourseId = 'rquat03qlyrt9pz'
-      const onlyInformaticaModules = fetchedModules.filter((m) => {
-        if (!m.course || m.course === informaticaCourseId) return true
-        return false
-      })
+      // Determinar curso ativo inicial: query param `?curso=...`, ou Windows 11 (bitwkxar7t45g38), ou primeiro curso
+      const paramCourse = searchParams.get('curso')
+      const windowsCourse = fetchedAllCourses.find(
+        (c) => c.slug === 'windows-11' || c.id === 'bitwkxar7t45g38',
+      )
+      const initialCourse =
+        fetchedAllCourses.find((c) => c.id === paramCourse || c.slug === paramCourse) ||
+        windowsCourse ||
+        fetchedAllCourses[0]
 
-      setCourseModules(onlyInformaticaModules.length > 0 ? onlyInformaticaModules : fetchedModules)
-      if (fetchedHeader) setHeaderSettings(fetchedHeader)
+      const activeCourseId = initialCourse?.id || 'bitwkxar7t45g38'
+      setSelectedCourseId(activeCourseId)
+
+      // Filtrar módulos do curso ativo (com fallback se vazio)
+      const currentCourseModules = fetchedModules
+        .filter((m) => m.course === activeCourseId || (m as any).course_id === activeCourseId)
+        .sort((a, b) => (a.order || 0) - (b.order || 0))
+
+      setCourseModules(
+        currentCourseModules.length > 0
+          ? currentCourseModules
+          : fetchedModules.filter((m) => !m.course || m.course === 'rquat03qlyrt9pz'),
+      )
+
+      if (fetchedHeader) {
+        setHeaderSettings({
+          ...fetchedHeader,
+          title: initialCourse?.title || fetchedHeader.title,
+          accent_color: initialCourse?.accent_color || fetchedHeader.accent_color,
+          font_family: initialCourse?.font_family || fetchedHeader.font_family,
+          totalHours: initialCourse?.duration_hours
+            ? `${initialCourse.duration_hours}h`
+            : fetchedHeader.totalHours,
+          requireSequentialProgress:
+            initialCourse?.navigation_settings?.progression_mode === 'free' ? false : true,
+        })
+      }
 
       // Auto-abrir player se houver parâmetro `?aula=` na rota
       const targetAulaId = searchParams.get('aula')
@@ -242,7 +275,38 @@ export default function SalaDeAula() {
     }
   }
 
-  if (loading) return <LoadingState label="Preparando sua Sala de Aula Planner 360…" />
+  // Objeto do curso ativo atual (incondicional antes de qualquer return)
+  const activeCourse = useMemo(() => {
+    return allCourses.find((c) => c.id === selectedCourseId) || allCourses[0] || null
+  }, [allCourses, selectedCourseId])
+
+  // Aulas do curso selecionado (se filtradas por curso, caso contrário fallback nas gerais)
+  const activeCourseLessons = useMemo(() => {
+    if (!selectedCourseId) return lessons
+    const filtered = lessons.filter(
+      (l) => l.course_id === selectedCourseId || (l as any).course === selectedCourseId,
+    )
+    return filtered.length > 0 ? filtered : lessons
+  }, [lessons, selectedCourseId])
+
+  // Troca de curso selecionado na interface
+  const handleSelectCourse = (courseId: string) => {
+    setSelectedCourseId(courseId)
+    const target = allCourses.find((c) => c.id === courseId)
+    if (target) {
+      setHeaderSettings((prev) => ({
+        ...prev,
+        title: target.title,
+        accent_color: target.accent_color || prev.accent_color,
+        font_family: target.font_family || prev.font_family,
+        totalHours: (target as any).duration_hours
+          ? `${(target as any).duration_hours}h`
+          : prev.totalHours,
+        requireSequentialProgress:
+          target.navigation_settings?.progression_mode === 'free' ? false : true,
+      }))
+    }
+  }
 
   const openCreateModal = () => {
     setLessonToEdit(null)
@@ -277,6 +341,8 @@ export default function SalaDeAula() {
     setLessonToPlay(lesson)
     setPlayerOpen(true)
   }
+
+  if (loading) return <LoadingState label="Preparando sua Sala de Aula Planner 360…" />
 
   // Emissão de Certificado
   const handleIssueCertificate = async (
@@ -433,6 +499,33 @@ export default function SalaDeAula() {
           toast.success('Configurações do Laboratório CtOnline atualizadas!')
         }}
       />
+      {/* Modal Unificado de Criação de Trilhas, Cursos, Módulos e Aulas */}
+      <SalaDeAulaCreationModal
+        open={creationModalOpen}
+        onClose={() => setCreationModalOpen(false)}
+        availableCourses={allCourses}
+        availableModules={courseModules}
+        defaultCourseId={selectedCourseId}
+        onSuccess={async (type, newId) => {
+          await loadData()
+          if (type === 'curso' && newId) {
+            setSelectedCourseId(newId)
+          }
+        }}
+      />
+      {/* Modal de Conclusão e Certificado Oficial com 100% */}
+      <CourseCompletionCertificateModal
+        open={completionCertModalOpen}
+        onClose={() => setCompletionCertModalOpen(false)}
+        course={activeCourse}
+        lessons={activeCourseLessons}
+        progressMap={progressMap}
+        userName={user?.name || 'Estudante MudarCurso'}
+        onCertificateIssued={(cert) => {
+          setCertificates((prev) => [...prev, cert])
+          setConfetti(true)
+        }}
+      />
       <div
         className="mx-auto max-w-6xl space-y-6"
         style={{
@@ -442,6 +535,57 @@ export default function SalaDeAula() {
       >
         {/* Cabeçalho do Perfil do Aluno */}
         <StudentProfileHeader />
+
+        {/* Barra de Seleção de Curso & Ações de Criação para Admin */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-2xl sm:rounded-3xl bg-card border border-violet-100 dark:border-violet-900/60 shadow-xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="text-2xl sm:text-3xl shrink-0">💻</span>
+            <div className="min-w-0">
+              <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400">
+                Curso em Andamento (Sequência Oficial)
+              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  value={selectedCourseId}
+                  onChange={(e) => handleSelectCourse(e.target.value)}
+                  className="font-black text-sm sm:text-base text-foreground bg-transparent border-0 border-b-2 border-violet-400 dark:border-violet-600 focus:outline-none focus:ring-0 py-0.5 cursor-pointer"
+                >
+                  {allCourses.map((c) => (
+                    <option key={c.id} value={c.id} className="bg-background text-foreground">
+                      {c.title} {c.slug === 'windows-11' ? '⭐ (Windows 11)' : ''}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-xs text-muted-foreground font-semibold">
+                  · {activeCourseLessons.length} aulas · {activeCourse?.duration_hours || 15}h
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            {canManageCourse && (
+              <Button
+                type="button"
+                onClick={() => setCreationModalOpen(true)}
+                className="h-9 px-4 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 hover:opacity-95 text-white text-xs font-black gap-1.5 shadow-sm"
+              >
+                <PlusCircle className="h-4 w-4" />
+                <span>+ Criar Trilha / Curso / Aula</span>
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCompletionCertModalOpen(true)}
+              className="h-9 px-3.5 rounded-full border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100 text-xs font-black gap-1.5 shadow-2xs"
+            >
+              <Award className="h-4 w-4 text-amber-600" />
+              <span>Certificado (100%)</span>
+            </Button>
+          </div>
+        </div>
 
         {/* Toggle superior com as visões da Sala de Aula e Trilhas com IA */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 pb-3 dark:border-violet-900/40">
@@ -607,9 +751,11 @@ export default function SalaDeAula() {
         ) : viewMode === 'modern' ? (
           <ModernCourseExperience
             courseModules={courseModules}
-            lessons={lessons}
+            lessons={activeCourseLessons}
             progressMap={progressMap}
             headerSettings={headerSettings}
+            courseSlug={activeCourse?.slug || 'windows-11'}
+            currentCourseRecord={activeCourse}
             isAdmin={canManageCourse}
             onToggleLessonComplete={async (lessonId, currentStatus) => {
               const nextStatus = currentStatus === 'concluida' ? 'nao_iniciada' : 'concluida'
@@ -618,7 +764,7 @@ export default function SalaDeAula() {
             onSaveHeaderSettings={handleSaveHeaderSettings}
             onSaveModuleConectinove={handleSaveModuleConectinove}
             onReloadLessons={() => void loadData()}
-            onOpenCertificate={() => navigate('/certificados')}
+            onOpenCertificate={() => setCompletionCertModalOpen(true)}
             onOpenCarteirinha={() => navigate('/minha-conta')}
             onOpenLab={() => navigate('/simulado')}
             onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'incorporar')}
@@ -626,6 +772,7 @@ export default function SalaDeAula() {
             onOpenMagicAuthor={() => setMagicAuthorOpen(true)}
             onOpenCourseSettings={() => setCourseSettingsModalOpen(true)}
             onOpenLabPractical={() => setLabPracticalConfigOpen(true)}
+            onOpenCreationModal={() => setCreationModalOpen(true)}
           />
         ) : (
           <CoursesCatalogView

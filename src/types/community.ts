@@ -1152,7 +1152,10 @@ export interface CourseRecord {
   title: string
   slug: string
   description?: string
-  price: number
+  price?: number
+  duration_hours?: number
+  workload_hours?: number
+  badge?: string
   active: boolean
   course_cover?: string
   accent_color?: string
