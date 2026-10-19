@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-19T16:59:03.403Z",
+  "generatedAt": "2026-10-19T17:19:58.801Z",
   "collections": [
     {
       "name": "users",
@@ -11246,6 +11246,598 @@
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_accessibility_prefs_user ON accessibility_preferences (user)"
+      ]
+    },
+    {
+      "name": "student_journey_events",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (person_id = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor' || @request.auth.role = 'vendedor')",
+        "view": "@request.auth.id != '' && (person_id = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor' || @request.auth.role = 'vendedor')",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "event_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "person_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "class_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "occurred_at",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "actor_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "actor_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "correlation_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "consent_context",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_sje_person ON student_journey_events (person_id)",
+        "CREATE INDEX idx_sje_type ON student_journey_events (event_type)",
+        "CREATE INDEX idx_sje_occurred ON student_journey_events (occurred_at)",
+        "CREATE UNIQUE INDEX idx_sje_event_id ON student_journey_events (event_id)"
+      ]
+    },
+    {
+      "name": "student_goals",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (student = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor')",
+        "view": "@request.auth.id != '' && (student = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor')",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && (student = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor')",
+        "delete": "@request.auth.id != '' && (student = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "student",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "goal_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["aprendizagem", "aplicacao", "portfolio", "carreira", "frequencia"]
+        },
+        {
+          "name": "criteria",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "due_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["planejada", "em_andamento", "concluida", "atrasada", "cancelada"]
+        },
+        {
+          "name": "evidence_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "evidence_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origin",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_student_goals_student ON student_goals (student)",
+        "CREATE INDEX idx_student_goals_status ON student_goals (status)",
+        "CREATE INDEX idx_student_goals_due ON student_goals (due_date)"
+      ]
+    },
+    {
+      "name": "student_notification_rules",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "rule_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "trigger_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "when_label",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "delay_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_audience",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "priority",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["P1", "P2", "P3", "P4"]
+        },
+        {
+          "name": "template_text",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "suggested_action",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "deep_link",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "repeat_limit",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_rule_key ON student_notification_rules (rule_key)",
+        "CREATE INDEX idx_rule_trigger ON student_notification_rules (trigger_name)"
+      ]
+    },
+    {
+      "name": "student_notifications_outbox",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (student = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor')",
+        "view": "@request.auth.id != '' && (student = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor')",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && (student = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "student",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "rule_key",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["queued", "sent", "delivered", "failed", "cancelled"]
+        },
+        {
+          "name": "priority",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "deep_link",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attempts",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "scheduled_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sent_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cancelled_reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "correlation_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_sno_student ON student_notifications_outbox (student)",
+        "CREATE INDEX idx_sno_status ON student_notifications_outbox (status)",
+        "CREATE INDEX idx_sno_created ON student_notifications_outbox (created)"
+      ]
+    },
+    {
+      "name": "staff_tasks",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor' || @request.auth.role = 'vendedor')",
+        "view": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor' || @request.auth.role = 'vendedor')",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor' || @request.auth.role = 'vendedor')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+      },
+      "fields": [
+        {
+          "name": "student",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "assigned_to",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "priority",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["P1", "P2", "P3", "P4"]
+        },
+        {
+          "name": "queue_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "trigger_reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sla_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "due_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["aberta", "em_andamento", "resolvida", "cancelada"]
+        },
+        {
+          "name": "channel_contacted",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attempts_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "outcome_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resolved_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resolved_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_staff_tasks_student ON staff_tasks (student)",
+        "CREATE INDEX idx_staff_tasks_status ON staff_tasks (status)",
+        "CREATE INDEX idx_staff_tasks_priority ON staff_tasks (priority)"
       ]
     }
   ]

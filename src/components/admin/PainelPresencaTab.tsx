@@ -14,6 +14,7 @@ import { Surface } from '@/components/community/CommunityUI'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
 import { listEnrollments } from '@/services/community'
+import { recordJourneyEvent } from '@/services/studentJourneyService'
 import type { CourseClassRecord, EnrollmentRecord } from '@/types/community'
 
 type AttendanceStatus = 'present' | 'absent' | 'late'
@@ -184,6 +185,24 @@ export function PainelPresencaTab({ classes }: PainelPresencaTabProps) {
     // 2. Não existe: cria novo
     try {
       const created = await pb.collection('attendance_records').create(payload)
+
+      // Registra evento de jornada (Spec §3 e Diretrizes)
+      void recordJourneyEvent({
+        person_id: userId,
+        class_id: selectedClassId,
+        event_type:
+          status === 'present'
+            ? 'attendance_marked'
+            : status === 'absent'
+              ? 'absence_marked'
+              : 'late_arrival_marked',
+        channel: 'aula presencial',
+        source: 'equipe',
+        actor_type: 'professor',
+        status,
+        metadata: { date: selectedDate, class_id: selectedClassId },
+      })
+
       return created.id
     } catch (createErr) {
       // 3. Corrida com índice único: tenta atualizar

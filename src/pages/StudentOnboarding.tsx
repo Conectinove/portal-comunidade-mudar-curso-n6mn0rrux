@@ -33,6 +33,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
+import { recordJourneyEvent } from '@/services/studentJourneyService'
 import {
   getStudentOnboardingProgress,
   updateStudentOnboardingProgress,
@@ -272,6 +273,15 @@ export default function StudentOnboarding() {
           total_xp_earned: newTotalXp,
         })
         setProgressData(updated)
+
+        // Registrar evento de jornada (Spec §3)
+        void recordJourneyEvent({
+          person_id: user.id,
+          event_type: 'onboarding_step_completed',
+          channel: 'site',
+          metadata: { mission_id: mission.id, title: mission.title, xp: mission.xp },
+        })
+
         toast({
           title: `Missão cumprida! +${mission.xp} XP 🌟`,
           description: `Você avançou em "${mission.title}".`,

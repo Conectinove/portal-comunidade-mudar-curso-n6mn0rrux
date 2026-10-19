@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Confetti, LoadingState } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
+import { recordJourneyEvent } from '@/services/studentJourneyService'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { cn } from '@/lib/utils'
 import {
@@ -269,8 +270,29 @@ export default function SalaDeAula() {
         toast.success(`Parabéns! Aula concluída +${res.xp_added} XP 🎓`, {
           description: 'Seu nível e ranking foram atualizados!',
         })
+
+        if (user?.id) {
+          void recordJourneyEvent({
+            person_id: user.id,
+            course_id: selectedCourseId,
+            event_type: 'lesson_completed',
+            channel: 'site',
+            status: 'completed',
+            metadata: { lesson_id: lessonId, xp_earned: res.xp_added },
+          })
+        }
+
         await refreshUser()
       } else if (status === 'em_andamento') {
+        if (user?.id) {
+          void recordJourneyEvent({
+            person_id: user.id,
+            course_id: selectedCourseId,
+            event_type: 'lesson_started',
+            channel: 'site',
+            metadata: { lesson_id: lessonId },
+          })
+        }
         toast.info('Aula iniciada! Bons estudos e mantenha o foco 🎯')
       } else {
         toast.info('Status da aula atualizado.')

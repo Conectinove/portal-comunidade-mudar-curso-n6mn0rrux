@@ -28,6 +28,7 @@ import {
   MessageSquare,
   Mail,
   Settings,
+  Compass,
 } from 'lucide-react'
 import { Store } from 'lucide-react'
 import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
@@ -38,6 +39,7 @@ import { ModalEditarAula } from '@/components/admin/matriculas/ModalEditarAula'
 import { ModalEditarTurma } from '@/components/admin/matriculas/ModalEditarTurma'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
 import { PainelPresencaTab } from '@/components/admin/PainelPresencaTab'
+import AdminJornadaAcompanhamentoTab from '@/components/admin/AdminJornadaAcompanhamentoTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
@@ -224,6 +226,7 @@ export default function Gestao() {
         'origem-cadastros',
         'popups-lead-capture',
         'onboarding',
+        'jornada-acompanhamento',
         'presenca',
         'marketing-ai-tools',
       ]
@@ -1231,6 +1234,15 @@ export default function Gestao() {
               Grade & Alunos
             </TabsTrigger>
           )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="jornada-acompanhamento"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Compass className="h-4 w-4 text-violet-300 data-[state=active]:text-white" />
+              Jornada & Acompanhamento
+            </TabsTrigger>
+          )}
           {(isAdminMaster || isProfessor) && (
             <TabsTrigger
               value="presenca"
@@ -1438,6 +1450,15 @@ export default function Gestao() {
                 window.location.href = '/comunidade/admin?tab=checkout'
               }}
             />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA JORNADA & ACOMPANHAMENTO (ADMIN MASTER / PEDAGOGIA / SUCESSO) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="jornada-acompanhamento" className="space-y-6">
+            <AdminJornadaAcompanhamentoTab />
           </TabsContent>
         )}
 
