@@ -585,6 +585,13 @@ export default function Layout() {
                     {getUserPermissions(user).isAdminMaster && (
                       <>
                         <Link
+                          className="popover-menu-item text-violet-600 dark:text-violet-400 font-black"
+                          to="/central"
+                        >
+                          <Sparkles className="h-4 w-4 text-pink-500" />
+                          Central de Comando
+                        </Link>
+                        <Link
                           className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
                           to="/comunidade/admin?tab=landing-pages"
                         >
@@ -733,6 +740,13 @@ export default function Layout() {
                   </div>
                   {getUserPermissions(user).isAdminMaster && (
                     <>
+                      <Link
+                        className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
+                        to="/central"
+                      >
+                        <Sparkles className="text-pink-500" />
+                        Central de Comando
+                      </Link>
                       <Link
                         className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
                         to="/comunidade/admin?tab=landing-pages"
@@ -1042,13 +1056,22 @@ export default function Layout() {
                 <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
               </div>
               {getUserPermissions(user).isAdminMaster && (
-                <Link
-                  className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
-                  to="/comunidade/admin"
-                >
-                  <ShieldCheck />
-                  Painel Admin Master
-                </Link>
+                <>
+                  <Link
+                    className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
+                    to="/central"
+                  >
+                    <Sparkles className="text-pink-500" />
+                    Central de Comando
+                  </Link>
+                  <Link
+                    className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
+                    to="/comunidade/admin"
+                  >
+                    <ShieldCheck />
+                    Painel Admin Master
+                  </Link>
+                </>
               )}
               {!user && (
                 <div className="col-span-2 mt-3 pt-3 border-t border-violet-100 dark:border-violet-900/60 flex gap-2">

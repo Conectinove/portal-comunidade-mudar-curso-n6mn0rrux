@@ -285,6 +285,15 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Documentação dos endpoints REST, webhooks e integrações externas',
   },
   {
+    id: 'central-comando',
+    label: 'Central de Comando',
+    category: 'crescimento',
+    icon: Sparkles,
+    isDirectLink: '/central',
+    badgeColor: 'violet',
+    description: 'Configurações globais da publicação: logotipo, botões, UTMs, acesso e retenção',
+  },
+  {
     id: 'admin-interno',
     label: 'Admin Interno',
     category: 'crescimento',

@@ -15,6 +15,7 @@ import NotFound from '@/pages/NotFound'
 
 const Admin = lazy(() => import('@/pages/Admin'))
 const Gestao = lazy(() => import('@/pages/Gestao'))
+const Central = lazy(() => import('@/pages/Central'))
 const Instructor = lazy(() => import('@/pages/Instructor'))
 const Assistente = lazy(() => import('@/pages/Assistente'))
 const Configuracoes = lazy(() => import('@/pages/Configuracoes'))
@@ -88,6 +89,8 @@ function RouteTitleManager() {
       pageTitle = `Painel do Instrutor · ${brand}`
     else if (path === '/gestao' || path === '/comunidade/gestao')
       pageTitle = `Gestão Acadêmica & Matrículas · ${brand}`
+    else if (path === '/central' || path === '/comunidade/central')
+      pageTitle = `Central de Comando · ${brand}`
     else if (path === '/comunidade/feed') pageTitle = `Feed da Comunidade · ${brand}`
     else if (path === '/comunidade/sala-de-aula') pageTitle = `Sala de Aula · ${brand}`
     else if (path === '/comunidade/carreiras')
@@ -186,6 +189,8 @@ export default function App() {
                 <Route path="/comunidade/instructor" element={<Instructor />} />
                 <Route path="/gestao" element={<Gestao />} />
                 <Route path="/comunidade/gestao" element={<Gestao />} />
+                <Route path="/central" element={<Central />} />
+                <Route path="/comunidade/central" element={<Central />} />
                 <Route path="/comunidade/feed" element={<Feed />} />
                 <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
                 <Route path="/comunidade/carreiras" element={<Carreiras />} />
