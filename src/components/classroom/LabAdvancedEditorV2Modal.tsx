@@ -109,6 +109,7 @@ interface LabAdvancedEditorV2ModalProps {
   initialTitle?: string
   initialContent?: string
   onMaterialSaved?: (mat: LabPracticeMaterialRecord) => void
+  onApplyToCurrentPractice?: (content: string, title?: string) => void
   onOpenTemplates?: () => void
 }
 
@@ -303,6 +304,7 @@ export function LabAdvancedEditorV2Modal({
   initialTitle = 'Novo Projeto CtLabs',
   initialContent = '',
   onMaterialSaved,
+  onApplyToCurrentPractice,
   onOpenTemplates,
 }: LabAdvancedEditorV2ModalProps) {
   // Contexto selecionado
@@ -1092,6 +1094,26 @@ ${paragraphs}
                 <span>Modelos</span>
               </Button>
 
+              {onApplyToCurrentPractice && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    if (!content.trim()) {
+                      toast.error('O editor está vazio. Digite um conteúdo antes de aplicar.')
+                      return
+                    }
+                    onApplyToCurrentPractice(content, projectName)
+                    toast.success('Texto aplicado ao exercício atual do laboratório! 🚀')
+                    onClose()
+                  }}
+                  className="rounded-xl h-8 text-xs font-bold gap-1.5 bg-violet-600 hover:bg-violet-700 text-white shadow-xs"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Aplicar no Lab</span>
+                </Button>
+              )}
+
               <Button
                 type="button"
                 size="sm"
@@ -1299,6 +1321,26 @@ ${paragraphs}
                 <Download className="w-3.5 h-3.5" />
                 <span>JSON</span>
               </Button>
+
+              {onApplyToCurrentPractice && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    if (!content.trim()) {
+                      toast.error('O editor está vazio. Digite um conteúdo antes de aplicar.')
+                      return
+                    }
+                    onApplyToCurrentPractice(content, projectName)
+                    toast.success('Texto aplicado ao exercício atual do laboratório! 🚀')
+                    onClose()
+                  }}
+                  className="bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white rounded-xl h-8 text-xs font-bold gap-1.5 shadow-sm shadow-violet-600/30"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Aplicar no Lab</span>
+                </Button>
+              )}
 
               <Button
                 type="button"

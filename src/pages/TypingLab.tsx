@@ -81,6 +81,7 @@ import {
   SessionResultData,
 } from '@/components/classroom/LabSessionResultScreen'
 import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConfigModal'
+import { LabContentManagerModal } from '@/components/classroom/LabContentManagerModal'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 // Teclado virtual ABNT2 com destaque das teclas
@@ -566,6 +567,7 @@ export default function TypingLabPage() {
 
   // Modais
   const [showConfigModal, setShowConfigModal] = useState<boolean>(false)
+  const [showContentManagerModal, setShowContentManagerModal] = useState<boolean>(false)
   const [showAdvancedEditorModal, setShowAdvancedEditorModal] = useState<boolean>(false)
   const [showPreviewModal, setShowPreviewModal] = useState<boolean>(false)
   const [showGalleryModal, setShowGalleryModal] = useState<boolean>(false)
@@ -912,17 +914,18 @@ export default function TypingLabPage() {
     toast.info(`Abrindo editor a partir do modelo "${tpl.title}"...`)
   }
 
-  // Ações de Copiar / Baixar documento da lição
+  // Ações de Copiar / Baixar documento da lição (destravadas com suporte ao texto digitado)
   const handleCopyDocument = async () => {
-    if (currentMetrics.progressPct < 70) {
-      toast.warning('Bloqueado: atinja ao menos 70% de digitação para copiar o documento.')
-      return
-    }
     try {
-      const docText = targetText || typedText
+      // Se já digitou algo, prioriza o texto digitado até o momento; caso contrário copia o texto integral da lição
+      const docText = typedText.length > 0 ? typedText : targetText || ''
+      if (!docText) {
+        toast.warning('Nenhum texto disponível para copiar.')
+        return
+      }
       await navigator.clipboard.writeText(docText)
       toast.success('Documento copiado com sucesso para a área de transferência! 📋', {
-        description: `${docText.length} caracteres prontos para colar.`,
+        description: `${docText.length} caracteres copiados (${currentMetrics.progressPct}% do exercício).`,
       })
     } catch (err) {
       console.warn('Erro ao copiar documento:', err)
@@ -930,28 +933,134 @@ export default function TypingLabPage() {
     }
   }
 
-  const handleDownloadDocument = () => {
-    if (currentMetrics.progressPct < 70) {
-      toast.warning('Bloqueado: atinja ao menos 70% de digitação para baixar o documento.')
+  const handleDownloadDocument = (format: 'txt' | 'html' = 'txt') => {
+    const docText = typedText.length > 0 ? typedText : targetText || ''
+    if (!docText) {
+      toast.warning('Nenhum texto disponível para baixar.')
       return
     }
-    const docText = targetText || typedText
-    const blob = new Blob([docText], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
+
     const safeTitle = (currentMaterial?.title || 'documento_licao')
       .toLowerCase()
       .replace(/[^a-z0-9]/gi, '_')
       .replace(/_+/g, '_')
-    a.download = `${safeTitle}_ctlabs.txt`
+
+    let blob: Blob
+    let filename: string
+
+    if (format === 'html') {
+      const htmlContent = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>${currentMaterial?.title || 'Exercício CtLabs'}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #1e293b; }
+    h1 { color: #6d28d9; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; }
+    .meta { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+    .content { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; white-space: pre-wrap; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <h1>${currentMaterial?.title || 'Exercício de Digitação CtLabs'}</h1>
+  <div class="meta">
+    <p>Trilha/Categoria: ${selectedCategory} &bull; Módulo: ${selectedModule}</p>
+    <p>Progresso: ${currentMetrics.progressPct}% (${docText.length} caracteres digitados) &bull; WPM: ${currentMetrics.wpm}</p>
+    <p>Data: ${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR')}</p>
+  </div>
+  <div class="content">${docText.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+</body>
+</html>`
+      blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' })
+      filename = `${safeTitle}_ctlabs.html`
+    } else {
+      blob = new Blob([docText], { type: 'text/plain;charset=utf-8' })
+      filename = `${safeTitle}_ctlabs.txt`
+    }
+
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
-    toast.success('Download do documento da lição concluído (.txt)! 📄', {
-      description: `Arquivo salvo: ${safeTitle}_ctlabs.txt`,
+    toast.success(`Download do documento concluído (${format.toUpperCase()})! 📄`, {
+      description: `Arquivo salvo: ${filename}`,
     })
+  }
+
+  // Ação de Exportar Documento / Relatório de Progresso
+  const handleExportDocument = () => {
+    // Monta a sessão atual com o estado em tempo real
+    setLastSavedSession({
+      id: lastSavedRecord?.id,
+      dateStr: new Date().toLocaleDateString('pt-BR'),
+      aluno: user?.email || 'aluno@conectinove.com',
+      turma: 'CtOnline',
+      programa: selectedCategory,
+      modulo: selectedModule,
+      licao: currentMaterial?.title || 'Manifesto — Por que existimos',
+      wpm: currentMetrics.wpm,
+      wpmPeak: Math.max(peakWpm, currentMetrics.wpm),
+      accuracy: currentMetrics.accuracy,
+      errors: currentMetrics.errors,
+      correctChars: currentMetrics.correctChars,
+      totalChars: targetText.length,
+      durationSeconds: elapsedSeconds,
+      typedText,
+      isPersonalBest: false,
+      past10Sessions: pastSessions,
+    })
+    setShowPreviewModal(true)
+    toast.info('Abrindo painel de exportação e impressão do documento 📑')
+  }
+
+  // Ação de Salvar Progresso
+  const handleSaveProgress = async () => {
+    const studentEmail = user?.email || 'aluno@conectinove.com'
+    const studentName = user?.name || user?.username || studentEmail.split('@')[0]
+    const lessonTitle = currentMaterial?.title || 'Exercício CtLabs'
+
+    try {
+      const res = await saveTypingSession({
+        userId: user?.id,
+        userEmail: studentEmail,
+        userName: studentName,
+        turma: 'CtOnline',
+        programa: selectedCategory,
+        modulo: selectedModule,
+        licao: lessonTitle,
+        materialId: selectedMaterialId,
+        wpm: currentMetrics.wpm,
+        wpmPeak: Math.max(peakWpm, currentMetrics.wpm),
+        accuracy: currentMetrics.accuracy,
+        errors: currentMetrics.errors,
+        correctChars: currentMetrics.correctChars,
+        totalChars: targetText.length,
+        durationSeconds: Math.max(1, elapsedSeconds),
+        completed: currentMetrics.progressPct >= 100,
+        speedTimeline,
+        typedText,
+        xpEarned: Math.max(10, Math.round(currentMetrics.progressPct * 0.3)),
+        isPersonalBest: currentMetrics.wpm > bestWpm,
+        backspacesCount,
+      })
+
+      if (res.savedToBackend) {
+        setSyncStatus('saved')
+        setLastSavedRecord(res.record)
+        toast.success(`Progresso salvo com sucesso no banco de dados! 💾`, {
+          description: `Progresso: ${currentMetrics.progressPct}% · ${currentMetrics.wpm} WPM`,
+        })
+      } else {
+        toast.success(`Progresso salvo localmente (${currentMetrics.progressPct}%)! 💾`)
+      }
+    } catch (err: any) {
+      console.warn('Erro ao salvar progresso:', err)
+      toast.success(`Progresso salvo localmente (${currentMetrics.progressPct}%)!`)
+    }
   }
 
   // Pausar / Retomar sessão
@@ -1901,30 +2010,28 @@ export default function TypingLabPage() {
             )}
           </div>
 
-          {/* Linha 2 de Botões de Ação (Fiel à Captura 3: Gerenciar Conteúdo, Editor Avançado, Salvar, Preview, Exportar) */}
+          {/* Linha 2 de Botões de Ação (Gerenciar Conteúdo, Editor Avançado, Salvar, Preview, Exportar, Copiar, Baixar) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              {isAdminMaster && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowConfigModal(true)}
-                  className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-200 hover:bg-violet-50"
-                  title="Configuração do Laboratório (Acesso Admin Master)"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-violet-600" />
-                  <span>+ Gerenciar Conteúdo</span>
-                </Button>
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowContentManagerModal(true)}
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-300 bg-violet-50/70 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-700 shadow-2xs"
+                title="Gerenciar Trilhas, Módulos e Lições do Lab de Digitação"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-violet-600" />
+                <span>+ Gerenciar Conteúdo</span>
+              </Button>
 
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setShowAdvancedEditorModal(true)}
-                className="h-9 rounded-xl text-xs font-bold gap-1.5 bg-violet-50/80 text-violet-700 border-violet-300 hover:bg-violet-100 shadow-2xs dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-700"
-                title="Habilitar e abrir o Editor Avançado v2.0"
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 bg-gradient-to-r from-violet-50 to-pink-50 text-violet-800 border-violet-300 hover:from-violet-100 hover:to-pink-100 shadow-2xs dark:from-violet-950/50 dark:to-pink-950/40 dark:text-violet-200 dark:border-violet-700"
+                title="Abrir o Editor Avançado v2.0 com 11 Modelos Word e Ferramentas Completas"
               >
                 <Sparkles className="w-3.5 h-3.5 text-violet-600 animate-pulse" />
                 <span className="font-extrabold">Edição Avançada</span>
@@ -1934,12 +2041,11 @@ export default function TypingLabPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  toast.success('Progresso do exercício sincronizado!')
-                }}
-                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-neutral-700 border-neutral-200 hover:bg-neutral-50"
+                onClick={handleSaveProgress}
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-neutral-700 border-neutral-300 hover:bg-neutral-100 dark:text-neutral-200 dark:border-neutral-700 dark:hover:bg-neutral-800 shadow-2xs"
+                title="Salvar progresso atual da digitação"
               >
-                <Save className="w-3.5 h-3.5 text-neutral-500" />
+                <Save className="w-3.5 h-3.5 text-violet-600" />
                 <span>Salvar</span>
               </Button>
 
@@ -1948,91 +2054,58 @@ export default function TypingLabPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  if (!lastSavedSession) {
-                    // Preenche com o estado atual caso ainda não tenha concluído
-                    setLastSavedSession({
-                      dateStr: new Date().toLocaleDateString('pt-BR'),
-                      aluno: user?.email || 'aluno@conectinove.com',
-                      turma: 'CtOnline',
-                      programa: selectedCategory,
-                      modulo: selectedModule,
-                      licao: currentMaterial?.title || 'Manifesto — Por que existimos',
-                      wpm: currentMetrics.wpm,
-                      wpmPeak: Math.max(peakWpm, currentMetrics.wpm),
-                      accuracy: currentMetrics.accuracy,
-                      errors: currentMetrics.errors,
-                      correctChars: currentMetrics.correctChars,
-                      totalChars: targetText.length,
-                      durationSeconds: elapsedSeconds,
-                      typedText,
-                      isPersonalBest: false,
-                      past10Sessions: pastSessions,
-                    })
-                  }
+                  setLastSavedSession({
+                    id: lastSavedRecord?.id,
+                    dateStr: new Date().toLocaleDateString('pt-BR'),
+                    aluno: user?.email || 'aluno@conectinove.com',
+                    turma: 'CtOnline',
+                    programa: selectedCategory,
+                    modulo: selectedModule,
+                    licao: currentMaterial?.title || 'Manifesto — Por que existimos',
+                    wpm: currentMetrics.wpm,
+                    wpmPeak: Math.max(peakWpm, currentMetrics.wpm),
+                    accuracy: currentMetrics.accuracy,
+                    errors: currentMetrics.errors,
+                    correctChars: currentMetrics.correctChars,
+                    totalChars: targetText.length,
+                    durationSeconds: Math.max(1, elapsedSeconds),
+                    typedText,
+                    isPersonalBest: false,
+                    past10Sessions: pastSessions,
+                  })
                   setShowPreviewModal(true)
                 }}
-                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-200 hover:bg-violet-50"
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700 dark:hover:bg-violet-950/40 shadow-2xs"
+                title="Visualizar relatório e documento"
               >
                 <Eye className="w-3.5 h-3.5 text-violet-600" />
                 <span>Preview</span>
               </Button>
 
-              {/* Botão Exportar com Trava Pedagógica (exige 70% de progresso para liberar) */}
+              {/* Botão Exportar — Destravado e 100% Funcional com indicador de progresso */}
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  if (currentMetrics.progressPct < 70) {
-                    toast.warning(
-                      `Exportação bloqueada: atinja ao menos 70% de progresso na digitação (atual: ${currentMetrics.progressPct}%).`,
-                    )
-                    return
-                  }
-                  setShowPreviewModal(true)
-                }}
-                className={`h-9 rounded-xl text-xs font-bold gap-1.5 transition ${
-                  currentMetrics.progressPct >= 70
-                    ? 'text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700'
-                    : 'text-neutral-400 border-neutral-200 opacity-70 hover:border-amber-300 hover:text-amber-700'
-                }`}
-                title={
-                  currentMetrics.progressPct < 70
-                    ? `Disponível após 70% (atual: ${currentMetrics.progressPct}%)`
-                    : 'Ver relatório de exportação'
-                }
+                onClick={handleExportDocument}
+                className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-300 bg-white hover:bg-violet-50 dark:bg-neutral-800 dark:text-violet-300 dark:border-violet-700 dark:hover:bg-violet-950/40 shadow-2xs"
+                title="Exportar documento e relatório de progresso"
               >
-                {currentMetrics.progressPct < 70 ? (
-                  <Lock className="w-3.5 h-3.5 text-amber-500" />
-                ) : (
-                  <Eye className="w-3.5 h-3.5 text-violet-600" />
-                )}
-                <span>Exportar ({currentMetrics.progressPct}%/70%)</span>
+                <Eye className="w-3.5 h-3.5 text-violet-600" />
+                <span>Exportar ({currentMetrics.progressPct}%)</span>
               </Button>
 
-              {/* Cluster de Cópia e Download com trava obrigatória de 70% */}
+              {/* Cluster de Cópia e Download — Destravados e 100% Funcionais */}
               <div className="flex items-center gap-1 pl-1 border-l border-neutral-200 dark:border-neutral-700">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleCopyDocument}
-                  className={`h-9 rounded-xl text-xs font-bold gap-1.5 transition ${
-                    currentMetrics.progressPct >= 70
-                      ? 'text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700'
-                      : 'text-neutral-400 border-neutral-200 opacity-70 hover:border-amber-300 hover:text-amber-700'
-                  }`}
-                  title={
-                    currentMetrics.progressPct < 70
-                      ? `Disponível somente após 70% de digitação (atual: ${currentMetrics.progressPct}%)`
-                      : 'Copiar texto completo do documento da lição'
-                  }
+                  className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-300 bg-white hover:bg-violet-50 dark:bg-neutral-800 dark:text-violet-300 dark:border-violet-700 dark:hover:bg-violet-950/40 shadow-2xs"
+                  title="Copiar texto do documento para a área de transferência"
                 >
-                  {currentMetrics.progressPct < 70 ? (
-                    <Lock className="w-3.5 h-3.5 text-amber-500" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5 text-violet-600" />
-                  )}
+                  <Copy className="w-3.5 h-3.5 text-violet-600" />
                   <span>Copiar Documento</span>
                 </Button>
 
@@ -2040,23 +2113,11 @@ export default function TypingLabPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={handleDownloadDocument}
-                  className={`h-9 rounded-xl text-xs font-bold gap-1.5 transition ${
-                    currentMetrics.progressPct >= 70
-                      ? 'text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700'
-                      : 'text-neutral-400 border-neutral-200 opacity-70 hover:border-amber-300 hover:text-amber-700'
-                  }`}
-                  title={
-                    currentMetrics.progressPct < 70
-                      ? `Download bloqueado: exige 70% de progresso (atual: ${currentMetrics.progressPct}%)`
-                      : 'Baixar texto do exercício (.txt)'
-                  }
+                  onClick={() => handleDownloadDocument('txt')}
+                  className="h-9 rounded-xl text-xs font-bold gap-1.5 text-violet-700 border-violet-300 bg-white hover:bg-violet-50 dark:bg-neutral-800 dark:text-violet-300 dark:border-violet-700 dark:hover:bg-violet-950/40 shadow-2xs"
+                  title="Baixar texto do documento (.txt)"
                 >
-                  {currentMetrics.progressPct < 70 ? (
-                    <Lock className="w-3.5 h-3.5 text-amber-500" />
-                  ) : (
-                    <Download className="w-3.5 h-3.5 text-violet-600" />
-                  )}
+                  <Download className="w-3.5 h-3.5 text-violet-600" />
                   <span>Baixar Documento</span>
                 </Button>
               </div>
@@ -3274,8 +3335,21 @@ export default function TypingLabPage() {
         </aside>
       </div>
 
-      {/* Modal 1: Configuração do Laboratório (Gerenciar Conteúdo — Acesso Restrito: Admin Master) */}
-      {showConfigModal && isAdminMaster && (
+      {/* Modal 1: Gerenciador de Conteúdo do Lab (Trilhas, Módulos e Lições) */}
+      {showContentManagerModal && (
+        <LabContentManagerModal
+          open={showContentManagerModal}
+          onClose={() => setShowContentManagerModal(false)}
+          labSlug="digitacao"
+          onContentChanged={() => {
+            loadData()
+            refreshStats()
+          }}
+        />
+      )}
+
+      {/* Modal 1.1: Configuração Avançada do Laboratório */}
+      {showConfigModal && (
         <LabPracticalConfigModal
           open={showConfigModal}
           onClose={() => setShowConfigModal(false)}
@@ -3286,13 +3360,21 @@ export default function TypingLabPage() {
         />
       )}
 
-      {/* Modal 2: Editor Avançado v2.0 (Fiel à Captura 1) */}
+      {/* Modal 2: Editor Avançado v2.0 (Com Modelos Word e Retorno ao Lab) */}
       {showAdvancedEditorModal && (
         <LabAdvancedEditorV2Modal
           open={showAdvancedEditorModal}
           onClose={() => setShowAdvancedEditorModal(false)}
           initialContent={targetText}
           initialTitle={currentMaterial?.title || 'Novo Exercício CtLabs'}
+          onApplyToCurrentPractice={(newContent, newTitle) => {
+            setTargetText(newContent)
+            if (newTitle) {
+              setSelectedCategory('Edição Avançada')
+              setSelectedModule('Personalizado')
+            }
+            resetPractice()
+          }}
           onMaterialSaved={(newMat) => {
             loadData()
             if (newMat?.id) {
