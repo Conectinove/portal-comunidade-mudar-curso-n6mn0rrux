@@ -123,6 +123,7 @@ import { initMenuLayout } from '@/services/portfolio'
 const PortfolioPublicView = lazy(() => import('@/pages/PortfolioPublicView'))
 const TypingLabPage = lazy(() => import('@/pages/TypingLab'))
 const SitemapRedirect = lazy(() => import('@/pages/SitemapRedirect'))
+const RobotsTxtView = lazy(() => import('@/pages/RobotsTxtView'))
 const HomePublica = lazy(() => import('@/pages/HomePublica'))
 const QuizCarreira = lazy(() => import('@/pages/QuizCarreira'))
 
@@ -163,7 +164,10 @@ export default function App() {
               <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
               <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
               <Route path="/lp/:slug" element={<LandingPagePublicView />} />
+              <Route path="/sitemap" element={<SitemapRedirect />} />
               <Route path="/sitemap.xml" element={<SitemapRedirect />} />
+              <Route path="/robots" element={<RobotsTxtView />} />
+              <Route path="/robots.txt" element={<RobotsTxtView />} />
               <Route path="/pesquisa/:id" element={<PesquisaPublicaView />} />
               <Route path="/p/:slug" element={<PostPublicView />} />
               <Route path="/comunidade/post/:slug" element={<PostPublicView />} />

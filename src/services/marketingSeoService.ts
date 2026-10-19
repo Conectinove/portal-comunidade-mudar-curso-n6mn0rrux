@@ -783,6 +783,7 @@ export async function savePageSeoOverrides(
   memoryPageOverridesCache = overrides
   const textValue = JSON.stringify(overrides)
 
+  let success = false
   try {
     const existing = await pb
       .collection('app_settings')
@@ -791,7 +792,7 @@ export async function savePageSeoOverrides(
       value_text: textValue,
       value_bool: true,
     })
-    return true
+    success = true
   } catch {
     try {
       await pb.collection('app_settings').create({
@@ -801,11 +802,21 @@ export async function savePageSeoOverrides(
         description:
           'Overrides customizados de meta tags (title, description, canonical, og:image) por rota',
       })
-      return true
+      success = true
     } catch {
-      return false
+      success = false
     }
   }
+
+  if (success && typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('mudarcurso_seo_overrides_updated', {
+        detail: overrides,
+      }),
+    )
+  }
+
+  return success
 }
 
 /**

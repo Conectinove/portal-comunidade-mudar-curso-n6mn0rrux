@@ -2594,14 +2594,25 @@ export function AdminMarketingSeoDashboard({
                 </pre>
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>Total de rotas indexáveis: {dynamicSitemapCount}</span>
-                  <a
-                    href="/sitemap.xml"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-violet-600 hover:underline flex items-center gap-1 font-bold"
-                  >
-                    Abrir URL do sitemap no navegador <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <div className="flex items-center gap-3">
+                    <a
+                      href="/sitemap"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-violet-600 hover:underline flex items-center gap-1 font-bold"
+                    >
+                      Abrir /sitemap <ExternalLink className="h-3 w-3" />
+                    </a>
+                    <span className="text-muted-foreground/40">·</span>
+                    <a
+                      href="/sitemap.xml"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-muted-foreground hover:text-violet-600 hover:underline flex items-center gap-1"
+                    >
+                      /sitemap.xml <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -2657,14 +2668,25 @@ export function AdminMarketingSeoDashboard({
                 </pre>
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>Proteção contra indexação de painéis administrativos</span>
-                  <a
-                    href="/robots.txt"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-violet-600 hover:underline flex items-center gap-1 font-bold"
-                  >
-                    Ver robots.txt no navegador <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <div className="flex items-center gap-3">
+                    <a
+                      href="/robots"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-violet-600 hover:underline flex items-center gap-1 font-bold"
+                    >
+                      Abrir /robots <ExternalLink className="h-3 w-3" />
+                    </a>
+                    <span className="text-muted-foreground/40">·</span>
+                    <a
+                      href="/robots.txt"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-muted-foreground hover:text-violet-600 hover:underline flex items-center gap-1"
+                    >
+                      /robots.txt <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
                 </div>
               </CardContent>
             </Card>

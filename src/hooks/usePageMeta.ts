@@ -123,12 +123,14 @@ export function usePageMeta(options: PageMetaOptions) {
   useEffect(() => {
     let isMounted = true
     const currentPath =
-      typeof window !== 'undefined' && window.location.pathname ? window.location.pathname : '/'
+      typeof window !== 'undefined' && window.location.pathname
+        ? window.location.pathname.replace(/\/+$/, '') || '/'
+        : '/'
 
     getPageSeoOverrides()
       .then((allOverrides) => {
         if (!isMounted) return
-        const match = allOverrides[currentPath]
+        const match = allOverrides[currentPath] || allOverrides[`${currentPath}/`]
         if (match && (match.title || match.description || match.ogImage)) {
           setOverrideState(match)
         }
@@ -137,8 +139,24 @@ export function usePageMeta(options: PageMetaOptions) {
         // silencioso
       })
 
+    const handleSeoOverrideEvent = (e: Event) => {
+      const customEvt = e as CustomEvent<Record<string, Partial<PageMetaItem>>>
+      const updatedOverrides = customEvt.detail
+      if (updatedOverrides) {
+        const match = updatedOverrides[currentPath] || updatedOverrides[`${currentPath}/`]
+        setOverrideState(match || null)
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('mudarcurso_seo_overrides_updated', handleSeoOverrideEvent)
+    }
+
     return () => {
       isMounted = false
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('mudarcurso_seo_overrides_updated', handleSeoOverrideEvent)
+      }
     }
   }, [])
 
