@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   TrendingUp,
   Percent,
@@ -13,47 +13,63 @@ import {
   UserCheck,
   CreditCard,
   Settings,
+  BarChart3,
   Image,
   MessageSquare,
-  BarChart3,
-  DollarSign,
   Search,
+  Bell,
   Download,
   Palette,
+  Store,
   ChevronRight,
   ChevronDown,
   LayoutDashboard,
   GraduationCap,
-  Sparkles,
-  Upload,
-  BookOpen,
-  Briefcase,
+  Filter,
   Layers,
-  HelpCircle,
-  FileText,
-  Shield,
-  Zap,
-  Store,
-  Bell,
+  Upload,
+  Plus,
+  X,
+  Pencil,
+  Check,
+  Briefcase,
+  AlertCircle,
 } from 'lucide-react'
 import { Surface } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
 import { DashboardConversaoView } from './DashboardConversaoView'
 import { PortalVendasOverview } from './PortalVendasOverview'
-import { ImportarAlunosModal } from './ImportarAlunosModal'
 import { NovaMatriculaWizard } from './NovaMatriculaWizard'
-import { ListaMatriculas } from './ListaMatriculas'
 import { CadastrosPorOrigemPanel } from '../CadastrosPorOrigemPanel'
-import { ModuloFinanceiroTab } from './ModuloFinanceiroTab'
 import { FluxoCaixaTab } from './FluxoCaixaTab'
-import { ContratosTab } from './ContratosTab'
-import { HorariosTab } from './HorariosTab'
-import { ModuloPedagogicoIntegrado } from './ModuloPedagogicoTab'
-import type { CourseRecord, CourseClassRecord, EnrollmentRecord } from '@/types/community'
+import { ModuloFinanceiroTab } from './ModuloFinanceiroTab'
+import { ImportarAlunosModal } from './ImportarAlunosModal'
+import {
+  listCrmLeads,
+  createCrmLead,
+  listCrmSales,
+  createCrmSale,
+  listCrmCampaigns,
+  createCrmCampaign,
+  getCrmKpiSummary,
+  getVendasHeroSettings,
+  updateVendasHeroSettings,
+  type CrmLead,
+  type CrmSale,
+  type CrmCampaign,
+  type CrmKpiSummary,
+} from '@/services/crmService'
 
 export type VendasSidebarItemKey =
   | 'dashboard-conversao'
@@ -74,10 +90,10 @@ export type VendasSidebarItemKey =
   | 'biblioteca-midia'
   | 'comunidade'
 
-export interface PortalVendasProps {
-  courses?: CourseRecord[]
-  classes?: CourseClassRecord[]
-  enrollments?: EnrollmentRecord[]
+interface PortalVendasProps {
+  courses?: any[]
+  classes?: any[]
+  enrollments?: any[]
   initialTab?: string
   initialSection?: string
   onSwitchToSection?: (tab: string, section?: string) => void
@@ -91,15 +107,10 @@ export function PortalVendas({
   initialSection,
   onSwitchToSection,
 }: PortalVendasProps) {
-  // Item ativo no menu lateral do Portal de Vendas
   const [activeItem, setActiveItem] = useState<VendasSidebarItemKey>(
-    (initialSection as VendasSidebarItemKey) || 'nova-venda',
+    (initialSection as VendasSidebarItemKey) || 'dashboard-conversao',
   )
-
-  // Sub-seletor interno (ex: visão geral x kpis x atividade)
-  const [dashboardSubTab, setDashboardSubTab] = useState<'visao-geral' | 'kpis' | 'atividade'>(
-    'visao-geral',
-  )
+  const [dashboardSubTab, setDashboardSubTab] = useState<'visao-geral' | 'atividade'>('visao-geral')
   const [dashboardMenuOpen, setDashboardMenuOpen] = useState(true)
   const [cursosMenuOpen, setCursosMenuOpen] = useState(false)
   const [funisMenuOpen, setFunisMenuOpen] = useState(false)
@@ -108,8 +119,168 @@ export function PortalVendas({
   // Modais
   const [importModalOpen, setImportModalOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [fabOpen, setFabOpen] = useState(false)
 
-  // 17 itens exatos do menu lateral pedidos pelo usuário:
+  // KPIs dinâmicos do banco
+  const [kpis, setKpis] = useState<CrmKpiSummary>({
+    totalAlunos: 1,
+    totalMatriculas: 98,
+    totalReceita: 2699,
+    taxaConversao: 32,
+    cac: 87.5,
+    ltv: 2340,
+    ticketMedio: 497,
+    metaMensalValor: 1999,
+    metaMensalTotal: 50000,
+    metaMensalPorcentagem: 4,
+    leadsCount: 936,
+  })
+
+  // Hero roxo editável
+  const [heroTitle, setHeroTitle] = useState('Portal de Vendas')
+  const [heroSubtitle, setHeroSubtitle] = useState(
+    'Gerencie vendas, landing pages, pacotes e afiliados',
+  )
+  const [editHeroModalOpen, setEditHeroModalOpen] = useState(false)
+  const [tempTitle, setTempTitle] = useState('')
+  const [tempSubtitle, setTempSubtitle] = useState('')
+  const [savingHero, setSavingHero] = useState(false)
+
+  // Dados do CRM
+  const [leads, setLeads] = useState<CrmLead[]>([])
+  const [sales, setSales] = useState<CrmSale[]>([])
+  const [campaigns, setCampaigns] = useState<CrmCampaign[]>([])
+
+  // Formulário Rápido de Novo Lead
+  const [newLeadNome, setNewLeadNome] = useState('')
+  const [newLeadEmail, setNewLeadEmail] = useState('')
+  const [newLeadTelefone, setNewLeadTelefone] = useState('')
+  const [newLeadCurso, setNewLeadCurso] = useState('Curso Web Design')
+  const [newLeadOrigem, setNewLeadOrigem] = useState('Meta Ads')
+  const [savingLead, setSavingLead] = useState(false)
+
+  // Formulário Rápido de Nova Venda
+  const [newSaleAluno, setNewSaleAluno] = useState('')
+  const [newSaleEmail, setNewSaleEmail] = useState('')
+  const [newSaleTelefone, setNewSaleTelefone] = useState('')
+  const [newSaleCurso, setNewSaleCurso] = useState('Curso Web Design')
+  const [newSaleValor, setNewSaleValor] = useState('497')
+  const [newSalePagamento, setNewSalePagamento] = useState<'PIX' | 'CARTAO' | 'BOLETO' | 'CARNE'>(
+    'PIX',
+  )
+  const [newSalePolo, setNewSalePolo] = useState('Polo São Paulo - Centro')
+  const [savingSale, setSavingSale] = useState(false)
+
+  // Carregar dados reais
+  const loadAllData = async () => {
+    try {
+      const [kpiRes, heroSettings, leadsRes, salesRes, campsRes] = await Promise.all([
+        getCrmKpiSummary(),
+        getVendasHeroSettings(),
+        listCrmLeads(),
+        listCrmSales(),
+        listCrmCampaigns(),
+      ])
+      setKpis(kpiRes)
+      setHeroTitle(heroSettings.titulo)
+      setHeroSubtitle(heroSettings.subtitulo)
+      setLeads(leadsRes)
+      setSales(salesRes)
+      setCampaigns(campsRes)
+    } catch (e) {
+      console.warn('Erro ao carregar dados do CRM:', e)
+    }
+  }
+
+  useEffect(() => {
+    loadAllData()
+  }, [])
+
+  // Salvar título/subtítulo do Hero em app_settings
+  const handleSaveHeroSettings = async () => {
+    try {
+      setSavingHero(true)
+      const updated = await updateVendasHeroSettings(tempTitle, tempSubtitle)
+      setHeroTitle(updated.titulo)
+      setHeroSubtitle(updated.subtitulo)
+      toast.success('Hero do Portal de Vendas atualizado com sucesso!')
+      setEditHeroModalOpen(false)
+    } catch {
+      toast.error('Erro ao atualizar configurações do portal')
+    } finally {
+      setSavingHero(false)
+    }
+  }
+
+  // Submeter novo lead
+  const handleSubmitLead = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newLeadNome.trim()) {
+      toast.error('Informe o nome do lead')
+      return
+    }
+    try {
+      setSavingLead(true)
+      await createCrmLead({
+        nome: newLeadNome,
+        email: newLeadEmail,
+        telefone: newLeadTelefone,
+        curso_interesse: newLeadCurso,
+        origem_canal: newLeadOrigem,
+        status: 'novo',
+        valor_estimado: 497,
+        polo: 'Polo São Paulo - Centro',
+        tentativas_ligacao: 0,
+      })
+      toast.success('Lead adicionado ao CRM com sucesso!')
+      setNewLeadNome('')
+      setNewLeadEmail('')
+      setNewLeadTelefone('')
+      loadAllData()
+      setActiveItem('leads-interessados')
+    } catch (e: any) {
+      toast.error('Erro ao salvar lead: ' + (e?.message || 'falha'))
+    } finally {
+      setSavingLead(false)
+    }
+  }
+
+  // Submeter nova venda
+  const handleSubmitSale = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newSaleAluno.trim()) {
+      toast.error('Informe o nome do aluno')
+      return
+    }
+    try {
+      setSavingSale(true)
+      const val = Number(newSaleValor) || 497
+      await createCrmSale({
+        aluno_nome: newSaleAluno,
+        aluno_email: newSaleEmail,
+        aluno_telefone: newSaleTelefone,
+        curso_nome: newSaleCurso,
+        valor: val,
+        forma_pagamento: newSalePagamento,
+        polo: newSalePolo,
+        status: 'pago',
+        comissao_valor: Math.round(val * 0.1),
+        lead_origem: 'Manual CRM',
+      })
+      toast.success('Venda registrada com sucesso no CRM e meta atualizada!')
+      setNewSaleAluno('')
+      setNewSaleEmail('')
+      setNewSaleTelefone('')
+      loadAllData()
+      setActiveItem('dashboard-conversao')
+    } catch (e: any) {
+      toast.error('Erro ao registrar venda: ' + (e?.message || 'falha'))
+    } finally {
+      setSavingSale(false)
+    }
+  }
+
+  // 17 Itens exatos do menu comercial
   const menuItems: Array<{
     id: VendasSidebarItemKey
     label: string
@@ -122,7 +293,12 @@ export function PortalVendas({
     { id: 'roi-canal', label: 'ROI por Canal', icon: Percent },
     { id: 'nova-venda', label: 'Nova Venda', icon: PlusCircle, badge: 'Ativo' },
     { id: 'novo-lead', label: 'Novo Lead', icon: UserPlus },
-    { id: 'leads-interessados', label: 'Leads / Interessados', icon: Users, badge: '936' },
+    {
+      id: 'leads-interessados',
+      label: 'Leads / Interessados',
+      icon: Users,
+      badge: String(kpis.leadsCount || 936),
+    },
     { id: 'telemarketing', label: 'Telemarketing', icon: PhoneCall },
     { id: 'campanhas', label: 'Campanhas', icon: Megaphone },
     { id: 'cupons', label: 'Cupons de Desconto', icon: Ticket },
@@ -136,11 +312,6 @@ export function PortalVendas({
     { id: 'biblioteca-midia', label: 'Biblioteca de Mídia', icon: Image, hasSubmenu: true },
     { id: 'comunidade', label: 'Comunidade', icon: MessageSquare, hasSubmenu: true },
   ]
-
-  // Estrutura expandida para navegação completa do Portal de Gestão
-  const [gestaoExpandedMenu, setGestaoExpandedMenu] = useState<
-    'vendas' | 'alunos' | 'marketing' | 'financeiro' | 'cursos'
-  >('vendas')
 
   // Exportar Alunos / Relatório em CSV
   const handleExportAlunos = () => {
@@ -192,17 +363,14 @@ export function PortalVendas({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 relative">
       {/* ============================================================== */}
-      {/* 2) HEADER DO PORTAL DE VENDAS (CONFORME A CAPTURA DE TELA) */}
+      {/* 1) BREADCRUMB E CABEÇALHO (CONFORME O PRINT) */}
       {/* ============================================================== */}
       <div className="space-y-4">
-        {/* Breadcrumb e Título da Página:
-            Breadcrumb: Admin > Vendas e CRM > Nova Venda
-            Título: Fazer Nova Venda — Registre uma nova venda de curso ou pacote.
-        */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
+            {/* Breadcrumb verbatim: Admin > Vendas e CRM > Dashboard Conversão */}
             <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground mb-1">
               <span>Admin</span>
               <span>&gt;</span>
@@ -213,60 +381,62 @@ export function PortalVendas({
                   ? 'Dashboard Conversão'
                   : activeItem === 'roi-canal'
                     ? 'ROI por Canal'
-                    : activeItem === 'novo-lead'
-                      ? 'Novo Lead'
-                      : activeItem === 'leads-interessados'
-                        ? 'Leads / Interessados'
-                        : 'Nova Venda'}
+                    : activeItem === 'nova-venda'
+                      ? 'Nova Venda'
+                      : activeItem === 'novo-lead'
+                        ? 'Novo Lead'
+                        : activeItem === 'leads-interessados'
+                          ? 'Leads / Interessados'
+                          : 'Vendas e CRM'}
               </span>
             </div>
+
+            {/* Título: Dashboard de Conversão */}
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-300">
                 <PlusCircle className="h-5 w-5" />
               </span>
               <div>
-                <h1 className="text-xl font-black text-foreground tracking-tight">
-                  {activeItem === 'dashboard-conversao'
-                    ? 'Dashboard de Conversão'
-                    : activeItem === 'roi-canal'
-                      ? 'ROI por Canal de Aquisição'
-                      : 'Fazer Nova Venda'}
+                <h1 className="text-2xl font-black text-foreground tracking-tight">
+                  Dashboard de Conversão
                 </h1>
-                <p className="text-xs text-muted-foreground">
-                  {activeItem === 'dashboard-conversao'
-                    ? 'Analise o funil de vendas e identifique gargalos.'
-                    : activeItem === 'roi-canal'
-                      ? 'Comparativo de retorno sobre investimento e custo por canal.'
-                      : 'Registre uma nova venda de curso ou pacote.'}
+                <p className="text-xs text-muted-foreground font-medium">
+                  Analise o funil de vendas e identifique gargalos.
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Cards resumo no topo do portal: 17 Alunos, 98 Matrículas, R$ 2.699 Receita, 32% Conversão */}
+          {/* Cards no topo direito: Alunos 1, Matrículas 98, Receita R$ 2.699, Conversão 32% */}
           <div className="flex items-center gap-2 overflow-x-auto py-1 scrollbar-none">
-            <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-3 py-1.5 text-center shadow-xs">
+            <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-4 py-2 text-center shadow-xs">
               <span className="text-[10px] font-bold text-muted-foreground block">Alunos</span>
-              <strong className="text-sm font-black text-foreground">
-                {enrollments.length > 0 ? enrollments.length : 17}
+              <strong className="text-base font-black text-foreground">{kpis.totalAlunos}</strong>
+            </div>
+            <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-4 py-2 text-center shadow-xs">
+              <span className="text-[10px] font-bold text-muted-foreground block">Matrículas</span>
+              <strong className="text-base font-black text-purple-600">
+                {kpis.totalMatriculas}
               </strong>
             </div>
-            <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-3 py-1.5 text-center shadow-xs">
-              <span className="text-[10px] font-bold text-muted-foreground block">Matrículas</span>
-              <strong className="text-sm font-black text-purple-600">98</strong>
-            </div>
-            <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-3 py-1.5 text-center shadow-xs">
+            <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-4 py-2 text-center shadow-xs">
               <span className="text-[10px] font-bold text-muted-foreground block">Receita</span>
-              <strong className="text-sm font-black text-emerald-600">R$ 2.699</strong>
+              <strong className="text-base font-black text-emerald-600">
+                R$ {kpis.totalReceita.toLocaleString('pt-BR')}
+              </strong>
             </div>
-            <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-3 py-1.5 text-center shadow-xs">
+            <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-4 py-2 text-center shadow-xs">
               <span className="text-[10px] font-bold text-muted-foreground block">Conversão</span>
-              <strong className="text-sm font-black text-violet-600">32%</strong>
+              <strong className="text-base font-black text-violet-600">
+                {kpis.taxaConversao}%
+              </strong>
             </div>
           </div>
         </div>
 
-        {/* BANNER ROXO DO PORTAL DE VENDAS CONFORME CAPTURA */}
+        {/* ============================================================== */}
+        {/* 2) HERO ROXO "PORTAL DE VENDAS" COM BUSCA, SINO, EXPORTAR, EDITAR */}
+        {/* ============================================================== */}
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 p-6 text-white shadow-xl">
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div className="flex items-center gap-4">
@@ -274,15 +444,13 @@ export function PortalVendas({
                 <Store className="h-7 w-7" />
               </span>
               <div>
-                <h2 className="text-2xl font-black tracking-tight">Portal de Vendas</h2>
-                <p className="text-xs text-white/85 font-medium mt-0.5">
-                  Gerencie vendas, landing pages, pacotes e afiliados
-                </p>
+                <h2 className="text-2xl font-black tracking-tight">{heroTitle}</h2>
+                <p className="text-xs text-white/85 font-medium mt-0.5">{heroSubtitle}</p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              {/* Busca no Banner */}
+              {/* Campo "Buscar venda, lead, curso..." */}
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/70" />
                 <input
@@ -290,14 +458,16 @@ export function PortalVendas({
                   placeholder="Buscar venda, lead, curso..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-9 w-48 sm:w-56 rounded-2xl bg-white/15 pl-8 pr-3 text-xs text-white placeholder-white/60 backdrop-blur-md border border-white/20 focus:outline-none focus:ring-2 focus:ring-white/40"
+                  className="h-9 w-52 sm:w-60 rounded-2xl bg-white/15 pl-8 pr-3 text-xs text-white placeholder-white/60 backdrop-blur-md border border-white/20 focus:outline-none focus:ring-2 focus:ring-white/40"
                 />
               </div>
 
               {/* Sino com badge 9+ */}
               <button
                 type="button"
-                onClick={() => toast.info('9+ novas notificações comerciais e vendas recentes.')}
+                onClick={() =>
+                  toast.info('9+ notificações comerciais e novos leads cadastrados hoje.')
+                }
                 className="relative flex h-9 w-9 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md text-white hover:bg-white/30 transition-all"
                 title="Notificações"
               >
@@ -317,10 +487,14 @@ export function PortalVendas({
                 <span>Exportar</span>
               </button>
 
-              {/* Botão Editar */}
+              {/* Botão Editar (Admin Master pode editar título e subtítulo) */}
               <button
                 type="button"
-                onClick={() => toast.info('Abrindo configurações de layout do Portal de Vendas.')}
+                onClick={() => {
+                  setTempTitle(heroTitle)
+                  setTempSubtitle(heroSubtitle)
+                  setEditHeroModalOpen(true)
+                }}
                 className="flex items-center gap-1.5 h-9 rounded-2xl bg-white/20 px-3.5 text-xs font-black text-white backdrop-blur-md hover:bg-white/30 transition-all border border-white/20"
               >
                 <Palette className="h-3.5 w-3.5" />
@@ -336,16 +510,16 @@ export function PortalVendas({
       </div>
 
       {/* ============================================================== */}
-      {/* GRID COM MENU LATERAL DO PORTAL DE VENDAS + ÁREA DE CONTEÚDO */}
+      {/* 3) GRID PRINCIPAL: SIDEBAR COMERCIAL 17 MÓDULOS + ÁREA DE CONTEÚDO */}
       {/* ============================================================== */}
       <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* 1) MENU LATERAL DO PORTAL DE VENDAS COM OS 17 ITENS EXATOS */}
+        {/* SIDEBAR COMERCIAL */}
         <aside className="w-full lg:w-72 shrink-0 space-y-4">
           <Surface className="p-3.5 space-y-1">
             <div className="px-3 py-2 text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center justify-between">
-              <span>Menu Comercial</span>
+              <span>MENU COMERCIAL</span>
               <Badge variant="outline" className="text-[9px] font-bold">
-                17 Módulos
+                17 MÓDULOS
               </Badge>
             </div>
 
@@ -405,18 +579,13 @@ export function PortalVendas({
             </nav>
           </Surface>
 
-          {/* Submenu da Sidebar no estilo da captura:
-              Dashboard (Visão Geral, KPIs, Atividade Recente)
-              Cursos
-              Funis de Venda
-              Landing Pages
-          */}
+          {/* NAVEGAÇÃO INTERNA CONFORME O PRINT */}
           <Surface className="p-3.5 space-y-2">
             <div className="px-2 py-1 text-[10px] font-black uppercase text-muted-foreground">
               Navegação Interna
             </div>
 
-            {/* Item Dashboard colapsável */}
+            {/* Dashboard colapsável */}
             <div className="space-y-1">
               <button
                 type="button"
@@ -439,24 +608,7 @@ export function PortalVendas({
                 <div className="ml-4 space-y-0.5 border-l-2 border-violet-100 pl-2.5 dark:border-violet-900/40">
                   <button
                     type="button"
-                    onClick={() => {
-                      setActiveItem('nova-venda')
-                      setDashboardSubTab('visao-geral')
-                    }}
-                    className={cn(
-                      'flex w-full items-center rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all text-left',
-                      activeItem === 'nova-venda' && dashboardSubTab === 'visao-geral'
-                        ? 'bg-violet-600 text-white font-black'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    Visão Geral
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveItem('dashboard-conversao')
-                    }}
+                    onClick={() => setActiveItem('dashboard-conversao')}
                     className={cn(
                       'flex w-full items-center rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all text-left',
                       activeItem === 'dashboard-conversao'
@@ -464,22 +616,34 @@ export function PortalVendas({
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    KPIs
+                    Dashboard Conversão
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveItem('roi-canal')}
+                    className={cn(
+                      'flex w-full items-center rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all text-left',
+                      activeItem === 'roi-canal'
+                        ? 'bg-violet-600 text-white font-black'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    ROI por Canal
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setActiveItem('nova-venda')
-                      setDashboardSubTab('atividade')
+                      setDashboardSubTab('visao-geral')
                     }}
                     className={cn(
                       'flex w-full items-center rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all text-left',
-                      dashboardSubTab === 'atividade'
+                      activeItem === 'nova-venda'
                         ? 'bg-violet-600 text-white font-black'
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    Atividade Recente
+                    Visão Geral
                   </button>
                 </div>
               )}
@@ -489,391 +653,61 @@ export function PortalVendas({
             <button
               type="button"
               onClick={() => {
-                setCursosMenuOpen((v) => !v)
-                toast.info('Catálogo de Cursos & Produtos Comerciais')
+                if (onSwitchToSection) onSwitchToSection('cursos')
               }}
               className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-bold text-foreground hover:bg-muted/50"
             >
               <div className="flex items-center gap-2">
-                <BookOpen className="h-3.5 w-3.5 text-violet-600" />
+                <GraduationCap className="h-3.5 w-3.5 text-violet-600" />
                 <span>Cursos</span>
               </div>
-              <ChevronDown
-                className={cn('h-3.5 w-3.5 transition-transform', !cursosMenuOpen && '-rotate-90')}
-              />
+              <ChevronRight className="h-3.5 w-3.5 opacity-50" />
             </button>
 
             {/* Funis de Venda */}
             <button
               type="button"
-              onClick={() => {
-                setActiveItem('dashboard-conversao')
-              }}
+              onClick={() => setActiveItem('dashboard-conversao')}
               className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-bold text-foreground hover:bg-muted/50"
             >
               <div className="flex items-center gap-2">
-                <Layers className="h-3.5 w-3.5 text-violet-600" />
+                <Filter className="h-3.5 w-3.5 text-violet-600" />
                 <span>Funis de Venda</span>
               </div>
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-3.5 w-3.5 opacity-50" />
             </button>
 
             {/* Landing Pages */}
             <button
               type="button"
               onClick={() => {
-                setActiveItem('campanhas')
+                if (onSwitchToSection) onSwitchToSection('marketing', 'landing-pages')
               }}
               className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-bold text-foreground hover:bg-muted/50"
             >
               <div className="flex items-center gap-2">
-                <Megaphone className="h-3.5 w-3.5 text-violet-600" />
+                <Layers className="h-3.5 w-3.5 text-violet-600" />
                 <span>Landing Pages</span>
               </div>
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-3.5 w-3.5 opacity-50" />
             </button>
-          </Surface>
 
-          {/* ESTRUTURA GESTÃO: ALUNOS, VENDAS, MARKETING, FINANCEIRO, PEDAGÓGICO */}
-          <Surface className="p-3.5 space-y-2">
-            <div className="px-2 py-1 text-[10px] font-black uppercase text-muted-foreground flex justify-between items-center">
-              <span>Módulos de Gestão</span>
-              <Badge variant="outline" className="text-[9px]">
-                Hub
-              </Badge>
-            </div>
-
-            {/* Menu Alunos */}
-            <details className="group">
-              <summary className="flex items-center justify-between cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-bold text-foreground hover:bg-muted/50 list-none">
-                <div className="flex items-center gap-2">
-                  <GraduationCap className="h-3.5 w-3.5 text-violet-600" />
-                  <span>Alunos</span>
-                </div>
-                <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="ml-4 mt-1 space-y-0.5 border-l-2 border-violet-100 pl-2.5 text-[11px] text-muted-foreground">
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Jornada do Aluno')}
-                >
-                  Jornada do Aluno
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Boas-Vindas')}
-                >
-                  Boas-Vindas
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Leaderboard Global')}
-                >
-                  Leaderboard Global
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Alertas Mobile')}
-                >
-                  Alertas Mobile
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => (window.location.href = '/comunidade/ranking')}
-                >
-                  Ranking
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => (window.location.href = '/comunidade/metas')}
-                >
-                  Missões
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => (window.location.href = '/comunidade/dashboard')}
-                >
-                  Dashboard do Aluno
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => onSwitchToSection?.('matriculas', 'matriculas-todas')}
-                >
-                  Matrículas Presenciais
-                </div>
-                <div
-                  className="py-1 text-violet-600 font-black cursor-pointer"
-                  onClick={() => setImportModalOpen(true)}
-                >
-                  ⭐ Importar Alunos
-                </div>
-              </div>
-            </details>
-
-            {/* Menu Vendas */}
-            <details className="group" open>
-              <summary className="flex items-center justify-between cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-bold text-foreground hover:bg-muted/50 list-none">
-                <div className="flex items-center gap-2">
-                  <DollarSign className="h-3.5 w-3.5 text-violet-600" />
-                  <span>Vendas</span>
-                </div>
-                <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="ml-4 mt-1 space-y-0.5 border-l-2 border-violet-100 pl-2.5 text-[11px] text-muted-foreground">
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Promoção')}
-                >
-                  Promoção
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Trial Ativo')}
-                >
-                  Trial
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => (window.location.href = '/matricula/serpro')}
-                >
-                  Checkout
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => setActiveItem('nova-venda')}
-                >
-                  Venda de Cursos
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => (window.location.href = '/catalogo')}
-                >
-                  Catálogo
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Lançamento de Turma')}
-                >
-                  Lançamento
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Curso Web Design')}
-                >
-                  Curso Web Design
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Subscribe')}
-                >
-                  Subscribe
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Empreste Lucros')}
-                >
-                  Empreste Lucros
-                </div>
-              </div>
-            </details>
-
-            {/* Menu Marketing */}
-            <details className="group">
-              <summary className="flex items-center justify-between cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-bold text-foreground hover:bg-muted/50 list-none">
-                <div className="flex items-center gap-2">
-                  <Megaphone className="h-3.5 w-3.5 text-violet-600" />
-                  <span>Marketing</span>
-                </div>
-                <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="ml-4 mt-1 space-y-0.5 border-l-2 border-violet-100 pl-2.5 text-[11px] text-muted-foreground">
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => (window.location.href = '/comunidade/carreiras')}
-                >
-                  Profissões
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Vida boa além da CLT')}
-                >
-                  Vida boa além da CLT
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => (window.location.href = '/comunidade/admin?tab=landing-pages')}
-                >
-                  Marketing & SEO
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('IA & Automação')}
-                >
-                  IA & Automação
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => (window.location.href = '/comunidade/assistente')}
-                >
-                  IA Centro
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('API Docs')}
-                >
-                  API Docs
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => (window.location.href = '/comunidade/admin')}
-                >
-                  Admin Interno
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => onSwitchToSection?.('perfis-usuarios')}
-                >
-                  Roles (Admin Master)
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => setActiveItem('dashboard-conversao')}
-                >
-                  Leads Analytics
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Novo Relatório')}
-                >
-                  Novo Relatório
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('UX Audit')}
-                >
-                  UX Audit
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Gerenciar Menus')}
-                >
-                  Gerenciar Menus
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => (window.location.href = '/configuracoes')}
-                >
-                  Configurações Globais
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Developer Console')}
-                >
-                  Developer
-                </div>
-              </div>
-            </details>
-
-            {/* Menu Financeiro */}
-            <details className="group">
-              <summary className="flex items-center justify-between cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-bold text-foreground hover:bg-muted/50 list-none">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="h-3.5 w-3.5 text-violet-600" />
-                  <span>Financeiro</span>
-                </div>
-                <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="ml-4 mt-1 space-y-0.5 border-l-2 border-violet-100 pl-2.5 text-[11px] text-muted-foreground">
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => onSwitchToSection?.('fluxo-caixa')}
-                >
-                  Fluxo de Caixa
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => onSwitchToSection?.('matriculas', 'contratos')}
-                >
-                  Contratos
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => onSwitchToSection?.('financeiro')}
-                >
-                  Boletos
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Recebimentos confirmados')}
-                >
-                  Recebimentos
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Parcelas Vencidas')}
-                >
-                  Parcelas Vencidas
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Inadimplência')}
-                >
-                  Inadimplência
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Cancelamentos')}
-                >
-                  Cancelamentos
-                </div>
-                <div
-                  className="py-1 hover:text-violet-600 cursor-pointer font-medium"
-                  onClick={() => toast.info('Bolsistas')}
-                >
-                  Bolsistas
-                </div>
-              </div>
-            </details>
-
-            {/* Cursos e Produtos, Turmas, Pedagógico */}
-            <div className="space-y-1 pt-1 border-t">
-              <button
-                type="button"
-                onClick={() => (window.location.href = '/catalogo')}
-                className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-bold text-foreground hover:bg-muted/50"
+            {/* Link direto para a nova página do Consultor */}
+            <div className="pt-2 border-t">
+              <a
+                href="/consultor"
+                className="flex items-center justify-between rounded-2xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 p-2.5 text-xs font-black text-violet-700 dark:text-violet-300 hover:bg-violet-100 transition-all"
               >
                 <div className="flex items-center gap-2">
-                  <BookOpen className="h-3.5 w-3.5 text-violet-600" />
-                  <span>Cursos e Produtos</span>
+                  <Briefcase className="h-4 w-4 text-violet-600" />
+                  <span>Painel do Consultor</span>
                 </div>
-                <ChevronRight className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onSwitchToSection?.('turmas')}
-                className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-bold text-foreground hover:bg-muted/50"
-              >
-                <div className="flex items-center gap-2">
-                  <Users className="h-3.5 w-3.5 text-violet-600" />
-                  <span>Turmas</span>
-                </div>
-                <ChevronRight className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onSwitchToSection?.('pedagogico')}
-                className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-bold text-foreground hover:bg-muted/50"
-              >
-                <div className="flex items-center gap-2">
-                  <GraduationCap className="h-3.5 w-3.5 text-violet-600" />
-                  <span>Pedagógico</span>
-                </div>
-                <ChevronRight className="h-3 w-3" />
-              </button>
+                <Badge className="bg-violet-600 text-white text-[9px]">Abrir /consultor</Badge>
+              </a>
             </div>
           </Surface>
 
-          {/* Botão de Destaque: Importar Alunos */}
+          {/* Botão Importar Alunos no menu */}
           <Button
             type="button"
             onClick={() => setImportModalOpen(true)}
@@ -886,20 +720,26 @@ export function PortalVendas({
 
         {/* ÁREA CENTRAL DE CONTEÚDO */}
         <main className="flex-1 w-full space-y-6 min-w-0">
-          {/* 1. Dashboard de Conversão */}
-          {activeItem === 'dashboard-conversao' && <DashboardConversaoView />}
+          {/* 1. Dashboard de Conversão (Print exato) */}
+          {activeItem === 'dashboard-conversao' && (
+            <DashboardConversaoView
+              onExport={handleExportAlunos}
+              onNavigateSection={(sec) => setActiveItem(sec as VendasSidebarItemKey)}
+              onOpenNovaVenda={() => setActiveItem('nova-venda')}
+              onOpenNovoLead={() => setActiveItem('novo-lead')}
+            />
+          )}
 
           {/* 2. ROI por Canal */}
           {activeItem === 'roi-canal' && (
             <div className="space-y-6">
-              <DashboardConversaoView />
+              <DashboardConversaoView onExport={handleExportAlunos} />
             </div>
           )}
 
-          {/* 3. Nova Venda / Visão Geral da captura */}
+          {/* 3. Nova Venda */}
           {activeItem === 'nova-venda' && (
             <div className="space-y-6">
-              {/* Seletor de Visão Geral / Formulário */}
               <div className="flex items-center gap-2 border-b pb-2">
                 <button
                   type="button"
@@ -911,7 +751,7 @@ export function PortalVendas({
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  Visão Geral da Captura
+                  Formulário Direto de Nova Venda
                 </button>
                 <button
                   type="button"
@@ -923,20 +763,140 @@ export function PortalVendas({
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  Formulário Nova Venda Manual
+                  Wizard de Matrícula Completo
                 </button>
               </div>
 
               {dashboardSubTab === 'visao-geral' ? (
-                <PortalVendasOverview
-                  onNavigateSection={(sec) => {
-                    if (sec === 'dashboard-conversao') setActiveItem('dashboard-conversao')
-                    else if (sec === 'indicacoes') setActiveItem('indicacoes')
-                    else if (sec === 'campanhas') setActiveItem('campanhas')
-                    else if (sec === 'relatorios') setActiveItem('relatorios')
-                  }}
-                  onOpenImportModal={() => setImportModalOpen(true)}
-                />
+                <Surface className="p-6 space-y-5 max-w-2xl mx-auto">
+                  <div className="flex items-center gap-3 border-b pb-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-300">
+                      <PlusCircle className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="text-base font-black text-foreground">Fazer Nova Venda</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Registre a venda com gravação direta no banco e atualização imediata da
+                        meta.
+                      </p>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleSubmitSale} className="space-y-4">
+                    <div>
+                      <label className="text-xs font-bold text-muted-foreground block mb-1">
+                        Nome do Aluno
+                      </label>
+                      <Input
+                        value={newSaleAluno}
+                        onChange={(e) => setNewSaleAluno(e.target.value)}
+                        placeholder="Ex: Carlos Eduardo de Souza"
+                        className="rounded-2xl"
+                        required
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs font-bold text-muted-foreground block mb-1">
+                          E-mail do Aluno
+                        </label>
+                        <Input
+                          type="email"
+                          value={newSaleEmail}
+                          onChange={(e) => setNewSaleEmail(e.target.value)}
+                          placeholder="aluno@email.com"
+                          className="rounded-2xl"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-muted-foreground block mb-1">
+                          WhatsApp / Telefone
+                        </label>
+                        <Input
+                          value={newSaleTelefone}
+                          onChange={(e) => setNewSaleTelefone(e.target.value)}
+                          placeholder="(11) 99999-8888"
+                          className="rounded-2xl"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs font-bold text-muted-foreground block mb-1">
+                          Curso / Pacote
+                        </label>
+                        <select
+                          value={newSaleCurso}
+                          onChange={(e) => setNewSaleCurso(e.target.value)}
+                          className="h-10 w-full rounded-2xl border bg-background px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        >
+                          <option value="Curso Web Design">Curso Web Design</option>
+                          <option value="Formação SERPRÓ 360">Formação SERPRÓ 360</option>
+                          <option value="Informática Essencial">Informática Essencial</option>
+                          <option value="Redação Nota 1000">Redação Nota 1000</option>
+                          <option value="Profissões do Futuro">Profissões do Futuro</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-bold text-muted-foreground block mb-1">
+                          Valor da Matrícula (R$)
+                        </label>
+                        <Input
+                          type="number"
+                          value={newSaleValor}
+                          onChange={(e) => setNewSaleValor(e.target.value)}
+                          placeholder="497"
+                          className="rounded-2xl font-bold"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs font-bold text-muted-foreground block mb-1">
+                          Forma de Pagamento
+                        </label>
+                        <select
+                          value={newSalePagamento}
+                          onChange={(e: any) => setNewSalePagamento(e.target.value)}
+                          className="h-10 w-full rounded-2xl border bg-background px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        >
+                          <option value="PIX">PIX</option>
+                          <option value="CARTAO">Cartão de Crédito</option>
+                          <option value="BOLETO">Boleto Bancário</option>
+                          <option value="CARNE">Carnê Asaas</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-bold text-muted-foreground block mb-1">
+                          Polo de Atendimento
+                        </label>
+                        <select
+                          value={newSalePolo}
+                          onChange={(e) => setNewSalePolo(e.target.value)}
+                          className="h-10 w-full rounded-2xl border bg-background px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        >
+                          <option value="Polo São Paulo - Centro">Polo São Paulo - Centro</option>
+                          <option value="Polo Rolim de Moura - RO">Polo Rolim de Moura - RO</option>
+                          <option value="100% Online EAD">100% Online EAD</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      disabled={savingSale}
+                      className="gradient-button w-full rounded-2xl font-black text-xs h-11 shadow-md"
+                    >
+                      {savingSale ? 'Registrando Venda...' : 'Confirmar e Lançar Venda no CRM'}
+                    </Button>
+                  </form>
+                </Surface>
               ) : (
                 <NovaMatriculaWizard
                   currentStep={1}
@@ -946,6 +906,7 @@ export function PortalVendas({
                   onEnrollmentCreated={() => {
                     toast.success('Venda registrada com sucesso no sistema!')
                     setDashboardSubTab('visao-geral')
+                    loadAllData()
                   }}
                 />
               )}
@@ -955,32 +916,32 @@ export function PortalVendas({
           {/* 4. Novo Lead */}
           {activeItem === 'novo-lead' && (
             <Surface className="p-6 space-y-4 max-w-xl mx-auto">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 border-b pb-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-300">
                   <UserPlus className="h-5 w-5" />
                 </span>
                 <div>
                   <h3 className="text-base font-black text-foreground">Cadastrar Novo Lead</h3>
                   <p className="text-xs text-muted-foreground">
-                    Insira o interessado para início da régua de nutrição comercial.
+                    Insira o interessado para início da régua de nutrição comercial no CRM.
                   </p>
                 </div>
               </div>
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  toast.success('Lead adicionado ao funil com sucesso!')
-                  setActiveItem('leads-interessados')
-                }}
-                className="space-y-4 pt-2"
-              >
+              <form onSubmit={handleSubmitLead} className="space-y-4 pt-1">
                 <div>
                   <label className="text-xs font-bold text-muted-foreground block mb-1">
                     Nome Completo
                   </label>
-                  <Input placeholder="Ex: Roberto Carlos" className="rounded-2xl" required />
+                  <Input
+                    value={newLeadNome}
+                    onChange={(e) => setNewLeadNome(e.target.value)}
+                    placeholder="Ex: Roberto Carlos"
+                    className="rounded-2xl"
+                    required
+                  />
                 </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-bold text-muted-foreground block mb-1">
@@ -988,38 +949,163 @@ export function PortalVendas({
                     </label>
                     <Input
                       type="email"
+                      value={newLeadEmail}
+                      onChange={(e) => setNewLeadEmail(e.target.value)}
                       placeholder="roberto@email.com"
                       className="rounded-2xl"
-                      required
                     />
                   </div>
                   <div>
                     <label className="text-xs font-bold text-muted-foreground block mb-1">
                       WhatsApp / Telefone
                     </label>
-                    <Input placeholder="(11) 99999-9999" className="rounded-2xl" required />
+                    <Input
+                      value={newLeadTelefone}
+                      onChange={(e) => setNewLeadTelefone(e.target.value)}
+                      placeholder="(11) 99999-9999"
+                      className="rounded-2xl"
+                    />
                   </div>
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-muted-foreground block mb-1">
-                    Curso de Interesse
-                  </label>
-                  <select className="h-10 w-full rounded-2xl border bg-background px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500">
-                    <option>Formação SERPRÓ 360</option>
-                    <option>Curso Web Design</option>
-                    <option>Profissões do Futuro</option>
-                    <option>Empreste Lucros</option>
-                  </select>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-bold text-muted-foreground block mb-1">
+                      Curso de Interesse
+                    </label>
+                    <select
+                      value={newLeadCurso}
+                      onChange={(e) => setNewLeadCurso(e.target.value)}
+                      className="h-10 w-full rounded-2xl border bg-background px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    >
+                      <option value="Curso Web Design">Curso Web Design</option>
+                      <option value="Formação SERPRÓ 360">Formação SERPRÓ 360</option>
+                      <option value="Informática Essencial">Informática Essencial</option>
+                      <option value="Redação Nota 1000">Redação Nota 1000</option>
+                      <option value="Profissões do Futuro">Profissões do Futuro</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-muted-foreground block mb-1">
+                      Canal de Origem
+                    </label>
+                    <select
+                      value={newLeadOrigem}
+                      onChange={(e) => setNewLeadOrigem(e.target.value)}
+                      className="h-10 w-full rounded-2xl border bg-background px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    >
+                      <option value="Meta Ads">Meta Ads</option>
+                      <option value="Google Ads">Google Ads</option>
+                      <option value="WhatsApp">WhatsApp</option>
+                      <option value="Indicação">Indicação</option>
+                      <option value="Polo Presencial">Polo Presencial</option>
+                      <option value="Orgânico">Orgânico</option>
+                    </select>
+                  </div>
                 </div>
-                <Button className="gradient-button w-full rounded-2xl font-black text-xs h-11">
-                  Salvar Lead Comercial
+
+                <Button
+                  type="submit"
+                  disabled={savingLead}
+                  className="gradient-button w-full rounded-2xl font-black text-xs h-11 shadow-md"
+                >
+                  {savingLead ? 'Salvando...' : 'Salvar Lead Comercial'}
                 </Button>
               </form>
             </Surface>
           )}
 
           {/* 5. Leads / Interessados */}
-          {activeItem === 'leads-interessados' && <CadastrosPorOrigemPanel />}
+          {activeItem === 'leads-interessados' && (
+            <div className="space-y-6">
+              {/* Lista dos leads do CRM com ações de conversão */}
+              <Surface className="p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+                  <div>
+                    <h3 className="text-base font-black text-foreground flex items-center gap-2">
+                      <Users className="h-5 w-5 text-violet-600" />
+                      Leads / Interessados Cadastrados ({leads.length})
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Contatos em nutrição comercial e oportunidades de matrícula.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() => setActiveItem('novo-lead')}
+                    className="gradient-button rounded-2xl text-xs font-black shadow-xs"
+                  >
+                    <UserPlus className="h-3.5 w-3.5 mr-1" /> Adicionar Lead
+                  </Button>
+                </div>
+
+                <div className="divide-y border rounded-2xl overflow-hidden">
+                  {leads.map((lead) => (
+                    <div
+                      key={lead.id}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/30 transition-all"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <strong className="text-sm font-black text-foreground">
+                            {lead.nome}
+                          </strong>
+                          <Badge
+                            className={cn(
+                              'text-[10px] font-bold',
+                              lead.status === 'ganho' && 'bg-emerald-600 text-white',
+                              lead.status === 'negociacao' && 'bg-amber-500 text-white',
+                              lead.status === 'novo' && 'bg-violet-600 text-white',
+                              lead.status === 'perdido' && 'bg-rose-600 text-white',
+                            )}
+                          >
+                            {lead.status.toUpperCase()}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {lead.telefone || 'Sem telefone'} · {lead.email || 'Sem e-mail'} · Curso:{' '}
+                          <span className="font-bold text-violet-600">{lead.curso_interesse}</span>
+                        </p>
+                        {lead.notas && (
+                          <p className="text-[11px] text-muted-foreground/80 italic mt-1">
+                            "{lead.notas}"
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setNewSaleAluno(lead.nome)
+                            setNewSaleEmail(lead.email || '')
+                            setNewSaleTelefone(lead.telefone || '')
+                            setNewSaleCurso(lead.curso_interesse || 'Curso Web Design')
+                            setActiveItem('nova-venda')
+                            toast.info(`Convertendo lead ${lead.nome} em venda...`)
+                          }}
+                          className="rounded-xl text-xs font-bold border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300"
+                        >
+                          Converter em Venda
+                        </Button>
+                        <a
+                          href={`https://wa.me/55${(lead.telefone || '').replace(/\D/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="h-8 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 hover:bg-emerald-700 transition-all"
+                        >
+                          <PhoneCall className="h-3 w-3" /> WhatsApp
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Surface>
+
+              <CadastrosPorOrigemPanel />
+            </div>
+          )}
 
           {/* 6. Telemarketing */}
           {activeItem === 'telemarketing' && (
@@ -1032,39 +1118,18 @@ export function PortalVendas({
                   <div>
                     <h3 className="text-base font-black text-foreground">Fila de Telemarketing</h3>
                     <p className="text-xs text-muted-foreground">
-                      Contatos prioritários para ligação, WhatsApp e fechamento com desconto.
+                      Contatos prioritários para ligação, WhatsApp e fechamento de matrículas.
                     </p>
                   </div>
                 </div>
                 <Badge className="bg-emerald-600 text-white font-bold text-xs">
-                  8 Leads Pendentes Hoje
+                  {leads.filter((l) => l.status === 'novo' || l.status === 'negociacao').length}{' '}
+                  Leads na Fila
                 </Badge>
               </div>
 
               <div className="space-y-3">
-                {[
-                  {
-                    nome: 'Juliana Costa',
-                    tel: '(11) 98765-4321',
-                    interesse: 'Curso Web Design',
-                    status: 'Tentativa 1',
-                    tempo: 'Há 25 min',
-                  },
-                  {
-                    nome: 'Fernando Silveira',
-                    tel: '(69) 99234-5678',
-                    interesse: 'SERPRÓ Presencial - Polo RO',
-                    status: 'Agendou Retorno',
-                    tempo: 'Há 1 hora',
-                  },
-                  {
-                    nome: 'Beatriz Almeida',
-                    tel: '(21) 98111-2233',
-                    interesse: 'Profissões',
-                    status: 'Interesse Alto',
-                    tempo: 'Há 3 horas',
-                  },
-                ].map((item, idx) => (
+                {leads.map((item, idx) => (
                   <div
                     key={idx}
                     className="p-3.5 rounded-2xl border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-violet-300 transition-all"
@@ -1072,23 +1137,26 @@ export function PortalVendas({
                     <div>
                       <strong className="text-sm font-black text-foreground">{item.nome}</strong>
                       <p className="text-xs text-muted-foreground">
-                        {item.tel} · Curso:{' '}
-                        <span className="text-violet-600 font-bold">{item.interesse}</span>
+                        {item.telefone} · Curso:{' '}
+                        <span className="text-violet-600 font-bold">{item.curso_interesse}</span>
                       </p>
-                      <span className="text-[10px] text-muted-foreground">{item.tempo}</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Origem: {item.origem_canal || 'Meta Ads'} · {item.polo || 'Geral'}
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="text-xs font-bold">
-                        {item.status}
+                        {item.status.toUpperCase()}
                       </Badge>
-                      <Button
-                        size="sm"
-                        onClick={() => toast.success(`Iniciando discagem para ${item.nome}`)}
-                        className="rounded-xl text-xs font-bold gap-1 gradient-button"
+                      <a
+                        href={`https://wa.me/55${(item.telefone || '').replace(/\D/g, '')}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="h-8 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 hover:bg-emerald-700 transition-all"
                       >
-                        <PhoneCall className="h-3 w-3" /> Ligar
-                      </Button>
+                        <PhoneCall className="h-3 w-3" /> Falar Agora
+                      </a>
                     </div>
                   </div>
                 ))}
@@ -1099,57 +1167,48 @@ export function PortalVendas({
           {/* 7. Campanhas */}
           {activeItem === 'campanhas' && (
             <Surface className="p-6 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between border-b pb-3">
                 <div>
                   <h3 className="text-base font-black text-foreground">Campanhas Ativas</h3>
                   <p className="text-xs text-muted-foreground">
-                    Páginas de captura, anúncios e réguas de e-mail marketing.
+                    Páginas de captura, anúncios e métricas de investimento comercial.
                   </p>
                 </div>
                 <Button
-                  onClick={() => toast.info('Nova Campanha iniciada.')}
-                  className="gradient-button rounded-2xl text-xs font-black"
+                  onClick={() => toast.info('Adicione novas campanhas pela aba de Marketing.')}
+                  className="gradient-button rounded-2xl text-xs font-black shadow-xs"
                 >
                   <PlusCircle className="h-3.5 w-3.5 mr-1" /> Nova Campanha
                 </Button>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 rounded-2xl border bg-muted/20 space-y-2">
-                  <div className="flex justify-between items-center">
-                    <strong className="text-sm font-black">Meta Ads — Web Design 2026</strong>
-                    <Badge className="bg-emerald-600 text-white text-[10px]">Ativa</Badge>
+                {campaigns.map((camp) => (
+                  <div key={camp.id} className="p-4 rounded-2xl border bg-muted/20 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <strong className="text-sm font-black text-foreground">{camp.nome}</strong>
+                      <Badge className="bg-emerald-600 text-white text-[10px]">
+                        {camp.status.toUpperCase()}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{camp.publico}</p>
+                    <div className="flex justify-between text-xs pt-2 border-t">
+                      <span>
+                        Gasto:{' '}
+                        <strong>
+                          R${' '}
+                          {(camp.gasto_atual || 0).toLocaleString('pt-BR', {
+                            minimumFractionDigits: 2,
+                          })}
+                        </strong>
+                      </span>
+                      <span>
+                        Leads:{' '}
+                        <strong className="text-purple-600">{camp.leads_gerados || 0}</strong>
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Público de 18 a 35 anos interessados em transição de carreira para tecnologia.
-                  </p>
-                  <div className="flex justify-between text-xs pt-2 border-t">
-                    <span>
-                      Gasto: <strong>R$ 1.450,00</strong>
-                    </span>
-                    <span>
-                      Leads: <strong className="text-purple-600">340</strong>
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl border bg-muted/20 space-y-2">
-                  <div className="flex justify-between items-center">
-                    <strong className="text-sm font-black">Google Ads — SERPRÓ Concursos</strong>
-                    <Badge className="bg-emerald-600 text-white text-[10px]">Ativa</Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Palavras-chave: edital serpro, vaga t.i público, preparatório online.
-                  </p>
-                  <div className="flex justify-between text-xs pt-2 border-t">
-                    <span>
-                      Gasto: <strong>R$ 2.100,00</strong>
-                    </span>
-                    <span>
-                      Leads: <strong className="text-purple-600">490</strong>
-                    </span>
-                  </div>
-                </div>
+                ))}
               </div>
             </Surface>
           )}
@@ -1157,7 +1216,7 @@ export function PortalVendas({
           {/* 8. Cupons de Desconto */}
           {activeItem === 'cupons' && (
             <Surface className="p-6 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between border-b pb-3">
                 <div>
                   <h3 className="text-base font-black text-foreground">Cupons de Desconto</h3>
                   <p className="text-xs text-muted-foreground">
@@ -1166,7 +1225,7 @@ export function PortalVendas({
                 </div>
                 <Button
                   onClick={() => toast.info('Criador de Cupom aberto.')}
-                  className="gradient-button rounded-2xl text-xs font-black"
+                  className="gradient-button rounded-2xl text-xs font-black shadow-xs"
                 >
                   <PlusCircle className="h-3.5 w-3.5 mr-1" /> Criar Cupom
                 </Button>
@@ -1335,7 +1394,7 @@ export function PortalVendas({
           )}
 
           {/* 14. Relatórios */}
-          {activeItem === 'relatorios' && <DashboardConversaoView />}
+          {activeItem === 'relatorios' && <DashboardConversaoView onExport={handleExportAlunos} />}
 
           {/* 15. Configurações */}
           {activeItem === 'configuracoes' && <ModuloFinanceiroTab initialSubTab="cobrancas" />}
@@ -1370,8 +1429,8 @@ export function PortalVendas({
                 Feed de alunos, conquistas, ranking de XP e moderação.
               </p>
               <Button
-                onClick={() => (window.location.href = '/comunidade')}
-                className="gradient-button rounded-2xl text-xs font-black"
+                onClick={() => (window.location.href = '/feed')}
+                className="gradient-button rounded-2xl text-xs font-black shadow-xs"
               >
                 Abrir Feed da Comunidade
               </Button>
@@ -1380,6 +1439,114 @@ export function PortalVendas({
         </main>
       </div>
 
+      {/* ============================================================== */}
+      {/* 4) FAB ROXO "+" NO CANTO INFERIOR DIREITO (DO PRINT) */}
+      {/* ============================================================== */}
+      <div className="fixed bottom-6 right-6 z-50">
+        <div className="relative">
+          {fabOpen && (
+            <div className="absolute bottom-16 right-0 bg-white dark:bg-card border border-violet-100 dark:border-violet-900 rounded-3xl p-2 shadow-2xl min-w-[180px] space-y-1 animate-in fade-in zoom-in-95">
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false)
+                  setActiveItem('nova-venda')
+                }}
+                className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40 text-left"
+              >
+                <PlusCircle className="h-4 w-4 text-violet-600" />
+                <span>Nova Venda</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false)
+                  setActiveItem('novo-lead')
+                }}
+                className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40 text-left"
+              >
+                <UserPlus className="h-4 w-4 text-violet-600" />
+                <span>Novo Lead</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false)
+                  setImportModalOpen(true)
+                }}
+                className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40 text-left border-t"
+              >
+                <Upload className="h-4 w-4 text-violet-600" />
+                <span>Importar Alunos</span>
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setFabOpen((v) => !v)}
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-tr from-violet-600 to-purple-500 text-white shadow-xl hover:scale-105 active:scale-95 transition-all focus:outline-none"
+            title="Ação Rápida Comercial"
+          >
+            <Plus className={cn('h-7 w-7 transition-transform', fabOpen && 'rotate-45')} />
+          </button>
+        </div>
+      </div>
+
+      {/* Modal de Editar Título/Subtítulo do Hero do Portal de Vendas */}
+      <Dialog open={editHeroModalOpen} onOpenChange={setEditHeroModalOpen}>
+        <DialogContent className="rounded-3xl border-violet-100 dark:border-violet-900 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black text-foreground flex items-center gap-2">
+              <Palette className="h-5 w-5 text-violet-600" />
+              Editar Banner Portal de Vendas
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div>
+              <label className="text-xs font-bold text-muted-foreground block mb-1">
+                Título do Banner
+              </label>
+              <Input
+                value={tempTitle}
+                onChange={(e) => setTempTitle(e.target.value)}
+                placeholder="Portal de Vendas"
+                className="rounded-2xl"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-muted-foreground block mb-1">
+                Subtítulo do Banner
+              </label>
+              <Input
+                value={tempSubtitle}
+                onChange={(e) => setTempSubtitle(e.target.value)}
+                placeholder="Gerencie vendas, landing pages, pacotes e afiliados"
+                className="rounded-2xl"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setEditHeroModalOpen(false)}
+              className="rounded-2xl text-xs font-bold"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleSaveHeroSettings}
+              disabled={savingHero}
+              className="gradient-button rounded-2xl text-xs font-black"
+            >
+              {savingHero ? 'Salvando...' : 'Salvar Alterações'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Modal de Importar Alunos (CSV, Link, JSON) */}
       <ImportarAlunosModal
         open={importModalOpen}
@@ -1387,6 +1554,7 @@ export function PortalVendas({
         onSuccess={() => {
           setImportModalOpen(false)
           toast.success('Alunos importados sincronizados no portal de gestão!')
+          loadAllData()
         }}
       />
     </div>

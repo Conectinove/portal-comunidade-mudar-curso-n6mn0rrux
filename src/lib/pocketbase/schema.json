@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-19T05:08:36.124Z",
+  "generatedAt": "2026-10-19T05:30:53.211Z",
   "collections": [
     {
       "name": "users",
@@ -10207,6 +10207,394 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_central_ad_offers_order ON central_ad_offers (order, created)"]
+    },
+    {
+      "name": "crm_leads",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "email",
+          "type": "email",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "telefone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "curso_interesse",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origem_canal",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "Meta Ads",
+            "Google Ads",
+            "Indicação",
+            "Orgânico",
+            "WhatsApp",
+            "Polo Presencial",
+            "Outro"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["novo", "contatado", "negociacao", "ganho", "perdido"]
+        },
+        {
+          "name": "valor_estimado",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "polo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "atendente",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "atendente_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notas",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "proximo_contato",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tentativas_ligacao",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_crm_leads_status ON crm_leads (status)",
+        "CREATE INDEX idx_crm_leads_atendente ON crm_leads (atendente)",
+        "CREATE INDEX idx_crm_leads_created ON crm_leads (created DESC)"
+      ]
+    },
+    {
+      "name": "crm_sales",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "aluno_nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "aluno_email",
+          "type": "email",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "aluno_telefone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "curso_nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "curso_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "forma_pagamento",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["PIX", "CARTAO", "BOLETO", "CARNE", "DINHEIRO"]
+        },
+        {
+          "name": "polo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["pago", "pendente", "cancelado"]
+        },
+        {
+          "name": "vendedor",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "vendedor_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comissao_valor",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lead_origem",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_crm_sales_status ON crm_sales (status)",
+        "CREATE INDEX idx_crm_sales_vendedor ON crm_sales (vendedor)",
+        "CREATE INDEX idx_crm_sales_created ON crm_sales (created DESC)"
+      ]
+    },
+    {
+      "name": "crm_campaigns",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "canal",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "publico",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "orcamento_total",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gasto_atual",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "leads_gerados",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vendas_geradas",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["ativa", "pausada", "concluida"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "crm_goals",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "titulo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "mes_referencia",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "meta_receita",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "receita_atual",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "meta_matriculas",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "matriculas_atual",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "polo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
     }
   ]
 }

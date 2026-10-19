@@ -251,7 +251,7 @@ export function ImportarAlunosTab() {
             email: row.email,
             name: row.nome,
             phone: row.telefone,
-            role: 'member',
+            role: 'estudante',
             password: tempPassword,
             passwordConfirm: tempPassword,
             enrollment_origin: 'importacao',

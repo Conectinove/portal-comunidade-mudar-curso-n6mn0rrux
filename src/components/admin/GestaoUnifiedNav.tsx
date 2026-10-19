@@ -92,11 +92,20 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
   // Portal de Vendas & Visão Geral (incluindo: Promoção, Trial, Checkout, Venda de Cursos, Catálogo, Lançamento, Curso Web Design, Subscribe, Empreste Lucros)
   {
     id: 'portal-vendas',
-    label: 'Portal de Vendas',
+    label: 'Portal de Vendas & CRM',
     category: 'visao-geral',
     icon: Store,
     badgeColor: 'violet',
     description: 'Portal de Vendas completo: KPIs, 17 módulos comerciais e ações rápidas',
+  },
+  {
+    id: 'consultor-crm',
+    label: 'Painel do Consultor',
+    category: 'visao-geral',
+    icon: Briefcase,
+    isDirectLink: '/consultor',
+    badgeColor: 'violet',
+    description: 'Pipeline comercial kanban, metas individuais e comissões do vendedor',
   },
   {
     id: 'dashboard-conversao',

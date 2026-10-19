@@ -27,6 +27,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Store,
   Sun,
   Swords,
   Target,
@@ -304,6 +305,8 @@ export default function Layout() {
   const quickActions = user
     ? [
         { label: 'Central do Aluno', icon: LayoutDashboard, path: '/dashboard' },
+        { label: 'Vendas & CRM (Conversão)', icon: Store, path: '/gestao?tab=portal-vendas' },
+        { label: 'Painel do Consultor', icon: Briefcase, path: '/consultor' },
         { label: 'Matrículas Presenciais', icon: GraduationCap, path: '/gestao?tab=matriculas' },
         { label: 'Gestão de Turmas & Ao Vivo', icon: Sparkles, path: '/gestao' },
         { label: 'Ir para Sala de Aula', icon: GraduationCap, path: '/comunidade/sala-de-aula' },
@@ -580,6 +583,16 @@ export default function Layout() {
                       >
                         <Sparkles className="h-4 w-4" />
                         Painel do Instrutor
+                      </Link>
+                    )}
+                    {(getUserPermissions(user).isVendedor ||
+                      getUserPermissions(user).isAdminMaster) && (
+                      <Link
+                        className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                        to="/consultor"
+                      >
+                        <Briefcase className="h-4 w-4" />
+                        Painel do Consultor
                       </Link>
                     )}
                     {getUserPermissions(user).isAdminMaster && (

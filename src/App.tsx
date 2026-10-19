@@ -87,6 +87,8 @@ function RouteTitleManager() {
     else if (path === '/comunidade' || path === '/') pageTitle = `Comunidade de Alunos · ${brand}`
     else if (path === '/instructor' || path === '/comunidade/instructor')
       pageTitle = `Painel do Instrutor · ${brand}`
+    else if (path === '/consultor' || path === '/comunidade/consultor')
+      pageTitle = `Painel do Consultor Comercial · ${brand}`
     else if (path === '/gestao' || path === '/comunidade/gestao')
       pageTitle = `Gestão Acadêmica & Matrículas · ${brand}`
     else if (path.startsWith('/comunidade/central') || path.startsWith('/central'))
@@ -134,6 +136,7 @@ const CentralAdNetwork = lazy(() => import('@/pages/CentralAdNetwork'))
 const CentralPostsList = lazy(() => import('@/pages/CentralPostsList'))
 const CentralPostAdvancedEditor = lazy(() => import('@/pages/CentralPostAdvancedEditor'))
 const CentralPlaceholderPage = lazy(() => import('@/pages/CentralPlaceholderPage'))
+const ConsultorPage = lazy(() => import('@/pages/Consultor'))
 
 export default function App() {
   useEffect(() => {
@@ -202,6 +205,8 @@ export default function App() {
                 <Route path="/comunidade" element={<Index />} />
                 <Route path="/instructor" element={<Instructor />} />
                 <Route path="/comunidade/instructor" element={<Instructor />} />
+                <Route path="/consultor" element={<ConsultorPage />} />
+                <Route path="/comunidade/consultor" element={<ConsultorPage />} />
                 <Route path="/gestao" element={<Gestao />} />
                 <Route path="/comunidade/gestao" element={<Gestao />} />
                 <Route path="/central" element={<CentralDashboard />} />
