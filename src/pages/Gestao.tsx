@@ -74,6 +74,7 @@ import { AccessDenied } from '@/components/common/AccessDenied'
 import { getUserPermissions } from '@/lib/roles'
 import { ModuloPedagogicoIntegrado } from '@/components/admin/matriculas/ModuloPedagogicoTab'
 import { GestaoUnifiedNav } from '@/components/admin/GestaoUnifiedNav'
+import { GestaoAdvancedSuggestions } from '@/components/admin/GestaoAdvancedSuggestions'
 import { PresencialNavSection } from '@/components/admin/matriculas/PresencialSidebar'
 import { PortalVendas } from '@/components/admin/matriculas/PortalVendas'
 import { DashboardConversaoView } from '@/components/admin/matriculas/DashboardConversaoView'
@@ -398,6 +399,21 @@ export default function Gestao() {
   const [duplicateConfirmOpen, setDuplicateConfirmOpen] = useState(false)
   const [duplicatingClass, setDuplicatingClass] = useState(false)
   const [reorderingLessonId, setReorderingLessonId] = useState<string | null>(null)
+
+  // Diálogo de confirmação para ações destrutivas (excluir aula / matrícula)
+  const [deleteConfirmState, setDeleteConfirmState] = useState<{
+    open: boolean
+    type: 'aula' | 'matricula'
+    id: string
+    title: string
+    loading: boolean
+  }>({
+    open: false,
+    type: 'aula',
+    id: '',
+    title: '',
+    loading: false,
+  })
 
   // Formulário Nova Turma
   const [newClassName, setNewClassName] = useState('')
@@ -1144,6 +1160,16 @@ export default function Gestao() {
         }}
       />
 
+      {/* PAINEL DE SUGESTÕES AVANÇADAS EM TEMPO REAL (DADOS REAIS DO BANCO) */}
+      <GestaoAdvancedSuggestions
+        onNavigateToTab={(tab, subSection) => {
+          handleSelectNavTab(tab, subSection)
+        }}
+        onSelectClassId={(classId) => {
+          setSelectedClassId(classId)
+        }}
+      />
+
       {/* Seletor de Turma Ativa */}
       <Surface className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -1796,14 +1822,17 @@ export default function Gestao() {
                           <Button
                             size="icon"
                             variant="ghost"
-                            onClick={async () => {
-                              if (confirm('Deseja excluir esta aula?')) {
-                                await deleteClassLesson(lesson.id)
-                                setLessons((prev) => prev.filter((l) => l.id !== lesson.id))
-                                toast.success('Aula excluída.')
-                              }
+                            onClick={() => {
+                              setDeleteConfirmState({
+                                open: true,
+                                type: 'aula',
+                                id: lesson.id,
+                                title: `Aula "${lesson.title}" (#${lesson.order})`,
+                                loading: false,
+                              })
                             }}
                             className="h-8 w-8 text-red-500 hover:text-red-700 rounded-xl"
+                            title="Excluir aula da grade"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -1949,15 +1978,22 @@ export default function Gestao() {
                           <Button
                             size="icon"
                             variant="ghost"
-                            onClick={async () => {
-                              if (confirm('Deseja desmatricular este aluno?')) {
-                                await deleteEnrollment(enr.id)
-                                setEnrollments((prev) => prev.filter((item) => item.id !== enr.id))
-                                toast.success('Matrícula removida.')
-                              }
+                            onClick={() => {
+                              const studentName =
+                                enr.student_name ||
+                                (enr.expand?.student as any)?.name ||
+                                enr.access_code ||
+                                'Aluno'
+                              setDeleteConfirmState({
+                                open: true,
+                                type: 'matricula',
+                                id: enr.id,
+                                title: `Matrícula de ${studentName} (Código ${enr.access_code})`,
+                                loading: false,
+                              })
                             }}
                             className="h-7 w-7 text-zinc-400 hover:text-red-700 rounded-lg shrink-0"
-                            title="Excluir matrícula"
+                            title="Excluir matrícula do aluno"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -3316,6 +3352,93 @@ export default function Gestao() {
           )
         }}
       />
+
+      {/* AlertDialog de Confirmação para Ações Destrutivas (Excluir Aula / Desmatricular Aluno) */}
+      <AlertDialog
+        open={deleteConfirmState.open}
+        onOpenChange={(isOpen) => {
+          if (!isOpen && !deleteConfirmState.loading) {
+            setDeleteConfirmState((prev) => ({ ...prev, open: false }))
+          }
+        }}
+      >
+        <AlertDialogContent className="rounded-3xl border-rose-100 dark:border-rose-900 max-w-md p-6">
+          <AlertDialogHeader className="space-y-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 shadow-xs">
+                <Trash2 className="h-5 w-5" />
+              </span>
+              <div>
+                <AlertDialogTitle className="text-base sm:text-lg font-black tracking-tight text-foreground">
+                  {deleteConfirmState.type === 'aula'
+                    ? 'Confirmar Exclusão de Aula'
+                    : 'Confirmar Cancelamento/Exclusão de Matrícula'}
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-xs text-muted-foreground font-semibold">
+                  Esta ação não pode ser desfeita no banco de dados.
+                </AlertDialogDescription>
+              </div>
+            </div>
+          </AlertDialogHeader>
+
+          <div className="rounded-2xl bg-rose-50/70 border border-rose-200/80 p-3.5 text-xs text-rose-950 dark:bg-rose-950/30 dark:border-rose-800 dark:text-rose-200 space-y-1.5 mt-2">
+            <p className="font-bold">Item selecionado para exclusão permanente:</p>
+            <p className="font-mono text-[11px] bg-background/80 p-2 rounded-xl border border-rose-200/60 dark:border-rose-900/60">
+              {deleteConfirmState.title}
+            </p>
+          </div>
+
+          <AlertDialogFooter className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-border mt-3">
+            <AlertDialogCancel
+              disabled={deleteConfirmState.loading}
+              className="rounded-2xl text-xs font-bold h-10"
+            >
+              Cancelar
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              disabled={deleteConfirmState.loading}
+              onClick={async (e) => {
+                e.preventDefault()
+                setDeleteConfirmState((prev) => ({ ...prev, loading: true }))
+                try {
+                  if (deleteConfirmState.type === 'aula') {
+                    await deleteClassLesson(deleteConfirmState.id)
+                    setLessons((prev) => prev.filter((l) => l.id !== deleteConfirmState.id))
+                    toast.success(`${deleteConfirmState.title} excluída com sucesso!`)
+                  } else {
+                    await deleteEnrollment(deleteConfirmState.id)
+                    setEnrollments((prev) =>
+                      prev.filter((item) => item.id !== deleteConfirmState.id),
+                    )
+                    setFinancialEnrollments((prev) =>
+                      prev.filter((item) => item.id !== deleteConfirmState.id),
+                    )
+                    toast.success(`${deleteConfirmState.title} removida com sucesso!`)
+                  }
+                  setDeleteConfirmState((prev) => ({ ...prev, open: false, loading: false }))
+                } catch (err: any) {
+                  toast.error(err?.message || 'Erro ao processar exclusão no banco.')
+                  setDeleteConfirmState((prev) => ({ ...prev, loading: false }))
+                }
+              }}
+              className="rounded-2xl text-xs font-black h-10 px-5 text-white bg-rose-600 hover:bg-rose-700 shadow-md gap-1.5"
+            >
+              {deleteConfirmState.loading ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Excluindo...</span>
+                </>
+              ) : (
+                <>
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Confirmar Exclusão</span>
+                </>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* AlertDialog de Confirmação para Duplicar Turma com Grade de Aulas */}
       <AlertDialog open={duplicateConfirmOpen} onOpenChange={setDuplicateConfirmOpen}>
