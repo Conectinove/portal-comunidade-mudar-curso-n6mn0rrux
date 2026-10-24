@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-19T21:49:16.321Z",
+  "generatedAt": "2026-10-24T21:28:03.592Z",
   "collections": [
     {
       "name": "users",
@@ -1272,6 +1272,31 @@
         {
           "name": "notify_whatsapp",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "brand_glow_tone",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["violet", "pink"]
+        },
+        {
+          "name": "push_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "color_theme",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "font_size",
+          "type": "text",
           "required": false,
           "system": false
         }

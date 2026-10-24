@@ -880,6 +880,10 @@ export type UserSettingsRecord = RecordModel & {
   notify_whatsapp?: boolean
   last_reengagement_email_at?: string
   accent: 'violeta' | 'rosa' | 'oceano'
+  brand_glow_tone?: 'violet' | 'pink'
+  push_enabled?: boolean
+  color_theme?: string
+  font_size?: string
 }
 
 export type WhatsAppStatusResponse = {

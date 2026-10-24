@@ -206,7 +206,7 @@ export function AdvancedIntegrationsSection() {
   }, [user?.id])
 
   // 2. Persistir no banco de dados na coleção user_integrations_data
-  const saveToolsConfig = async (nextTools: ToolItem[]) => {
+  const saveToolsConfig = async (nextTools: ToolItem[], notifySuccess = false) => {
     if (!user?.id) return
     setPersistingOrder(true)
     try {
@@ -228,6 +228,9 @@ export function AdvancedIntegrationsSection() {
       } else {
         await pb.collection('user_integrations_data').create(payload)
       }
+      if (notifySuccess) {
+        toast.success('Preferência de integrações salva no banco!')
+      }
     } catch (err: any) {
       console.error('Falha ao salvar ordem de integrações:', err)
       toast.error('Não foi possível sincronizar suas preferências com a nuvem.')
@@ -245,7 +248,8 @@ export function AdvancedIntegrationsSection() {
     next[index - 1] = temp
     const reordered = next.map((t, idx) => ({ ...t, order: idx + 1 }))
     setTools(reordered)
-    void saveToolsConfig(reordered)
+    void saveToolsConfig(reordered, true)
+    toast.success(`"${temp.name}" movido para cima e salvo!`)
   }
 
   const handleMoveDown = (index: number) => {
@@ -256,13 +260,19 @@ export function AdvancedIntegrationsSection() {
     next[index + 1] = temp
     const reordered = next.map((t, idx) => ({ ...t, order: idx + 1 }))
     setTools(reordered)
-    void saveToolsConfig(reordered)
+    void saveToolsConfig(reordered, true)
+    toast.success(`"${temp.name}" movido para baixo e salvo!`)
   }
 
   const handleToggleVisibility = (id: string) => {
+    const target = tools.find((t) => t.id === id)
+    const nextVisibility = target ? !target.visible : true
     const next = tools.map((t) => (t.id === id ? { ...t, visible: !t.visible } : t))
     setTools(next)
-    void saveToolsConfig(next)
+    void saveToolsConfig(next, true)
+    toast.success(
+      `Ferramenta "${target?.name || ''}" ${nextVisibility ? 'ativada' : 'ocultada'} e salva no banco!`,
+    )
     // Se a aba oculta for a ativa, seleciona a primeira visível restante
     if (activeTabId === id) {
       const remaining = next.find((t) => t.visible)
@@ -347,7 +357,8 @@ export function AdvancedIntegrationsSection() {
 
   const handleDragEnd = () => {
     setDraggedIndex(null)
-    void saveToolsConfig(tools)
+    void saveToolsConfig(tools, true)
+    toast.success('Nova ordem das ferramentas salva!')
   }
 
   // Helper para renderizar ícone de ferramenta

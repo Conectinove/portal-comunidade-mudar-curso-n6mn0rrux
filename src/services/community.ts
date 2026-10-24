@@ -2782,7 +2782,17 @@ export async function saveSettings(
   data: Partial<
     Pick<
       UserSettingsRecord,
-      'notify_feed' | 'notify_events' | 'notify_weekly_report' | 'notify_event_broadcast' | 'accent'
+      | 'notify_feed'
+      | 'notify_events'
+      | 'notify_weekly_report'
+      | 'notify_event_broadcast'
+      | 'notify_event_reminder_24h'
+      | 'notify_whatsapp'
+      | 'accent'
+      | 'brand_glow_tone'
+      | 'push_enabled'
+      | 'color_theme'
+      | 'font_size'
     >
   >,
 ) {

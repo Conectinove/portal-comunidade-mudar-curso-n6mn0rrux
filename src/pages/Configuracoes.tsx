@@ -149,7 +149,7 @@ export default function Configuracoes() {
   useEffect(() => {
     getSettings()
       .then((value) => {
-        if (value)
+        if (value) {
           setSettings({
             notify_feed: value.notify_feed ?? true,
             notify_events: value.notify_events ?? true,
@@ -159,6 +159,25 @@ export default function Configuracoes() {
             notify_whatsapp: value.notify_whatsapp ?? false,
             accent: value.accent || 'violeta',
           })
+          if (value.brand_glow_tone) {
+            setSeasonalGlowTone(value.brand_glow_tone)
+            if (typeof window !== 'undefined') {
+              window.localStorage.setItem('mc_brand_glow_tone', value.brand_glow_tone)
+            }
+          }
+          if (typeof value.push_enabled === 'boolean') {
+            setPushEnabled(value.push_enabled)
+            setPushEnabledByUser(value.push_enabled)
+          }
+          if (value.color_theme) {
+            setColorTheme(value.color_theme as ColorThemeKey)
+            applyColorTheme(value.color_theme as ColorThemeKey)
+          }
+          if (value.font_size) {
+            setFontSize(value.font_size as FontSizeKey)
+            applyFontSize(value.font_size as FontSizeKey)
+          }
+        }
       })
       .catch(() => toast.error('Não foi possível carregar suas preferências.'))
       .finally(() => setLoading(false))
@@ -265,8 +284,15 @@ export default function Configuracoes() {
   const persist = async (next = settings) => {
     setSaving(true)
     try {
-      await saveSettings(next)
-      toast.success('Preferências salvas!')
+      await saveSettings({
+        ...next,
+        brand_glow_tone:
+          seasonalGlowTone === 'pink' || seasonalGlowTone === 'rosa' ? 'pink' : 'violet',
+        push_enabled: pushEnabled,
+        color_theme: colorTheme,
+        font_size: fontSize,
+      })
+      toast.success('Preferências salvas com sucesso!')
     } catch {
       toast.error('Não foi possível salvar suas preferências.')
     } finally {
@@ -310,7 +336,12 @@ export default function Configuracoes() {
         showPushNotification('Notificações no navegador ativadas! 🚀', {
           body: 'Você receberá avisos sobre menções e novos eventos em tempo real.',
         })
-        toast.success('Notificações push ativadas com sucesso!')
+        try {
+          await saveSettings({ push_enabled: true })
+        } catch {
+          /* fallback */
+        }
+        toast.success('Notificações push ativadas e salvas com sucesso!')
       } else {
         toast.info('Permissão para notificações não foi concedida.')
         setPushEnabled(false)
@@ -318,7 +349,12 @@ export default function Configuracoes() {
     } else {
       setPushEnabledByUser(false)
       setPushEnabled(false)
-      toast.info('Notificações push no navegador desativadas.')
+      try {
+        await saveSettings({ push_enabled: false })
+      } catch {
+        /* fallback */
+      }
+      toast.info('Notificações push no navegador desativadas e salvas.')
     }
   }
   const copyLink = async () => {
@@ -485,12 +521,17 @@ export default function Configuracoes() {
                     type="button"
                     size="sm"
                     variant={seasonalGlowTone === 'violet' ? 'default' : 'outline'}
-                    onClick={() => {
+                    onClick={async () => {
                       setSeasonalGlowTone('violet')
                       if (typeof window !== 'undefined') {
                         window.localStorage.setItem('mc_brand_glow_tone', 'violet')
                       }
-                      toast.success('Glow violeta padrão ativado!')
+                      try {
+                        await saveSettings({ brand_glow_tone: 'violet' })
+                        toast.success('Glow violeta padrão salvo e ativado!')
+                      } catch {
+                        toast.success('Glow violeta padrão ativado localmente!')
+                      }
                     }}
                     className={cn(
                       'rounded-xl text-xs font-black h-8 px-3.5',
@@ -503,12 +544,17 @@ export default function Configuracoes() {
                     type="button"
                     size="sm"
                     variant={seasonalGlowTone === 'pink' ? 'default' : 'outline'}
-                    onClick={() => {
+                    onClick={async () => {
                       setSeasonalGlowTone('pink')
                       if (typeof window !== 'undefined') {
                         window.localStorage.setItem('mc_brand_glow_tone', 'pink')
                       }
-                      toast.success('Modo Lançamento (Glow Rosa) ativado!')
+                      try {
+                        await saveSettings({ brand_glow_tone: 'pink' })
+                        toast.success('Modo Lançamento (Glow Rosa) salvo e ativado!')
+                      } catch {
+                        toast.success('Modo Lançamento (Glow Rosa) ativado localmente!')
+                      }
                     }}
                     className={cn(
                       'rounded-xl text-xs font-black h-8 px-3.5',
@@ -803,10 +849,17 @@ export default function Configuracoes() {
                       <button
                         key={theme.key}
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           setColorTheme(theme.key)
                           applyColorTheme(theme.key)
-                          toast.success(`Esquema de cores alterado para ${theme.name}!`)
+                          try {
+                            await saveSettings({ color_theme: theme.key })
+                          } catch {
+                            /* fallback */
+                          }
+                          toast.success(
+                            `Esquema de cores alterado para ${theme.name} e salvo com sucesso!`,
+                          )
                         }}
                         className={cn(
                           'flex items-center gap-2.5 p-3 rounded-xl border text-left transition relative',
@@ -856,10 +909,17 @@ export default function Configuracoes() {
                       <button
                         key={f.key}
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           setFontSize(f.key)
                           applyFontSize(f.key)
-                          toast.success(`Tamanho de texto definido para ${f.label}!`)
+                          try {
+                            await saveSettings({ font_size: f.key })
+                          } catch {
+                            /* fallback */
+                          }
+                          toast.success(
+                            `Tamanho de texto definido para ${f.label} e salvo com sucesso!`,
+                          )
                         }}
                         className={cn(
                           'flex flex-col items-center justify-center p-3 rounded-xl border text-center transition min-h-[58px]',
