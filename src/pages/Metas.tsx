@@ -217,21 +217,62 @@ export default function Metas() {
     return `${monthsLabels[m - 1]} de ${y}`
   }, [currentMonth])
 
-  // Toggle de conclusão de meta
+  // Modal de conclusão com evidência
+  const [evidenceModalOpen, setEvidenceModalOpen] = useState(false)
+  const [goalForEvidence, setGoalForEvidence] = useState<MonthlyGoalRecord | null>(null)
+  const [evidenceText, setEvidenceText] = useState('')
+  const [evidenceUrl, setEvidenceUrl] = useState('')
+  const [submittingEvidence, setSubmittingEvidence] = useState(false)
+
+  // Toggle ou abertura do modal de evidência
   const handleToggle = async (goal: MonthlyGoalRecord) => {
+    if (!goal.completed) {
+      // Para marcar como concluída, exige evidência de conclusão
+      setGoalForEvidence(goal)
+      setEvidenceText(goal.evidence_text || '')
+      setEvidenceUrl(goal.evidence_url || '')
+      setEvidenceModalOpen(true)
+      return
+    }
+
+    // Se já estava concluída, permite reabrir diretamente
     try {
       const updated = await toggleMonthlyGoalCompleted(goal)
       setGoals((prev) => prev.map((g) => (g.id === goal.id ? updated : g)))
-      if (updated.completed) {
-        setConfetti(true)
-        toast.success(`Meta concluída! 🎯 ${goal.title}`, {
-          description: 'Notificação in-app enviada e progresso salvo!',
-        })
-      } else {
-        toast.info('Meta reaberta para acompanhamento.')
-      }
+      toast.info('Meta reaberta para acompanhamento.')
     } catch {
       toast.error('Erro ao atualizar status da meta.')
+    }
+  }
+
+  // Confirmar conclusão com evidência
+  const handleConfirmEvidence = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!goalForEvidence) return
+    if (!evidenceText.trim() && !evidenceUrl.trim()) {
+      toast.error('Por favor, informe uma descrição ou link como evidência da conclusão.')
+      return
+    }
+
+    setSubmittingEvidence(true)
+    try {
+      const updated = await toggleMonthlyGoalCompleted(goalForEvidence, {
+        evidence_text: evidenceText.trim(),
+        evidence_url: evidenceUrl.trim(),
+      })
+      setGoals((prev) => prev.map((g) => (g.id === goalForEvidence.id ? updated : g)))
+      setConfetti(true)
+      setEvidenceModalOpen(false)
+      setGoalForEvidence(null)
+      setEvidenceText('')
+      setEvidenceUrl('')
+      toast.success(`Meta concluída com evidência! 🎯 ${goalForEvidence.title}`, {
+        description: 'Sua evidência foi registrada e está visível para a coordenação.',
+      })
+    } catch {
+      toast.error('Erro ao registrar evidência da meta.')
+    } finally {
+      setSubmittingEvidence(false)
     }
   }
 
@@ -867,12 +908,57 @@ export default function Metas() {
                                   </Button>
                                 </>
                               ) : (
-                                <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-black text-emerald-600 dark:text-emerald-400">
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                  Meta dominada!
-                                </span>
+                                <div className="ml-auto flex items-center gap-2">
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-600 dark:text-emerald-400">
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    {goal.evidence_text || goal.evidence_url
+                                      ? 'Concluída com evidência'
+                                      : 'Meta dominada!'}
+                                  </span>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => void handleToggle(goal)}
+                                    className="h-6 text-[10px] text-muted-foreground hover:text-foreground px-2"
+                                    title="Reabrir meta"
+                                  >
+                                    Reabrir
+                                  </Button>
+                                </div>
                               )}
                             </div>
+
+                            {/* Exibição da Evidência Registrada */}
+                            {goal.completed && (goal.evidence_text || goal.evidence_url) && (
+                              <div className="mt-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/50 p-2.5 text-xs text-emerald-950 dark:text-emerald-200 space-y-1">
+                                <div className="flex items-center justify-between text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-400">
+                                  <span>📎 Evidência de Conclusão</span>
+                                  {goal.evidence_submitted_at && (
+                                    <span>
+                                      {new Date(goal.evidence_submitted_at).toLocaleDateString(
+                                        'pt-BR',
+                                      )}
+                                    </span>
+                                  )}
+                                </div>
+                                {goal.evidence_text && (
+                                  <p className="text-[11px] leading-relaxed italic text-emerald-900 dark:text-emerald-100">
+                                    "{goal.evidence_text}"
+                                  </p>
+                                )}
+                                {goal.evidence_url && (
+                                  <a
+                                    href={goal.evidence_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 hover:underline dark:text-violet-400"
+                                  >
+                                    <ExternalLink className="h-3 w-3" />
+                                    Ver link da evidência / projeto
+                                  </a>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </Surface>
                       )
@@ -884,6 +970,92 @@ export default function Metas() {
           })}
         </div>
       </div>
+
+      {/* Modal de Envio Obrigatório de Evidência ao Concluir Meta */}
+      <Dialog open={evidenceModalOpen} onOpenChange={setEvidenceModalOpen}>
+        <DialogContent className="max-w-md rounded-3xl border-violet-100 dark:border-violet-900">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-black flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              Registrar Evidência da Meta
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Para validar a conclusão desta meta, registre o que foi realizado ou anexe o link
+              comprobatório.
+            </DialogDescription>
+          </DialogHeader>
+
+          {goalForEvidence && (
+            <form onSubmit={handleConfirmEvidence} className="space-y-4">
+              <div className="rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200/60 dark:border-violet-900/50 p-3 text-xs">
+                <span className="text-[10px] uppercase font-bold text-violet-700 dark:text-violet-400 block">
+                  Meta Selecionada:
+                </span>
+                <p className="font-bold text-foreground mt-0.5">{goalForEvidence.title}</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ev-text" className="text-xs font-black">
+                  Descrição da Evidência / O que foi entregue *
+                </Label>
+                <Textarea
+                  id="ev-text"
+                  value={evidenceText}
+                  onChange={(e) => setEvidenceText(e.target.value)}
+                  placeholder="Ex: Concluí os 5 exercícios de sintaxe, fiz as anotações no caderno e tirei 90% no simulado..."
+                  className="min-h-24 rounded-2xl text-xs"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ev-url" className="text-xs font-black">
+                  Link da Evidência / Projeto (opcional)
+                </Label>
+                <Input
+                  id="ev-url"
+                  type="url"
+                  value={evidenceUrl}
+                  onChange={(e) => setEvidenceUrl(e.target.value)}
+                  placeholder="https://drive.google.com/... ou https://github.com/..."
+                  className="rounded-2xl text-xs h-10"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Link público do Google Drive, Notion, GitHub ou print da atividade.
+                </p>
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEvidenceModalOpen(false)}
+                  className="rounded-2xl text-xs font-bold"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={submittingEvidence}
+                  className="rounded-2xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                >
+                  {submittingEvidence ? (
+                    <>
+                      <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                      Salvando...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Concluir com Evidência
+                    </>
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

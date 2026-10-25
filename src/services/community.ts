@@ -2975,8 +2975,49 @@ export async function deleteMonthlyGoal(id: string): Promise<boolean> {
   return pb.collection('monthly_goals').delete(id)
 }
 
+export async function completeMonthlyGoalWithEvidence(
+  goalId: string,
+  data: {
+    evidence_text: string
+    evidence_url?: string
+  },
+): Promise<MonthlyGoalRecord> {
+  const userId = pb.authStore.record?.id
+  const goal = await pb.collection<MonthlyGoalRecord>('monthly_goals').getOne(goalId)
+  const completedAt = new Date().toISOString()
+
+  const updated = await pb.collection<MonthlyGoalRecord>('monthly_goals').update(goalId, {
+    completed: true,
+    current: Math.max(goal.current, goal.target),
+    completed_at: completedAt,
+    evidence_text: data.evidence_text.trim(),
+    evidence_url: data.evidence_url?.trim() || '',
+    evidence_submitted_at: completedAt,
+    evidence_status: 'submetida',
+  })
+
+  if (userId) {
+    try {
+      await pb.collection('notifications').create({
+        user: userId,
+        title: `🎯 Meta com evidência concluída: ${goal.title}`,
+        body: `Sua evidência de conclusão foi registrada no histórico acadêmico com sucesso!`,
+        read: false,
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  return updated
+}
+
 export async function toggleMonthlyGoalCompleted(
   goal: MonthlyGoalRecord,
+  evidence?: {
+    evidence_text?: string
+    evidence_url?: string
+  },
 ): Promise<MonthlyGoalRecord> {
   const userId = pb.authStore.record?.id
   const nextCompleted = !goal.completed
@@ -2985,11 +3026,22 @@ export async function toggleMonthlyGoalCompleted(
     : Math.min(goal.current, goal.target - 1)
   const completedAt = nextCompleted ? new Date().toISOString() : null
 
-  const updated = await pb.collection<MonthlyGoalRecord>('monthly_goals').update(goal.id, {
+  const payload: Record<string, any> = {
     completed: nextCompleted,
     current: Math.max(0, nextCurrent),
     completed_at: completedAt,
-  })
+  }
+
+  if (nextCompleted && evidence?.evidence_text) {
+    payload.evidence_text = evidence.evidence_text.trim()
+    payload.evidence_url = evidence.evidence_url?.trim() || ''
+    payload.evidence_submitted_at = completedAt
+    payload.evidence_status = 'submetida'
+  } else if (!nextCompleted) {
+    payload.evidence_status = 'sem_evidencia'
+  }
+
+  const updated = await pb.collection<MonthlyGoalRecord>('monthly_goals').update(goal.id, payload)
 
   // Se concluiu a meta, criar notificação in-app celebrando a conquista
   if (nextCompleted && userId) {

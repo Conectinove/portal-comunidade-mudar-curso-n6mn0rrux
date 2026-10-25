@@ -964,6 +964,10 @@ export type MonthlyGoalRecord = RecordModel & {
   unit: string
   completed: boolean
   completed_at?: string
+  evidence_text?: string
+  evidence_url?: string
+  evidence_submitted_at?: string
+  evidence_status?: 'sem_evidencia' | 'submetida' | 'validada' | 'revisao_solicitada'
 }
 
 export type QuizOption = {

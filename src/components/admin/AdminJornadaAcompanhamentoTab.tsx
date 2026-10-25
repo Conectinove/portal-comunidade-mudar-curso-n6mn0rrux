@@ -83,20 +83,29 @@ export default function AdminJornadaAcompanhamentoTab() {
     semAtividade7d: 0,
     semAtividade14d: 0,
     metasAtrasadas: 0,
+    metasComEvidencia: 0,
   })
+
+  // Lista de metas com evidência recente para acompanhamento pedagógico
+  const [recentEvidences, setRecentEvidences] = useState<any[]>([])
 
   // Carregar tarefas e dados operacionais
   const loadData = async () => {
     try {
       setLoading(true)
-      const [allTasks, allRules, allOutbox, enrollmentsRes, goalsRes] = await Promise.all([
-        listStaffTasks('todas'),
-        listNotificationRules(),
-        listNotificationsOutbox(),
-        pb.collection('enrollments').getList(1, 100, { filter: 'payment_status = "paga"' }),
-        pb.collection('student_goals').getList(1, 100, { filter: 'status = "atrasada"' }),
-      ])
-
+      const [allTasks, allRules, allOutbox, enrollmentsRes, goalsRes, evidencesRes] =
+        await Promise.all([
+          listStaffTasks(taskFilter),
+          listNotificationRules(),
+          listNotificationsOutbox(),
+          pb.collection('enrollments').getList(1, 1, { filter: 'status = "active"' }),
+          pb.collection('student_goals').getList(1, 100, { filter: 'status = "atrasada"' }),
+          pb.collection('monthly_goals').getList(1, 20, {
+            filter: 'evidence_text != "" || evidence_url != ""',
+            sort: '-evidence_submitted_at,-updated',
+            expand: 'user',
+          }),
+        ])
       setTasks(allTasks)
       setRules(allRules)
       setOutboxItems(allOutbox)
@@ -118,7 +127,9 @@ export default function AdminJornadaAcompanhamentoTab() {
         semAtividade7d: allTasks.filter((t) => t.trigger_reason?.includes('7d')).length,
         semAtividade14d: allTasks.filter((t) => t.trigger_reason?.includes('14d')).length,
         metasAtrasadas: goalsRes.totalItems,
+        metasComEvidencia: evidencesRes.totalItems,
       })
+      setRecentEvidences(evidencesRes.items)
     } catch (err) {
       console.warn('Erro ao carregar dados de jornada:', err)
     } finally {
