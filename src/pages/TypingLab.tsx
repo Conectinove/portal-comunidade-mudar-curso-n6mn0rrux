@@ -844,18 +844,15 @@ export default function TypingLabPage() {
       })
     }
 
-    const applied = materials
+    const applied: (LabPracticeMaterialRecord & { sort_order: number })[] = materials
       .map((m) => {
         const ov = overrideMap.get(m.id)
-        if (ov) {
-          return {
-            ...m,
-            title: ov.title || m.title,
-            active: ov.visible !== false,
-            sort_order: ov.order ?? m.sort_order,
-          }
+        return {
+          ...m,
+          title: ov?.title || m.title,
+          active: ov ? ov.visible !== false : m.active,
+          sort_order: (ov ? ov.order : undefined) ?? m.order ?? 0,
         }
-        return m
       })
       .filter((m) => {
         // Se for aluno (não admin master), oculta lições marcadas como não visíveis
