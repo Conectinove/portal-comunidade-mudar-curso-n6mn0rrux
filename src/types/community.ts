@@ -1275,6 +1275,9 @@ export interface CourseClassRecord {
   is_live: boolean
   current_lesson_id?: string
   live_started_at?: string
+  sla_attendance_hours?: number
+  sla_feedback_hours?: number
+  sla_enabled?: boolean
   created: string
   updated: string
   expand?: {

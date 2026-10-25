@@ -79,6 +79,9 @@ export function ModalEditarTurma({
   const [scheduleEndTime, setScheduleEndTime] = useState('21:00')
   const [status, setStatus] = useState<'planejada' | 'ativa' | 'concluida'>('ativa')
   const [isLive, setIsLive] = useState(false)
+  const [slaEnabled, setSlaEnabled] = useState(true)
+  const [slaAttendanceHours, setSlaAttendanceHours] = useState<number>(24)
+  const [slaFeedbackHours, setSlaFeedbackHours] = useState<number>(48)
 
   // Lista de professores carregada ou recebida via prop
   const [availableTeachers, setAvailableTeachers] = useState<UserRecord[]>(teachers)
@@ -136,6 +139,9 @@ export function ModalEditarTurma({
       setScheduleEndTime(courseClass.schedule_end_time || '21:00')
       setStatus(courseClass.status || 'ativa')
       setIsLive(Boolean(courseClass.is_live))
+      setSlaEnabled(courseClass.sla_enabled !== false)
+      setSlaAttendanceHours(courseClass.sla_attendance_hours || 24)
+      setSlaFeedbackHours(courseClass.sla_feedback_hours || 48)
       setDeleteConfirmOpen(false)
       setTypedConfirmName('')
     }
@@ -378,6 +384,9 @@ export function ModalEditarTurma({
         schedule_end_time: scheduleEndTime.trim(),
         status,
         is_live: isLive,
+        sla_enabled: slaEnabled,
+        sla_attendance_hours: Number(slaAttendanceHours) || 24,
+        sla_feedback_hours: Number(slaFeedbackHours) || 48,
       })
 
       toast({
@@ -592,6 +601,89 @@ export function ModalEditarTurma({
                 </label>
               </div>
             </div>
+          </div>
+
+          {/* Configuração de SLA Operacional da Turma */}
+          <div className="p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 bg-violet-50/40 dark:bg-violet-950/20 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600 text-white font-black text-xs">
+                  ⏱️
+                </span>
+                <div>
+                  <h4 className="text-xs font-black text-foreground">
+                    SLA & Metas Operacionais da Turma
+                  </h4>
+                  <p className="text-[11px] text-muted-foreground">
+                    Prazos máximos para registro de presença e resposta aos alunos desta turma.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="sla_enabled_toggle"
+                  checked={slaEnabled}
+                  onChange={(e) => setSlaEnabled(e.target.checked)}
+                  className="rounded text-violet-600 focus:ring-violet-500 h-4 w-4"
+                />
+                <label
+                  htmlFor="sla_enabled_toggle"
+                  className="text-xs font-bold text-foreground cursor-pointer select-none"
+                >
+                  Monitorar SLA
+                </label>
+              </div>
+            </div>
+
+            {slaEnabled && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-foreground flex items-center justify-between">
+                    <span>SLA Registro de Chamada</span>
+                    <span className="font-mono text-violet-600 font-extrabold">
+                      {slaAttendanceHours}h
+                    </span>
+                  </label>
+                  <select
+                    value={slaAttendanceHours}
+                    onChange={(e) => setSlaAttendanceHours(Number(e.target.value))}
+                    className="h-9 w-full rounded-xl border border-input bg-background px-2.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  >
+                    <option value={4}>4 horas (Urgente)</option>
+                    <option value={12}>12 horas</option>
+                    <option value={24}>24 horas (Padrão 1 dia útil)</option>
+                    <option value={48}>48 horas (2 dias)</option>
+                    <option value={72}>72 horas (3 dias)</option>
+                  </select>
+                  <p className="text-[10px] text-muted-foreground">
+                    Tempo limite para o professor salvar lista de presença após a aula.
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-foreground flex items-center justify-between">
+                    <span>SLA Feedback & Dúvidas Aluno</span>
+                    <span className="font-mono text-violet-600 font-extrabold">
+                      {slaFeedbackHours}h
+                    </span>
+                  </label>
+                  <select
+                    value={slaFeedbackHours}
+                    onChange={(e) => setSlaFeedbackHours(Number(e.target.value))}
+                    className="h-9 w-full rounded-xl border border-input bg-background px-2.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  >
+                    <option value={12}>12 horas</option>
+                    <option value={24}>24 horas (1 dia)</option>
+                    <option value={48}>48 horas (Padrão 2 dias)</option>
+                    <option value={72}>72 horas (3 dias)</option>
+                  </select>
+                  <p className="text-[10px] text-muted-foreground">
+                    Tempo máximo para coordenação ou professor responder dúvidas do aluno.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Nota Informativa */}

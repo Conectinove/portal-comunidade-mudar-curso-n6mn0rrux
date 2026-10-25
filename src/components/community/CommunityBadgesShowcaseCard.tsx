@@ -91,6 +91,15 @@ export function CommunityBadgesShowcaseCard({
     async function loadData() {
       setLoading(true)
       try {
+        // Dispara avaliação inicial para conceder badges elegíveis se houver usuário
+        if (userId) {
+          try {
+            await evaluateAndAwardBadges(userId)
+          } catch (e) {
+            // Silencioso se der falha de permissão ou rede
+          }
+        }
+
         const [cat, earned, userMetrics] = await Promise.all([
           getBadgeCatalog(),
           getUserEarnedBadges(userId),
@@ -98,9 +107,9 @@ export function CommunityBadgesShowcaseCard({
         ])
 
         if (mounted) {
-          // Filtrar apenas os 10 oficiais do catálogo ativo
-          const activeCatalog = cat.filter((b) => b.active !== false && b.criterion_type)
-          setCatalog(activeCatalog)
+          // Exibir catálogo completo com fallback para os que tiverem criterion_type ou nome
+          const activeCatalog = cat.filter((b) => b.active !== false)
+          setCatalog(activeCatalog.length > 0 ? activeCatalog : cat)
           setEarnedBadges(earned)
           setMetrics(userMetrics)
         }

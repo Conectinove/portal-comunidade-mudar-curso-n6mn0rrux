@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T03:14:41.683Z",
+  "generatedAt": "2026-10-25T03:31:25.313Z",
   "collections": [
     {
       "name": "users",
@@ -3009,6 +3009,24 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "sla_attendance_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sla_feedback_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sla_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

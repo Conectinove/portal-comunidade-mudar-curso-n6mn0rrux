@@ -299,6 +299,15 @@ export default function Gestao() {
   const [activeSubSection, setActiveSubSection] = useState<string>(sectionFromUrl || 'dashboard')
   const [loading, setLoading] = useState(true)
 
+  const classIdFromUrl = searchParams.get('classId')
+
+  // Se a URL contiver `classId=...`, garantir que seleciona a turma imediatamente
+  useEffect(() => {
+    if (classIdFromUrl && classIdFromUrl !== selectedClassId) {
+      setSelectedClassId(classIdFromUrl)
+    }
+  }, [classIdFromUrl, selectedClassId])
+
   // Sincronizar quando searchParams ou permissões mudarem com normalização de URL
   useEffect(() => {
     if (authLoading) return
@@ -492,8 +501,14 @@ export default function Gestao() {
       setClasses(classList)
       setAllUsers(userList)
 
-      if (classList.length > 0 && !selectedClassId) {
-        setSelectedClassId(classList[0].id)
+      if (classList.length > 0) {
+        const urlClassId = searchParams.get('classId')
+        const found = classList.find((c) => c.id === urlClassId)
+        if (found) {
+          setSelectedClassId(found.id)
+        } else if (!selectedClassId) {
+          setSelectedClassId(classList[0].id)
+        }
       }
     } catch {
       toast.error('Erro ao carregar dados de turmas.')
@@ -1185,11 +1200,19 @@ export default function Gestao() {
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
-              <Calendar className="h-3.5 w-3.5" />{' '}
-              {activeClass?.schedule_days || 'Sem dias definidos'} ·{' '}
-              <Clock className="h-3.5 w-3.5" /> {activeClass?.schedule_start_time || '19:00'} às{' '}
-              {activeClass?.schedule_end_time || '21:00'}
+            <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5 flex-wrap">
+              <span className="flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5" />{' '}
+                {activeClass?.schedule_days || 'Sem dias definidos'} ·{' '}
+                <Clock className="h-3.5 w-3.5" /> {activeClass?.schedule_start_time || '19:00'} às{' '}
+                {activeClass?.schedule_end_time || '21:00'}
+              </span>
+              {activeClass?.sla_enabled !== false && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
+                  <span>⏱ SLA: Chamada {activeClass?.sla_attendance_hours || 24}h</span>
+                  <span>· Feedback {activeClass?.sla_feedback_hours || 48}h</span>
+                </span>
+              )}
             </p>
           </div>
         </div>

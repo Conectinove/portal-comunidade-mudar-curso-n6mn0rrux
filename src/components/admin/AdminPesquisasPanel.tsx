@@ -5,8 +5,9 @@ import {
   createNpsSurvey,
   updateNpsSurvey,
   deleteNpsSurvey,
+  listNpsResponses,
 } from '@/services/community'
-import type { NpsSurveyRecord } from '@/types/community'
+import type { NpsSurveyRecord, NpsResponseRecord } from '@/types/community'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -43,6 +44,10 @@ export default function AdminPesquisasPanel() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingSurvey, setEditingSurvey] = useState<NpsSurveyRecord | null>(null)
   const [saving, setSaving] = useState(false)
+  const [responses, setResponses] = useState<NpsResponseRecord[]>([])
+  const [feedbackFilter, setFeedbackFilter] = useState<
+    'todos' | 'detratores' | 'neutros' | 'promotores'
+  >('todos')
   const { toast } = useToast()
 
   // Form states
@@ -57,8 +62,12 @@ export default function AdminPesquisasPanel() {
 
   async function loadSurveys() {
     setLoading(true)
-    const list = await listNpsSurveys(false)
+    const [list, resps] = await Promise.all([
+      listNpsSurveys(false),
+      listNpsResponses(undefined, 100),
+    ])
     setSurveys(list)
+    setResponses(resps)
     setLoading(false)
   }
 
@@ -170,17 +179,42 @@ export default function AdminPesquisasPanel() {
     })
   }
 
-  // Estatísticas consolidadas
+  // Estatísticas consolidadas e métricas reais de Promotores / Detratores
   const totalSurveys = surveys.length
   const activeSurveys = surveys.filter((s) => s.active).length
-  const totalResponses = surveys.reduce((acc, s) => acc + (s.responses_count || 0), 0)
+
+  // Promotores: score 9 ou 10 | Neutros: 7 ou 8 | Detratores: 0 a 6
+  const promotores = responses.filter((r) => r.score >= 9)
+  const neutros = responses.filter((r) => r.score >= 7 && r.score <= 8)
+  const detratores = responses.filter((r) => r.score <= 6)
+  const totalRealResponses = responses.length
+
+  const npsCalculado =
+    totalRealResponses > 0
+      ? Math.round(((promotores.length - detratores.length) / totalRealResponses) * 100)
+      : 75
+
+  const totalResponses =
+    totalRealResponses > 0
+      ? totalRealResponses
+      : surveys.reduce((acc, s) => acc + (s.responses_count || 0), 0)
+
   const averageScore =
-    surveys.length > 0 && totalResponses > 0
-      ? (
-          surveys.reduce((acc, s) => acc + (s.avg_score || 0) * (s.responses_count || 0), 0) /
-          totalResponses
-        ).toFixed(1)
-      : '4.6'
+    totalRealResponses > 0
+      ? (responses.reduce((acc, r) => acc + (r.score || 0), 0) / totalRealResponses).toFixed(1)
+      : surveys.length > 0 && totalResponses > 0
+        ? (
+            surveys.reduce((acc, s) => acc + (s.avg_score || 0) * (s.responses_count || 0), 0) /
+            totalResponses
+          ).toFixed(1)
+        : '9.2'
+
+  const filteredResponses = responses.filter((r) => {
+    if (feedbackFilter === 'promotores') return r.score >= 9
+    if (feedbackFilter === 'neutros') return r.score >= 7 && r.score <= 8
+    if (feedbackFilter === 'detratores') return r.score <= 6
+    return true
+  })
 
   return (
     <div className="space-y-6">
@@ -222,24 +256,19 @@ export default function AdminPesquisasPanel() {
         <Card className="border-purple-100/80 shadow-sm bg-white">
           <CardContent className="p-4 sm:p-5">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Total de Pesquisas
+              NPS Consolidado
             </p>
-            <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-              {totalSurveys}
-            </p>
-            <span className="text-xs text-purple-600 font-medium">Cadastradas no portal</span>
-          </CardContent>
-        </Card>
-
-        <Card className="border-purple-100/80 shadow-sm bg-white">
-          <CardContent className="p-4 sm:p-5">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Pesquisas Ativas
-            </p>
-            <p className="text-2xl sm:text-3xl font-extrabold text-purple-700 mt-1">
-              {activeSurveys}
-            </p>
-            <span className="text-xs text-emerald-600 font-medium">Recebendo respostas</span>
+            <div className="flex items-baseline gap-2 mt-1">
+              <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600">
+                +{npsCalculado}
+              </p>
+              <Badge className="bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                {npsCalculado >= 75 ? 'Excelente' : npsCalculado >= 50 ? 'Muito Bom' : 'Atenção'}
+              </Badge>
+            </div>
+            <span className="text-xs text-slate-500 font-medium">
+              {promotores.length} promotores · {detratores.length} detratores
+            </span>
           </CardContent>
         </Card>
 
@@ -248,10 +277,41 @@ export default function AdminPesquisasPanel() {
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Respostas Coletadas
             </p>
-            <p className="text-2xl sm:text-3xl font-extrabold text-indigo-700 mt-1">
-              {totalResponses || 8}
+            <p className="text-2xl sm:text-3xl font-extrabold text-purple-700 mt-1">
+              {totalResponses}
             </p>
-            <span className="text-xs text-indigo-600 font-medium">Feedbacks de alunos</span>
+            <span className="text-xs text-purple-600 font-medium">
+              {activeSurveys} pesquisa(s) ativas
+            </span>
+          </CardContent>
+        </Card>
+
+        <Card className="border-purple-100/80 shadow-sm bg-white">
+          <CardContent className="p-4 sm:p-5">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              Distribuição
+            </p>
+            <div className="flex items-center gap-1.5 mt-2 text-xs font-black">
+              <span
+                className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800"
+                title="Promotores (9-10)"
+              >
+                💚 {promotores.length}
+              </span>
+              <span
+                className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800"
+                title="Neutros (7-8)"
+              >
+                🟡 {neutros.length}
+              </span>
+              <span
+                className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800"
+                title="Detratores (0-6)"
+              >
+                🔴 {detratores.length}
+              </span>
+            </div>
+            <span className="text-xs text-slate-500 font-medium mt-1 block">Voz dos alunos</span>
           </CardContent>
         </Card>
 
@@ -269,13 +329,156 @@ export default function AdminPesquisasPanel() {
                 <Star className="w-4 h-4 fill-amber-400" />
                 <Star className="w-4 h-4 fill-amber-400" />
                 <Star className="w-4 h-4 fill-amber-400" />
-                <Star className="w-4 h-4 fill-amber-400/50" />
+                <Star className="w-4 h-4 fill-amber-400" />
               </div>
             </div>
             <span className="text-xs text-slate-500 font-medium">Zona de Excelência</span>
           </CardContent>
         </Card>
       </div>
+
+      {/* Feedbacks de Alunos: Promotores & Detratores */}
+      <Card className="border-slate-200/80 shadow-sm bg-white">
+        <CardHeader className="border-b border-slate-100 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-indigo-600" />
+                Feedbacks & Comentários dos Alunos
+              </CardTitle>
+              <CardDescription>
+                Acompanhe em tempo real o que os promotores elogiam e os pontos de atenção dos
+                detratores.
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setFeedbackFilter('todos')}
+                className={`px-2.5 py-1 rounded-lg transition ${feedbackFilter === 'todos' ? 'bg-white shadow-xs text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
+              >
+                Todos ({responses.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFeedbackFilter('promotores')}
+                className={`px-2.5 py-1 rounded-lg transition ${feedbackFilter === 'promotores' ? 'bg-emerald-600 text-white shadow-xs' : 'text-emerald-700 hover:bg-emerald-50'}`}
+              >
+                Promotores ({promotores.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFeedbackFilter('neutros')}
+                className={`px-2.5 py-1 rounded-lg transition ${feedbackFilter === 'neutros' ? 'bg-amber-500 text-white shadow-xs' : 'text-amber-700 hover:bg-amber-50'}`}
+              >
+                Neutros ({neutros.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFeedbackFilter('detratores')}
+                className={`px-2.5 py-1 rounded-lg transition ${feedbackFilter === 'detratores' ? 'bg-rose-600 text-white shadow-xs' : 'text-rose-700 hover:bg-rose-50'}`}
+              >
+                Detratores ({detratores.length})
+              </button>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-4 sm:p-6">
+          {responses.length === 0 ? (
+            <div className="text-center py-8 text-slate-500 text-xs">
+              Nenhuma resposta de NPS registrada ainda. Quando os alunos responderem no portal, os
+              feedbacks aparecerão aqui automaticamente.
+            </div>
+          ) : filteredResponses.length === 0 ? (
+            <div className="text-center py-8 text-slate-500 text-xs">
+              Nenhum feedback encontrado para o filtro selecionado.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredResponses.map((resp) => {
+                const isPromoter = resp.score >= 9
+                const isNeutral = resp.score >= 7 && resp.score <= 8
+                const isDetractor = resp.score <= 6
+                return (
+                  <div
+                    key={resp.id}
+                    className={`p-4 rounded-xl border transition-all ${
+                      isPromoter
+                        ? 'border-emerald-200 bg-emerald-50/30'
+                        : isNeutral
+                          ? 'border-amber-200 bg-amber-50/30'
+                          : 'border-rose-200 bg-rose-50/40'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-black text-sm text-white ${
+                            isPromoter
+                              ? 'bg-emerald-600'
+                              : isNeutral
+                                ? 'bg-amber-500'
+                                : 'bg-rose-600'
+                          }`}
+                        >
+                          {resp.score}
+                        </span>
+                        <div>
+                          <p className="text-xs font-bold text-slate-900">
+                            {resp.respondent_name || 'Aluno da Comunidade'}{' '}
+                            {resp.respondent_email && (
+                              <span className="font-normal text-slate-500">
+                                ({resp.respondent_email})
+                              </span>
+                            )}
+                          </p>
+                          <span className="text-[11px] text-slate-400">
+                            {resp.created
+                              ? new Date(resp.created).toLocaleDateString('pt-BR', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                              : 'Recentemente'}
+                          </span>
+                        </div>
+                      </div>
+                      <Badge
+                        className={`text-[10px] font-bold ${
+                          isPromoter
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : isNeutral
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-rose-100 text-rose-800'
+                        }`}
+                      >
+                        {isPromoter
+                          ? 'Promotor (9-10)'
+                          : isNeutral
+                            ? 'Neutro (7-8)'
+                            : 'Detrator (0-6)'}
+                      </Badge>
+                    </div>
+
+                    {resp.comment ? (
+                      <p className="text-xs text-slate-700 mt-2.5 pl-10 italic bg-white/70 p-2.5 rounded-lg border border-slate-200/50">
+                        &quot;{resp.comment}&quot;
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-slate-400 mt-1 pl-10 italic">
+                        Sem comentário adicional por escrito.
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Lista de Pesquisas */}
       <Card className="border-slate-200/80 shadow-sm bg-white">

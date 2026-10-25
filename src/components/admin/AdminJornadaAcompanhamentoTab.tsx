@@ -119,6 +119,7 @@ export default function AdminJornadaAcompanhamentoTab() {
             filter: 'evidence_text != "" || evidence_url != ""',
             sort: '-evidence_submitted_at,-updated',
             expand: 'user',
+            requestKey: null,
           }),
         ])
       setTasks(allTasks)
@@ -144,7 +145,7 @@ export default function AdminJornadaAcompanhamentoTab() {
         metasAtrasadas: goalsRes.totalItems,
         metasComEvidencia: evidencesRes.totalItems,
       })
-      setRecentEvidences(evidencesRes.items)
+      setRecentEvidences(evidencesRes.items as MonthlyGoalRecord[])
     } catch (err) {
       console.warn('Erro ao carregar dados de jornada:', err)
     } finally {
