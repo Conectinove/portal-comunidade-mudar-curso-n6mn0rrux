@@ -20,6 +20,11 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { TypingSessionRecord, SpeedDataPoint } from '@/services/labTypingSessions'
+import {
+  getTopAchillesHeelKeys,
+  generateFocusedDrillForKeys,
+  type KeyMistakeStat,
+} from '@/services/typingMechanicsService'
 
 export interface SessionResultData {
   id?: string
@@ -59,6 +64,10 @@ interface LabSessionResultScreenProps {
   onNextLesson?: () => void
   hasNextLesson?: boolean
   nextLessonTitle?: string
+  achillesHeelKeys?: KeyMistakeStat[]
+  onStartFocusedDrill?: (drillText: string, title: string) => void
+  speedCurveEnabled?: boolean
+  achillesHeelEnabled?: boolean
 }
 
 export function LabSessionResultScreen({
@@ -76,7 +85,47 @@ export function LabSessionResultScreen({
   onNextLesson,
   hasNextLesson,
   nextLessonTitle,
+  achillesHeelKeys,
+  onStartFocusedDrill,
+  speedCurveEnabled = true,
+  achillesHeelEnabled = true,
 }: LabSessionResultScreenProps) {
+  // Teclas calcanhares de Aquiles (do prop ou carregadas do histórico)
+  const topKeys = useMemo(() => {
+    if (achillesHeelKeys && achillesHeelKeys.length > 0) {
+      return achillesHeelKeys
+    }
+    return getTopAchillesHeelKeys(undefined, 5)
+  }, [achillesHeelKeys])
+
+  // Divisão por trechos (segmentos de tempo da sessão) para curva de velocidade
+  const speedSegments = useMemo(() => {
+    const tl = session.speedTimeline || []
+    if (tl.length < 2) return []
+
+    const numSegments = Math.min(6, Math.max(3, Math.floor(tl.length / 5)))
+    const segSize = Math.ceil(tl.length / numSegments)
+    const segments: Array<{ label: string; avgWpm: number; maxWpm: number; accuracy: number }> = []
+
+    for (let i = 0; i < tl.length; i += segSize) {
+      const slice = tl.slice(i, i + segSize)
+      if (slice.length === 0) continue
+      const avgWpm = Math.round(slice.reduce((acc, p) => acc + (p.wpm || 0), 0) / slice.length)
+      const maxWpm = Math.max(...slice.map((p) => p.wpm || 0))
+      const avgAcc = Math.round(
+        slice.reduce((acc, p) => acc + (p.accuracy || 100), 0) / slice.length,
+      )
+      const startSec = slice[0].second
+      const endSec = slice[slice.length - 1].second
+      segments.push({
+        label: `${startSec}-${endSec}s`,
+        avgWpm,
+        maxWpm,
+        accuracy: avgAcc,
+      })
+    }
+    return segments
+  }, [session.speedTimeline])
   const isPb = session.isPersonalBest || (session.wpm >= bestWpm && session.wpm > 0)
   const isTimeOut = session.reason === 'tempo_esgotado'
 
@@ -335,13 +384,13 @@ export function LabSessionResultScreen({
         </div>
       </div>
 
-      {/* RITMO DA SESSÃO (SPEED TIMELINE) CASO HAJA PONTOS */}
-      {session.speedTimeline && session.speedTimeline.length > 1 && (
-        <div className="p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm space-y-3">
+      {/* CURVA DE VELOCIDADE POR TRECHO (SPEED TIMELINE + SEGMENTOS) */}
+      {speedCurveEnabled && session.speedTimeline && session.speedTimeline.length > 1 && (
+        <div className="p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm space-y-4">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold flex items-center gap-1.5 text-neutral-800 dark:text-neutral-200">
               <Zap className="w-4 h-4 text-violet-600" />
-              Ritmo da Sessão segundo a segundo
+              Curva de Velocidade por Trecho
             </span>
             <span className="text-[11px] text-neutral-400 font-mono">
               Pico máximo:{' '}
@@ -349,7 +398,8 @@ export function LabSessionResultScreen({
             </span>
           </div>
 
-          <div className="h-16 flex items-end gap-1 pt-2 border-b border-neutral-100 dark:border-neutral-800">
+          {/* Gráfico Contínuo Segundo a Segundo */}
+          <div className="h-20 flex items-end gap-1 pt-2 border-b border-neutral-100 dark:border-neutral-800">
             {session.speedTimeline.map((pt, idx) => {
               const maxChart = Math.max(60, ...(session.speedTimeline?.map((p) => p.wpm) || [60]))
               const hPct = Math.max(12, Math.min(100, Math.round((pt.wpm / maxChart) * 100)))
@@ -358,6 +408,7 @@ export function LabSessionResultScreen({
                   key={idx}
                   className="flex-1 bg-gradient-to-t from-violet-600 to-pink-500 hover:brightness-110 rounded-t transition-all group relative"
                   style={{ height: `${hPct}%` }}
+                  title={`${pt.second}s: ${pt.wpm} WPM · Precisão ${pt.accuracy}%`}
                 >
                   <span className="sr-only">
                     {pt.second}s: {pt.wpm} WPM · {pt.accuracy}%
@@ -367,9 +418,93 @@ export function LabSessionResultScreen({
             })}
           </div>
 
+          {/* Breakdown por trechos da sessão */}
+          {speedSegments.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 pt-1">
+              {speedSegments.map((seg, idx) => (
+                <div
+                  key={idx}
+                  className="p-2.5 rounded-xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5"
+                >
+                  <div className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
+                    {seg.label}
+                  </div>
+                  <div className="text-sm font-black text-violet-700 dark:text-violet-300">
+                    {seg.avgWpm} <span className="text-[10px] font-normal">WPM</span>
+                  </div>
+                  <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                    {seg.accuracy}% prec.
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="flex justify-between text-[10px] text-neutral-400 font-mono">
             <span>Início (0s)</span>
             <span>Final ({session.durationSeconds}s)</span>
+          </div>
+        </div>
+      )}
+
+      {/* DESTAQUE DE TECLAS CALCANHARES DE AQUILES E SUGESTÃO DE TREINO FOCADO */}
+      {achillesHeelEnabled && topKeys.length > 0 && (
+        <div className="p-5 rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-gradient-to-br from-rose-50/60 via-white to-pink-50/40 dark:from-rose-950/20 dark:via-neutral-900 dark:to-neutral-900 shadow-sm space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center font-black text-sm">
+                🎯
+              </span>
+              <div>
+                <h4 className="text-xs font-black text-rose-950 dark:text-rose-200 uppercase tracking-wide">
+                  Teclas Calcanhares de Aquiles
+                </h4>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  Teclas com maior taxa histórica de erro detectadas na sua prática.
+                </p>
+              </div>
+            </div>
+
+            {onStartFocusedDrill && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  const drill = generateFocusedDrillForKeys(topKeys.map((k) => k.label))
+                  onStartFocusedDrill(drill.content, drill.title)
+                }}
+                className="h-8 px-3 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white gap-1.5 shadow-2xs self-start sm:self-center"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Iniciar Treino Focado</span>
+              </Button>
+            )}
+          </div>
+
+          {/* Cards com as teclas problemáticas */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {topKeys.map((item, idx) => (
+              <div
+                key={idx}
+                className="p-3 rounded-xl bg-white dark:bg-neutral-800 border border-rose-200 dark:border-rose-900/60 flex flex-col items-center justify-center text-center space-y-1 shadow-2xs"
+              >
+                <div className="w-9 h-9 rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 font-mono font-black text-lg flex items-center justify-center border border-rose-300 dark:border-rose-800">
+                  {item.label}
+                </div>
+                <div className="text-[11px] font-black text-rose-600 dark:text-rose-400">
+                  {item.errorRatePct}% erro
+                </div>
+                <div className="text-[10px] text-neutral-400">{item.mistakes} falha(s)</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 bg-white/70 dark:bg-neutral-800/70 p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700/60 flex items-center gap-2">
+            <span className="font-bold text-violet-600">💡 Sugestão Pedagógica:</span>
+            <span>
+              Exercite as teclas destacadas com o dedo correto da mão guia para eliminar hesitação
+              mecânica.
+            </span>
           </div>
         </div>
       )}
