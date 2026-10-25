@@ -574,11 +574,44 @@ export type AchievementRecord = RecordModel & {
   unlocked_at?: string
 }
 
+export type BadgeCriterionType =
+  | 'xp_total'
+  | 'lessons_completed'
+  | 'typing_sessions'
+  | 'quiz_attempts'
+  | 'streak_days'
+
 export type BadgeRecord = RecordModel & {
-  user: string
+  user?: string
   key: string
   label: string
+  nome?: string
+  description?: string
+  icon?: string
   color: string
+  criterion_type?: BadgeCriterionType
+  target_value?: number
+  active?: boolean
+}
+
+export type UserBadgeRecord = RecordModel & {
+  user: string
+  badge: string
+  earned_at?: string
+  expand?: {
+    badge?: BadgeRecord
+    user?: UserRecord
+  }
+}
+
+export type NpsResponseRecord = RecordModel & {
+  user?: string
+  score: number
+  comentario?: string
+  comment?: string
+  category?: string
+  survey?: string
+  created: string
 }
 
 export type MoodValue = 'muito-triste' | 'triste' | 'neutro' | 'feliz' | 'muito-feliz'

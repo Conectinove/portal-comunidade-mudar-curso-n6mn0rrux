@@ -14,6 +14,7 @@ import {
   listClassroomLessons,
   listUserLessonProgress,
   updateLessonProgress,
+  evaluateAndAwardBadges,
 } from '@/services/community'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
 import type { ClassroomLessonRecord, LessonProgressRecord } from '@/types/community'

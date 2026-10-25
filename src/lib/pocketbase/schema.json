@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T00:59:25.887Z",
+  "generatedAt": "2026-10-25T01:13:44.024Z",
   "collections": [
     {
       "name": "users",
@@ -950,7 +950,7 @@
         {
           "name": "user",
           "type": "relation",
-          "required": true,
+          "required": false,
           "system": false,
           "collectionRef": "users"
         },
@@ -985,6 +985,42 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "icon",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criterion_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_value",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -7944,7 +7980,7 @@
         {
           "name": "survey",
           "type": "relation",
-          "required": true,
+          "required": false,
           "system": false,
           "collectionRef": "nps_surveys"
         },
@@ -7986,6 +8022,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -12135,6 +12177,58 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "user_badges",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "badge",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "badges"
+        },
+        {
+          "name": "earned_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_user_badges_user ON user_badges (user)",
+        "CREATE INDEX idx_user_badges_badge ON user_badges (badge)",
+        "CREATE UNIQUE INDEX idx_user_badges_unique ON user_badges (user, badge)"
+      ]
     }
   ]
 }

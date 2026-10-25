@@ -361,6 +361,14 @@ export async function listBadges(userId?: string): Promise<BadgeRecord[]> {
   return pb.collection<BadgeRecord>('badges').getFullList({ filter, sort: 'created' })
 }
 
+export {
+  getBadgeCatalog,
+  getUserEarnedBadges,
+  fetchUserEvaluationMetrics,
+  awardBadgeToUser,
+  evaluateAndAwardBadges,
+} from './badgeService'
+
 export async function listMoods(): Promise<MoodRecord[]> {
   return pb.collection<MoodRecord>('moods').getFullList({ sort: 'date' })
 }
