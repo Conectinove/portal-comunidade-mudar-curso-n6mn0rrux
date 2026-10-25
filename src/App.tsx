@@ -98,8 +98,7 @@ function RouteTitleManager() {
     else if (path.startsWith('/matricula')) defaultTitle = `Matrícula Online Segura · ${brand}`
     else if (path === '/dashboard' || path === '/comunidade/dashboard')
       defaultTitle = `Dashboard do Aluno · ${brand}`
-    else if (path === '/comunidade' || path === '/')
-      defaultTitle = `Comunidade de Alunos · ${brand}`
+    else if (path === '/comunidade') defaultTitle = `Comunidade de Alunos · ${brand}`
     else if (path === '/instructor' || path === '/comunidade/instructor')
       defaultTitle = `Painel do Instrutor · ${brand}`
     else if (path === '/consultor' || path === '/comunidade/consultor')
@@ -326,7 +325,7 @@ export default function App() {
                   <Route path="/comunidade/admin" element={<Admin />} />
                   <Route path="/admin/marketing-seo" element={<Admin />} />
                 </Route>
-                <Route path="/" element={<Navigate to="/comunidade" replace />} />
+                <Route path="/" element={<Navigate to="/comunidade/feed" replace />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
