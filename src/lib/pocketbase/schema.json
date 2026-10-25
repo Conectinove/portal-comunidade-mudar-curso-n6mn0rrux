@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T20:35:40.842Z",
+  "generatedAt": "2026-10-25T20:43:18.469Z",
   "collections": [
     {
       "name": "users",
@@ -14014,13 +14014,58 @@
       "name": "central_post_events",
       "type": "base",
       "apiRules": {
-        "list": null,
-        "view": null,
-        "create": null,
-        "update": null,
-        "delete": null
+        "list": "",
+        "view": "",
+        "create": "",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.role = 'admin_master'"
       },
-      "fields": [],
+      "fields": [
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "central_posts"
+        },
+        {
+          "name": "event_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["view", "share", "ad_click", "product_click", "read_complete"]
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "scroll_depth",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visitor_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        }
+      ],
       "indexes": []
     }
   ]

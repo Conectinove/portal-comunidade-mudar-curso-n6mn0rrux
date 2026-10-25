@@ -611,8 +611,10 @@ export function RedditPostCard({
   const [centralViews, setCentralViews] = useState<number | null>(null)
   useEffect(() => {
     if (isCentralMirror && centralPostId) {
-      import('@/lib/pocketbase/client').then(({ pb }) => {
-        pb.collection('central_posts')
+      import('@/lib/pocketbase/client').then((mod) => {
+        const client = mod.default
+        client
+          .collection('central_posts')
           .getOne(centralPostId, { requestKey: null })
           .then((rec) => {
             if (rec && typeof rec.views_count === 'number') {

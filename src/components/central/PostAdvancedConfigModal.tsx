@@ -298,13 +298,15 @@ export function PostAdvancedConfigModal({
 
                 {/* Opção de Data/Hora de Agendamento */}
                 {formData.status === 'agendado' && (
-                  <div className="mt-3 p-3.5 rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/60 dark:bg-violet-950/30 space-y-2">
-                    <Label className="text-xs font-bold text-foreground flex items-center justify-between">
-                      <span>Data e Hora de Publicação Automática</span>
-                      <span className="text-[10px] text-violet-600 font-bold">
+                  <div className="mt-3 p-3.5 rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/60 dark:bg-violet-950/30 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-bold text-foreground">
+                        Data e Hora de Publicação Automática
+                      </Label>
+                      <span className="text-[10px] text-violet-600 dark:text-violet-400 font-bold">
                         Fuso Horário Local
                       </span>
-                    </Label>
+                    </div>
                     <Input
                       type="datetime-local"
                       value={
@@ -321,10 +323,30 @@ export function PostAdvancedConfigModal({
                       }}
                       className="h-9 text-xs bg-background"
                     />
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">
-                      Ao atingir a data/hora agendada, o robô do servidor publicará o post
-                      automaticamente e criará o espelho no Feed da Comunidade.
-                    </p>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <p className="text-[11px] text-muted-foreground leading-relaxed flex-1">
+                        Ao atingir a data/hora agendada, o robô do servidor publicará o post
+                        automaticamente e criará o espelho no Feed da Comunidade.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setFormData({
+                            ...formData,
+                            status: 'rascunho',
+                            scheduled_at: '',
+                          })
+                          toast.info(
+                            'Agendamento cancelado. O post voltará para Rascunho ao salvar.',
+                          )
+                        }}
+                        className="text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 shrink-0 h-8"
+                      >
+                        Cancelar Agendamento
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>

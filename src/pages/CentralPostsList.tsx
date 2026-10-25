@@ -63,7 +63,9 @@ export default function CentralPostsList() {
   const [posts, setPosts] = useState<CentralPost[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'todos' | 'publicado' | 'rascunho'>('todos')
+  const [statusFilter, setStatusFilter] = useState<'todos' | 'publicado' | 'agendado' | 'rascunho'>(
+    'todos',
+  )
   const [sharingPost, setSharingPost] = useState<CentralPost | null>(null)
 
   const loadPosts = async () => {
@@ -242,6 +244,18 @@ export default function CentralPostsList() {
             </button>
             <button
               type="button"
+              onClick={() => setStatusFilter('agendado')}
+              className={cn(
+                'px-3 py-1.5 rounded-lg transition-all',
+                statusFilter === 'agendado'
+                  ? 'bg-card text-violet-600 dark:text-violet-400 font-black shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              Agendados ({agendadosCount})
+            </button>
+            <button
+              type="button"
               onClick={() => setStatusFilter('rascunho')}
               className={cn(
                 'px-3 py-1.5 rounded-lg transition-all',
@@ -287,16 +301,25 @@ export default function CentralPostsList() {
                     <span className="text-base font-black text-foreground hover:text-violet-600 transition">
                       {post.title}
                     </span>
-                    <Badge
-                      variant="outline"
-                      className={
-                        post.status === 'publicado'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 text-[10px] font-black'
-                          : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 text-[10px] font-black'
-                      }
-                    >
-                      {post.status === 'publicado' ? 'Publicado ●' : 'Rascunho ●'}
-                    </Badge>
+                    {post.status === 'agendado' ? (
+                      <Badge
+                        variant="outline"
+                        className="bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 text-[10px] font-black"
+                      >
+                        Agendado para {formatScheduledDate(post.scheduled_at) || 'data futura'} 🕒
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className={
+                          post.status === 'publicado'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 text-[10px] font-black'
+                            : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 text-[10px] font-black'
+                        }
+                      >
+                        {post.status === 'publicado' ? 'Publicado ●' : 'Rascunho ●'}
+                      </Badge>
+                    )}
                     <span className="text-xs text-muted-foreground font-medium">
                       {post.words_count || 0} palavras
                     </span>
