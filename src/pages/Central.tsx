@@ -72,6 +72,7 @@ const SECTIONS: NavSection[] = [
   { id: 'acesso-conteudo', title: 'Acesso ao conteúdo', icon: Lock },
   { id: 'analise-utm', title: 'Análise UTM', icon: Layers },
   { id: 'parametros-link', title: 'Parâmetros de link personalizados', icon: Link2 },
+  { id: 'monetizacao-rede', title: 'Monetização & Rede de Anúncios', icon: TrendingUp },
 ]
 
 const AVAILABLE_TAGS = [
@@ -1412,6 +1413,83 @@ export default function Central() {
                     <Plus className="h-3.5 w-3.5" />
                     Adicionar parâmetro
                   </Button>
+                </div>
+              </div>
+            </section>
+
+            {/* ========================================================= */}
+            {/* 7. MONETIZAÇÃO & REDE DE ANÚNCIOS (BRL pt-BR) */}
+            {/* ========================================================= */}
+            <section
+              id="monetizacao-rede"
+              ref={(el) => {
+                sectionRefs.current['monetizacao-rede'] = el
+              }}
+              className="space-y-4 scroll-mt-24"
+            >
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5 text-violet-600" />
+                  <h2 className="text-lg font-black tracking-tight text-foreground">
+                    Monetização & Ganhos da Rede
+                  </h2>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => navigate('/comunidade/central/anuncios')}
+                  className="rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-xs"
+                >
+                  Abrir Rede de Anúncios
+                </Button>
+              </div>
+
+              <div className="rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-gradient-to-br from-violet-50/50 via-card to-pink-50/30 dark:from-violet-950/20 dark:to-pink-950/10 p-5 space-y-4 shadow-2xs">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-black text-foreground">
+                    Projeção de Monetização da Rede em Reais (pt-BR)
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Ganhos calculados com base no CPC qualificado em Reais (R$ 0,80 a R$ 2,50 por
+                    clique) de parceiros integrados.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-4 rounded-xl bg-white dark:bg-card border border-border/80 shadow-2xs space-y-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                      CPC Base Médio
+                    </span>
+                    <div className="text-2xl font-black text-violet-700 dark:text-violet-300">
+                      R$ 1,65
+                    </div>
+                    <span className="text-[11px] text-muted-foreground font-medium">
+                      Faixa: R$ 0,80 a R$ 2,50
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-white dark:bg-card border border-border/80 shadow-2xs space-y-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                      Projeção Mensal (1k inscritos)
+                    </span>
+                    <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                      R$ 237,60
+                    </div>
+                    <span className="text-[11px] text-muted-foreground font-medium">
+                      4 disparos · CTR 8%
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-white dark:bg-card border border-border/80 shadow-2xs space-y-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                      LTV Médio por Assinante
+                    </span>
+                    <div className="text-2xl font-black text-pink-600 dark:text-pink-400">
+                      R$ 197,00
+                    </div>
+                    <span className="text-[11px] text-muted-foreground font-medium">
+                      Conversão de cursos e comunidade
+                    </span>
+                  </div>
                 </div>
               </div>
             </section>

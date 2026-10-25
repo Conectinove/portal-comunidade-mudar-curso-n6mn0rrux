@@ -84,10 +84,12 @@ export default function CentralAdNetwork() {
     )
   }
 
-  // Cálculo de ganhos estimados
+  // Cálculo de ganhos estimados em Reais (CPC base entre R$ 0,80 e R$ 2,50 por clique qualificado)
   const estimatedClicksPerAd = Math.round(calcSubscribers * (calcOpenRate / 100) * 0.08)
-  const avgCpc = 2.05
-  const estimatedMonthlyEarnings = (estimatedClicksPerAd * avgCpc * calcAdsPerMonth).toFixed(2)
+  const avgCpc = 1.65 // Média equilibrada entre R$ 0,80 e R$ 2,50
+  const estimatedMonthlyEarningsNum = estimatedClicksPerAd * avgCpc * calcAdsPerMonth
+  const brlCurrency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+  const estimatedMonthlyEarnings = brlCurrency.format(estimatedMonthlyEarningsNum)
 
   // Salvar parceiro/oferta
   const handleSaveOffer = async () => {
@@ -231,7 +233,7 @@ export default function CentralAdNetwork() {
                   <div className="rounded-lg border border-border/60 bg-muted/30 p-2.5 text-[9px] font-mono text-muted-foreground space-y-1 shadow-inner">
                     <div className="flex justify-between">
                       <span className="font-bold text-foreground">Featured Ad</span>
-                      <span>CPC $1.87</span>
+                      <span>CPC R$ 1,87</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Header Block</span>
@@ -280,7 +282,7 @@ export default function CentralAdNetwork() {
                   partner_logo_text: '',
                   partner_category: 'Geral',
                   headline: '',
-                  payout_text: 'Ganhe US$ 2,00 por clique',
+                  payout_text: 'Ganhe R$ 2,00 por clique',
                   payout_cpc: 2.0,
                   payout_type: 'cpc',
                   earnings_cap_text: 'Ganhos ilimitados',
@@ -439,10 +441,11 @@ export default function CentralAdNetwork() {
                 Estimativa Mensal de Ganhos
               </span>
               <div className="text-3xl font-black text-violet-700 dark:text-violet-300">
-                US$ {estimatedMonthlyEarnings}
+                {estimatedMonthlyEarnings}
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Baseado em CTR médio de 8% e CPC médio ponderado de US$ {avgCpc.toFixed(2)}.
+                Baseado em CTR médio de 8% e CPC médio ponderado de {brlCurrency.format(avgCpc)}{' '}
+                (faixa de R$ 0,80 a R$ 2,50).
               </p>
             </div>
           </div>
@@ -511,7 +514,7 @@ export default function CentralAdNetwork() {
                 <div className="space-y-1">
                   <label className="font-bold">Texto de Pagamento</label>
                   <Input
-                    placeholder="Ganhe US$ 2,25 por clique"
+                    placeholder="Ganhe R$ 2,25 por clique"
                     value={editingOffer.payout_text || ''}
                     onChange={(e) =>
                       setEditingOffer({ ...editingOffer, payout_text: e.target.value })
@@ -520,7 +523,7 @@ export default function CentralAdNetwork() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold">Valor CPC (US$)</label>
+                  <label className="font-bold">Valor CPC (R$)</label>
                   <Input
                     type="number"
                     step="0.01"
