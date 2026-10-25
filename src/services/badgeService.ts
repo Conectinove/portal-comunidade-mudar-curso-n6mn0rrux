@@ -117,6 +117,39 @@ export async function fetchUserEvaluationMetrics(userId?: string): Promise<Badge
 /**
  * Concede um badge ao usuário se ele ainda não tiver
  */
+export interface Badge {
+  id: string
+  title: string
+  description: string
+  icon: string
+  unlocked: boolean
+  points: number
+  criterion_type?: string
+}
+
+export async function fetchUserBadges(userId?: string): Promise<Badge[]> {
+  const uid = userId || pb.authStore.record?.id
+  try {
+    const [catalog, earned] = await Promise.all([
+      getBadgeCatalog(),
+      uid ? getUserEarnedBadges(uid) : Promise.resolve([]),
+    ])
+    const earnedIds = new Set(earned.map((e) => e.badge))
+    return catalog.map((b) => ({
+      id: b.id,
+      title: b.nome || b.label || b.key,
+      description: b.description || 'Conquista especial da Comunidade',
+      icon: b.icon || '🏆',
+      unlocked: earnedIds.has(b.id),
+      points: Number(b.xp_reward || b.target_value || 50),
+      criterion_type: b.criterion_type,
+    }))
+  } catch (err) {
+    console.warn('[badgeService] Erro ao buscar badges formatados:', err)
+    return []
+  }
+}
+
 export async function awardBadgeToUser(
   userId: string,
   badge: BadgeRecord,

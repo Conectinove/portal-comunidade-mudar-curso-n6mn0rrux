@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T16:35:35.572Z",
+  "generatedAt": "2026-10-25T16:56:26.587Z",
   "collections": [
     {
       "name": "users",
@@ -13378,6 +13378,477 @@
         "CREATE INDEX idx_study_groups_status ON study_groups (status)",
         "CREATE INDEX idx_study_groups_creator ON study_groups (created_by)"
       ]
+    },
+    {
+      "name": "community_webinars",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor' || created_by = @request.auth.id || @request.auth.id != '')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor' || created_by = @request.auth.id)"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "event_date",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "duration_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "speaker",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cover_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "live_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "platform",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["zoom", "youtube", "google_meet", "outro"]
+        },
+        {
+          "name": "registration_ids",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "max_participants",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["scheduled", "live", "finished", "cancelled"]
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_comm_webinars_date ON community_webinars (event_date)",
+        "CREATE INDEX idx_comm_webinars_status ON community_webinars (status)",
+        "CREATE INDEX idx_comm_webinars_creator ON community_webinars (created_by)"
+      ]
+    },
+    {
+      "name": "forum_categories",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "icone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ordem",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_forum_cat_ordem ON forum_categories (ordem)"]
+    },
+    {
+      "name": "forum_threads",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor' || autor = @request.auth.id || @request.auth.id != '')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor' || autor = @request.auth.id)"
+      },
+      "fields": [
+        {
+          "name": "categoria",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "forum_categories"
+        },
+        {
+          "name": "titulo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "conteudo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "autor",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "pinned",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "locked",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "views",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "likes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "replies_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_reply_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_forum_thr_cat ON forum_threads (categoria)",
+        "CREATE INDEX idx_forum_thr_autor ON forum_threads (autor)",
+        "CREATE INDEX idx_forum_thr_pinned ON forum_threads (pinned)"
+      ]
+    },
+    {
+      "name": "forum_replies",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor' || autor = @request.auth.id || @request.auth.id != '')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor' || autor = @request.auth.id)"
+      },
+      "fields": [
+        {
+          "name": "thread",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "forum_threads"
+        },
+        {
+          "name": "autor",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "conteudo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "likes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resposta_a",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_forum_rep_thr ON forum_replies (thread)",
+        "CREATE INDEX idx_forum_rep_autor ON forum_replies (autor)"
+      ]
+    },
+    {
+      "name": "gamification_levels",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')"
+      },
+      "fields": [
+        {
+          "name": "level_number",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "min_xp",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "icone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "beneficios",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_gam_lvl_num ON gamification_levels (level_number)",
+        "CREATE INDEX idx_gam_lvl_min_xp ON gamification_levels (min_xp)"
+      ]
+    },
+    {
+      "name": "gamification_rules",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')"
+      },
+      "fields": [
+        {
+          "name": "action_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "xp_points",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cooldown_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "icone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_gam_rule_key ON gamification_rules (action_key)"]
     }
   ]
 }

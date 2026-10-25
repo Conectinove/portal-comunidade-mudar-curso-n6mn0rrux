@@ -29,6 +29,11 @@ export interface PortalLogoStudioConfig {
   dataUrl?: string
 }
 
+export interface PortalAnalyticsConfig {
+  ga_measurement_id: string // Ex: G-XXXXXXXXXX
+  enabled: boolean
+}
+
 export interface PortalGlobalConfig {
   appearance: {
     accentColor: string // Ex: #6B03ED
@@ -44,6 +49,7 @@ export interface PortalGlobalConfig {
     contactEmail: string
     contactPhone: string
   }
+  analytics?: PortalAnalyticsConfig
   navigation: PortalNavItemConfig[]
   sections: PortalSectionVisibilityConfig[]
   logoStudio: PortalLogoStudioConfig
@@ -84,12 +90,36 @@ export const DEFAULT_PORTAL_NAV_ITEMS: PortalNavItemConfig[] = [
     order: 4,
   },
   {
+    id: 'forum',
+    originalLabel: 'Fórum',
+    label: 'Fórum',
+    path: '/comunidade/forum',
+    visible: true,
+    order: 5,
+  },
+  {
+    id: 'webinars',
+    originalLabel: 'Webinars',
+    label: 'Webinars',
+    path: '/comunidade/webinars',
+    visible: true,
+    order: 6,
+  },
+  {
+    id: 'gamificacao',
+    originalLabel: 'Gamificação & XP',
+    label: 'Gamificação',
+    path: '/comunidade/gamificacao',
+    visible: true,
+    order: 7,
+  },
+  {
     id: 'simulado',
     originalLabel: 'Simulado & Quiz',
     label: 'Simulado & Quiz',
     path: '/comunidade/simulado',
     visible: true,
-    order: 5,
+    order: 8,
   },
   {
     id: 'eventos',
@@ -97,7 +127,7 @@ export const DEFAULT_PORTAL_NAV_ITEMS: PortalNavItemConfig[] = [
     label: 'Eventos',
     path: '/comunidade/eventos',
     visible: true,
-    order: 6,
+    order: 9,
   },
   {
     id: 'grupos',
@@ -105,7 +135,7 @@ export const DEFAULT_PORTAL_NAV_ITEMS: PortalNavItemConfig[] = [
     label: 'Grupos de Estudo',
     path: '/comunidade/grupos',
     visible: true,
-    order: 7,
+    order: 10,
   },
   {
     id: 'ranking',
@@ -113,7 +143,7 @@ export const DEFAULT_PORTAL_NAV_ITEMS: PortalNavItemConfig[] = [
     label: 'Ranking',
     path: '/comunidade/ranking',
     visible: true,
-    order: 8,
+    order: 11,
   },
   {
     id: 'recompensas',
@@ -121,7 +151,7 @@ export const DEFAULT_PORTAL_NAV_ITEMS: PortalNavItemConfig[] = [
     label: 'Recompensas',
     path: '/comunidade/recompensas',
     visible: true,
-    order: 9,
+    order: 12,
   },
   {
     id: 'certificados',
@@ -129,7 +159,7 @@ export const DEFAULT_PORTAL_NAV_ITEMS: PortalNavItemConfig[] = [
     label: 'Certificados',
     path: '/comunidade/certificados',
     visible: true,
-    order: 10,
+    order: 13,
   },
   {
     id: 'materiais',
@@ -137,11 +167,29 @@ export const DEFAULT_PORTAL_NAV_ITEMS: PortalNavItemConfig[] = [
     label: 'Materiais',
     path: '/comunidade/materiais',
     visible: true,
-    order: 11,
+    order: 14,
   },
 ]
 
 export const DEFAULT_PORTAL_SECTIONS: PortalSectionVisibilityConfig[] = [
+  {
+    id: 'forum',
+    title: 'Fórum de Discussão',
+    description: 'Tópicos, dúvidas de aulas e colaboração mútua',
+    visible: true,
+  },
+  {
+    id: 'webinars',
+    title: 'Webinars & Transmissões',
+    description: 'Encontros ao vivo e masterclasses com instrutores',
+    visible: true,
+  },
+  {
+    id: 'gamificacao',
+    title: 'Gamificação & Conquistas',
+    description: 'Níveis, ofensivas, crachás e extrato de XP',
+    visible: true,
+  },
   {
     id: 'feed',
     title: 'Feed da Comunidade',
@@ -207,6 +255,10 @@ export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
     contactEmail: 'oi@mudarcurso.com.br',
     contactPhone: '(11) 98765-4321',
   },
+  analytics: {
+    ga_measurement_id: '',
+    enabled: true,
+  },
   navigation: DEFAULT_PORTAL_NAV_ITEMS,
   sections: DEFAULT_PORTAL_SECTIONS,
   logoStudio: {
@@ -226,6 +278,49 @@ const SETTING_KEY = 'portal_config'
 const LOCAL_STORAGE_KEY = 'mc_portal_global_config'
 let cachedPortalConfig: PortalGlobalConfig | null = null
 
+export function applyGoogleAnalytics(measurementId?: string, enabled = true) {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return
+
+  const SCRIPT_ID = 'google-analytics-gtag'
+  const existingScript = document.getElementById(SCRIPT_ID)
+
+  const cleanId = (measurementId || '').trim()
+
+  // Se não houver ID válido ou desabilitado, remove o script se já existia e não faz nada
+  if (!cleanId || !cleanId.startsWith('G-') || enabled === false) {
+    if (existingScript) {
+      existingScript.remove()
+    }
+    return
+  }
+
+  // Se já está com o mesmo ID, mantém
+  if (existingScript && existingScript.getAttribute('data-ga-id') === cleanId) {
+    return
+  }
+
+  if (existingScript) {
+    existingScript.remove()
+  }
+
+  // Configura dataLayer
+  const win = window as any
+  win.dataLayer = win.dataLayer || []
+  function gtag(...args: any[]) {
+    win.dataLayer.push(args)
+  }
+  gtag('js', new Date())
+  gtag('config', cleanId, { send_page_view: true })
+
+  // Injeta script dinâmico no <head>
+  const script = document.createElement('script')
+  script.id = SCRIPT_ID
+  script.async = true
+  script.setAttribute('data-ga-id', cleanId)
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(cleanId)}`
+  document.head.appendChild(script)
+}
+
 export function applyPortalConfigToDom(config: PortalGlobalConfig) {
   if (typeof document === 'undefined') return
   const root = document.documentElement
@@ -238,6 +333,11 @@ export function applyPortalConfigToDom(config: PortalGlobalConfig) {
   if (config.appearance?.colorTheme) {
     applyColorTheme(config.appearance.colorTheme)
   }
+
+  // Injeção dinâmica do Google Analytics 4 (GA4)
+  const gaId = config.analytics?.ga_measurement_id
+  const gaEnabled = config.analytics?.enabled ?? true
+  applyGoogleAnalytics(gaId, gaEnabled)
 }
 
 export async function getPortalConfig(): Promise<PortalGlobalConfig> {
@@ -275,6 +375,10 @@ export async function getPortalConfig(): Promise<PortalGlobalConfig> {
         identity: {
           ...DEFAULT_PORTAL_CONFIG.identity,
           ...(parsed.identity || {}),
+        },
+        analytics: {
+          ...DEFAULT_PORTAL_CONFIG.analytics!,
+          ...(parsed.analytics || {}),
         },
         navigation:
           Array.isArray(parsed.navigation) && parsed.navigation.length > 0

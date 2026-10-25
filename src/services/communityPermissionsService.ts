@@ -38,6 +38,21 @@ export interface CommunityPermissionsConfig {
       professor: boolean
       estudante: boolean
     }
+    webinars?: {
+      admin_master: boolean
+      professor: boolean
+      estudante: boolean
+    }
+    forum?: {
+      admin_master: boolean
+      professor: boolean
+      estudante: boolean
+    }
+    gamificacao?: {
+      admin_master: boolean
+      professor: boolean
+      estudante: boolean
+    }
     grupos: {
       admin_master: boolean
       professor: boolean
@@ -55,7 +70,6 @@ export interface CommunityPermissionsConfig {
     }
   }
 }
-
 export const DEFAULT_COMMUNITY_PERMISSIONS: CommunityPermissionsConfig = {
   central: {
     canCreate: {
@@ -83,6 +97,21 @@ export const DEFAULT_COMMUNITY_PERMISSIONS: CommunityPermissionsConfig = {
   },
   sections: {
     feed: {
+      admin_master: true,
+      professor: true,
+      estudante: true,
+    },
+    webinars: {
+      admin_master: true,
+      professor: true,
+      estudante: true,
+    },
+    forum: {
+      admin_master: true,
+      professor: true,
+      estudante: true,
+    },
+    gamificacao: {
       admin_master: true,
       professor: true,
       estudante: true,
@@ -159,6 +188,21 @@ export async function getCommunityPermissions(): Promise<CommunityPermissionsCon
             ...(parsed.sections?.eventos || {}),
             admin_master: true,
           },
+          webinars: {
+            ...DEFAULT_COMMUNITY_PERMISSIONS.sections.webinars!,
+            ...(parsed.sections?.webinars || {}),
+            admin_master: true,
+          },
+          forum: {
+            ...DEFAULT_COMMUNITY_PERMISSIONS.sections.forum!,
+            ...(parsed.sections?.forum || {}),
+            admin_master: true,
+          },
+          gamificacao: {
+            ...DEFAULT_COMMUNITY_PERMISSIONS.sections.gamificacao!,
+            ...(parsed.sections?.gamificacao || {}),
+            admin_master: true,
+          },
           grupos: {
             ...DEFAULT_COMMUNITY_PERMISSIONS.sections.grupos,
             ...(parsed.sections?.grupos || {}),
@@ -218,6 +262,22 @@ export async function saveCommunityPermissions(
     sections: {
       feed: { ...config.sections.feed, admin_master: true },
       eventos: { ...config.sections.eventos, admin_master: true },
+      webinars: {
+        ...(config.sections.webinars || { admin_master: true, professor: true, estudante: true }),
+        admin_master: true,
+      },
+      forum: {
+        ...(config.sections.forum || { admin_master: true, professor: true, estudante: true }),
+        admin_master: true,
+      },
+      gamificacao: {
+        ...(config.sections.gamificacao || {
+          admin_master: true,
+          professor: true,
+          estudante: true,
+        }),
+        admin_master: true,
+      },
       grupos: { ...config.sections.grupos, admin_master: true },
       ranking: { ...config.sections.ranking, admin_master: true },
       recompensas: { ...config.sections.recompensas, admin_master: true },

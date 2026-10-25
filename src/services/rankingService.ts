@@ -415,3 +415,19 @@ export async function getMultiDimensionRanking(
 
   return result
 }
+
+export type RankingItem = RankingStudentItem
+
+export async function getRanking(
+  period: 'all' | 'month' | 'week' = 'all',
+  limit: number = 10,
+): Promise<RankingItem[]> {
+  try {
+    const periodKey = period === 'month' ? 'mes_atual' : period === 'week' ? '7d' : 'tudo'
+    const data = await getMultiDimensionRanking('alunos', periodKey as any)
+    return data.students.slice(0, limit)
+  } catch (err) {
+    console.warn('[rankingService] Erro ao buscar ranking simplificado:', err)
+    return []
+  }
+}

@@ -334,3 +334,205 @@ export async function listXpHistory(params?: {
     return []
   }
 }
+
+export interface GamificationLevelItem {
+  id?: string
+  level_number: number
+  nome: string
+  min_xp: number
+  cor: string
+  icone: string
+  descricao?: string
+  beneficios?: string
+}
+
+export interface GamificationRuleItem {
+  id?: string
+  action_key: string
+  nome: string
+  descricao?: string
+  xp_points: number
+  active: boolean
+  cooldown_minutes?: number
+  icone?: string
+}
+
+export async function fetchGamificationLevels(): Promise<GamificationLevelItem[]> {
+  try {
+    const records = await pb.collection('gamification_levels').getFullList<GamificationLevelItem>({
+      sort: 'min_xp',
+    })
+    if (records.length > 0) return records
+  } catch (err) {
+    console.warn('[gamification] Usando níveis estáticos:', err)
+  }
+  return [
+    {
+      level_number: 1,
+      nome: 'Iniciante Curioso',
+      min_xp: 0,
+      cor: '#8b5cf6',
+      icone: '🌱',
+      descricao: 'Primeiros passos na jornada de aprendizado',
+    },
+    {
+      level_number: 2,
+      nome: 'Aprendiz Ativo',
+      min_xp: 350,
+      cor: '#6366f1',
+      icone: '📚',
+      descricao: 'Consistência nos estudos e participação',
+    },
+    {
+      level_number: 3,
+      nome: 'Praticante Dedicado',
+      min_xp: 700,
+      cor: '#0ea5e9',
+      icone: '⚡',
+      descricao: 'Domínio das rotinas e aulas concluídas',
+    },
+    {
+      level_number: 4,
+      nome: 'Explorador Ávido',
+      min_xp: 1200,
+      cor: '#10b981',
+      icone: '🧭',
+      descricao: 'Participação ativa na comunidade e fórum',
+    },
+    {
+      level_number: 5,
+      nome: 'Especialista Criativo',
+      min_xp: 1800,
+      cor: '#f59e0b',
+      icone: '🏆',
+      descricao: 'Alto desempenho em simulados e projetos',
+    },
+    {
+      level_number: 6,
+      nome: 'Mestre da Comunidade',
+      min_xp: 2500,
+      cor: '#ec4899',
+      icone: '👑',
+      descricao: 'Liderança e inspiração para outros alunos',
+    },
+    {
+      level_number: 7,
+      nome: 'Lenda MudarCurso',
+      min_xp: 3500,
+      cor: '#ef4444',
+      icone: '🌟',
+      descricao: 'Nível máximo de maestria e conquistas',
+    },
+  ]
+}
+
+export async function awardUserXpAction(
+  userId: string,
+  actionKey: XpActionType | string,
+  options?: { referenceId?: string; description?: string; pointsOverride?: number },
+): Promise<{ success: boolean; amount: number; balanceAfter: number }> {
+  const res = await awardXp({
+    userId,
+    actionType: actionKey as XpActionType,
+    amount: options?.pointsOverride,
+    referenceId: options?.referenceId,
+    description: options?.description || `Ação: ${actionKey}`,
+  })
+  return {
+    success: res.success,
+    amount: res.amount,
+    balanceAfter: res.balanceAfter,
+  }
+}
+
+export async function fetchGamificationRules(): Promise<GamificationRuleItem[]> {
+  try {
+    const records = await pb.collection('gamification_rules').getFullList<GamificationRuleItem>({
+      sort: '-xp_points',
+    })
+    if (records.length > 0) return records
+  } catch (err) {
+    console.warn('[gamification] Usando regras estáticas:', err)
+  }
+  return [
+    {
+      action_key: 'lesson_complete',
+      nome: 'Aula Concluída',
+      xp_points: 20,
+      active: true,
+      icone: '🎓',
+    },
+    {
+      action_key: 'simulado_base',
+      nome: 'Simulado Feito',
+      xp_points: 25,
+      active: true,
+      icone: '📝',
+    },
+    {
+      action_key: 'forum_post',
+      nome: 'Tópico Criado no Fórum',
+      xp_points: 15,
+      active: true,
+      icone: '💬',
+    },
+    {
+      action_key: 'forum_reply',
+      nome: 'Resposta no Fórum',
+      xp_points: 8,
+      active: true,
+      icone: '✍️',
+    },
+    { action_key: 'feed_post', nome: 'Post no Feed', xp_points: 10, active: true, icone: '📢' },
+    {
+      action_key: 'feed_comment',
+      nome: 'Comentário no Feed',
+      xp_points: 5,
+      active: true,
+      icone: '💭',
+    },
+    {
+      action_key: 'event_attendance',
+      nome: 'Presença em Webinar/Evento',
+      xp_points: 30,
+      active: true,
+      icone: '🎥',
+    },
+    {
+      action_key: 'typing_session',
+      nome: 'Laboratório de Digitação',
+      xp_points: 15,
+      active: true,
+      icone: '⌨️',
+    },
+    {
+      action_key: 'goal_validated',
+      nome: 'Meta Mensal Validada',
+      xp_points: 50,
+      active: true,
+      icone: '🎯',
+    },
+  ]
+}
+
+export async function saveGamificationLevel(level: Partial<GamificationLevelItem>) {
+  if (level.id) {
+    return await pb.collection('gamification_levels').update(level.id, level)
+  }
+  return await pb.collection('gamification_levels').create(level)
+}
+
+export async function deleteGamificationLevel(id: string) {
+  return await pb.collection('gamification_levels').delete(id)
+}
+
+export async function saveGamificationRule(rule: Partial<GamificationRuleItem>) {
+  if (rule.id) {
+    return await pb.collection('gamification_rules').update(rule.id, rule)
+  }
+  return await pb.collection('gamification_rules').create(rule)
+}
+
+export async function deleteGamificationRule(id: string) {
+  return await pb.collection('gamification_rules').delete(id)
+}

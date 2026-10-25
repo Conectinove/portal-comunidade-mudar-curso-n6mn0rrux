@@ -45,6 +45,8 @@ import {
   Compass,
   ArrowUp,
   ArrowDown,
+  BarChart3,
+  ExternalLink,
 } from 'lucide-react'
 
 interface EdicaoAvancadaPortalModalProps {
@@ -62,7 +64,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
   const { logo: currentPortalLogo, saveLogo: savePortalLogoGlobal } = usePortalLogo()
 
   const [activeTab, setActiveTab] = useState<
-    'aparencia' | 'identidade' | 'logo' | 'navegacao' | 'secoes' | 'materiais'
+    'aparencia' | 'identidade' | 'logo' | 'navegacao' | 'secoes' | 'materiais' | 'analytics'
   >('aparencia')
   const [, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -484,7 +486,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             onValueChange={(v) => setActiveTab(v as any)}
             className="w-full mt-4"
           >
-            <TabsList className="grid grid-cols-6 h-9 bg-muted/60 p-1">
+            <TabsList className="grid grid-cols-7 h-9 bg-muted/60 p-1">
               <TabsTrigger value="aparencia" className="text-xs gap-1.5">
                 <Palette className="w-3.5 h-3.5" />
                 Aparência
@@ -504,6 +506,10 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
               <TabsTrigger value="secoes" className="text-xs gap-1.5">
                 <Layout className="w-3.5 h-3.5" />
                 Seções
+              </TabsTrigger>
+              <TabsTrigger value="analytics" className="text-xs gap-1.5">
+                <BarChart3 className="w-3.5 h-3.5" />
+                Analytics
               </TabsTrigger>
               <TabsTrigger value="materiais" className="text-xs gap-1.5">
                 <Printer className="w-3.5 h-3.5" />
@@ -1105,6 +1111,115 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     />
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'analytics' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-200">
+              <div className="rounded-xl border p-5 bg-gradient-to-br from-purple-500/5 to-indigo-500/5 space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h4 className="text-sm font-semibold flex items-center gap-2">
+                      <BarChart3 className="w-4 h-4 text-purple-600" />
+                      Google Analytics 4 (GA4)
+                    </h4>
+                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                      Monitore acessos, engajamento dos alunos, visualizações de aulas, webinars e
+                      atividade no fórum. O script{' '}
+                      <code className="bg-muted px-1 py-0.5 rounded text-[11px] font-mono">
+                        gtag.js
+                      </code>{' '}
+                      é injetado de forma segura e dinâmica no portal apenas quando o ID estiver
+                      preenchido.
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="shrink-0 text-xs gap-1 bg-background">
+                    {config.analytics?.ga_measurement_id?.trim() ? (
+                      <span className="flex items-center gap-1 text-emerald-600 font-medium">
+                        <Check className="w-3 h-3" /> Ativo
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Não configurado</span>
+                    )}
+                  </Badge>
+                </div>
+
+                <div className="space-y-2 pt-2 border-t">
+                  <Label className="text-xs font-semibold flex items-center justify-between">
+                    <span>ID de Medição do Google Analytics (Measurement ID)</span>
+                    <a
+                      href="https://analytics.google.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] text-purple-600 hover:underline flex items-center gap-1"
+                    >
+                      Acessar painel do GA <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </Label>
+                  <Input
+                    value={config.analytics?.ga_measurement_id || ''}
+                    onChange={(e) => {
+                      const val = e.target.value.trim().toUpperCase()
+                      setConfig((prev) => ({
+                        ...prev,
+                        analytics: {
+                          ga_measurement_id: val,
+                          enabled: prev.analytics?.enabled ?? true,
+                        },
+                      }))
+                    }}
+                    placeholder="G-XXXXXXXXXX"
+                    className="font-mono text-xs uppercase"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Formato: <strong className="font-mono">G-XXXXXXX</strong>. Se você deixar este
+                    campo vazio, nenhum script externo será carregado e a plataforma funcionará
+                    perfeitamente.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="checkbox"
+                    id="ga_enabled"
+                    checked={config.analytics?.enabled !== false}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        analytics: {
+                          ga_measurement_id: prev.analytics?.ga_measurement_id || '',
+                          enabled: e.target.checked,
+                        },
+                      }))
+                    }
+                    className="rounded border-input text-purple-600 focus:ring-purple-500 w-4 h-4 cursor-pointer"
+                  />
+                  <label htmlFor="ga_enabled" className="text-xs font-medium cursor-pointer">
+                    Habilitar rastreamento dinâmico pelo portal
+                  </label>
+                </div>
+
+                <div className="rounded-lg bg-muted/40 p-3.5 border text-xs space-y-1.5">
+                  <div className="font-semibold text-foreground flex items-center gap-1.5">
+                    💡 Onde encontrar seu ID de Medição no Google Analytics:
+                  </div>
+                  <ol className="list-decimal list-inside space-y-1 text-muted-foreground text-[11px] pl-1 leading-relaxed">
+                    <li>Acesse sua conta no Google Analytics (analytics.google.com).</li>
+                    <li>
+                      Vá em <strong>Administrador (engrenagem)</strong> &rarr;{' '}
+                      <strong>Coleta e modificação de dados</strong> &rarr;{' '}
+                      <strong>Fluxos de dados</strong>.
+                    </li>
+                    <li>
+                      Clique no fluxo da Web do MudarCurso e copie o <strong>ID DA MEDIÇÃO</strong>{' '}
+                      (ex: <code className="font-mono">G-ABC1234567</code>).
+                    </li>
+                    <li>
+                      Cole no campo acima e clique em <strong>Salvar Configurações</strong>.
+                    </li>
+                  </ol>
+                </div>
               </div>
             </div>
           )}

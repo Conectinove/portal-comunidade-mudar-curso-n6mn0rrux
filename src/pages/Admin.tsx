@@ -43,6 +43,7 @@ import {
   Rocket,
   LayoutTemplate,
   Layers,
+  Trophy,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
@@ -52,6 +53,7 @@ import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
 import { AdminDivulgacaoKitTab } from '@/components/admin/AdminDivulgacaoKitTab'
 import { AdminCheckoutTab } from '@/components/admin/AdminCheckoutTab'
 import { AdminLandingPagesTab } from '@/components/admin/AdminLandingPagesTab'
+import { AdminGamificacaoTab } from '@/components/admin/AdminGamificacaoTab'
 import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
 import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
 import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
@@ -1135,6 +1137,13 @@ export default function Admin() {
             <ShieldCheck className="h-3.5 w-3.5" />
             Perfis & Papéis
           </TabsTrigger>
+          <TabsTrigger
+            value="gamificacao"
+            className="rounded-xl font-black text-xs gap-1.5 text-amber-600 dark:text-amber-400"
+          >
+            <Trophy className="h-3.5 w-3.5 text-amber-500" />
+            Gamificação & XP
+          </TabsTrigger>
           <TabsTrigger value="members" className="rounded-xl font-black text-xs gap-1.5">
             <Users className="h-3.5 w-3.5" />
             Gerenciar Membros ({members.length})
@@ -1216,6 +1225,11 @@ export default function Admin() {
         {/* TAB: SAÚDE DA COMUNIDADE */}
         <TabsContent value="health" className="space-y-4">
           <CommunityHealthTab />
+        </TabsContent>
+
+        {/* TAB: SISTEMA DE GAMIFICAÇÃO & XP */}
+        <TabsContent value="gamificacao" className="space-y-4">
+          <AdminGamificacaoTab />
         </TabsContent>
 
         {/* TAB: GERENCIAMENTO DE PERFIS E PAPÉIS */}

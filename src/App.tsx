@@ -22,6 +22,9 @@ const Instructor = lazy(() => import('@/pages/Instructor'))
 const Assistente = lazy(() => import('@/pages/Assistente'))
 const Configuracoes = lazy(() => import('@/pages/Configuracoes'))
 const Conquistas = lazy(() => import('@/pages/Conquistas'))
+const Gamificacao = lazy(() => import('@/pages/Gamificacao'))
+const Webinars = lazy(() => import('@/pages/Webinars'))
+const Forum = lazy(() => import('@/pages/Forum'))
 const Eventos = lazy(() => import('@/pages/Eventos'))
 const Feed = lazy(() => import('@/pages/Feed'))
 const Grupos = lazy(() => import('@/pages/Grupos'))
@@ -295,6 +298,9 @@ export default function App() {
                   <Route path="/comunidade/desafios" element={<Desafios />} />
                   <Route path="/comunidade/recompensas" element={<Recompensas />} />
                   <Route path="/comunidade/conquistas" element={<Conquistas />} />
+                  <Route path="/comunidade/gamificacao" element={<Gamificacao />} />
+                  <Route path="/comunidade/webinars" element={<Webinars />} />
+                  <Route path="/comunidade/forum" element={<Forum />} />
                   <Route path="/comunidade/assistente" element={<Assistente />} />
                   <Route path="/comunidade/humor" element={<Humor />} />
                   <Route path="/comunidade/membros" element={<Membros />} />

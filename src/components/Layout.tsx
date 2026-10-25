@@ -40,6 +40,8 @@ import {
   Zap,
   Mail,
   Rocket,
+  Video,
+  MessageSquare,
 } from 'lucide-react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { NewsletterBand } from '@/components/common/NewsletterBand'
@@ -103,6 +105,9 @@ const navItems: NavItem[] = [
   { label: 'Carreiras (114)', path: '/comunidade/carreiras', icon: Briefcase },
   { label: 'Calendário', path: '/comunidade/calendario', icon: CalendarDays },
   { label: 'Indicações', path: '/comunidade/indicacoes', icon: UserPlus },
+  { label: 'Fórum', path: '/comunidade/forum', icon: MessageSquare },
+  { label: 'Webinars', path: '/comunidade/webinars', icon: Video },
+  { label: 'Gamificação', path: '/comunidade/gamificacao', icon: Trophy },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
   { label: 'Grupos', path: '/comunidade/grupos', icon: UsersRound },
   { label: 'Ranking & Recordes', path: '/comunidade/ranking', icon: Trophy },
