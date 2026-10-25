@@ -27,6 +27,7 @@ import {
   UserCheck,
   Users,
   XCircle,
+  Trophy,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { CourseClassRecord } from '@/types/community'
@@ -96,8 +97,12 @@ interface TurmaExpandedKpis {
   totalStudentsWithGoals: number
   classAvgCourseProgressPercent: number
   totalFeedInteractionsInClass: number
+  classRankPosition: number | null
+  totalClassRanked: number
+  totalClassXpPeriod: number
+  avgXpPerStudent: number
+  topStudentsXp: Array<{ userId: string; name: string; xp: number }>
 }
-
 export function RelatorioDesempenhoTurmaModal({
   open,
   onOpenChange,
@@ -151,8 +156,12 @@ export function RelatorioDesempenhoTurmaModal({
     totalStudentsWithGoals: 0,
     classAvgCourseProgressPercent: 0,
     totalFeedInteractionsInClass: 0,
+    classRankPosition: null,
+    totalClassRanked: 0,
+    totalClassXpPeriod: 0,
+    avgXpPerStudent: 0,
+    topStudentsXp: [],
   })
-
   // Seções configuráveis no relatório
   const [sectionConfig, setSectionConfig] = useState({
     kpis: true,
@@ -558,6 +567,84 @@ export function RelatorioDesempenhoTurmaModal({
           submissionsTotal: submissionsList.length,
           feedbackComplianceRate,
         })
+        // 9. Ranking / XP da turma no período e alunos destaque (top 3)
+        let totalClassXpPeriod = 0
+        let topStudentsXp: Array<{ userId: string; name: string; xp: number }> = []
+        let classRankPosition: number | null = null
+        let totalClassRanked = 0
+
+        try {
+          if (studentIds.length > 0) {
+            // XP acumulado dos alunos da turma via xp_history
+            const xpFilter = studentIds
+              .slice(0, 30)
+              .map((id) => `user = "${id}"`)
+              .join(' || ')
+            const xpRecords = await pb
+              .collection('xp_history')
+              .getFullList({ filter: `(${xpFilter})` })
+              .catch(() => [] as any[])
+
+            const xpByStudent: Record<string, number> = {}
+            for (const r of xpRecords) {
+              const uid = r.user
+              const val = Number(r.amount || 0)
+              xpByStudent[uid] = (xpByStudent[uid] || 0) + val
+              totalClassXpPeriod += val
+            }
+
+            topStudentsXp = studentIds
+              .map((uid) => ({
+                userId: uid,
+                name: studentMap.get(uid)?.name || 'Aluno',
+                xp: xpByStudent[uid] || 0,
+              }))
+              .filter((s) => s.xp > 0)
+              .sort((a, b) => b.xp - a.xp)
+              .slice(0, 3)
+
+            // Posição da turma no ranking de turmas (calcula XP total das turmas)
+            const allClasses = await pb
+              .collection('course_classes')
+              .getFullList({ fields: 'id,name' })
+              .catch(() => [] as any[])
+            totalClassRanked = allClasses.length
+
+            if (allClasses.length > 0) {
+              const allXpRecords = await pb
+                .collection('xp_history')
+                .getFullList({ fields: 'user,amount' })
+                .catch(() => [] as any[])
+              const allEnrollments = await pb
+                .collection('enrollments')
+                .getFullList({ fields: 'student,class' })
+                .catch(() => [] as any[])
+
+              const classByStudent: Record<string, string> = {}
+              for (const e of allEnrollments) {
+                if (e.student && e.class) classByStudent[e.student] = e.class
+              }
+
+              const xpPerClass: Record<string, number> = {}
+              for (const r of allXpRecords) {
+                const cId = classByStudent[r.user]
+                if (cId) xpPerClass[cId] = (xpPerClass[cId] || 0) + Number(r.amount || 0)
+              }
+
+              const sortedClasses = [...allClasses].sort(
+                (a, b) => (xpPerClass[b.id] || 0) - (xpPerClass[a.id] || 0),
+              )
+              const foundIdx = sortedClasses.findIndex((c) => c.id === classId)
+              if (foundIdx !== -1) classRankPosition = foundIdx + 1
+            }
+          }
+        } catch (err) {
+          console.warn('[RelatorioDesempenhoTurmaModal] Erro ao consolidar ranking/XP:', err)
+        }
+
+        const avgXpPerStudent =
+          studentIds.length > 0 ? Math.round(totalClassXpPeriod / studentIds.length) : 0
+
         setExpandedKpis({
           avgCertificationsPerStudent:
             studentIds.length > 0
@@ -569,6 +656,11 @@ export function RelatorioDesempenhoTurmaModal({
           totalStudentsWithGoals: typingGoalsList.length,
           classAvgCourseProgressPercent: classAvgProgress,
           totalFeedInteractionsInClass: totalFeedInteractions,
+          classRankPosition,
+          totalClassRanked,
+          totalClassXpPeriod,
+          avgXpPerStudent,
+          topStudentsXp,
         })
       } catch (err: any) {
         console.error('[RelatorioDesempenhoTurmaModal] Erro ao consolidar métricas:', err)
@@ -1089,6 +1181,71 @@ export function RelatorioDesempenhoTurmaModal({
                   </div>
                 </div>
               )}
+
+              {/* Ranking / XP da turma (Frente 4) */}
+              <div className="p-4 rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-card space-y-3">
+                <div className="flex items-center justify-between border-b pb-2">
+                  <strong className="text-xs font-black flex items-center gap-1.5">
+                    <Trophy className="h-4 w-4 text-amber-500" />
+                    Ranking & XP da Turma
+                  </strong>
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] font-bold border-amber-300 text-amber-700 dark:text-amber-400"
+                  >
+                    {expandedKpis.classRankPosition
+                      ? `Posição #${expandedKpis.classRankPosition} de ${expandedKpis.totalClassRanked} turmas`
+                      : 'Fora do ranking'}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-center text-xs">
+                  <div className="p-2 rounded-xl bg-violet-50/60 dark:bg-violet-950/20">
+                    <span className="text-[10px] font-bold text-muted-foreground block">
+                      XP Total da Turma
+                    </span>
+                    <strong className="text-base font-black text-violet-700 dark:text-violet-300">
+                      {expandedKpis.totalClassXpPeriod > 0
+                        ? expandedKpis.totalClassXpPeriod.toLocaleString('pt-BR')
+                        : '—'}
+                    </strong>
+                  </div>
+                  <div className="p-2 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20">
+                    <span className="text-[10px] font-bold text-muted-foreground block">
+                      Média por Aluno
+                    </span>
+                    <strong className="text-base font-black text-emerald-700 dark:text-emerald-300">
+                      {expandedKpis.avgXpPerStudent > 0
+                        ? `${expandedKpis.avgXpPerStudent.toLocaleString('pt-BR')} XP`
+                        : '—'}
+                    </strong>
+                  </div>
+                </div>
+
+                {expandedKpis.topStudentsXp.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-black uppercase text-muted-foreground">
+                      Alunos Destaque (Top 3 por XP)
+                    </span>
+                    {expandedKpis.topStudentsXp.map((s, i) => (
+                      <div
+                        key={s.userId}
+                        className="flex items-center justify-between p-2 rounded-xl bg-amber-50/50 dark:bg-amber-950/10 border border-amber-100 dark:border-amber-900/30 text-xs"
+                      >
+                        <span className="font-bold text-foreground flex items-center gap-1.5">
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-400/80 text-[10px] font-black text-amber-900">
+                            {i + 1}
+                          </span>
+                          {s.name}
+                        </span>
+                        <span className="font-black text-violet-600 dark:text-violet-300">
+                          {s.xp.toLocaleString('pt-BR')} XP
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {/* LISTA DE ALUNOS COM FREQUÊNCIA INDIVIDUAL */}
               {sectionConfig.frequencia && (

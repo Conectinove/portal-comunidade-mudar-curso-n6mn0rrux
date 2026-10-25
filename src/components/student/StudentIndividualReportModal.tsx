@@ -250,6 +250,62 @@ export function StudentIndividualReportModal({
   }
 
   ${
+    sections.desafios && data.challengesSummary && data.challengesSummary.totalParticipations > 0
+      ? `
+  <div class="section">
+    <div class="section-title">Desafios & Recompensas em XP (${data.challengesSummary.completedCount} de ${data.challengesSummary.totalParticipations} concluídos · ${data.challengesSummary.totalXpEarned} XP ganho)</div>
+    <div class="kpi-grid" style="grid-template-columns: repeat(4, 1fr); margin-top: 10px;">
+      <div class="kpi-card">
+        <div class="kpi-label">Desafios Participados</div>
+        <div class="kpi-value">${data.challengesSummary.totalParticipations}</div>
+        <div class="kpi-desc">Missões engajadas</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Desafios Concluídos</div>
+        <div class="kpi-value">${data.challengesSummary.completedCount}</div>
+        <div class="kpi-desc">100% cumpridos</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Prêmios Resgatados</div>
+        <div class="kpi-value">${data.challengesSummary.claimedCount}</div>
+        <div class="kpi-desc">Resgates de XP</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">XP em Desafios</div>
+        <div class="kpi-value">${data.challengesSummary.totalXpEarned} XP</div>
+        <div class="kpi-desc">Pontos acumulados</div>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Desafio</th>
+          <th>Progresso</th>
+          <th>Status</th>
+          <th>Recompensa</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.challengesSummary.list
+          .map(
+            (c) => `
+          <tr>
+            <td><strong>${c.title}</strong></td>
+            <td>${c.progress} / ${c.target_value} ${c.unit_label || ''}</td>
+            <td><span class="badge ${c.completed ? 'badge-ok' : 'badge-warn'}">${c.completed ? 'Concluído' : 'Em andamento'}</span></td>
+            <td>+${c.xp_reward} XP ${c.reward_claimed ? '(Resgatado)' : ''}</td>
+          </tr>
+        `,
+          )
+          .join('')}
+      </tbody>
+    </table>
+  </div>
+  `
+      : ''
+  }
+
+  ${
     sections.digitacao
       ? `
   <div class="section">
@@ -662,6 +718,206 @@ export function StudentIndividualReportModal({
                       </span>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* Seção 1.5: Desafios & Recompensas em XP (Frente 4) */}
+              {sections.desafios && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-muted-foreground">
+                      <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                      <span>Desafios & Recompensas Gamificadas</span>
+                    </div>
+                    {data.challengesSummary.totalParticipations > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-bold border-amber-300 text-amber-700 dark:text-amber-400"
+                      >
+                        {data.challengesSummary.completedCount} de{' '}
+                        {data.challengesSummary.totalParticipations} concluídos
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3.5 rounded-2xl border border-amber-100 dark:border-amber-900/40 bg-gradient-to-br from-amber-50/50 to-white dark:from-amber-950/20 dark:to-card">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase text-muted-foreground">
+                          Participações
+                        </span>
+                        <Target className="h-4 w-4 text-amber-500" />
+                      </div>
+                      <div className="text-2xl font-black mt-1.5 text-foreground">
+                        {data.challengesSummary.totalParticipations > 0
+                          ? data.challengesSummary.totalParticipations
+                          : '—'}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">Desafios engajados</p>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl border border-amber-100 dark:border-amber-900/40 bg-gradient-to-br from-emerald-50/50 to-white dark:from-emerald-950/20 dark:to-card">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase text-muted-foreground">
+                          Concluídos
+                        </span>
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      </div>
+                      <div className="text-2xl font-black mt-1.5 text-emerald-600 dark:text-emerald-400">
+                        {data.challengesSummary.completedCount > 0
+                          ? data.challengesSummary.completedCount
+                          : '—'}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        Missões 100% cumpridas
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl border border-amber-100 dark:border-amber-900/40 bg-gradient-to-br from-purple-50/50 to-white dark:from-purple-950/20 dark:to-card">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase text-muted-foreground">
+                          XP em Desafios
+                        </span>
+                        <Sparkles className="h-4 w-4 text-purple-600" />
+                      </div>
+                      <div className="text-2xl font-black mt-1.5 text-foreground">
+                        {data.challengesSummary.totalXpEarned > 0
+                          ? `${data.challengesSummary.totalXpEarned.toLocaleString('pt-BR')} XP`
+                          : '—'}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        {data.challengesSummary.claimedCount} prêmio(s) resgatado(s)
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl border border-amber-100 dark:border-amber-900/40 bg-gradient-to-br from-violet-50/50 to-white dark:from-violet-950/20 dark:to-card">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase text-muted-foreground">
+                          XP no Período
+                        </span>
+                        <TrendingUp className="h-4 w-4 text-violet-600" />
+                      </div>
+                      <div className="text-2xl font-black mt-1.5 text-foreground">
+                        {data.xpPeriodEarned > 0
+                          ? `+${data.xpPeriodEarned.toLocaleString('pt-BR')} XP`
+                          : '—'}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        Histórico registrado
+                      </p>
+                    </div>
+                  </div>
+
+                  {data.challengesSummary.list.length > 0 && (
+                    <div className="p-4 rounded-3xl border border-amber-100 dark:border-amber-900/40 bg-card space-y-2.5">
+                      <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                        <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                        Lista de Desafios do Aluno
+                      </span>
+                      <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                        {data.challengesSummary.list.map((ch) => (
+                          <div
+                            key={ch.id}
+                            className="p-2.5 rounded-xl border border-amber-100 dark:border-amber-900/30 bg-amber-50/30 dark:bg-amber-950/10 flex items-center justify-between text-xs gap-2"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-bold text-foreground truncate block">
+                                {ch.title}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">
+                                Progresso: {ch.progress} / {ch.target_value}{' '}
+                                {ch.unit_label || 'atividades'}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <Badge
+                                className={
+                                  ch.completed
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 text-[10px] font-bold'
+                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 text-[10px] font-bold'
+                                }
+                              >
+                                {ch.completed ? 'Concluído' : 'Em andamento'}
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] font-bold text-purple-700 border-purple-200"
+                              >
+                                +{ch.xp_reward} XP {ch.reward_claimed ? '✓' : ''}
+                              </Badge>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Gráfico de Evolução de XP no Período */}
+                  {data.xpEvolution && data.xpEvolution.length >= 2 && (
+                    <div className="p-4 rounded-3xl border border-violet-100 dark:border-violet-900/40 bg-card space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                          <TrendingUp className="h-3.5 w-3.5 text-violet-600" />
+                          Evolução Acumulada de XP
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-bold border-violet-200 text-violet-700"
+                        >
+                          {data.xpEvolution.length} lançamentos
+                        </Badge>
+                      </div>
+                      <div className="h-36 w-full pt-1">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart
+                            data={data.xpEvolution.map((e, idx) => ({
+                              idx: idx + 1,
+                              data: e.date.slice(5).replace('-', '/'),
+                              xp: e.accumulated,
+                              reason: e.reason,
+                              amount: e.amount,
+                            }))}
+                            margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
+                          >
+                            <defs>
+                              <linearGradient id="xpArea" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4} />
+                                <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.0} />
+                              </linearGradient>
+                            </defs>
+                            <XAxis dataKey="data" stroke="#888888" fontSize={10} tickLine={false} />
+                            <YAxis stroke="#888888" fontSize={10} tickLine={false} />
+                            <Tooltip
+                              content={({ active, payload }) => {
+                                if (!active || !payload || !payload.length) return null
+                                const item = payload[0].payload
+                                return (
+                                  <div className="rounded-xl border border-violet-200 bg-background/95 p-2 shadow-md text-xs backdrop-blur-xs">
+                                    <p className="font-bold text-foreground">{item.reason}</p>
+                                    <p className="text-violet-600 font-extrabold">
+                                      {item.xp} XP total
+                                    </p>
+                                    <p className="text-emerald-600 font-semibold">
+                                      +{item.amount} XP
+                                    </p>
+                                    <p className="text-[10px] text-muted-foreground">{item.data}</p>
+                                  </div>
+                                )
+                              }}
+                            />
+                            <Area
+                              type="monotone"
+                              dataKey="xp"
+                              stroke="#8b5cf6"
+                              strokeWidth={2}
+                              fillOpacity={1}
+                              fill="url(#xpArea)"
+                            />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
