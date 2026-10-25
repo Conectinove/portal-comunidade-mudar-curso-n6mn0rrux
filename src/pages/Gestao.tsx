@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo, FormEvent } from 'react'
 import {
   Users,
   TrendingUp,
+  BarChart3,
   Calendar,
   GraduationCap,
   Clock,

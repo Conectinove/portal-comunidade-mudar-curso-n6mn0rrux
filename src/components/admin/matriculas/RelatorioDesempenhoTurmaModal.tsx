@@ -26,13 +26,13 @@ import {
   Users,
   XCircle,
 } from 'lucide-react'
-import { pb } from '@/lib/pocketbase/client'
-import { CourseClass } from '@/types/community'
+import pb from '@/lib/pocketbase/client'
+import { CourseClassRecord } from '@/types/community'
 
 export interface RelatorioDesempenhoTurmaModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  turma: CourseClass | null
+  turma: CourseClassRecord | null
 }
 
 interface AlunoFrequencia {
