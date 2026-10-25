@@ -79,7 +79,7 @@ import {
   savePlaybookPanelConfig,
 } from '@/services/playbookConfigService'
 import { EdicaoAvancadaPlaybookModal } from '@/components/classroom/EdicaoAvancadaPlaybookModal'
-import { SlidersHorizontal, Edit2 } from 'lucide-react'
+import { SlidersHorizontal, Edit2, GripVertical, ArrowUp, ArrowDown } from 'lucide-react'
 import { convertCommonLinkToNativeEmbed } from '@/lib/embedTransforms'
 
 export default function StudentPlaybookPage() {
@@ -174,6 +174,11 @@ export default function StudentPlaybookPage() {
   const [moduleFilterTab, setModuleFilterTab] = useState<'todos' | 'favoritos' | 'atrasados'>(
     'todos',
   )
+
+  // Estados de Drag-and-Drop nativo HTML5
+  const [draggedModuleIndex, setDraggedModuleIndex] = useState<number | null>(null)
+  const [draggedActionIndex, setDraggedActionIndex] = useState<number | null>(null)
+  const [draggedHabitIndex, setDraggedHabitIndex] = useState<number | null>(null)
 
   // Cursos e Aulas Reais
   const [availableCourses, setAvailableCourses] = useState<
@@ -464,6 +469,182 @@ ${playbook.nota_importa}
       toast({
         title: 'JSON Inválido',
         description: 'Certifique-se de que o texto colado é um JSON válido do Playbook.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Reordenação de Módulos (HTML5 DnD + botões acessíveis)
+  const handleMoveModule = async (index: number, direction: 'up' | 'down') => {
+    if (!playbook) return
+    const targetIndex = direction === 'up' ? index - 1 : index + 1
+    if (targetIndex < 0 || targetIndex >= playbook.anotacoes_modulos.length) return
+
+    const nextModules = [...playbook.anotacoes_modulos]
+    const [moved] = nextModules.splice(index, 1)
+    nextModules.splice(targetIndex, 0, moved)
+
+    // Atualiza campo de ordenação se existir
+    const reordered = nextModules.map((m, idx) => ({
+      ...m,
+      modulo_numero: idx + 1,
+      order: idx + 1,
+    }))
+
+    const updatedPlaybook = { ...playbook, anotacoes_modulos: reordered }
+    setPlaybook(updatedPlaybook)
+
+    try {
+      await saveStudentPlaybook(playbook.id, { anotacoes_modulos: reordered })
+      toast({
+        title: 'Ordem salva! ↕️',
+        description: 'A nova ordem dos módulos foi salva com sucesso.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao salvar ordem',
+        description: 'Não foi possível persistir a nova ordem dos módulos.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const handleDropModule = async (dropIndex: number) => {
+    if (!playbook || draggedModuleIndex === null || draggedModuleIndex === dropIndex) return
+    const nextModules = [...playbook.anotacoes_modulos]
+    const [moved] = nextModules.splice(draggedModuleIndex, 1)
+    nextModules.splice(dropIndex, 0, moved)
+
+    const reordered = nextModules.map((m, idx) => ({
+      ...m,
+      modulo_numero: idx + 1,
+      order: idx + 1,
+    }))
+
+    const updatedPlaybook = { ...playbook, anotacoes_modulos: reordered }
+    setPlaybook(updatedPlaybook)
+    setDraggedModuleIndex(null)
+
+    try {
+      await saveStudentPlaybook(playbook.id, { anotacoes_modulos: reordered })
+      toast({
+        title: 'Ordem salva! ↕️',
+        description: 'A nova ordem dos módulos foi salva com sucesso.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao salvar ordem',
+        description: 'Não foi possível persistir a nova ordem dos módulos.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Reordenação de Plano de Ação (HTML5 DnD + botões acessíveis)
+  const handleMoveAction = async (index: number, direction: 'up' | 'down') => {
+    if (!playbook) return
+    const targetIndex = direction === 'up' ? index - 1 : index + 1
+    if (targetIndex < 0 || targetIndex >= playbook.plano_acao_60_dias.length) return
+
+    const nextActions = [...playbook.plano_acao_60_dias]
+    const [moved] = nextActions.splice(index, 1)
+    nextActions.splice(targetIndex, 0, moved)
+
+    const reordered = nextActions.map((a, idx) => ({ ...a, order: idx + 1 }))
+    const updatedPlaybook = { ...playbook, plano_acao_60_dias: reordered }
+    setPlaybook(updatedPlaybook)
+
+    try {
+      await saveStudentPlaybook(playbook.id, { plano_acao_60_dias: reordered })
+      toast({
+        title: 'Ordem salva! ↕️',
+        description: 'A nova ordem do plano de ação foi salva com sucesso.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao salvar ordem',
+        description: 'Não foi possível persistir a nova ordem das ações.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const handleDropAction = async (dropIndex: number) => {
+    if (!playbook || draggedActionIndex === null || draggedActionIndex === dropIndex) return
+    const nextActions = [...playbook.plano_acao_60_dias]
+    const [moved] = nextActions.splice(draggedActionIndex, 1)
+    nextActions.splice(dropIndex, 0, moved)
+
+    const reordered = nextActions.map((a, idx) => ({ ...a, order: idx + 1 }))
+    const updatedPlaybook = { ...playbook, plano_acao_60_dias: reordered }
+    setPlaybook(updatedPlaybook)
+    setDraggedActionIndex(null)
+
+    try {
+      await saveStudentPlaybook(playbook.id, { plano_acao_60_dias: reordered })
+      toast({
+        title: 'Ordem salva! ↕️',
+        description: 'A nova ordem do plano de ação foi salva com sucesso.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao salvar ordem',
+        description: 'Não foi possível persistir a nova ordem das ações.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Reordenação de Micro-Hábitos (HTML5 DnD + botões acessíveis)
+  const handleMoveHabit = async (index: number, direction: 'up' | 'down') => {
+    if (!playbook) return
+    const targetIndex = direction === 'up' ? index - 1 : index + 1
+    if (targetIndex < 0 || targetIndex >= playbook.micro_habitos.length) return
+
+    const nextHabits = [...playbook.micro_habitos]
+    const [moved] = nextHabits.splice(index, 1)
+    nextHabits.splice(targetIndex, 0, moved)
+
+    const reordered = nextHabits.map((h, idx) => ({ ...h, order: idx + 1 }))
+    const updatedPlaybook = { ...playbook, micro_habitos: reordered }
+    setPlaybook(updatedPlaybook)
+
+    try {
+      await saveStudentPlaybook(playbook.id, { micro_habitos: reordered })
+      toast({
+        title: 'Ordem salva! ↕️',
+        description: 'A nova ordem dos micro-hábitos foi salva com sucesso.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao salvar ordem',
+        description: 'Não foi possível persistir a nova ordem dos micro-hábitos.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const handleDropHabit = async (dropIndex: number) => {
+    if (!playbook || draggedHabitIndex === null || draggedHabitIndex === dropIndex) return
+    const nextHabits = [...playbook.micro_habitos]
+    const [moved] = nextHabits.splice(draggedHabitIndex, 1)
+    nextHabits.splice(dropIndex, 0, moved)
+
+    const reordered = nextHabits.map((h, idx) => ({ ...h, order: idx + 1 }))
+    const updatedPlaybook = { ...playbook, micro_habitos: reordered }
+    setPlaybook(updatedPlaybook)
+    setDraggedHabitIndex(null)
+
+    try {
+      await saveStudentPlaybook(playbook.id, { micro_habitos: reordered })
+      toast({
+        title: 'Ordem salva! ↕️',
+        description: 'A nova ordem dos micro-hábitos foi salva com sucesso.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao salvar ordem',
+        description: 'Não foi possível persistir a nova ordem dos micro-hábitos.',
         variant: 'destructive',
       })
     }
@@ -1579,14 +1760,58 @@ ${playbook.nota_importa}
                         (Array.isArray(mod.ideias_chave) && mod.ideias_chave[2]) || '',
                       ]
 
+                      const totalMods = playbook.anotacoes_modulos.length
+                      const isDragging = draggedModuleIndex === modActualIndex
+
                       return (
                         <div
                           key={mod.id}
-                          className="rounded-2xl border-2 border-violet-100 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/80 space-y-4"
+                          draggable={panelConfig.allowStudentReordering ?? true}
+                          onDragStart={() => setDraggedModuleIndex(modActualIndex)}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={() => void handleDropModule(modActualIndex)}
+                          className={`rounded-2xl border-2 p-5 transition-all space-y-4 ${
+                            isDragging
+                              ? 'opacity-40 border-violet-400 bg-violet-50/70 dark:bg-violet-950/40 scale-[0.99]'
+                              : 'border-violet-100 bg-white shadow-xs hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/80'
+                          }`}
                         >
-                          {/* Cabeçalho do Módulo: Título, Data, Prioridade, Status, Favorito, Ações */}
+                          {/* Cabeçalho do Módulo: Alça DnD, Botões Subir/Descer, Título, Data, Prioridade, Status, Favorito, Ações */}
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-violet-100 dark:border-zinc-800">
-                            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              {/* Alça GripVertical para arraste nativo */}
+                              {(panelConfig.allowStudentReordering ?? true) && (
+                                <button
+                                  type="button"
+                                  className="cursor-grab active:cursor-grabbing text-zinc-400 hover:text-violet-600 dark:text-zinc-500 dark:hover:text-violet-400 p-1 rounded-md shrink-0 transition"
+                                  title="Arraste para reordenar módulo"
+                                >
+                                  <GripVertical className="h-4 w-4" />
+                                </button>
+                              )}
+
+                              {/* Botões Subir / Descer (acessibilidade / touch) */}
+                              <div className="inline-flex items-center gap-0.5 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={modActualIndex === 0}
+                                  onClick={() => void handleMoveModule(modActualIndex, 'up')}
+                                  title="Mover módulo para cima"
+                                  className="p-1 rounded-md text-zinc-400 hover:text-violet-600 disabled:opacity-25 disabled:cursor-not-allowed hover:bg-violet-50 dark:hover:bg-zinc-800"
+                                >
+                                  <ArrowUp className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={modActualIndex === totalMods - 1}
+                                  onClick={() => void handleMoveModule(modActualIndex, 'down')}
+                                  title="Mover módulo para baixo"
+                                  className="p-1 rounded-md text-zinc-400 hover:text-violet-600 disabled:opacity-25 disabled:cursor-not-allowed hover:bg-violet-50 dark:hover:bg-zinc-800"
+                                >
+                                  <ArrowDown className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+
                               <button
                                 type="button"
                                 onClick={() => handleToggleModuleFavorite(mod.id)}
@@ -1601,6 +1826,10 @@ ${playbook.nota_importa}
                                   }`}
                                 />
                               </button>
+
+                              <span className="font-mono text-xs font-black text-violet-600 dark:text-violet-400 shrink-0">
+                                #{modActualIndex + 1}
+                              </span>
 
                               {isEditMode ? (
                                 <Input
@@ -2175,65 +2404,116 @@ ${playbook.nota_importa}
             {openAccordions.includes('plano-acao') && (
               <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-3">
                 {renderSectionVideoPlayer('plano-acao')}
-                {playbook.plano_acao_60_dias.map((action, idx) => (
-                  <div
-                    key={action.id}
-                    className="flex items-center justify-between rounded-xl border border-violet-100 bg-violet-50/30 p-3.5 dark:border-zinc-800"
-                  >
-                    <div className="flex items-center gap-3 flex-1 min-w-0 pr-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const updated = [...playbook.plano_acao_60_dias]
-                          updated[idx].concluido = !updated[idx].concluido
-                          setPlaybook({ ...playbook, plano_acao_60_dias: updated })
-                        }}
-                        className={`flex h-5 w-5 items-center justify-center rounded-md border transition ${
-                          action.concluido
-                            ? 'bg-emerald-500 border-emerald-500 text-white'
-                            : 'border-zinc-300'
-                        }`}
-                      >
-                        {action.concluido && <Check className="h-3.5 w-3.5" />}
-                      </button>
+                {playbook.plano_acao_60_dias.map((action, idx) => {
+                  const totalActions = playbook.plano_acao_60_dias.length
+                  const isDragging = draggedActionIndex === idx
 
-                      <div className="flex-1 min-w-0">
-                        <span className="text-[11px] font-black uppercase text-violet-700 dark:text-violet-400 block">
-                          {action.fase}
-                        </span>
-                        {isEditMode ? (
-                          <Input
-                            value={action.descricao}
-                            onChange={(e) => {
-                              const updated = [...playbook.plano_acao_60_dias]
-                              updated[idx].descricao = e.target.value
-                              setPlaybook({ ...playbook, plano_acao_60_dias: updated })
-                            }}
-                            className="text-xs font-semibold mt-1"
-                          />
-                        ) : (
-                          <p
-                            className={`font-semibold text-xs text-zinc-800 dark:text-zinc-200 mt-0.5 ${
-                              action.concluido ? 'line-through text-zinc-400' : ''
-                            }`}
-                          >
-                            {action.descricao}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <Badge
-                      className={`text-[10px] font-bold ${
-                        action.concluido
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                  return (
+                    <div
+                      key={action.id}
+                      draggable={panelConfig.allowStudentReordering ?? true}
+                      onDragStart={() => setDraggedActionIndex(idx)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => void handleDropAction(idx)}
+                      className={`flex items-center justify-between rounded-xl border p-3.5 transition-all ${
+                        isDragging
+                          ? 'opacity-40 border-violet-400 bg-violet-100/60 dark:bg-violet-950/40 scale-[0.99]'
+                          : 'border-violet-100 bg-violet-50/30 hover:border-violet-300 hover:shadow-xs dark:border-zinc-800 dark:bg-zinc-900/40'
                       }`}
                     >
-                      {action.concluido ? 'Concluído' : 'Pendente'}
-                    </Badge>
-                  </div>
-                ))}
+                      <div className="flex items-center gap-2.5 flex-1 min-w-0 pr-3">
+                        {/* Alça DnD */}
+                        {(panelConfig.allowStudentReordering ?? true) && (
+                          <button
+                            type="button"
+                            className="cursor-grab active:cursor-grabbing text-zinc-400 hover:text-violet-600 p-0.5 rounded transition shrink-0"
+                            title="Arraste para reordenar meta do plano"
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </button>
+                        )}
+
+                        {/* Botões Subir/Descer acessíveis */}
+                        <div className="inline-flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => void handleMoveAction(idx, 'up')}
+                            title="Mover para cima"
+                            className="p-0.5 rounded text-zinc-400 hover:text-violet-600 disabled:opacity-25 disabled:cursor-not-allowed"
+                          >
+                            <ArrowUp className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === totalActions - 1}
+                            onClick={() => void handleMoveAction(idx, 'down')}
+                            title="Mover para baixo"
+                            className="p-0.5 rounded text-zinc-400 hover:text-violet-600 disabled:opacity-25 disabled:cursor-not-allowed"
+                          >
+                            <ArrowDown className="h-3 w-3" />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = [...playbook.plano_acao_60_dias]
+                            updated[idx].concluido = !updated[idx].concluido
+                            setPlaybook({ ...playbook, plano_acao_60_dias: updated })
+                          }}
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                            action.concluido
+                              ? 'bg-emerald-500 border-emerald-500 text-white'
+                              : 'border-zinc-300 dark:border-zinc-700'
+                          }`}
+                        >
+                          {action.concluido && <Check className="h-3.5 w-3.5" />}
+                        </button>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[10px] font-black text-violet-600 dark:text-violet-400">
+                              #{idx + 1}
+                            </span>
+                            <span className="text-[11px] font-black uppercase text-violet-700 dark:text-violet-400 block truncate">
+                              {action.fase}
+                            </span>
+                          </div>
+                          {isEditMode ? (
+                            <Input
+                              value={action.descricao}
+                              onChange={(e) => {
+                                const updated = [...playbook.plano_acao_60_dias]
+                                updated[idx].descricao = e.target.value
+                                setPlaybook({ ...playbook, plano_acao_60_dias: updated })
+                              }}
+                              className="text-xs font-semibold mt-1"
+                            />
+                          ) : (
+                            <p
+                              className={`font-semibold text-xs text-zinc-800 dark:text-zinc-200 mt-0.5 ${
+                                action.concluido ? 'line-through text-zinc-400' : ''
+                              }`}
+                            >
+                              {action.descricao}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <Badge
+                        className={`text-[10px] font-bold shrink-0 ${
+                          action.concluido
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                        }`}
+                      >
+                        {action.concluido ? 'Concluído' : 'Pendente'}
+                      </Badge>
+                    </div>
+                  )
+                })}
 
                 {isEditMode && (
                   <Button
@@ -2282,47 +2562,101 @@ ${playbook.nota_importa}
               <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-3">
                 {renderSectionVideoPlayer('micro-habitos')}
                 <div className="grid sm:grid-cols-2 gap-3">
-                  {playbook.micro_habitos.map((habit, idx) => (
-                    <div
-                      key={habit.id}
-                      className="rounded-xl border border-violet-100 bg-violet-50/30 p-3.5 dark:border-zinc-800"
-                    >
-                      <div className="flex items-center justify-between text-xs font-bold text-violet-700 dark:text-violet-400 mb-1">
-                        <span>{habit.frequencia}</span>
-                        <span>{habit.duracao_minutos} min</span>
+                  {playbook.micro_habitos.map((habit, idx) => {
+                    const totalHabits = playbook.micro_habitos.length
+                    const isDragging = draggedHabitIndex === idx
+
+                    return (
+                      <div
+                        key={habit.id}
+                        draggable={panelConfig.allowStudentReordering ?? true}
+                        onDragStart={() => setDraggedHabitIndex(idx)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => void handleDropHabit(idx)}
+                        className={`rounded-xl border p-3.5 transition-all ${
+                          isDragging
+                            ? 'opacity-40 border-violet-400 bg-violet-100/60 dark:bg-violet-950/40 scale-[0.99]'
+                            : 'border-violet-100 bg-violet-50/30 hover:border-violet-300 hover:shadow-xs dark:border-zinc-800 dark:bg-zinc-900/40'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-xs font-bold text-violet-700 dark:text-violet-400 mb-1.5">
+                          <div className="flex items-center gap-1.5">
+                            {/* Alça DnD */}
+                            {(panelConfig.allowStudentReordering ?? true) && (
+                              <button
+                                type="button"
+                                className="cursor-grab active:cursor-grabbing text-zinc-400 hover:text-violet-600 p-0.5 rounded transition"
+                                title="Arraste para reordenar micro-hábito"
+                              >
+                                <GripVertical className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+
+                            {/* Botões Subir/Descer */}
+                            <div className="inline-flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => void handleMoveHabit(idx, 'up')}
+                                title="Mover para cima"
+                                className="p-0.5 rounded text-zinc-400 hover:text-violet-600 disabled:opacity-25 disabled:cursor-not-allowed"
+                              >
+                                <ArrowUp className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === totalHabits - 1}
+                                onClick={() => void handleMoveHabit(idx, 'down')}
+                                title="Mover para baixo"
+                                className="p-0.5 rounded text-zinc-400 hover:text-violet-600 disabled:opacity-25 disabled:cursor-not-allowed"
+                              >
+                                <ArrowDown className="h-3 w-3" />
+                              </button>
+                            </div>
+
+                            <span className="font-mono text-[10px] font-black">#{idx + 1}</span>
+                            <span>{habit.frequencia}</span>
+                          </div>
+                          <Badge variant="outline" className="text-[10px] font-bold">
+                            {habit.duracao_minutos} min
+                          </Badge>
+                        </div>
+
+                        {isEditMode ? (
+                          <div className="space-y-2 mt-2">
+                            <Input
+                              value={habit.habito}
+                              onChange={(e) => {
+                                const updated = [...playbook.micro_habitos]
+                                updated[idx].habito = e.target.value
+                                setPlaybook({ ...playbook, micro_habitos: updated })
+                              }}
+                              className="text-xs"
+                            />
+                            <Input
+                              placeholder="Gatilho"
+                              value={habit.gatilho}
+                              onChange={(e) => {
+                                const updated = [...playbook.micro_habitos]
+                                updated[idx].gatilho = e.target.value
+                                setPlaybook({ ...playbook, micro_habitos: updated })
+                              }}
+                              className="text-xs"
+                            />
+                          </div>
+                        ) : (
+                          <div>
+                            <p className="font-extrabold text-xs text-zinc-900 dark:text-zinc-100">
+                              {habit.habito}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 mt-1">
+                              Gatilho: {habit.gatilho}
+                            </p>
+                          </div>
+                        )}
                       </div>
-                      {isEditMode ? (
-                        <div className="space-y-2 mt-2">
-                          <Input
-                            value={habit.habito}
-                            onChange={(e) => {
-                              const updated = [...playbook.micro_habitos]
-                              updated[idx].habito = e.target.value
-                              setPlaybook({ ...playbook, micro_habitos: updated })
-                            }}
-                            className="text-xs"
-                          />
-                          <Input
-                            placeholder="Gatilho"
-                            value={habit.gatilho}
-                            onChange={(e) => {
-                              const updated = [...playbook.micro_habitos]
-                              updated[idx].gatilho = e.target.value
-                              setPlaybook({ ...playbook, micro_habitos: updated })
-                            }}
-                            className="text-xs"
-                          />
-                        </div>
-                      ) : (
-                        <div>
-                          <p className="font-extrabold text-xs text-zinc-900 dark:text-zinc-100">
-                            {habit.habito}
-                          </p>
-                          <p className="text-[11px] text-zinc-500 mt-1">Gatilho: {habit.gatilho}</p>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
 
                 {isEditMode && (

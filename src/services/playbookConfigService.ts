@@ -23,6 +23,10 @@ export interface PlaybookPanelConfig {
   pageSubtitle: string
   methodologyTitle: string
   methodologyDescription: string
+  accentColor?: string
+  allowStudentReordering?: boolean
+  allowCustomModules?: boolean
+  showAulasSublevel?: boolean
   steps: PlaybookStepConfig[]
   sections: PlaybookSectionBlockConfig[]
 }
@@ -31,6 +35,10 @@ export const DEFAULT_PLAYBOOK_PANEL_CONFIG: PlaybookPanelConfig = {
   pageTitle: 'Playbook · Método MUDAR',
   pageSubtitle: 'Meu plano, minhas práticas e meus próximos passos.',
   methodologyTitle: 'Metodologia das 5 Etapas (MUDAR)',
+  accentColor: '#6B03ED',
+  allowStudentReordering: true,
+  allowCustomModules: true,
+  showAulasSublevel: true,
   methodologyDescription:
     'Mapear, Unir, Desenvolver, Apresentar e Realizar — a jornada estruturada para transformar aprendizado em resultado prático.',
   steps: [
@@ -131,16 +139,17 @@ export const DEFAULT_PLAYBOOK_PANEL_CONFIG: PlaybookPanelConfig = {
   ],
 }
 
-const SETTINGS_KEY = 'playbook_panel_config'
+const SETTINGS_KEY = 'playbook_admin_panel_config'
+const LEGACY_SETTINGS_KEY = 'playbook_panel_config'
 const LOCAL_CACHE_KEY = 'mc_playbook_panel_config'
 
 export async function getPlaybookPanelConfig(): Promise<PlaybookPanelConfig> {
-  // 1. Tentar ler de app_settings no PocketBase
+  // 1. Tentar ler de app_settings no PocketBase (suporta chave oficial e legado)
   try {
     const record = await pb
       .collection('app_settings')
       .getFirstListItem<{ id: string; name?: string; key?: string; value: PlaybookPanelConfig }>(
-        `name = "${SETTINGS_KEY}" || key = "${SETTINGS_KEY}"`,
+        `name = "${SETTINGS_KEY}" || key = "${SETTINGS_KEY}" || name = "${LEGACY_SETTINGS_KEY}" || key = "${LEGACY_SETTINGS_KEY}"`,
         { requestKey: null },
       )
 
@@ -208,15 +217,17 @@ export async function savePlaybookPanelConfig(
   try {
     const existing = await pb
       .collection('app_settings')
-      .getFirstListItem<{ id: string }>(`name = "${SETTINGS_KEY}" || key = "${SETTINGS_KEY}"`, {
-        requestKey: null,
-      })
+      .getFirstListItem<{ id: string }>(
+        `name = "${SETTINGS_KEY}" || key = "${SETTINGS_KEY}" || name = "${LEGACY_SETTINGS_KEY}" || key = "${LEGACY_SETTINGS_KEY}"`,
+        { requestKey: null },
+      )
 
     await pb.collection('app_settings').update(
       existing.id,
       {
         value: config,
         name: SETTINGS_KEY,
+        key: SETTINGS_KEY,
       },
       { requestKey: null },
     )
