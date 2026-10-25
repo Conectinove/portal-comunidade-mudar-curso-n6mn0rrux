@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T08:04:04.683Z",
+  "generatedAt": "2026-10-25T08:36:19.226Z",
   "collections": [
     {
       "name": "users",
@@ -12927,6 +12927,79 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "lab_custom_pages",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "seo_description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content_html",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "hero_badge",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "published",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_lab_pages_slug ON lab_custom_pages (slug)",
+        "CREATE INDEX idx_lab_pages_published ON lab_custom_pages (published)"
+      ]
     }
   ]
 }

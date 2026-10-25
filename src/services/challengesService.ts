@@ -247,6 +247,118 @@ async function fetchUserMetricsForChallenges(userId: string) {
 /**
  * Inscreve o usuário em um desafio
  */
+/**
+ * Avalia desafios de digitação ativos contra uma sessão recém-concluída
+ */
+export async function evaluateTypingChallenges(sessionData: {
+  userId: string
+  wpm: number
+  accuracy: number
+  durationSeconds: number
+}): Promise<{ completedCount: number; newXpEarned: number; completedTitles: string[] }> {
+  const { userId, wpm, accuracy, durationSeconds } = sessionData
+  if (!userId) return { completedCount: 0, newXpEarned: 0, completedTitles: [] }
+
+  let completedCount = 0
+  let newXpEarned = 0
+  const completedTitles: string[] = []
+
+  try {
+    // 1. Desafios ativos do tipo 'digitacao'
+    const challenges = await pb.collection<ChallengeRecord>('challenges').getFullList({
+      filter: 'active = true && type = "digitacao"',
+      requestKey: null,
+    })
+
+    if (challenges.length === 0) return { completedCount: 0, newXpEarned: 0, completedTitles: [] }
+
+    // 2. Total de sessões do usuário para desafios cumulativos
+    let totalSessionsCount = 1
+    try {
+      const allSess = await pb.collection('typing_sessions').getList(1, 1, {
+        filter: `user = "${userId}"`,
+        requestKey: null,
+      })
+      totalSessionsCount = Math.max(1, allSess.totalItems)
+    } catch {
+      /* ignore */
+    }
+
+    for (const ch of challenges) {
+      let isCompletedNow = false
+      let calculatedProgress = 0
+
+      const unit = (ch.unit_label || '').toLowerCase()
+      const titleLower = ch.title.toLowerCase()
+
+      if (unit.includes('wpm') || titleLower.includes('wpm')) {
+        calculatedProgress = Math.min(ch.target_value, Math.round(wpm))
+        if (wpm >= ch.target_value && accuracy >= 90) {
+          isCompletedNow = true
+        }
+      } else if (
+        unit.includes('sess') ||
+        titleLower.includes('treino') ||
+        titleLower.includes('sessão')
+      ) {
+        calculatedProgress = Math.min(ch.target_value, totalSessionsCount)
+        if (totalSessionsCount >= ch.target_value) {
+          isCompletedNow = true
+        }
+      } else if (unit.includes('precis') || unit.includes('%') || titleLower.includes('precisão')) {
+        calculatedProgress = Math.min(ch.target_value, Math.round(accuracy))
+        if (accuracy >= ch.target_value && durationSeconds >= 45) {
+          isCompletedNow = true
+        }
+      } else {
+        // Genérico: considera WPM
+        calculatedProgress = Math.min(ch.target_value, Math.round(wpm))
+        if (wpm >= ch.target_value) isCompletedNow = true
+      }
+
+      // Buscar participação existente
+      const part = await pb
+        .collection<ChallengeParticipationRecord>('challenge_participations')
+        .getFirstListItem(`challenge = "${ch.id}" && user = "${userId}"`)
+        .catch(() => null)
+
+      if (part) {
+        if (!part.completed && isCompletedNow) {
+          await pb.collection('challenge_participations').update(part.id, {
+            completed: true,
+            completed_at: new Date().toISOString(),
+            progress: Math.max(part.progress, ch.target_value),
+          })
+          completedCount++
+          completedTitles.push(ch.title)
+        } else if (!part.completed && calculatedProgress > part.progress) {
+          await pb.collection('challenge_participations').update(part.id, {
+            progress: calculatedProgress,
+          })
+        }
+      } else {
+        // Criar participação inicial
+        await pb.collection('challenge_participations').create({
+          challenge: ch.id,
+          user: userId,
+          progress: calculatedProgress,
+          completed: isCompletedNow,
+          completed_at: isCompletedNow ? new Date().toISOString() : undefined,
+          reward_claimed: false,
+        })
+        if (isCompletedNow) {
+          completedCount++
+          completedTitles.push(ch.title)
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[challengesService] Erro ao avaliar desafios de digitação:', err)
+  }
+
+  return { completedCount, newXpEarned, completedTitles }
+}
+
 export async function joinChallenge(challengeId: string): Promise<boolean> {
   const userId = pb.authStore.record?.id
   if (!userId) return false
