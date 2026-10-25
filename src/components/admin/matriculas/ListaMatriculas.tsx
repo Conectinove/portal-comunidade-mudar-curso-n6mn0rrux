@@ -11,6 +11,7 @@ import {
   Phone,
   Mail,
   FileCheck,
+  FileText,
   CheckCircle2,
   Clock,
   LayoutGrid,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react'
 import { Surface, MemberAvatar } from '@/components/community/CommunityUI'
 import { ModalTrancarCancelarMatricula } from './ModalTrancarCancelarMatricula'
+import { StudentIndividualReportModal } from '@/components/student/StudentIndividualReportModal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -60,6 +62,11 @@ export function ListaMatriculas({
   const [modalTrancarCancelarOpen, setModalTrancarCancelarOpen] = useState(false)
   const [targetEnrollment, setTargetEnrollment] = useState<EnrollmentRecord | null>(null)
   const [initialTipoModal, setInitialTipoModal] = useState<'cancelada' | 'trancada'>('cancelada')
+  const [reportStudent, setReportStudent] = useState<{
+    id: string
+    name?: string
+    email?: string
+  } | null>(null)
 
   const handleOpenTrancarCancelar = (enr: EnrollmentRecord, tipo: 'cancelada' | 'trancada') => {
     setTargetEnrollment(enr)
@@ -891,13 +898,15 @@ export function ListaMatriculas({
                             <button
                               type="button"
                               onClick={() => {
-                                const sid = enr.student
+                                const sid = enr.student || studentUser?.id
                                 if (sid) {
                                   setReportStudent({
                                     id: sid,
                                     name: studentName,
-                                    email: student?.email,
+                                    email: enr.student_email || studentUser?.email,
                                   })
+                                } else {
+                                  toast.info('Aluno sem identificador para gerar relatório.')
                                 }
                               }}
                               title="Ver Relatório de Progresso e Desempenho do Aluno"
