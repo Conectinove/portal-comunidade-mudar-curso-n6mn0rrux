@@ -58,6 +58,7 @@ import {
 } from '@/services/community'
 import type { CourseModuleRecord, CourseHeaderSettings } from '@/types/community'
 import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
+import { CourseFeedbackModal } from '@/components/classroom/CourseFeedbackModal'
 import { SalaDeAulaCreationModal } from '@/components/classroom/SalaDeAulaCreationModal'
 import { CourseCompletionCertificateModal } from '@/components/classroom/CourseCompletionCertificateModal'
 import { CourseShareModal } from '@/components/classroom/CourseShareModal'
@@ -151,6 +152,7 @@ export default function SalaDeAula() {
   const [completionCertModalOpen, setCompletionCertModalOpen] = useState(false)
   const [shareModalOpen, setShareModalOpen] = useState(false)
   const [importLessonModalOpen, setImportLessonModalOpen] = useState(false)
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false)
 
   // Modais de edição e player
   const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
@@ -1102,6 +1104,19 @@ export default function SalaDeAula() {
               <Button
                 type="button"
                 variant="outline"
+                onClick={() => setFeedbackModalOpen(true)}
+                className="h-9 px-3.5 rounded-full border-amber-300/80 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 hover:bg-amber-100/60 text-xs font-black gap-1.5 shadow-2xs"
+                title="Avaliar este curso com estrelas e comentário"
+              >
+                <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+                <span>Avaliar Curso</span>
+              </Button>
+            )}
+
+            {activeCourse && (
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => navigate(`/curso/${activeCourse.id}`)}
                 className="h-9 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs"
                 title="Abrir o Portal Dedicado deste curso"
@@ -1448,6 +1463,17 @@ export default function SalaDeAula() {
             void loadData()
           }}
         />
+
+        {/* Modal de Avaliação do Aluno para o Curso Ativo */}
+        {activeCourse && (
+          <CourseFeedbackModal
+            open={feedbackModalOpen}
+            onOpenChange={setFeedbackModalOpen}
+            courseId={activeCourse.id}
+            courseTitle={activeCourse.title || headerSettings.title}
+            userId={user?.id || ''}
+          />
+        )}
       </div>
     </>
   )

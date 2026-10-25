@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T22:40:36.642Z",
+  "generatedAt": "2026-10-25T23:13:31.871Z",
   "collections": [
     {
       "name": "users",
@@ -14320,6 +14320,70 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "course_feedback",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
+        "delete": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "course",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "courses"
+        },
+        {
+          "name": "rating",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "modulo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_cf_user ON course_feedback (user)",
+        "CREATE INDEX idx_cf_course ON course_feedback (course)",
+        "CREATE INDEX idx_cf_rating ON course_feedback (rating)"
+      ]
     }
   ]
 }

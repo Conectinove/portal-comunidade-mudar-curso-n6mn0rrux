@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { CourseShareModal } from '@/components/classroom/CourseShareModal'
+import { CourseFeedbackSection } from '@/components/classroom/CourseFeedbackSection'
 import {
   listCourseModules,
   listClassroomLessons,
@@ -551,6 +552,9 @@ export default function CoursePortal() {
             })}
           </div>
         )}
+
+        {/* Seção Real de Avaliações dos Alunos */}
+        <CourseFeedbackSection courseId={course.id} courseTitle={course.title} className="mt-10" />
       </main>
 
       {/* Modal Completo de Compartilhamento Integrado */}

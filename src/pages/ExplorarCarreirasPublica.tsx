@@ -26,6 +26,70 @@ export default function ExplorarCarreirasPublica() {
 
   const categorias = ['Todas', ...CATEGORIAS_PROFISSOES]
 
+  // SEO: Metadados dinâmicos e Schema JSON-LD com ItemList e BreadcrumbList
+  useEffect(() => {
+    document.title = 'Explorar Carreiras Criativas — Catálogo Completo de Profissões | MudarCurso'
+
+    const scriptId = 'json-ld-explorar-carreiras'
+    let jsonLdScript = document.getElementById(scriptId) as HTMLScriptElement | null
+    if (!jsonLdScript) {
+      jsonLdScript = document.createElement('script')
+      jsonLdScript.id = scriptId
+      jsonLdScript.type = 'application/ld+json'
+      document.head.appendChild(jsonLdScript)
+    }
+
+    const itemsSample = PROFISSOES_DATA.slice(0, 15).map((p, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: p.nome,
+      description: p.descricao,
+      url: `https://comunidade.mudarcurso.com.br/explorar-carreiras?busca=${encodeURIComponent(p.nome)}`,
+    }))
+
+    const schemaData = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            {
+              '@type': 'ListItem',
+              position: 1,
+              name: 'Início',
+              item: 'https://comunidade.mudarcurso.com.br/',
+            },
+            {
+              '@type': 'ListItem',
+              position: 2,
+              name: 'Carreiras Criativas',
+              item: 'https://comunidade.mudarcurso.com.br/carreiras-criativas',
+            },
+            {
+              '@type': 'ListItem',
+              position: 3,
+              name: 'Explorar Profissões',
+              item: 'https://comunidade.mudarcurso.com.br/explorar-carreiras',
+            },
+          ],
+        },
+        {
+          '@type': 'ItemList',
+          name: 'Catálogo de Carreiras Criativas MudarCurso',
+          numberOfItems: PROFISSOES_DATA.length,
+          itemListElement: itemsSample,
+        },
+      ],
+    }
+
+    jsonLdScript.textContent = JSON.stringify(schemaData)
+
+    return () => {
+      const el = document.getElementById(scriptId)
+      if (el) el.remove()
+    }
+  }, [])
+
   const profissoesFiltradas = useMemo(() => {
     return PROFISSOES_DATA.filter((item) => {
       const matchCategoria = categoriaAtiva === 'Todas' || item.categoria === categoriaAtiva

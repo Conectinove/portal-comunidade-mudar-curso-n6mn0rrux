@@ -76,6 +76,7 @@ import type {
 import { MemberAvatar } from './community/CommunityUI'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 import { AccessibilityQuickControl } from '@/components/common/AccessibilityQuickControl'
+import { trackNavigationClick } from '@/services/portalAnalyticsService'
 import { getStoredMenuLayout, type MenuLayoutPreference } from '@/services/portfolio'
 import { usePortalConfig } from '@/hooks/usePortalConfig'
 
@@ -391,13 +392,21 @@ export default function Layout() {
               const Icon = item.icon
               const active = !item.external && matchesPath(location.pathname, item.path, item.exact)
               const className = cn('nav-pill', active && 'active')
+              const handleNavClick = () => {
+                trackNavigationClick(displayLabel, item.path)
+              }
               return item.external ? (
-                <a key={item.label} href={item.path} className={className}>
+                <a key={item.label} href={item.path} onClick={handleNavClick} className={className}>
                   <Icon />
                   {displayLabel}
                 </a>
               ) : (
-                <Link key={item.label} to={item.path} className={className}>
+                <Link
+                  key={item.label}
+                  to={item.path}
+                  onClick={handleNavClick}
+                  className={className}
+                >
                   <Icon />
                   {displayLabel}
                 </Link>

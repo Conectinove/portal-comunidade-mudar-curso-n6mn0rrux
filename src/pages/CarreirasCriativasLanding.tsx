@@ -50,6 +50,12 @@ import pb from '@/lib/pocketbase/client'
 import type { CourseRecord } from '@/types/community'
 import { submitCreativeLead } from '@/services/creativeLeadsService'
 import {
+  trackCtaClick,
+  trackCareerInterestChip,
+  trackCareerCombination,
+  trackCareerSuggestedClick,
+} from '@/services/portalAnalyticsService'
+import {
   CompanyRegistrationModal,
   type ModalType,
 } from '@/components/landing/CompanyRegistrationModal'
@@ -276,7 +282,7 @@ export default function CarreirasCriativasLanding() {
       'Descubra seu lugar nas Indústrias Criativas com o Portal MudarCurso. Mais de 50.000 profissionais, 200+ trilhas de carreira, 15+ setores, materiais gratuitos e cursos com validação de certificado.',
     )
 
-    // Adiciona Schema JSON-LD de EducationalOrganization / CareerServices
+    // Adiciona Schema JSON-LD duplo: EducationalOrganization + FAQPage (rich snippet para Google)
     const scriptId = 'json-ld-carreiras-criativas'
     let jsonLdScript = document.getElementById(scriptId) as HTMLScriptElement | null
     if (!jsonLdScript) {
@@ -287,23 +293,56 @@ export default function CarreirasCriativasLanding() {
     }
     const schemaData = {
       '@context': 'https://schema.org',
-      '@type': 'EducationalOrganization',
-      name: 'Comunidade MudarCurso — Programa de Carreiras Criativas',
-      url: 'https://www.mudarcurso.com.br/carreiras-criativas',
-      logo: 'https://portal-comunidade-mudar-curso-93990.shrd03.internal.goskip.dev/og-image.png',
-      description:
-        'Portal educacional brasileiro dedicado à formação profissional nas indústrias criativas: design, tecnologia, audiovisual, games, música, moda e negócios.',
-      areaServed: 'BR',
-      sameAs: [
-        'https://www.instagram.com/mudarcurso',
-        'https://www.linkedin.com/company/mudarcurso',
+      '@graph': [
+        {
+          '@type': 'EducationalOrganization',
+          name: 'Comunidade MudarCurso — Programa de Carreiras Criativas',
+          url: 'https://comunidade.mudarcurso.com.br/carreiras-criativas',
+          logo: 'https://comunidade.mudarcurso.com.br/og-image.png',
+          description:
+            'Portal educacional brasileiro dedicado à formação profissional nas indústrias criativas: design, tecnologia, audiovisual, games, música, moda e negócios.',
+          areaServed: 'BR',
+          sameAs: [
+            'https://www.instagram.com/mudarcurso',
+            'https://www.linkedin.com/company/mudarcurso',
+          ],
+          offers: {
+            '@type': 'Offer',
+            category: 'Formação Profissionalizante',
+            price: '0',
+            priceCurrency: 'BRL',
+          },
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: 'O que são as Indústrias Criativas?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'As indústrias criativas movimentam bilhões e combinam arte, tecnologia, comunicação e estratégia em negócios de alto crescimento. Abrangem Design, Tecnologia Criativa, Audiovisual, Games, Música, Moda, Marketing Digital e Negócios Criativos.',
+              },
+            },
+            {
+              '@type': 'Question',
+              name: 'Precisa ser bom em arte ou saber desenhar para trabalhar com criatividade?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Não! Existem verticais para pessoas de exatas (Data Analytics, Dev de Games, Growth), pessoas de humanas (Copywriting, Roteiro, UX Research) e de negócios (Product Management, Empreendedorismo).',
+              },
+            },
+            {
+              '@type': 'Question',
+              name: 'Como funciona a validação de certificados do MudarCurso?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Cada certificado gerado na conclusão dos módulos e trilhas conta com código hash único e autenticador público em /validar-certificado.',
+              },
+            },
+          ],
+        },
       ],
-      offers: {
-        '@type': 'Offer',
-        category: 'Formação Profissionalizante',
-        price: '0',
-        priceCurrency: 'BRL',
-      },
     }
     jsonLdScript.textContent = JSON.stringify(schemaData)
 
@@ -358,13 +397,18 @@ export default function CarreirasCriativasLanding() {
   // Handler de seleção de interesses (máximo 5)
   const toggleInterest = (interest: string) => {
     if (selectedInterests.includes(interest)) {
-      setSelectedInterests(selectedInterests.filter((i) => i !== interest))
+      const next = selectedInterests.filter((i) => i !== interest)
+      setSelectedInterests(next)
+      trackCareerCombination(next, suggestedCareers.length)
     } else {
       if (selectedInterests.length >= 5) {
         toast.info('Você já selecionou o limite máximo de 5 interesses.')
         return
       }
-      setSelectedInterests([...selectedInterests, interest])
+      const next = [...selectedInterests, interest]
+      setSelectedInterests(next)
+      trackCareerInterestChip(interest, next.length)
+      trackCareerCombination(next, suggestedCareers.length)
     }
   }
 
@@ -508,7 +552,12 @@ export default function CarreirasCriativasLanding() {
 
               {/* Botão Hero */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
-                <Link to="/explorar-carreiras">
+                <Link
+                  to="/explorar-carreiras"
+                  onClick={() =>
+                    trackCtaClick('Explorar Carreiras', 'Hero Landing', '/explorar-carreiras')
+                  }
+                >
                   <Button
                     size="lg"
                     className="w-full sm:w-auto rounded-2xl bg-gradient-to-r from-pink-500 to-violet-600 hover:from-pink-600 hover:to-violet-700 text-white font-black text-sm px-8 shadow-lg shadow-pink-500/25 h-12 gap-2"
@@ -517,7 +566,12 @@ export default function CarreirasCriativasLanding() {
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                 </Link>
-                <Link to="/quiz-carreira">
+                <Link
+                  to="/quiz-carreira"
+                  onClick={() =>
+                    trackCtaClick('Fazer Quiz Vocacional', 'Hero Landing', '/quiz-carreira')
+                  }
+                >
                   <Button
                     size="lg"
                     variant="outline"
@@ -1429,7 +1483,12 @@ export default function CarreirasCriativasLanding() {
                           Compatibilidade Alta
                         </span>
                       </div>
-                      <Link to="/explorar-carreiras">
+                      <Link
+                        to="/explorar-carreiras"
+                        onClick={() =>
+                          trackCareerSuggestedClick(cName, selectedInterests.join(', '))
+                        }
+                      >
                         <Button
                           size="sm"
                           variant="ghost"

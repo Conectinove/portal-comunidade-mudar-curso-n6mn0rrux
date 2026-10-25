@@ -47,6 +47,16 @@ export default function SitemapXmlView() {
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
+  <url>
+    <loc>https://www.mudarcurso.com.br/carreiras-criativas</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.88</priority>
+  </url>
+  <url>
+    <loc>https://www.mudarcurso.com.br/explorar-carreiras</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
 </urlset>`
         setXmlContent(fallbackXml)
         setLoading(false)

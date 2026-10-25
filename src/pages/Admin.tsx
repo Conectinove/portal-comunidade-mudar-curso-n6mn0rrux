@@ -60,6 +60,9 @@ import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import AdminHomePageTab from '@/components/admin/AdminHomePageTab'
 import { AdminMarketingSeoDashboard } from '@/components/admin/AdminMarketingSeoDashboard'
 import { AdminCommunityContentTab } from '@/components/admin/AdminCommunityContentTab'
+import { CareerPerformanceTab } from '@/components/admin/CareerPerformanceTab'
+import { AdminCourseFeedbackTab } from '@/components/admin/AdminCourseFeedbackTab'
+import { CareerSeoSettings } from '@/components/admin/CareerSeoSettings'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { AdminSubscribersDashboard } from '@/components/admin/AdminSubscribersDashboard'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
@@ -1104,6 +1107,20 @@ export default function Admin() {
             Home Page
           </TabsTrigger>
           <TabsTrigger
+            value="carreiras"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-pink-500/15 to-violet-600/15 text-pink-700 dark:text-pink-300 data-[state=active]:from-pink-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
+          >
+            <Compass className="h-3.5 w-3.5 text-pink-500" />
+            Carreiras
+          </TabsTrigger>
+          <TabsTrigger
+            value="feedback-cursos"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-amber-500/15 to-violet-600/15 text-amber-800 dark:text-amber-300 data-[state=active]:from-amber-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
+          >
+            <Star className="h-3.5 w-3.5 text-amber-500" />
+            Feedback de Cursos
+          </TabsTrigger>
+          <TabsTrigger
             value="marketing-seo"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/15 via-purple-600/15 to-pink-600/15 text-violet-700 dark:text-pink-300 data-[state=active]:from-violet-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
           >
@@ -1172,12 +1189,17 @@ export default function Admin() {
         {/* TAB: MARKETING & SEO (PAINEL 360 COM 18 ABAS, DIAGNÓSTICO E EDIÇÃO AVANÇADA) */}
         <TabsContent value="marketing-seo" className="space-y-4">
           <AdminMarketingSeoDashboard
-            initialSubTab={searchParams.get('subtab') || searchParams.get('tab_mkt') || 'dashboard'}
+            initialSubTab={searchParams.get('subtab') || searchParams.get('tab_mkt') || 'seo'}
             onSubTabChange={(slug) => {
               const currentTab = searchParams.get('tab') || 'marketing-seo'
               setSearchParams({ tab: currentTab, subtab: slug }, { replace: true })
             }}
           />
+
+          {/* Seção Exclusiva de SEO das Novas Páginas de Carreiras */}
+          <div className="mt-8 pt-8 border-t border-violet-100 dark:border-violet-900">
+            <CareerSeoSettings />
+          </div>
         </TabsContent>
 
         {/* TAB: E-MAIL MARKETING OFICIAL (DISPARO REAL & CAMPANHAS) */}
@@ -1208,6 +1230,16 @@ export default function Admin() {
         {/* TAB: GERENCIADOR DA HOME PAGE OFICIAL MUDARCURSO */}
         <TabsContent value="home-page" className="space-y-4">
           <AdminHomePageTab />
+        </TabsContent>
+
+        {/* TAB: RELATÓRIO DE DESEMPENHO DE CARREIRAS (LANDING, EXPLORAR & LEADS) */}
+        <TabsContent value="carreiras" className="space-y-4">
+          <CareerPerformanceTab />
+        </TabsContent>
+
+        {/* TAB: FEEDBACK E AVALIAÇÕES DE CURSOS (ALUNOS & ALERTAS) */}
+        <TabsContent value="feedback-cursos" className="space-y-4">
+          <AdminCourseFeedbackTab />
         </TabsContent>
 
         {/* TAB: PÁGINAS QUE VENDEM (SISTEMA AVANÇADO DE LANDING PAGES) */}

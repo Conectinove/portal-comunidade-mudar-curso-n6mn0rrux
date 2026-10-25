@@ -1,4 +1,5 @@
 import pb from '@/lib/pocketbase/client'
+export * from '@/services/portalAnalyticsService'
 
 export interface SocialChannelShareData {
   channel: string

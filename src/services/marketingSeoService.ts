@@ -284,6 +284,34 @@ export const KNOWN_PORTAL_ROUTES: Omit<PageMetaItem, 'canonicalUrl' | 'hasOverri
     h1Text: 'Descubra sua Profissão Ideal',
   },
   {
+    path: '/carreiras-criativas',
+    name: 'Landing Carreiras Criativas',
+    category: 'publica',
+    title: 'Carreiras Criativas — Descubra seu Futuro nas Indústrias Criativas | MudarCurso',
+    description:
+      'Descubra seu lugar nas Indústrias Criativas: design, tecnologia, audiovisual, games e negócios. Conheça funções, salários e cursos práticos.',
+    ogImage: '/og-image.png',
+    keywords:
+      'indústrias criativas, carreiras criativas, design, audiovisual, games, tecnologia criativa, mudarcurso',
+    isIndexed: true,
+    canonicalUrl: 'https://comunidade.mudarcurso.com.br/carreiras-criativas',
+    h1Text: 'Descubra seu lugar nas Indústrias Criativas',
+  },
+  {
+    path: '/explorar-carreiras',
+    name: 'Explorador de Profissões Criativas',
+    category: 'publica',
+    title: 'Explorar Carreiras Criativas — Catálogo Completo de Profissões | MudarCurso',
+    description:
+      'Explore mais de 100 profissões criativas com salários médios, modalidade de trabalho, nível de entrada e cursos recomendados.',
+    ogImage: '/og-image.png',
+    keywords:
+      'profissões criativas, catálogo de carreiras, vagas criativas, salários, formação prática',
+    isIndexed: true,
+    canonicalUrl: 'https://comunidade.mudarcurso.com.br/explorar-carreiras',
+    h1Text: 'Explore Todas as Profissões Criativas',
+  },
+  {
     path: '/comunidade/carreiras',
     name: 'Hub de Carreiras Criativas & Tech',
     category: 'publica',

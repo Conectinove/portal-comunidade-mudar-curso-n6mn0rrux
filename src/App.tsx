@@ -65,6 +65,7 @@ const Perfil = lazy(() => import('@/pages/Perfil'))
 const Notificacoes = lazy(() => import('@/pages/Notificacoes'))
 
 import { getPageSeoOverrides } from '@/services/marketingSeoService'
+import { trackPageView } from '@/services/portalAnalyticsService'
 
 function RouteTitleManager() {
   const location = useLocation()
@@ -169,6 +170,9 @@ function RouteTitleManager() {
       .catch(() => {
         if (!isCancelled) document.title = defaultTitle
       })
+
+    // Rastreamento automático de mudança de rota (page_view) para GA4
+    trackPageView(path, document.title || defaultTitle)
 
     return () => {
       isCancelled = true
