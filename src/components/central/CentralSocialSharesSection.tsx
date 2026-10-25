@@ -27,10 +27,20 @@ export function CentralSocialSharesSection({ socialShares }: CentralSocialShares
     switch (channel) {
       case 'whatsapp':
         return <MessageCircle className="h-4 w-4 text-emerald-500" />
+      case 'whatsapp_business':
+        return <MessageCircle className="h-4 w-4 text-teal-600" />
       case 'telegram':
         return <Send className="h-4 w-4 text-sky-500" />
       case 'copy_link':
         return <Copy className="h-4 w-4 text-violet-500" />
+      case 'reddit':
+        return <span className="text-xs font-black text-[#FF4500]">r/</span>
+      case 'pinterest':
+        return <span className="text-xs font-black text-[#E60023]">P</span>
+      case 'instagram':
+        return <span className="text-xs font-black text-[#E1306C]">IG</span>
+      case 'tiktok':
+        return <span className="text-xs font-black text-foreground">TT</span>
       default:
         return <Share2 className="h-4 w-4 text-blue-500" />
     }

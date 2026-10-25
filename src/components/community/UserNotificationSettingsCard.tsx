@@ -14,6 +14,7 @@ import {
   Loader2,
   Check,
   BellRing,
+  BadgeDollarSign,
 } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
 import { Surface } from '@/components/community/CommunityUI'
@@ -112,6 +113,13 @@ export function UserNotificationSettingsCard() {
       description:
         'Alertas de novas respostas e soluções em dúvidas de aulas e tópicos que você segue.',
       icon: <Compass className="h-4 w-4 text-amber-500" />,
+    },
+    {
+      key: 'sales',
+      title: 'Notificações de vendas e comissões',
+      description:
+        'Alertas em tempo real no sininho quando seus produtos, infoprodutos ou cursos forem comprados.',
+      icon: <BadgeDollarSign className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />,
     },
   ]
 

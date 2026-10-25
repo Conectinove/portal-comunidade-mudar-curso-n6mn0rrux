@@ -15,11 +15,14 @@ import {
   Sparkles,
   Share2,
   Copy,
+  BarChart3,
+  MessageCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { CentralBeehiivLayout } from '@/components/central/CentralBeehiivLayout'
+import { CentralPostEngagementModal } from '@/components/central/CentralPostEngagementModal'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
@@ -68,6 +71,7 @@ export default function CentralPostsList() {
     'todos',
   )
   const [sharingPost, setSharingPost] = useState<CentralPost | null>(null)
+  const [engagementModalPost, setEngagementModalPost] = useState<CentralPost | null>(null)
 
   const loadPosts = async () => {
     try {
@@ -344,6 +348,15 @@ export default function CentralPostsList() {
                     <span className="text-xs text-muted-foreground font-medium">
                       {post.words_count || 0} palavras
                     </span>
+
+                    {/* Badge de Comentários */}
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60"
+                      title="Total de comentários na comunidade"
+                    >
+                      <MessageCircle className="h-3 w-3" />
+                      {post.comments_count || 0} comentários
+                    </span>
                   </div>
 
                   {post.subtitle && (
@@ -392,6 +405,18 @@ export default function CentralPostsList() {
 
                 {/* Ações */}
                 <div className="flex items-center gap-2 self-start md:self-auto shrink-0 flex-wrap">
+                  {/* Botão de Relatório de Engajamento */}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setEngagementModalPost(post)}
+                    className="rounded-xl text-xs font-black gap-1.5 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                    title="Ver Relatório de Engajamento completo (KPIs, Comentários, Canais)"
+                  >
+                    <BarChart3 className="h-3.5 w-3.5" />
+                    <span>Relatório</span>
+                  </Button>
+
                   {/* Botão de Visualização Pública */}
                   <Button
                     size="sm"
@@ -493,6 +518,16 @@ export default function CentralPostsList() {
             subtitle: sharingPost.subtitle,
             slug: sharingPost.slug,
           }}
+        />
+      )}
+
+      {/* Modal de Relatório de Engajamento */}
+      {engagementModalPost && (
+        <CentralPostEngagementModal
+          open={Boolean(engagementModalPost)}
+          onOpenChange={(isOpen) => !isOpen && setEngagementModalPost(null)}
+          postId={engagementModalPost.id}
+          postTitle={engagementModalPost.title}
         />
       )}
     </CentralBeehiivLayout>

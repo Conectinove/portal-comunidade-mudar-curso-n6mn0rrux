@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T21:11:51.099Z",
+  "generatedAt": "2026-10-25T21:27:13.627Z",
   "collections": [
     {
       "name": "users",
@@ -14135,6 +14135,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "sales",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_user_notif_prefs_user ON user_notification_prefs (user)"]

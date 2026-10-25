@@ -10,8 +10,22 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { Check, Copy, ExternalLink, Globe, MessageCircle, Share2, Sparkles } from 'lucide-react'
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  Globe,
+  MessageCircle,
+  Share2,
+  Sparkles,
+  Mail,
+  Send,
+  Camera,
+  Video,
+  Pin,
+} from 'lucide-react'
 import { trackCentralPostEvent } from '@/services/centralAnalyticsService'
+import { generateInstagramCaption } from '@/services/centralSocialShareChannels'
 
 export interface CentralPostShareModalProps {
   open: boolean
@@ -28,6 +42,8 @@ export interface CentralPostShareModalProps {
 
 export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostShareModalProps) {
   const [copied, setCopied] = useState(false)
+  const [copiedIg, setCopiedIg] = useState(false)
+  const [copiedTiktok, setCopiedTiktok] = useState(false)
 
   // Link público principal: /p/:id ou /comunidade/central/posts/:id/visualizar
   const origin =
@@ -57,6 +73,16 @@ export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostS
       postId: post.id,
       eventType: 'share',
       channel: 'whatsapp',
+    })
+    const encoded = encodeURIComponent(shareText)
+    window.open(`https://wa.me/?text=${encoded}`, '_blank')
+  }
+
+  const handleShareWhatsAppBusiness = () => {
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'whatsapp_business',
     })
     const encoded = encodeURIComponent(shareText)
     window.open(`https://wa.me/?text=${encoded}`, '_blank')
@@ -112,6 +138,79 @@ export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostS
     })
     const encodedUrl = encodeURIComponent(fullPublicUrl)
     window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`, '_blank')
+  }
+
+  const handleShareReddit = () => {
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'reddit',
+    })
+    const encodedUrl = encodeURIComponent(fullPublicUrl)
+    const encodedTitle = encodeURIComponent(post.title || 'Boletim MudarCurso')
+    window.open(`https://reddit.com/submit?url=${encodedUrl}&title=${encodedTitle}`, '_blank')
+  }
+
+  const handleSharePinterest = () => {
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'pinterest',
+    })
+    const encodedUrl = encodeURIComponent(fullPublicUrl)
+    const encodedDesc = encodeURIComponent(
+      `${post.title || 'Boletim MudarCurso'} — ${post.subtitle || ''}`,
+    )
+    const mediaParam = post.cover_image ? `&media=${encodeURIComponent(post.cover_image)}` : ''
+    window.open(
+      `https://pinterest.com/pin/create/button/?url=${encodedUrl}&description=${encodedDesc}${mediaParam}`,
+      '_blank',
+    )
+  }
+
+  const handleCopyInstagramCaption = () => {
+    const caption = generateInstagramCaption({
+      title: post.title || 'Boletim Oficial',
+      subtitle: post.subtitle,
+      author_name: post.author_name,
+      url: fullPublicUrl,
+    })
+    navigator.clipboard.writeText(caption)
+    setCopiedIg(true)
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'instagram',
+    })
+    toast.success('Legenda pronta com hashtags copiada para colar no Instagram!')
+    setTimeout(() => setCopiedIg(false), 2500)
+  }
+
+  const handleCopyTikTokLink = () => {
+    navigator.clipboard.writeText(fullPublicUrl)
+    setCopiedTiktok(true)
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'tiktok',
+    })
+    toast.success('Link do post copiado para colar no TikTok!')
+    setTimeout(() => setCopiedTiktok(false), 2500)
+  }
+
+  const handleShareEmail = () => {
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'email',
+    })
+    const subject = encodeURIComponent(`📰 Boletim MudarCurso: ${post.title || ''}`)
+    const body = encodeURIComponent(
+      `Olá!\n\nConfira esta matéria exclusiva no Portal MudarCurso:\n${post.title || ''}\n\n${
+        post.subtitle || ''
+      }\n\nLeia a íntegra no link:\n${fullPublicUrl}`,
+    )
+    window.location.href = `mailto:?subject=${subject}&body=${body}`
   }
 
   return (
@@ -209,25 +308,69 @@ export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostS
               Disparar e Compartilhar Agora
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {/* WhatsApp */}
+              {/* WhatsApp Pessoal */}
               <Button
                 type="button"
                 onClick={handleShareWhatsApp}
                 className="h-11 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] text-white font-black text-xs gap-2 shadow-xs"
               >
                 <MessageCircle className="h-4 w-4 fill-white" />
-                Compartilhar no WhatsApp
+                WhatsApp
               </Button>
 
-              {/* Abrir Página Pública Web */}
+              {/* WhatsApp Business */}
+              <Button
+                type="button"
+                onClick={handleShareWhatsAppBusiness}
+                className="h-11 rounded-xl bg-[#128C7E] hover:bg-[#075E54] text-white font-black text-xs gap-2 shadow-xs"
+              >
+                <MessageCircle className="h-4 w-4 fill-white" />
+                WhatsApp Business
+              </Button>
+
+              {/* Instagram: Copiar Legenda Pronta */}
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => window.open(fullPublicUrl, '_blank')}
-                className="h-11 rounded-xl font-black text-xs gap-2 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50"
+                onClick={handleCopyInstagramCaption}
+                className="h-10 rounded-xl font-bold text-xs gap-2 border-pink-300 dark:border-pink-800 text-pink-700 dark:text-pink-300 hover:bg-pink-50 dark:hover:bg-pink-950/30"
               >
-                <Globe className="h-4 w-4" />
-                Abrir na Web
+                <Camera className="h-4 w-4 text-[#E1306C]" />
+                <span>{copiedIg ? 'Legenda Copiada!' : 'Instagram (Copiar Legenda)'}</span>
+              </Button>
+
+              {/* TikTok: Copiar Link */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCopyTikTokLink}
+                className="h-10 rounded-xl font-bold text-xs gap-2 hover:bg-muted"
+              >
+                <Video className="h-4 w-4 text-foreground" />
+                <span>{copiedTiktok ? 'Link Copiado!' : 'TikTok (Copiar Link)'}</span>
+              </Button>
+
+              {/* Reddit */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleShareReddit}
+                className="h-10 rounded-xl font-bold text-xs gap-2 border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300 hover:bg-orange-50"
+              >
+                <span className="font-black text-[#FF4500]">r/</span>
+                <span>Reddit</span>
+                <ExternalLink className="h-3 w-3 opacity-60" />
+              </Button>
+
+              {/* Pinterest */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSharePinterest}
+                className="h-10 rounded-xl font-bold text-xs gap-2 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 hover:bg-red-50"
+              >
+                <Pin className="h-4 w-4 text-[#E60023]" />
+                <span>Pinterest</span>
                 <ExternalLink className="h-3 w-3 opacity-60" />
               </Button>
 
@@ -238,6 +381,7 @@ export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostS
                 onClick={handleShareFacebook}
                 className="h-10 rounded-xl font-bold text-xs gap-2 hover:bg-muted"
               >
+                <span className="text-[#1877F2] font-black">f</span>
                 <span>Facebook</span>
                 <ExternalLink className="h-3 w-3 opacity-60" />
               </Button>
@@ -260,29 +404,55 @@ export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostS
                 onClick={handleShareLinkedIn}
                 className="h-10 rounded-xl font-bold text-xs gap-2 hover:bg-muted"
               >
+                <span className="text-[#0A66C2] font-black">in</span>
                 <span>LinkedIn</span>
                 <ExternalLink className="h-3 w-3 opacity-60" />
               </Button>
 
-              {/* Telegram / X */}
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleShareTelegram}
-                  className="flex-1 h-10 rounded-xl font-bold text-xs gap-1.5 hover:bg-muted"
-                >
-                  <span>Telegram</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleShareTwitter}
-                  className="flex-1 h-10 rounded-xl font-bold text-xs gap-1.5 hover:bg-muted"
-                >
-                  <span>X / Twitter</span>
-                </Button>
-              </div>
+              {/* Telegram */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleShareTelegram}
+                className="h-10 rounded-xl font-bold text-xs gap-1.5 hover:bg-muted"
+              >
+                <Send className="h-4 w-4 text-[#229ED9]" />
+                <span>Telegram</span>
+              </Button>
+
+              {/* X / Twitter */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleShareTwitter}
+                className="h-10 rounded-xl font-bold text-xs gap-1.5 hover:bg-muted"
+              >
+                <span className="font-black text-xs">𝕏</span>
+                <span>X / Twitter</span>
+              </Button>
+
+              {/* Email */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleShareEmail}
+                className="h-10 rounded-xl font-bold text-xs gap-1.5 hover:bg-muted"
+              >
+                <Mail className="h-4 w-4 text-[#EA4335]" />
+                <span>E-mail</span>
+              </Button>
+
+              {/* Abrir Página Pública Web */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => window.open(fullPublicUrl, '_blank')}
+                className="sm:col-span-2 h-11 rounded-xl font-black text-xs gap-2 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50"
+              >
+                <Globe className="h-4 w-4" />
+                Abrir Página Pública na Web
+                <ExternalLink className="h-3 w-3 opacity-60" />
+              </Button>
             </div>
           </div>
         </div>

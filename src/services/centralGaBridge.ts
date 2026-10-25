@@ -19,7 +19,7 @@ export type CentralGaEventType =
 export interface CentralGaEventParams {
   postId?: string
   postTitle?: string
-  channel?: string // ex: whatsapp, facebook, threads, twitter, linkedin, telegram, copy_link
+  channel?: string // ex: whatsapp, whatsapp_business, reddit, pinterest, instagram, tiktok, email, facebook, threads, twitter, linkedin, telegram, copy_link
   source?: 'feed' | 'direct' | string
   productTitle?: string
   productPrice?: number

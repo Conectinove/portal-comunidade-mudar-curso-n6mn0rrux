@@ -14,6 +14,7 @@ export interface UserNotificationPrefs {
   comments_on_commented_posts: boolean
   events_webinars: boolean
   forum_activities: boolean
+  sales: boolean
   created?: string
   updated?: string
 }
@@ -25,6 +26,7 @@ export const DEFAULT_USER_NOTIFICATION_PREFS: Omit<UserNotificationPrefs, 'user'
   comments_on_commented_posts: true,
   events_webinars: true,
   forum_activities: true,
+  sales: true,
 }
 
 // Cache local por userId para checagens ultra-rápidas sem spam de requisições
@@ -65,10 +67,10 @@ export async function getUserNotificationPrefs(
       comments_on_commented_posts: record.comments_on_commented_posts ?? true,
       events_webinars: record.events_webinars ?? true,
       forum_activities: record.forum_activities ?? true,
+      sales: record.sales ?? true,
       created: record.created,
       updated: record.updated,
     }
-
     prefsCache.set(userId, { prefs, timestamp: Date.now() })
     return prefs
   } catch (err: any) {
@@ -91,6 +93,7 @@ export async function getUserNotificationPrefs(
           comments_on_commented_posts: true,
           events_webinars: true,
           forum_activities: true,
+          sales: true,
           created: created.created,
           updated: created.updated,
         }
@@ -133,6 +136,7 @@ export async function saveUserNotificationPrefs(
       updates.comments_on_commented_posts ?? current.comments_on_commented_posts,
     events_webinars: updates.events_webinars ?? current.events_webinars,
     forum_activities: updates.forum_activities ?? current.forum_activities,
+    sales: updates.sales ?? current.sales,
   }
 
   let resultRecord: any
@@ -155,6 +159,7 @@ export async function saveUserNotificationPrefs(
     comments_on_commented_posts: resultRecord.comments_on_commented_posts ?? true,
     events_webinars: resultRecord.events_webinars ?? true,
     forum_activities: resultRecord.forum_activities ?? true,
+    sales: resultRecord.sales ?? true,
     created: resultRecord.created,
     updated: resultRecord.updated,
   }

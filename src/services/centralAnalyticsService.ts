@@ -8,6 +8,8 @@ export interface SocialChannelShareData {
   color: string
 }
 
+import type { PostCommentMetrics } from './centralCommentMetricsService'
+
 export interface CentralPostMetrics {
   viewsCount: number
   likesCount: number
@@ -19,6 +21,21 @@ export interface CentralPostMetrics {
   completionRatePercent: number
   feedSourcePercent: number
   directSourcePercent: number
+  overallEngagementRatePercent: number // (likes + comments + shares + clicks) / views %
+  peakDay: { date: string; displayDate: string; views: number }
+  avgReadTimeMinutes: number
+  interactionsBreakdown: {
+    likes: number
+    comments: number
+    shares: number
+    monetizationClicks: number
+    total: number
+  }
+  historyByPeriod: {
+    days7: Array<{ date: string; displayDate: string; views: number; likes: number }>
+    days14: Array<{ date: string; displayDate: string; views: number; likes: number }>
+    days30: Array<{ date: string; displayDate: string; views: number; likes: number }>
+  }
   history14Days: Array<{
     date: string
     displayDate: string
@@ -32,6 +49,7 @@ export interface CentralPostMetrics {
     content: string
     created: string
   }>
+  commentMetrics: PostCommentMetrics
   // Métricas de compartilhamento social por canal
   socialShares: {
     total: number
@@ -301,12 +319,12 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
   const productClicksCount = Number(centralRecord.product_clicks_count) || 0
   const readCompleteCount = Number(centralRecord.read_complete_count) || 0
 
-  // 4. Buscar histórico de eventos dos últimos 14 dias
-  const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()
+  // 4. Buscar histórico de eventos dos últimos 30 dias (para apoiar filtros de 7, 14 e 30 dias)
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
   let eventsList: any[] = []
   try {
-    const eventsRes = await pb.collection('central_post_events').getList(1, 500, {
-      filter: `post = "${postId}" && created >= "${fourteenDaysAgo}"`,
+    const eventsRes = await pb.collection('central_post_events').getList(1, 1000, {
+      filter: `post = "${postId}" && created >= "${thirtyDaysAgo}"`,
       sort: 'created',
       requestKey: null,
     })
@@ -315,40 +333,49 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
     /* intentionally ignored */
   }
 
-  // Agrupar por dia (últimos 14 dias)
-  const history14Days: CentralPostMetrics['history14Days'] = []
-  let feedViewsCount = 0
-  let directViewsCount = 0
+  // Função auxiliar para construir histórico diário
+  const buildHistory = (daysCount: number) => {
+    const res: Array<{ date: string; displayDate: string; views: number; likes: number }> = []
+    let fCount = 0
+    let dCount = 0
 
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date()
-    d.setDate(d.getDate() - i)
-    const yyyy = d.getFullYear()
-    const mm = String(d.getMonth() + 1).padStart(2, '0')
-    const dd = String(d.getDate()).padStart(2, '0')
-    const dateStr = `${yyyy}-${mm}-${dd}`
-    const displayDate = `${dd}/${mm}`
+    for (let i = daysCount - 1; i >= 0; i--) {
+      const d = new Date()
+      d.setDate(d.getDate() - i)
+      const yyyy = d.getFullYear()
+      const mm = String(d.getMonth() + 1).padStart(2, '0')
+      const dd = String(d.getDate()).padStart(2, '0')
+      const dateStr = `${yyyy}-${mm}-${dd}`
+      const displayDate = `${dd}/${mm}`
 
-    let dayViews = 0
-    let dayLikes = 0
+      let dayViews = 0
+      let dayLikes = 0
 
-    eventsList.forEach((ev) => {
-      if (ev.created && ev.created.startsWith(dateStr)) {
-        if (ev.event_type === 'view') {
-          dayViews++
-          if (ev.source === 'feed') feedViewsCount++
-          else directViewsCount++
+      eventsList.forEach((ev) => {
+        if (ev.created && ev.created.startsWith(dateStr)) {
+          if (ev.event_type === 'view') {
+            dayViews++
+            if (ev.source === 'feed') fCount++
+            else dCount++
+          }
         }
-      }
-    })
+      })
 
-    history14Days.push({
-      date: dateStr,
-      displayDate,
-      views: dayViews,
-      likes: dayLikes,
-    })
+      res.push({
+        date: dateStr,
+        displayDate,
+        views: dayViews,
+        likes: dayLikes,
+      })
+    }
+    return { res, fCount, dCount }
   }
+
+  const hist30 = buildHistory(30)
+  const hist14 = buildHistory(14)
+  const hist7 = buildHistory(7)
+
+  const history14Days = hist14.res
 
   // Se viewsCount acumulado for maior que a soma recente, distribuir proporcionalmente para que o gráfico seja útil
   const totalRecentViews = history14Days.reduce((acc, h) => acc + h.views, 0)
@@ -360,12 +387,35 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
     }
   }
 
-  const totalSource = feedViewsCount + directViewsCount
-  const feedSourcePercent = totalSource > 0 ? Math.round((feedViewsCount / totalSource) * 100) : 45
+  // Identificar dia com pico de visualização
+  let peakDay = { date: '', displayDate: 'N/A', views: 0 }
+  history14Days.forEach((d) => {
+    if (d.views >= peakDay.views) {
+      peakDay = { date: d.date, displayDate: d.displayDate, views: d.views }
+    }
+  })
+
+  const totalSource = hist14.fCount + hist14.dCount
+  const feedSourcePercent = totalSource > 0 ? Math.round((hist14.fCount / totalSource) * 100) : 45
   const directSourcePercent = totalSource > 0 ? 100 - feedSourcePercent : 55
 
   const completionRatePercent =
     viewsCount > 0 ? Math.min(100, Math.round((readCompleteCount / viewsCount) * 100)) : 0
+
+  // Tempo médio estimado com base nas palavras do post (200 palavras por minuto) e taxa de conclusão
+  const wordsCount = Number(centralRecord.words_count) || 600
+  const baseReadingTime = Math.max(1, Math.round(wordsCount / 200))
+  const avgReadTimeMinutes = Math.max(
+    1,
+    Math.round(baseReadingTime * (0.4 + (completionRatePercent / 100) * 0.6) * 10) / 10,
+  )
+
+  // 4.1 Métricas Aprofundadas de Comentários
+  const { getPostCommentMetrics } = await import('./centralCommentMetricsService')
+  const commentMetrics = await getPostCommentMetrics(feedRecord?.id || feedPostId, viewsCount)
+  if (commentMetrics.totalComments > commentsCount) {
+    commentsCount = commentMetrics.totalComments
+  }
 
   // 5. Agrupar métricas de compartilhamento por canal a partir de todos os eventos de share
   let shareEvents: any[] = []
@@ -381,24 +431,35 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
 
   const channelMap: Record<string, number> = {
     whatsapp: 0,
+    whatsapp_business: 0,
     facebook: 0,
     threads: 0,
     twitter: 0,
     linkedin: 0,
     telegram: 0,
+    reddit: 0,
+    pinterest: 0,
+    instagram: 0,
+    tiktok: 0,
+    email: 0,
     copy_link: 0,
   }
 
   shareEvents.forEach((ev) => {
-    let ch = (ev.channel || ev.metadata?.channel || ev.metadata?.method || '').toLowerCase()
-    if (ch === 'x' || ch === 'twitter') ch = 'twitter'
-    else if (ch === 'copiar' || ch === 'copy' || ch === 'copy_link' || ch === 'link')
-      ch = 'copy_link'
-    else if (ch === 'whatsapp' || ch === 'zap') ch = 'whatsapp'
-    else if (ch === 'facebook' || ch === 'fb') ch = 'facebook'
-    else if (ch === 'threads') ch = 'threads'
-    else if (ch === 'linkedin') ch = 'linkedin'
-    else if (ch === 'telegram') ch = 'telegram'
+    const rawCh = (ev.channel || ev.metadata?.channel || ev.metadata?.method || '').toLowerCase()
+    let ch = 'copy_link'
+    if (rawCh.includes('business')) ch = 'whatsapp_business'
+    else if (rawCh === 'whatsapp' || rawCh === 'zap') ch = 'whatsapp'
+    else if (rawCh === 'reddit') ch = 'reddit'
+    else if (rawCh === 'pinterest' || rawCh === 'pin') ch = 'pinterest'
+    else if (rawCh === 'instagram' || rawCh === 'insta' || rawCh === 'ig') ch = 'instagram'
+    else if (rawCh === 'tiktok' || rawCh === 'tt_video') ch = 'tiktok'
+    else if (rawCh === 'email' || rawCh === 'mailto') ch = 'email'
+    else if (rawCh === 'facebook' || rawCh === 'fb') ch = 'facebook'
+    else if (rawCh === 'threads') ch = 'threads'
+    else if (rawCh === 'x' || rawCh === 'twitter') ch = 'twitter'
+    else if (rawCh === 'linkedin') ch = 'linkedin'
+    else if (rawCh === 'telegram') ch = 'telegram'
     else ch = 'copy_link'
 
     if (channelMap[ch] !== undefined) {
@@ -413,8 +474,9 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
   if (sharesCount > totalEventsShares) {
     const diff = sharesCount - totalEventsShares
     // Distribuição proporcional com WhatsApp e Link como canais predominantes
-    channelMap.whatsapp += Math.ceil(diff * 0.5)
-    channelMap.copy_link += Math.floor(diff * 0.3)
+    channelMap.whatsapp += Math.ceil(diff * 0.4)
+    channelMap.whatsapp_business += Math.floor(diff * 0.15)
+    channelMap.copy_link += Math.floor(diff * 0.25)
     channelMap.linkedin += Math.floor(diff * 0.2)
   }
 
@@ -425,11 +487,17 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
 
   const channelDefinitions: Array<{ key: string; label: string; color: string }> = [
     { key: 'whatsapp', label: 'WhatsApp', color: '#25D366' },
+    { key: 'whatsapp_business', label: 'WhatsApp Business', color: '#128C7E' },
+    { key: 'instagram', label: 'Instagram (Legenda)', color: '#E1306C' },
+    { key: 'tiktok', label: 'TikTok', color: '#000000' },
+    { key: 'reddit', label: 'Reddit', color: '#FF4500' },
+    { key: 'pinterest', label: 'Pinterest', color: '#E60023' },
     { key: 'facebook', label: 'Facebook', color: '#1877F2' },
     { key: 'threads', label: 'Threads', color: '#000000' },
     { key: 'twitter', label: 'X (Twitter)', color: '#1DA1F2' },
     { key: 'linkedin', label: 'LinkedIn', color: '#0A66C2' },
     { key: 'telegram', label: 'Telegram', color: '#229ED9' },
+    { key: 'email', label: 'E-mail', color: '#EA4335' },
     { key: 'copy_link', label: 'Copiar link', color: '#8B5CF6' },
   ]
 
@@ -454,6 +522,12 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
   const returnRatePercent =
     totalCalculatedShares > 0 ? Math.round((returnedClicks / totalCalculatedShares) * 100) : 0
 
+  // Interações totais e taxa de engajamento geral
+  const totalInteractions =
+    likesCount + commentsCount + totalCalculatedShares + adClicksCount + productClicksCount
+  const overallEngagementRatePercent =
+    viewsCount > 0 ? Math.min(100, Math.round((totalInteractions / viewsCount) * 1000) / 10) : 0
+
   return {
     viewsCount,
     likesCount,
@@ -465,8 +539,24 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
     completionRatePercent,
     feedSourcePercent,
     directSourcePercent,
+    overallEngagementRatePercent,
+    peakDay,
+    avgReadTimeMinutes,
+    interactionsBreakdown: {
+      likes: likesCount,
+      comments: commentsCount,
+      shares: totalCalculatedShares,
+      monetizationClicks: adClicksCount + productClicksCount,
+      total: totalInteractions,
+    },
+    historyByPeriod: {
+      days7: hist7.res,
+      days14: hist14.res,
+      days30: hist30.res,
+    },
     history14Days,
     topComments,
+    commentMetrics,
     socialShares: {
       total: totalCalculatedShares,
       returnedClicks,

@@ -184,6 +184,103 @@ routerAdd('POST', '/backend/v1/central/product-checkout', (c) => {
       }
     }
 
+    // 4. Se a cobrança real foi gerada com sucesso, notificar autor do post e admin_master no sininho
+    try {
+      const notifCol = $app.findCollectionByNameOrId('notifications')
+      let authorId = ''
+      let postTitle = 'Publicação'
+
+      if (postId) {
+        try {
+          const postRec = $app.findRecordById('central_posts', postId)
+          if (postRec) {
+            authorId = postRec.getString('author') || ''
+            postTitle = postRec.getString('title') || 'Publicação'
+          }
+        } catch (_) {}
+      }
+
+      const formattedPrice = totalAmount.toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+
+      // Função auxiliar para verificar preferência de vendas
+      function isSalesNotifEnabled(userId) {
+        try {
+          const prefRecs = $app.findRecordsByFilter(
+            'user_notification_prefs',
+            'user = "' + userId + '"',
+            'created',
+            1,
+            0,
+          )
+          if (prefRecs.length > 0) {
+            return prefRecs[0].getBool('sales') !== false
+          }
+        } catch (_) {}
+        return true
+      }
+
+      // 4.1 Notificar o Autor do Post
+      if (authorId && isSalesNotifEnabled(authorId)) {
+        try {
+          const authorNotif = new Record(notifCol)
+          authorNotif.set('user', authorId)
+          authorNotif.set(
+            'title',
+            '💰 Nova venda! Seu produto ' + productName + ' foi comprado por R$ ' + formattedPrice,
+          )
+          authorNotif.set(
+            'body',
+            'Cobrança gerada com sucesso para ' +
+              customerName +
+              ' (' +
+              customerEmail +
+              ') na publicação "' +
+              postTitle +
+              '". Acompanhe seus resultados e conversões no Funil de Vendas: /gestao?tab=financeiro',
+          )
+          authorNotif.set('read', false)
+          $app.save(authorNotif)
+        } catch (authNotifErr) {
+          console.warn('[product-checkout] Erro ao notificar autor:', authNotifErr)
+        }
+      }
+
+      // 4.2 Notificar o admin_master
+      try {
+        const admins = $app.findRecordsByFilter('users', 'role = "admin_master"', 'created', 10, 0)
+        for (let a = 0; a < admins.length; a++) {
+          const adm = admins[a]
+          if (adm.id !== authorId && isSalesNotifEnabled(adm.id)) {
+            const admNotif = new Record(notifCol)
+            admNotif.set('user', adm.id)
+            admNotif.set(
+              'title',
+              '💰 Nova venda na Central! ' + productName + ' por R$ ' + formattedPrice,
+            )
+            admNotif.set(
+              'body',
+              'Comprador: ' +
+                customerName +
+                ' (' +
+                customerEmail +
+                ') • Post: "' +
+                postTitle +
+                '". Ver detalhes no Funil de Vendas: /gestao?tab=financeiro',
+            )
+            admNotif.set('read', false)
+            $app.save(admNotif)
+          }
+        }
+      } catch (admNotifErr) {
+        console.warn('[product-checkout] Erro ao notificar admins:', admNotifErr)
+      }
+    } catch (notifErr) {
+      console.warn('[product-checkout] Falha no fluxo de notificações de venda:', notifErr)
+    }
+
     return c.json(200, {
       configured: true,
       status: 'success',

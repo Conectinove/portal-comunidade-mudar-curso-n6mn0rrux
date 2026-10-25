@@ -115,6 +115,7 @@ export interface CentralPost {
   scheduled_at?: string
   views_count?: number
   shares_count?: number
+  comments_count?: number
   ad_clicks_count?: number
   product_clicks_count?: number
   read_complete_count?: number
