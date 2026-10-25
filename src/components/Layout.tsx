@@ -99,6 +99,7 @@ const navItems: NavItem[] = [
   { label: 'Simulado & Quiz', path: '/comunidade/simulado', icon: Zap },
   { label: 'Metas', path: '/comunidade/metas', icon: Target },
   { label: 'Séries', path: '/series', icon: Layers },
+  { label: 'Carreiras Criativas', path: '/carreiras-criativas', icon: Sparkles },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
   { label: 'Certificados', path: '/comunidade/certificados', icon: Award },
   { label: 'Materiais', path: '/comunidade/materiais', icon: FileDown },
@@ -798,6 +799,13 @@ export default function Layout() {
                   <Link className="sheet-nav-item" to="/comunidade/materiais">
                     <FileDown />
                     Materiais para Download
+                  </Link>
+                  <Link
+                    className="sheet-nav-item font-black text-violet-700 dark:text-violet-300"
+                    to="/carreiras-criativas"
+                  >
+                    <Sparkles className="text-pink-500" />
+                    Carreiras Criativas (Landing)
                   </Link>
                   <Link className="sheet-nav-item" to="/comunidade/carreiras">
                     <Briefcase />

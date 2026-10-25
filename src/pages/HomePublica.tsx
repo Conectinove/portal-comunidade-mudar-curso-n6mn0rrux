@@ -124,6 +124,15 @@ export default function HomePublica() {
 
           {/* Links Centrais */}
           <nav className="hidden md:flex items-center gap-6 text-xs font-bold text-slate-600">
+            <Link
+              to="/carreiras-criativas"
+              className="text-violet-700 hover:text-violet-800 transition flex items-center gap-1 font-extrabold"
+            >
+              <span>Carreiras Criativas</span>
+              <span className="rounded-full bg-pink-100 text-pink-700 px-1.5 py-0.2 text-[9px] font-black">
+                Novo
+              </span>
+            </Link>
             <Link to="/catalogo" className="hover:text-violet-600 transition">
               Cursos & Trilhas
             </Link>
@@ -365,6 +374,19 @@ export default function HomePublica() {
               Navegação
             </h4>
             <ul className="space-y-2">
+              <li>
+                <Link
+                  to="/carreiras-criativas"
+                  className="text-violet-600 font-bold hover:underline"
+                >
+                  Carreiras Criativas (Landing)
+                </Link>
+              </li>
+              <li>
+                <Link to="/explorar-carreiras" className="hover:text-violet-600 transition">
+                  Explorar 107+ Carreiras
+                </Link>
+              </li>
               <li>
                 <Link to="/quiz-carreira" className="hover:text-violet-600 transition">
                   Quiz de Carreira

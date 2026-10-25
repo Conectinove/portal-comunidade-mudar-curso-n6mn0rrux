@@ -1,0 +1,49 @@
+import pb from '@/lib/pocketbase/client'
+
+export interface CreateCreativeLeadInput {
+  nome: string
+  whatsapp: string
+  email?: string
+  material_interesse?: string
+  origem?: string
+  utm_source?: string
+  utm_medium?: string
+  utm_campaign?: string
+}
+
+export interface CreateCompanyRegistrationInput {
+  tipo: 'empresa' | 'oportunidade' | 'embaixador' | 'parceria_institucional'
+  nome_contato: string
+  email: string
+  telefone: string
+  empresa_ou_instituicao?: string
+  cargo?: string
+  cidade_uf?: string
+  detalhes?: string
+}
+
+export async function submitCreativeLead(data: CreateCreativeLeadInput) {
+  try {
+    const record = await pb.collection('creative_leads').create({
+      ...data,
+      origem: data.origem || 'landing_carreiras_criativas',
+    })
+    return record
+  } catch (error) {
+    console.error('Erro ao salvar creative lead:', error)
+    throw error
+  }
+}
+
+export async function submitCompanyRegistration(data: CreateCompanyRegistrationInput) {
+  try {
+    const record = await pb.collection('company_registrations').create({
+      ...data,
+      status: 'novo',
+    })
+    return record
+  } catch (error) {
+    console.error('Erro ao salvar cadastro de empresa/parceria:', error)
+    throw error
+  }
+}

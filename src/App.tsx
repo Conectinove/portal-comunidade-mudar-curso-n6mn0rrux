@@ -76,6 +76,10 @@ function RouteTitleManager() {
 
     let defaultTitle = brand
     if (path === '/login') defaultTitle = `Entrar · ${brand}`
+    else if (path === '/carreiras-criativas' || path === '/industrias-criativas')
+      defaultTitle = `Carreiras Criativas & Indústrias Criativas — Descubra seu Lugar · ${brand}`
+    else if (path === '/explorar-carreiras' || path === '/profissoes-criativas')
+      defaultTitle = `Explorar 107+ Profissões Criativas & Digitais · ${brand}`
     else if (path === '/home' || path === '/inicio')
       defaultTitle = `MudarCurso — Cursos Profissionalizantes & Formação SERPRÓ · ${brand}`
     else if (path === '/quiz-carreira')
@@ -182,6 +186,8 @@ const SitemapRedirect = lazy(() => import('@/pages/SitemapRedirect'))
 const RobotsTxtView = lazy(() => import('@/pages/RobotsTxtView'))
 const HomePublica = lazy(() => import('@/pages/HomePublica'))
 const QuizCarreira = lazy(() => import('@/pages/QuizCarreira'))
+const CarreirasCriativasLanding = lazy(() => import('@/pages/CarreirasCriativasLanding'))
+const ExplorarCarreirasPublica = lazy(() => import('@/pages/ExplorarCarreirasPublica'))
 const CentralDashboard = lazy(() => import('@/pages/CentralDashboard'))
 const CentralAdNetwork = lazy(() => import('@/pages/CentralAdNetwork'))
 const CentralPostsList = lazy(() => import('@/pages/CentralPostsList'))
@@ -254,6 +260,16 @@ export default function App() {
                 <Route path="/series" element={<SeriesPublicView />} />
                 <Route path="/blog/series" element={<SeriesPublicView />} />
                 <Route path="/comunidade/series" element={<SeriesPublicView />} />
+                <Route path="/carreiras-criativas" element={<CarreirasCriativasLanding />} />
+                <Route
+                  path="/industrias-criativas"
+                  element={<Navigate to="/carreiras-criativas" replace />}
+                />
+                <Route path="/explorar-carreiras" element={<ExplorarCarreirasPublica />} />
+                <Route
+                  path="/profissoes-criativas"
+                  element={<Navigate to="/explorar-carreiras" replace />}
+                />
                 <Route path="/home" element={<HomePublica />} />
                 <Route path="/inicio" element={<HomePublica />} />
                 <Route path="/quiz-carreira" element={<QuizCarreira />} />
