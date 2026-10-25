@@ -67,6 +67,7 @@ import {
   Check,
   Edit2,
   Flame,
+  ChevronDown,
 } from 'lucide-react'
 
 export default function SalaDeAula() {
