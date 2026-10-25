@@ -58,8 +58,9 @@ import { RelatorioDesempenhoTurmaModal } from '@/components/admin/matriculas/Rel
 import { RelatorioDesempenhoCursoModal } from '@/components/admin/matriculas/RelatorioDesempenhoCursoModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
 import { GestaoDesafiosTab } from '@/components/admin/GestaoDesafiosTab'
+import { GestaoPremiosTab } from '@/components/admin/GestaoPremiosTab'
 import { GestaoTrilhasTab } from '@/components/admin/GestaoTrilhasTab'
-import { Trophy, Route } from 'lucide-react'
+import { Trophy, Route, Gift } from 'lucide-react'
 import { PainelPresencaTab } from '@/components/admin/PainelPresencaTab'
 import AdminJornadaAcompanhamentoTab from '@/components/admin/AdminJornadaAcompanhamentoTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
@@ -255,6 +256,7 @@ export default function Gestao() {
         'presenca',
         'marketing-ai-tools',
         'desafios',
+        'premios',
         'trilhas',
       ]
     }
@@ -1147,6 +1149,11 @@ export default function Gestao() {
       setSearchParams({ tab: 'desafios' })
       return
     }
+    if (tab === 'comunidade-premios') {
+      setActiveTab('premios')
+      setSearchParams({ tab: 'premios' })
+      return
+    }
     setActiveTab(tab)
     if (subSection) {
       setActiveSubSection(subSection)
@@ -1493,6 +1500,15 @@ export default function Gestao() {
             >
               <Trophy className="h-4 w-4 text-amber-500 data-[state=active]:text-white" />
               Desafios & XP
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="premios"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Gift className="h-4 w-4 text-violet-400 data-[state=active]:text-white" />
+              Prêmios & Resgates
             </TabsTrigger>
           )}
           {isAdminMaster && (
@@ -3135,6 +3151,15 @@ export default function Gestao() {
         {isAdminMaster && (
           <TabsContent value="desafios" className="space-y-6">
             <GestaoDesafiosTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA PRÊMIOS & RESGATES (ADMIN MASTER) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="premios" className="space-y-6">
+            <GestaoPremiosTab />
           </TabsContent>
         )}
 

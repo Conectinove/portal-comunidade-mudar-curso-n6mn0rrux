@@ -1085,6 +1085,8 @@ export function GestaoUnifiedNav({
     if (item.id === 'chat-turma') return currentTab === 'chat'
     if (item.id === 'funil') return currentTab === 'funil'
     if (item.id === 'onboarding') return currentTab === 'onboarding'
+    if (item.id === 'comunidade-desafios') return currentTab === 'desafios'
+    if (item.id === 'comunidade-premios') return currentTab === 'premios'
 
     return currentTab === item.id
   }

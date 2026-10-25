@@ -42,6 +42,7 @@ routerAdd(
       const redemption = new Record(txApp.findCollectionByNameOrId('redemptions'))
       redemption.set('user', userId)
       redemption.set('reward', reward.id)
+      redemption.set('status', 'pendente')
       txApp.save(redemption)
 
       const notification = new Record(txApp.findCollectionByNameOrId('notifications'))

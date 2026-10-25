@@ -341,6 +341,14 @@ export async function listRedemptions(): Promise<RedemptionRecord[]> {
   })
 }
 
+export async function listAllRedemptions(): Promise<RedemptionRecord[]> {
+  return pb.collection<RedemptionRecord>('redemptions').getFullList({
+    sort: '-created',
+    expand: 'reward,user',
+    requestKey: null,
+  })
+}
+
 export async function updateRedemptionStatus(
   id: string,
   status: 'pendente' | 'concluido' | 'cancelado',
