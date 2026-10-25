@@ -118,6 +118,31 @@ export interface StudentPerformanceData {
   feedLikesCount: number
   rewardsClaimedCount: number
   completedMissionsCount: number
+
+  // Frente 4: Desafios, Ranking no Período e Evolução de XP
+  challengesSummary: {
+    totalParticipations: number
+    completedCount: number
+    claimedCount: number
+    totalXpEarned: number
+    list: Array<{
+      id: string
+      title: string
+      progress: number
+      target_value: number
+      unit_label?: string
+      completed: boolean
+      reward_claimed: boolean
+      xp_reward: number
+    }>
+  }
+  xpEvolution: Array<{
+    date: string
+    amount: number
+    accumulated: number
+    reason: string
+  }>
+  xpPeriodEarned: number
 }
 
 export async function getStudentPerformance(studentId: string): Promise<StudentPerformanceData> {
@@ -176,6 +201,15 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     feedLikesCount: 0,
     rewardsClaimedCount: 0,
     completedMissionsCount: 0,
+    challengesSummary: {
+      totalParticipations: 0,
+      completedCount: 0,
+      claimedCount: 0,
+      totalXpEarned: 0,
+      list: [],
+    },
+    xpEvolution: [],
+    xpPeriodEarned: 0,
   }
 
   if (!studentId) return result
@@ -339,6 +373,25 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       })
       .catch(() => ({ totalItems: 0 }))
 
+    // 15. Frente 4: Participação em desafios (challenge_participations)
+    const challengesPromise = pb
+      .collection('challenge_participations')
+      .getFullList({
+        filter: `user = "${studentId}"`,
+        expand: 'challenge',
+        sort: '-created',
+      })
+      .catch(() => [] as any[])
+
+    // 16. Frente 4: Histórico de XP (xp_history)
+    const xpHistoryPromise = pb
+      .collection('xp_history')
+      .getFullList({
+        filter: `user = "${studentId}"`,
+        sort: 'created',
+      })
+      .catch(() => [] as any[])
+
     const [
       ,
       ,
@@ -357,6 +410,8 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       feedCommentsRes,
       feedLikesRes,
       rewardsRes,
+      challengeParts,
+      xpHistoryList,
     ] = await Promise.all([
       userPromise,
       rankingPromise,
@@ -375,8 +430,70 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       feedCommentsPromise,
       feedLikesPromise,
       rewardsPromise,
+      challengesPromise,
+      xpHistoryPromise,
     ])
 
+    // Processar Desafios do aluno (Frente 4)
+    if (challengeParts && challengeParts.length > 0) {
+      let earnedFromChallenges = 0
+      let completedChCount = 0
+      let claimedChCount = 0
+
+      const mappedCh = challengeParts.map((cp: any) => {
+        const ch = cp.expand?.challenge || {}
+        const xpReward = Number(ch.xp_reward || 0)
+        const isCompleted = Boolean(cp.completed)
+        const isClaimed = Boolean(cp.reward_claimed)
+
+        if (isCompleted) completedChCount++
+        if (isClaimed) {
+          claimedChCount++
+          earnedFromChallenges += xpReward
+        }
+
+        return {
+          id: cp.id,
+          title: ch.title || 'Desafio',
+          progress: Number(cp.progress || 0),
+          target_value: Number(ch.target_value || 1),
+          unit_label: ch.unit_label || 'atividades',
+          completed: isCompleted,
+          reward_claimed: isClaimed,
+          xp_reward: xpReward,
+        }
+      })
+
+      result.challengesSummary = {
+        totalParticipations: challengeParts.length,
+        completedCount: completedChCount,
+        claimedCount: claimedChCount,
+        totalXpEarned: earnedFromChallenges,
+        list: mappedCh,
+      }
+    }
+
+    // Processar Histórico e Evolução de XP (Frente 4)
+    if (xpHistoryList && xpHistoryList.length > 0) {
+      let runningTotal = 0
+      let periodTotal = 0
+      const evolution = xpHistoryList.map((entry: any) => {
+        const amt = Number(entry.amount || 0)
+        runningTotal += amt
+        periodTotal += amt
+        return {
+          date: String(entry.created || '').slice(0, 10),
+          amount: amt,
+          accumulated: runningTotal,
+          reason: entry.reason || 'Atividade acadêmica',
+        }
+      })
+      result.xpEvolution = evolution
+      result.xpPeriodEarned = periodTotal
+      if (result.xpTotal === null && runningTotal > 0) {
+        result.xpTotal = runningTotal
+      }
+    }
     // Processar Certificações Externas (Frente 1 & 4)
     if (certsList && certsList.length > 0) {
       result.externalCertificationsCount = certsList.length

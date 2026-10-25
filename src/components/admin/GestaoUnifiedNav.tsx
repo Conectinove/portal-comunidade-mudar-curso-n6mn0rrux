@@ -628,12 +628,19 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Aprovação ou reprovação de publicações da comunidade',
   },
   {
+    id: 'comunidade-desafios',
+    label: 'Desafios & Metas (XP)',
+    category: 'comunidade-admin',
+    icon: Award,
+    description: 'Metas gamificadas, streak, digitação, XP e participantes',
+  },
+  {
     id: 'comunidade-simulados',
     label: 'Simulados & Quizzes',
     category: 'comunidade-admin',
     icon: Layers,
     isDirectLink: '/comunidade/admin?tab=quizzes',
-    description: 'Banco de questões, desafios semanais e taxas de acerto',
+    description: 'Banco de questões, simulados e taxas de acerto',
   },
 
   // Configurações & Integrações

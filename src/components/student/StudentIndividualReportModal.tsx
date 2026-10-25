@@ -29,6 +29,7 @@ import {
   Filter,
   BarChart3,
   Layers,
+  Trophy,
 } from 'lucide-react'
 import {
   AreaChart,
@@ -78,6 +79,7 @@ export function StudentIndividualReportModal({
   const [sections, setSections] = useState({
     kpis: true,
     metas: true,
+    desafios: true,
     digitacao: true,
     simulados: true,
     certificacoes: true,
@@ -468,12 +470,13 @@ export function StudentIndividualReportModal({
               </span>
               {[
                 { key: 'kpis', label: 'KPIs' },
+                { key: 'desafios', label: 'Desafios' },
                 { key: 'digitacao', label: 'Digitação' },
                 { key: 'simulados', label: 'Simulados' },
                 { key: 'metas', label: 'Metas' },
                 { key: 'certificacoes', label: 'Certificações' },
                 { key: 'badges', label: 'Badges' },
-                { key: 'evolucao', label: 'Gráfico' },
+                { key: 'evolucao', label: 'Gráficos' },
               ].map(({ key, label }) => {
                 const active = sections[key as keyof typeof sections]
                 return (

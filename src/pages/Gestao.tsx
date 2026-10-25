@@ -56,6 +56,9 @@ import { ModalEditarAula } from '@/components/admin/matriculas/ModalEditarAula'
 import { ModalEditarTurma } from '@/components/admin/matriculas/ModalEditarTurma'
 import { RelatorioDesempenhoTurmaModal } from '@/components/admin/matriculas/RelatorioDesempenhoTurmaModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
+import { GestaoDesafiosTab } from '@/components/admin/GestaoDesafiosTab'
+import { GestaoTrilhasTab } from '@/components/admin/GestaoTrilhasTab'
+import { Trophy, Route } from 'lucide-react'
 import { PainelPresencaTab } from '@/components/admin/PainelPresencaTab'
 import AdminJornadaAcompanhamentoTab from '@/components/admin/AdminJornadaAcompanhamentoTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
@@ -250,6 +253,8 @@ export default function Gestao() {
         'jornada-acompanhamento',
         'presenca',
         'marketing-ai-tools',
+        'desafios',
+        'trilhas',
       ]
     }
     if (isProfessor) {
@@ -1118,6 +1123,10 @@ export default function Gestao() {
       list.push({ label: 'Popups & Captação de Leads', active: true })
     } else if (activeTab === 'onboarding') {
       list.push({ label: 'Onboarding de Alunos', active: true })
+    } else if (activeTab === 'desafios') {
+      list.push({ label: 'Desafios & Metas (XP)', active: true })
+    } else if (activeTab === 'trilhas') {
+      list.push({ label: 'Trilhas & Carreiras Consolidadas', active: true })
     } else if (activeTab === 'asaas') {
       list.push({ label: 'SERPRÓ & Cobrança Asaas', active: true })
     } else if (activeTab === 'chat') {
@@ -1129,6 +1138,12 @@ export default function Gestao() {
   }, [activeTab, activeSubSection])
 
   const handleSelectNavTab = (tab: string, subSection?: string) => {
+    // Redireciona id do menu para a aba correta
+    if (tab === 'comunidade-desafios') {
+      setActiveTab('desafios')
+      setSearchParams({ tab: 'desafios' })
+      return
+    }
     setActiveTab(tab)
     if (subSection) {
       setActiveSubSection(subSection)
@@ -1466,6 +1481,24 @@ export default function Gestao() {
             >
               <MessageSquare className="h-4 w-4 text-pink-500 data-[state=active]:text-white" />
               Onboarding
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="desafios"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Trophy className="h-4 w-4 text-amber-500 data-[state=active]:text-white" />
+              Desafios & XP
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="trilhas"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <Route className="h-4 w-4 text-indigo-500 data-[state=active]:text-white" />
+              Trilhas
             </TabsTrigger>
           )}
           {(isAdminMaster || isVendedor) && (
@@ -3090,6 +3123,24 @@ export default function Gestao() {
         {(isAdmin || isVendedor) && (
           <TabsContent value="marketing-ai-tools" className="space-y-6">
             <AdminMarketingAiToolsTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA DESAFIOS & XP (ADMIN MASTER) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="desafios" className="space-y-6">
+            <GestaoDesafiosTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA TRILHAS CONSOLIDADAS (ADMIN MASTER) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="trilhas" className="space-y-6">
+            <GestaoTrilhasTab courses={courses} classes={classes} enrollments={enrollments} />
           </TabsContent>
         )}
 

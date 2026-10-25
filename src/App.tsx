@@ -28,6 +28,7 @@ const Humor = lazy(() => import('@/pages/Humor'))
 const Membros = lazy(() => import('@/pages/Membros'))
 const Metas = lazy(() => import('@/pages/Metas'))
 const Ranking = lazy(() => import('@/pages/Ranking'))
+const Desafios = lazy(() => import('@/pages/Desafios'))
 const Recompensas = lazy(() => import('@/pages/Recompensas'))
 const Simulado = lazy(() => import('@/pages/Simulado'))
 const Certificados = lazy(() => import('@/pages/Certificados'))
@@ -105,6 +106,7 @@ function RouteTitleManager() {
     else if (path.startsWith('/comunidade/carreiras/'))
       defaultTitle = `Guia de Carreira Detalhado · ${brand}`
     else if (path === '/comunidade/metas') defaultTitle = `Metas de Estudo · ${brand}`
+    else if (path === '/comunidade/desafios') defaultTitle = `Desafios & Recompensas XP · ${brand}`
     else if (path === '/comunidade/simulado') defaultTitle = `Simulados & Desafios · ${brand}`
     else if (path === '/comunidade/certificados') defaultTitle = `Meus Certificados · ${brand}`
     else if (path === '/comunidade/eventos') defaultTitle = `Aulas & Eventos · ${brand}`
@@ -276,6 +278,7 @@ export default function App() {
                 <Route path="/comunidade/indicacoes" element={<Indicacoes />} />
                 <Route path="/comunidade/grupos" element={<Grupos />} />
                 <Route path="/comunidade/ranking" element={<Ranking />} />
+                <Route path="/comunidade/desafios" element={<Desafios />} />
                 <Route path="/comunidade/recompensas" element={<Recompensas />} />
                 <Route path="/comunidade/conquistas" element={<Conquistas />} />
                 <Route path="/comunidade/assistente" element={<Assistente />} />

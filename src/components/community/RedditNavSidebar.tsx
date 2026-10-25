@@ -118,10 +118,16 @@ export function RedditNavSidebar({
 
   const studyActivities = [
     {
-      label: 'Simulado Diário (XP)',
-      path: '/comunidade/simulado',
+      label: 'Desafios (XP)',
+      path: '/comunidade/desafios',
       icon: Trophy,
       badge: 'XP',
+    },
+    {
+      label: 'Simulado Diário (XP)',
+      path: '/comunidade/simulado',
+      icon: Sparkles,
+      badge: 'Quiz',
     },
     {
       label: 'Eventos & Aulões',
