@@ -23,6 +23,11 @@ import {
 } from 'lucide-react'
 import { CentralBlock, CentralParagraphStyles } from '@/services/centralNewsletterService'
 import { convertCommonLinkToNativeEmbed } from '@/lib/embedTransforms'
+import { PostHeaderBlock, type PostHeaderBlockData } from '@/components/central/PostHeaderBlock'
+import {
+  NewsletterFooterBlock,
+  type NewsletterFooterData,
+} from '@/components/central/NewsletterFooterBlock'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -55,7 +60,88 @@ export function CentralInteractiveBlock({
     gapPx: block.styles?.gapPx || inheritedStyles?.gapPx || 6,
   }
 
-  // Bloco 1: ENQUETE (Poll) — Pedido explícito do usuário
+  // Bloco Especial: CABEÇALHO DO POST
+  if (block.type === 'header_block') {
+    const headerData: PostHeaderBlockData = block.meta?.headerData || {
+      title: block.content || 'SUCESSO EXIGE UM PLANO APLICADO',
+      subtitle:
+        block.meta?.subtitle ||
+        'Boletim oficial com orientações práticas para sua carreira e estudos.',
+      badgeText: block.meta?.badgeText || 'Boletim Oficial MudarCurso',
+      showBadge: true,
+      showLogo: true,
+    }
+
+    return (
+      <div
+        onClick={onSelectBlock}
+        className={cn(
+          'transition-all my-2 rounded-2xl relative',
+          isSelected ? 'ring-2 ring-violet-500 ring-offset-2' : '',
+        )}
+      >
+        <PostHeaderBlock
+          data={headerData}
+          isEditing={isEditing}
+          onChange={(next) => {
+            onUpdateBlock({
+              content: next.title || '',
+              meta: {
+                ...block.meta,
+                headerData: next,
+                subtitle: next.subtitle,
+                badgeText: next.badgeText,
+              },
+            })
+          }}
+        />
+      </div>
+    )
+  }
+
+  // Bloco Especial: RODAPÉ DE NEWSLETTER (Captura 1 beehiiv)
+  if (block.type === 'footer_newsletter') {
+    const footerData: NewsletterFooterData = block.meta?.footerData || {
+      headline: block.content || 'SUCESSO EXIGE UM PLANO APLICADO',
+      navLinks: block.meta?.navLinks || [
+        { label: 'ANUNCIE', url: 'https://mudarcurso.com.br/anuncie' },
+        { label: 'APRENDA', url: 'https://mudarcurso.com.br/catalogo' },
+        { label: 'INVESTA', url: 'https://mudarcurso.com.br/carreiras' },
+        { label: 'COMPRE', url: 'https://mudarcurso.com.br/checkout' },
+      ],
+      copyrightText: block.meta?.copyrightText || '© 2026 MudarCurso.com.br',
+      addressLine1: block.meta?.addressLine1 || 'Rua Guaporé, 5333',
+      addressLine2: block.meta?.addressLine2 || 'Rolim de Moura, RO 76940-000, Brazil',
+      badgeText: 'Enviado via MudarCurso',
+      backgroundColor: '#9B2CFA',
+    }
+
+    return (
+      <div
+        onClick={onSelectBlock}
+        className={cn(
+          'transition-all my-2 rounded-2xl relative',
+          isSelected ? 'ring-2 ring-violet-500 ring-offset-2' : '',
+        )}
+      >
+        <NewsletterFooterBlock
+          data={footerData}
+          isEditing={isEditing}
+          onChange={(next) => {
+            onUpdateBlock({
+              content: next.headline || '',
+              meta: {
+                ...block.meta,
+                footerData: next,
+              },
+            })
+          }}
+        />
+      </div>
+    )
+  }
+
+  // Bloco 1: ENQUETE (Poll) — Pedido explícito do usuário (com estilo fiel à Prévia do Aluno)
   if (block.type === 'poll') {
     const question =
       block.meta?.question || block.content || 'Qual tema você quer ver na próxima edição?'
@@ -747,6 +833,148 @@ export function CentralInteractiveBlock({
         <Button size="sm" variant="outline" className="h-8 rounded-xl text-xs font-bold">
           Download
         </Button>
+      </div>
+    )
+  }
+
+  // Bloco 16: TÍTULO (H1)
+  if (block.type === 'heading') {
+    return (
+      <div
+        onClick={onSelectBlock}
+        className={cn(
+          'my-3 p-2 rounded-xl transition-all',
+          isSelected ? 'bg-violet-500/10 ring-1 ring-violet-500/40' : 'hover:bg-black/5',
+        )}
+      >
+        {isEditing ? (
+          <Input
+            value={block.content || ''}
+            onChange={(e) => onUpdateBlock({ content: e.target.value })}
+            placeholder="Título da seção..."
+            className="text-2xl font-black bg-transparent border-0 p-0 focus:outline-none focus:ring-0 text-foreground"
+          />
+        ) : (
+          <h2 className="text-2xl font-black text-foreground tracking-tight">
+            {block.content || 'Título da seção'}
+          </h2>
+        )}
+      </div>
+    )
+  }
+
+  // Bloco 17: SUBTÍTULO (H2)
+  if (block.type === 'subtitle') {
+    return (
+      <div
+        onClick={onSelectBlock}
+        className={cn(
+          'my-2 p-2 rounded-xl transition-all',
+          isSelected ? 'bg-violet-500/10 ring-1 ring-violet-500/40' : 'hover:bg-black/5',
+        )}
+      >
+        {isEditing ? (
+          <Input
+            value={block.content || ''}
+            onChange={(e) => onUpdateBlock({ content: e.target.value })}
+            placeholder="Subtítulo da seção..."
+            className="text-lg font-bold text-pink-600 dark:text-pink-400 bg-transparent border-0 p-0 focus:outline-none focus:ring-0"
+          />
+        ) : (
+          <h3 className="text-lg font-bold text-pink-600 dark:text-pink-400">
+            {block.content || 'Subtítulo da seção'}
+          </h3>
+        )}
+      </div>
+    )
+  }
+
+  // Bloco 18: DIVISOR (Divider)
+  if (block.type === 'divider') {
+    return (
+      <div
+        onClick={onSelectBlock}
+        className={cn(
+          'py-3 my-2 cursor-pointer',
+          isSelected ? 'ring-2 ring-violet-500 rounded-lg p-1' : '',
+        )}
+      >
+        <div className="h-px w-full bg-border/80 border-t border-dashed border-violet-300 dark:border-violet-800" />
+      </div>
+    )
+  }
+
+  // Bloco 19: CALLOUT / AVISO
+  if (block.type === 'callout') {
+    return (
+      <div
+        onClick={onSelectBlock}
+        className={cn(
+          'p-4 rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 my-3 flex items-start gap-3',
+          isSelected ? 'ring-2 ring-amber-500' : '',
+        )}
+      >
+        <div className="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+          <Sparkles className="h-4 w-4" />
+        </div>
+        <div className="flex-1 min-w-0">
+          {isEditing ? (
+            <textarea
+              rows={2}
+              value={block.content || ''}
+              onChange={(e) => onUpdateBlock({ content: e.target.value })}
+              placeholder="Digite o texto de destaque ou callout..."
+              className="w-full bg-transparent border-0 p-0 text-xs font-semibold text-amber-900 dark:text-amber-200 focus:outline-none resize-none"
+            />
+          ) : (
+            <p className="text-xs font-semibold text-amber-900 dark:text-amber-200 leading-relaxed">
+              {block.content || 'Destaque importante para orientar o leitor.'}
+            </p>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // Bloco 20: BOTÃO / CTA
+  if (block.type === 'cta_button') {
+    const btnLabel = block.content || 'Acessar Conteúdo Agora'
+    const btnUrl = block.meta?.url || 'https://mudarcurso.com.br'
+
+    return (
+      <div
+        onClick={onSelectBlock}
+        className={cn(
+          'my-4 p-2 text-center rounded-2xl',
+          isSelected ? 'ring-2 ring-violet-500 bg-violet-500/5' : '',
+        )}
+      >
+        {isEditing ? (
+          <div className="space-y-2 max-w-sm mx-auto p-3 rounded-xl border border-border bg-white dark:bg-card">
+            <Input
+              value={btnLabel}
+              onChange={(e) => onUpdateBlock({ content: e.target.value })}
+              placeholder="Texto do botão..."
+              className="text-xs font-bold"
+            />
+            <Input
+              value={btnUrl}
+              onChange={(e) => onUpdateBlock({ meta: { ...block.meta, url: e.target.value } })}
+              placeholder="URL de destino (https://...)"
+              className="text-xs"
+            />
+          </div>
+        ) : (
+          <a
+            href={btnUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-black text-xs sm:text-sm shadow-md transition"
+          >
+            <span>{btnLabel}</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        )}
       </div>
     )
   }

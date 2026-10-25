@@ -6,6 +6,7 @@ import { getUserPermissions } from '@/lib/roles'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { CentralInteractiveBlock } from '@/components/central/CentralInteractiveBlock'
 import { CentralPostShareModal } from '@/components/central/CentralPostShareModal'
+import { NewsletterFooterBlock } from '@/components/central/NewsletterFooterBlock'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
@@ -125,13 +126,17 @@ export default function CentralPostPublicView() {
   }, [id])
 
   // Configuração de SEO e Metatags para WhatsApp e Redes
-  const pageTitle = post?.title
-    ? `${post.title} · Portal MudarCurso`
-    : 'Boletim · Portal MudarCurso'
+  const pageTitle =
+    post?.advanced_styles?.meta_title ||
+    (post?.title ? `${post.title} · Portal MudarCurso` : 'Boletim · Portal MudarCurso')
   const pageDescription =
+    post?.advanced_styles?.meta_description ||
     post?.subtitle ||
     'Confira esta edição exclusiva com as novidades, dicas e avisos do Portal MudarCurso.'
-  const pageImage = post?.cover_image || 'https://portal.mudarcurso.com.br/og-image.png'
+  const pageImage =
+    post?.advanced_styles?.og_image ||
+    post?.cover_image ||
+    'https://portal.mudarcurso.com.br/og-image.png'
 
   usePageMeta({
     title: pageTitle,
@@ -346,14 +351,12 @@ export default function CentralPostPublicView() {
               </span>
             </div>
           </div>
-
           {/* Imagem de Capa se houver */}
           {post.cover_image && (
             <div className="rounded-2xl overflow-hidden border border-black/10 dark:border-white/10 shadow-sm max-h-[380px]">
               <img src={post.cover_image} alt={post.title} className="w-full h-full object-cover" />
             </div>
           )}
-
           {/* Cabeçalho do Post */}
           <div className="space-y-3">
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight text-inherit">
@@ -366,7 +369,6 @@ export default function CentralPostPublicView() {
               </p>
             )}
           </div>
-
           {/* Blocos Interativos Renderizados com Estilo */}
           <div className="space-y-4 pt-2">
             {blocks && blocks.length > 0 ? (
@@ -392,7 +394,6 @@ export default function CentralPostPublicView() {
               </p>
             )}
           </div>
-
           {/* Rodapé do Post com Chamada e Redes */}
           <div className="pt-8 mt-8 border-t border-black/10 dark:border-white/10 space-y-5">
             <div className="rounded-2xl bg-violet-50/80 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -434,6 +435,18 @@ export default function CentralPostPublicView() {
               </p>
             </div>
           </div>
+          {/* Rodapé de Newsletter Estilo beehiiv (se habilitado ou padrão se nenhum bloco explícito) */}
+          {post.advanced_styles?.show_newsletter_footer !== false &&
+            !blocks.some((b) => b.type === 'footer_newsletter') && (
+              <div className="pt-4">
+                <NewsletterFooterBlock
+                  postId={post.id}
+                  postTitle={post.title}
+                  postUrl={typeof window !== 'undefined' ? window.location.href : undefined}
+                  isEditing={false}
+                />
+              </div>
+            )}{' '}
         </article>
       </main>
 

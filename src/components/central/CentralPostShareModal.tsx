@@ -68,6 +68,16 @@ export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostS
     window.open(`https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`, '_blank')
   }
 
+  const handleShareThreads = () => {
+    const encodedText = encodeURIComponent(`${post.title || 'Boletim MudarCurso'} ${fullPublicUrl}`)
+    window.open(`https://threads.net/intent/post?text=${encodedText}`, '_blank')
+  }
+
+  const handleShareLinkedIn = () => {
+    const encodedUrl = encodeURIComponent(fullPublicUrl)
+    window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`, '_blank')
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl p-0 overflow-hidden border-violet-200 dark:border-violet-900 bg-card rounded-[24px]">
@@ -193,6 +203,28 @@ export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostS
                 className="h-10 rounded-xl font-bold text-xs gap-2 hover:bg-muted"
               >
                 <span>Facebook</span>
+                <ExternalLink className="h-3 w-3 opacity-60" />
+              </Button>
+
+              {/* Threads */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleShareThreads}
+                className="h-10 rounded-xl font-bold text-xs gap-2 hover:bg-muted"
+              >
+                <span className="font-black text-xs">@</span>
+                <span>Threads</span>
+              </Button>
+
+              {/* LinkedIn */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleShareLinkedIn}
+                className="h-10 rounded-xl font-bold text-xs gap-2 hover:bg-muted"
+              >
+                <span>LinkedIn</span>
                 <ExternalLink className="h-3 w-3 opacity-60" />
               </Button>
 

@@ -24,6 +24,8 @@ import {
   GripVertical,
   Type,
   ExternalLink,
+  Settings,
+  Share2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -55,6 +57,12 @@ import { CentralBlockContextMenu } from '@/components/central/CentralBlockContex
 import { CentralInteractiveBlock } from '@/components/central/CentralInteractiveBlock'
 import { CentralParagraphStylePanel } from '@/components/central/CentralParagraphStylePanel'
 import { CentralPostShareModal } from '@/components/central/CentralPostShareModal'
+import { BlockInsertMenu } from '@/components/central/BlockInsertMenu'
+import {
+  PostAdvancedConfigModal,
+  type PostAdvancedConfigData,
+} from '@/components/central/PostAdvancedConfigModal'
+import { MagicAuthorPreviewModal } from '@/components/classroom/MagicAuthorPreviewModal'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -114,6 +122,8 @@ export default function CentralPostAdvancedEditor() {
 
   // Modal de compartilhamento Web & WhatsApp ao publicar
   const [shareModalOpen, setShareModalOpen] = useState(false)
+  const [advancedConfigOpen, setAdvancedConfigOpen] = useState(false)
+  const [studentPreviewOpen, setStudentPreviewOpen] = useState(false)
 
   // Modal / painel lateral colapsado ou aberto
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -299,6 +309,81 @@ export default function CentralPostAdvancedEditor() {
               { id: 'opt-3', text: 'Redação 1000 e Atualidades', votes: 31 },
             ],
           },
+          styles: { ...paragraphStyles },
+        }
+        break
+      case 'header_block':
+        newBlock = {
+          id: newId,
+          type: 'header_block',
+          content: 'SUCESSO EXIGE UM PLANO APLICADO',
+          meta: {
+            subtitle: 'Boletim oficial com orientações práticas para sua carreira e estudos.',
+            badgeText: 'Boletim Oficial MudarCurso',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        }
+        break
+      case 'footer_newsletter':
+        newBlock = {
+          id: newId,
+          type: 'footer_newsletter',
+          content: 'SUCESSO EXIGE UM PLANO APLICADO',
+          meta: {
+            headline: 'SUCESSO EXIGE UM PLANO APLICADO',
+            navLinks: [
+              { label: 'ANUNCIE', url: 'https://mudarcurso.com.br/anuncie' },
+              { label: 'APRENDA', url: 'https://mudarcurso.com.br/catalogo' },
+              { label: 'INVESTA', url: 'https://mudarcurso.com.br/carreiras' },
+              { label: 'COMPRE', url: 'https://mudarcurso.com.br/checkout' },
+            ],
+            copyrightText: '© 2026 MudarCurso.com.br',
+            addressLine1: 'Rua Guaporé, 5333',
+            addressLine2: 'Rolim de Moura, RO 76940-000, Brazil',
+          },
+          styles: { ...paragraphStyles },
+        }
+        break
+      case 'heading':
+        newBlock = {
+          id: newId,
+          type: 'heading',
+          content: 'Novo Título da Seção',
+          styles: { ...paragraphStyles, fontSizePx: 24, fontWeight: 'bold' },
+        }
+        break
+      case 'subtitle':
+        newBlock = {
+          id: newId,
+          type: 'subtitle',
+          content: 'Subtítulo da Seção',
+          styles: { ...paragraphStyles, fontSizePx: 18, fontWeight: 'medium' },
+        }
+        break
+      case 'divider':
+        newBlock = {
+          id: newId,
+          type: 'divider',
+          content: '',
+          styles: { ...paragraphStyles },
+        }
+        break
+      case 'callout':
+        newBlock = {
+          id: newId,
+          type: 'callout',
+          content:
+            'Dica estratégica: aplique o conceito hoje mesmo para fixar o aprendizado na prática.',
+          styles: { ...paragraphStyles },
+        }
+        break
+      case 'cta_button':
+        newBlock = {
+          id: newId,
+          type: 'cta_button',
+          content: 'Acessar Treinamento Prático',
+          meta: { url: 'https://mudarcurso.com.br' },
           styles: { ...paragraphStyles },
         }
         break
@@ -769,6 +854,48 @@ export default function CentralPostAdvancedEditor() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {/* Botão de Inserir Novos Blocos no Topo */}
+          <BlockInsertMenu
+            onInsertBlock={(type) => handleInsertBlockFromSlash(type)}
+            buttonText="Inserir Bloco"
+          />
+
+          {/* Botão Configuração Avançada */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setAdvancedConfigOpen(true)}
+            className="h-8 rounded-xl text-xs font-bold gap-1.5 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+            title="Configuração Avançada (Slug, SEO, E-mail Marketing)"
+          >
+            <Settings className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Config. Avançada</span>
+          </Button>
+
+          {/* Botão Compartilhar */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShareModalOpen(true)}
+            className="h-8 rounded-xl text-xs font-bold gap-1.5 border-border"
+            title="Compartilhar post"
+          >
+            <Share2 className="h-3.5 w-3.5 text-violet-600" />
+            <span className="hidden sm:inline">Compartilhar</span>
+          </Button>
+
+          {/* Botão Prévia do Aluno */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setStudentPreviewOpen(true)}
+            className="h-8 rounded-xl text-xs font-bold gap-1.5 border-border text-foreground"
+            title="Ver como Aluno"
+          >
+            <Eye className="h-3.5 w-3.5 text-pink-600" />
+            <span className="hidden sm:inline">👁 Ver como Aluno</span>
+          </Button>
 
           {/* Avatar do Autor */}
           <div className="h-7 w-7 rounded-full bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-black text-xs flex items-center justify-center border border-emerald-500/30">
@@ -1550,6 +1677,73 @@ export default function CentralPostAdvancedEditor() {
           }}
         />
       )}
+
+      {/* Modal de Configuração Avançada do Post */}
+      <PostAdvancedConfigModal
+        open={advancedConfigOpen}
+        onOpenChange={setAdvancedConfigOpen}
+        postId={post.id}
+        postTitle={post.title || 'New post'}
+        postSubtitle={post.subtitle || ''}
+        postHtml={post.content_html || ''}
+        postText={blocks
+          .map((b) => b.content)
+          .filter(Boolean)
+          .join('\n\n')}
+        config={{
+          slug: post.slug || '',
+          meta_title: post.advanced_styles?.meta_title || post.title,
+          meta_description: post.advanced_styles?.meta_description || post.subtitle || '',
+          og_image: post.advanced_styles?.og_image || '',
+          status: (post.status as any) || 'rascunho',
+          allow_comments: post.advanced_styles?.allow_comments ?? true,
+          allow_likes: post.advanced_styles?.allow_likes ?? true,
+          show_newsletter_footer: post.advanced_styles?.show_newsletter_footer ?? true,
+          campaign_id: post.advanced_styles?.campaign_id || '',
+        }}
+        onSaveConfig={(updatedConfig: PostAdvancedConfigData) => {
+          const nextStyles = {
+            ...currentStyles,
+            meta_title: updatedConfig.meta_title,
+            meta_description: updatedConfig.meta_description,
+            og_image: updatedConfig.og_image,
+            allow_comments: updatedConfig.allow_comments,
+            allow_likes: updatedConfig.allow_likes,
+            show_newsletter_footer: updatedConfig.show_newsletter_footer,
+            campaign_id: updatedConfig.campaign_id,
+            blocks,
+          }
+          const updatedPost = {
+            ...post,
+            id: post.id || (id && id !== 'novo' ? id : `temp-${Date.now()}`),
+            slug: updatedConfig.slug,
+            status: updatedConfig.status,
+            advanced_styles: nextStyles,
+          } as CentralPost
+          setPost(updatedPost)
+          handleSave(updatedConfig.status === 'publicado' ? 'publicado' : 'rascunho')
+        }}
+      />
+
+      {/* Modal de Prévia do Aluno (Fiel à Captura 2 com Enquete Interativa) */}
+      <MagicAuthorPreviewModal
+        open={studentPreviewOpen}
+        onOpenChange={setStudentPreviewOpen}
+        blocks={blocks.map((b) => ({
+          id: b.id,
+          type: (b.type === 'poll'
+            ? 'poll'
+            : b.type === 'heading'
+              ? 'heading'
+              : b.type === 'subtitle'
+                ? 'heading'
+                : 'paragraph') as any,
+          content: b.content || '',
+          meta: b.meta || {},
+        }))}
+        lessonTitle={post.title || 'Módulo 1: Conhecendo o Windows 11'}
+        courseTitle="domine-informatica"
+      />
     </div>
   )
 }

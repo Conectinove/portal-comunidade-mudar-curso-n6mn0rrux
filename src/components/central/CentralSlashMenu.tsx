@@ -130,6 +130,24 @@ export const SLASH_MENU_ITEMS: SlashMenuItem[] = [
     category: 'incorporacoes',
   },
 
+  // Estruturais & Novos Blocos pedidos
+  {
+    type: 'header_block',
+    label: 'Cabeçalho Institucional',
+    icon: Sparkles,
+    description: 'Faixa com logo MudarCurso, cor mestre e título',
+    badge: 'NOVO',
+    category: 'padrao',
+  },
+  {
+    type: 'footer_newsletter',
+    label: 'Rodapé de Newsletter',
+    icon: Sparkles,
+    description: 'Faixa de links, compartilhamento e rodapé violeta beehiiv',
+    badge: 'NOVO',
+    category: 'padrao',
+  },
+
   // E pedido explícito do usuário: Pesquisa e Enquete
   {
     type: 'survey',
@@ -143,6 +161,7 @@ export const SLASH_MENU_ITEMS: SlashMenuItem[] = [
     label: 'Enquete',
     icon: HelpCircle,
     description: 'Votação rápida de múltipla escolha para leitores',
+    badge: 'ALUNO',
     category: 'interativos',
   },
 ]

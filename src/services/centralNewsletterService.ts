@@ -37,8 +37,16 @@ export interface CentralPostStyles {
 export type CentralBlockType =
   | 'paragraph'
   | 'heading'
+  | 'subtitle'
   | 'quote'
   | 'image'
+  | 'video'
+  | 'list'
+  | 'divider'
+  | 'callout'
+  | 'cta_button'
+  | 'header_block'
+  | 'footer_newsletter'
   | 'file'
   | 'code'
   | 'table'
@@ -89,7 +97,16 @@ export interface CentralPost {
   padding_mode: 'all' | 'vertical' | 'horizontal'
   border_radius_px: number
   border_width_px: number
-  advanced_styles: CentralPostStyles & { blocks?: CentralBlock[] }
+  advanced_styles: CentralPostStyles & {
+    blocks?: CentralBlock[]
+    meta_title?: string
+    meta_description?: string
+    og_image?: string
+    allow_comments?: boolean
+    allow_likes?: boolean
+    show_newsletter_footer?: boolean
+    campaign_id?: string
+  }
   recipients_count?: number
   open_rate?: number
   click_rate?: number
