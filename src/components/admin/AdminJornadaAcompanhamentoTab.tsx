@@ -145,7 +145,7 @@ export default function AdminJornadaAcompanhamentoTab() {
         metasAtrasadas: goalsRes.totalItems,
         metasComEvidencia: evidencesRes.totalItems,
       })
-      setRecentEvidences(evidencesRes.items as MonthlyGoalRecord[])
+      setRecentEvidences(evidencesRes.items as unknown as MonthlyGoalRecord[])
     } catch (err) {
       console.warn('Erro ao carregar dados de jornada:', err)
     } finally {
