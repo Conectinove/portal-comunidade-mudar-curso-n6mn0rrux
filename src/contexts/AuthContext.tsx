@@ -48,13 +48,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const unsubscribe = pb.authStore.onChange((_token, record) => {
-      setUser(record as UserRecord | null)
-      if (record?.id) {
-        void loadAndApplyGlobalUserTheme(record.id)
-      }
-    }, true)
-
     const loadAndApplyGlobalUserTheme = async (userId: string) => {
       try {
         const settings = await pb
@@ -67,6 +60,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // silencioso se não houver preferências salvas ainda
       }
     }
+
+    const unsubscribe = pb.authStore.onChange((_token, record) => {
+      setUser(record as UserRecord | null)
+      if (record?.id) {
+        void loadAndApplyGlobalUserTheme(record.id)
+      }
+    }, true)
 
     const validate = async () => {
       if (pb.authStore.isValid) {
