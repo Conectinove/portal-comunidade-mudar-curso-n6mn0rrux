@@ -14,6 +14,7 @@ import {
   GripVertical,
   HeartHandshake,
   LayoutGrid,
+  Medal,
   PartyPopper,
   Pencil,
   RefreshCw,
@@ -65,6 +66,7 @@ const ICON_MAP: Record<string, any> = {
   CalendarDays,
   PartyPopper,
   HeartHandshake,
+  Medal,
 }
 
 const COLUMN_LABELS: Record<CommunityPanelColumn, { label: string; desc: string }> = {

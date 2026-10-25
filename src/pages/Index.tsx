@@ -99,6 +99,8 @@ import {
   saveCommunityPanelConfig,
 } from '@/services/communityPanelService'
 import { EdicaoAvancadaPainelComunidadeModal } from '@/components/community/EdicaoAvancadaPainelComunidadeModal'
+import { CommunityBadgesShowcaseCard } from '@/components/community/CommunityBadgesShowcaseCard'
+import { NpsSurveyWidget } from '@/components/community/NpsSurveyWidget'
 import { cn } from '@/lib/utils'
 
 const exploreTiles = [
@@ -1228,6 +1230,21 @@ export default function Index() {
                 )
               }
 
+              if (block.id === 'badges_showcase') {
+                return (
+                  <div key="badges_showcase" className="stagger-item">
+                    <CommunityBadgesShowcaseCard
+                      userId={user?.id}
+                      isAdminMaster={isAdminMaster}
+                      title={block.title || 'Conquistas & Crachás'}
+                      onSaveTitle={async (newTitle) => {
+                        await handleInlineSaveTitle('badges_showcase', newTitle)
+                      }}
+                    />
+                  </div>
+                )
+              }
+
               if (block.id === 'statistics') {
                 return (
                   <section key="statistics" className="statistics-section stagger-item">
@@ -1375,6 +1392,9 @@ export default function Index() {
 
           {/* Rail Direito (Rotina & Apoio) — Renderização dinâmica respeitando ordem e visibilidade */}
           <aside className="dashboard-right">
+            {/* Widget de Pesquisa NPS In-App (exibido apenas se elegível > 30 dias) */}
+            <NpsSurveyWidget userId={user?.id} />
+
             {rightBlocksSorted.map((block) => {
               if (block.id === 'top_materials') {
                 return (

@@ -74,7 +74,49 @@ export interface ToolItem {
   url: string
   visible: boolean
   order: number
+  description?: string
 }
+
+export interface PresetTemplate {
+  name: string
+  defaultUrl: string
+  icon: string
+  description: string
+}
+
+export const OFFICIAL_PRESETS: PresetTemplate[] = [
+  {
+    name: 'Canva',
+    defaultUrl: 'https://www.canva.com',
+    icon: 'canva',
+    description:
+      'Crie e edite designs, posts e apresentações diretamente na sua rotina de estudos.',
+  },
+  {
+    name: 'Notion',
+    defaultUrl: 'https://www.notion.so',
+    icon: 'notion',
+    description: 'Workspace centralizado para notas de aula, cronogramas e anotações dos cursos.',
+  },
+  {
+    name: 'Google Drive',
+    defaultUrl: 'https://drive.google.com',
+    icon: 'drive',
+    description: 'Acesse seus arquivos, pastas compartilhadas e materiais na nuvem.',
+  },
+  {
+    name: 'Google Docs',
+    defaultUrl: 'https://docs.google.com',
+    icon: 'docs',
+    description: 'Editor de documentos e resumos de texto com colaboração em tempo real.',
+  },
+  {
+    name: 'Google Sheets',
+    defaultUrl: 'https://sheets.google.com',
+    icon: 'planilhas',
+    description: 'Planilhas inteligentes para controle de estudos, notas e exercícios práticos.',
+  },
+]
 
 const DEFAULT_TOOLS: ToolItem[] = [
   {
@@ -84,14 +126,99 @@ const DEFAULT_TOOLS: ToolItem[] = [
     url: 'https://mudar-curso-portal-d1405--preview.goskip.app/Ctlabs?embed=true',
     visible: true,
     order: 1,
+    description: 'Visualizador interativo de ferramentas e materiais embutidos',
   },
-  { id: 'anki', name: 'Anki', icon: 'anki', url: '', visible: true, order: 2 },
-  { id: 'linkedin', name: 'LinkedIn', icon: 'linkedin', url: '', visible: true, order: 3 },
-  { id: 'agenda', name: 'Agenda', icon: 'agenda', url: '', visible: true, order: 4 },
-  { id: 'github', name: 'GitHub', icon: 'github', url: '', visible: true, order: 5 },
-  { id: 'drive', name: 'Drive', icon: 'drive', url: '', visible: true, order: 6 },
-  { id: 'planilhas', name: 'Planilhas', icon: 'planilhas', url: '', visible: true, order: 7 },
-  { id: 'slides', name: 'Slides', icon: 'slides', url: '', visible: true, order: 8 },
+  {
+    id: 'canva',
+    name: 'Canva',
+    icon: 'canva',
+    url: 'https://www.canva.com',
+    visible: true,
+    order: 2,
+    description:
+      'Crie e edite designs, posts e apresentações diretamente na sua rotina de estudos.',
+  },
+  {
+    id: 'notion',
+    name: 'Notion',
+    icon: 'notion',
+    url: 'https://www.notion.so',
+    visible: true,
+    order: 3,
+    description: 'Workspace centralizado para notas de aula, cronogramas e anotações dos cursos.',
+  },
+  {
+    id: 'drive',
+    name: 'Google Drive',
+    icon: 'drive',
+    url: 'https://drive.google.com',
+    visible: true,
+    order: 4,
+    description: 'Acesse seus arquivos, pastas compartilhadas e materiais na nuvem.',
+  },
+  {
+    id: 'docs',
+    name: 'Google Docs',
+    icon: 'docs',
+    url: 'https://docs.google.com',
+    visible: true,
+    order: 5,
+    description: 'Editor de documentos e resumos de texto com colaboração em tempo real.',
+  },
+  {
+    id: 'planilhas',
+    name: 'Google Sheets',
+    icon: 'planilhas',
+    url: 'https://sheets.google.com',
+    visible: true,
+    order: 6,
+    description: 'Planilhas inteligentes para controle de estudos, notas e exercícios práticos.',
+  },
+  {
+    id: 'anki',
+    name: 'Anki',
+    icon: 'anki',
+    url: '',
+    visible: true,
+    order: 7,
+    description: 'Baralho de flashcards e repetição espaçada',
+  },
+  {
+    id: 'linkedin',
+    name: 'LinkedIn',
+    icon: 'linkedin',
+    url: '',
+    visible: true,
+    order: 8,
+    description: 'Publicação de certificados e conquistas na rede',
+  },
+  {
+    id: 'agenda',
+    name: 'Agenda',
+    icon: 'agenda',
+    url: '',
+    visible: true,
+    order: 9,
+    description: 'Exportação universal de datas e eventos em .ICS',
+  },
+  {
+    id: 'github',
+    name: 'GitHub',
+    icon: 'github',
+    url: '',
+    visible: true,
+    order: 10,
+    description: 'README de estudos em Markdown para seu perfil',
+  },
+  {
+    id: 'slides',
+    name: 'Slides',
+    icon: 'slides',
+    url: '',
+    visible: true,
+    order: 11,
+    description: 'Roteiros de apresentação prontos para Marp/Notion',
+  },
 ]
 
 const QUICK_EMBED_PRESETS: Array<{ name: string; defaultUrl: string; icon: string }> = [
@@ -102,10 +229,8 @@ const QUICK_EMBED_PRESETS: Array<{ name: string; defaultUrl: string; icon: strin
   { name: 'Zoom', defaultUrl: 'https://zoom.us/join', icon: 'zoom' },
   { name: 'Moodle', defaultUrl: 'https://moodle.org', icon: 'moodle' },
   { name: 'Slack', defaultUrl: 'https://app.slack.com', icon: 'slack' },
-  { name: 'Notion', defaultUrl: 'https://notion.so', icon: 'notion' },
   { name: 'Miro', defaultUrl: 'https://miro.com', icon: 'miro' },
   { name: 'Trello', defaultUrl: 'https://trello.com', icon: 'trello' },
-  { name: 'Canva', defaultUrl: 'https://www.canva.com', icon: 'canva' },
   { name: 'Figma', defaultUrl: 'https://www.figma.com', icon: 'figma' },
   { name: 'Padlet', defaultUrl: 'https://padlet.com', icon: 'padlet' },
   { name: 'Kahoot', defaultUrl: 'https://kahoot.it', icon: 'kahoot' },
@@ -367,6 +492,16 @@ export function AdvancedIntegrationsSection() {
     switch (tool.icon) {
       case 'incorporar':
         return <Layers className={iconClass} />
+      case 'canva':
+        return <Sparkles className={iconClass} />
+      case 'notion':
+        return <FileText className={iconClass} />
+      case 'drive':
+        return <FolderKanban className={iconClass} />
+      case 'docs':
+        return <FileText className={iconClass} />
+      case 'planilhas':
+        return <FileSpreadsheet className={iconClass} />
       case 'anki':
         return <FileText className={iconClass} />
       case 'linkedin':
@@ -375,10 +510,6 @@ export function AdvancedIntegrationsSection() {
         return <CalendarIcon className={iconClass} />
       case 'github':
         return <Github className={iconClass} />
-      case 'drive':
-        return <FolderKanban className={iconClass} />
-      case 'planilhas':
-        return <FileSpreadsheet className={iconClass} />
       case 'slides':
         return <Presentation className={iconClass} />
       default:
@@ -809,6 +940,71 @@ export function AdvancedIntegrationsSection() {
             Incorporar mais ferramentas
           </h3>
 
+          {/* Presets Oficiais em Destaque: Canva, Notion, Google Drive, Google Docs, Google Sheets */}
+          <div className="space-y-2">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
+              ⭐ Presets Prontos da MudarCurso (Canva, Notion, Drive, Docs, Sheets):
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+              {OFFICIAL_PRESETS.map((preset) => {
+                const isAlreadyAdded = tools.some(
+                  (t) => t.name.toLowerCase() === preset.name.toLowerCase(),
+                )
+                return (
+                  <div
+                    key={preset.name}
+                    className="flex flex-col justify-between p-3 rounded-xl border border-violet-200 dark:border-violet-900/50 bg-violet-50/40 dark:bg-violet-950/20 hover:border-violet-300 transition"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <strong className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                          {preset.name === 'Google Sheets' || preset.name === 'Planilhas' ? (
+                            <FileSpreadsheet className="h-4 w-4 text-teal-600" />
+                          ) : preset.name === 'Google Drive' ? (
+                            <FolderKanban className="h-4 w-4 text-emerald-600" />
+                          ) : preset.name === 'Notion' ? (
+                            <FileText className="h-4 w-4 text-violet-600" />
+                          ) : preset.name === 'Canva' ? (
+                            <Sparkles className="h-4 w-4 text-pink-600" />
+                          ) : (
+                            <FileText className="h-4 w-4 text-sky-600" />
+                          )}
+                          <span>{preset.name}</span>
+                        </strong>
+                        <span className="text-[10px] text-muted-foreground font-mono truncate max-w-[120px]">
+                          {preset.defaultUrl.replace('https://', '')}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">
+                        {preset.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 flex items-center justify-between">
+                      {isAlreadyAdded ? (
+                        <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                          <Check className="h-3 w-3" /> Já adicionado
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleAddPreset(preset)}
+                          className="h-7 text-xs font-bold rounded-lg bg-violet-600 hover:bg-violet-700 text-white px-2.5"
+                        >
+                          <Plus className="h-3 w-3 mr-1" /> Adicionar à lista
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block pt-1">
+            Outros Atalhos Rápidos:
+          </span>
           <div className="flex flex-wrap gap-2">
             {QUICK_EMBED_PRESETS.map((preset) => (
               <button

@@ -125,6 +125,16 @@ export const DEFAULT_COMMUNITY_PANEL_BLOCKS: CommunityPanelBlockConfig[] = [
     order: 7,
     description: 'Gráfico de barras de movimento da semana, gráfico de rosca e evolução de XP',
   },
+  {
+    id: 'badges_showcase',
+    title: 'Conquistas & Crachás',
+    column: 'center',
+    icon: 'Medal',
+    visible: true,
+    order: 8,
+    description:
+      'Vitrine com os 10 crachás do catálogo: ganhos cheios, bloqueados em cinza com barra de progresso',
+  },
 
   // Rail Direito (Utilidades / Recompensas / Rotina)
   {
