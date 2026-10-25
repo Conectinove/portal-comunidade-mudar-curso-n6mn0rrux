@@ -343,9 +343,36 @@ export async function listRedemptions(): Promise<RedemptionRecord[]> {
 
 export async function updateRedemptionStatus(
   id: string,
-  status: 'pendente' | 'concluido',
+  status: 'pendente' | 'concluido' | 'cancelado',
 ): Promise<RedemptionRecord> {
-  return pb.collection<RedemptionRecord>('redemptions').update(id, { status })
+  const current = await pb.collection<RedemptionRecord>('redemptions').getOne(id, {
+    expand: 'reward,user',
+  })
+
+  // Se estiver cancelando uma redenção que ainda não era cancelada, devolve o XP ao usuário atomicamente
+  if (status === 'cancelado' && current.status !== 'cancelado') {
+    const userId = current.user
+    const rewardCost = current.expand?.reward?.xp_cost || 0
+
+    if (userId && rewardCost > 0) {
+      try {
+        const { awardXp } = await import('@/services/xpService')
+        await awardXp({
+          userId,
+          amount: rewardCost,
+          actionType: 'manual_adjustment',
+          description: `Estorno de XP: Resgate cancelado pelo Admin Master (${current.expand?.reward?.name || 'Prêmio'}) (+${rewardCost} XP)`,
+          referenceId: id,
+        })
+      } catch (err) {
+        console.warn('[updateRedemptionStatus] Falha ao estornar XP de resgate cancelado:', err)
+      }
+    }
+  }
+
+  return pb
+    .collection<RedemptionRecord>('redemptions')
+    .update(id, { status }, { expand: 'reward,user' })
 }
 
 export async function listImportantDates(): Promise<ImportantDateRecord[]> {

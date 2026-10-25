@@ -93,6 +93,7 @@ import { ImportPerformanceModal } from '@/components/student/ImportPerformanceMo
 import { getUserTypingGoal, type TypingGoalData } from '@/services/typingGoalsService'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { evaluateAndAwardBadges } from '@/services/badgeService'
+import { evaluateTypingChallenges } from '@/services/challengesService'
 
 // Teclado virtual ABNT2 com destaque das teclas
 interface KeyDef {
@@ -1429,6 +1430,31 @@ export default function TypingLabPage() {
         }
       } catch (badgeErr) {
         console.warn('Erro ao avaliar badges pós-sessão:', badgeErr)
+      }
+
+      // FRENTE 2: Avaliação automática dos desafios semeados de digitação (Velocista, Maratona, Mira)
+      if (user?.id) {
+        try {
+          const chResult = await evaluateTypingChallenges({
+            userId: user.id,
+            wpm: finalWpm,
+            accuracy: finalAccuracy,
+            durationSeconds: effectiveSecs,
+          })
+
+          if (chResult.completedCount > 0) {
+            chResult.completedTitles.forEach((chTitle) => {
+              toast.success(`🏆 DESAFIO CONCLUÍDO: ${chTitle}!`, {
+                description: `Você cumpriu os requisitos e faturou XP no seu saldo! Parabéns! 🚀`,
+              })
+            })
+            if (chResult.newXpEarned > 0) {
+              setUserXp((prev) => prev + chResult.newXpEarned)
+            }
+          }
+        } catch (chErr) {
+          console.warn('[TypingLab] Erro ao avaliar desafios pós-sessão:', chErr)
+        }
       }
 
       // Atualiza metas e ranking

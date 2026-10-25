@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T08:36:19.226Z",
+  "generatedAt": "2026-10-25T08:57:18.128Z",
   "collections": [
     {
       "name": "users",
@@ -869,7 +869,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["pendente", "concluido"]
+          "selectValues": ["pendente", "concluido", "cancelado"]
         }
       ],
       "indexes": ["CREATE INDEX idx_redemptions_user ON redemptions (user, created DESC)"]

@@ -636,6 +636,13 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Metas gamificadas, streak, digitação, XP e participantes',
   },
   {
+    id: 'comunidade-premios',
+    label: 'Prêmios & Resgates (XP)',
+    category: 'comunidade-admin',
+    icon: Gift,
+    description: 'Catálogo de prêmios por XP, pedidos de resgate, entregas e estornos',
+  },
+  {
     id: 'comunidade-simulados',
     label: 'Simulados & Quizzes',
     category: 'comunidade-admin',

@@ -536,7 +536,7 @@ export type RewardRecord = RecordModel & {
   active?: boolean
 }
 
-export type RedemptionStatus = 'pendente' | 'concluido'
+export type RedemptionStatus = 'pendente' | 'concluido' | 'cancelado'
 
 export type RedemptionRecord = RecordModel & {
   user: string

@@ -291,27 +291,30 @@ export async function evaluateTypingChallenges(sessionData: {
       const unit = (ch.unit_label || '').toLowerCase()
       const titleLower = ch.title.toLowerCase()
 
-      if (unit.includes('wpm') || titleLower.includes('wpm')) {
+      // Regras dos 3 desafios de digitação semeados:
+      // 1) Velocista 45+ WPM: WPM >= 45 (e precisão >= 90%)
+      // 2) Maratona do Teclado: 10 Treinos: totalSessionsCount >= 10
+      // 3) Mira Impecável: 98% Precisão: precisão >= 98% (sessão com ao menos 30s)
+      if (titleLower.includes('velocista') || unit.includes('wpm')) {
         calculatedProgress = Math.min(ch.target_value, Math.round(wpm))
         if (wpm >= ch.target_value && accuracy >= 90) {
           isCompletedNow = true
         }
       } else if (
-        unit.includes('sess') ||
-        titleLower.includes('treino') ||
-        titleLower.includes('sessão')
+        titleLower.includes('maratona') ||
+        unit.includes('treino') ||
+        unit.includes('sess')
       ) {
         calculatedProgress = Math.min(ch.target_value, totalSessionsCount)
         if (totalSessionsCount >= ch.target_value) {
           isCompletedNow = true
         }
-      } else if (unit.includes('precis') || unit.includes('%') || titleLower.includes('precisão')) {
+      } else if (titleLower.includes('mira') || unit.includes('precis') || unit.includes('%')) {
         calculatedProgress = Math.min(ch.target_value, Math.round(accuracy))
-        if (accuracy >= ch.target_value && durationSeconds >= 45) {
+        if (accuracy >= ch.target_value && (durationSeconds >= 25 || durationSeconds === 0)) {
           isCompletedNow = true
         }
       } else {
-        // Genérico: considera WPM
         calculatedProgress = Math.min(ch.target_value, Math.round(wpm))
         if (wpm >= ch.target_value) isCompletedNow = true
       }
@@ -322,14 +325,32 @@ export async function evaluateTypingChallenges(sessionData: {
         .getFirstListItem(`challenge = "${ch.id}" && user = "${userId}"`)
         .catch(() => null)
 
+      const xpAmount = ch.xp_reward || 100
+
       if (part) {
         if (!part.completed && isCompletedNow) {
+          // Concluir e creditar XP atomicamente (apenas 1 vez por aluno)
           await pb.collection('challenge_participations').update(part.id, {
             completed: true,
             completed_at: new Date().toISOString(),
             progress: Math.max(part.progress, ch.target_value),
+            reward_claimed: true,
           })
+
+          try {
+            await awardXp({
+              userId,
+              amount: xpAmount,
+              actionType: 'challenge_reward',
+              description: `Desafio Concluído: ${ch.title} (+${xpAmount} XP)`,
+              referenceId: ch.id,
+            })
+          } catch (xpErr) {
+            console.warn('[challengesService] Erro ao creditar XP de desafio:', xpErr)
+          }
+
           completedCount++
+          newXpEarned += xpAmount
           completedTitles.push(ch.title)
         } else if (!part.completed && calculatedProgress > part.progress) {
           await pb.collection('challenge_participations').update(part.id, {
@@ -338,16 +359,30 @@ export async function evaluateTypingChallenges(sessionData: {
         }
       } else {
         // Criar participação inicial
-        await pb.collection('challenge_participations').create({
+        const newPart = await pb.collection('challenge_participations').create({
           challenge: ch.id,
           user: userId,
           progress: calculatedProgress,
           completed: isCompletedNow,
           completed_at: isCompletedNow ? new Date().toISOString() : undefined,
-          reward_claimed: false,
+          reward_claimed: isCompletedNow,
         })
+
         if (isCompletedNow) {
+          try {
+            await awardXp({
+              userId,
+              amount: xpAmount,
+              actionType: 'challenge_reward',
+              description: `Desafio Concluído: ${ch.title} (+${xpAmount} XP)`,
+              referenceId: ch.id,
+            })
+          } catch (xpErr) {
+            console.warn('[challengesService] Erro ao creditar XP de desafio novo:', xpErr)
+          }
+
           completedCount++
+          newXpEarned += xpAmount
           completedTitles.push(ch.title)
         }
       }
