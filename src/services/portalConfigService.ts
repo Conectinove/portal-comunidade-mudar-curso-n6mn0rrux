@@ -1,0 +1,362 @@
+import pb from '@/lib/pocketbase/client'
+import { applyColorTheme, type ColorThemeKey } from '@/lib/accessibility'
+
+export interface PortalNavItemConfig {
+  id: string
+  originalLabel: string
+  label: string
+  path: string
+  visible: boolean
+  order: number
+}
+
+export interface PortalSectionVisibilityConfig {
+  id: string
+  title: string
+  description: string
+  visible: boolean
+}
+
+export interface PortalLogoStudioConfig {
+  text: string
+  subtitle: string
+  shape: 'circle' | 'square' | 'shield' | 'none'
+  primaryColor: string
+  bgColor: string
+  textColor: string
+  fontFamily: 'Poppins' | 'Inter' | 'Lato' | 'Montserrat' | 'Quicksand'
+  iconType: 'star' | 'book' | 'rocket' | 'graduation' | 'sparkles' | 'award'
+  dataUrl?: string
+}
+
+export interface PortalGlobalConfig {
+  appearance: {
+    accentColor: string // Ex: #6B03ED
+    colorTheme: ColorThemeKey
+    defaultThemeMode: 'light' | 'dark' | 'system'
+    heroStyle: 'padrao' | 'gradiente' | 'minimalista'
+  }
+  identity: {
+    portalName: string
+    tagline: string
+    taglineUpper: string
+    footerText: string
+    contactEmail: string
+    contactPhone: string
+  }
+  navigation: PortalNavItemConfig[]
+  sections: PortalSectionVisibilityConfig[]
+  logoStudio: PortalLogoStudioConfig
+  updated_at?: string
+}
+
+export const DEFAULT_PORTAL_NAV_ITEMS: PortalNavItemConfig[] = [
+  {
+    id: 'dashboard',
+    originalLabel: 'Central do Aluno',
+    label: 'Central do Aluno',
+    path: '/dashboard',
+    visible: true,
+    order: 1,
+  },
+  {
+    id: 'comunidade',
+    originalLabel: 'Comunidade',
+    label: 'Comunidade',
+    path: '/comunidade',
+    visible: true,
+    order: 2,
+  },
+  {
+    id: 'feed',
+    originalLabel: 'Feed',
+    label: 'Feed',
+    path: '/comunidade/feed',
+    visible: true,
+    order: 3,
+  },
+  {
+    id: 'sala-de-aula',
+    originalLabel: 'Sala de Aula',
+    label: 'Sala de Aula',
+    path: '/comunidade/sala-de-aula',
+    visible: true,
+    order: 4,
+  },
+  {
+    id: 'simulado',
+    originalLabel: 'Simulado & Quiz',
+    label: 'Simulado & Quiz',
+    path: '/comunidade/simulado',
+    visible: true,
+    order: 5,
+  },
+  {
+    id: 'eventos',
+    originalLabel: 'Eventos',
+    label: 'Eventos',
+    path: '/comunidade/eventos',
+    visible: true,
+    order: 6,
+  },
+  {
+    id: 'grupos',
+    originalLabel: 'Grupos',
+    label: 'Grupos de Estudo',
+    path: '/comunidade/grupos',
+    visible: true,
+    order: 7,
+  },
+  {
+    id: 'ranking',
+    originalLabel: 'Ranking & Recordes',
+    label: 'Ranking',
+    path: '/comunidade/ranking',
+    visible: true,
+    order: 8,
+  },
+  {
+    id: 'recompensas',
+    originalLabel: 'Recompensas',
+    label: 'Recompensas',
+    path: '/comunidade/recompensas',
+    visible: true,
+    order: 9,
+  },
+  {
+    id: 'certificados',
+    originalLabel: 'Certificados',
+    label: 'Certificados',
+    path: '/comunidade/certificados',
+    visible: true,
+    order: 10,
+  },
+  {
+    id: 'materiais',
+    originalLabel: 'Materiais',
+    label: 'Materiais',
+    path: '/comunidade/materiais',
+    visible: true,
+    order: 11,
+  },
+]
+
+export const DEFAULT_PORTAL_SECTIONS: PortalSectionVisibilityConfig[] = [
+  {
+    id: 'feed',
+    title: 'Feed da Comunidade',
+    description: 'Publicações, postagens e interações',
+    visible: true,
+  },
+  {
+    id: 'eventos',
+    title: 'Workshops e Lives',
+    description: 'Programação de eventos e encontros ao vivo',
+    visible: true,
+  },
+  {
+    id: 'grupos',
+    title: 'Grupos de Estudo',
+    description: 'Canais temáticos e colaboração entre alunos',
+    visible: true,
+  },
+  {
+    id: 'ranking',
+    title: 'Ranking de XP & Recordes',
+    description: 'Quadro de líderes e ofensivas da semana',
+    visible: true,
+  },
+  {
+    id: 'recompensas',
+    title: 'Loja de Recompensas',
+    description: 'Resgate de prêmios por pontos de XP',
+    visible: true,
+  },
+  {
+    id: 'metas',
+    title: 'Metas Mensais',
+    description: 'Acompanhamento de metas pessoais de estudo',
+    visible: true,
+  },
+  {
+    id: 'materiais',
+    title: 'Downloads de Apoio',
+    description: 'Apostilas, PDFs e kits de aula',
+    visible: true,
+  },
+  {
+    id: 'simulados',
+    title: 'Simulados & Desafios',
+    description: 'Testes de fixação e quizzes com XP',
+    visible: true,
+  },
+]
+
+export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
+  appearance: {
+    accentColor: '#6B03ED',
+    colorTheme: 'padrao',
+    defaultThemeMode: 'system',
+    heroStyle: 'padrao',
+  },
+  identity: {
+    portalName: 'MudarCurso',
+    tagline: 'Descubra maneiras criativas de gerar renda.',
+    taglineUpper: 'DESCUBRA MANEIRAS CRIATIVAS DE GERAR RENDA.',
+    footerText: 'Portal MudarCurso · Educação que transforma e gera resultados práticos.',
+    contactEmail: 'oi@mudarcurso.com.br',
+    contactPhone: '(11) 98765-4321',
+  },
+  navigation: DEFAULT_PORTAL_NAV_ITEMS,
+  sections: DEFAULT_PORTAL_SECTIONS,
+  logoStudio: {
+    text: 'MUDARCURSO',
+    subtitle: 'Comunidade Oficial',
+    shape: 'circle',
+    primaryColor: '#6B03ED',
+    bgColor: '#0F0B1F',
+    textColor: '#FFFFFF',
+    fontFamily: 'Poppins',
+    iconType: 'sparkles',
+  },
+  updated_at: new Date().toISOString(),
+}
+
+const SETTING_KEY = 'portal_config'
+const LOCAL_STORAGE_KEY = 'mc_portal_global_config'
+let cachedPortalConfig: PortalGlobalConfig | null = null
+
+export function applyPortalConfigToDom(config: PortalGlobalConfig) {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+
+  if (config.appearance?.accentColor) {
+    root.style.setProperty('--primary-portal-accent', config.appearance.accentColor)
+    root.style.setProperty('--accent-from', config.appearance.accentColor)
+  }
+
+  if (config.appearance?.colorTheme) {
+    applyColorTheme(config.appearance.colorTheme)
+  }
+}
+
+export async function getPortalConfig(): Promise<PortalGlobalConfig> {
+  if (cachedPortalConfig) {
+    return cachedPortalConfig
+  }
+
+  // Tenta ler localmente para resposta rápida
+  if (typeof window !== 'undefined') {
+    try {
+      const local = localStorage.getItem(LOCAL_STORAGE_KEY)
+      if (local) {
+        cachedPortalConfig = { ...DEFAULT_PORTAL_CONFIG, ...JSON.parse(local) }
+        applyPortalConfigToDom(cachedPortalConfig!)
+      }
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = "${SETTING_KEY}"`, { requestKey: null })
+
+    if (record?.value_text) {
+      const parsed = JSON.parse(record.value_text) as Partial<PortalGlobalConfig>
+      const merged: PortalGlobalConfig = {
+        ...DEFAULT_PORTAL_CONFIG,
+        ...parsed,
+        appearance: {
+          ...DEFAULT_PORTAL_CONFIG.appearance,
+          ...(parsed.appearance || {}),
+        },
+        identity: {
+          ...DEFAULT_PORTAL_CONFIG.identity,
+          ...(parsed.identity || {}),
+        },
+        navigation:
+          Array.isArray(parsed.navigation) && parsed.navigation.length > 0
+            ? parsed.navigation
+            : DEFAULT_PORTAL_NAV_ITEMS,
+        sections:
+          Array.isArray(parsed.sections) && parsed.sections.length > 0
+            ? parsed.sections
+            : DEFAULT_PORTAL_SECTIONS,
+        logoStudio: {
+          ...DEFAULT_PORTAL_CONFIG.logoStudio,
+          ...(parsed.logoStudio || {}),
+        },
+      }
+
+      cachedPortalConfig = merged
+      applyPortalConfigToDom(merged)
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged))
+      } catch {
+        /* ignore */
+      }
+      return merged
+    }
+  } catch (err: any) {
+    if (err?.status !== 404) {
+      console.warn('[portalConfigService] Erro ao carregar portal_config:', err)
+    }
+  }
+
+  if (!cachedPortalConfig) {
+    cachedPortalConfig = DEFAULT_PORTAL_CONFIG
+    applyPortalConfigToDom(cachedPortalConfig)
+  }
+
+  return cachedPortalConfig
+}
+
+export async function savePortalConfig(
+  config: PortalGlobalConfig,
+): Promise<{ success: boolean; persistedInCloud: boolean }> {
+  const merged: PortalGlobalConfig = {
+    ...config,
+    updated_at: new Date().toISOString(),
+  }
+
+  cachedPortalConfig = merged
+  applyPortalConfigToDom(merged)
+
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged))
+      window.dispatchEvent(new CustomEvent('portalConfigUpdated', { detail: merged }))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const payload = {
+    key: SETTING_KEY,
+    value_text: JSON.stringify(merged),
+    description: 'Configuração Avançada de Personalização do Portal (Admin Master)',
+  }
+
+  try {
+    const existing = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = "${SETTING_KEY}"`, { requestKey: null })
+
+    await pb.collection('app_settings').update(existing.id, payload, { requestKey: null })
+    return { success: true, persistedInCloud: true }
+  } catch (err: any) {
+    if (err?.status === 404) {
+      try {
+        await pb.collection('app_settings').create(payload, { requestKey: null })
+        return { success: true, persistedInCloud: true }
+      } catch (createErr) {
+        console.warn('Erro ao criar portal_config:', createErr)
+        return { success: true, persistedInCloud: false }
+      }
+    }
+    console.warn('Erro ao salvar portal_config:', err)
+    return { success: true, persistedInCloud: false }
+  }
+}

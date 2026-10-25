@@ -29,7 +29,36 @@ import { toast } from 'sonner'
 import { AdvancedIntegrationsSection } from '@/components/community/AdvancedIntegrationsSection'
 import { MemberAvatar } from '@/components/community/CommunityUI'
 import { SuriIntegrationSettingsPanel } from '@/components/admin/SuriIntegrationSettingsPanel'
+import { EdicaoAvancadaPortalModal } from '@/components/admin/EdicaoAvancadaPortalModal'
+import { EdicaoAvancadaCentralModal } from '@/components/central/EdicaoAvancadaCentralModal'
+import { EdicaoAvancadaPlaybookModal } from '@/components/classroom/EdicaoAvancadaPlaybookModal'
+import { EdicaoAvancadaMagicAuthorModal } from '@/components/classroom/EdicaoAvancadaMagicAuthorModal'
+import { EdicaoAvancadaPainelComunidadeModal } from '@/components/community/EdicaoAvancadaPainelComunidadeModal'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
+import {
+  getPlaybookPanelConfig,
+  DEFAULT_PLAYBOOK_PANEL_CONFIG,
+} from '@/services/playbookConfigService'
+import {
+  getMagicAuthorAdvancedConfig,
+  DEFAULT_MAGIC_AUTHOR_ADVANCED_CONFIG,
+} from '@/services/magicAuthorConfigService'
+import {
+  getCommunityPanelConfig,
+  saveCommunityPanelConfig,
+  DEFAULT_COMMUNITY_PANEL_CONFIG,
+} from '@/services/communityPanelService'
+import {
+  Sliders,
+  Sparkles as SparklesIcon,
+  Bot,
+  Layers,
+  Shield,
+  Palette as PaletteIcon,
+  Printer,
+  ChevronRight,
+  BookOpen,
+} from 'lucide-react'
 import { ThemeCustomizer } from '@/components/common/ThemeCustomizer'
 
 import { Button } from '@/components/ui/button'
@@ -133,13 +162,38 @@ export default function Configuracoes() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [savingAvatar, setSavingAvatar] = useState(false)
 
+  // Modais de Edição Avançada do Portal & Atalhos Master
+  const [portalModalOpen, setPortalModalOpen] = useState(false)
+  const [centralModalOpen, setCentralModalOpen] = useState(false)
+  const [playbookModalOpen, setPlaybookModalOpen] = useState(false)
+  const [magicAuthorModalOpen, setMagicAuthorModalOpen] = useState(false)
+  const [comunidadePainelModalOpen, setComunidadePainelModalOpen] = useState(false)
+
+  // Estados dos configs para os modais existentes
+  const [playbookConfig, setPlaybookConfig] = useState(DEFAULT_PLAYBOOK_PANEL_CONFIG)
+  const [magicAuthorConfig, setMagicAuthorConfig] = useState(DEFAULT_MAGIC_AUTHOR_ADVANCED_CONFIG)
+  const [comunidadePainelConfig, setComunidadePainelConfig] = useState(
+    DEFAULT_COMMUNITY_PANEL_CONFIG,
+  )
+
   // Acessibilidade: Esquema de Cores e Tamanho de Fonte
   const [colorTheme, setColorTheme] = useState<ColorThemeKey>(() => getStoredColorTheme())
   const [fontSize, setFontSize] = useState<FontSizeKey>(() => getStoredFontSize())
 
   useEffect(() => {
     setPushEnabled(isPushEnabledByUser())
-  }, [])
+    if (user?.role === 'admin_master') {
+      getPlaybookPanelConfig()
+        .then(setPlaybookConfig)
+        .catch(() => {})
+      getMagicAuthorAdvancedConfig()
+        .then(setMagicAuthorConfig)
+        .catch(() => {})
+      getCommunityPanelConfig()
+        .then(setComunidadePainelConfig)
+        .catch(() => {})
+    }
+  }, [user?.role])
 
   useEffect(() => {
     if (user?.phone) {
@@ -970,6 +1024,171 @@ export default function Configuracoes() {
               </div>
             </div>
           </Surface>
+          {/* BLOCO EXCLUSIVO: EDIÇÃO AVANÇADA DO PORTAL & HUB DE CONFIGURAÇÃO (ADMIN MASTER) */}
+          {user?.role === 'admin_master' && (
+            <Surface
+              id="edicao-avancada-portal"
+              className="settings-card settings-wide border-2 border-purple-500/40 bg-gradient-to-br from-purple-50/50 via-background to-violet-50/30 dark:from-purple-950/20 dark:via-background dark:to-violet-950/20 shadow-md"
+            >
+              <div className="settings-title">
+                <Sliders className="text-purple-600 dark:text-purple-400" />
+                <div className="flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-black text-foreground">
+                      Edição Avançada do Portal & Personalização Master
+                    </h2>
+                    <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-purple-600 text-white shadow-xs">
+                      Admin Master
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Personalize as cores mestras, tipografia, estúdio de criação de logos com
+                    download SVG/PNG, materiais impressos oficiais e visibilidade das seções em
+                    tempo real para todo o portal.
+                  </p>
+                </div>
+                <Button
+                  onClick={() => setPortalModalOpen(true)}
+                  className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs gap-1.5 shadow-sm shrink-0"
+                >
+                  <Sliders className="w-3.5 h-3.5" />
+                  Abrir Edição Avançada do Portal
+                </Button>
+              </div>
+
+              {/* Grid de recursos da Edição Avançada do Portal */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 mt-3 border-t border-purple-200/50 dark:border-purple-900/40">
+                <div className="p-3 rounded-xl border bg-card/80 hover:bg-muted/40 transition-all flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                      <PaletteIcon className="w-4 h-4 text-purple-600" />
+                      Cores & Identidade
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      Cor de destaque (#6B03ED), temas rápidos, nome de exibição e textos oficiais
+                      de rodapé.
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPortalModalOpen(true)}
+                    className="text-xs font-semibold text-purple-600 dark:text-purple-400 mt-2 p-0 h-auto justify-start"
+                  >
+                    Personalizar <ChevronRight className="w-3 h-3 ml-0.5" />
+                  </Button>
+                </div>
+
+                <div className="p-3 rounded-xl border bg-card/80 hover:bg-muted/40 transition-all flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                      <SparklesIcon className="w-4 h-4 text-pink-600" />
+                      Estúdio de Logos
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      Criação de marcas, monogramas e tipografias oficiais. Baixe em PNG e SVG ou
+                      aplique no portal.
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPortalModalOpen(true)}
+                    className="text-xs font-semibold text-pink-600 dark:text-pink-400 mt-2 p-0 h-auto justify-start"
+                  >
+                    Criar Logo <ChevronRight className="w-3 h-3 ml-0.5" />
+                  </Button>
+                </div>
+
+                <div className="p-3 rounded-xl border bg-card/80 hover:bg-muted/40 transition-all flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                      <Printer className="w-4 h-4 text-indigo-600" />
+                      Materiais Impressos
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      Certificados, panfletos, cartões e cartazes com a identidade gerada prontos
+                      para impressão/PDF.
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPortalModalOpen(true)}
+                    className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-2 p-0 h-auto justify-start"
+                  >
+                    Gerar Materiais <ChevronRight className="w-3 h-3 ml-0.5" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Hub Centralizador de Configurações Existentes (Central, Permissões, Playbook, MagicAuthor) */}
+              <div className="pt-4 mt-4 border-t border-purple-200/50 dark:border-purple-900/40">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 text-purple-600" />
+                  Configurar Todo o Portal · Atalhos & Painéis do Admin Master
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setCentralModalOpen(true)}
+                    className="p-2.5 rounded-xl border bg-card hover:border-purple-500/40 hover:bg-purple-50/20 dark:hover:bg-purple-950/20 text-left transition-all"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                      <SparklesIcon className="w-3.5 h-3.5 text-pink-500" />
+                      Edição Central
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">
+                      Newsletter, hero e destaques
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setComunidadePainelModalOpen(true)}
+                    className="p-2.5 rounded-xl border bg-card hover:border-purple-500/40 hover:bg-purple-50/20 dark:hover:bg-purple-950/20 text-left transition-all"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                      <Layers className="w-3.5 h-3.5 text-violet-500" />
+                      Painel Comunidade
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">
+                      Blocos, colunas e visibilidade
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPlaybookModalOpen(true)}
+                    className="p-2.5 rounded-xl border bg-card hover:border-purple-500/40 hover:bg-purple-50/20 dark:hover:bg-purple-950/20 text-left transition-all"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                      <BookOpen className="w-3.5 h-3.5 text-indigo-500" />
+                      Edição Playbook
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">
+                      Método 5 etapas e regras
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMagicAuthorModalOpen(true)}
+                    className="p-2.5 rounded-xl border bg-card hover:border-purple-500/40 hover:bg-purple-50/20 dark:hover:bg-purple-950/20 text-left transition-all"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                      <Bot className="w-3.5 h-3.5 text-purple-600" />
+                      MagicAuthor IA
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">
+                      Motor de IA e presets oficiais
+                    </p>
+                  </button>
+                </div>
+              </div>
+            </Surface>
+          )}
+
           {(user?.role === 'admin_master' || user?.role === 'admin') && (
             <Surface
               id="suri-whatsapp"
@@ -1048,6 +1267,40 @@ export default function Configuracoes() {
           {saving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}Salvar alterações
         </Button>
       </div>
+
+      {/* MODAL 1: EDIÇÃO AVANÇADA DO PORTAL */}
+      <EdicaoAvancadaPortalModal open={portalModalOpen} onOpenChange={setPortalModalOpen} />
+
+      {/* MODAL 2: EDIÇÃO AVANÇADA DA CENTRAL */}
+      <EdicaoAvancadaCentralModal open={centralModalOpen} onOpenChange={setCentralModalOpen} />
+
+      {/* MODAL 3: EDIÇÃO AVANÇADA DO PLAYBOOK */}
+      <EdicaoAvancadaPlaybookModal
+        open={playbookModalOpen}
+        onOpenChange={setPlaybookModalOpen}
+        config={playbookConfig}
+        onConfigSaved={(c) => setPlaybookConfig(c)}
+      />
+
+      {/* MODAL 4: EDIÇÃO AVANÇADA DO MAGIC AUTHOR */}
+      <EdicaoAvancadaMagicAuthorModal
+        open={magicAuthorModalOpen}
+        onOpenChange={setMagicAuthorModalOpen}
+        config={magicAuthorConfig}
+        onConfigSaved={(c) => setMagicAuthorConfig(c)}
+      />
+
+      {/* MODAL 5: EDIÇÃO AVANÇADA DO PAINEL DA COMUNIDADE */}
+      <EdicaoAvancadaPainelComunidadeModal
+        open={comunidadePainelModalOpen}
+        onOpenChange={setComunidadePainelModalOpen}
+        config={comunidadePainelConfig}
+        onSave={async (c) => {
+          const res = await saveCommunityPanelConfig(c)
+          if (res) setComunidadePainelConfig(c)
+          return res
+        }}
+      />
     </div>
   )
 }

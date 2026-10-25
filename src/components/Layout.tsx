@@ -75,6 +75,7 @@ import { MemberAvatar } from './community/CommunityUI'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 import { AccessibilityQuickControl } from '@/components/common/AccessibilityQuickControl'
 import { getStoredMenuLayout, type MenuLayoutPreference } from '@/services/portfolio'
+import { usePortalConfig } from '@/hooks/usePortalConfig'
 
 type NavItem = {
   label: string
@@ -128,6 +129,7 @@ export default function Layout() {
   const { isDark: dark, toggleTheme } = usePortalTheme()
   const [menuLayout, setMenuLayout] = useState<MenuLayoutPreference>(getStoredMenuLayout)
   const [convidarModalOpen, setConvidarModalOpen] = useState(false)
+  const { config: portalGlobalConfig } = usePortalConfig()
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [fabOpen, setFabOpen] = useState(false)
@@ -375,18 +377,23 @@ export default function Layout() {
           {/* Navegação Desktop completa (>1024px) */}
           <nav className="desktop-nav" aria-label="Navegação principal">
             {navItems.map((item) => {
+              // Verifica se o item foi renomeado ou ocultado pelo Admin Master em portal_config
+              const customNav = portalGlobalConfig?.navigation?.find((n) => n.path === item.path)
+              if (customNav && customNav.visible === false) return null
+              const displayLabel = customNav?.label || item.label
+
               const Icon = item.icon
               const active = !item.external && matchesPath(location.pathname, item.path, item.exact)
               const className = cn('nav-pill', active && 'active')
               return item.external ? (
                 <a key={item.label} href={item.path} className={className}>
                   <Icon />
-                  {item.label}
+                  {displayLabel}
                 </a>
               ) : (
                 <Link key={item.label} to={item.path} className={className}>
                   <Icon />
-                  {item.label}
+                  {displayLabel}
                 </Link>
               )
             })}
@@ -939,19 +946,21 @@ export default function Layout() {
             </Link>
             <div className="flex items-center gap-2 pl-2 border-l border-violet-200 dark:border-[#38316c] font-semibold text-[11px]">
               <span className="font-display font-black text-foreground tracking-tight">
-                MUDARCURSO
+                {portalGlobalConfig?.identity?.portalName || BRAND_INFO.name}
               </span>
               <span>·</span>
               <span className="text-[#C4B5FD] font-medium hidden sm:inline">
-                {BRAND_INFO.tagline}
+                {portalGlobalConfig?.identity?.footerText ||
+                  portalGlobalConfig?.identity?.tagline ||
+                  BRAND_INFO.tagline}
               </span>
               <span className="hidden sm:inline">·</span>
               <a
-                href={`mailto:${BRAND_INFO.contactEmail}`}
+                href={`mailto:${portalGlobalConfig?.identity?.contactEmail || BRAND_INFO.contactEmail}`}
                 className="inline-flex items-center gap-1 font-bold text-[#7C3AED] dark:text-[#C4B5FD] hover:underline"
               >
                 <Mail className="h-3 w-3" />
-                {BRAND_INFO.contactEmail}
+                {portalGlobalConfig?.identity?.contactEmail || BRAND_INFO.contactEmail}
               </a>
             </div>
           </div>
