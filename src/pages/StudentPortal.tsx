@@ -69,6 +69,7 @@ import {
   type StudentWidgetVisibility,
 } from '@/services/studentPortal'
 import StudentJourneyTab from '@/components/student/StudentJourneyTab'
+import { StudentPerformanceDashboard } from '@/components/student/StudentPerformanceDashboard'
 
 const SIDEBAR_ITEMS = [
   { id: 'sala-do-aluno', label: 'Sala do aluno', icon: Layers, path: '/aluno', active: true },
@@ -488,6 +489,7 @@ export default function StudentPortal() {
         <div className="mt-6 flex border-b border-violet-100 dark:border-zinc-800 gap-6 overflow-x-auto">
           {[
             { id: 'sala-do-aluno', label: 'Sala do aluno' },
+            { id: 'desempenho', label: 'Meu Desempenho' },
             { id: 'jornada', label: 'Minha Jornada' },
             { id: 'playbook', label: 'Playbook' },
             { id: 'minha-atividade', label: 'Minha Atividade' },
@@ -508,12 +510,21 @@ export default function StudentPortal() {
         </div>
 
         {/* CONTEÚDO DA ABA SELECIONADA */}
-        {currentTab === 'jornada' ? (
+        {currentTab === 'desempenho' ? (
+          <div className="mt-8">
+            <StudentPerformanceDashboard />
+          </div>
+        ) : currentTab === 'jornada' ? (
           <div className="mt-8">
             <StudentJourneyTab />
           </div>
         ) : (
           <>
+            {/* SEÇÃO "MEU DESEMPENHO" RESUMIDA / COMPLETA INTEGRADA NA SALA DO ALUNO */}
+            <section className="mt-8">
+              <StudentPerformanceDashboard />
+            </section>
+
             {/* SEÇÃO "MEUS ATALHOS" (CONTADOR) COM "PERSONALIZAR" E CARDS DUPLA-SETA */}
             <section className="mt-8">
               <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">

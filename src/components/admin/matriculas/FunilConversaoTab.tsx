@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import { FunilLeadsKanban } from '@/components/admin/matriculas/FunilLeadsKanban'
+import { FunnelHistoryModal } from '@/components/admin/matriculas/FunnelHistoryModal'
 
 interface FunnelData {
   visitantes: number
@@ -42,6 +43,7 @@ interface FunilConversaoTabProps {
 
 export function FunilConversaoTab({ onOpenNovoLead, onConvertLead }: FunilConversaoTabProps = {}) {
   const [activeSubTab, setActiveSubTab] = useState<'pipeline' | 'metricas'>('pipeline')
+  const [historyModalOpen, setHistoryModalOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [periodDays, setPeriodDays] = useState<7 | 30 | 90>(30)
   const [data, setData] = useState<FunnelData>({
@@ -257,12 +259,24 @@ export function FunilConversaoTab({ onOpenNovoLead, onConvertLead }: FunilConver
             </TabsTrigger>
           </TabsList>
 
-          <Badge
-            variant="outline"
-            className="border-violet-200 text-violet-700 dark:border-violet-800 dark:text-violet-300 text-[11px] font-black self-start sm:self-auto"
-          >
-            Filtros Dinâmicos em Memória
-          </Badge>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setHistoryModalOpen(true)}
+              className="rounded-2xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
+            >
+              <TrendingUp className="h-3.5 w-3.5" />
+              Histórico (30 dias)
+            </Button>
+            <Badge
+              variant="outline"
+              className="border-violet-200 text-violet-700 dark:border-violet-800 dark:text-violet-300 text-[11px] font-black hidden sm:inline-flex"
+            >
+              Filtros Dinâmicos em Memória
+            </Badge>
+          </div>
         </div>
 
         {/* 1. ABA PIPELINE: O Funil de Leads Kanban com a Barra Completa de Filtros */}
@@ -622,6 +636,8 @@ export function FunilConversaoTab({ onOpenNovoLead, onConvertLead }: FunilConver
           </Surface>
         </TabsContent>
       </Tabs>
+      {/* Modal de Histórico de Métricas do Funil */}
+      <FunnelHistoryModal open={historyModalOpen} onOpenChange={setHistoryModalOpen} />
     </div>
   )
 }

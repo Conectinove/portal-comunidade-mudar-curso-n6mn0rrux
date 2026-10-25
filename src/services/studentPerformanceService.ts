@@ -1,0 +1,399 @@
+import pb from '@/lib/pocketbase/client'
+
+export interface WeekLessonItem {
+  id: string
+  title: string
+  className: string
+  classId: string
+  date: string
+  status: 'agendada' | 'em_andamento' | 'concluida'
+  attendanceStatus?: 'present' | 'absent' | 'late' | 'pendente'
+  recordingUrl?: string
+}
+
+export interface StudentGoalSummary {
+  id: string
+  title: string
+  status: string
+  category?: string
+  evidence_status?: string
+  evidence_text?: string
+  evidence_url?: string
+}
+
+export interface StudentPerformanceData {
+  // Frequência
+  attendanceRate: number | null // null se não houver registros
+  presentCount: number
+  absentCount: number
+  lateCount: number
+  totalAttendanceRecords: number
+
+  // Aulas concluídas vs planejadas
+  completedLessonsCount: number
+  totalLessonsCount: number
+
+  // Gamificação / XP / Ranking
+  xpTotal: number | null
+  xpMonth: number | null
+  rankingPosition: number | null
+  streak: number | null
+
+  // Metas da jornada
+  totalGoals: number
+  completedGoals: number
+  goals: StudentGoalSummary[]
+
+  // Simulados
+  quizAttemptsCount: number
+  quizAverageScore: number | null
+  quizBestScore: number | null
+
+  // Badges
+  earnedBadgesCount: number
+  badges: Array<{ id: string; name: string; icon?: string; color?: string; earned_at?: string }>
+
+  // NPS
+  lastNpsScore: number | null
+  lastNpsDate: string | null
+
+  // Aulas da semana
+  weekLessons: WeekLessonItem[]
+}
+
+export async function getStudentPerformance(studentId: string): Promise<StudentPerformanceData> {
+  const result: StudentPerformanceData = {
+    attendanceRate: null,
+    presentCount: 0,
+    absentCount: 0,
+    lateCount: 0,
+    totalAttendanceRecords: 0,
+    completedLessonsCount: 0,
+    totalLessonsCount: 0,
+    xpTotal: null,
+    xpMonth: null,
+    rankingPosition: null,
+    streak: null,
+    totalGoals: 0,
+    completedGoals: 0,
+    goals: [],
+    quizAttemptsCount: 0,
+    quizAverageScore: null,
+    quizBestScore: null,
+    earnedBadgesCount: 0,
+    badges: [],
+    lastNpsScore: null,
+    lastNpsDate: null,
+    weekLessons: [],
+  }
+
+  if (!studentId) return result
+
+  try {
+    // 1. Dados do Usuário (XP, Streak)
+    const userPromise = pb
+      .collection('users')
+      .getOne(studentId)
+      .then((u: any) => {
+        result.xpTotal = u.xp_total !== undefined && u.xp_total !== null ? Number(u.xp_total) : null
+        result.xpMonth = u.xp_month !== undefined && u.xp_month !== null ? Number(u.xp_month) : null
+        result.streak = u.streak !== undefined && u.streak !== null ? Number(u.streak) : null
+      })
+      .catch(() => {})
+
+    // 2. Posição no Ranking (ordenar por -xp_total)
+    const rankingPromise = pb
+      .collection('users')
+      .getList(1, 100, {
+        sort: '-xp_total',
+        filter: 'disabled = false',
+        fields: 'id,xp_total',
+      })
+      .then((res) => {
+        const idx = res.items.findIndex((item) => item.id === studentId)
+        if (idx !== -1) {
+          result.rankingPosition = idx + 1
+        }
+      })
+      .catch(() => {})
+
+    // 3. Matrículas do aluno para encontrar as turmas
+    const enrollmentsPromise = pb
+      .collection('enrollments')
+      .getFullList({
+        filter: `student = "${studentId}"`,
+      })
+      .catch(() => [] as any[])
+
+    // 4. Presença do aluno (attendance_records)
+    const attendancePromise = pb
+      .collection('attendance_records')
+      .getFullList({
+        filter: `user = "${studentId}"`,
+        sort: '-date',
+      })
+      .catch(() => [] as any[])
+
+    // 5. Metas (monthly_goals e student_goals)
+    const monthlyGoalsPromise = pb
+      .collection('monthly_goals')
+      .getFullList({
+        filter: `user = "${studentId}"`,
+        sort: '-created',
+      })
+      .catch(() => [] as any[])
+
+    const studentGoalsPromise = pb
+      .collection('student_goals')
+      .getFullList({
+        filter: `student = "${studentId}"`,
+        sort: '-created',
+      })
+      .catch(() => [] as any[])
+
+    // 6. Simulados (quiz_attempts)
+    const quizPromise = pb
+      .collection('quiz_attempts')
+      .getFullList({
+        filter: `user = "${studentId}"`,
+        sort: '-created',
+      })
+      .catch(() => [] as any[])
+
+    // 7. Badges conquistados (user_badges)
+    const badgesPromise = pb
+      .collection('user_badges')
+      .getFullList({
+        filter: `user = "${studentId}"`,
+        expand: 'badge',
+        sort: '-earned_at,-created',
+      })
+      .catch(() => [] as any[])
+
+    // 8. Último NPS respondido
+    const npsPromise = pb
+      .collection('nps_responses')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+        sort: '-created',
+      })
+      .catch(() => ({ items: [] as any[] }))
+
+    // 9. Progresso de aulas (lesson_progress)
+    const lessonProgressPromise = pb
+      .collection('lesson_progress')
+      .getFullList({
+        filter: `user = "${studentId}" && status = "concluida"`,
+      })
+      .catch(() => [] as any[])
+
+    const [
+      ,
+      ,
+      enrollments,
+      attendances,
+      mGoals,
+      sGoals,
+      quizzes,
+      userBadges,
+      npsRes,
+      progressList,
+    ] = await Promise.all([
+      userPromise,
+      rankingPromise,
+      enrollmentsPromise,
+      attendancePromise,
+      monthlyGoalsPromise,
+      studentGoalsPromise,
+      quizPromise,
+      badgesPromise,
+      npsPromise,
+      lessonProgressPromise,
+    ])
+
+    // Calcular Frequência
+    if (attendances && attendances.length > 0) {
+      result.totalAttendanceRecords = attendances.length
+      let present = 0
+      let absent = 0
+      let late = 0
+
+      for (const att of attendances) {
+        if (att.status === 'present') present++
+        else if (att.status === 'absent') absent++
+        else if (att.status === 'late') late++
+      }
+
+      result.presentCount = present
+      result.absentCount = absent
+      result.lateCount = late
+
+      // Presença considera presentes + atrasados como comparecimento, ou somente presentes
+      result.attendanceRate = Math.round(((present + late * 0.5) / attendances.length) * 100)
+    }
+
+    // Aulas concluídas
+    result.completedLessonsCount = progressList ? progressList.length : 0
+
+    // Metas da jornada
+    const allGoals: StudentGoalSummary[] = []
+    for (const g of mGoals) {
+      allGoals.push({
+        id: g.id,
+        title: g.title,
+        status: g.completed ? 'concluida' : 'em_andamento',
+        category: g.category,
+        evidence_status: g.evidence_status,
+        evidence_text: g.evidence_text,
+        evidence_url: g.evidence_url,
+      })
+    }
+    for (const sg of sGoals) {
+      allGoals.push({
+        id: sg.id,
+        title: sg.description || sg.title || 'Meta de estudos',
+        status: sg.status || 'planejada',
+        category: sg.type,
+        evidence_text: sg.evidence_text,
+        evidence_url: sg.evidence_url,
+      })
+    }
+    result.totalGoals = allGoals.length
+    result.completedGoals = allGoals.filter(
+      (g) => g.status === 'concluida' || g.status === 'validada',
+    ).length
+    result.goals = allGoals
+
+    // Simulados
+    if (quizzes && quizzes.length > 0) {
+      result.quizAttemptsCount = quizzes.length
+      let sum = 0
+      let maxScore = -1
+
+      for (const q of quizzes) {
+        const perc = Number(q.percentage ?? q.score ?? 0)
+        sum += perc
+        if (perc > maxScore) maxScore = perc
+      }
+
+      result.quizAverageScore = Math.round(sum / quizzes.length)
+      result.quizBestScore = maxScore >= 0 ? maxScore : null
+    }
+
+    // Badges
+    if (userBadges && userBadges.length > 0) {
+      result.earnedBadgesCount = userBadges.length
+      result.badges = userBadges.map((ub: any) => {
+        const b = ub.expand?.badge
+        return {
+          id: ub.id,
+          name: b?.nome || b?.label || 'Badge Conquistado',
+          icon: b?.icon || '🏆',
+          color: b?.color || '#8b5cf6',
+          earned_at: ub.earned_at || ub.created,
+        }
+      })
+    }
+
+    // NPS
+    if (npsRes && npsRes.items && npsRes.items.length > 0) {
+      const last = npsRes.items[0]
+      result.lastNpsScore = Number(last.score)
+      result.lastNpsDate = last.created ? last.created.slice(0, 10) : null
+    }
+
+    // Buscar Aulas da Semana das turmas do aluno
+    const classIds = Array.from(
+      new Set(
+        enrollments
+          .map((e: any) => e.class)
+          .filter((cId: any) => typeof cId === 'string' && cId.length > 0),
+      ),
+    ) as string[]
+
+    if (classIds.length > 0) {
+      // Buscar turmas para pegar o nome
+      const classesMap: Record<string, string> = {}
+      for (const cId of classIds) {
+        try {
+          const cRec = await pb.collection('course_classes').getOne(cId)
+          classesMap[cId] = cRec.name || 'Turma'
+        } catch {
+          /* intentionally ignored */
+        }
+      }
+
+      // Buscar class_lessons dessas turmas
+      // Calcular intervalo da semana atual (segunda a domingo)
+      const nowD = new Date()
+      const currentDay = nowD.getDay() // 0 = domingo
+      const diffToMonday = (currentDay + 6) % 7
+      const monday = new Date(nowD)
+      monday.setDate(nowD.getDate() - diffToMonday)
+      monday.setHours(0, 0, 0, 0)
+
+      const sunday = new Date(monday)
+      sunday.setDate(monday.getDate() + 6)
+      sunday.setHours(23, 59, 59, 999)
+
+      const mondayIso = monday.toISOString()
+      const sundayIso = sunday.toISOString()
+
+      let allClassLessons: any[] = []
+      for (const cId of classIds.slice(0, 5)) {
+        try {
+          const lList = await pb.collection('class_lessons').getFullList({
+            filter: `class = "${cId}"`,
+            sort: 'scheduled_date,order',
+          })
+          allClassLessons = allClassLessons.concat(lList)
+        } catch {
+          /* intentionally ignored */
+        }
+      }
+
+      result.totalLessonsCount = allClassLessons.length
+
+      // Filtrar aulas próximas / da semana (ou as 5 mais recentes/próximas se não houver exata na semana)
+      const thisWeekList = allClassLessons.filter((l) => {
+        const dStr = l.scheduled_date || l.created
+        if (!dStr) return false
+        return dStr >= mondayIso && dStr <= sundayIso
+      })
+
+      const displayList = thisWeekList.length > 0 ? thisWeekList : allClassLessons.slice(0, 6)
+
+      result.weekLessons = displayList.map((lesson) => {
+        const lDate = (lesson.scheduled_date || lesson.created || '').slice(0, 10)
+
+        // Verificar status em attendance_records para esta aula/data
+        const matchAtt = attendances.find((a: any) => {
+          const aDate = (a.date || '').slice(0, 10)
+          return a.class === lesson.class && aDate === lDate
+        })
+
+        let attStatus: 'present' | 'absent' | 'late' | 'pendente' = 'pendente'
+        if (matchAtt) {
+          attStatus = matchAtt.status
+        } else if (lesson.status === 'concluida') {
+          attStatus = 'absent' // aula já concluída sem registro
+        }
+
+        return {
+          id: lesson.id,
+          title: lesson.title || 'Aula Regular',
+          className: classesMap[lesson.class] || 'Turma',
+          classId: lesson.class,
+          date: lDate,
+          status: lesson.status || 'agendada',
+          attendanceStatus: attStatus,
+          recordingUrl: lesson.recording_url || undefined,
+        }
+      })
+    }
+  } catch (err) {
+    console.warn('[studentPerformanceService] Erro ao carregar dados:', err)
+  }
+
+  return result
+}

@@ -44,6 +44,7 @@ import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import { listCrmLeads, updateCrmLead, createCrmLead, type CrmLead } from '@/services/crmService'
+import { FunnelHistoryModal } from '@/components/admin/matriculas/FunnelHistoryModal'
 
 export type FunnelStageId =
   | 'novo'
@@ -172,6 +173,7 @@ export function FunilLeadsKanban({
   const [filtroOrigem, setFiltroOrigem] = useState<string>('todas')
   const [filtroResponsavel, setFiltroResponsavel] = useState<string>('todos')
   const [buscaTexto, setBuscaTexto] = useState<string>('')
+  const [historyModalOpen, setHistoryModalOpen] = useState(false)
 
   // Carregar leads do banco com fallback
   const loadLeads = async () => {
@@ -459,6 +461,17 @@ export function FunilLeadsKanban({
                 R$ {totalValorFiltrado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
               </strong>
             </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setHistoryModalOpen(true)}
+              className="rounded-2xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
+            >
+              <TrendingUp className="h-3.5 w-3.5" />
+              Histórico
+            </Button>
 
             {onOpenNovoLead && (
               <Button
@@ -951,6 +964,8 @@ export function FunilLeadsKanban({
           })}
         </div>
       )}
+      {/* Modal de Histórico de Métricas do Funil */}
+      <FunnelHistoryModal open={historyModalOpen} onOpenChange={setHistoryModalOpen} />
     </div>
   )
 }

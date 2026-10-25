@@ -27,6 +27,126 @@ cronAdd('sla-classes-watcher', '*/15 * * * *', () => {
 
     const nowMs = Date.now()
     const staffTasksCol = $app.findCollectionByNameOrId('staff_tasks')
+    const notifCol = $app.findCollectionByNameOrId('notifications')
+
+    // Helper: verificar se aluno pode receber notificação segundo limites da Jornada (Spec §7)
+    // - Silêncio: 20h às 8h
+    // - Máx 2 notificações no dia
+    // - Máx 5 notificações nos últimos 7 dias
+    // - Não pausado
+    function canNotifyStudent(studentId) {
+      if (!studentId) return false
+      try {
+        const currentHour = new Date().getHours() // 0-23
+        let quietStart = 20
+        let quietEnd = 8
+        let maxDaily = 2
+        let pausedUntil = null
+
+        try {
+          const prefRecord = $app.findFirstRecordByFilter(
+            'notification_preferences',
+            'user = "' + studentId + '"',
+          )
+          if (prefRecord) {
+            const rawPrefs = prefRecord.get('preferences') || {}
+            if (rawPrefs.quiet_hours_start !== undefined)
+              quietStart = Number(rawPrefs.quiet_hours_start)
+            if (rawPrefs.quiet_hours_end !== undefined) quietEnd = Number(rawPrefs.quiet_hours_end)
+            if (rawPrefs.max_daily_promos !== undefined)
+              maxDaily = Number(rawPrefs.max_daily_promos)
+            if (rawPrefs.paused_until) pausedUntil = rawPrefs.paused_until
+            if (rawPrefs.portal_enabled === false) return false
+          }
+        } catch (_) {}
+
+        if (pausedUntil && new Date(pausedUntil).getTime() > nowMs) {
+          return false
+        }
+
+        const isQuietTime =
+          quietStart > quietEnd
+            ? currentHour >= quietStart || currentHour < quietEnd
+            : currentHour >= quietStart && currentHour < quietEnd
+        if (isQuietTime) {
+          return false
+        }
+
+        const todayPrefix = new Date().toISOString().slice(0, 10)
+        const sevenDaysAgoIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString()
+
+        let recentNotifs = []
+        try {
+          recentNotifs = $app.findRecordsByFilter(
+            'notifications',
+            'user = "' + studentId + '" && created >= "' + sevenDaysAgoIso + '"',
+            '-created',
+            20,
+            0,
+          )
+        } catch (_) {}
+
+        let sentToday = 0
+        for (let i = 0; i < recentNotifs.length; i++) {
+          const cStr = recentNotifs[i].getString('created') || ''
+          if (cStr.indexOf(todayPrefix) === 0) {
+            sentToday++
+          }
+        }
+
+        if (sentToday >= maxDaily) return false
+        if (recentNotifs.length >= 5) return false
+
+        return true
+      } catch (checkErr) {
+        console.warn(
+          '[sla-classes-watcher] Erro ao validar limites de notificação do aluno:',
+          checkErr,
+        )
+        return true
+      }
+    }
+
+    // Helper: notificar aluno na coleção `notifications` com deduplicação por turma+aula+aluno
+    function notifyStudentIfEligible(studentId, dedupSubstr, title, body) {
+      if (!studentId || !canNotifyStudent(studentId)) {
+        return false
+      }
+      try {
+        // Checar se já existe notificação com o mesmo dedupSubstr no body ou title
+        const existing = $app.findRecordsByFilter(
+          'notifications',
+          'user = "' +
+            studentId +
+            '" && (body ~ "' +
+            dedupSubstr +
+            '" || title ~ "' +
+            dedupSubstr +
+            '")',
+          '-created',
+          1,
+          0,
+        )
+        if (existing && existing.length > 0) {
+          return false
+        }
+
+        const notifRecord = new Record(notifCol, {
+          user: studentId,
+          title: title,
+          body: body + ' [ref:' + dedupSubstr + ']',
+          read: false,
+        })
+        $app.save(notifRecord)
+        console.log(
+          '[sla-classes-watcher] Notificação gravada para aluno ' + studentId + ': ' + title,
+        )
+        return true
+      } catch (err) {
+        console.warn('[sla-classes-watcher] Falha ao criar notificação para aluno:', err)
+        return false
+      }
+    }
 
     for (let c = 0; c < activeClasses.length; c++) {
       const cls = activeClasses[c]
@@ -114,7 +234,85 @@ cronAdd('sla-classes-watcher', '*/15 * * * *', () => {
               }
             }
 
-            // Se ainda assim não houver registro nenhum de chamada para essa aula/data
+            // 1. Notificar ALUNOS matriculados se a chamada estiver em aberto para eles
+            // Buscar alunos matriculados na turma
+            let classEnrollments = []
+            try {
+              classEnrollments = $app.findRecordsByFilter(
+                'enrollments',
+                'class = "' + classId + '"',
+                'created',
+                200,
+                0,
+              )
+            } catch (_) {}
+
+            for (let eIdx = 0; eIdx < classEnrollments.length; eIdx++) {
+              const enrolledStudentId = classEnrollments[eIdx].getString('student')
+              if (!enrolledStudentId) continue
+
+              // Checar se este aluno especificamente tem presença registrada nesta aula/data
+              let studentAtt = []
+              try {
+                studentAtt = $app.findRecordsByFilter(
+                  'attendance_records',
+                  'class = "' +
+                    classId +
+                    '" && user = "' +
+                    enrolledStudentId +
+                    '" && date >= "' +
+                    lessonDateStr +
+                    ' 00:00:00.000Z" && date <= "' +
+                    lessonDateStr +
+                    ' 23:59:59.999Z"',
+                  'created',
+                  1,
+                  0,
+                )
+              } catch (_) {}
+
+              // Se não achou na data programada, tentar na data de término
+              if (studentAtt.length === 0) {
+                const endedDateDay = endedAtStr.slice(0, 10)
+                if (endedDateDay !== lessonDateStr) {
+                  try {
+                    studentAtt = $app.findRecordsByFilter(
+                      'attendance_records',
+                      'class = "' +
+                        classId +
+                        '" && user = "' +
+                        enrolledStudentId +
+                        '" && date >= "' +
+                        endedDateDay +
+                        ' 00:00:00.000Z" && date <= "' +
+                        endedDateDay +
+                        ' 23:59:59.999Z"',
+                      'created',
+                      1,
+                      0,
+                    )
+                  } catch (_) {}
+                }
+              }
+
+              // Se o aluno ainda não tem registro de presença
+              if (studentAtt.length === 0) {
+                const dedupStudentKey =
+                  'sla_att_' + classId + '_' + lessonId + '_' + enrolledStudentId
+                notifyStudentIfEligible(
+                  enrolledStudentId,
+                  dedupStudentKey,
+                  '📋 Chamada em aberto: ' + lessonTitle,
+                  'A aula "' +
+                    lessonTitle +
+                    '" da sua turma "' +
+                    className +
+                    '" foi finalizada. Registre sua presença na sala de aula ou assista à gravação para manter sua frequência em dia!',
+                )
+              }
+            }
+
+            // 2. Notificação interna em staff_tasks para a equipe (mantido)
             if (records.length === 0) {
               const dedupKey = classId + '_' + lessonId + '_chamada'
 
@@ -244,8 +442,25 @@ cronAdd('sla-classes-watcher', '*/15 * * * *', () => {
 
               if (subHoursElapsed > slaFeedbackHours) {
                 const dedupKey = classId + '_' + subLessonId + '_feedback'
+                const studentId = sub.getString('user')
 
-                // Verificar se já existe tarefa com este dedup_key em staff_tasks
+                // 1. Notificar o ALUNO convidando a enviar atividade/comentário adicional ou acompanhar
+                if (studentId) {
+                  const dedupStudentFeedbackKey =
+                    'sla_feed_' + classId + '_' + subLessonId + '_' + studentId
+                  notifyStudentIfEligible(
+                    studentId,
+                    dedupStudentFeedbackKey,
+                    '✍️ Atualização da sua atividade: ' + className,
+                    'Sua atividade na turma "' +
+                      className +
+                      '" (Aula ' +
+                      subLessonId +
+                      ') está em análise pedagógica. Se desejar, revise seus comentários ou envie detalhes adicionais pela sala de aula!',
+                  )
+                }
+
+                // 2. Verificar se já existe tarefa com este dedup_key em staff_tasks (mantido para equipe)
                 let existingTasks = []
                 try {
                   existingTasks = $app.findRecordsByFilter(
@@ -264,7 +479,6 @@ cronAdd('sla-classes-watcher', '*/15 * * * *', () => {
 
                 if (existingTasks.length === 0) {
                   const dueDateIso = new Date(nowMs + 24 * 60 * 60 * 1000).toISOString()
-                  const studentId = sub.getString('user')
 
                   const task = new Record(staffTasksCol, {
                     title: 'SLA de Feedback estourado: ' + className + ' — Aula ' + subLessonId,
