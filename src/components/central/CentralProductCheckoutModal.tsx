@@ -11,8 +11,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/contexts/AuthContext'
-import { pb } from '@/lib/pocketbase/client'
-import { recordCentralPostEvent } from '@/services/centralAnalyticsService'
+import pb from '@/lib/pocketbase/client'
+import { trackCentralPostEvent } from '@/services/centralAnalyticsService'
 import {
   QrCode,
   CreditCard,
@@ -134,13 +134,17 @@ export function CentralProductCheckoutModal({
       const targetPostId = postId || product.postId
       if (targetPostId) {
         try {
-          await recordCentralPostEvent(targetPostId, 'product_click', {
-            product_title: product.title,
-            product_price: unitPrice,
-            quantity,
-            total_price: totalPrice,
-            method,
-            user_id: user?.id,
+          await trackCentralPostEvent({
+            postId: targetPostId,
+            eventType: 'product_click',
+            metadata: {
+              product_title: product.title,
+              product_price: unitPrice,
+              quantity,
+              total_price: totalPrice,
+              method,
+              user_id: user?.id,
+            },
           })
         } catch (eventErr) {
           console.warn('Falha silenciosa ao registrar evento de produto:', eventErr)

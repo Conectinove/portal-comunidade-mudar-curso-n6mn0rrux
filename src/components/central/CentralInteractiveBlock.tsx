@@ -556,26 +556,6 @@ export function CentralInteractiveBlock({
     )
   }
 
-  // Bloco 5: ETIQUETAS DE DINHEIRO (Money Tags)
-  if (block.type === 'money_tags') {
-    const value = block.meta?.value || 'R$ 197,00'
-    const plan = block.meta?.plan || 'Plano Anual'
-    return (
-      <div
-        onClick={onSelectBlock}
-        className={cn(
-          'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-xs font-bold my-1',
-          isSelected ? 'ring-2 ring-emerald-500' : '',
-        )}
-      >
-        <DollarSign className="h-3.5 w-3.5 text-emerald-600" />
-        <span>
-          {plan}: {value}
-        </span>
-      </div>
-    )
-  }
-
   // Bloco 6: MESA (Tabela)
   if (block.type === 'table') {
     return (

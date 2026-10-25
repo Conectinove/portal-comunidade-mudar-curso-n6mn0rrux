@@ -13,7 +13,7 @@ import {
   DollarSign,
   Package,
 } from 'lucide-react'
-import { recordCentralPostEvent } from '@/services/centralAnalyticsService'
+import { trackCentralPostEvent } from '@/services/centralAnalyticsService'
 import { CentralProductCheckoutModal, ProductCheckoutItem } from './CentralProductCheckoutModal'
 
 export interface MonetizationBlockData {
@@ -79,11 +79,15 @@ export function CentralMonetizationBlockRenderer({
       }
       if (postId) {
         try {
-          await recordCentralPostEvent(postId, 'ad_click', {
-            partner_name: partnerName,
-            target_url: targetUrl,
-            headline,
-            block_id: block.id,
+          await trackCentralPostEvent({
+            postId,
+            eventType: 'ad_click',
+            metadata: {
+              partner_name: partnerName,
+              target_url: targetUrl,
+              headline,
+              block_id: block.id,
+            },
           })
         } catch (err) {
           console.warn('Erro ao registrar clique de anúncio:', err)
