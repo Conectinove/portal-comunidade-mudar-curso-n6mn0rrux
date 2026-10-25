@@ -11,6 +11,20 @@ export interface CreateCreativeLeadInput {
   utm_campaign?: string
 }
 
+export interface CreativeLeadRecord {
+  id: string
+  nome: string
+  whatsapp: string
+  email?: string
+  material_interesse?: string
+  origem?: string
+  utm_source?: string
+  utm_medium?: string
+  utm_campaign?: string
+  created: string
+  updated?: string
+}
+
 export interface CreateCompanyRegistrationInput {
   tipo: 'empresa' | 'oportunidade' | 'embaixador' | 'parceria_institucional'
   nome_contato: string
@@ -20,6 +34,18 @@ export interface CreateCompanyRegistrationInput {
   cargo?: string
   cidade_uf?: string
   detalhes?: string
+}
+
+export async function listCreativeLeads(): Promise<CreativeLeadRecord[]> {
+  try {
+    const records = await pb.collection('creative_leads').getFullList<CreativeLeadRecord>({
+      sort: '-created',
+    })
+    return records
+  } catch (error) {
+    console.error('Erro ao listar creative leads:', error)
+    return []
+  }
 }
 
 export async function submitCreativeLead(data: CreateCreativeLeadInput) {

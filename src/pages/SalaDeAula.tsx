@@ -9,6 +9,7 @@ import {
   Share2,
   Upload,
   GraduationCap,
+  Star,
 } from 'lucide-react'
 import { toast } from 'sonner'
 

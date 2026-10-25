@@ -294,7 +294,6 @@ export const KNOWN_PORTAL_ROUTES: Omit<PageMetaItem, 'canonicalUrl' | 'hasOverri
     keywords:
       'indústrias criativas, carreiras criativas, design, audiovisual, games, tecnologia criativa, mudarcurso',
     isIndexed: true,
-    canonicalUrl: 'https://comunidade.mudarcurso.com.br/carreiras-criativas',
     h1Text: 'Descubra seu lugar nas Indústrias Criativas',
   },
   {
@@ -308,7 +307,6 @@ export const KNOWN_PORTAL_ROUTES: Omit<PageMetaItem, 'canonicalUrl' | 'hasOverri
     keywords:
       'profissões criativas, catálogo de carreiras, vagas criativas, salários, formação prática',
     isIndexed: true,
-    canonicalUrl: 'https://comunidade.mudarcurso.com.br/explorar-carreiras',
     h1Text: 'Explore Todas as Profissões Criativas',
   },
   {
@@ -1289,6 +1287,8 @@ Allow: /comunidade/ranking
 Allow: /comunidade/carreiras
 Allow: /comunidade/series
 Allow: /home
+Allow: /carreiras-criativas
+Allow: /explorar-carreiras
 Allow: /quiz-carreira
 Allow: /validar
 Allow: /typing-lab

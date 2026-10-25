@@ -44,6 +44,8 @@ import {
   LayoutTemplate,
   Layers,
   Trophy,
+  Compass,
+  Star,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
