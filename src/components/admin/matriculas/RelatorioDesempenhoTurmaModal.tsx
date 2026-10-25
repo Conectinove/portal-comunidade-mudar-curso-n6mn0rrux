@@ -88,6 +88,16 @@ interface SlaAdherence {
   feedbackComplianceRate: number
 }
 
+interface TurmaExpandedKpis {
+  avgCertificationsPerStudent: number
+  totalCertificationsInClass: number
+  studentsWithTypingGoalActive: number
+  studentsWithTypingGoalAchieved: number
+  totalStudentsWithGoals: number
+  classAvgCourseProgressPercent: number
+  totalFeedInteractionsInClass: number
+}
+
 export function RelatorioDesempenhoTurmaModal({
   open,
   onOpenChange,
@@ -132,6 +142,15 @@ export function RelatorioDesempenhoTurmaModal({
     submissionsReviewed: 0,
     submissionsTotal: 0,
     feedbackComplianceRate: 100,
+  })
+  const [expandedKpis, setExpandedKpis] = useState<TurmaExpandedKpis>({
+    avgCertificationsPerStudent: 0,
+    totalCertificationsInClass: 0,
+    studentsWithTypingGoalActive: 0,
+    studentsWithTypingGoalAchieved: 0,
+    totalStudentsWithGoals: 0,
+    classAvgCourseProgressPercent: 0,
+    totalFeedInteractionsInClass: 0,
   })
 
   // Seções configuráveis no relatório
@@ -415,6 +434,92 @@ export function RelatorioDesempenhoTurmaModal({
             ? Math.round((reviewedSubmissions / submissionsList.length) * 100)
             : 100
 
+        // 8. KPIs Expandidos da turma (Frente 4): certificações, metas de digitação, progresso de cursos e feed
+        const studentFilterAll = studentIds
+          .slice(0, 30)
+          .map((id) => `user = "${id}"`)
+          .join(' || ')
+
+        const [certsList, typingGoalsList] = await Promise.all([
+          studentFilterAll
+            ? pb
+                .collection('external_certifications')
+                .getFullList({ filter: `(${studentFilterAll})` })
+                .catch(() => [] as any[])
+            : Promise.resolve([] as any[]),
+          studentFilterAll
+            ? pb
+                .collection('user_typing_goals')
+                .getFullList({ filter: `(${studentFilterAll})` })
+                .catch(() => [] as any[])
+            : Promise.resolve([] as any[]),
+        ])
+
+        const totalCertsInClass = certsList.length
+        const activeGoalStudents = new Set(
+          typingGoalsList.filter((g: any) => g.active).map((g: any) => g.user),
+        )
+        const achievedGoalStudents = new Set(
+          typingGoalsList.filter((g: any) => g.achieved).map((g: any) => g.user),
+        )
+
+        // Progresso médio de cursos da turma: aulas concluídas vs grade do curso
+        let totalCourseProgressPct = 0
+        let studentsWithProgressData = 0
+        if (courseId) {
+          const courseLessons = await pb
+            .collection('classroom_lessons')
+            .getFullList({
+              filter: `course_id = "${courseId}" && published = true`,
+            })
+            .catch(() => [] as any[])
+          const courseLessonIds = new Set(courseLessons.map((l: any) => l.id))
+          if (courseLessonIds.size > 0 && studentIds.length > 0) {
+            const lpFilter = studentIds
+              .slice(0, 30)
+              .map((id) => `user = "${id}"`)
+              .join(' || ')
+            const lessonProgressList = await pb
+              .collection('lesson_progress')
+              .getFullList({ filter: `(${lpFilter}) && status = "concluida"` })
+              .catch(() => [] as any[])
+            const completedPerStudent: Record<string, number> = {}
+            for (const lp of lessonProgressList) {
+              if (courseLessonIds.has(lp.lesson)) {
+                const uid = lp.user
+                completedPerStudent[uid] = (completedPerStudent[uid] || 0) + 1
+              }
+            }
+            for (const uid of studentIds) {
+              const done = completedPerStudent[uid] || 0
+              const pct = Math.min(100, Math.round((done / courseLessonIds.size) * 100))
+              totalCourseProgressPct += pct
+              studentsWithProgressData++
+            }
+          }
+        }
+        const classAvgProgress =
+          studentsWithProgressData > 0
+            ? Math.round(totalCourseProgressPct / studentsWithProgressData)
+            : 0
+
+        // Participação no feed da turma: posts e comentários dos alunos
+        let totalFeedInteractions = 0
+        if (studentFilterAll) {
+          const [postsRes, commentsRes] = await Promise.all([
+            pb
+              .collection('posts')
+              .getList(1, 1, { filter: `(${studentFilterAll})` })
+              .catch(() => ({ totalItems: 0 })),
+            pb
+              .collection('post_comments')
+              .getList(1, 1, { filter: `(${studentFilterAll})` })
+              .catch(() => ({ totalItems: 0 })),
+          ])
+          totalFeedInteractions =
+            Number(postsRes?.totalItems || 0) + Number(commentsRes?.totalItems || 0)
+        }
+
         if (cancelled) return
 
         setTotalPlannedLessons(plannedCount)
@@ -452,6 +557,18 @@ export function RelatorioDesempenhoTurmaModal({
           submissionsReviewed: reviewedSubmissions,
           submissionsTotal: submissionsList.length,
           feedbackComplianceRate,
+        })
+        setExpandedKpis({
+          avgCertificationsPerStudent:
+            studentIds.length > 0
+              ? Math.round((totalCertsInClass / studentIds.length) * 10) / 10
+              : 0,
+          totalCertificationsInClass: totalCertsInClass,
+          studentsWithTypingGoalActive: activeGoalStudents.size,
+          studentsWithTypingGoalAchieved: achievedGoalStudents.size,
+          totalStudentsWithGoals: typingGoalsList.length,
+          classAvgCourseProgressPercent: classAvgProgress,
+          totalFeedInteractionsInClass: totalFeedInteractions,
         })
       } catch (err: any) {
         console.error('[RelatorioDesempenhoTurmaModal] Erro ao consolidar métricas:', err)
@@ -558,6 +675,29 @@ export function RelatorioDesempenhoTurmaModal({
             <div class="kpi-label">Aderência SLA</div>
             <div class="kpi-value">${slaAdherence.enabled ? `${slaAdherence.attendanceComplianceRate}%` : 'N/A'}</div>
             <div class="kpi-desc">Chamada (${slaAdherence.attendanceHours}h) & Feedback (${slaAdherence.feedbackHours}h)</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid" style="grid-template-columns: repeat(4, 1fr); margin-top: -12px;">
+          <div class="kpi-card">
+            <div class="kpi-label">Certificações Médias</div>
+            <div class="kpi-value">${expandedKpis.avgCertificationsPerStudent > 0 ? expandedKpis.avgCertificationsPerStudent : '—'}</div>
+            <div class="kpi-desc">${expandedKpis.totalCertificationsInClass} registros no total da turma</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Metas de Digitação</div>
+            <div class="kpi-value">${expandedKpis.studentsWithTypingGoalActive} alunos</div>
+            <div class="kpi-desc">${expandedKpis.studentsWithTypingGoalAchieved} já atingiram o alvo</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Progresso Cursos</div>
+            <div class="kpi-value">${expandedKpis.classAvgCourseProgressPercent > 0 ? `${expandedKpis.classAvgCourseProgressPercent}%` : '—'}</div>
+            <div class="kpi-desc">Média de conclusão da grade</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Feed da Turma</div>
+            <div class="kpi-value">${expandedKpis.totalFeedInteractionsInClass > 0 ? expandedKpis.totalFeedInteractionsInClass : '—'}</div>
+            <div class="kpi-desc">Postagens e comentários somados</div>
           </div>
         </div>
         `

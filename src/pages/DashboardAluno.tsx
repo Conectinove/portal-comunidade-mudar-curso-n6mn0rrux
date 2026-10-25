@@ -86,6 +86,23 @@ import {
   markWelcomeVideoWatched,
   type UpcomingLiveLessonItem,
 } from '@/services/community'
+import {
+  listExternalCertifications,
+  ExternalCertificationRecord,
+} from '@/services/externalCertificationsService'
+import { MyCertificationsSection } from '@/components/student/MyCertificationsSection'
+import {
+  getUserTypingGoal,
+  evaluateTypingGoalProgress,
+  TypingGoalData,
+  TypingGoalProgressComparison,
+} from '@/services/typingGoalsService'
+import { TypingGoalProgressCard } from '@/components/student/TypingGoalProgressCard'
+import {
+  getStudentCourseProgress,
+  StudentCourseProgressReport,
+} from '@/services/courseProgressService'
+import { CourseProgressReportModal } from '@/components/student/CourseProgressReportModal'
 import { OnboardingDashboardCard } from '@/components/community/OnboardingDashboardCard'
 import type {
   AchievementRecord,
@@ -133,6 +150,23 @@ export default function DashboardAluno() {
   const [badges, setBadges] = useState<BadgeRecord[]>([])
   const [rewards, setRewards] = useState<RewardRecord[]>([])
   const [loading, setLoading] = useState(true)
+
+  // Certificações externas (frente 1)
+  const [externalCerts, setExternalCerts] = useState<ExternalCertificationRecord[]>([])
+  const [externalCertsLoading, setExternalCertsLoading] = useState(true)
+
+  // Metas de digitação (frente 3)
+  const [typingGoal, setTypingGoal] = useState<TypingGoalData | null>(null)
+  const [typingGoalLoading, setTypingGoalLoading] = useState(true)
+  const [typingComparison, setTypingComparison] = useState<TypingGoalProgressComparison | null>(
+    null,
+  )
+
+  // Relatório de Progresso de Cursos (frente 2)
+  const [courseProgressReport, setCourseProgressReport] =
+    useState<StudentCourseProgressReport | null>(null)
+  const [courseProgressLoading, setCourseProgressLoading] = useState(false)
+  const [courseProgressModalOpen, setCourseProgressModalOpen] = useState(false)
 
   // Push notifications
   const [pushEnabled, setPushEnabled] = useState(false)
@@ -260,8 +294,31 @@ export default function DashboardAluno() {
     }
   }
 
+  // Carregar certificações externas + metas de digitação
+  const loadExtraData = async () => {
+    if (!user?.id) {
+      setExternalCertsLoading(false)
+      setTypingGoalLoading(false)
+      return
+    }
+    try {
+      const [certs, goal] = await Promise.all([
+        listExternalCertifications(user.id).catch(() => []),
+        getUserTypingGoal(user.id).catch(() => null),
+      ])
+      setExternalCerts(certs)
+      setTypingGoal(goal)
+    } catch (err) {
+      console.warn('Erro ao carregar certificações/metas:', err)
+    } finally {
+      setExternalCertsLoading(false)
+      setTypingGoalLoading(false)
+    }
+  }
+
   useEffect(() => {
     void loadDashboardData()
+    void loadExtraData()
     setPushSupported(isPushSupported())
     setPushEnabled(isPushEnabledByUser())
 
@@ -567,6 +624,56 @@ export default function DashboardAluno() {
     return Math.min(100, Math.round((completedLessons.length / lessons.length) * 100))
   }, [lessons, completedLessons])
 
+  // Avaliar a meta de digitação vs desempenho real (frente 3)
+  useEffect(() => {
+    if (typingGoalLoading) return
+    const bestWpm =
+      quizAttempts.length > 0 ? Math.max(...quizAttempts.map((a) => Number(a.score || 0))) : 0
+    const avgAccuracy =
+      progressList.length > 0
+        ? Math.round(
+            progressList.reduce((acc, p) => acc + Number(p.score || 0), 0) / progressList.length,
+          )
+        : 0
+    const comparison = evaluateTypingGoalProgress(typingGoal, {
+      bestWpm,
+      avgWpm: bestWpm,
+      avgAccuracy,
+      minutesToday: 0,
+      sessionsThisWeek: completedLessons.length,
+      totalSessions: completedLessons.length,
+    })
+    setTypingComparison(comparison)
+  }, [typingGoal, typingGoalLoading, quizAttempts, progressList, completedLessons])
+
+  // Toast de conquista da meta (frente 3)
+  useEffect(() => {
+    if (typingComparison?.isOverallAchieved && typingGoal && !typingGoal.achieved) {
+      toast.success('🏆 Parabéns! Você atingiu sua meta de digitação!', {
+        description: `Alvo: ${typingGoal.targetWpm} WPM com ${typingGoal.targetAccuracy}% de precisão.`,
+      })
+      saveUserTypingGoal(user!.id, { achieved: true, achievedAt: new Date().toISOString() })
+        .then((updated) => setTypingGoal(updated))
+        .catch(() => {})
+    }
+  }, [typingComparison, typingGoal, user])
+
+  // Abrir o relatório de progresso de cursos
+  const handleOpenCourseProgress = async () => {
+    if (!user?.id) return
+    setCourseProgressModalOpen(true)
+    setCourseProgressLoading(true)
+    try {
+      const report = await getStudentCourseProgress(user.id)
+      setCourseProgressReport(report)
+    } catch (err) {
+      console.warn('Erro ao gerar relatório de progresso:', err)
+      toast.error('Não foi possível gerar o relatório de progresso de cursos.')
+    } finally {
+      setCourseProgressLoading(false)
+    }
+  }
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-28 md:pb-12">
       {/* =========================================================================
@@ -789,9 +896,20 @@ export default function DashboardAluno() {
                 Progresso dos Cursos
               </h2>
             </div>
-            <span className="text-xs font-bold text-violet-600 dark:text-violet-400">
-              {overallCompletedPct}% total concluído
-            </span>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleOpenCourseProgress}
+                className="h-7 text-xs border-violet-300 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+              >
+                <FileText className="h-3.5 w-3.5 mr-1" />
+                Relatório de Progresso
+              </Button>
+              <span className="text-xs font-bold text-violet-600 dark:text-violet-400">
+                {overallCompletedPct}% total concluído
+              </span>
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -1092,6 +1210,18 @@ export default function DashboardAluno() {
               </div>
             )}
           </div>
+
+          {/* Metas de Digitação Personalizadas (Frente 3) */}
+          {user?.id && typingComparison && (
+            <TypingGoalProgressCard
+              userId={user.id}
+              comparison={typingComparison}
+              onGoalUpdated={(g) => {
+                setTypingGoal(g)
+              }}
+              onPracticeClick={() => navigate('/typing-lab')}
+            />
+          )}
         </div>
       </section>
 
@@ -1359,6 +1489,24 @@ export default function DashboardAluno() {
       </section>
 
       {/* =========================================================================
+          6.5. MINHAS CERTIFICAÇÕES EXTERNAS (Frente 1)
+          Lista de certificados de fontes externas + modal de importação
+          ========================================================================= */}
+      {user?.id && (
+        <section
+          aria-label="Minhas Certificações"
+          className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-xs dark:border-violet-900/40 dark:bg-card/90"
+        >
+          <MyCertificationsSection
+            userId={user.id}
+            certifications={externalCerts}
+            loading={externalCertsLoading}
+            onRefresh={() => void loadExtraData()}
+          />
+        </section>
+      )}
+
+      {/* =========================================================================
           7. NOTIFICAÇÕES E CONFIGURAÇÃO
           Permite ao aluno gerenciar notificações no navegador
           ========================================================================= */}
@@ -1423,6 +1571,14 @@ export default function DashboardAluno() {
           </div>
         </div>
       </section>
+
+      {/* Modal de Relatório de Progresso de Cursos (Frente 2) */}
+      <CourseProgressReportModal
+        open={courseProgressModalOpen}
+        onOpenChange={setCourseProgressModalOpen}
+        report={courseProgressReport}
+        loading={courseProgressLoading}
+      />
     </div>
   )
 }

@@ -80,6 +80,7 @@ export function StudentIndividualReportModal({
     metas: true,
     digitacao: true,
     simulados: true,
+    certificacoes: true,
     badges: true,
     evolucao: true,
   })
@@ -219,6 +220,29 @@ export function StudentIndividualReportModal({
       <div class="kpi-desc">Constância de estudo</div>
     </div>
   </div>
+
+  <div class="kpi-grid" style="margin-top: -12px;">
+    <div class="kpi-card">
+      <div class="kpi-label">Certificações Externas</div>
+      <div class="kpi-value">${data.externalCertificationsCount > 0 ? data.externalCertificationsCount : '—'}</div>
+      <div class="kpi-desc">${data.totalWorkloadHoursCertifications > 0 ? `${data.totalWorkloadHoursCertifications}h de cursos externos` : 'Sem registros'}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Meta de Digitação</div>
+      <div class="kpi-value">${data.typingGoalTargetWpm ? `${data.typingGoalTargetWpm} WPM` : '—'}</div>
+      <div class="kpi-desc">${data.typingGoalAchieved ? '✓ Atingida' : data.typingGoalTargetWpm ? 'Em andamento' : 'Não definida'}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Feed Comunidade</div>
+      <div class="kpi-value">${data.feedPostsCount + data.feedCommentsCount > 0 ? data.feedPostsCount + data.feedCommentsCount : '—'}</div>
+      <div class="kpi-desc">${data.feedPostsCount} posts · ${data.feedCommentsCount} com. · ${data.feedLikesCount} curt.</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Missões Concluídas</div>
+      <div class="kpi-value">${data.completedMissionsCount > 0 ? data.completedMissionsCount : '—'}</div>
+      <div class="kpi-desc">${data.rewardsClaimedCount > 0 ? `${data.rewardsClaimedCount} resgates de prêmios` : 'Engajamento'}</div>
+    </div>
+  </div>
   `
       : ''
   }
@@ -289,6 +313,42 @@ export function StudentIndividualReportModal({
             <td><strong>${g.title}</strong></td>
             <td><span class="badge ${g.status === 'concluida' || g.status === 'validada' ? 'badge-ok' : 'badge-warn'}">${g.status}</span></td>
             <td>${g.evidence_text || g.evidence_url ? 'Anexada' : 'Pendente'}</td>
+          </tr>
+        `,
+          )
+          .join('')}
+      </tbody>
+    </table>
+  </div>
+  `
+      : ''
+  }
+
+  ${
+    sections.certificacoes && data.certificationsList && data.certificationsList.length > 0
+      ? `
+  <div class="section">
+    <div class="section-title">Certificações Externas (${data.externalCertificationsCount} registradas · ${data.totalWorkloadHoursCertifications}h totais)</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Certificado / Exame</th>
+          <th>Instituição Emitente</th>
+          <th>Data Conclusão</th>
+          <th>Carga Horária</th>
+          <th>Credencial</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.certificationsList
+          .map(
+            (c) => `
+          <tr>
+            <td><strong>${c.title}</strong></td>
+            <td>${c.issuer}</td>
+            <td>${c.issue_date || '—'}</td>
+            <td>${c.workload_hours > 0 ? `${c.workload_hours}h` : '—'}</td>
+            <td>${c.credential_url ? `<a href="${c.credential_url}" target="_blank">Validar Credencial</a>` : '—'}</td>
           </tr>
         `,
           )
@@ -411,6 +471,7 @@ export function StudentIndividualReportModal({
                 { key: 'digitacao', label: 'Digitação' },
                 { key: 'simulados', label: 'Simulados' },
                 { key: 'metas', label: 'Metas' },
+                { key: 'certificacoes', label: 'Certificações' },
                 { key: 'badges', label: 'Badges' },
                 { key: 'evolucao', label: 'Gráfico' },
               ].map(({ key, label }) => {
@@ -528,6 +589,76 @@ export function StudentIndividualReportModal({
                       <p className="text-[10px] text-muted-foreground mt-0.5">Constância diária</p>
                     </div>
                   </div>
+
+                  {/* Sub-grade de novos KPIs Expandidos (Frente 4) */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                    {/* Certificações Externas */}
+                    <div className="p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-card">
+                      <span className="text-[10px] font-bold text-muted-foreground block">
+                        Certificações Externas
+                      </span>
+                      <span className="text-xl font-black text-violet-700 dark:text-violet-300 mt-1 block">
+                        {data.externalCertificationsCount > 0
+                          ? data.externalCertificationsCount
+                          : '—'}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block mt-0.5">
+                        {data.totalWorkloadHoursCertifications > 0
+                          ? `${data.totalWorkloadHoursCertifications}h comprovadas`
+                          : 'Sem horas cadastradas'}
+                      </span>
+                    </div>
+
+                    {/* Meta de Digitação */}
+                    <div className="p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-card">
+                      <span className="text-[10px] font-bold text-muted-foreground block">
+                        Meta de Digitação
+                      </span>
+                      <span className="text-xl font-black text-foreground mt-1 block">
+                        {data.typingGoalTargetWpm ? `${data.typingGoalTargetWpm} WPM` : '—'}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block mt-0.5">
+                        {data.typingGoalAchieved ? (
+                          <span className="text-emerald-600 font-bold">✓ Meta atingida!</span>
+                        ) : data.typingGoalTargetWpm ? (
+                          'Em busca da meta'
+                        ) : (
+                          'Não configurada'
+                        )}
+                      </span>
+                    </div>
+
+                    {/* Participação no Feed */}
+                    <div className="p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-card">
+                      <span className="text-[10px] font-bold text-muted-foreground block">
+                        Engajamento no Feed
+                      </span>
+                      <span className="text-xl font-black text-foreground mt-1 block">
+                        {data.feedPostsCount + data.feedCommentsCount > 0
+                          ? data.feedPostsCount + data.feedCommentsCount
+                          : '—'}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block mt-0.5">
+                        {data.feedPostsCount} posts · {data.feedCommentsCount} com. ·{' '}
+                        {data.feedLikesCount} curt.
+                      </span>
+                    </div>
+
+                    {/* Recompensas & Missões */}
+                    <div className="p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-card">
+                      <span className="text-[10px] font-bold text-muted-foreground block">
+                        Recompensas & Missões
+                      </span>
+                      <span className="text-xl font-black text-foreground mt-1 block">
+                        {data.completedMissionsCount > 0 ? data.completedMissionsCount : '—'}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block mt-0.5">
+                        {data.rewardsClaimedCount > 0
+                          ? `${data.rewardsClaimedCount} resgates realizados`
+                          : 'Missões concluídas'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -600,6 +731,35 @@ export function StudentIndividualReportModal({
                       <p className="text-[10px] text-muted-foreground mt-0.5">
                         {data.typingTotalSessions} sessões ({data.typingMinutesPracticed} min)
                       </p>
+                    </div>
+                  </div>
+
+                  {/* Linha extra de KPI da Meta de Digitação (Frente 3) */}
+                  <div className="p-3 rounded-xl border border-violet-200/70 dark:border-violet-900/50 bg-violet-50/50 dark:bg-violet-950/20 flex items-center justify-between gap-2">
+                    <div className="text-xs">
+                      <strong className="text-foreground font-black">
+                        Meta Personalizada de Digitação:
+                      </strong>{' '}
+                      {data.typingGoalTargetWpm ? (
+                        <span className="text-muted-foreground">
+                          Alvo de {data.typingGoalTargetWpm} WPM
+                          {data.typingGoalTargetAccuracy
+                            ? ` com ${data.typingGoalTargetAccuracy}% de precisão`
+                            : ''}
+                          {' · '}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">Nenhuma meta definida · </span>
+                      )}
+                      <span
+                        className={
+                          data.typingGoalAchieved
+                            ? 'text-emerald-600 font-bold'
+                            : 'text-amber-600 font-bold'
+                        }
+                      >
+                        {data.typingGoalAchieved ? '✓ Conquistada' : 'Em progresso'}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -762,6 +922,57 @@ export function StudentIndividualReportModal({
                   </div>
                 </div>
               )}
+
+              {/* Seção 5.5: Certificações Externas (Frente 1 & 4) */}
+              {sections.certificacoes &&
+                data.certificationsList &&
+                data.certificationsList.length > 0 && (
+                  <div className="p-4 rounded-3xl border border-violet-100 dark:border-violet-900/40 bg-card space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                        <Award className="h-3.5 w-3.5 text-violet-600" />
+                        Certificações Externas ({data.externalCertificationsCount})
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] border-violet-200 text-violet-700"
+                      >
+                        {data.totalWorkloadHoursCertifications}h acumuladas
+                      </Badge>
+                    </div>
+
+                    <div className="space-y-2">
+                      {data.certificationsList.map((cert) => (
+                        <div
+                          key={cert.id}
+                          className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl border border-violet-100 bg-violet-50/40 dark:border-violet-900/40 dark:bg-violet-950/20"
+                        >
+                          <div className="min-w-0">
+                            <strong className="block truncate text-xs font-black text-foreground">
+                              {cert.title}
+                            </strong>
+                            <span className="text-[10px] text-muted-foreground">
+                              {cert.issuer} · {cert.issue_date || 'sem data'} ·{' '}
+                              {cert.workload_hours > 0 ? `${cert.workload_hours}h` : '—'}
+                            </span>
+                          </div>
+                          {cert.credential_url ? (
+                            <a
+                              href={cert.credential_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[10px] font-bold text-violet-600 hover:underline"
+                            >
+                              Ver Credencial ↗
+                            </a>
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground">Sem URL</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
               {/* Seção 6: Badges Conquistados */}
               {sections.badges && data.badges.length > 0 && (

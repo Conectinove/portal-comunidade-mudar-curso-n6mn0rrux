@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T05:14:07.293Z",
+  "generatedAt": "2026-10-25T05:31:37.668Z",
   "collections": [
     {
       "name": "users",
@@ -12444,6 +12444,175 @@
         "CREATE INDEX idx_student_reports_user ON student_saved_reports (user)",
         "CREATE INDEX idx_student_reports_created ON student_saved_reports (created DESC)"
       ]
+    },
+    {
+      "name": "external_certifications",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "issuer",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "issue_date",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "workload_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "score",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "credential_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "credential_code",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "skills",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_ext_certs_user ON external_certifications (user)",
+        "CREATE INDEX idx_ext_certs_date ON external_certifications (issue_date)"
+      ]
+    },
+    {
+      "name": "user_typing_goals",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "target_wpm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_accuracy",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "daily_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "weekly_sessions",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "achieved",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "achieved_at",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_user_typing_goals_user ON user_typing_goals (user)"]
     }
   ]
 }

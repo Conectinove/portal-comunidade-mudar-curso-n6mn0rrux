@@ -95,6 +95,29 @@ export interface StudentPerformanceData {
 
   // Aulas da semana
   weekLessons: WeekLessonItem[]
+
+  // Novos KPIs expandidos (Frente 4)
+  externalCertificationsCount: number
+  totalWorkloadHoursCertifications: number
+  certificationsList: Array<{
+    id: string
+    title: string
+    issuer: string
+    issue_date: string
+    workload_hours: number
+    credential_url?: string
+  }>
+  courseAverageProgressPercent: number | null
+  coursesEnrolledCount: number
+  coursesCompletedCount: number
+  typingGoalAchieved: boolean
+  typingGoalTargetWpm: number | null
+  typingGoalTargetAccuracy: number | null
+  feedPostsCount: number
+  feedCommentsCount: number
+  feedLikesCount: number
+  rewardsClaimedCount: number
+  completedMissionsCount: number
 }
 
 export async function getStudentPerformance(studentId: string): Promise<StudentPerformanceData> {
@@ -139,6 +162,20 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     typingWeeklyAvg: [],
     typingSessions: [],
     weekLessons: [],
+    externalCertificationsCount: 0,
+    totalWorkloadHoursCertifications: 0,
+    certificationsList: [],
+    courseAverageProgressPercent: null,
+    coursesEnrolledCount: 0,
+    coursesCompletedCount: 0,
+    typingGoalAchieved: false,
+    typingGoalTargetWpm: null,
+    typingGoalTargetAccuracy: null,
+    feedPostsCount: 0,
+    feedCommentsCount: 0,
+    feedLikesCount: 0,
+    rewardsClaimedCount: 0,
+    completedMissionsCount: 0,
   }
 
   if (!studentId) return result
@@ -254,6 +291,54 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
         return [] as any[]
       })
 
+    // 11. Certificações externas (external_certifications)
+    const certsPromise = pb
+      .collection('external_certifications')
+      .getFullList({
+        filter: `user = "${studentId}"`,
+        sort: '-issue_date,-created',
+      })
+      .catch(() => [] as any[])
+
+    // 12. Metas de digitação personalizadas (user_typing_goals)
+    const typingGoalsPromise = pb
+      .collection('user_typing_goals')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+        sort: '-created',
+      })
+      .catch(() => ({ items: [] as any[] }))
+
+    // 13. Participação no feed (posts, post_comments, post_likes)
+    const feedPostsPromise = pb
+      .collection('posts')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
+    const feedCommentsPromise = pb
+      .collection('post_comments')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
+    const feedLikesPromise = pb
+      .collection('post_likes')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
+    // 14. Resgates de recompensas (reward_redemptions)
+    const rewardsPromise = pb
+      .collection('reward_redemptions')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
     const [
       ,
       ,
@@ -266,6 +351,12 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       npsRes,
       progressList,
       typingList,
+      certsList,
+      typingGoalsRes,
+      feedPostsRes,
+      feedCommentsRes,
+      feedLikesRes,
+      rewardsRes,
     ] = await Promise.all([
       userPromise,
       rankingPromise,
@@ -278,7 +369,48 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       npsPromise,
       lessonProgressPromise,
       typingSessionsPromise,
+      certsPromise,
+      typingGoalsPromise,
+      feedPostsPromise,
+      feedCommentsPromise,
+      feedLikesPromise,
+      rewardsPromise,
     ])
+
+    // Processar Certificações Externas (Frente 1 & 4)
+    if (certsList && certsList.length > 0) {
+      result.externalCertificationsCount = certsList.length
+      let totalWorkload = 0
+      result.certificationsList = certsList.map((c: any) => {
+        const wh = Number(c.workload_hours || 0)
+        totalWorkload += wh
+        return {
+          id: c.id,
+          title: c.title || 'Certificado',
+          issuer: c.issuer || 'Instituição',
+          issue_date: c.issue_date || '',
+          workload_hours: wh,
+          credential_url: c.credential_url || undefined,
+        }
+      })
+      result.totalWorkloadHoursCertifications = totalWorkload
+    }
+
+    // Processar Metas de Digitação (Frente 3 & 4)
+    if (typingGoalsRes && typingGoalsRes.items && typingGoalsRes.items.length > 0) {
+      const g = typingGoalsRes.items[0]
+      result.typingGoalAchieved = Boolean(g.achieved)
+      result.typingGoalTargetWpm = g.target_wpm ? Number(g.target_wpm) : null
+      result.typingGoalTargetAccuracy = g.target_accuracy ? Number(g.target_accuracy) : null
+    }
+
+    // Processar Interações do Feed (Frente 4)
+    result.feedPostsCount = Number(feedPostsRes?.totalItems || 0)
+    result.feedCommentsCount = Number(feedCommentsRes?.totalItems || 0)
+    result.feedLikesCount = Number(feedLikesRes?.totalItems || 0)
+
+    // Processar Resgates de recompensas (Frente 4)
+    result.rewardsClaimedCount = Number(rewardsRes?.totalItems || 0)
 
     // Calcular Métricas de Digitação (Typing Lab)
     if (typingList && typingList.length > 0) {
@@ -415,8 +547,16 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       result.attendanceRate = Math.round(((present + late * 0.5) / attendances.length) * 100)
     }
 
-    // Aulas concluídas
+    // Aulas concluídas e Cursos matriculados (Frente 4)
     result.completedLessonsCount = progressList ? progressList.length : 0
+    if (enrollments && enrollments.length > 0) {
+      result.coursesEnrolledCount = enrollments.length
+    }
+
+    // Missões concluídas (Frente 4): usa student_goals com completed
+    result.completedMissionsCount = sGoals
+      ? sGoals.filter((sg: any) => sg.completed || sg.status === 'concluida').length
+      : 0
 
     // Metas da jornada
     const allGoals: StudentGoalSummary[] = []
