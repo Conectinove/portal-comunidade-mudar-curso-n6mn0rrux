@@ -91,26 +91,33 @@ const LOCAL_CACHE_KEY = 'mc_magicauthor_advanced_config'
 export async function getMagicAuthorAdvancedConfig(): Promise<MagicAuthorAdvancedConfig> {
   // 1. Tentar ler de app_settings no PocketBase
   try {
-    const record = await pb
-      .collection('app_settings')
-      .getFirstListItem<{
-        id: string
-        name?: string
-        key?: string
-        value: MagicAuthorAdvancedConfig
-      }>(`name = "${SETTINGS_KEY}" || key = "${SETTINGS_KEY}"`, { requestKey: null })
+    const record = await pb.collection('app_settings').getFirstListItem<{
+      id: string
+      key?: string
+      value_text?: string
+      value?: any
+    }>(`key = "${SETTINGS_KEY}"`, { requestKey: null })
 
-    if (record && record.value && typeof record.value === 'object') {
+    let rawVal: any = record.value
+    if (!rawVal && record.value_text) {
+      try {
+        rawVal = JSON.parse(record.value_text)
+      } catch {
+        rawVal = null
+      }
+    }
+
+    if (rawVal && typeof rawVal === 'object') {
       const merged: MagicAuthorAdvancedConfig = {
         ...DEFAULT_MAGIC_AUTHOR_ADVANCED_CONFIG,
-        ...record.value,
+        ...rawVal,
         visibleTools: {
           ...DEFAULT_MAGIC_AUTHOR_ADVANCED_CONFIG.visibleTools,
-          ...(record.value.visibleTools || {}),
+          ...(rawVal.visibleTools || {}),
         },
         aiPresets:
-          Array.isArray(record.value.aiPresets) && record.value.aiPresets.length > 0
-            ? record.value.aiPresets
+          Array.isArray(rawVal.aiPresets) && rawVal.aiPresets.length > 0
+            ? rawVal.aiPresets
             : DEFAULT_MAGIC_AUTHOR_ADVANCED_CONFIG.aiPresets,
       }
 
@@ -165,18 +172,20 @@ export async function saveMagicAuthorAdvancedConfig(
   }
 
   try {
+    const serialized = JSON.stringify(config)
     const existing = await pb
       .collection('app_settings')
-      .getFirstListItem<{ id: string }>(`name = "${SETTINGS_KEY}" || key = "${SETTINGS_KEY}"`, {
+      .getFirstListItem<{ id: string }>(`key = "${SETTINGS_KEY}"`, {
         requestKey: null,
       })
 
     await pb.collection('app_settings').update(
       existing.id,
       {
-        value: config,
-        name: SETTINGS_KEY,
         key: SETTINGS_KEY,
+        value_text: serialized,
+        value_bool: true,
+        description: 'Configurações avançadas do MagicAuthor: IA, aparência e ferramentas visíveis',
       },
       { requestKey: null },
     )
@@ -184,11 +193,14 @@ export async function saveMagicAuthorAdvancedConfig(
   } catch (err: any) {
     if (err?.status === 404) {
       try {
+        const serialized = JSON.stringify(config)
         await pb.collection('app_settings').create(
           {
-            name: SETTINGS_KEY,
             key: SETTINGS_KEY,
-            value: config,
+            value_text: serialized,
+            value_bool: true,
+            description:
+              'Configurações avançadas do MagicAuthor: IA, aparência e ferramentas visíveis',
           },
           { requestKey: null },
         )

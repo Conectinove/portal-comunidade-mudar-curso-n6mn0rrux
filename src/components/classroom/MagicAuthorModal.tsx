@@ -37,6 +37,7 @@ import {
   ExternalLink,
   PlayCircle,
   Share2,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -3672,6 +3673,16 @@ export function MagicAuthorModal({
           lessonContent: targetLesson?.content || undefined,
         }}
       />
+
+      {/* MODAL 9: EDIÇÃO AVANÇADA DO MAGICAUTHOR (EXCLUSIVO ADMIN MASTER) */}
+      {perms.isAdminMaster && (
+        <EdicaoAvancadaMagicAuthorModal
+          open={edicaoAvancadaModalOpen}
+          onOpenChange={setEdicaoAvancadaModalOpen}
+          config={advancedConfig}
+          onConfigSaved={(updated) => setAdvancedConfig(updated)}
+        />
+      )}
     </div>
   )
 }
