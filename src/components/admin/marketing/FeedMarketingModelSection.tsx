@@ -145,11 +145,11 @@ export function FeedMarketingModelSection({
         onSeoUpdated?.()
 
         // Dispara telemetria de auditoria
-        trackCentralGaEvent({
-          action: 'feed_seo_model_saved',
-          category: 'marketing_seo',
-          label: feedPath,
-          value: 1,
+        void trackCentralGaEvent('share', {
+          postId: 'feed-marketing-model',
+          channel: 'seo_override_saved',
+          source: 'direct',
+          metadata: { path: feedPath },
         })
       } else {
         toast.error('Erro ao salvar as configurações de SEO do Feed.')
@@ -169,15 +169,18 @@ export function FeedMarketingModelSection({
     setTimeout(() => setCopiedLink(false), 2500)
     toast.success(`${label} copiado para a área de transferência!`)
 
-    trackCentralGaEvent({
-      action: 'feed_link_copied',
-      category: 'marketing_seo',
-      label,
-      value: 1,
+    void trackCentralGaEvent('share', {
+      postId: 'feed-marketing-model',
+      channel: 'copy_link',
+      source: 'direct',
+      metadata: { label, action: 'feed_link_copied' },
     })
-    trackCentralPostEvent('share', 'feed-model-link', {
-      source: 'marketing_seo_dashboard',
-      target: label,
+    void trackCentralPostEvent({
+      postId: 'feed-marketing-model',
+      eventType: 'share',
+      channel: 'copy_link',
+      source: 'direct',
+      metadata: { target: label, source: 'marketing_seo_dashboard' },
     })
   }
 
@@ -188,11 +191,11 @@ export function FeedMarketingModelSection({
     setTimeout(() => setCopiedTextKey(null), 2500)
     toast.success('Texto promocional copiado! Pronto para colar e divulgar.')
 
-    trackCentralGaEvent({
-      action: 'feed_promo_text_copied',
-      category: 'marketing_seo',
-      label: key,
-      value: 1,
+    void trackCentralGaEvent('share', {
+      postId: 'feed-marketing-model',
+      channel: 'promo_text',
+      source: 'direct',
+      metadata: { label: key, action: 'feed_promo_text_copied' },
     })
   }
 
@@ -207,20 +210,23 @@ export function FeedMarketingModelSection({
       text: feedDescription,
     })
 
-    trackCentralGaEvent({
-      action: 'feed_social_share_click',
-      category: 'marketing_seo',
-      label: channelKey,
-      value: 1,
+    void trackCentralGaEvent('share', {
+      postId: 'feed-marketing-model',
+      channel: channelKey,
+      source: 'direct',
+      metadata: { url: generatedFeedCampaignUrl },
     })
 
-    trackCentralPostEvent('share', 'feed-social-channel', {
+    void trackCentralPostEvent({
+      postId: 'feed-marketing-model',
+      eventType: 'share',
       channel: channelKey,
-      url: generatedFeedCampaignUrl,
+      source: 'direct',
+      metadata: { url: generatedFeedCampaignUrl },
     })
 
     window.open(shareUrl, '_blank', 'noopener,noreferrer,width=640,height=560')
-    toast.info(`Abrindo compartilhamento para ${channel.name}...`)
+    toast.info(`Abrindo compartilhamento para ${channel.name || channel.label}...`)
   }
 
   // Download do QR Code como SVG
@@ -240,11 +246,11 @@ export function FeedMarketingModelSection({
     URL.revokeObjectURL(url)
     toast.success('Download do QR Code SVG concluído!')
 
-    trackCentralGaEvent({
-      action: 'feed_qr_download',
-      category: 'marketing_seo',
-      label: 'svg',
-      value: 1,
+    void trackCentralGaEvent('share', {
+      postId: 'feed-marketing-model',
+      channel: 'qr_download',
+      source: 'direct',
+      metadata: { format: 'svg' },
     })
   }
 
