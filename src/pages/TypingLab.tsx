@@ -83,6 +83,7 @@ import {
 import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConfigModal'
 import { LabContentManagerModal } from '@/components/classroom/LabContentManagerModal'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { evaluateAndAwardBadges } from '@/services/badgeService'
 
 // Teclado virtual ABNT2 com destaque das teclas
 interface KeyDef {
@@ -1322,6 +1323,26 @@ export default function TypingLabPage() {
         toast.success(
           `Lição finalizada! WPM: ${finalWpm} · Precisão: ${finalAccuracy}% · +${xpEarned} XP`,
         )
+      }
+
+      // Avalia e concede badges de digitação imediatamente ("Digitador Veloz", "Mestre do Teclado", etc.)
+      try {
+        const newlyAwarded = await evaluateAndAwardBadges(
+          {
+            typing_sessions: (completedSessions || 0) + 1,
+            xp_total: userXp + xpEarned,
+          },
+          user?.id,
+        )
+        if (newlyAwarded.length > 0) {
+          newlyAwarded.forEach((badgeRec: any) => {
+            const bName =
+              badgeRec.expand?.badge?.nome || badgeRec.expand?.badge?.label || 'Nova Conquista'
+            toast.success(`🏅 Badge Desbloqueado: ${bName}! Parabéns pela dedicação no Lab!`)
+          })
+        }
+      } catch (badgeErr) {
+        console.warn('Erro ao avaliar badges pós-sessão:', badgeErr)
       }
 
       // Atualiza metas e ranking

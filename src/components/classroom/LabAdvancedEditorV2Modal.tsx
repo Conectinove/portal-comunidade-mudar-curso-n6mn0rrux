@@ -218,11 +218,14 @@ const CONTEXT_THEMES: Record<LabContextTab, ContextThemeConfig> = {
   },
   'Designer UIX': {
     fontFamily: 'sans',
-    bgCardClass: 'bg-white dark:bg-neutral-900 border-l-4 border-l-pink-500',
+    bgCardClass:
+      'bg-white dark:bg-neutral-900 border-l-4 border-l-pink-500 shadow-lg shadow-pink-500/5',
     textClass: 'text-neutral-900 dark:text-neutral-100 font-sans tracking-wide',
-    badgeClass: 'bg-pink-100 text-pink-800 dark:bg-pink-950/60 dark:text-pink-300',
+    badgeClass:
+      'bg-gradient-to-r from-pink-500 to-rose-500 text-white dark:from-pink-600 dark:to-rose-600 font-extrabold',
     defaultBlockType: 'h2',
-    placeholder: 'Escreva microcopies, heurísticas e especificações de UI/UX...',
+    placeholder:
+      'Escreva microcopies, heurísticas, especificações de layout, tokens e diretrizes de UI/UX...',
   },
   'Windows 11': {
     fontFamily: 'mono',
@@ -1069,17 +1072,22 @@ ${paragraphs}
           className="max-w-6xl w-[96vw] max-h-[94vh] h-[92vh] p-0 flex flex-col bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-2xl overflow-hidden"
           aria-describedby={undefined}
         >
-          {/* Header Superior — Conforme Captura 1: Modelos e Salvar como material */}
-          <DialogHeader className="border-b border-neutral-200 dark:border-neutral-800 px-5 py-3 flex-row items-center justify-between space-y-0 shrink-0 bg-neutral-50/70 dark:bg-neutral-900/80">
-            <div className="flex items-center gap-3">
-              <DialogTitle className="text-sm font-black text-neutral-900 dark:text-white flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-violet-600" />
-                <span>Editor Avançado</span>
-                <span className="text-xs font-mono font-normal text-neutral-400">v2.0</span>
+          {/* Header Superior — Responsivo com Drawer/Menu em Mobile e Botões em Desktop */}
+          <DialogHeader className="border-b border-neutral-200 dark:border-neutral-800 px-3 sm:px-5 py-2.5 sm:py-3 flex-row items-center justify-between space-y-0 shrink-0 bg-neutral-50/70 dark:bg-neutral-900/80">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <DialogTitle className="text-xs sm:text-sm font-black text-neutral-900 dark:text-white flex items-center gap-1.5 sm:gap-2">
+                <Sparkles className="w-4 h-4 text-violet-600 shrink-0" />
+                <span className="truncate">Editor Avançado</span>
+                <span className="text-[11px] font-mono font-normal text-neutral-400">v2.0</span>
               </DialogTitle>
+              {activeContext === 'Designer UIX' && (
+                <Badge className="hidden sm:inline-flex bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300 text-[10px] font-extrabold">
+                  UIX Pro
+                </Badge>
+              )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -1137,34 +1145,39 @@ ${paragraphs}
           </DialogHeader>
 
           {/* Subheader com Ações Rápidas (Portal, Compartilhar, Exportar, Importar, Engrenagem, Home) */}
-          <div className="px-5 py-2 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-xs text-neutral-500 shrink-0 bg-white dark:bg-neutral-900">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+          <div className="px-3 sm:px-5 py-2 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-xs text-neutral-500 shrink-0 bg-white dark:bg-neutral-900 overflow-x-auto scrollbar-none">
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="font-semibold text-neutral-800 dark:text-neutral-200 hidden sm:inline">
                 Contexto de Autoria:
               </span>
-              <Badge className={`${currentTheme.badgeClass} text-[10px] font-bold shadow-xs`}>
+              <Badge
+                className={`${currentTheme.badgeClass} text-[10px] font-bold shadow-xs whitespace-nowrap`}
+              >
                 {activeContext}
               </Badge>
               {quizConfig?.enabled && (
-                <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300">
+                <Badge
+                  variant="outline"
+                  className="text-[10px] text-amber-600 border-amber-300 whitespace-nowrap"
+                >
                   ❓ Quiz ({quizConfig.questions?.length || 0})
                 </Badge>
               )}
               {labConfig?.enabled && (
                 <Badge
                   variant="outline"
-                  className="text-[10px] text-emerald-600 border-emerald-300"
+                  className="text-[10px] text-emerald-600 border-emerald-300 whitespace-nowrap"
                 >
                   ⚡ Lab ({labConfig.tasks?.length || 0})
                 </Badge>
               )}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-2">
               <button
                 type="button"
                 onClick={() => window.open('/sala-de-aula', '_blank')}
-                className="flex items-center gap-1 hover:text-violet-600 transition"
+                className="hidden md:flex items-center gap-1 hover:text-violet-600 transition"
                 title="Abrir Sala de Aula do Portal"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -1173,7 +1186,7 @@ ${paragraphs}
               <button
                 type="button"
                 onClick={handleShare}
-                className="flex items-center gap-1 hover:text-violet-600 transition"
+                className="hidden sm:flex items-center gap-1 hover:text-violet-600 transition"
                 title="Compartilhar Link do Laboratório"
               >
                 <Share2 className="w-3.5 h-3.5" />
@@ -1186,12 +1199,12 @@ ${paragraphs}
                 title="Imprimir documento (window.print)"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>Imprimir</span>
+                <span className="hidden sm:inline">Imprimir</span>
               </button>
               <button
                 type="button"
                 onClick={handleExportHtml}
-                className="flex items-center gap-1 hover:text-violet-600 transition"
+                className="hidden md:flex items-center gap-1 hover:text-violet-600 transition"
                 title="Exportar como HTML (.html)"
               >
                 <FileCode className="w-3.5 h-3.5" />
@@ -1213,7 +1226,7 @@ ${paragraphs}
                 title="Importar arquivo .txt, .md ou .json"
               >
                 <FileText className="w-3.5 h-3.5" />
-                <span>Importar</span>
+                <span className="hidden sm:inline">Importar</span>
               </button>
               <button
                 type="button"
@@ -1264,11 +1277,11 @@ ${paragraphs}
           </div>
 
           {/* Subheader do Projeto com Badge Roxa e Botões de Ação */}
-          <div className="px-5 py-2.5 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between shrink-0 bg-white dark:bg-neutral-900">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="w-5 h-5 text-violet-600" />
-                <span className="font-black text-base text-neutral-900 dark:text-white">
+          <div className="px-3 sm:px-5 py-2 sm:py-2.5 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between shrink-0 bg-white dark:bg-neutral-900 gap-2">
+            <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-violet-600" />
+                <span className="font-black text-sm sm:text-base text-neutral-900 dark:text-white hidden xs:inline">
                   CtLabs
                 </span>
               </div>
@@ -1276,12 +1289,12 @@ ${paragraphs}
                 type="text"
                 value={projectName}
                 onChange={(e) => setProjectName(e.target.value)}
-                className="px-2.5 py-1 text-xs font-bold bg-violet-100 text-violet-900 dark:bg-violet-900/40 dark:text-violet-200 rounded-full border border-violet-200 dark:border-violet-700 focus:outline-none focus:ring-1 focus:ring-violet-500 max-w-xs"
+                className="px-2.5 py-1 text-xs font-bold bg-violet-100 text-violet-900 dark:bg-violet-900/40 dark:text-violet-200 rounded-full border border-violet-200 dark:border-violet-700 focus:outline-none focus:ring-1 focus:ring-violet-500 max-w-[140px] sm:max-w-xs truncate"
                 placeholder="Nome do Projeto"
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <Button
                 type="button"
                 variant={showFindReplace ? 'default' : 'outline'}
@@ -1295,7 +1308,7 @@ ${paragraphs}
                 title="Localizar e Substituir (Ctrl+F)"
               >
                 <Search className="w-3.5 h-3.5" />
-                <span>Localizar & Substituir</span>
+                <span className="hidden lg:inline">Localizar & Substituir</span>
               </Button>
 
               <Button
@@ -1303,7 +1316,7 @@ ${paragraphs}
                 variant="outline"
                 size="sm"
                 onClick={handleExportHtml}
-                className="rounded-xl h-8 text-xs font-bold gap-1.5"
+                className="rounded-xl h-8 text-xs font-bold gap-1.5 hidden md:inline-flex"
                 title="Exportar como página HTML formatada"
               >
                 <FileCode className="w-3.5 h-3.5 text-blue-600" />
@@ -1315,7 +1328,7 @@ ${paragraphs}
                 variant="outline"
                 size="sm"
                 onClick={handleExportFullJson}
-                className="rounded-xl h-8 text-xs font-bold gap-1.5"
+                className="rounded-xl h-8 text-xs font-bold gap-1.5 hidden sm:inline-flex"
                 title="Exportar projeto completo com quiz e configs em JSON"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -1335,10 +1348,11 @@ ${paragraphs}
                     toast.success('Texto aplicado ao exercício atual do laboratório! 🚀')
                     onClose()
                   }}
-                  className="bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white rounded-xl h-8 text-xs font-bold gap-1.5 shadow-sm shadow-violet-600/30"
+                  className="bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-700 hover:to-pink-700 text-white rounded-xl h-8 text-xs font-bold gap-1 sm:gap-1.5 shadow-sm shadow-violet-600/30"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Aplicar no Lab</span>
+                  <span className="hidden sm:inline">Aplicar no Lab</span>
+                  <span className="sm:hidden">Aplicar</span>
                 </Button>
               )}
 
@@ -1350,7 +1364,7 @@ ${paragraphs}
                 className="bg-violet-600 hover:bg-violet-700 text-white rounded-xl h-8 text-xs font-bold gap-1.5 shadow-sm shadow-violet-600/30"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>Salvar</span>
+                <span className="hidden sm:inline">Salvar</span>
               </Button>
             </div>
           </div>
@@ -1389,10 +1403,10 @@ ${paragraphs}
             })}
           </div>
 
-          {/* Barra de Ferramentas Rica (Rich Text Formatting Toolbar) */}
-          <div className="px-5 py-2 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
+          {/* Barra de Ferramentas Rica (Rich Text Formatting Toolbar) - Responsiva para Mobile/Tablet/PC */}
+          <div className="px-3 sm:px-5 py-2 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
             {/* Lado Esquerdo: Ferramentas de formatação */}
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1 overflow-x-auto scrollbar-none max-w-full">
               <button
                 type="button"
                 onClick={handleUndo}
@@ -1778,10 +1792,56 @@ ${paragraphs}
             </div>
           )}
 
+          {/* Seletor Rápido de Contexto Designer UIX / Tokens quando em Designer UIX */}
+          {activeContext === 'Designer UIX' && (
+            <div className="px-3 sm:px-5 py-2 bg-gradient-to-r from-pink-50/70 via-purple-50/50 to-pink-50/70 dark:from-pink-950/20 dark:via-purple-950/20 dark:to-pink-950/20 border-b border-pink-100 dark:border-pink-900/40 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 animate-in fade-in duration-200">
+              <div className="flex items-center gap-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-pink-500 text-white font-bold text-[10px]">
+                  UX
+                </span>
+                <span className="font-bold text-pink-900 dark:text-pink-200 text-xs">
+                  Modo Designer UIX:
+                </span>
+                <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                  Insira blocos rápidos de Heurísticas, Tokens de Cor e Microcopies para aulas
+                  práticas.
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    insertText(
+                      '\n### 🎨 Diretriz de Design UI/UX\n- **Princípio:** Clareza e Foco\n- **Tokens:** Cores Primárias #8b5cf6 / Secundárias #ec4899\n- **Microcopy:** "Conclua sua lição para ganhar +50 XP"\n- **Heurística de Nielsen:** Visibilidade do status do sistema\n',
+                    )
+                  }
+                  className="h-6 px-2 text-[11px] font-bold rounded-lg border-pink-200 text-pink-700 hover:bg-pink-100 dark:border-pink-800 dark:text-pink-300 bg-white dark:bg-neutral-900"
+                >
+                  + Bloco Heurísticas
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    insertText(
+                      '\n| Componente UI | Estado Normal | Estado Hover | Estado Foco |\n| --- | --- | --- | --- |\n| Botão Primário | #8b5cf6 | #7c3aed | Anel violeta 2px |\n| Campo de Texto | Borda cinza 1px | Borda cinza 2px | Borda violeta 2px |\n',
+                    )
+                  }
+                  className="h-6 px-2 text-[11px] font-bold rounded-lg border-pink-200 text-pink-700 hover:bg-pink-100 dark:border-pink-800 dark:text-pink-300 bg-white dark:bg-neutral-900"
+                >
+                  + Tabela Design Tokens
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* Área Principal de Edição com suporte a layout responsivo de dispositivo */}
-          <div className="flex-1 p-6 overflow-y-auto bg-neutral-50/30 dark:bg-neutral-950/30 flex justify-center">
+          <div className="flex-1 p-3 sm:p-6 overflow-y-auto bg-neutral-50/30 dark:bg-neutral-950/30 flex justify-center">
             <div
-              className={`w-full transition-all duration-200 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm p-6 flex flex-col ${
+              className={`w-full transition-all duration-200 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm p-4 sm:p-6 flex flex-col ${
                 currentTheme.bgCardClass
               } ${
                 previewDevice === 'mobile'
@@ -1792,15 +1852,19 @@ ${paragraphs}
               }`}
             >
               <div className="flex items-center justify-between text-xs text-neutral-400 pb-3 border-b border-neutral-100 dark:border-neutral-800 mb-3">
-                <span className="font-mono">
-                  {content.length} caracteres · {content.split(/\s+/).filter(Boolean).length}{' '}
-                  palavras
+                <span className="font-mono text-[11px] sm:text-xs">
+                  {content.length} carac. · {content.split(/\s+/).filter(Boolean).length} palavras
                 </span>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 rounded font-mono">
-                    Modo: {previewDevice.toUpperCase()}
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <span className="text-[10px] sm:text-[11px] bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 rounded font-mono">
+                    Modo:{' '}
+                    {previewDevice === 'mobile'
+                      ? 'Mobile (375px)'
+                      : previewDevice === 'tablet'
+                        ? 'Tablet (768px)'
+                        : 'PC (Desktop)'}
                   </span>
-                  <span className="text-[11px] bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300 px-2 py-0.5 rounded font-semibold">
+                  <span className="text-[10px] sm:text-[11px] bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300 px-2 py-0.5 rounded font-semibold">
                     {activeContext}
                   </span>
                 </div>

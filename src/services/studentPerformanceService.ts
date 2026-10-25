@@ -57,6 +57,22 @@ export interface StudentPerformanceData {
   lastNpsScore: number | null
   lastNpsDate: string | null
 
+  // Digitação (Typing Lab)
+  typingBestWpm: number | null
+  typingAvgWpm: number | null
+  typingAvgAccuracy: number | null
+  typingTotalSessions: number
+  typingMinutesPracticed: number
+  typingPerfectSessions: number
+  typingSessions: Array<{
+    id: string
+    wpm: number
+    accuracy: number
+    date: string
+    licao: string
+    durationSeconds: number
+  }>
+
   // Aulas da semana
   weekLessons: WeekLessonItem[]
 }
@@ -84,6 +100,13 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     badges: [],
     lastNpsScore: null,
     lastNpsDate: null,
+    typingBestWpm: null,
+    typingAvgWpm: null,
+    typingAvgAccuracy: null,
+    typingTotalSessions: 0,
+    typingMinutesPracticed: 0,
+    typingPerfectSessions: 0,
+    typingSessions: [],
     weekLessons: [],
   }
 
@@ -187,6 +210,18 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       })
       .catch(() => [] as any[])
 
+    // 10. Sessões de digitação do aluno (typing_sessions)
+    const typingSessionsPromise = pb
+      .collection('typing_sessions')
+      .getFullList({
+        filter: `user = "${studentId}"`,
+        sort: '-created',
+      })
+      .catch(async () => {
+        // Fallback: se user for outro campo ou falhar por auth
+        return [] as any[]
+      })
+
     const [
       ,
       ,
@@ -198,6 +233,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       userBadges,
       npsRes,
       progressList,
+      typingList,
     ] = await Promise.all([
       userPromise,
       rankingPromise,
@@ -209,7 +245,49 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       badgesPromise,
       npsPromise,
       lessonProgressPromise,
+      typingSessionsPromise,
     ])
+
+    // Calcular Métricas de Digitação (Typing Lab)
+    if (typingList && typingList.length > 0) {
+      result.typingTotalSessions = typingList.length
+      let sumWpm = 0
+      let sumAcc = 0
+      let maxWpm = 0
+      let totalSeconds = 0
+      let perfectCount = 0
+
+      const mappedSessions: typeof result.typingSessions = []
+
+      for (const s of typingList) {
+        const wpmVal = Number(s.wpm ?? 0)
+        const accVal = Number(s.accuracy ?? 0)
+        const durSec = Number(s.duration_seconds ?? s.durationSeconds ?? 60)
+
+        sumWpm += wpmVal
+        sumAcc += accVal
+        totalSeconds += durSec
+
+        if (wpmVal > maxWpm) maxWpm = wpmVal
+        if (accVal >= 98 && wpmVal >= 25) perfectCount++
+
+        mappedSessions.push({
+          id: s.id,
+          wpm: wpmVal,
+          accuracy: accVal,
+          date: (s.created || '').slice(0, 10),
+          licao: s.licao || s.material_title || 'Exercício Prático',
+          durationSeconds: durSec,
+        })
+      }
+
+      result.typingBestWpm = maxWpm > 0 ? maxWpm : null
+      result.typingAvgWpm = Math.round(sumWpm / typingList.length)
+      result.typingAvgAccuracy = Math.round(sumAcc / typingList.length)
+      result.typingMinutesPracticed = Math.max(1, Math.round(totalSeconds / 60))
+      result.typingPerfectSessions = perfectCount
+      result.typingSessions = mappedSessions
+    }
 
     // Calcular Frequência
     if (attendances && attendances.length > 0) {

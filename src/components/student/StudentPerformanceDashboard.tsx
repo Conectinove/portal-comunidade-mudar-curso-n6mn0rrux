@@ -16,6 +16,12 @@ import {
   FileCheck2,
   AlertCircle,
   ExternalLink,
+  Keyboard,
+  Zap,
+  Target,
+  Timer,
+  FileText,
+  Upload,
 } from 'lucide-react'
 import { Surface } from '@/components/community/CommunityUI'
 import { Badge } from '@/components/ui/badge'
@@ -28,12 +34,20 @@ import {
 } from '@/services/studentPerformanceService'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
+import { ImportPerformanceModal } from './ImportPerformanceModal'
+import { StudentCustomReportModal } from './StudentCustomReportModal'
 
-interface StudentPerformanceDashboardProps {
+export interface StudentPerformanceDashboardProps {
   studentId?: string
+  onOpenCustomReport?: () => void
+  onOpenImportModal?: () => void
 }
 
-export function StudentPerformanceDashboard({ studentId }: StudentPerformanceDashboardProps) {
+export function StudentPerformanceDashboard({
+  studentId,
+  onOpenCustomReport,
+  onOpenImportModal,
+}: StudentPerformanceDashboardProps) {
   const { user } = useAuth()
   const targetId = studentId || user?.id
 
@@ -90,10 +104,38 @@ export function StudentPerformanceDashboard({ studentId }: StudentPerformanceDas
   const quizBestDisplay = data.quizBestScore !== null ? `${data.quizBestScore}%` : '—'
   const npsDisplay = data.lastNpsScore !== null ? `${data.lastNpsScore}/10` : '—'
 
+  // Digitação KPIs
+  const bestWpmDisplay = data.typingBestWpm !== null ? `${data.typingBestWpm} WPM` : '—'
+  const avgWpmDisplay = data.typingAvgWpm !== null ? `${data.typingAvgWpm} WPM` : '—'
+  const avgAccDisplay = data.typingAvgAccuracy !== null ? `${data.typingAvgAccuracy}%` : '—'
+  const sessionsDisplay = data.typingTotalSessions > 0 ? `${data.typingTotalSessions}` : '—'
+  const minutesDisplay =
+    data.typingMinutesPracticed > 0 ? `${data.typingMinutesPracticed} min` : '—'
+
+  const [internalReportOpen, setInternalReportOpen] = useState(false)
+  const [internalImportOpen, setInternalImportOpen] = useState(false)
+
+  const handleOpenReport = onOpenCustomReport || (() => setInternalReportOpen(true))
+  const handleOpenImport = onOpenImportModal || (() => setInternalImportOpen(true))
+
   return (
     <div className="space-y-6">
-      {/* Cabeçalho da Seção */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      {/* Modais de Relatório Customizável e Importação de Dados */}
+      {data && (
+        <StudentCustomReportModal
+          open={internalReportOpen}
+          onClose={() => setInternalReportOpen(false)}
+          performanceData={data}
+        />
+      )}
+      <ImportPerformanceModal
+        open={internalImportOpen}
+        onClose={() => setInternalImportOpen(false)}
+        onImportComplete={fetchData}
+      />
+
+      {/* Cabeçalho da Seção com Ações de Relatório e Importação */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600 text-white shadow-xs">
@@ -105,12 +147,37 @@ export function StudentPerformanceDashboard({ studentId }: StudentPerformanceDas
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Métricas de frequência, pontuação, simulados e metas da sua jornada acadêmica.
+            Métricas de frequência, pontuação, digitação no Typing Lab, simulados e metas da sua
+            jornada acadêmica.
           </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleOpenReport}
+            className="rounded-2xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Gerar Relatório
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleOpenImport}
+            className="rounded-2xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Importar Desempenho
+          </Button>
         </div>
       </div>
 
-      {/* Grid de Cards KPI - Padrão Visual Violeta */}
+      {/* Grid 1: Cards KPI Acadêmicos (6 principais) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {/* Card 1: Frequência */}
         <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-violet-50/50 to-white dark:from-violet-950/20 dark:to-card hover:border-violet-300 transition flex flex-col justify-between">
@@ -213,6 +280,100 @@ export function StudentPerformanceDashboard({ studentId }: StudentPerformanceDas
             </p>
           </div>
         </Surface>
+      </div>
+
+      {/* Grid 2: Cards KPI de Digitação (Typing Lab) — Solicitados na Frente 3 */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+            <Keyboard className="h-3.5 w-3.5" /> Desempenho no Typing Lab
+          </span>
+          <span className="text-[11px] text-muted-foreground font-semibold">
+            {data.typingTotalSessions > 0
+              ? `${data.typingTotalSessions} sessões registradas`
+              : 'Nenhuma sessão no Lab'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {/* Digitação 1: Melhor WPM */}
+          <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-violet-50/60 to-white dark:from-violet-950/30 dark:to-card hover:border-violet-300 transition flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Melhor WPM
+              </span>
+              <Zap className="h-4 w-4 text-violet-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">{bestWpmDisplay}</span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {data.typingBestWpm ? 'Recorde pessoal de velocidade' : 'Sem sessões'}
+              </p>
+            </div>
+          </Surface>
+
+          {/* Digitação 2: WPM Médio */}
+          <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-indigo-50/60 to-white dark:from-indigo-950/30 dark:to-card hover:border-indigo-300 transition flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                WPM Médio
+              </span>
+              <TrendingUp className="h-4 w-4 text-indigo-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">{avgWpmDisplay}</span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Ritmo médio de digitação</p>
+            </div>
+          </Surface>
+
+          {/* Digitação 3: Precisão Média */}
+          <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-emerald-50/60 to-white dark:from-emerald-950/30 dark:to-card hover:border-emerald-300 transition flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Precisão Média
+              </span>
+              <Target className="h-4 w-4 text-emerald-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 block">
+                {avgAccDisplay}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Acurácia média nos testes</p>
+            </div>
+          </Surface>
+
+          {/* Digitação 4: Total de Sessões */}
+          <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-purple-50/60 to-white dark:from-purple-950/30 dark:to-card hover:border-purple-300 transition flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Sessões Concluídas
+              </span>
+              <Keyboard className="h-4 w-4 text-purple-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">{sessionsDisplay}</span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {data.typingPerfectSessions > 0
+                  ? `${data.typingPerfectSessions} com alta precisão`
+                  : 'Exercícios finalizados'}
+              </p>
+            </div>
+          </Surface>
+
+          {/* Digitação 5: Minutos Praticados */}
+          <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-pink-50/60 to-white dark:from-pink-950/30 dark:to-card hover:border-pink-300 transition flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Tempo Praticado
+              </span>
+              <Timer className="h-4 w-4 text-pink-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">{minutesDisplay}</span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Tempo total de teclado</p>
+            </div>
+          </Surface>
+        </div>
       </div>
 
       {/* Linha Dupla: Metas da Jornada + Aulas da Semana */}
