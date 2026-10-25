@@ -46,6 +46,8 @@ import {
   Trophy,
   Compass,
   Star,
+  Globe,
+  TrendingUp,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
@@ -63,6 +65,8 @@ import AdminHomePageTab from '@/components/admin/AdminHomePageTab'
 import { AdminMarketingSeoDashboard } from '@/components/admin/AdminMarketingSeoDashboard'
 import { AdminCommunityContentTab } from '@/components/admin/AdminCommunityContentTab'
 import { CareerPerformanceTab } from '@/components/admin/CareerPerformanceTab'
+import { AdminLeadsByChannelTab } from '@/components/admin/AdminLeadsByChannelTab'
+import { AdminSalesFunnelTab } from '@/components/admin/AdminSalesFunnelTab'
 import { AdminCourseFeedbackTab } from '@/components/admin/AdminCourseFeedbackTab'
 import { CareerSeoSettings } from '@/components/admin/CareerSeoSettings'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
@@ -1116,6 +1120,20 @@ export default function Admin() {
             Carreiras
           </TabsTrigger>
           <TabsTrigger
+            value="leads-canal"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/15 to-purple-600/15 text-violet-700 dark:text-violet-300 data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
+          >
+            <Globe className="h-3.5 w-3.5 text-violet-600" />
+            Leads por Canal
+          </TabsTrigger>
+          <TabsTrigger
+            value="funil-vendas"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-emerald-600/15 to-violet-600/15 text-emerald-700 dark:text-emerald-300 data-[state=active]:from-emerald-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
+          >
+            <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
+            Funil de Vendas
+          </TabsTrigger>
+          <TabsTrigger
             value="feedback-cursos"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-amber-500/15 to-violet-600/15 text-amber-800 dark:text-amber-300 data-[state=active]:from-amber-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
           >
@@ -1237,6 +1255,16 @@ export default function Admin() {
         {/* TAB: RELATÓRIO DE DESEMPENHO DE CARREIRAS (LANDING, EXPLORAR & LEADS) */}
         <TabsContent value="carreiras" className="space-y-4">
           <CareerPerformanceTab />
+        </TabsContent>
+
+        {/* TAB: RELATÓRIO DE LEADS POR CANAL DE ORIGEM */}
+        <TabsContent value="leads-canal" className="space-y-4">
+          <AdminLeadsByChannelTab />
+        </TabsContent>
+
+        {/* TAB: FUNIL DE VENDAS DA CENTRAL & ASAAS */}
+        <TabsContent value="funil-vendas" className="space-y-4">
+          <AdminSalesFunnelTab />
         </TabsContent>
 
         {/* TAB: FEEDBACK E AVALIAÇÕES DE CURSOS (ALUNOS & ALERTAS) */}

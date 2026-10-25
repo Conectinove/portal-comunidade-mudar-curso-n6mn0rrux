@@ -103,6 +103,31 @@ routerAdd(
       ? asaasApiKey.slice(0, 10) + '...' + asaasApiKey.slice(-4)
       : 'Não configurada'
 
+    // Recupera configurações salvas se houver na coleção app_settings
+    let salesFunnelSettings = {
+      enablePix: true,
+      enableBoleto: true,
+      enableCard: true,
+      authorCommissionPercent: 10,
+    }
+    try {
+      const cfgRecs = $app.findRecordsByFilter(
+        'app_settings',
+        'key = "asaas_sales_funnel"',
+        'created',
+        1,
+        0,
+      )
+      if (cfgRecs.length > 0) {
+        const val = cfgRecs[0].getString('value_text')
+        if (val) {
+          salesFunnelSettings = Object.assign(salesFunnelSettings, JSON.parse(val))
+        }
+      }
+    } catch (_) {}
+
+    const webhookToken = ($os.getenv('ASAAS_WEBHOOK_TOKEN') || '').trim()
+
     return e.json(200, {
       configured: hasKey,
       connected: connected,
@@ -112,6 +137,8 @@ routerAdd(
       account_name: accountName,
       account_email: accountEmail,
       account_document: accountCpfCnpj,
+      webhook_token_configured: webhookToken.length > 0,
+      settings: salesFunnelSettings,
       error: errorMessage || undefined,
       http_status: httpStatus || undefined,
       webhook: {

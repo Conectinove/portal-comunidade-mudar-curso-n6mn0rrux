@@ -1,0 +1,314 @@
+import React, { useState, useEffect } from 'react'
+import {
+  ShieldCheck,
+  AlertCircle,
+  Copy,
+  Check,
+  ExternalLink,
+  KeyRound,
+  RefreshCw,
+  Save,
+  CreditCard,
+  QrCode,
+  FileText,
+  Percent,
+} from 'lucide-react'
+import { Card } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { Badge } from '@/components/ui/badge'
+import { toast } from '@/hooks/use-toast'
+import {
+  asaasIntegrationService,
+  type AsaasIntegrationStatus,
+} from '@/services/asaasIntegrationService'
+
+export function AsaasSalesFunnelConfigCard() {
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [status, setStatus] = useState<AsaasIntegrationStatus | null>(null)
+
+  // Campos de configuração
+  const [enablePix, setEnablePix] = useState(true)
+  const [enableBoleto, setEnableBoleto] = useState(true)
+  const [enableCard, setEnableCard] = useState(true)
+  const [commissionPercent, setCommissionPercent] = useState('10')
+
+  const webhookUrl = asaasIntegrationService.getWebhookUrl()
+
+  const loadStatus = async () => {
+    setLoading(true)
+    try {
+      const data = await asaasIntegrationService.getStatus()
+      setStatus(data)
+      setEnablePix(data.settings.enablePix)
+      setEnableBoleto(data.settings.enableBoleto)
+      setEnableCard(data.settings.enableCard)
+      setCommissionPercent(String(data.settings.authorCommissionPercent))
+    } catch {
+      toast({
+        title: 'Erro ao carregar status',
+        description: 'Não foi possível verificar a conexão com o Asaas.',
+        variant: 'destructive',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadStatus()
+  }, [])
+
+  const handleCopyWebhook = () => {
+    navigator.clipboard.writeText(webhookUrl)
+    setCopied(true)
+    toast({
+      title: 'URL copiada!',
+      description: 'Cole esta URL no painel do Asaas em Configurações > Webhooks > Cobranças.',
+    })
+    setTimeout(() => setCopied(false), 2500)
+  }
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      const ok = await asaasIntegrationService.saveSettings({
+        enablePix,
+        enableBoleto,
+        enableCard,
+        authorCommissionPercent: Number(commissionPercent) || 0,
+      })
+      if (ok) {
+        toast({
+          title: 'Configurações salvas',
+          description: 'Opções do funil e pagamentos Asaas atualizadas com sucesso.',
+        })
+      } else {
+        throw new Error('Falha ao salvar')
+      }
+    } catch {
+      toast({
+        title: 'Falha ao salvar',
+        description: 'Verifique sua conexão e tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card className="p-5 sm:p-6 rounded-3xl border border-violet-100 dark:border-violet-900/50 bg-gradient-to-br from-white via-violet-50/20 to-pink-50/20 dark:from-card dark:via-violet-950/10 dark:to-background shadow-xs space-y-6">
+      {/* Cabeçalho */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 dark:border-violet-900/40 pb-4">
+        <div className="flex items-center gap-3">
+          <div className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-sm">
+            <CreditCard className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-black text-foreground">
+                Configuração do Gateway & Funil Asaas
+              </h3>
+              {loading ? (
+                <Badge variant="outline" className="text-[10px] animate-pulse">
+                  Verificando...
+                </Badge>
+              ) : status?.configured ? (
+                <Badge className="bg-emerald-600 text-white font-bold text-[10px] gap-1">
+                  <ShieldCheck className="h-3 w-3" /> Chave Conectada
+                </Badge>
+              ) : (
+                <Badge variant="destructive" className="font-bold text-[10px] gap-1">
+                  <AlertCircle className="h-3 w-3" /> Chave Pendente
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Recebimento de PIX, Cartão e Boletos integrado ao funil de conversão da Central de
+              Posts.
+            </p>
+          </div>
+        </div>
+
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={loadStatus}
+          disabled={loading}
+          className="rounded-xl text-xs font-bold gap-1.5 self-start sm:self-auto"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Atualizar Status
+        </Button>
+      </div>
+
+      {/* Alerta de Status da Chave ASAAS_API_KEY */}
+      {!loading && !status?.configured && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-950/30">
+          <div className="flex items-start gap-3">
+            <KeyRound className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+            <div className="space-y-1 text-xs">
+              <strong className="block font-black text-amber-900 dark:text-amber-200">
+                Adicione o segredo ASAAS_API_KEY no painel Skip Cloud
+              </strong>
+              <p className="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                Para que as cobranças reais sejam geradas e os pagamentos confirmados no Asaas,
+                acesse o painel do Skip Cloud (ou variáveis de ambiente da plataforma), adicione a
+                chave de produção com o nome
+                <code className="mx-1 px-1.5 py-0.5 bg-amber-200/60 dark:bg-amber-900/60 rounded font-mono font-bold">
+                  ASAAS_API_KEY
+                </code>
+                (e opcionalmente{' '}
+                <code className="mx-1 px-1.5 py-0.5 bg-amber-200/60 dark:bg-amber-900/60 rounded font-mono font-bold">
+                  ASAAS_WEBHOOK_TOKEN
+                </code>{' '}
+                para validação segura).
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!loading && status?.configured && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5 dark:border-emerald-900/40 dark:bg-emerald-950/20 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            <span>
+              Segredo Asaas ativo no servidor:{' '}
+              <strong className="font-mono">{status.masked_key}</strong>
+            </span>
+          </div>
+          <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+            Ambiente pronto para processar vendas
+          </span>
+        </div>
+      )}
+
+      {/* URL do Webhook do Asaas */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label className="text-xs font-bold text-foreground">
+            URL do Webhook para Cobranças (Cole no painel do Asaas)
+          </Label>
+          <a
+            href="https://www.asaas.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[11px] font-bold text-violet-600 hover:underline flex items-center gap-1"
+          >
+            Abrir Painel Asaas <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+        <div className="flex items-center gap-2">
+          <Input
+            readOnly
+            value={webhookUrl}
+            className="font-mono text-xs bg-muted/40 rounded-xl select-all"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleCopyWebhook}
+            className="rounded-xl text-xs font-bold gap-1.5 shrink-0"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-600" /> Copiado!
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" /> Copiar Webhook
+              </>
+            )}
+          </Button>
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          Eventos recomendados no Asaas:{' '}
+          <span className="font-mono font-semibold text-foreground">PAYMENT_RECEIVED</span>,{' '}
+          <span className="font-mono font-semibold text-foreground">PAYMENT_CONFIRMED</span>,{' '}
+          <span className="font-mono font-semibold text-foreground">PAYMENT_OVERDUE</span> e{' '}
+          <span className="font-mono font-semibold text-foreground">PAYMENT_REFUNDED</span>.
+        </p>
+      </div>
+
+      {/* Parâmetros do Funil e Métodos Aceitos */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-violet-100 dark:border-violet-900/30">
+        <div className="space-y-3">
+          <h4 className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
+            Formas de Pagamento no Checkout
+          </h4>
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between p-2.5 rounded-xl border bg-card/60">
+              <div className="flex items-center gap-2">
+                <QrCode className="h-4 w-4 text-emerald-600" />
+                <span className="text-xs font-bold">PIX Dinâmico com QR Code</span>
+              </div>
+              <Switch checked={enablePix} onCheckedChange={setEnablePix} />
+            </div>
+
+            <div className="flex items-center justify-between p-2.5 rounded-xl border bg-card/60">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-violet-600" />
+                <span className="text-xs font-bold">Cartão de Crédito</span>
+              </div>
+              <Switch checked={enableCard} onCheckedChange={setEnableCard} />
+            </div>
+
+            <div className="flex items-center justify-between p-2.5 rounded-xl border bg-card/60">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-amber-600" />
+                <span className="text-xs font-bold">Boleto Bancário</span>
+              </div>
+              <Switch checked={enableBoleto} onCheckedChange={setEnableBoleto} />
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h4 className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
+            Regras de Comissão do Criador
+          </h4>
+          <div className="space-y-2 p-3 rounded-xl border bg-card/60">
+            <Label htmlFor="commission" className="text-xs font-bold flex items-center gap-1.5">
+              <Percent className="h-3.5 w-3.5 text-pink-600" /> Percentual de comissão ao autor do
+              post (%)
+            </Label>
+            <Input
+              id="commission"
+              type="number"
+              min="0"
+              max="100"
+              value={commissionPercent}
+              onChange={(e) => setCommissionPercent(e.target.value)}
+              className="rounded-xl text-xs h-9"
+              placeholder="Ex: 10"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Define a margem creditada nas métricas e repasses quando um leitor compra o produto
+              embutido no post.
+            </p>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="gradient-button rounded-xl text-xs font-black gap-1.5 shadow-sm px-4"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {saving ? 'Salvando...' : 'Salvar Regras'}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+export default AsaasSalesFunnelConfigCard

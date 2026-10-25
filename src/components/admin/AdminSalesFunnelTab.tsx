@@ -47,6 +47,7 @@ import {
 } from '@/services/salesFunnelService'
 import { listCentralPosts, type CentralPost } from '@/services/centralNewsletterService'
 import { AdminChannelConversionMatrix } from './AdminChannelConversionMatrix'
+import { AsaasSalesFunnelConfigCard } from './AsaasSalesFunnelConfigCard'
 
 export function AdminSalesFunnelTab() {
   const [loading, setLoading] = useState(true)
@@ -216,6 +217,9 @@ export function AdminSalesFunnelTab() {
 
   return (
     <div ref={printableRef} className="space-y-6">
+      {/* CARD DE CONFIGURAÇÃO DO GATEWAY ASAAS & STATUS WEBHOOK */}
+      <AsaasSalesFunnelConfigCard />
+
       {/* Topo: Título e Controles de Filtro / Exportação */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-border/60">
         <div>
@@ -487,6 +491,55 @@ export function AdminSalesFunnelTab() {
                 )
               })}
             </div>
+
+            {/* Status detalhado das cobranças reais Asaas */}
+            {report.chargeBreakdown && (
+              <div className="mt-4 pt-4 border-t border-border/60">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <span className="text-xs font-black uppercase text-violet-700 dark:text-violet-300">
+                    Status Real das Cobranças no Asaas
+                  </span>
+                  <span className="text-[11px] font-bold text-muted-foreground">
+                    Volume pago confirmado:{' '}
+                    <strong className="text-emerald-600">
+                      {formatBRL(report.chargeBreakdown.paidVolumeBrl)}
+                    </strong>
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="p-2.5 rounded-xl border bg-card/60 flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">Pagas</span>
+                    <Badge className="bg-emerald-600 text-white font-bold text-xs">
+                      {report.chargeBreakdown.paid}
+                    </Badge>
+                  </div>
+                  <div className="p-2.5 rounded-xl border bg-card/60 flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">Pendentes</span>
+                    <Badge
+                      variant="outline"
+                      className="text-amber-600 border-amber-300 font-bold text-xs"
+                    >
+                      {report.chargeBreakdown.pending}
+                    </Badge>
+                  </div>
+                  <div className="p-2.5 rounded-xl border bg-card/60 flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">Vencidas</span>
+                    <Badge
+                      variant="outline"
+                      className="text-rose-600 border-rose-300 font-bold text-xs"
+                    >
+                      {report.chargeBreakdown.overdue}
+                    </Badge>
+                  </div>
+                  <div className="p-2.5 rounded-xl border bg-card/60 flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">Reembolsadas</span>
+                    <Badge variant="secondary" className="font-bold text-xs">
+                      {report.chargeBreakdown.refunded}
+                    </Badge>
+                  </div>
+                </div>
+              </div>
+            )}
           </Surface>
 
           {/* GRÁFICO DE LINHA DOS ÚLTIMOS 30 DIAS */}

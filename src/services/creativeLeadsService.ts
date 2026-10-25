@@ -54,6 +54,16 @@ export async function submitCreativeLead(data: CreateCreativeLeadInput) {
       ...data,
       origem: data.origem || 'landing_carreiras_criativas',
     })
+    if (typeof window !== 'undefined') {
+      import('./googleAdsService')
+        .then((m) =>
+          m.googleAdsService.trackCreativeLeadConversion(
+            record.id,
+            data.material_interesse || data.origem,
+          ),
+        )
+        .catch(() => {})
+    }
     return record
   } catch (error) {
     console.error('Erro ao salvar creative lead:', error)
@@ -67,6 +77,13 @@ export async function submitCompanyRegistration(data: CreateCompanyRegistrationI
       ...data,
       status: 'novo',
     })
+    if (typeof window !== 'undefined') {
+      import('./googleAdsService')
+        .then((m) =>
+          m.googleAdsService.trackCompanyRegistrationConversion(data.empresa_ou_instituicao),
+        )
+        .catch(() => {})
+    }
     return record
   } catch (error) {
     console.error('Erro ao salvar cadastro de empresa/parceria:', error)

@@ -6,6 +6,7 @@ import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import Layout from '@/components/Layout'
+import { AssistenteMudarCursoWidget } from '@/components/common/AssistenteMudarCursoWidget'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import { Suspense } from 'react'
@@ -352,6 +353,8 @@ export default function App() {
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
+            {/* Widget flutuante do Assistente MudarCurso (canto inferior direito em /comunidade e carreiras) */}
+            <AssistenteMudarCursoWidget />
           </AuthProvider>
         </ThemeProvider>
       </TooltipProvider>

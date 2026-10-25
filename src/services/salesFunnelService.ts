@@ -69,6 +69,15 @@ export interface DayFunnelData {
   purchases: number
 }
 
+export interface SalesChargeBreakdown {
+  total: number
+  paid: number
+  pending: number
+  overdue: number
+  refunded: number
+  paidVolumeBrl: number
+}
+
 export interface SalesFunnelReport {
   stages: FunnelStage[]
   totalViews: number
@@ -83,6 +92,7 @@ export interface SalesFunnelReport {
   history30Days: DayFunnelData[]
   rankingPosts: PostSalesRankingItem[]
   channelMatrix: ChannelConversionItem[]
+  chargeBreakdown: SalesChargeBreakdown
 }
 
 /**
@@ -322,6 +332,8 @@ export async function getSalesFunnelReport(params?: {
           ? meta.total_price
           : postsMap.get(pId)?.basePrice || 97
 
+    const pStatus = (ev.payment_status || '').toLowerCase()
+
     if (ev.event_type === 'share') {
       if (chEntry) chEntry.shares++
     } else if (ev.event_type === 'view') {
@@ -346,11 +358,43 @@ export async function getSalesFunnelReport(params?: {
       if (dayItem) dayItem.checkoutOpens++
       if (rItem) rItem.checkoutOpens++
       if (chEntry) chEntry.checkoutOpens++
-    } else if (ev.event_type === 'checkout_purchase') {
+    } else if (
+      ev.event_type === 'checkout_purchase' ||
+      ev.event_type === 'checkout_payment_confirmed'
+    ) {
       totalPurchases++
       if (dayItem) dayItem.purchases++
       if (rItem) rItem.purchases++
       if (chEntry) chEntry.purchases++
+    }
+  })
+
+  // Breakdown detalhado do status real das cobranças geradas
+  const chargeBreakdown: SalesChargeBreakdown = {
+    total: 0,
+    paid: 0,
+    pending: 0,
+    overdue: 0,
+    refunded: 0,
+    paidVolumeBrl: 0,
+  }
+
+  events.forEach((ev) => {
+    if (ev.event_type === 'checkout_purchase' || ev.event_type === 'checkout_payment_confirmed') {
+      chargeBreakdown.total++
+      const st = (ev.payment_status || 'pendente').toLowerCase()
+      const amountBrl = ev.amount_cents ? ev.amount_cents / 100 : 97
+
+      if (st === 'paga' || st === 'confirmed' || st === 'received') {
+        chargeBreakdown.paid++
+        chargeBreakdown.paidVolumeBrl += amountBrl
+      } else if (st === 'vencida' || st === 'overdue') {
+        chargeBreakdown.overdue++
+      } else if (st === 'reembolsada' || st === 'refunded') {
+        chargeBreakdown.refunded++
+      } else {
+        chargeBreakdown.pending++
+      }
     }
   })
 
@@ -557,5 +601,6 @@ export async function getSalesFunnelReport(params?: {
     history30Days: Array.from(historyMap.values()),
     rankingPosts,
     channelMatrix,
+    chargeBreakdown,
   }
 }

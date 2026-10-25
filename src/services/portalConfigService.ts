@@ -32,6 +32,17 @@ export interface PortalLogoStudioConfig {
   syncFavicon?: boolean // Se true, altera o favicon da aba do navegador para a logo da marca
 }
 
+export interface GoogleAdsPortalConfig {
+  ads_conversion_id: string // Ex: AW-123456789
+  enabled: boolean
+  labels?: {
+    purchase?: string
+    lead_creative?: string
+    company_partner?: string
+    user_signup?: string
+  }
+}
+
 export interface PortalAnalyticsConfig {
   ga_measurement_id: string // Ex: G-XXXXXXXXXX
   enabled: boolean
@@ -65,6 +76,7 @@ export interface PortalGlobalConfig {
   }
   forum?: PortalForumThemeConfig
   analytics?: PortalAnalyticsConfig
+  google_ads?: GoogleAdsPortalConfig
   navigation: PortalNavItemConfig[]
   sections: PortalSectionVisibilityConfig[]
   logoStudio: PortalLogoStudioConfig
@@ -285,6 +297,16 @@ export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
     ga_measurement_id: '',
     enabled: true,
   },
+  google_ads: {
+    ads_conversion_id: '',
+    enabled: false,
+    labels: {
+      purchase: '',
+      lead_creative: '',
+      company_partner: '',
+      user_signup: '',
+    },
+  },
   navigation: DEFAULT_PORTAL_NAV_ITEMS,
   sections: DEFAULT_PORTAL_SECTIONS,
   logoStudio: {
@@ -386,6 +408,11 @@ export function applyPortalConfigToDom(config: PortalGlobalConfig) {
   const gaId = config.analytics?.ga_measurement_id
   const gaEnabled = config.analytics?.enabled ?? true
   applyGoogleAnalytics(gaId, gaEnabled)
+
+  // Injeção dinâmica do Google Ads caso configurado
+  if (typeof window !== 'undefined') {
+    import('./googleAdsService').then((m) => m.googleAdsService.initFromConfig()).catch(() => {})
+  }
 }
 
 export async function getPortalConfig(): Promise<PortalGlobalConfig> {

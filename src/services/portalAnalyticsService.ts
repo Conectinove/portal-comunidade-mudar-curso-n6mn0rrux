@@ -342,6 +342,12 @@ export function trackAuthAction(actionType: 'login' | 'sign_up', method = 'crede
   trackPortalEvent(actionType === 'sign_up' ? 'sign_up' : 'login', {
     method,
   })
+
+  if (actionType === 'sign_up' && typeof window !== 'undefined') {
+    import('./googleAdsService')
+      .then((m) => m.googleAdsService.trackAccountRegistrationConversion())
+      .catch(() => {})
+  }
 }
 
 /**
@@ -386,13 +392,27 @@ export function trackCheckoutPurchase(params: {
   currency?: string
   paymentMethod?: string
 }): void {
+  const txId = params.orderId || `order_${Date.now()}`
   trackPortalEvent('purchase', {
-    transaction_id: params.orderId || `order_${Date.now()}`,
+    transaction_id: txId,
     value: params.value,
     currency: params.currency || 'BRL',
     payment_type: params.paymentMethod || 'pix',
     items: [{ item_name: params.productTitle, price: params.value }],
   })
+
+  // Disparo para o Google Ads com ID de transação e valor em BRL
+  if (typeof window !== 'undefined') {
+    import('./googleAdsService')
+      .then((m) =>
+        m.googleAdsService.trackPurchaseConversion({
+          transactionId: txId,
+          value: params.value,
+          currency: params.currency || 'BRL',
+        }),
+      )
+      .catch(() => {})
+  }
 
   void trackCentralGaEvent('checkout_purchase', {
     productTitle: params.productTitle,

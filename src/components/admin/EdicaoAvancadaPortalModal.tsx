@@ -22,6 +22,7 @@ import {
   DEFAULT_PORTAL_CONFIG,
   type PortalGlobalConfig,
 } from '@/services/portalConfigService'
+import { GoogleAdsSettingsCard } from '@/components/admin/GoogleAdsSettingsCard'
 import {
   PRINTED_TEMPLATES,
   generateMaterialHtml,
@@ -1640,6 +1641,19 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                       Cole no campo acima e clique em <strong>Salvar Configurações</strong>.
                     </li>
                   </ol>
+                </div>
+
+                {/* Bloco Google Ads Integrado */}
+                <div className="pt-4 border-t">
+                  <GoogleAdsSettingsCard
+                    value={config.google_ads}
+                    onChange={(adsCfg) => {
+                      setConfig((prev) => ({
+                        ...prev,
+                        google_ads: adsCfg,
+                      }))
+                    }}
+                  />
                 </div>
               </div>
             </div>
