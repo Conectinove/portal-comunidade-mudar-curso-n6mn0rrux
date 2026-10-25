@@ -93,6 +93,7 @@ import {
 import { MyCertificationsSection } from '@/components/student/MyCertificationsSection'
 import {
   getUserTypingGoal,
+  saveUserTypingGoal,
   evaluateTypingGoalProgress,
   TypingGoalData,
   TypingGoalProgressComparison,
