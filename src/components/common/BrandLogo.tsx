@@ -3,18 +3,20 @@ import { cn } from '@/lib/utils'
 import { type BrandGlowTone, BRAND_GLOW_STYLES, resolveActiveBrandGlow } from '@/config/brandTheme'
 import { usePortalLogo } from '@/hooks/usePortalLogo'
 
-// Assets oficiais salvos no projeto via save_uploaded_assets (Nova Marca Neon 2026)
+// Assets oficiais salvos no projeto via save_uploaded_assets (Nova Logo Oficial 2026 - MudarCurso)
+import logoOficialMudarCurso from '@/assets/logo-m-mudarcurso-icone-roxo-2-5a6a9.png'
 import logoAvatarNeon from '@/assets/mudarcurso-avatar-neon-2026-3-02e31.jpg'
 import logoAvatarAlt from '@/assets/mudarcurso-avatar-2026-1-24119.jpg'
 
 export const BRAND_ASSETS = {
   horizontal: '/logo-mudarcurso.svg',
   horizontalAlt: '/logo-mudarcurso-white.svg',
-  horizontalLegacyPng: logoAvatarNeon,
-  horizontalLegacyAltPng: logoAvatarAlt,
-  squareLilac: logoAvatarNeon,
-  avatarNeon: logoAvatarNeon,
-  avatarAlt: logoAvatarAlt,
+  horizontalLegacyPng: logoOficialMudarCurso,
+  horizontalLegacyAltPng: logoOficialMudarCurso,
+  squareLilac: logoOficialMudarCurso,
+  avatarNeon: logoOficialMudarCurso,
+  avatarAlt: logoOficialMudarCurso,
+  officialLogo: logoOficialMudarCurso,
   faviconSvg: '/favicon.svg',
   vectorSvg: '/logo-mudarcurso.svg',
   vectorWhiteSvg: '/logo-mudarcurso-white.svg',
@@ -230,7 +232,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       return customLogoNode
     }
 
-    // 1. SÍMBOLO PURO (ícone SVG vetorial cristalino com seta neon roxa + pessoas da comunidade)
+    // 1. SÍMBOLO PURO (ícone da nova logo oficial com M centralizado + ciclo de comunidade)
     if (variant === 'icon') {
       return (
         <div
@@ -240,59 +242,71 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             isInteractive && 'hover:scale-105 active:scale-95',
           )}
         >
-          <BrandSymbolIcon className={cn('w-full h-full', entranceAnimationClass, imgClassName)} />
+          <img
+            src={BRAND_ASSETS.officialLogo}
+            alt={alt}
+            className={cn(
+              'w-full h-full object-contain rounded-2xl shadow-xs transition-all duration-300',
+              entranceAnimationClass,
+              imgClassName,
+            )}
+            loading="eager"
+          />
         </div>
       )
     }
 
-    // 2. SQUARE (avatar com borda neon e fundo escuro oficial #0F0B1F)
+    // 2. SQUARE (avatar com borda suave e nova imagem oficial com cantos arredondados)
     if (variant === 'square') {
       return (
         <div
           className={cn(
-            'relative inline-flex items-center justify-center shrink-0 overflow-hidden rounded-2xl shadow-xs border border-[#38316c] bg-[#0F0B1F] p-1.5 transition-all duration-300 ease-out',
+            'relative inline-flex items-center justify-center shrink-0 overflow-hidden rounded-2xl shadow-xs transition-all duration-300 ease-out',
             glowStyle.borderClass,
             sizeClasses.h,
             'aspect-square',
             isInteractive && cn('hover:scale-105', glowStyle.squareHoverClass),
           )}
         >
-          <BrandSymbolIcon className={cn('w-full h-full', entranceAnimationClass, imgClassName)} />
+          <img
+            src={BRAND_ASSETS.officialLogo}
+            alt={alt}
+            className={cn(
+              'w-full h-full object-contain rounded-2xl shadow-sm transition-all duration-300',
+              entranceAnimationClass,
+              imgClassName,
+            )}
+            loading="eager"
+          />
         </div>
       )
     }
 
-    // 3. RESPONSIVO: Ícone puro em telas ultra-compactas (<480px) ou Wordmark completo acima
+    // 3. RESPONSIVO: Nova logo oficial + wordmark harmônico MUDAR CURSO
     if (variant === 'responsive') {
       return (
-        <div className={cn('inline-flex items-center gap-2 shrink-0 select-none', sizeClasses.h)}>
-          {/* Versão Mobile Compacta (<540px): Símbolo vetorial nítido + wordmark estilizado ultra-legível */}
-          <div className="flex xs:hidden items-center gap-2">
-            <div className="relative inline-flex items-center justify-center h-8 w-8 shrink-0">
-              <BrandSymbolIcon className="w-full h-full" />
-            </div>
-            <div className="flex items-baseline font-display text-[15px] font-black tracking-tight leading-none">
-              <span className="text-[#6D28D9] dark:text-white">MUDAR</span>
-              <span className="text-[#DB2777] dark:text-[#F472B6]">CURSO</span>
-            </div>
-          </div>
+        <div className={cn('inline-flex items-center gap-2.5 shrink-0 select-none', sizeClasses.h)}>
+          {/* Ícone oficial sempre visível e nítido */}
+          <img
+            src={BRAND_ASSETS.officialLogo}
+            alt={alt}
+            className={cn(
+              'object-contain rounded-xl shadow-xs shrink-0 select-none transition-transform duration-200',
+              sizeClasses.iconH,
+              entranceAnimationClass,
+              isInteractive && 'hover:scale-105',
+            )}
+            loading="eager"
+          />
 
-          {/* Versão normal para telas >= 480px / desktop */}
-          <div className="hidden xs:inline-flex items-center gap-2">
-            <img
-              src={BRAND_ASSETS.vectorSvg}
-              alt={alt}
-              className={cn(baseImageClasses, 'dark:hidden')}
-              style={{ maxHeight: '100%' }}
-              loading="eager"
-            />
-            <img
-              src={BRAND_ASSETS.vectorWhiteSvg}
-              alt={alt}
-              className={cn(baseImageClasses, 'hidden dark:inline-block')}
-              style={{ maxHeight: '100%' }}
-              loading="eager"
-            />
+          {/* Wordmark MUDAR CURSO */}
+          <div className="flex items-baseline font-display tracking-tight leading-none">
+            <span className="text-[17px] sm:text-[19px] font-black text-[#5B21B6] dark:text-white">
+              MUDAR
+            </span>
+            <span className="text-[17px] sm:text-[19px] font-black text-[#DB2777] dark:text-[#F472B6] ml-1">
+              CURSO
+            </span>
           </div>
 
           {showTagline && (
@@ -319,56 +333,55 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       )
     }
 
-    // 4. BRANCO/DARK BG (vetor com wordmark branco + rosa para fundos escuros oficiais #0F0B1F)
+    // 4. BRANCO/DARK BG (nova logo com wordmark branco + rosa para fundos escuros / telas de login)
     if (variant === 'white') {
       return (
-        <div className={cn('inline-flex items-center gap-2.5 shrink-0', sizeClasses.h)}>
-          <div className="relative inline-flex items-center h-full">
-            <img
-              src={BRAND_ASSETS.vectorWhiteSvg}
-              alt={alt}
-              className={cn(
-                'w-auto max-w-none object-contain select-none transition-all duration-300 ease-out',
-                entranceAnimationClass,
-                sizeClasses.imgH,
-                isInteractive &&
-                  cn(
-                    'cursor-pointer hover:scale-[1.02] active:scale-[0.98]',
-                    glowStyle.whiteVariantHoverClass,
-                  ),
-                imgClassName,
-              )}
-              style={{ maxHeight: '100%' }}
-              loading="eager"
-            />
+        <div className={cn('inline-flex items-center gap-3 shrink-0', sizeClasses.h)}>
+          <img
+            src={BRAND_ASSETS.officialLogo}
+            alt={alt}
+            className={cn(
+              'object-contain rounded-xl shadow-md shrink-0 select-none transition-transform duration-200',
+              sizeClasses.iconH,
+              entranceAnimationClass,
+              isInteractive && 'hover:scale-105',
+              imgClassName,
+            )}
+            loading="eager"
+          />
+          <div className="flex flex-col">
+            <div className="flex items-baseline font-display tracking-tight leading-none">
+              <span className="text-xl sm:text-2xl font-black text-white">MUDAR</span>
+              <span className="text-xl sm:text-2xl font-black text-[#F472B6] ml-1">CURSO</span>
+            </div>
+            {showTagline && (
+              <span className="mt-1 text-[10px] font-bold text-[#C4B5FD] tracking-tight">
+                {BRAND_INFO.tagline}
+              </span>
+            )}
           </div>
-          {showTagline && (
-            <span className="hidden sm:inline-block text-[11px] font-bold text-[#C4B5FD] border-l border-[#38316c] pl-2.5 py-0.5 leading-none tracking-tight">
-              {BRAND_INFO.tagline}
-            </span>
-          )}
         </div>
       )
     }
 
-    // 5. STACKED (Símbolo vertical oficial)
+    // 5. STACKED (Símbolo vertical oficial com a nova imagem)
     if (variant === 'stacked') {
       return (
         <div className="inline-flex flex-col items-center text-center shrink-0">
-          <div
+          <img
+            src={BRAND_ASSETS.officialLogo}
+            alt={alt}
             className={cn(
-              'rounded-2xl border border-[#38316c] bg-[#0F0B1F] p-3 shadow-lg transition-all duration-300 ease-out',
-              glowStyle.borderClass,
+              'rounded-2xl shadow-lg transition-all duration-300 ease-out',
               sizeClasses.iconH,
-              isInteractive && cn('hover:scale-105', glowStyle.stackedHoverClass),
+              isInteractive && 'hover:scale-105',
               entranceAnimationClass,
               imgClassName,
             )}
-          >
-            <BrandSymbolIcon className="w-full h-full" />
-          </div>
+            loading="eager"
+          />
           {showTagline && (
-            <span className="mt-2 text-xs font-black tracking-tight text-white font-display">
+            <span className="mt-2 text-xs font-black tracking-tight text-foreground font-display">
               MUDARCURSO
             </span>
           )}
@@ -376,25 +389,29 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       )
     }
 
-    // 6. HORIZONTAL COMPLETO (Padrão para Topbars, cabeçalhos, checkout e landing)
-    // Usa o SVG vetorial oficial (/logo-mudarcurso.svg ou /logo-mudarcurso-white.svg no dark mode)
+    // 6. HORIZONTAL COMPLETO (Padrão para Topbars, cabeçalhos, rodapés, checkout e landing)
     return (
       <div className={cn('inline-flex items-center gap-2.5 shrink-0 select-none', sizeClasses.h)}>
-        {/* Renderiza o logo horizontal com versão clara/neon para dark mode */}
         <img
-          src={BRAND_ASSETS.vectorSvg}
+          src={BRAND_ASSETS.officialLogo}
           alt={alt}
-          className={cn(baseImageClasses, 'dark:hidden')}
-          style={{ maxHeight: '100%' }}
+          className={cn(
+            'object-contain rounded-xl shadow-xs shrink-0 select-none transition-transform duration-200',
+            sizeClasses.iconH,
+            entranceAnimationClass,
+            isInteractive && 'hover:scale-105',
+            imgClassName,
+          )}
           loading="eager"
         />
-        <img
-          src={BRAND_ASSETS.vectorWhiteSvg}
-          alt={alt}
-          className={cn(baseImageClasses, 'hidden dark:inline-block')}
-          style={{ maxHeight: '100%' }}
-          loading="eager"
-        />
+        <div className="flex items-baseline font-display tracking-tight leading-none">
+          <span className="text-[18px] sm:text-[20px] font-black text-[#5B21B6] dark:text-white">
+            MUDAR
+          </span>
+          <span className="text-[18px] sm:text-[20px] font-black text-[#DB2777] dark:text-[#F472B6] ml-1">
+            CURSO
+          </span>
+        </div>
         {showTagline && (
           <span
             className={cn(

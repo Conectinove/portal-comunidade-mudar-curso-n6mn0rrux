@@ -25,6 +25,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { BRAND_ASSETS } from '@/components/common/BrandLogo'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import pb from '@/lib/pocketbase/client'
@@ -534,8 +535,12 @@ export function CommandPalette({
             </span>
           </div>
 
-          <div className="flex items-center gap-1 text-[10px] font-bold text-violet-700 dark:text-violet-400">
-            <Sparkles className="h-3 w-3" />
+          <div className="flex items-center gap-1.5 text-[10px] font-bold text-violet-700 dark:text-violet-400">
+            <img
+              src={BRAND_ASSETS.officialLogo}
+              alt="MudarCurso"
+              className="h-4 w-4 rounded-md object-contain"
+            />
             <span>MudarCurso Hub · Ctrl+K</span>
           </div>
         </div>

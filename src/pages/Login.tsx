@@ -24,6 +24,7 @@ import pb from '@/lib/pocketbase/client'
 import type { ReferralLookupResult } from '@/types/community'
 import { Gift } from 'lucide-react'
 import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
+import { ThemeCustomizer } from '@/components/common/ThemeCustomizer'
 import { getHomePageLoginCards, type LoginCardItem, DEFAULT_LOGIN_CARDS } from '@/services/homePage'
 
 export default function Login() {
@@ -38,10 +39,6 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [generalError, setGeneralError] = useState('')
-  const [dark, setDark] = useState(() => {
-    const stored = localStorage.getItem('comunidade-tema')
-    return stored ? stored === 'dark' : false
-  })
 
   // Cards configuráveis do login via app_settings
   const [loginCards, setLoginCards] = useState<LoginCardItem[]>(DEFAULT_LOGIN_CARDS)
@@ -83,11 +80,6 @@ export default function Login() {
       setMode('login')
     }
   }, [location.search])
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-    localStorage.setItem('comunidade-tema', dark ? 'dark' : 'light')
-  }, [dark])
 
   if (loading)
     return (
@@ -191,14 +183,9 @@ export default function Login() {
 
   return (
     <main className="login-shell">
-      <button
-        className="theme-float"
-        onClick={() => setDark((value) => !value)}
-        aria-label="Alternar Tema"
-      >
-        {dark ? <Sun /> : <Moon />}
-        <span>Alternar Tema</span>
-      </button>
+      <div className="theme-float">
+        <ThemeCustomizer align="end" />
+      </div>
 
       <section className="login-card">
         <div className="login-art">

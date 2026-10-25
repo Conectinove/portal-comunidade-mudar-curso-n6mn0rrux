@@ -1,6 +1,6 @@
 import { Bell, CheckCircle2, Lock, MoreHorizontal, Plus, Shield, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { BrandLogo } from '@/components/common/BrandLogo'
+import { BrandLogo, BRAND_ASSETS } from '@/components/common/BrandLogo'
 
 export interface RedditCommunityHeaderProps {
   isAdmin: boolean
@@ -53,10 +53,14 @@ export function RedditCommunityHeader({
           {/* Avatar da comunidade + Nome */}
           <div className="flex items-end gap-3.5">
             <div className="relative">
-              <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-full border-4 border-card bg-gradient-to-tr from-[#7C3AED] to-[#F472B6] text-white shadow-xl">
-                <span className="font-display text-2xl sm:text-3xl font-black">MC</span>
+              <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl border-4 border-card bg-card p-0.5 shadow-xl overflow-hidden">
+                <img
+                  src={BRAND_ASSETS.officialLogo}
+                  alt="r/mudarcurso"
+                  className="h-full w-full object-contain rounded-xl"
+                />
               </div>
-              <span className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-[10px] text-white ring-2 ring-card shadow-xs">
+              <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-[10px] text-white ring-2 ring-card shadow-xs">
                 ✓
               </span>
             </div>
