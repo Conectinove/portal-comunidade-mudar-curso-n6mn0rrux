@@ -48,6 +48,18 @@ export interface StudentPerformanceData {
   quizAttemptsCount: number
   quizAverageScore: number | null
   quizBestScore: number | null
+  quizRecentTrendDelta: number | null // últimas tentativas vs média geral (pontos percentuais)
+  quizRecentTrendDirection: 'up' | 'down' | 'flat' | null
+  quizAccuracyRate: number | null // taxa de acerto média (%)
+  quizAvgDurationSeconds: number | null // tempo médio em segundos (quando disponível)
+  quizBestByType: Array<{ quizTitle: string; bestScore: number; attempts: number }>
+  quizRecentAttempts: Array<{
+    id: string
+    date: string
+    title: string
+    score: number
+    percentage: number
+  }>
 
   // Badges
   earnedBadgesCount: number
@@ -104,6 +116,12 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     quizAttemptsCount: 0,
     quizAverageScore: null,
     quizBestScore: null,
+    quizRecentTrendDelta: null,
+    quizRecentTrendDirection: null,
+    quizAccuracyRate: null,
+    quizAvgDurationSeconds: null,
+    quizBestByType: [],
+    quizRecentAttempts: [],
     earnedBadgesCount: 0,
     badges: [],
     lastNpsScore: null,
@@ -192,6 +210,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       .collection('quiz_attempts')
       .getFullList({
         filter: `user = "${studentId}"`,
+        expand: 'quiz',
         sort: '-created',
       })
       .catch(() => [] as any[])
@@ -433,15 +452,80 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       result.quizAttemptsCount = quizzes.length
       let sum = 0
       let maxScore = -1
+      let totalQuestions = 0
+      let totalCorrect = 0
+      let totalDuration = 0
+      let durationCount = 0
+
+      const byQuizMap: Record<string, { title: string; best: number; attempts: number }> = {}
+      const mappedAttempts: typeof result.quizRecentAttempts = []
 
       for (const q of quizzes) {
         const perc = Number(q.percentage ?? q.score ?? 0)
         sum += perc
         if (perc > maxScore) maxScore = perc
+
+        const qTitle = q.expand?.quiz?.title || q.quiz_title || 'Simulado Geral'
+        const qId = q.quiz || qTitle
+
+        if (!byQuizMap[qId]) {
+          byQuizMap[qId] = { title: qTitle, best: perc, attempts: 0 }
+        }
+        byQuizMap[qId].attempts++
+        if (perc > byQuizMap[qId].best) {
+          byQuizMap[qId].best = perc
+        }
+
+        const tQuestions = Number(q.total_questions || 0)
+        const tScore = Number(q.score || 0)
+        if (tQuestions > 0) {
+          totalQuestions += tQuestions
+          totalCorrect += tScore
+        }
+
+        if (q.duration_seconds || q.time_taken) {
+          totalDuration += Number(q.duration_seconds || q.time_taken)
+          durationCount++
+        }
+
+        mappedAttempts.push({
+          id: q.id,
+          date: (q.created || '').slice(0, 10),
+          title: qTitle,
+          score: tScore,
+          percentage: perc,
+        })
       }
 
       result.quizAverageScore = Math.round(sum / quizzes.length)
       result.quizBestScore = maxScore >= 0 ? maxScore : null
+      result.quizRecentAttempts = mappedAttempts.slice(0, 10)
+      result.quizBestByType = Object.values(byQuizMap).map((b) => ({
+        quizTitle: b.title,
+        bestScore: b.best,
+        attempts: b.attempts,
+      }))
+
+      if (totalQuestions > 0) {
+        result.quizAccuracyRate = Math.round((totalCorrect / totalQuestions) * 100)
+      } else {
+        result.quizAccuracyRate = result.quizAverageScore
+      }
+
+      if (durationCount > 0) {
+        result.quizAvgDurationSeconds = Math.round(totalDuration / durationCount)
+      }
+
+      // Tendência recente de notas (últimas 3 tentativas vs média geral)
+      const recent3 = mappedAttempts.slice(0, 3)
+      if (recent3.length > 0 && result.quizAverageScore !== null) {
+        const recentAvg = Math.round(
+          recent3.reduce((acc, curr) => acc + curr.percentage, 0) / recent3.length,
+        )
+        const delta = recentAvg - result.quizAverageScore
+        result.quizRecentTrendDelta = delta
+        result.quizRecentTrendDirection = delta > 2 ? 'up' : delta < -2 ? 'down' : 'flat'
+      }
     }
 
     // Badges

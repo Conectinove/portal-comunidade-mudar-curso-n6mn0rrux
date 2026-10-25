@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Sparkles, Award, Layers, PlusCircle, Compass, Share2 } from 'lucide-react'
+import { Plus, Sparkles, Award, Layers, PlusCircle, Compass, Share2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -31,6 +31,7 @@ import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConf
 import { MagicCastModal } from '@/components/classroom/MagicCastModal'
 import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
 import { StandardizeCatalogModal } from '@/components/classroom/StandardizeCatalogModal'
+import { ImportLessonModal } from '@/components/student/ImportLessonModal'
 import { listCourses } from '@/services/community'
 import { CourseRecord } from '@/types/community'
 import { LearningTracksView } from '@/components/classroom/LearningTracksView'
@@ -139,6 +140,7 @@ export default function SalaDeAula() {
   const [creationModalOpen, setCreationModalOpen] = useState(false)
   const [completionCertModalOpen, setCompletionCertModalOpen] = useState(false)
   const [shareModalOpen, setShareModalOpen] = useState(false)
+  const [importLessonModalOpen, setImportLessonModalOpen] = useState(false)
 
   // Modais de edição e player
   const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
@@ -1063,6 +1065,17 @@ export default function SalaDeAula() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setImportLessonModalOpen(true)}
+              className="h-9 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs"
+              title="Importar registros de aulas concluídas em CSV ou JSON"
+            >
+              <Upload className="h-4 w-4 text-violet-600" />
+              <span>Importar Aulas</span>
+            </Button>
+
             {perms.isAdminMaster && activeCourse && (
               <Button
                 type="button"
@@ -1384,6 +1397,15 @@ export default function SalaDeAula() {
             moduleTitle: courseModules?.[0]?.title || undefined,
             lessonTitle: lessonToPlay?.title || lessons?.[0]?.title || undefined,
             lessonContent: lessonToPlay?.content || lessons?.[0]?.content || undefined,
+          }}
+        />
+
+        {/* Modal de Importação Externa de Aulas */}
+        <ImportLessonModal
+          open={importLessonModalOpen}
+          onClose={() => setImportLessonModalOpen(false)}
+          onImportComplete={() => {
+            void loadData()
           }}
         />
       </div>

@@ -29,6 +29,18 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import {
+  AreaChart,
+  Area,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip as RechartsTooltip,
+  ResponsiveContainer,
+} from 'recharts'
+import { ImportLessonModal } from './ImportLessonModal'
+import { StudentIndividualReportModal } from './StudentIndividualReportModal'
+import {
   getStudentPerformance,
   type StudentPerformanceData,
   type WeekLessonItem,
@@ -59,6 +71,11 @@ export function StudentPerformanceDashboard({
   const [internalReportOpen, setInternalReportOpen] = useState(false)
   const [internalImportOpen, setInternalImportOpen] = useState(false)
   const [internalQuizImportOpen, setInternalQuizImportOpen] = useState(false)
+  const [internalLessonImportOpen, setInternalLessonImportOpen] = useState(false)
+  const [internalIndividualReportOpen, setInternalIndividualReportOpen] = useState(false)
+
+  // Filtro de período para digitação (7, 30, 90 dias)
+  const [typingPeriod, setTypingPeriod] = useState<'7' | '30' | '90'>('30')
 
   const fetchData = React.useCallback(() => {
     if (!targetId) {
@@ -85,6 +102,29 @@ export function StudentPerformanceDashboard({
 
   const handleOpenReport = onOpenCustomReport || (() => setInternalReportOpen(true))
   const handleOpenImport = onOpenImportModal || (() => setInternalImportOpen(true))
+
+  // Filtro de sessões pelo período selecionado (7, 30, 90 dias) — hooks incondicionais no topo
+  const filteredSessions = React.useMemo(() => {
+    if (!data?.typingSessions) return []
+    const days = Number(typingPeriod)
+    const threshold = Date.now() - days * 24 * 60 * 60 * 1000
+    return data.typingSessions
+      .filter((s) => {
+        const t = new Date(`${s.date}T00:00:00`).getTime()
+        return !isNaN(t) && t >= threshold
+      })
+      .sort((a, b) => a.date.localeCompare(b.date))
+  }, [data?.typingSessions, typingPeriod])
+
+  const typingChartData = React.useMemo(() => {
+    return filteredSessions.map((s, idx) => ({
+      index: idx + 1,
+      dateFormatted: s.date.slice(5).replace('-', '/'),
+      wpm: s.wpm,
+      accuracy: s.accuracy,
+      licao: s.licao,
+    }))
+  }, [filteredSessions])
 
   if (loading) {
     return (
@@ -130,6 +170,20 @@ export function StudentPerformanceDashboard({
           performanceData={data as any}
         />
       )}
+      {targetId && (
+        <StudentIndividualReportModal
+          open={internalIndividualReportOpen}
+          onClose={() => setInternalIndividualReportOpen(false)}
+          studentId={targetId}
+          studentName={user?.name}
+          studentEmail={user?.email}
+        />
+      )}
+      <ImportLessonModal
+        open={internalLessonImportOpen}
+        onClose={() => setInternalLessonImportOpen(false)}
+        onImportComplete={fetchData}
+      />
       <ImportPerformanceModal
         open={internalImportOpen}
         onClose={() => setInternalImportOpen(false)}
@@ -175,10 +229,32 @@ export function StudentPerformanceDashboard({
             type="button"
             variant="outline"
             size="sm"
+            onClick={() => setInternalIndividualReportOpen(true)}
+            className="rounded-2xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Ficha Individual
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setInternalLessonImportOpen(true)}
+            className="rounded-2xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
+          >
+            <GraduationCap className="h-3.5 w-3.5 text-violet-600" />
+            Importar Aulas
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={handleOpenImport}
             className="rounded-2xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
           >
-            <Upload className="h-3.5 w-3.5" />
+            <Keyboard className="h-3.5 w-3.5 text-violet-600" />
             Importar Digitação
           </Button>
 
@@ -265,7 +341,7 @@ export function StudentPerformanceDashboard({
           </div>
         </Surface>
 
-        {/* Card 5: Simulados */}
+        {/* Card 5: Simulados Expandido */}
         <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-emerald-50/50 to-white dark:from-emerald-950/20 dark:to-card hover:border-emerald-300 transition flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
@@ -274,7 +350,14 @@ export function StudentPerformanceDashboard({
             <HelpCircle className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="mt-2">
-            <span className="text-xl font-black text-foreground block">{quizAvgDisplay}</span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xl font-black text-foreground block">{quizAvgDisplay}</span>
+              {data.quizAttemptsCount > 0 && (
+                <span className="text-[10px] font-bold text-muted-foreground">
+                  ({data.quizAttemptsCount}x)
+                </span>
+              )}
+            </div>
             <p className="text-[10px] text-muted-foreground mt-0.5">
               {quizBestDisplay !== '—' ? `Melhor: ${quizBestDisplay}` : 'Nenhum simulado'}
             </p>
@@ -444,20 +527,179 @@ export function StudentPerformanceDashboard({
           </Surface>
         </div>
 
-        {/* Mini-Gráfico de Área Violeta de WPM por Semana (Novo 0.0.340) */}
+        {/* Visualização Rica de Digitação: Gráfico Interativo Recharts + Seletor de Período (Frente 3) */}
+        <Surface className="p-4 rounded-3xl border-violet-100 dark:border-violet-900/40 bg-white/95 dark:bg-card/95 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-violet-100 dark:border-violet-900/40 pb-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                  <TrendingUp className="h-3.5 w-3.5 text-violet-600" />
+                  Evolução Temporal no Typing Lab (Velocidade & Precisão)
+                </span>
+                {data.typingStreakDays > 0 && (
+                  <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-none font-bold text-[10px] gap-1">
+                    <Flame className="w-3 h-3 text-amber-500" />
+                    {data.typingStreakDays} dias de ofensiva
+                  </Badge>
+                )}
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Sessões reais registradas em typing_sessions com correspondência de velocidade e
+                acurácia.
+              </p>
+            </div>
+
+            {/* Seletor de Período */}
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <span className="text-[11px] font-bold text-muted-foreground">Janela:</span>
+              <div className="inline-flex rounded-xl bg-violet-50 dark:bg-neutral-900 p-0.5 border border-violet-200 dark:border-violet-800">
+                {(['7', '30', '90'] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setTypingPeriod(p)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-[10px] font-black transition',
+                      typingPeriod === p
+                        ? 'bg-violet-600 text-white shadow-2xs'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {p} dias
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Gráfico Recharts de Linha/Área com Gradiente Violeta */}
+          {typingChartData.length >= 2 ? (
+            <div className="h-52 w-full pt-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={typingChartData}
+                  margin={{ top: 10, right: 12, left: -20, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="typingGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis dataKey="dateFormatted" stroke="#888888" fontSize={10} tickLine={false} />
+                  <YAxis
+                    stroke="#888888"
+                    fontSize={10}
+                    tickLine={false}
+                    domain={['auto', 'auto']}
+                  />
+                  <RechartsTooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload || !payload.length) return null
+                      const item = payload[0].payload
+                      return (
+                        <div className="rounded-xl border border-violet-200 bg-background/95 p-2.5 shadow-md text-xs backdrop-blur-xs">
+                          <p className="font-bold text-foreground truncate max-w-[200px]">
+                            {item.licao}
+                          </p>
+                          <div className="flex items-center gap-3 mt-1">
+                            <span className="text-violet-600 font-extrabold">{item.wpm} WPM</span>
+                            <span className="text-emerald-600 font-semibold">
+                              {item.accuracy}% Precisão
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-muted-foreground block mt-0.5">
+                            {item.dateFormatted}
+                          </span>
+                        </div>
+                      )
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="wpm"
+                    stroke="#8b5cf6"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#typingGradient)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="p-6 text-center rounded-2xl bg-violet-50/30 dark:bg-violet-950/10 border border-dashed border-violet-200/60 dark:border-violet-900/40 text-xs text-muted-foreground">
+              {typingChartData.length === 1 ? (
+                <span>
+                  1 sessão registrada nos últimos {typingPeriod} dias ({typingChartData[0].wpm}{' '}
+                  WPM). Pratique mais uma sessão no Typing Lab para traçar o gráfico de linha
+                  contínua!
+                </span>
+              ) : (
+                <span>
+                  Nenhuma sessão nos últimos {typingPeriod} dias — pratique no Typing Lab para ver
+                  seu progresso de digitação.
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Destaque de Sessões e Comparação Precisão vs WPM */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div className="p-3 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/30">
+              <span className="text-[10px] font-bold text-muted-foreground block">
+                Sessões no Período
+              </span>
+              <div className="text-lg font-black text-foreground mt-0.5">
+                {filteredSessions.length > 0 ? filteredSessions.length : '—'}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {filteredSessions.length > 0
+                  ? `Janela selecionada de ${typingPeriod} dias`
+                  : 'Sem dados na janela'}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30">
+              <span className="text-[10px] font-bold text-muted-foreground block">
+                Acurácia vs Velocidade
+              </span>
+              <div className="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
+                {data.typingAvgAccuracy !== null && data.typingAvgWpm !== null
+                  ? `${data.typingAvgAccuracy}% @ ${data.typingAvgWpm} WPM`
+                  : '—'}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Equilíbrio ritmo/precisão</p>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30">
+              <span className="text-[10px] font-bold text-muted-foreground block">
+                Pico Histórico
+              </span>
+              <div className="text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5">
+                {data.typingBestWpm !== null ? `${data.typingBestWpm} WPM` : '—'}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {data.typingBestAccuracy !== null
+                  ? `Precisão máxima de ${data.typingBestAccuracy}%`
+                  : 'Recorde de velocidade'}
+              </p>
+            </div>
+          </div>
+        </Surface>
+
+        {/* Mini-Gráfico de Área Violeta de WPM por Semana (Novo 0.0.340 mantido para visão macro) */}
         {data.typingWeeklyAvg && data.typingWeeklyAvg.length > 0 && (
           <Surface className="p-4 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-white/90 dark:bg-card/90">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-black text-foreground flex items-center gap-1.5">
                 <TrendingUp className="h-3.5 w-3.5 text-violet-600" />
-                Evolução Semanal de Velocidade (Média WPM)
+                Evolução Semanal Consolidada (Média WPM)
               </span>
               <span className="text-[10px] text-muted-foreground font-bold">
                 Últimas {data.typingWeeklyAvg.length} semanas de prática
               </span>
             </div>
 
-            {/* Barras/Área Mini SVG Violeta */}
             <div className="pt-2">
               <div className="grid grid-cols-6 gap-2 items-end h-24">
                 {(() => {
@@ -486,6 +728,207 @@ export function StudentPerformanceDashboard({
                   })
                 })()}
               </div>
+            </div>
+          </Surface>
+        )}
+      </div>
+
+      {/* Grid 3: Painel Enriquecido de Simulados (Frente 4) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+            <HelpCircle className="h-3.5 w-3.5" /> Métricas Detalhadas de Simulados
+          </span>
+          <span className="text-[11px] text-muted-foreground font-semibold">
+            {data.quizAttemptsCount > 0
+              ? `${data.quizAttemptsCount} tentativa(s) registradas`
+              : 'Nenhum simulado realizado'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+          {/* Simulado 1: Total Realizado */}
+          <Surface className="p-3.5 rounded-2xl border-emerald-100 dark:border-emerald-900/40 bg-gradient-to-br from-emerald-50/50 to-white dark:from-emerald-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Total Realizado
+              </span>
+              <HelpCircle className="h-4 w-4 text-emerald-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.quizAttemptsCount > 0 ? data.quizAttemptsCount : '—'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Questionários e provas</p>
+            </div>
+          </Surface>
+
+          {/* Simulado 2: Taxa de Acerto Média */}
+          <Surface className="p-3.5 rounded-2xl border-emerald-100 dark:border-emerald-900/40 bg-gradient-to-br from-teal-50/50 to-white dark:from-teal-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Taxa de Acerto
+              </span>
+              <Target className="h-4 w-4 text-teal-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-teal-700 dark:text-teal-300 block">
+                {data.quizAccuracyRate !== null ? `${data.quizAccuracyRate}%` : '—'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Aproveitamento médio</p>
+            </div>
+          </Surface>
+
+          {/* Simulado 3: Tendência Recente (Últimas tentativas vs Geral) */}
+          <Surface className="p-3.5 rounded-2xl border-emerald-100 dark:border-emerald-900/40 bg-gradient-to-br from-blue-50/50 to-white dark:from-blue-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Evolução Nota
+              </span>
+              {data.quizRecentTrendDirection === 'up' ? (
+                <TrendingUp className="h-4 w-4 text-emerald-600" />
+              ) : data.quizRecentTrendDirection === 'down' ? (
+                <TrendingDown className="h-4 w-4 text-rose-500" />
+              ) : (
+                <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              )}
+            </div>
+            <div className="mt-2">
+              <span
+                className={cn(
+                  'text-xl font-black block',
+                  data.quizRecentTrendDirection === 'up'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : data.quizRecentTrendDirection === 'down'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-foreground',
+                )}
+              >
+                {data.quizRecentTrendDelta !== null
+                  ? `${data.quizRecentTrendDelta > 0 ? '+' : ''}${data.quizRecentTrendDelta}%`
+                  : '—'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {data.quizRecentTrendDelta !== null
+                  ? 'Últimas tentativas vs média'
+                  : 'Sem histórico comparativo'}
+              </p>
+            </div>
+          </Surface>
+
+          {/* Simulado 4: Melhor Nota */}
+          <Surface className="p-3.5 rounded-2xl border-emerald-100 dark:border-emerald-900/40 bg-gradient-to-br from-amber-50/50 to-white dark:from-amber-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Melhor Nota
+              </span>
+              <Award className="h-4 w-4 text-amber-500" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-amber-700 dark:text-amber-300 block">
+                {quizBestDisplay}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Pico de pontuação</p>
+            </div>
+          </Surface>
+
+          {/* Simulado 5: Tempo Médio */}
+          <Surface className="p-3.5 rounded-2xl border-emerald-100 dark:border-emerald-900/40 bg-gradient-to-br from-violet-50/50 to-white dark:from-violet-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Tempo Médio
+              </span>
+              <Timer className="h-4 w-4 text-violet-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.quizAvgDurationSeconds !== null
+                  ? `${Math.round(data.quizAvgDurationSeconds / 60)} min`
+                  : '—'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Por simulado</p>
+            </div>
+          </Surface>
+        </div>
+
+        {/* Mini-Gráfico de Evolução das Notas das Últimas Tentativas */}
+        {data.quizRecentAttempts && data.quizRecentAttempts.length >= 2 && (
+          <Surface className="p-4 rounded-3xl border-emerald-100 dark:border-emerald-900/40 bg-white/95 dark:bg-card/95 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
+                Evolução das Notas nos Últimos Simulados (%)
+              </span>
+              <span className="text-[10px] text-muted-foreground font-bold">
+                {data.quizRecentAttempts.length} tentativas recentes
+              </span>
+            </div>
+
+            <div className="h-36 w-full pt-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={[...data.quizRecentAttempts].reverse()}
+                  margin={{ top: 10, right: 12, left: -20, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="quizGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis dataKey="date" stroke="#888888" fontSize={10} tickLine={false} />
+                  <YAxis stroke="#888888" fontSize={10} tickLine={false} domain={[0, 100]} />
+                  <RechartsTooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload || !payload.length) return null
+                      const item = payload[0].payload
+                      return (
+                        <div className="rounded-xl border border-emerald-200 bg-background/95 p-2 shadow-md text-xs backdrop-blur-xs">
+                          <p className="font-bold text-foreground truncate max-w-[200px]">
+                            {item.title}
+                          </p>
+                          <p className="text-emerald-600 font-black">{item.percentage}% Acerto</p>
+                          <p className="text-[10px] text-muted-foreground">{item.date}</p>
+                        </div>
+                      )
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="percentage"
+                    stroke="#10b981"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#quizGradient)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </Surface>
+        )}
+
+        {/* Melhores Notas por Simulado/Tipo */}
+        {data.quizBestByType && data.quizBestByType.length > 0 && (
+          <Surface className="p-4 rounded-3xl border-emerald-100 dark:border-emerald-900/40 bg-white/95 dark:bg-card/95 space-y-2">
+            <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+              <Award className="h-3.5 w-3.5 text-amber-500" />
+              Melhor Desempenho por Simulado
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {data.quizBestByType.slice(0, 6).map((item, idx) => (
+                <div
+                  key={idx}
+                  className="p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 bg-muted/20 flex items-center justify-between text-xs"
+                >
+                  <span className="font-bold text-foreground truncate pr-2">{item.quizTitle}</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-none font-black text-[10px]">
+                      {item.bestScore}%
+                    </Badge>
+                    <span className="text-[10px] text-muted-foreground">({item.attempts}x)</span>
+                  </div>
+                </div>
+              ))}
             </div>
           </Surface>
         )}

@@ -32,6 +32,7 @@ import pb from '@/lib/pocketbase/client'
 import { CourseClassRecord } from '@/types/community'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
+import { StudentIndividualReportModal } from '@/components/student/StudentIndividualReportModal'
 
 export interface RelatorioDesempenhoTurmaModalProps {
   open: boolean
@@ -142,6 +143,13 @@ export function RelatorioDesempenhoTurmaModal({
 
   // Filtro de alunos por frequência
   const [attendanceFilter, setAttendanceFilter] = useState<'todos' | 'risco' | 'ok'>('todos')
+
+  // Modal de Relatório Individual do Aluno selecionado
+  const [selectedIndividualStudent, setSelectedIndividualStudent] = useState<{
+    id: string
+    name: string
+    email?: string
+  } | null>(null)
 
   useEffect(() => {
     if (!open || !turma?.id) return
@@ -992,6 +1000,7 @@ export function RelatorioDesempenhoTurmaModal({
                             <th className="py-2.5 px-3 text-center text-amber-600">Atrasos</th>
                             <th className="py-2.5 px-3 text-center text-rose-600">Faltas</th>
                             <th className="py-2.5 px-3 text-right">Frequência (%)</th>
+                            <th className="py-2.5 px-3 text-right">Ação</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-violet-100/60 dark:divide-violet-900/30">
@@ -1000,7 +1009,7 @@ export function RelatorioDesempenhoTurmaModal({
                             return (
                               <tr
                                 key={aluno.userId}
-                                className="hover:bg-violet-50/30 dark:hover:bg-white/5 transition"
+                                className="hover:bg-violet-50/30 dark:hover:bg-white/5 transition group"
                               >
                                 <td className="py-2.5 px-3">
                                   <strong className="block text-foreground">{aluno.name}</strong>
@@ -1034,6 +1043,25 @@ export function RelatorioDesempenhoTurmaModal({
                                     {aluno.attendanceRate}%
                                   </Badge>
                                 </td>
+                                <td className="py-2.5 px-3 text-right">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() =>
+                                      setSelectedIndividualStudent({
+                                        id: aluno.userId,
+                                        name: aluno.name,
+                                        email: aluno.email,
+                                      })
+                                    }
+                                    className="h-7 px-2 rounded-lg text-[11px] font-bold text-violet-600 hover:text-violet-700 hover:bg-violet-100/60 dark:hover:bg-violet-900/40 gap-1"
+                                    title="Ver relatório individual deste aluno"
+                                  >
+                                    <Eye className="h-3 w-3" />
+                                    Ver Ficha
+                                  </Button>
+                                </td>
                               </tr>
                             )
                           })}
@@ -1052,6 +1080,17 @@ export function RelatorioDesempenhoTurmaModal({
           )}
         </div>
       </DialogContent>
+
+      {/* Modal de Relatório Individual do Aluno selecionado */}
+      {selectedIndividualStudent && (
+        <StudentIndividualReportModal
+          open={!!selectedIndividualStudent}
+          onClose={() => setSelectedIndividualStudent(null)}
+          studentId={selectedIndividualStudent.id}
+          studentName={selectedIndividualStudent.name}
+          studentEmail={selectedIndividualStudent.email}
+        />
+      )}
     </Dialog>
   )
 }
