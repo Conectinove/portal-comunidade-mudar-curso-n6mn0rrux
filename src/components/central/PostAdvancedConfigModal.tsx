@@ -39,10 +39,14 @@ export interface PostAdvancedConfigData {
   meta_description?: string
   og_image?: string
   status: 'rascunho' | 'publicado' | 'agendado'
+  scheduled_at?: string
   allow_comments: boolean
   allow_likes: boolean
   show_newsletter_footer: boolean
   campaign_id?: string
+  default_ad_title?: string
+  default_ad_link?: string
+  default_product_price?: number
 }
 
 interface PostAdvancedConfigModalProps {
@@ -74,13 +78,17 @@ export function PostAdvancedConfigModal({
     meta_description: config.meta_description || postSubtitle,
     og_image: config.og_image || '',
     status: config.status || 'rascunho',
+    scheduled_at: config.scheduled_at || '',
     allow_comments: config.allow_comments ?? true,
     allow_likes: config.allow_likes ?? true,
     show_newsletter_footer: config.show_newsletter_footer ?? true,
     campaign_id: config.campaign_id || '',
+    default_ad_title: config.default_ad_title || '',
+    default_ad_link: config.default_ad_link || '',
+    default_product_price: config.default_product_price,
   })
 
-  const [activeTab, setActiveTab] = useState<'geral' | 'seo' | 'email'>('geral')
+  const [activeTab, setActiveTab] = useState<'geral' | 'seo' | 'email' | 'monetizacao'>('geral')
   const [sendingEmail, setSendingEmail] = useState(false)
   const [campaignCreated, setCampaignCreated] = useState<MarketingBroadcast | null>(null)
   const [copiedLink, setCopiedLink] = useState(false)
@@ -207,6 +215,15 @@ export function PostAdvancedConfigModal({
               <Mail className="h-3.5 w-3.5" />
               Disparo por E-mail
             </Button>
+            <Button
+              type="button"
+              variant={activeTab === 'monetizacao' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setActiveTab('monetizacao')}
+              className="h-8 rounded-xl text-xs font-bold gap-1"
+            >
+              <span>Monetização</span>
+            </Button>
           </div>
         </DialogHeader>
 
@@ -267,7 +284,49 @@ export function PostAdvancedConfigModal({
                     />
                     <span>Publicado (Aberto & Espelho no Feed)</span>
                   </label>
+                  <label className="flex items-center gap-2 cursor-pointer font-semibold text-xs">
+                    <input
+                      type="radio"
+                      name="status"
+                      checked={formData.status === 'agendado'}
+                      onChange={() => setFormData({ ...formData, status: 'agendado' })}
+                      className="accent-violet-600"
+                    />
+                    <span>Agendado (Publicação Futura)</span>
+                  </label>
                 </div>
+
+                {/* Opção de Data/Hora de Agendamento */}
+                {formData.status === 'agendado' && (
+                  <div className="mt-3 p-3.5 rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/60 dark:bg-violet-950/30 space-y-2">
+                    <Label className="text-xs font-bold text-foreground flex items-center justify-between">
+                      <span>Data e Hora de Publicação Automática</span>
+                      <span className="text-[10px] text-violet-600 font-bold">
+                        Fuso Horário Local
+                      </span>
+                    </Label>
+                    <Input
+                      type="datetime-local"
+                      value={
+                        formData.scheduled_at
+                          ? new Date(formData.scheduled_at).toISOString().slice(0, 16)
+                          : ''
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setFormData({
+                          ...formData,
+                          scheduled_at: val ? new Date(val).toISOString() : '',
+                        })
+                      }}
+                      className="h-9 text-xs bg-background"
+                    />
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      Ao atingir a data/hora agendada, o robô do servidor publicará o post
+                      automaticamente e criará o espelho no Feed da Comunidade.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Toggles de Engajamento */}
@@ -445,6 +504,63 @@ export function PostAdvancedConfigModal({
                   </Badge>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ABA 4: MONETIZAÇÃO */}
+          {activeTab === 'monetizacao' && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30 space-y-2">
+                <h4 className="text-xs font-black text-foreground">
+                  Configurações Globais de Monetização do Post
+                </h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Defina parâmetros padrão para os blocos de Anúncio e Produtos que forem inseridos
+                  nesta publicação.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-foreground">
+                  Título do Anúncio Patrocinador Padrão
+                </Label>
+                <Input
+                  value={formData.default_ad_title || ''}
+                  onChange={(e) => setFormData({ ...formData, default_ad_title: e.target.value })}
+                  placeholder="ex: Cursos Profissionalizantes MudarCurso com 40% OFF"
+                  className="h-9 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-foreground">
+                  Link de Redirecionamento Padrão do Anúncio
+                </Label>
+                <Input
+                  value={formData.default_ad_link || ''}
+                  onChange={(e) => setFormData({ ...formData, default_ad_link: e.target.value })}
+                  placeholder="https://portal.mudarcurso.com.br/catalogo"
+                  className="h-9 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-foreground">
+                  Preço Sugerido para Produtos (R$)
+                </Label>
+                <Input
+                  type="number"
+                  value={formData.default_product_price || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      default_product_price: e.target.value ? Number(e.target.value) : undefined,
+                    })
+                  }
+                  placeholder="ex: 197"
+                  className="h-9 text-xs"
+                />
+              </div>
             </div>
           )}
         </div>

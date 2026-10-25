@@ -112,6 +112,12 @@ export interface CentralPost {
   click_rate?: number
   unsubscribe_rate?: number
   published_at?: string
+  scheduled_at?: string
+  views_count?: number
+  shares_count?: number
+  ad_clicks_count?: number
+  product_clicks_count?: number
+  read_complete_count?: number
   feed_post_id?: string
   created?: string
   updated?: string
@@ -362,6 +368,7 @@ export async function saveCentralPost(
     ...(postData.unsubscribe_rate !== undefined
       ? { unsubscribe_rate: postData.unsubscribe_rate }
       : {}),
+    ...(postData.scheduled_at !== undefined ? { scheduled_at: postData.scheduled_at } : {}),
     ...(isPublishing && !postData.published_at ? { published_at: new Date().toISOString() } : {}),
   }
 
@@ -452,6 +459,7 @@ async function syncCentralPostToFeed(
         (postText.length > 180 ? postText.slice(0, 177) + '...' : postText),
       cover_image: centralRecord.cover_image || '',
       published_at: centralRecord.published_at || new Date().toISOString(),
+      shares_count: centralRecord.shares_count || 0,
     }
 
     if (feedPostId) {
@@ -503,7 +511,8 @@ async function syncCentralPostToFeed(
  */
 export async function togglePublishCentralPost(
   id: string,
-  targetStatus?: 'rascunho' | 'publicado',
+  targetStatus?: 'rascunho' | 'publicado' | 'agendado',
+  options?: { scheduledAt?: string },
 ): Promise<CentralPost> {
   const current = await getCentralPostById(id)
   if (!current) {
@@ -516,6 +525,8 @@ export async function togglePublishCentralPost(
   }
   if (nextStatus === 'publicado') {
     payload.published_at = new Date().toISOString()
+  } else if (nextStatus === 'agendado' && options?.scheduledAt) {
+    payload.scheduled_at = options.scheduledAt
   }
 
   const updatedRecord = await pb
@@ -639,6 +650,12 @@ function mapRecordToPost(rec: any): CentralPost {
     click_rate: rec.click_rate ?? 100,
     unsubscribe_rate: rec.unsubscribe_rate ?? 0,
     published_at: rec.published_at || rec.created,
+    scheduled_at: rec.scheduled_at || '',
+    views_count: rec.views_count ?? 0,
+    shares_count: rec.shares_count ?? 0,
+    ad_clicks_count: rec.ad_clicks_count ?? 0,
+    product_clicks_count: rec.product_clicks_count ?? 0,
+    read_complete_count: rec.read_complete_count ?? 0,
     created: rec.created,
     updated: rec.updated,
   }

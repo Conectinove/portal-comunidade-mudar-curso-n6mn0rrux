@@ -607,6 +607,23 @@ export function RedditPostCard({
     ? `/comunidade/central/posts/${centralPostId}/editor`
     : null
 
+  // Métricas agregadas da Central de Notícias (views_count, shares_count)
+  const [centralViews, setCentralViews] = useState<number | null>(null)
+  useEffect(() => {
+    if (isCentralMirror && centralPostId) {
+      import('@/lib/pocketbase/client').then(({ pb }) => {
+        pb.collection('central_posts')
+          .getOne(centralPostId, { requestKey: null })
+          .then((rec) => {
+            if (rec && typeof rec.views_count === 'number') {
+              setCentralViews(rec.views_count)
+            }
+          })
+          .catch(() => {})
+      })
+    }
+  }, [isCentralMirror, centralPostId])
+
   const displayTitle =
     post.title || (post.content.length > 80 ? post.content.slice(0, 77) + '...' : post.content)
   const displayBody = post.title ? post.content : ''
@@ -625,9 +642,18 @@ export function RedditPostCard({
     }
   }
 
-  const handlePostClickHistory = () => {
+  const handlePostClickHistory = (e: React.MouseEvent) => {
     if (user?.id && post.id) {
       void recordPostVisitHistory(post.id)
+    }
+    // Clique no card espelho direciona para a página pública do post da Central (com metatags)
+    if (isCentralMirror && centralViewUrl) {
+      const target = e.target as HTMLElement
+      // Se clicou em botão, link, input ou dropdown, não intercepta
+      if (target.closest('button, a, input, [role="menuitem"], [role="button"], textarea')) {
+        return
+      }
+      navigate(centralViewUrl)
     }
   }
 
@@ -637,6 +663,7 @@ export function RedditPostCard({
       onClick={handlePostClickHistory}
       className={cn(
         'group relative flex overflow-hidden rounded-2xl border bg-white shadow-xs transition-all duration-200 hover:border-violet-300 dark:bg-[#1E1B4B] dark:hover:border-violet-600/60',
+        isCentralMirror ? 'cursor-pointer hover:shadow-md' : '',
         isPinned
           ? 'border-violet-300 ring-1 ring-violet-200 dark:border-violet-500/60 dark:ring-violet-900/60'
           : 'border-violet-100/90 dark:border-[#2e285d]',
@@ -1173,6 +1200,18 @@ export function RedditPostCard({
               <ArrowDown className="h-3.5 w-3.5 stroke-[2.5]" />
             </button>
           </div>
+
+          {/* Visualizações reais do post original se for Central Mirror */}
+          {isCentralMirror && centralViews !== null && (
+            <div
+              className="flex items-center gap-1 rounded-full px-2.5 py-1 text-muted-foreground font-bold"
+              title="Visualizações da publicação oficial"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>{centralViews}</span>
+              <span className="hidden xs:inline">views</span>
+            </div>
+          )}
 
           {/* Botão de Comentários (respeita allow_comments do post) */}
           {allowComments && (

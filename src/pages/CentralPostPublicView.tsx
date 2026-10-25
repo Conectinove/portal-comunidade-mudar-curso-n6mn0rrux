@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
@@ -10,6 +10,7 @@ import { NewsletterFooterBlock } from '@/components/central/NewsletterFooterBloc
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
+import { trackCentralPostEvent } from '@/services/centralAnalyticsService'
 import {
   ArrowLeft,
   Calendar,
@@ -33,6 +34,7 @@ import {
 export default function CentralPostPublicView() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { user } = useAuth()
   const permissions = getUserPermissions(user)
 
@@ -41,6 +43,8 @@ export default function CentralPostPublicView() {
   const [error, setError] = useState<string | null>(null)
   const [shareModalOpen, setShareModalOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const trackedViewRef = useRef(false)
+  const trackedReadRef = useRef(false)
 
   useEffect(() => {
     let isMounted = true
@@ -107,6 +111,19 @@ export default function CentralPostPublicView() {
 
         if (isMounted) {
           setPost(data)
+          // Rastrear visualização real
+          if (!trackedViewRef.current && record?.id) {
+            trackedViewRef.current = true
+            const fromSource =
+              searchParams.get('source') === 'feed' || document.referrer.includes('/comunidade')
+                ? 'feed'
+                : 'direct'
+            void trackCentralPostEvent({
+              postId: record.id,
+              eventType: 'view',
+              source: fromSource,
+            })
+          }
         }
       } catch (err: any) {
         console.error('Erro ao carregar post público:', err)
@@ -123,7 +140,34 @@ export default function CentralPostPublicView() {
     return () => {
       isMounted = false
     }
-  }, [id])
+  }, [id, searchParams])
+
+  // Rastrear conclusão de leitura com base no scroll
+  useEffect(() => {
+    if (!post?.id) return
+
+    const handleScroll = () => {
+      if (trackedReadRef.current) return
+      const scrollY = window.scrollY || document.documentElement.scrollTop
+      const totalHeight = document.documentElement.scrollHeight - window.innerHeight
+      if (totalHeight > 0) {
+        const percent = (scrollY / totalHeight) * 100
+        if (percent >= 80) {
+          trackedReadRef.current = true
+          void trackCentralPostEvent({
+            postId: post.id,
+            eventType: 'read_complete',
+            scrollDepth: percent,
+          })
+        }
+      }
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+    }
+  }, [post?.id])
 
   // Configuração de SEO e Metatags para WhatsApp e Redes
   const pageTitle =

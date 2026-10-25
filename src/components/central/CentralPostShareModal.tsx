@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { Check, Copy, ExternalLink, Globe, MessageCircle, Share2, Sparkles } from 'lucide-react'
+import { trackCentralPostEvent } from '@/services/centralAnalyticsService'
 
 export interface CentralPostShareModalProps {
   open: boolean
@@ -42,38 +43,73 @@ export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostS
   const handleCopy = () => {
     navigator.clipboard.writeText(fullPublicUrl)
     setCopied(true)
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'copy_link',
+    })
     toast.success('Link público copiado para a área de transferência!')
     setTimeout(() => setCopied(false), 2500)
   }
 
   const handleShareWhatsApp = () => {
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'whatsapp',
+    })
     const encoded = encodeURIComponent(shareText)
     window.open(`https://wa.me/?text=${encoded}`, '_blank')
   }
 
   const handleShareFacebook = () => {
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'facebook',
+    })
     const encodedUrl = encodeURIComponent(fullPublicUrl)
     window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`, '_blank')
   }
 
   const handleShareTelegram = () => {
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'telegram',
+    })
     const encodedUrl = encodeURIComponent(fullPublicUrl)
     const encodedText = encodeURIComponent(post.title || 'Boletim MudarCurso')
     window.open(`https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`, '_blank')
   }
 
   const handleShareTwitter = () => {
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'twitter',
+    })
     const encodedUrl = encodeURIComponent(fullPublicUrl)
     const encodedText = encodeURIComponent(post.title || 'Boletim MudarCurso')
     window.open(`https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`, '_blank')
   }
 
   const handleShareThreads = () => {
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'threads',
+    })
     const encodedText = encodeURIComponent(`${post.title || 'Boletim MudarCurso'} ${fullPublicUrl}`)
     window.open(`https://threads.net/intent/post?text=${encodedText}`, '_blank')
   }
 
   const handleShareLinkedIn = () => {
+    void trackCentralPostEvent({
+      postId: post.id,
+      eventType: 'share',
+      channel: 'linkedin',
+    })
     const encodedUrl = encodeURIComponent(fullPublicUrl)
     window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`, '_blank')
   }
