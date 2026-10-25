@@ -67,6 +67,21 @@ export interface TypingLabCustomizationConfig {
   live_wpm_default: boolean
   backspace_penalty_default: boolean
 
+  // Aba Mecânicos Avançados & Motor de Treino
+  mechanics: {
+    combo_multiplier_enabled: boolean
+    accuracy_penalty_hearts_enabled: boolean
+    hard_words_mode_enabled: boolean
+    rhythm_metronome_enabled: boolean
+    zombie_pressure_enabled: boolean
+    speed_curve_enabled: boolean
+    achilles_heel_keys_enabled: boolean
+    base_xp_per_session: number
+    target_wpm_default: number
+    initial_hearts_count: number
+    rhythm_target_bpm: number
+  }
+
   // Aba 10: Lições & Conteúdo (existente)
   lessons_override: Array<{
     id: string
@@ -161,6 +176,21 @@ export const DEFAULT_TYPING_LAB_CUSTOMIZATION: TypingLabCustomizationConfig = {
   live_wpm_default: true,
   backspace_penalty_default: true,
 
+  // Mecânicos Avançados & Motor de Treino
+  mechanics: {
+    combo_multiplier_enabled: true,
+    accuracy_penalty_hearts_enabled: true,
+    hard_words_mode_enabled: true,
+    rhythm_metronome_enabled: true,
+    zombie_pressure_enabled: true,
+    speed_curve_enabled: true,
+    achilles_heel_keys_enabled: true,
+    base_xp_per_session: 35,
+    target_wpm_default: 55,
+    initial_hearts_count: 5,
+    rhythm_target_bpm: 60,
+  },
+
   // Lições
   lessons_override: [],
 
@@ -196,6 +226,10 @@ export async function getTypingLabCustomization(): Promise<TypingLabCustomizatio
           ...DEFAULT_TYPING_LAB_CUSTOMIZATION.modules_active,
           ...(parsed.modules_active || {}),
         },
+        mechanics: {
+          ...DEFAULT_TYPING_LAB_CUSTOMIZATION.mechanics,
+          ...(parsed.mechanics || {}),
+        },
       }
     }
   } catch (err) {
@@ -212,6 +246,10 @@ export async function getTypingLabCustomization(): Promise<TypingLabCustomizatio
         modules_active: {
           ...DEFAULT_TYPING_LAB_CUSTOMIZATION.modules_active,
           ...(parsed.modules_active || {}),
+        },
+        mechanics: {
+          ...DEFAULT_TYPING_LAB_CUSTOMIZATION.mechanics,
+          ...(parsed.mechanics || {}),
         },
       }
     }

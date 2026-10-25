@@ -39,6 +39,11 @@ import {
   FileText,
   ExternalLink,
   ShieldAlert,
+  Flame,
+  Heart,
+  Gauge,
+  Activity,
+  Zap,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import {
@@ -239,6 +244,11 @@ export function EdicaoAvancadaTypingLabModal({
       setForm((prev) => ({
         ...prev,
         custom_subdomain: DEFAULT_TYPING_LAB_CUSTOMIZATION.custom_subdomain,
+      }))
+    } else if (section === 'mecanicos') {
+      setForm((prev) => ({
+        ...prev,
+        mechanics: { ...DEFAULT_TYPING_LAB_CUSTOMIZATION.mechanics },
       }))
     } else if (section === 'textos') {
       setForm((prev) => ({
@@ -679,14 +689,21 @@ export function EdicaoAvancadaTypingLabModal({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            {/* LISTAGEM DAS 11 ABAS */}
-            <TabsList className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-11 gap-1 bg-neutral-100 dark:bg-neutral-800/80 p-1.5 rounded-2xl mb-4 h-auto">
+            {/* LISTAGEM DAS 12 ABAS (COM MECÂNICOS AVANÇADOS) */}
+            <TabsList className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-1 bg-neutral-100 dark:bg-neutral-800/80 p-1.5 rounded-2xl mb-4 h-auto">
               <TabsTrigger
                 value="geral"
                 className="rounded-xl text-[11px] font-bold py-2 gap-1 data-[state=active]:bg-white dark:data-[state=active]:bg-neutral-900 shadow-xs"
               >
                 <Settings className="h-3 w-3" />
                 Geral
+              </TabsTrigger>
+              <TabsTrigger
+                value="mecanicos"
+                className="rounded-xl text-[11px] font-bold py-2 gap-1 data-[state=active]:bg-white dark:data-[state=active]:bg-neutral-900 shadow-xs text-violet-700 dark:text-violet-300"
+              >
+                <Flame className="h-3 w-3 text-rose-500 animate-pulse" />
+                Mecânicos
               </TabsTrigger>
               <TabsTrigger
                 value="pedagogico"
@@ -880,6 +897,263 @@ export function EdicaoAvancadaTypingLabModal({
                     checked={form.maintenance_mode}
                     onCheckedChange={(c) => setForm((prev) => ({ ...prev, maintenance_mode: c }))}
                   />
+                </div>
+              </div>
+            </TabsContent>
+
+            {/* ABA MECÂNICOS AVANÇADOS & MOTOR DE TREINO */}
+            <TabsContent value="mecanicos" className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-black text-neutral-900 dark:text-white flex items-center gap-2">
+                    Mecânicos Avançados do Motor de Digitação
+                    <Badge className="bg-gradient-to-r from-violet-600 to-rose-600 text-white text-[10px] font-black uppercase">
+                      Gamificação Ativa
+                    </Badge>
+                  </h3>
+                  <p className="text-xs text-neutral-500">
+                    Ative ou desative globalmente combos, pressão, vidas/corações, metrônomo de
+                    cadência e detecção de teclas fracas.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleResetSection('mecanicos')}
+                  className="text-xs text-neutral-500 hover:text-violet-600 gap-1 rounded-lg"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Restaurar Mecânicos
+                </Button>
+              </div>
+
+              <div className="space-y-3 bg-neutral-50 dark:bg-neutral-950/40 p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 text-xs">
+                {/* 1. Combo e Multiplicador de XP */}
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                  <div className="space-y-0.5">
+                    <span className="font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                      <Flame className="w-4 h-4 text-rose-500" />
+                      Combo & Streak de Acertos Consecutivos (Multiplicador de XP)
+                    </span>
+                    <p className="text-[11px] text-neutral-500">
+                      Recompensa sequências sem erro: 10 acertos dão 1.2x, 25 dão 1.5x e 50 dão 2.0x
+                      no XP da sessão.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={form.mechanics?.combo_multiplier_enabled !== false}
+                    onCheckedChange={(c) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        mechanics: { ...prev.mechanics, combo_multiplier_enabled: c },
+                      }))
+                    }
+                  />
+                </div>
+
+                {/* 2. Penalidade de Precisão (Vidas / Corações) */}
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                  <div className="space-y-0.5">
+                    <span className="font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                      <Heart className="w-4 h-4 text-red-500" />
+                      Penalidade de Precisão (Vidas / Corações de Desafio)
+                    </span>
+                    <p className="text-[11px] text-neutral-500">
+                      Em modo desafio, o aluno inicia com corações que se esgotam a cada erro,
+                      exigindo foco máximo.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={form.mechanics?.accuracy_penalty_hearts_enabled !== false}
+                    onCheckedChange={(c) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        mechanics: { ...prev.mechanics, accuracy_penalty_hearts_enabled: c },
+                      }))
+                    }
+                  />
+                </div>
+
+                {/* 3. Modo Palavras Difíceis */}
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                  <div className="space-y-0.5">
+                    <span className="font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                      <Zap className="w-4 h-4 text-amber-500" />
+                      Modo &quot;Palavras Difíceis&quot; (Acentos, Cedilha, Dígitos e Símbolos)
+                    </span>
+                    <p className="text-[11px] text-neutral-500">
+                      Filtra automaticamente termos de alta complexidade ortográfica do texto para
+                      treino concentrado.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={form.mechanics?.hard_words_mode_enabled !== false}
+                    onCheckedChange={(c) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        mechanics: { ...prev.mechanics, hard_words_mode_enabled: c },
+                      }))
+                    }
+                  />
+                </div>
+
+                {/* 4. Modo Ritmo / Cadência */}
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                  <div className="space-y-0.5">
+                    <span className="font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                      <Gauge className="w-4 h-4 text-blue-500" />
+                      Modo Ritmo / Cadência (Metrônomo Visual & BPM Alvo)
+                    </span>
+                    <p className="text-[11px] text-neutral-500">
+                      Metrônomo visual pulsante para o aluno manter batimento rítmico estável de
+                      digitação.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={form.mechanics?.rhythm_metronome_enabled !== false}
+                    onCheckedChange={(c) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        mechanics: { ...prev.mechanics, rhythm_metronome_enabled: c },
+                      }))
+                    }
+                  />
+                </div>
+
+                {/* 5. Modo Zombie / Pressão */}
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                  <div className="space-y-0.5">
+                    <span className="font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                      <Activity className="w-4 h-4 text-emerald-500" />
+                      Modo Zombie / Pressão (Barra de Invasão por Erros)
+                    </span>
+                    <p className="text-[11px] text-neutral-500">
+                      Cada erro faz a barra de derrota avançar; acertos rápidos empurram a barra de
+                      volta.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={form.mechanics?.zombie_pressure_enabled !== false}
+                    onCheckedChange={(c) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        mechanics: { ...prev.mechanics, zombie_pressure_enabled: c },
+                      }))
+                    }
+                  />
+                </div>
+
+                {/* 6. Curva de Velocidade & Calcanhares de Aquiles */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-0.5">
+                      <span className="font-bold text-neutral-900 dark:text-white">
+                        Curva de Velocidade por Trecho
+                      </span>
+                      <p className="text-[10px] text-neutral-400">
+                        Exibe gráfico temporal de WPM pós-sessão
+                      </p>
+                    </div>
+                    <Switch
+                      checked={form.mechanics?.speed_curve_enabled !== false}
+                      onCheckedChange={(c) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          mechanics: { ...prev.mechanics, speed_curve_enabled: c },
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                    <div className="space-y-0.5">
+                      <span className="font-bold text-neutral-900 dark:text-white">
+                        Teclas &quot;Calcanhar de Aquiles&quot;
+                      </span>
+                      <p className="text-[10px] text-neutral-400">
+                        Rastreia teclas com maior erro e gera treino focado
+                      </p>
+                    </div>
+                    <Switch
+                      checked={form.mechanics?.achilles_heel_keys_enabled !== false}
+                      onCheckedChange={(c) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          mechanics: { ...prev.mechanics, achilles_heel_keys_enabled: c },
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                {/* Parâmetros numéricos */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                  <div>
+                    <label className="text-[11px] font-bold text-neutral-700 dark:text-neutral-300 block mb-1">
+                      XP Base por Sessão
+                    </label>
+                    <Input
+                      type="number"
+                      min={10}
+                      max={200}
+                      value={form.mechanics?.base_xp_per_session ?? 35}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          mechanics: {
+                            ...prev.mechanics,
+                            base_xp_per_session: Number(e.target.value) || 35,
+                          },
+                        }))
+                      }
+                      className="h-9 text-xs font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-neutral-700 dark:text-neutral-300 block mb-1">
+                      Meta Padrão WPM
+                    </label>
+                    <Input
+                      type="number"
+                      min={15}
+                      max={120}
+                      value={form.mechanics?.target_wpm_default ?? 55}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          mechanics: {
+                            ...prev.mechanics,
+                            target_wpm_default: Number(e.target.value) || 55,
+                          },
+                        }))
+                      }
+                      className="h-9 text-xs font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-neutral-700 dark:text-neutral-300 block mb-1">
+                      Vidas Iniciais (Modo Desafio)
+                    </label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={form.mechanics?.initial_hearts_count ?? 5}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          mechanics: {
+                            ...prev.mechanics,
+                            initial_hearts_count: Number(e.target.value) || 5,
+                          },
+                        }))
+                      }
+                      className="h-9 text-xs font-bold"
+                    />
+                  </div>
                 </div>
               </div>
             </TabsContent>
