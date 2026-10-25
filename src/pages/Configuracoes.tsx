@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Laptop,
   LoaderCircle,
+  Mail,
   MessageSquare,
   Palette,
   Phone,
@@ -547,6 +548,21 @@ export default function Configuracoes() {
             </div>
           </Surface>
 
+          {/* ========================================================================= */}
+          {/* CATEGORIA 1: IDENTIDADE & MARCA */}
+          {/* ========================================================================= */}
+          <div className="settings-wide pt-2 pb-1 border-b border-border/80 flex items-center gap-2">
+            <Palette className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+            <div>
+              <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
+                Identidade & Marca
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                Foto de perfil, logotipo oficial, modo lançamento e opções de brilho interativo.
+              </p>
+            </div>
+          </div>
+
           {/* SEÇÃO VISUAL: IDENTIDADE DA MARCA & VARIAÇÃO SAZONAL DO GLOW */}
           <Surface id="sazonalidade" className="settings-card settings-wide">
             <div className="settings-title">
@@ -859,6 +875,21 @@ export default function Configuracoes() {
             </div>
           </Surface>
 
+          {/* ========================================================================= */}
+          {/* CATEGORIA 2: ACESSIBILIDADE, APARÊNCIA & COMUNICAÇÃO PESSOAL */}
+          {/* ========================================================================= */}
+          <div className="settings-wide pt-4 pb-1 border-b border-border/80 flex items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+            <div>
+              <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
+                Experiência & Comunicação Pessoal
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                Preferências de alertas, tema claro/escuro, escala tipográfica e canais diretos.
+              </p>
+            </div>
+          </div>
+
           {/* SEÇÃO PRINCIPAL DE TEMA & APARÊNCIA */}
           <Surface
             id="aparencia-tema"
@@ -1035,11 +1066,34 @@ export default function Configuracoes() {
               </div>
             </div>
           </Surface>
-          {/* BLOCO EXCLUSIVO: EDIÇÃO AVANÇADA DO PORTAL & HUB DE CONFIGURAÇÃO (ADMIN MASTER) */}
+          {/* ========================================================================= */}
+          {/* CATEGORIA 3: PAINÉIS DE GESTÃO DO ADMIN MASTER */}
+          {/* ========================================================================= */}
+          {user?.role === 'admin_master' && (
+            <div className="settings-wide pt-4 pb-1 border-b border-purple-200 dark:border-purple-900/60 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Shield className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-purple-900 dark:text-purple-300">
+                    Painéis de Gestão Master
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    Atalhos organizados com consistência visual para edição e controle de todo o
+                    portal.
+                  </p>
+                </div>
+              </div>
+              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-purple-600 text-white shadow-xs">
+                Acesso Master Exclusivo
+              </span>
+            </div>
+          )}
+
+          {/* CARD DE DESTAQUE VIOLETA: EDIÇÃO AVANÇADA DO PORTAL */}
           {user?.role === 'admin_master' && (
             <Surface
               id="edicao-avancada-portal"
-              className="settings-card settings-wide border-2 border-purple-500/40 bg-gradient-to-br from-purple-50/50 via-background to-violet-50/30 dark:from-purple-950/20 dark:via-background dark:to-violet-950/20 shadow-md"
+              className="settings-card settings-wide border-2 border-purple-500/50 bg-gradient-to-br from-purple-50/70 via-background to-violet-50/40 dark:from-purple-950/30 dark:via-background dark:to-violet-950/30 shadow-md"
             >
               <div className="settings-title">
                 <Sliders className="text-purple-600 dark:text-purple-400" />
@@ -1133,71 +1187,162 @@ export default function Configuracoes() {
                 </div>
               </div>
 
-              {/* Hub Centralizador de Configurações Existentes (Central, Permissões, Playbook, MagicAuthor) */}
+              {/* Grid refinado de atalhos consistentes para todos os painéis */}
               <div className="pt-4 mt-4 border-t border-purple-200/50 dark:border-purple-900/40">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2.5 flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-purple-600" />
-                  Configurar Todo o Portal · Atalhos & Painéis do Admin Master
+                  Atalhos de Gestão e Ferramentas Oficiais
                 </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {/* Card 1: Edição Avançada da Central */}
                   <button
                     type="button"
                     onClick={() => setCentralModalOpen(true)}
-                    className="p-2.5 rounded-xl border bg-card hover:border-purple-500/40 hover:bg-purple-50/20 dark:hover:bg-purple-950/20 text-left transition-all"
+                    className="p-3.5 rounded-2xl border bg-card/90 hover:border-purple-500/50 hover:bg-purple-50/30 dark:hover:bg-purple-950/20 text-left transition-all shadow-2xs group flex flex-col justify-between"
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                      <SparklesIcon className="w-3.5 h-3.5 text-pink-500" />
-                      Edição Central
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-black text-foreground">
+                        <div className="p-1.5 rounded-lg bg-pink-100 dark:bg-pink-950 text-pink-600">
+                          <SparklesIcon className="w-4 h-4" />
+                        </div>
+                        Edição da Central
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
+                        Newsletter institucional, posts de capa, hero e destaques editoriais.
+                      </p>
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">
-                      Newsletter, hero e destaques
-                    </p>
+                    <span className="text-[10px] font-bold text-pink-600 dark:text-pink-400 mt-2 inline-flex items-center group-hover:translate-x-0.5 transition-transform">
+                      Abrir Modal <ChevronRight className="w-3 h-3 ml-0.5" />
+                    </span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setComunidadePainelModalOpen(true)}
-                    className="p-2.5 rounded-xl border bg-card hover:border-purple-500/40 hover:bg-purple-50/20 dark:hover:bg-purple-950/20 text-left transition-all"
+                  {/* Card 2: Painel Geral da Comunidade (/comunidade/admin) */}
+                  <Link
+                    to="/comunidade/admin"
+                    className="p-3.5 rounded-2xl border bg-card/90 hover:border-violet-500/50 hover:bg-violet-50/30 dark:hover:bg-violet-950/20 text-left transition-all shadow-2xs group flex flex-col justify-between"
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                      <Layers className="w-3.5 h-3.5 text-violet-500" />
-                      Painel Comunidade
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-black text-foreground">
+                        <div className="p-1.5 rounded-lg bg-violet-100 dark:bg-violet-950 text-violet-600">
+                          <Layers className="w-4 h-4" />
+                        </div>
+                        Painel /comunidade/admin
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
+                        Matrículas presenciais, simulados, moderação e métricas da comunidade.
+                      </p>
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">
-                      Blocos, colunas e visibilidade
-                    </p>
-                  </button>
+                    <span className="text-[10px] font-bold text-violet-600 dark:text-violet-400 mt-2 inline-flex items-center group-hover:translate-x-0.5 transition-transform">
+                      Acessar Painel <ExternalLink className="w-3 h-3 ml-1" />
+                    </span>
+                  </Link>
 
+                  {/* Card 3: Nova Aba E-mail Marketing */}
+                  <Link
+                    to="/comunidade/admin?tab=email-marketing"
+                    className="p-3.5 rounded-2xl border border-pink-200 dark:border-pink-900/50 bg-gradient-to-br from-pink-50/30 via-card to-violet-50/30 hover:border-pink-500/50 text-left transition-all shadow-2xs group flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-black text-foreground">
+                        <div className="p-1.5 rounded-lg bg-gradient-to-br from-violet-600 to-pink-600 text-white">
+                          <Mail className="w-4 h-4" />
+                        </div>
+                        E-mail Marketing
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
+                        Disparo real para os 28 assinantes, campanhas, visualização e métricas.
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-black text-pink-600 dark:text-pink-400 mt-2 inline-flex items-center group-hover:translate-x-0.5 transition-transform">
+                      Ir para E-mail Marketing <ChevronRight className="w-3 h-3 ml-0.5" />
+                    </span>
+                  </Link>
+
+                  {/* Card 4: Edição do Playbook */}
                   <button
                     type="button"
                     onClick={() => setPlaybookModalOpen(true)}
-                    className="p-2.5 rounded-xl border bg-card hover:border-purple-500/40 hover:bg-purple-50/20 dark:hover:bg-purple-950/20 text-left transition-all"
+                    className="p-3.5 rounded-2xl border bg-card/90 hover:border-indigo-500/50 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20 text-left transition-all shadow-2xs group flex flex-col justify-between"
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                      <BookOpen className="w-3.5 h-3.5 text-indigo-500" />
-                      Edição Playbook
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-black text-foreground">
+                        <div className="p-1.5 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-600">
+                          <BookOpen className="w-4 h-4" />
+                        </div>
+                        Edição do Playbook
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
+                        Diretrizes pedagógicas do Método das 5 Etapas e manuais do aluno.
+                      </p>
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">
-                      Método 5 etapas e regras
-                    </p>
+                    <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-2 inline-flex items-center group-hover:translate-x-0.5 transition-transform">
+                      Editar Playbook <ChevronRight className="w-3 h-3 ml-0.5" />
+                    </span>
                   </button>
 
+                  {/* Card 5: MagicAuthor IA */}
                   <button
                     type="button"
                     onClick={() => setMagicAuthorModalOpen(true)}
-                    className="p-2.5 rounded-xl border bg-card hover:border-purple-500/40 hover:bg-purple-50/20 dark:hover:bg-purple-950/20 text-left transition-all"
+                    className="p-3.5 rounded-2xl border bg-card/90 hover:border-purple-500/50 hover:bg-purple-50/30 dark:hover:bg-purple-950/20 text-left transition-all shadow-2xs group flex flex-col justify-between"
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                      <Bot className="w-3.5 h-3.5 text-purple-600" />
-                      MagicAuthor IA
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-black text-foreground">
+                        <div className="p-1.5 rounded-lg bg-purple-100 dark:bg-purple-950 text-purple-600">
+                          <Bot className="w-4 h-4" />
+                        </div>
+                        MagicAuthor IA
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
+                        Motor generativo de aulas, parâmetros de temperatura e presets oficiais.
+                      </p>
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">
-                      Motor de IA e presets oficiais
-                    </p>
+                    <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 mt-2 inline-flex items-center group-hover:translate-x-0.5 transition-transform">
+                      Ajustar IA <ChevronRight className="w-3 h-3 ml-0.5" />
+                    </span>
+                  </button>
+
+                  {/* Card 6: Blocos da Comunidade */}
+                  <button
+                    type="button"
+                    onClick={() => setComunidadePainelModalOpen(true)}
+                    className="p-3.5 rounded-2xl border bg-card/90 hover:border-violet-500/50 hover:bg-violet-50/30 dark:hover:bg-violet-950/20 text-left transition-all shadow-2xs group flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-black text-foreground">
+                        <div className="p-1.5 rounded-lg bg-violet-100 dark:bg-violet-950 text-violet-600">
+                          <Layers className="w-4 h-4" />
+                        </div>
+                        Layout da Comunidade
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
+                        Visibilidade de colunas laterais, cards dinâmicos e blocos da home.
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-bold text-violet-600 dark:text-violet-400 mt-2 inline-flex items-center group-hover:translate-x-0.5 transition-transform">
+                      Editar Layout <ChevronRight className="w-3 h-3 ml-0.5" />
+                    </span>
                   </button>
                 </div>
               </div>
             </Surface>
+          )}
+
+          {/* ========================================================================= */}
+          {/* CATEGORIA 4: COMUNICAÇÃO & INTEGRAÇÕES EXTERNAS */}
+          {/* ========================================================================= */}
+          {(user?.role === 'admin_master' || user?.role === 'admin') && (
+            <div className="settings-wide pt-4 pb-1 border-b border-border/80 flex items-center gap-2">
+              <PlugZap className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
+                  Comunicação Externa & Integrações
+                </h3>
+                <p className="text-[11px] text-muted-foreground">
+                  WhatsApp via Suri AI com webhook oficial e conectores avançados.
+                </p>
+              </div>
+            </div>
           )}
 
           {(user?.role === 'admin_master' || user?.role === 'admin') && (

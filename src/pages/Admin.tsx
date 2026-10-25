@@ -62,6 +62,7 @@ import { AdminMarketingSeoDashboard } from '@/components/admin/AdminMarketingSeo
 import { AdminCommunityContentTab } from '@/components/admin/AdminCommunityContentTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { AdminSubscribersDashboard } from '@/components/admin/AdminSubscribersDashboard'
+import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
 import { RoleBadge } from '@/components/common/RoleBadge'
@@ -1023,10 +1024,17 @@ export default function Admin() {
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
         <TabsList className="h-11 rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 overflow-x-auto max-w-full">
           <TabsTrigger
+            value="email-marketing"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 text-white data-[state=active]:from-violet-700 data-[state=active]:to-pink-700 data-[state=active]:text-white shadow-xs"
+          >
+            <Mail className="h-3.5 w-3.5 text-white" />
+            E-mail Marketing
+          </TabsTrigger>
+          <TabsTrigger
             value="subscribers"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white data-[state=active]:bg-violet-700 data-[state=active]:text-white shadow-xs"
           >
-            <Mail className="h-3.5 w-3.5 text-white" />
+            <Users className="h-3.5 w-3.5 text-white" />
             Assinantes da Newsletter
           </TabsTrigger>
           <TabsTrigger
@@ -1170,6 +1178,11 @@ export default function Admin() {
               setSearchParams({ tab: currentTab, subtab: slug }, { replace: true })
             }}
           />
+        </TabsContent>
+
+        {/* TAB: E-MAIL MARKETING OFICIAL (DISPARO REAL & CAMPANHAS) */}
+        <TabsContent value="email-marketing" className="space-y-4">
+          <AdminEmailMarketingTab />
         </TabsContent>
 
         {/* TAB: ASSINANTES DA NEWSLETTER (CENTRAL & BROADCAST) */}
