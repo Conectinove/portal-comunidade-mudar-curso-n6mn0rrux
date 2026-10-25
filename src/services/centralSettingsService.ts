@@ -39,6 +39,35 @@ export interface CentralSettings {
   // 6. Parâmetros de link personalizados
   central_custom_link_params: CentralLinkParam[]
 
+  // 7. Boletim Escolar Automático & Página de Sócios
+  central_socio_page_active: boolean
+  central_socio_token: string
+  central_boletim_monthly_active: boolean
+  central_boletim_100pct_active: boolean
+  central_boletim_visual_model: 'colorido' | 'formal' | 'clean'
+  central_boletim_header_text: string
+  central_boletim_opening_msg: string
+  central_boletim_footer_text: string
+
+  // 8. Módulos do Sistema
+  central_modulos_sala_aula: boolean
+  central_modulos_comunidade: boolean
+  central_modulos_typing_lab: boolean
+  central_modulos_simulados: boolean
+  central_modulos_carreiras: boolean
+
+  // 9. Notificações & Canais
+  central_whatsapp_enabled: boolean
+  central_email_enabled: boolean
+
+  // 10. Pedagógico
+  central_pedagogico_presenca_minima: number
+  central_pedagogico_nota_aprovacao: number
+
+  // 11. Carreiras & Vagas
+  central_carreiras_mural_publico: boolean
+  central_carreiras_quiz_ativo: boolean
+
   updated_at?: string
 }
 
@@ -72,6 +101,37 @@ export const DEFAULT_CENTRAL_SETTINGS: CentralSettings = {
     { id: 'param-1', key: 'subscriber_id', value: '{{subscriber.id}}' },
     { id: 'param-2', key: 'utm_content', value: 'footer_links' },
   ],
+
+  // Boletim e Sócios
+  central_socio_page_active: true,
+  central_socio_token: 'mc_socio_8f93e2b17a',
+  central_boletim_monthly_active: true,
+  central_boletim_100pct_active: true,
+  central_boletim_visual_model: 'colorido',
+  central_boletim_header_text: 'Boletim Escolar Oficial · Portal MudarCurso',
+  central_boletim_opening_msg:
+    'Olá! Segue o relatório consolidado do seu desempenho acadêmico, horas de estudo e progresso no Portal.',
+  central_boletim_footer_text:
+    'Portal MudarCurso · Educação que transforma e gera resultados práticos.',
+
+  // Módulos
+  central_modulos_sala_aula: true,
+  central_modulos_comunidade: true,
+  central_modulos_typing_lab: true,
+  central_modulos_simulados: true,
+  central_modulos_carreiras: true,
+
+  // Notificações
+  central_whatsapp_enabled: true,
+  central_email_enabled: true,
+
+  // Pedagógico
+  central_pedagogico_presenca_minima: 75,
+  central_pedagogico_nota_aprovacao: 70,
+
+  // Carreiras & Vagas
+  central_carreiras_mural_publico: true,
+  central_carreiras_quiz_ativo: true,
 
   updated_at: new Date().toISOString(),
 }
@@ -159,6 +219,18 @@ export async function getCentralSettings(): Promise<CentralSettings> {
         case 'central_retention_flow_enabled':
         case 'central_custom_branding_enabled':
         case 'central_utm_auto_tagging':
+        case 'central_socio_page_active':
+        case 'central_boletim_monthly_active':
+        case 'central_boletim_100pct_active':
+        case 'central_modulos_sala_aula':
+        case 'central_modulos_comunidade':
+        case 'central_modulos_typing_lab':
+        case 'central_modulos_simulados':
+        case 'central_modulos_carreiras':
+        case 'central_whatsapp_enabled':
+        case 'central_email_enabled':
+        case 'central_carreiras_mural_publico':
+        case 'central_carreiras_quiz_ativo':
           if (typeof rec.value_bool === 'boolean') {
             ;(settings[k] as boolean) = rec.value_bool
           } else {
@@ -167,8 +239,15 @@ export async function getCentralSettings(): Promise<CentralSettings> {
           break
 
         case 'central_expired_link_value':
-          ;(settings[k] as number) =
-            Number(text) || DEFAULT_CENTRAL_SETTINGS.central_expired_link_value
+        case 'central_pedagogico_presenca_minima':
+        case 'central_pedagogico_nota_aprovacao':
+          ;(settings[k] as number) = Number(text) || (DEFAULT_CENTRAL_SETTINGS[k] as number)
+          break
+
+        case 'central_boletim_visual_model':
+          if (text === 'colorido' || text === 'formal' || text === 'clean') {
+            settings.central_boletim_visual_model = text
+          }
           break
 
         case 'central_tags':
