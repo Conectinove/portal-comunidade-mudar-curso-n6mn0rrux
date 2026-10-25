@@ -19,6 +19,11 @@ import {
   Navigation,
 } from 'lucide-react'
 import { MagicAuthorPlayerBlock } from './MagicAuthorPlayerBlock'
+import { CentralMonetizationBlockRenderer } from '@/components/central/CentralMonetizationBlockRenderer'
+import {
+  CentralProductCheckoutModal,
+  ProductCheckoutItem,
+} from '@/components/central/CentralProductCheckoutModal'
 
 export interface MagicAuthorPreviewModalProps {
   open: boolean
@@ -26,12 +31,13 @@ export interface MagicAuthorPreviewModalProps {
   blocks: any[]
   lessonTitle?: string
   courseTitle?: string
+  postId?: string
   enabledBlocksConfig?: Record<string, boolean>
   isBlockTypeEnabled?: (type: string) => boolean
 }
 
 /**
- * Mapeamento dos 19 tipos de bloco do MagicAuthor para nomes legíveis em português.
+ * Mapeamento dos tipos técnicos de blocos para nomes amigáveis em português.
  * Se o tipo for 'magicvideo', exibe 'MagicVideo'.
  */
 export const MAGIC_AUTHOR_BLOCK_TYPE_NAMES: Record<string, string> = {
@@ -55,8 +61,10 @@ export const MAGIC_AUTHOR_BLOCK_TYPE_NAMES: Record<string, string> = {
   cta: 'Botão / CTA',
   quiz: 'Quiz Interativo',
   assignment: 'Tarefa / Entrega',
+  ad_network: 'Rede de Anúncios (Patrocinado)',
+  products: 'Produto Recomendado (Checkout Asaas)',
+  money_tags: 'Tag de Preço (Checkout Asaas)',
 }
-
 export function getBlockTypeDisplayName(type: string): string {
   if (type === 'magicvideo') return 'MagicVideo'
   return MAGIC_AUTHOR_BLOCK_TYPE_NAMES[type] || type.charAt(0).toUpperCase() + type.slice(1)
@@ -68,10 +76,13 @@ export const MagicAuthorPreviewModal: React.FC<MagicAuthorPreviewModalProps> = (
   blocks,
   lessonTitle = 'Prévia da Aula',
   courseTitle,
+  postId,
   enabledBlocksConfig,
   isBlockTypeEnabled,
 }) => {
   const [activeBlockIndex, setActiveBlockIndex] = useState(0)
+  const [checkoutModalOpen, setCheckoutModalOpen] = useState(false)
+  const [selectedProduct, setSelectedProduct] = useState<ProductCheckoutItem | null>(null)
   const blockRefs = useRef<(HTMLDivElement | null)[]>([])
 
   const checkEnabled = (type: string): boolean => {
@@ -217,9 +228,23 @@ export const MagicAuthorPreviewModal: React.FC<MagicAuthorPreviewModalProps> = (
                       )}
                     </div>
 
-                    {/* Renderização real do bloco usando o componente do Player */}
+                    {/* Renderização real do bloco usando o componente do Player ou de Monetização */}
                     <div className="pointer-events-auto">
-                      <MagicAuthorPlayerBlock block={block} />
+                      {blockType === 'ad_network' ||
+                      blockType === 'products' ||
+                      blockType === 'money_tags' ? (
+                        <CentralMonetizationBlockRenderer
+                          block={block}
+                          isEditing={false}
+                          postId={postId}
+                          onCheckoutProduct={(item) => {
+                            setSelectedProduct(item)
+                            setCheckoutModalOpen(true)
+                          }}
+                        />
+                      ) : (
+                        <MagicAuthorPlayerBlock block={block} />
+                      )}
                     </div>
                   </div>
                 )
@@ -270,7 +295,7 @@ export const MagicAuthorPreviewModal: React.FC<MagicAuthorPreviewModalProps> = (
         {/* Rodapé da prévia */}
         <div className="p-3 sm:p-4 border-t border-border bg-muted/20 flex items-center justify-between text-xs text-muted-foreground flex-shrink-0">
           <span className="hidden sm:inline">
-            Prévia fiel renderizada com o mesmo componente do Player do Aluno.
+            Prévia fiel renderizada com o mesmo componente do Player do Aluno e Monetização Central.
           </span>
           <span className="sm:hidden">Prévia do Player do Aluno</span>
           <Button
@@ -283,6 +308,14 @@ export const MagicAuthorPreviewModal: React.FC<MagicAuthorPreviewModalProps> = (
           </Button>
         </div>
       </DialogContent>
+
+      {/* Modal de Checkout Asaas para produtos clicados na Prévia */}
+      <CentralProductCheckoutModal
+        open={checkoutModalOpen}
+        onOpenChange={setCheckoutModalOpen}
+        product={selectedProduct}
+        postId={postId}
+      />
     </Dialog>
   )
 }

@@ -140,7 +140,10 @@ export default function CentralPostsList() {
   }
 
   const publicadosCount = posts.filter((p) => p.status === 'publicado').length
-  const rascunhosCount = posts.filter((p) => p.status !== 'publicado').length
+  const agendadosCount = posts.filter((p) => p.status === 'agendado').length
+  const rascunhosCount = posts.filter(
+    (p) => p.status !== 'publicado' && p.status !== 'agendado',
+  ).length
 
   const filteredPosts = posts.filter((p) => {
     const matchesSearch = (p.title + ' ' + (p.subtitle || ''))
@@ -151,7 +154,9 @@ export default function CentralPostsList() {
         ? true
         : statusFilter === 'publicado'
           ? p.status === 'publicado'
-          : p.status !== 'publicado'
+          : statusFilter === 'agendado'
+            ? p.status === 'agendado'
+            : p.status !== 'publicado' && p.status !== 'agendado'
     return matchesSearch && matchesStatus
   })
 
@@ -163,6 +168,21 @@ export default function CentralPostsList() {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    } catch {
+      return isoDate
+    }
+  }
+
+  const formatScheduledDate = (isoDate?: string) => {
+    if (!isoDate) return ''
+    try {
+      const d = new Date(isoDate)
+      return d.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: 'short',
         hour: '2-digit',
         minute: '2-digit',
       })

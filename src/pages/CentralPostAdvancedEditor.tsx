@@ -1729,15 +1729,10 @@ export default function CentralPostAdvancedEditor() {
       <MagicAuthorPreviewModal
         open={studentPreviewOpen}
         onOpenChange={setStudentPreviewOpen}
+        postId={post.id || id}
         blocks={blocks.map((b) => ({
           id: b.id,
-          type: (b.type === 'poll'
-            ? 'poll'
-            : b.type === 'heading'
-              ? 'heading'
-              : b.type === 'subtitle'
-                ? 'heading'
-                : 'paragraph') as any,
+          type: b.type as any,
           content: b.content || '',
           meta: b.meta || {},
         }))}

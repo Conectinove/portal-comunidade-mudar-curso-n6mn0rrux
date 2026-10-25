@@ -32,6 +32,8 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import { CentralMonetizationBlockRenderer } from '@/components/central/CentralMonetizationBlockRenderer'
+import type { ProductCheckoutItem } from '@/components/central/CentralProductCheckoutModal'
 
 interface CentralInteractiveBlockProps {
   block: CentralBlock
@@ -40,6 +42,8 @@ interface CentralInteractiveBlockProps {
   onSelectBlock?: () => void
   isSelected?: boolean
   inheritedStyles?: CentralParagraphStyles
+  postId?: string
+  onCheckoutProduct?: (item: ProductCheckoutItem) => void
 }
 
 export function CentralInteractiveBlock({
@@ -49,6 +53,8 @@ export function CentralInteractiveBlock({
   onSelectBlock,
   isSelected,
   inheritedStyles,
+  postId,
+  onCheckoutProduct,
 }: CentralInteractiveBlockProps) {
   // Aplicar estilos mesclados
   const mergedStyles: CentralParagraphStyles = {
@@ -669,59 +675,55 @@ export function CentralInteractiveBlock({
     )
   }
 
-  // Bloco 9: REDE DE ANÚNCIOS (Ad Network)
+  // Bloco 9: REDE DE ANÚNCIOS (Ad Network) - Render Funcional com rastreamento
   if (block.type === 'ad_network') {
     return (
       <div
         onClick={onSelectBlock}
-        className={cn(
-          'rounded-2xl border border-violet-200 dark:border-violet-800 bg-white dark:bg-card p-4 my-3 space-y-2 shadow-xs',
-          isSelected ? 'ring-2 ring-violet-500' : '',
-        )}
+        className={cn('relative', isSelected ? 'ring-2 ring-violet-500 rounded-2xl' : '')}
       >
-        <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Radio className="h-3 w-3 text-violet-600" />
-            <span>Patrocinador Oficial</span>
-          </span>
-          <Badge variant="outline" className="text-[9px]">
-            beehiiv Ads
-          </Badge>
-        </div>
-        <h5 className="font-black text-xs text-foreground">
-          Particle & Kalshi — Acelere sua produtividade
-        </h5>
-        <p className="text-xs text-muted-foreground">
-          Conheça as ferramentas parceiras selecionadas pela nossa equipe editorial.
-        </p>
+        <CentralMonetizationBlockRenderer
+          block={block}
+          isEditing={isEditing}
+          postId={postId}
+          onUpdateBlock={onUpdateBlock}
+        />
       </div>
     )
   }
 
-  // Bloco 10: PRODUTOS (Products)
+  // Bloco 10: PRODUTOS (Products) - Render Funcional com Checkout Asaas
   if (block.type === 'products') {
     return (
       <div
         onClick={onSelectBlock}
-        className={cn(
-          'rounded-2xl border border-border bg-white/70 dark:bg-card/70 p-4 my-3 flex items-center justify-between gap-4',
-          isSelected ? 'ring-2 ring-violet-500' : '',
-        )}
+        className={cn('relative', isSelected ? 'ring-2 ring-violet-500 rounded-2xl' : '')}
       >
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-violet-100 dark:bg-violet-950 flex items-center justify-center text-violet-600">
-            <ShoppingBag className="h-5 w-5" />
-          </div>
-          <div>
-            <h5 className="font-black text-xs text-foreground">Curso Redação 1000 & Metodologia</h5>
-            <p className="text-[11px] text-muted-foreground">
-              Material complementar com 5 módulos oficiais.
-            </p>
-          </div>
-        </div>
-        <Button size="sm" className="h-8 rounded-xl bg-violet-600 text-white text-xs font-black">
-          Ver Produto
-        </Button>
+        <CentralMonetizationBlockRenderer
+          block={block}
+          isEditing={isEditing}
+          postId={postId}
+          onUpdateBlock={onUpdateBlock}
+          onCheckoutProduct={onCheckoutProduct}
+        />
+      </div>
+    )
+  }
+
+  // Bloco 10.1: TAG DE PREÇO (Money Tags) - Render Funcional com Checkout Asaas
+  if (block.type === 'money_tags') {
+    return (
+      <div
+        onClick={onSelectBlock}
+        className={cn('relative', isSelected ? 'ring-2 ring-violet-500 rounded-2xl' : '')}
+      >
+        <CentralMonetizationBlockRenderer
+          block={block}
+          isEditing={isEditing}
+          postId={postId}
+          onUpdateBlock={onUpdateBlock}
+          onCheckoutProduct={onCheckoutProduct}
+        />
       </div>
     )
   }
