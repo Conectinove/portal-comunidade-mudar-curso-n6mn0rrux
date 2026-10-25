@@ -5,6 +5,7 @@ export interface PlaybookSectionBlockConfig {
   title: string
   description?: string
   content?: string
+  videoUrl?: string
   visible: boolean
   order: number
 }

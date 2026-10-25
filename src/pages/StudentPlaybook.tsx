@@ -80,6 +80,7 @@ import {
 } from '@/services/playbookConfigService'
 import { EdicaoAvancadaPlaybookModal } from '@/components/classroom/EdicaoAvancadaPlaybookModal'
 import { SlidersHorizontal, Edit2 } from 'lucide-react'
+import { convertCommonLinkToNativeEmbed } from '@/lib/embedTransforms'
 
 export default function StudentPlaybookPage() {
   const { user } = useAuth()
@@ -99,6 +100,68 @@ export default function StudentPlaybookPage() {
   const [inlineEditingValue, setInlineEditingValue] = useState('')
 
   const perms = getUserPermissions(user)
+
+  // Helper para renderizar player responsivo de vídeo para seções do playbook
+  const renderSectionVideoPlayer = (sectionId: string) => {
+    const sec = panelConfig.sections.find((s) => s.id === sectionId)
+    if (!sec || !sec.videoUrl || !sec.videoUrl.trim()) return null
+    const rawUrl = sec.videoUrl.trim()
+
+    const isMp4 =
+      rawUrl.toLowerCase().endsWith('.mp4') ||
+      rawUrl.toLowerCase().endsWith('.webm') ||
+      rawUrl.toLowerCase().endsWith('.mov') ||
+      rawUrl.includes('.mp4?')
+
+    if (isMp4) {
+      return (
+        <div className="mb-4 overflow-hidden rounded-xl border border-violet-200/80 bg-black/90 shadow-sm">
+          <div className="aspect-video w-full">
+            <video
+              src={rawUrl}
+              controls
+              playsInline
+              className="h-full w-full object-contain"
+              preload="metadata"
+            >
+              Seu navegador não suporta a reprodução deste vídeo.
+            </video>
+          </div>
+        </div>
+      )
+    }
+
+    const embedResult = convertCommonLinkToNativeEmbed(rawUrl, sec.title || 'Vídeo da Seção')
+    if (embedResult?.embedUrl) {
+      return (
+        <div className="mb-4 overflow-hidden rounded-xl border border-violet-200/80 bg-black/90 shadow-sm">
+          <div className="aspect-video w-full">
+            <iframe
+              src={embedResult.embedUrl}
+              title={sec.title || 'Vídeo da Seção'}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div className="mb-4 overflow-hidden rounded-xl border border-violet-200/80 bg-black/90 shadow-sm">
+        <div className="aspect-video w-full">
+          <iframe
+            src={rawUrl}
+            title={sec.title || 'Vídeo da Seção'}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            className="h-full w-full border-0"
+          />
+        </div>
+      </div>
+    )
+  }
 
   // Dialogs
   const [importModalOpen, setImportModalOpen] = useState(false)
@@ -1090,6 +1153,7 @@ ${playbook.nota_importa}
 
             {openAccordions.includes('dados-iniciais') && (
               <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-4">
+                {renderSectionVideoPlayer('dados-iniciais')}
                 {/* Metadados do Curso: Nome do Curso, Data de Início, Carga Horária, Área */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-violet-50/40 dark:bg-zinc-800/40 p-3.5 rounded-xl border border-violet-100 dark:border-zinc-800">
                   <div>
@@ -1441,6 +1505,7 @@ ${playbook.nota_importa}
 
             {openAccordions.includes('anotacoes-modulos') && (
               <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-4">
+                {renderSectionVideoPlayer('anotacoes-modulos')}
                 {/* Tabs de Filtro: Todos / Favoritos / Atrasados */}
                 <div className="flex items-center justify-between flex-wrap gap-2 pt-2">
                   <div className="inline-flex rounded-xl border border-violet-200 bg-violet-50/50 p-1 dark:border-zinc-800 dark:bg-zinc-800/60">
@@ -2037,6 +2102,7 @@ ${playbook.nota_importa}
 
             {openAccordions.includes('habilidades-ferramentas') && (
               <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-4">
+                {renderSectionVideoPlayer('habilidades-ferramentas')}
                 <div className="grid sm:grid-cols-3 gap-4">
                   {/* Técnicas */}
                   <div className="rounded-xl border border-violet-100 bg-violet-50/20 p-4 dark:border-zinc-800">
@@ -2108,6 +2174,7 @@ ${playbook.nota_importa}
 
             {openAccordions.includes('plano-acao') && (
               <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-3">
+                {renderSectionVideoPlayer('plano-acao')}
                 {playbook.plano_acao_60_dias.map((action, idx) => (
                   <div
                     key={action.id}
@@ -2213,6 +2280,7 @@ ${playbook.nota_importa}
 
             {openAccordions.includes('micro-habitos') && (
               <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-3">
+                {renderSectionVideoPlayer('micro-habitos')}
                 <div className="grid sm:grid-cols-2 gap-3">
                   {playbook.micro_habitos.map((habit, idx) => (
                     <div
@@ -2302,6 +2370,7 @@ ${playbook.nota_importa}
 
             {openAccordions.includes('reflexao-final') && (
               <div className="p-5 pt-0 border-t border-violet-100/60 dark:border-zinc-800 text-xs sm:text-sm space-y-4">
+                {renderSectionVideoPlayer('reflexao-final')}
                 {/* 4 campos estruturados de Reflexão Final */}
                 <div className="grid sm:grid-cols-2 gap-3 pt-2">
                   <div className="rounded-xl border border-violet-100 bg-violet-50/30 p-3.5 dark:border-zinc-800">
@@ -2389,6 +2458,7 @@ ${playbook.nota_importa}
 
           {/* 7. NOTA QUE IMPORTA (CARD DESTACADO LILÁS/VIOLETA CONFORME SCREENSHOT) */}
           <div className="rounded-2xl border-2 border-violet-300 bg-violet-50/70 p-5 dark:border-violet-900 dark:bg-violet-950/40 shadow-xs">
+            {renderSectionVideoPlayer('nota-importa')}
             <div className="flex items-center gap-2 mb-2">
               <span className="text-violet-700 dark:text-violet-400">📌</span>
               <h3 className="font-display font-black text-base text-zinc-900 dark:text-white">
@@ -2454,6 +2524,18 @@ ${playbook.nota_importa}
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      )}
+
+      {/* MODAL: EDIÇÃO AVANÇADA ADMIN MASTER */}
+      {perms.isAdminMaster && (
+        <EdicaoAvancadaPlaybookModal
+          open={adminMasterEditOpen}
+          onOpenChange={setAdminMasterEditOpen}
+          initialConfig={panelConfig}
+          onSaved={(newCfg) => {
+            setPanelConfig(newCfg)
+          }}
+        />
       )}
 
       {/* MODAL: COMPARTILHAR NA COMUNIDADE */}

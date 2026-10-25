@@ -344,6 +344,24 @@ export function EdicaoAvancadaPlaybookModal({
                             placeholder="Texto orientador visível no bloco..."
                           />
                         </div>
+
+                        <div className="md:col-span-2">
+                          <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+                            Vídeo da Seção (YouTube ou link direto .mp4/vídeo)
+                          </label>
+                          <Input
+                            value={sec.videoUrl || ''}
+                            onChange={(e) =>
+                              handleUpdateSection(index, { videoUrl: e.target.value })
+                            }
+                            className="h-8 text-xs font-mono"
+                            placeholder="https://www.youtube.com/watch?v=... ou https://.../video.mp4"
+                          />
+                          <p className="text-[10px] text-muted-foreground mt-1">
+                            Cole o link do YouTube (watch, embed ou shorts) ou URL direta para vídeo
+                            MP4. O player responsivo será exibido no topo da seção.
+                          </p>
+                        </div>
                       </div>
                     </div>
                   )

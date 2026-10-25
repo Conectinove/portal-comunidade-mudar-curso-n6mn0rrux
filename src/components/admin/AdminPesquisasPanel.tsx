@@ -46,9 +46,25 @@ export default function AdminPesquisasPanel() {
   const [saving, setSaving] = useState(false)
   const [responses, setResponses] = useState<NpsResponseRecord[]>([])
   const [feedbackFilter, setFeedbackFilter] = useState<
-    'todos' | 'detratores' | 'neutros' | 'promotores'
-  >('todos')
-  const { toast } = useToast()
+    'todos' | 'promotores' | 'neutros' | 'detratores'
+  >(() => {
+    try {
+      const saved = localStorage.getItem('mudarcurso_nps_sentiment_filter')
+      if (saved === 'promotores' || saved === 'neutros' || saved === 'detratores') return saved
+    } catch {
+      // ignore
+    }
+    return 'todos'
+  })
+
+  // Persistir filtro entre trocas de aba na gestão
+  useEffect(() => {
+    try {
+      localStorage.setItem('mudarcurso_nps_sentiment_filter', feedbackFilter)
+    } catch {
+      // ignore
+    }
+  }, [feedbackFilter])  const { toast } = useToast()
 
   // Form states
   const [title, setTitle] = useState('')
