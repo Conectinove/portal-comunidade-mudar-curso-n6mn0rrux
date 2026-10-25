@@ -37,6 +37,10 @@ import {
   type StudentPerformanceData,
 } from '@/services/studentPerformanceService'
 import { listActiveChallenges } from '@/services/challengesService'
+import {
+  getStudentCourseProgress,
+  type StudentCourseProgressReport,
+} from '@/services/courseProgressService'
 import { CourseProgressReportModal } from '@/components/student/CourseProgressReportModal'
 import { StudentIndividualReportModal } from '@/components/student/StudentIndividualReportModal'
 
@@ -68,7 +72,25 @@ export function StudentGeneralProgressSection({
 
   // Modais de atalho para os relatórios existentes
   const [courseReportOpen, setCourseReportOpen] = useState(false)
+  const [courseProgressReport, setCourseProgressReport] =
+    useState<StudentCourseProgressReport | null>(null)
+  const [courseProgressLoading, setCourseProgressLoading] = useState(false)
   const [individualReportOpen, setIndividualReportOpen] = useState(false)
+
+  // Abrir o relatório de progresso de cursos (busca o relatório real antes de abrir)
+  const handleOpenCourseReport = async () => {
+    if (!targetId) return
+    setCourseReportOpen(true)
+    setCourseProgressLoading(true)
+    try {
+      const report = await getStudentCourseProgress(targetId)
+      setCourseProgressReport(report)
+    } catch (err) {
+      console.warn('Erro ao gerar relatório de progresso de cursos:', err)
+    } finally {
+      setCourseProgressLoading(false)
+    }
+  }
 
   useEffect(() => {
     if (!targetId) {
@@ -260,9 +282,9 @@ export function StudentGeneralProgressSection({
       {/* Modais de atalho para os relatórios existentes */}
       <CourseProgressReportModal
         open={courseReportOpen}
-        onClose={() => setCourseReportOpen(false)}
-        studentId={targetId}
-        studentName={studentName || user?.name}
+        onOpenChange={setCourseReportOpen}
+        report={courseProgressReport}
+        loading={courseProgressLoading}
       />
       {targetId && (
         <StudentIndividualReportModal
@@ -533,7 +555,7 @@ export function StudentGeneralProgressSection({
           </div>
           <Button
             size="sm"
-            onClick={() => setCourseReportOpen(true)}
+            onClick={() => void handleOpenCourseReport()}
             className="rounded-xl text-xs font-black bg-violet-600 hover:bg-violet-700 text-white gap-1.5 shrink-0 shadow-xs"
           >
             <span>Ver Relatório</span>
