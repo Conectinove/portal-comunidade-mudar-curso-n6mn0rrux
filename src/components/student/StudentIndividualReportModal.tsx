@@ -54,6 +54,13 @@ export interface StudentIndividualReportModalProps {
   studentId: string
   studentName?: string
   studentEmail?: string
+  studentUser?: {
+    id?: string
+    name?: string
+    email?: string
+    avatarUrl?: string
+    avatar?: string
+  } | null
 }
 
 type PeriodOption = '7' | '30' | '90' | '180'
@@ -64,6 +71,7 @@ export function StudentIndividualReportModal({
   studentId,
   studentName,
   studentEmail,
+  studentUser,
 }: StudentIndividualReportModalProps) {
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<StudentPerformanceData | null>(null)
@@ -92,21 +100,27 @@ export function StudentIndividualReportModal({
     setLoading(true)
     try {
       // 1. Busca dados do usuário caso nome/email não tenham sido passados
-      let name = studentName || 'Aluno(a)'
-      let email = studentEmail
-      let avatarUrl: string | undefined
+      let name = studentUser?.name || studentName || 'Aluno(a)'
+      let email = studentUser?.email || studentEmail
+      let avatarUrl: string | undefined = studentUser?.avatarUrl
 
-      try {
-        const u = await pb.collection('users').getOne(studentId)
-        if (u) {
-          name = u.name || name
-          email = u.email || email
-          if (u.avatar) {
-            avatarUrl = pb.files.getURL(u, u.avatar)
+      if (studentUser?.avatar && !avatarUrl) {
+        avatarUrl = pb.files.getURL(studentUser as any, studentUser.avatar)
+      }
+
+      if (!studentUser) {
+        try {
+          const u = await pb.collection('users').getOne(studentId)
+          if (u) {
+            name = u.name || name
+            email = u.email || email
+            if (u.avatar) {
+              avatarUrl = pb.files.getURL(u, u.avatar)
+            }
           }
+        } catch {
+          /* fallback nos props */
         }
-      } catch {
-        /* fallback nos props */
       }
 
       setResolvedUser({ id: studentId, name, email, avatarUrl })
@@ -120,7 +134,7 @@ export function StudentIndividualReportModal({
     } finally {
       setLoading(false)
     }
-  }, [studentId, studentName, studentEmail])
+  }, [studentId, studentName, studentEmail, studentUser])
 
   useEffect(() => {
     if (open && studentId) {
@@ -451,21 +465,43 @@ export function StudentIndividualReportModal({
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto rounded-[28px] border-violet-200 dark:border-violet-900/60 p-0 shadow-2xl">
-        {/* Top Header Violeta */}
-        <div className="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 p-6 text-white rounded-t-[28px]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs font-black uppercase tracking-wider text-violet-100">
-                <BarChart3 className="h-3.5 w-3.5" /> Ficha Individual de Desempenho
+        {/* Top Header Planner 360 Violeta com Avatar e Destaque */}
+        <div className="relative overflow-hidden bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 p-6 text-white rounded-t-[28px] shadow-sm">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
+          <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="relative shrink-0">
+                {resolvedUser?.avatarUrl ? (
+                  <img
+                    src={resolvedUser.avatarUrl}
+                    alt={resolvedUser.name}
+                    className="h-16 w-16 rounded-2xl object-cover ring-4 ring-white/20 shadow-md"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md text-white font-black text-xl ring-4 ring-white/20 shadow-md">
+                    {(resolvedUser?.name || 'A').slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-[10px] font-black text-amber-950 shadow">
+                  ★
+                </span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-                {resolvedUser?.name || 'Aluno(a)'}
-              </h2>
-              <p className="text-xs text-violet-100 flex items-center gap-2">
-                <span>{resolvedUser?.email || 'Acompanhamento acadêmico'}</span>
-                <span>•</span>
-                <span>ID: {studentId.slice(0, 8)}</span>
-              </p>
+
+              <div className="space-y-1 min-w-0">
+                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/15 backdrop-blur-xs text-[11px] font-black uppercase tracking-wider text-violet-100">
+                  <BarChart3 className="h-3 w-3" /> Ficha Individual · Planner 360
+                </div>
+                <h2 className="text-xl sm:text-2xl font-black tracking-tight truncate">
+                  {resolvedUser?.name || 'Aluno(a)'}
+                </h2>
+                <p className="text-xs text-violet-100/90 flex flex-wrap items-center gap-2">
+                  <span className="truncate">
+                    {resolvedUser?.email || 'Acompanhamento acadêmico'}
+                  </span>
+                  <span>•</span>
+                  <span>ID: {studentId.slice(0, 8)}</span>
+                </p>
+              </div>
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
@@ -559,11 +595,32 @@ export function StudentIndividualReportModal({
           </div>
 
           {loading ? (
-            <div className="py-12 text-center space-y-3">
-              <div className="h-8 w-8 rounded-full border-2 border-violet-600 border-t-transparent animate-spin mx-auto" />
-              <p className="text-xs text-muted-foreground font-semibold">
-                Consolidando métricas e histórico do aluno...
-              </p>
+            <div className="space-y-6 animate-pulse">
+              {/* Skeletons KPIs */}
+              <div className="space-y-3">
+                <div className="h-4 w-44 rounded-md bg-violet-100 dark:bg-violet-900/40" />
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div
+                      key={i}
+                      className="p-4 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-violet-50/30 dark:bg-violet-950/20 space-y-2"
+                    >
+                      <div className="flex justify-between items-center">
+                        <div className="h-3 w-16 rounded bg-violet-200/60 dark:bg-violet-800/40" />
+                        <div className="h-4 w-4 rounded-full bg-violet-200/60 dark:bg-violet-800/40" />
+                      </div>
+                      <div className="h-7 w-20 rounded bg-violet-200/80 dark:bg-violet-800/60" />
+                      <div className="h-2.5 w-24 rounded bg-violet-100 dark:bg-violet-900/40" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Skeleton Gráfico */}
+              <div className="p-4 rounded-3xl border border-violet-100 dark:border-violet-900/40 bg-card space-y-3">
+                <div className="h-4 w-52 rounded bg-violet-100 dark:bg-violet-900/40" />
+                <div className="h-44 w-full rounded-2xl bg-violet-50/40 dark:bg-violet-950/20" />
+              </div>
             </div>
           ) : !data ? (
             <div className="p-8 text-center text-xs text-muted-foreground">

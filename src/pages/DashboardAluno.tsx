@@ -36,6 +36,7 @@ import {
   Clock,
   CalendarDays,
   Edit3,
+  BarChart3,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -99,11 +100,13 @@ import {
   TypingGoalProgressComparison,
 } from '@/services/typingGoalsService'
 import { TypingGoalProgressCard } from '@/components/student/TypingGoalProgressCard'
+import { StudentPerformanceDashboard } from '@/components/student/StudentPerformanceDashboard'
 import {
   getStudentCourseProgress,
   StudentCourseProgressReport,
 } from '@/services/courseProgressService'
 import { CourseProgressReportModal } from '@/components/student/CourseProgressReportModal'
+import { StudentIndividualReportModal } from '@/components/student/StudentIndividualReportModal'
 import { OnboardingDashboardCard } from '@/components/community/OnboardingDashboardCard'
 import type {
   AchievementRecord,
@@ -168,6 +171,9 @@ export default function DashboardAluno() {
     useState<StudentCourseProgressReport | null>(null)
   const [courseProgressLoading, setCourseProgressLoading] = useState(false)
   const [courseProgressModalOpen, setCourseProgressModalOpen] = useState(false)
+
+  // Estado para Ficha Individual (StudentIndividualReportModal - Frente 4)
+  const [individualReportOpen, setIndividualReportOpen] = useState(false)
 
   // Push notifications
   const [pushEnabled, setPushEnabled] = useState(false)
@@ -897,17 +903,26 @@ export default function DashboardAluno() {
                 Progresso dos Cursos
               </h2>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIndividualReportOpen(true)}
+                className="h-7 text-xs font-bold border-violet-300 dark:border-violet-700 bg-violet-50/50 dark:bg-violet-950/30 text-violet-800 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/50 rounded-xl"
+              >
+                <BarChart3 className="h-3.5 w-3.5 mr-1 text-violet-600 dark:text-violet-400" />
+                Ficha Individual 360
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleOpenCourseProgress}
-                className="h-7 text-xs border-violet-300 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                className="h-7 text-xs border-violet-300 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 rounded-xl"
               >
                 <FileText className="h-3.5 w-3.5 mr-1" />
                 Relatório de Progresso
               </Button>
-              <span className="text-xs font-bold text-violet-600 dark:text-violet-400">
+              <span className="text-xs font-bold text-violet-600 dark:text-violet-400 hidden sm:inline">
                 {overallCompletedPct}% total concluído
               </span>
             </div>
@@ -1225,6 +1240,15 @@ export default function DashboardAluno() {
           )}
         </div>
       </section>
+
+      {/* =========================================================================
+          4.5. DESEMPENHO ACADÊMICO & KPIS INTEGRADOS (DIGITAÇÃO, SIMULADOS, XP)
+          ========================================================================= */}
+      {user?.id && (
+        <section aria-label="Painel de Desempenho do Aluno" className="pt-2">
+          <StudentPerformanceDashboard studentId={user.id} />
+        </section>
+      )}
 
       {/* =========================================================================
           5. CARDS DE GAMIFICAÇÃO & COMUNIDADE (APÓS CONTEÚDO PRINCIPAL)
@@ -1580,6 +1604,16 @@ export default function DashboardAluno() {
         report={courseProgressReport}
         loading={courseProgressLoading}
       />
+
+      {/* Modal da Ficha Individual 360 (Frente 4) */}
+      {user?.id && individualReportOpen && (
+        <StudentIndividualReportModal
+          open={individualReportOpen}
+          onClose={() => setIndividualReportOpen(false)}
+          studentId={user.id}
+          studentUser={user}
+        />
+      )}
     </div>
   )
 }

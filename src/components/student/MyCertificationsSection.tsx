@@ -69,7 +69,7 @@ export function MyCertificationsSection({
         <Button
           size="sm"
           onClick={() => setImportModalOpen(true)}
-          className="bg-violet-600 hover:bg-violet-700 text-white text-xs h-8"
+          className="bg-violet-600 hover:bg-violet-700 text-white text-xs h-8 rounded-xl font-bold shadow-xs"
         >
           <Plus className="h-3.5 w-3.5 mr-1" />
           Importar Certificação
