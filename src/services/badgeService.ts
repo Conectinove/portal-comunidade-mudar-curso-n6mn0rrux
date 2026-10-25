@@ -1,5 +1,5 @@
 import { toast } from '@/hooks/use-toast'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import type { BadgeRecord, UserBadgeRecord } from '@/types/community'
 
 export interface BadgeEvaluationContext {

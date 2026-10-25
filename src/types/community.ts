@@ -259,13 +259,15 @@ export interface NpsSurveyRecord {
   updated: string
 }
 
-export interface NpsResponseRecord {
-  id: string
-  survey: string
+export type NpsResponseRecord = RecordModel & {
+  survey?: string
   user?: string
   score: number
   feedback?: string
+  comentario?: string
+  comment?: string
   visitor_identifier?: string
+  category?: string
   created: string
   updated: string
   expand?: {
@@ -602,16 +604,6 @@ export type UserBadgeRecord = RecordModel & {
     badge?: BadgeRecord
     user?: UserRecord
   }
-}
-
-export type NpsResponseRecord = RecordModel & {
-  user?: string
-  score: number
-  comentario?: string
-  comment?: string
-  category?: string
-  survey?: string
-  created: string
 }
 
 export type MoodValue = 'muito-triste' | 'triste' | 'neutro' | 'feliz' | 'muito-feliz'
