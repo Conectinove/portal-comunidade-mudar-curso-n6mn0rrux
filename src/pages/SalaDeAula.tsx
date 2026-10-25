@@ -1090,14 +1090,19 @@ export default function SalaDeAula() {
             )}
 
             {canManageCourse && (
-              <Button
-                type="button"
-                onClick={() => setCreationModalOpen(true)}
-                className="h-9 px-4 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 hover:opacity-95 text-white text-xs font-black gap-1.5 shadow-sm"
-              >
-                <PlusCircle className="h-4 w-4" />
-                <span>+ Criar Trilha / Curso / Aula</span>
-              </Button>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                <Button
+                  type="button"
+                  onClick={() => setCreationModalOpen(true)}
+                  className="h-9 px-4 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 hover:opacity-95 text-white text-xs font-black gap-1.5 shadow-sm"
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  <span>+ Criar Trilha / Curso / Aula</span>
+                </Button>
+                <span className="text-[10px] font-bold text-violet-700 dark:text-violet-300 bg-violet-100/70 dark:bg-violet-950/60 px-2 py-0.5 rounded-full border border-violet-200/60 dark:border-violet-800/60 self-start sm:self-center hidden sm:inline-flex items-center gap-1">
+                  ✨ 5 passos guiados
+                </span>
+              </div>
             )}
 
             <Button

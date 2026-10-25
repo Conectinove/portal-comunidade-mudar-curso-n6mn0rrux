@@ -557,7 +557,7 @@ export default function CentralPostAdvancedEditor() {
       }
       toast.success(
         effectiveStatus === 'publicado'
-          ? 'Post publicado com sucesso!'
+          ? 'Post publicado com sucesso e espelhado no Feed da comunidade! 🚀'
           : 'Post e configurações de estilo salvos no banco!',
       )
       // Se publicou com sucesso, abre modal de compartilhamento Web & Zap

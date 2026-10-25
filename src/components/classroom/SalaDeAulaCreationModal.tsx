@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -11,16 +11,25 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import client from '@/lib/pocketbase/client'
 import { toast } from 'sonner'
-import { Sparkles, BookOpen, Layers, GraduationCap, FolderPlus, Compass } from 'lucide-react'
-import type { CourseRecord, CourseModuleRecord } from '@/types/community'
 import {
-  createLearningTrack,
-  createCourse,
-  createClassroomLessonForModule,
-} from '@/services/community'
+  Sparkles,
+  BookOpen,
+  Layers,
+  GraduationCap,
+  Check,
+  ChevronRight,
+  ChevronLeft,
+  FileText,
+  HelpCircle,
+  Share2,
+  AlertCircle,
+  Rocket,
+} from 'lucide-react'
+import type { CourseRecord, CourseModuleRecord } from '@/types/community'
+
+export type CreationStep = 1 | 2 | 3 | 4 | 5
 
 interface SalaDeAulaCreationModalProps {
   open: boolean
@@ -32,6 +41,58 @@ interface SalaDeAulaCreationModalProps {
   defaultModuleId?: string
 }
 
+interface StepDefinition {
+  step: CreationStep
+  number: string
+  title: string
+  shortLabel: string
+  description: string
+  icon: any
+}
+
+const STEPS: StepDefinition[] = [
+  {
+    step: 1,
+    number: '1',
+    title: 'Módulo',
+    shortLabel: '1. Módulo',
+    description: 'Defina o curso e a estrutura do módulo temático',
+    icon: Layers,
+  },
+  {
+    step: 2,
+    number: '2',
+    title: 'Aulas',
+    shortLabel: '2. Aulas',
+    description: 'Cadastre as aulas da grade com título, tipo e duração',
+    icon: BookOpen,
+  },
+  {
+    step: 3,
+    number: '3',
+    title: 'Conteúdo',
+    shortLabel: '3. Conteúdo',
+    description: 'Adicione vídeo, materiais e roteiro didático prático',
+    icon: FileText,
+  },
+  {
+    step: 4,
+    number: '4',
+    title: 'Avaliação',
+    shortLabel: '4. Avaliação',
+    description: 'Configure critérios de fixação, simulado e nota mínima',
+    icon: HelpCircle,
+  },
+  {
+    step: 5,
+    number: '5',
+    title: 'Publicação',
+    shortLabel: '5. Publicação',
+    description: 'Revise o resumo completo e publique para os alunos',
+    icon: Share2,
+  },
+]
+
 export function SalaDeAulaCreationModal({
   open,
   onClose,
@@ -41,558 +102,434 @@ export function SalaDeAulaCreationModal({
   defaultCourseId = '',
   defaultModuleId = '',
 }: SalaDeAulaCreationModalProps) {
-  const [activeTab, setActiveTab] = useState<'trilha' | 'curso' | 'modulo' | 'aula'>('trilha')
+  const [currentStep, setCurrentStep] = useState<CreationStep>(1)
   const [loading, setLoading] = useState(false)
+  const [validationError, setValidationError] = useState<string | null>(null)
 
-  // 1. FORM TRILHA
-  const [trackTitle, setTrackTitle] = useState('')
-  const [trackDesc, setTrackDesc] = useState('')
-  const [trackCategory, setTrackCategory] = useState('Informática')
-  const [trackColor, setTrackColor] = useState('#6366f1')
-  const [trackFont, setTrackFont] = useState('Inter')
+  // ==========================================
+  // ESTADO GLOBAL DO WIZARD (PERSISTENTE ENTRE ETAPAS)
+  // ==========================================
 
-  // 2. FORM CURSO
-  const [courseTitle, setCourseTitle] = useState('')
-  const [courseSlug, setCourseSlug] = useState('')
-  const [courseDesc, setCourseDesc] = useState('')
-  const [courseHours, setCourseHours] = useState('15')
-  const [courseCategory, setCourseCategory] = useState('Informática')
-  const [courseColor, setCourseColor] = useState('#6366f1')
-  const [courseFont, setCourseFont] = useState('Inter')
-  const [courseSelo, setCourseSelo] = useState('Oficial Conectinove')
-  const [courseSequential, setCourseSequential] = useState(true)
-  const [coursePublished, setCoursePublished] = useState(true)
-
-  // 3. FORM MÓDULO
-  const [modCourseId, setModCourseId] = useState(defaultCourseId || '')
-  const [modTitle, setModTitle] = useState('')
-  const [modDesc, setModDesc] = useState('')
+  // ETAPA 1: MÓDULO & CURSO
+  const [courseId, setCourseId] = useState<string>(defaultCourseId || '')
+  const [modTitle, setModTitle] = useState<string>('')
+  const [modDesc, setModDesc] = useState<string>('')
   const [modOrder, setModOrder] = useState<number>(1)
-  const [modIcon, setModIcon] = useState('💻')
-  const [modBadge, setModBadge] = useState('Módulo 1')
-  const [modUnlockAll, setModUnlockAll] = useState(false) // padrão é sequencial estrito
+  const [modIcon, setModIcon] = useState<string>('💻')
+  const [modBadge, setModBadge] = useState<string>('Módulo 1')
+  const [modUnlockAll, setModUnlockAll] = useState<boolean>(false)
 
-  // 4. FORM AULA
-  const [lessonCourseId, setLessonCourseId] = useState(defaultCourseId || '')
-  const [lessonModuleId, setLessonModuleId] = useState(defaultModuleId || '')
-  const [lessonTitle, setLessonTitle] = useState('')
+  // ETAPA 2: AULAS
+  const [lessonTitle, setLessonTitle] = useState<string>('')
   const [lessonType, setLessonType] = useState<'video' | 'texto' | 'pratica' | 'simulado'>('video')
-  const [lessonDuration, setLessonDuration] = useState('15')
+  const [lessonDuration, setLessonDuration] = useState<string>('15')
   const [lessonOrder, setLessonOrder] = useState<number>(1)
-  const [lessonVideoUrl, setLessonVideoUrl] = useState('')
-  const [lessonContent, setLessonContent] = useState('')
-  const [lessonTag, setLessonTag] = useState('')
+  const [lessonTag, setLessonTag] = useState<string>('Básico')
 
+  // ETAPA 3: CONTEÚDO
+  const [lessonVideoUrl, setLessonVideoUrl] = useState<string>('')
+  const [lessonContent, setLessonContent] = useState<string>('')
+  const [lessonMaterials, setLessonMaterials] = useState<string>('')
+
+  // ETAPA 4: AVALIAÇÃO
+  const [assessmentEnabled, setAssessmentEnabled] = useState<boolean>(true)
+  const [assessmentMinScore, setAssessmentMinScore] = useState<number>(70)
+  const [assessmentQuestion, setAssessmentQuestion] = useState<string>('')
+  const [assessmentAnswerA, setAssessmentAnswerA] = useState<string>('')
+  const [assessmentAnswerB, setAssessmentAnswerB] = useState<string>('')
+  const [assessmentCorrect, setAssessmentCorrect] = useState<'a' | 'b'>('a')
+
+  // ETAPA 5: PUBLICAÇÃO
+  const [publishImmediately, setPublishImmediately] = useState<boolean>(true)
+  const [strictSequential, setStrictSequential] = useState<boolean>(true)
+
+  // Atualizar seleção default quando o modal abrir ou props mudarem
   useEffect(() => {
     if (defaultCourseId) {
-      setModCourseId(defaultCourseId)
-      setLessonCourseId(defaultCourseId)
+      setCourseId(defaultCourseId)
+    } else if (availableCourses.length > 0 && !courseId) {
+      setCourseId(availableCourses[0].id)
     }
-  }, [defaultCourseId])
+  }, [defaultCourseId, availableCourses, courseId])
 
   useEffect(() => {
-    if (defaultModuleId) {
-      setLessonModuleId(defaultModuleId)
+    if (defaultModuleId && availableModules.length > 0) {
+      const found = availableModules.find((m) => m.id === defaultModuleId)
+      if (found) {
+        setModTitle(found.title || '')
+        setModDesc(found.description || '')
+        setModOrder(found.order || 1)
+        setModIcon(found.icon || '💻')
+        setModBadge(found.badge_label || `Módulo ${found.order || 1}`)
+        setModUnlockAll(Boolean(found.unlock_all_lessons))
+      }
     }
-  }, [defaultModuleId])
+  }, [defaultModuleId, availableModules])
 
-  // Filtrar módulos do curso selecionado para a criação de aula
-  const filteredModulesForLesson = availableModules.filter(
-    (m) =>
-      !lessonCourseId || m.course === lessonCourseId || (m as any).course_id === lessonCourseId,
-  )
+  // Identificar curso ativo e cor de identidade
+  const activeCourse = useMemo(() => {
+    return availableCourses.find((c) => c.id === courseId) || availableCourses[0] || null
+  }, [availableCourses, courseId])
 
-  const autoGenerateSlug = (title: string) => {
-    return title
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)+/g, '')
+  const accentColor = activeCourse?.accent_color || '#8b5cf6'
+
+  // ==========================================
+  // VALIDAÇÕES POR ETAPA
+  // ==========================================
+  const validateStep = (step: CreationStep): { valid: boolean; message: string | null } => {
+    switch (step) {
+      case 1:
+        if (!courseId && availableCourses.length === 0) {
+          return { valid: false, message: 'Nenhum curso disponível no momento.' }
+        }
+        if (!courseId) {
+          return { valid: false, message: 'Selecione um curso para vincular o módulo.' }
+        }
+        if (!modTitle.trim()) {
+          return { valid: false, message: 'Dê um nome ao módulo para continuar.' }
+        }
+        return { valid: true, message: null }
+
+      case 2:
+        if (!lessonTitle.trim()) {
+          return { valid: false, message: 'Dê um título para a aula para continuar.' }
+        }
+        if (!lessonDuration || Number(lessonDuration) <= 0) {
+          return { valid: false, message: 'Informe uma duração válida em minutos (ex: 15).' }
+        }
+        return { valid: true, message: null }
+
+      case 3:
+        if (lessonType === 'video' && !lessonVideoUrl.trim() && !lessonContent.trim()) {
+          return {
+            valid: false,
+            message: 'Insira a URL do vídeo ou o roteiro explicativo da aula.',
+          }
+        }
+        if (!lessonContent.trim() && !lessonVideoUrl.trim()) {
+          return {
+            valid: false,
+            message: 'Preencha o roteiro ou link do material para prosseguir.',
+          }
+        }
+        return { valid: true, message: null }
+
+      case 4:
+        if (assessmentEnabled && !assessmentQuestion.trim()) {
+          return {
+            valid: false,
+            message: 'Digite uma pergunta de fixação ou desative a avaliação nesta etapa.',
+          }
+        }
+        return { valid: true, message: null }
+
+      case 5:
+        return { valid: true, message: null }
+
+      default:
+        return { valid: true, message: null }
+    }
   }
 
-  // Submit Trilha
-  const handleCreateTrack = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!trackTitle.trim()) {
-      toast.error('Informe o nome da Trilha.')
+  // Verifica se cada etapa foi satisfeita
+  const isStepCompleted = (step: CreationStep): boolean => {
+    return validateStep(step).valid
+  }
+
+  // Permissão de navegação para a etapa alvo
+  const canGoToStep = (targetStep: CreationStep): boolean => {
+    if (targetStep === currentStep) return true
+    if (targetStep < currentStep) return true
+    // Para ir para etapa futura, todas as intermediárias devem ser válidas
+    for (let s = 1; s < targetStep; s++) {
+      if (!validateStep(s as CreationStep).valid) {
+        return false
+      }
+    }
+    return true
+  }
+
+  const handleNextStep = () => {
+    const currentValidation = validateStep(currentStep)
+    if (!currentValidation.valid) {
+      setValidationError(currentValidation.message)
       return
     }
-    setLoading(true)
-    try {
-      const newTrack = await createLearningTrack({
-        title: trackTitle.trim(),
-        description: trackDesc.trim(),
-        category: trackCategory,
-        level: 'Do Zero ao Profissional',
-        target_audience: 'Estudantes e Profissionais',
-        courses: [],
-        status: 'em_andamento',
-      })
-
-      toast.success(`Trilha "${trackTitle}" criada com sucesso! 🚀`)
-      setTrackTitle('')
-      setTrackDesc('')
-      onSuccess('trilha', newTrack.id)
-      onClose()
-    } catch (err: any) {
-      console.error(err)
-      toast.error('Erro ao criar trilha: ' + (err.message || 'Verifique as permissões.'))
-    } finally {
-      setLoading(false)
+    setValidationError(null)
+    if (currentStep < 5) {
+      setCurrentStep((prev) => (prev + 1) as CreationStep)
     }
   }
 
-  // Submit Curso
-  const handleCreateCourse = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!courseTitle.trim()) {
-      toast.error('Informe o título do Curso.')
+  const handlePrevStep = () => {
+    setValidationError(null)
+    if (currentStep > 1) {
+      setCurrentStep((prev) => (prev - 1) as CreationStep)
+    }
+  }
+
+  const handleDirectStepClick = (targetStep: CreationStep) => {
+    if (!canGoToStep(targetStep)) {
+      const firstInvalid = [1, 2, 3, 4].find((s) => !validateStep(s as CreationStep).valid)
+      if (firstInvalid) {
+        setValidationError(validateStep(firstInvalid as CreationStep).message)
+      }
       return
     }
-    const finalSlug = courseSlug.trim() || autoGenerateSlug(courseTitle)
-    setLoading(true)
-    try {
-      const newCourse = await createCourse({
-        title: courseTitle.trim(),
-        slug: finalSlug,
-        description: courseDesc.trim(),
-        workload_hours: Number(courseHours) || 15,
-        accent_color: courseColor,
-        font_family: courseFont,
-        active: true,
-      })
+    setValidationError(null)
+    setCurrentStep(targetStep)
+  }
 
-      // Atualizar campos complementares como badge, navigation_settings, duration_hours e is_published
-      try {
-        await client.collection('courses').update(newCourse.id, {
-          duration_hours: Number(courseHours) || 15,
-          badge: courseSelo,
-          category: courseCategory,
-          is_published: coursePublished,
-          published_at: coursePublished ? new Date().toISOString() : null,
-          navigation_settings: {
-            progression_mode: courseSequential ? 'sequential' : 'free',
-            show_durations: true,
-            show_progress_bar: true,
-            show_next_module_button: true,
-          },
-        })
-      } catch (patchErr) {
-        console.warn('Nota sobre campos estendidos de curso:', patchErr)
+  // Submissão final: Criação no banco PocketBase
+  const handleFinalSubmit = async () => {
+    // Validar todas as etapas antes de enviar
+    for (let s = 1; s <= 4; s++) {
+      const val = validateStep(s as CreationStep)
+      if (!val.valid) {
+        setCurrentStep(s as CreationStep)
+        setValidationError(val.message)
+        return
+      }
+    }
+
+    setLoading(true)
+    setValidationError(null)
+
+    try {
+      const targetCourseId = courseId || availableCourses[0]?.id
+      if (!targetCourseId) {
+        throw new Error('Nenhum curso selecionado para vincular.')
       }
 
-      toast.success(`Curso "${courseTitle}" criado com sucesso! 🎓`)
-      setCourseTitle('')
-      setCourseSlug('')
-      setCourseDesc('')
-      onSuccess('curso', newCourse.id)
-      onClose()
-    } catch (err: any) {
-      console.error(err)
-      toast.error('Erro ao criar curso: ' + (err.message || 'Slug pode já existir.'))
-    } finally {
-      setLoading(false)
-    }
-  }
+      // 1. Criar ou Vincular Módulo
+      let createdModuleId = defaultModuleId || ''
+      if (!createdModuleId) {
+        const newMod = await client.collection('course_modules').create({
+          course: targetCourseId,
+          title: modTitle.trim(),
+          description: modDesc.trim() || undefined,
+          order: Number(modOrder) || 1,
+          icon: modIcon.trim() || '💻',
+          badge_label: modBadge.trim() || `Módulo ${modOrder}`,
+          unlock_all_lessons: modUnlockAll,
+          status: publishImmediately ? 'publicado' : 'rascunho',
+        })
+        createdModuleId = newMod.id
+      }
 
-  // Submit Módulo
-  const handleCreateModule = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!modTitle.trim()) {
-      toast.error('Informe o título do Módulo.')
-      return
-    }
-    const targetCourse = modCourseId || availableCourses[0]?.id
-    if (!targetCourse) {
-      toast.error('Selecione um curso para vincular o módulo.')
-      return
-    }
+      // 2. Preparar Questão do Quiz se houver
+      let quizConfig: Record<string, any> | undefined = undefined
+      if (assessmentEnabled && assessmentQuestion.trim()) {
+        quizConfig = {
+          enabled: true,
+          min_score: assessmentMinScore || 70,
+          questions: [
+            {
+              id: 'q-1',
+              statement: assessmentQuestion.trim(),
+              options: [
+                { id: 'opt-a', text: assessmentAnswerA.trim() || 'Opção A (Correta)' },
+                { id: 'opt-b', text: assessmentAnswerB.trim() || 'Opção B' },
+              ],
+              correct_option: assessmentCorrect === 'a' ? 'opt-a' : 'opt-b',
+              explanation: 'Pergunta de fixação respondida.',
+              points: 10,
+            },
+          ],
+        }
+      }
 
-    setLoading(true)
-    try {
-      const newMod = await client.collection('course_modules').create({
-        course: targetCourse,
-        title: modTitle.trim(),
-        description: modDesc.trim() || undefined,
-        order: Number(modOrder) || 1,
-        icon: modIcon.trim() || '💻',
-        badge_label: modBadge.trim() || `Módulo ${modOrder}`,
-        unlock_all_lessons: modUnlockAll,
-      })
-
-      toast.success(`Módulo "${modTitle}" adicionado com sucesso! 📦`)
-      setModTitle('')
-      setModDesc('')
-      onSuccess('modulo', newMod.id)
-      onClose()
-    } catch (err: any) {
-      console.error(err)
-      toast.error('Erro ao criar módulo: ' + (err.message || 'Verifique as permissões.'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Submit Aula
-  const handleCreateLesson = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!lessonTitle.trim()) {
-      toast.error('Informe o título da Aula.')
-      return
-    }
-    const targetCourse = lessonCourseId || availableCourses[0]?.id || ''
-    const targetMod = lessonModuleId || filteredModulesForLesson[0]?.id || undefined
-
-    setLoading(true)
-    try {
+      // 3. Montar Tags
       const tagsList = ['Sala de Aula']
       if (lessonType === 'simulado') tagsList.push('Simulado', 'Avaliação')
       if (lessonType === 'pratica') tagsList.push('Prática', 'Laboratório')
       if (lessonTag.trim()) tagsList.push(lessonTag.trim())
 
+      // 4. Criar a Aula na Coleção classroom_lessons
       const newLesson = await client.collection('classroom_lessons').create({
         title: lessonTitle.trim(),
         description: lessonContent ? lessonContent.slice(0, 160) : undefined,
         content: lessonContent.trim() || undefined,
         video_url: lessonVideoUrl.trim() || undefined,
         duration_minutes: Number(lessonDuration) || 15,
-        course_id: targetCourse,
-        module_id: targetMod || null,
+        course_id: targetCourseId,
+        module_id: createdModuleId || null,
         posicao: Number(lessonOrder) || 1,
-        track: 'Informática',
+        track: activeCourse?.title || 'Informática',
         tags: tagsList,
-        quiz_config:
-          lessonType === 'simulado'
-            ? {
-                enabled: true,
-                min_score: 70,
-                questions: [],
-              }
-            : undefined,
+        published: publishImmediately,
+        quiz_config: quizConfig,
+        admin_notes: lessonMaterials.trim() ? `Materiais: ${lessonMaterials.trim()}` : undefined,
       })
 
-      toast.success(`Aula "${lessonTitle}" criada com sucesso! 🎬`)
-      setLessonTitle('')
-      setLessonVideoUrl('')
-      setLessonContent('')
+      // 5. Atualizar configuração sequencial do curso se solicitado
+      if (strictSequential && targetCourseId) {
+        try {
+          await client.collection('courses').update(targetCourseId, {
+            navigation_settings: {
+              progression_mode: 'sequential',
+              show_durations: true,
+              show_progress_bar: true,
+              show_next_module_button: true,
+            },
+          })
+        } catch (patchErr) {
+          console.warn('Nota sobre navigation_settings no curso:', patchErr)
+        }
+      }
+
+      toast.success(`Módulo e Aula "${lessonTitle}" criados com sucesso na Sala de Aula! 🎓`)
       onSuccess('aula', newLesson.id)
       onClose()
     } catch (err: any) {
       console.error(err)
-      toast.error('Erro ao criar aula: ' + (err.message || 'Verifique as permissões.'))
+      toast.error('Erro ao salvar na Sala de Aula: ' + (err.message || 'Verifique as permissões.'))
     } finally {
       setLoading(false)
     }
   }
 
+  // Progresso em porcentagem (20% a 100%)
+  const progressPercent = Math.round((currentStep / 5) * 100)
+
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border-violet-200 dark:border-violet-900 shadow-2xl p-6 sm:p-7">
-        <DialogHeader className="space-y-1.5 pb-2 border-b border-violet-100 dark:border-violet-900/50">
-          <div className="flex items-center gap-2 text-violet-600 dark:text-violet-400">
-            <Sparkles className="h-5 w-5" />
-            <DialogTitle className="text-xl font-black tracking-tight text-foreground">
-              Central de Criação Pedagógica
-            </DialogTitle>
+      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border-violet-200 dark:border-violet-900 shadow-2xl p-5 sm:p-7">
+        <DialogHeader className="space-y-1 pb-2 border-b border-border/70">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2" style={{ color: accentColor }}>
+              <Sparkles className="h-5 w-5" />
+              <DialogTitle className="text-lg sm:text-xl font-black tracking-tight text-foreground">
+                Criador Guiado da Sala de Aula
+              </DialogTitle>
+            </div>
+            <span
+              className="text-[11px] font-black px-2.5 py-0.5 rounded-full text-white shadow-2xs"
+              style={{ backgroundColor: accentColor }}
+            >
+              Passo {currentStep} de 5
+            </span>
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
-            Crie e estruture a trilha de aprendizado, cursos, módulos sequenciais e aulas
-            interativas para a Sala de Aula.
+            Siga a sequência lógica em 5 etapas para estruturar novos módulos, aulas e avaliações.
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs
-          value={activeTab}
-          onValueChange={(v) => setActiveTab(v as any)}
-          className="w-full pt-2"
-        >
-          <TabsList className="grid grid-cols-4 w-full h-10 p-1 bg-violet-100/70 dark:bg-violet-950/50 rounded-xl">
-            <TabsTrigger
-              value="trilha"
-              className="text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-violet-900 data-[state=active]:text-violet-700 dark:data-[state=active]:text-white rounded-lg flex items-center gap-1.5"
-            >
-              <Compass className="h-3.5 w-3.5" />
-              <span>1. Trilha</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="curso"
-              className="text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-violet-900 data-[state=active]:text-violet-700 dark:data-[state=active]:text-white rounded-lg flex items-center gap-1.5"
-            >
-              <GraduationCap className="h-3.5 w-3.5" />
-              <span>2. Curso</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="modulo"
-              className="text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-violet-900 data-[state=active]:text-violet-700 dark:data-[state=active]:text-white rounded-lg flex items-center gap-1.5"
-            >
-              <Layers className="h-3.5 w-3.5" />
-              <span>3. Módulo</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="aula"
-              className="text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-violet-900 data-[state=active]:text-violet-700 dark:data-[state=active]:text-white rounded-lg flex items-center gap-1.5"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>4. Aula</span>
-            </TabsTrigger>
-          </TabsList>
+        {/* =========================================================
+            BARRA DE PROGRESSO & STEPPER VISUAL NO TOPO DO MODAL
+            ========================================================= */}
+        <div className="pt-2 space-y-3">
+          {/* Barra de Progresso Fina */}
+          <div className="w-full bg-muted/60 h-1.5 rounded-full overflow-hidden">
+            <div
+              className="h-full transition-all duration-300 rounded-full"
+              style={{
+                width: `${progressPercent}%`,
+                backgroundColor: accentColor,
+              }}
+            />
+          </div>
 
-          {/* TAB 1: TRILHA */}
-          <TabsContent value="trilha" className="space-y-4 pt-3">
-            <form onSubmit={handleCreateTrack} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="track-name" className="text-xs font-bold">
-                  Nome da Trilha Oficial *
-                </Label>
-                <Input
-                  id="track-name"
-                  placeholder="Ex: Informática do Zero ao Profissional"
-                  value={trackTitle}
-                  onChange={(e) => setTrackTitle(e.target.value)}
-                  required
-                  className="rounded-xl"
-                />
-              </div>
+          {/* Stepper Clicável com Números, Títulos e Status */}
+          <div className="grid grid-cols-5 gap-1 sm:gap-2">
+            {STEPS.map((s) => {
+              const isCurrent = currentStep === s.step
+              const isDone = s.step < currentStep && isStepCompleted(s.step)
+              const canClick = canGoToStep(s.step)
+              const StepIcon = s.icon
 
-              <div className="space-y-1.5">
-                <Label htmlFor="track-desc" className="text-xs font-bold">
-                  Descrição e Propósito
-                </Label>
-                <Textarea
-                  id="track-desc"
-                  placeholder="Ex: Trilha completa de informática básica e profissionalizante com Windows 11, Word e Excel."
-                  value={trackDesc}
-                  onChange={(e) => setTrackDesc(e.target.value)}
-                  rows={3}
-                  className="rounded-xl resize-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Categoria</Label>
-                  <select
-                    value={trackCategory}
-                    onChange={(e) => setTrackCategory(e.target.value)}
-                    className="w-full h-10 px-3 text-xs rounded-xl border border-input bg-background font-medium"
-                  >
-                    <option value="Informática">Informática</option>
-                    <option value="Tecnologia & Dados">Tecnologia & Dados</option>
-                    <option value="Marketing & Vendas">Marketing & Vendas</option>
-                    <option value="Administração & Finanças">Administração & Finanças</option>
-                    <option value="Redação & Comunicação">Redação & Comunicação</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Cor de Identidade</Label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={trackColor}
-                      onChange={(e) => setTrackColor(e.target.value)}
-                      className="h-10 w-12 rounded-lg cursor-pointer border p-0.5"
-                    />
-                    <span className="text-xs font-mono">{trackColor}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Tipografia</Label>
-                  <select
-                    value={trackFont}
-                    onChange={(e) => setTrackFont(e.target.value)}
-                    className="w-full h-10 px-3 text-xs rounded-xl border border-input bg-background font-medium"
-                  >
-                    <option value="Inter">Inter (Informática)</option>
-                    <option value="Poppins">Poppins (Marketing)</option>
-                    <option value="Lato">Lato (Redação)</option>
-                    <option value="Montserrat">Montserrat (Concursos)</option>
-                    <option value="Quicksand">Quicksand (Padrão)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl gap-2"
-                >
-                  <FolderPlus className="h-4 w-4" />
-                  <span>{loading ? 'Criando Trilha...' : 'Criar Trilha Oficial'}</span>
-                </Button>
-              </div>
-            </form>
-          </TabsContent>
-
-          {/* TAB 2: CURSO */}
-          <TabsContent value="curso" className="space-y-4 pt-3">
-            <form onSubmit={handleCreateCourse} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="course-title" className="text-xs font-bold">
-                  Título do Curso *
-                </Label>
-                <Input
-                  id="course-title"
-                  placeholder="Ex: Windows 11: Do Básico à Produtividade"
-                  value={courseTitle}
-                  onChange={(e) => {
-                    setCourseTitle(e.target.value)
-                    if (!courseSlug) {
-                      setCourseSlug(autoGenerateSlug(e.target.value))
-                    }
+              return (
+                <button
+                  key={s.step}
+                  type="button"
+                  disabled={!canClick}
+                  onClick={() => handleDirectStepClick(s.step)}
+                  className={`group flex flex-col items-center justify-center p-2 rounded-xl transition-all text-center ${
+                    isCurrent
+                      ? 'bg-violet-500/10 dark:bg-violet-900/30 ring-1 shadow-2xs'
+                      : canClick
+                        ? 'hover:bg-muted/50 cursor-pointer'
+                        : 'opacity-40 cursor-not-allowed'
+                  }`}
+                  style={{
+                    borderColor: isCurrent ? accentColor : undefined,
                   }}
-                  required
-                  className="rounded-xl"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="course-slug" className="text-xs font-bold">
-                    Slug na URL (identificador único)
-                  </Label>
-                  <Input
-                    id="course-slug"
-                    placeholder="ex: windows-11"
-                    value={courseSlug}
-                    onChange={(e) => setCourseSlug(e.target.value)}
-                    className="rounded-xl font-mono text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="course-hours" className="text-xs font-bold">
-                    Carga Horária (horas)
-                  </Label>
-                  <Input
-                    id="course-hours"
-                    type="number"
-                    min="1"
-                    value={courseHours}
-                    onChange={(e) => setCourseHours(e.target.value)}
-                    className="rounded-xl"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="course-desc" className="text-xs font-bold">
-                  Descrição do Curso
-                </Label>
-                <Textarea
-                  id="course-desc"
-                  placeholder="Aprenda o Windows 11 da apresentação ao simulado prático com certificação."
-                  value={courseDesc}
-                  onChange={(e) => setCourseDesc(e.target.value)}
-                  rows={2}
-                  className="rounded-xl resize-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Identidade / Cor</Label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={courseColor}
-                      onChange={(e) => setCourseColor(e.target.value)}
-                      className="h-10 w-12 rounded-lg cursor-pointer border p-0.5"
-                    />
-                    <span className="text-xs font-mono">{courseColor}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Tipografia</Label>
-                  <select
-                    value={courseFont}
-                    onChange={(e) => setCourseFont(e.target.value)}
-                    className="w-full h-10 px-3 text-xs rounded-xl border border-input bg-background font-medium"
-                  >
-                    <option value="Inter">Inter (Informática)</option>
-                    <option value="Poppins">Poppins (Marketing)</option>
-                    <option value="Lato">Lato (Redação)</option>
-                    <option value="Montserrat">Montserrat (Concursos)</option>
-                    <option value="Quicksand">Quicksand (Padrão)</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Selo / Badge</Label>
-                  <Input
-                    value={courseSelo}
-                    onChange={(e) => setCourseSelo(e.target.value)}
-                    placeholder="Oficial Conectinove"
-                    className="rounded-xl"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40">
-                <div className="space-y-0.5">
-                  <Label className="text-xs font-bold cursor-pointer">
-                    Sequência Lógica Estrita (progression_mode: sequential)
-                  </Label>
-                  <p className="text-[11px] text-muted-foreground">
-                    Alunos devem concluir aula por aula para destravar as próximas e o certificado.
-                  </p>
-                </div>
-                <Switch
-                  checked={courseSequential}
-                  onCheckedChange={setCourseSequential}
-                  className="data-[state=checked]:bg-violet-600"
-                />
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-                <div className="space-y-0.5">
-                  <Label className="text-xs font-bold cursor-pointer">
-                    Status de Publicação (Publicado para alunos)
-                  </Label>
-                  <p className="text-[11px] text-muted-foreground">
-                    Quando ativo, o curso aparece com o botão Iniciar Curso e links compartilháveis.
-                  </p>
-                </div>
-                <Switch
-                  checked={coursePublished}
-                  onCheckedChange={setCoursePublished}
-                  className="data-[state=checked]:bg-emerald-600"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl gap-2"
+                  title={
+                    canClick
+                      ? `Ir para ${s.title}`
+                      : `Conclua as etapas anteriores para destravar ${s.title}`
+                  }
                 >
-                  <GraduationCap className="h-4 w-4" />
-                  <span>{loading ? 'Criando Curso...' : 'Criar Curso'}</span>
-                </Button>
-              </div>
-            </form>
-          </TabsContent>
+                  <div
+                    className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-black transition-all ${
+                      isCurrent
+                        ? 'text-white shadow-xs'
+                        : isDone
+                          ? 'bg-emerald-500 text-white shadow-2xs'
+                          : 'bg-muted text-muted-foreground'
+                    }`}
+                    style={{
+                      backgroundColor: isCurrent ? accentColor : undefined,
+                    }}
+                  >
+                    {isDone ? (
+                      <Check className="h-3.5 w-3.5 stroke-[3]" />
+                    ) : (
+                      <span>{s.number}</span>
+                    )}
+                  </div>
+                  <span
+                    className={`text-[11px] font-bold mt-1.5 truncate max-w-full hidden xs:block ${
+                      isCurrent ? 'text-foreground font-black' : 'text-muted-foreground'
+                    }`}
+                    style={{
+                      color: isCurrent ? accentColor : undefined,
+                    }}
+                  >
+                    {s.title}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
 
-          {/* TAB 3: MÓDULO */}
-          <TabsContent value="modulo" className="space-y-4 pt-3">
-            <form onSubmit={handleCreateModule} className="space-y-4">
+        {/* ALERTA DE VALIDAÇÃO INLINE SE HOUVER ERRO */}
+        {validationError && (
+          <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-200 animate-in fade-in">
+            <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>{validationError}</span>
+          </div>
+        )}
+
+        {/* =========================================================
+            CORPO DA ETAPA ATUAL (1 A 5)
+            ========================================================= */}
+        <div className="py-2 space-y-4 min-h-[300px]">
+          {/* =========================================================
+              ETAPA 1: MÓDULO & CURSO
+              ========================================================= */}
+          {currentStep === 1 && (
+            <div className="space-y-4 animate-in fade-in duration-200">
+              <div className="space-y-1">
+                <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+                  <Layers className="h-4 w-4" style={{ color: accentColor }} />
+                  <span>Etapa 1: Estruturação do Módulo</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Selecione o curso de vinculação e nomeie a fase de aprendizagem.
+                </p>
+              </div>
+
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold">Curso de Vinculação *</Label>
                 <select
-                  value={modCourseId}
-                  onChange={(e) => setModCourseId(e.target.value)}
+                  value={courseId}
+                  onChange={(e) => {
+                    setCourseId(e.target.value)
+                    setValidationError(null)
+                  }}
                   className="w-full h-10 px-3 text-xs rounded-xl border border-input bg-background font-medium"
-                  required
                 >
                   <option value="">Selecione o Curso...</option>
                   {availableCourses.map((c) => (
@@ -610,17 +547,19 @@ export function SalaDeAulaCreationModal({
                   </Label>
                   <Input
                     id="mod-title"
-                    placeholder="Ex: Apresentação do Windows 11 e Interface"
+                    placeholder="Ex: Introdução ao Windows 11 & Configurações"
                     value={modTitle}
-                    onChange={(e) => setModTitle(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setModTitle(e.target.value)
+                      setValidationError(null)
+                    }}
                     className="rounded-xl"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="mod-order" className="text-xs font-bold">
-                    Posição / Ordem
+                    Ordem / Posição
                   </Label>
                   <Input
                     id="mod-order"
@@ -663,11 +602,11 @@ export function SalaDeAulaCreationModal({
 
               <div className="space-y-1.5">
                 <Label htmlFor="mod-desc" className="text-xs font-bold">
-                  Descrição Curta
+                  Objetivo Pedagógico do Módulo (opcional)
                 </Label>
                 <Textarea
                   id="mod-desc"
-                  placeholder="Objetivo e tópicos desenvolvidos neste módulo."
+                  placeholder="Resuma o que o estudante será capaz de realizar após concluir este módulo."
                   value={modDesc}
                   onChange={(e) => setModDesc(e.target.value)}
                   rows={2}
@@ -675,13 +614,13 @@ export function SalaDeAulaCreationModal({
                 />
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40">
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-muted/40 border border-border">
                 <div className="space-y-0.5">
                   <Label className="text-xs font-bold cursor-pointer">
-                    Liberar todas as aulas sem trava sequencial (unlock_all_lessons)
+                    Liberar todas as aulas sem trava de cadeado
                   </Label>
                   <p className="text-[11px] text-muted-foreground">
-                    Desative para manter a sequência obrigatória com cadeados (recomendado).
+                    Desative para manter a sequência obrigatória aula por aula (recomendado).
                   </p>
                 </div>
                 <Switch
@@ -690,79 +629,41 @@ export function SalaDeAulaCreationModal({
                   className="data-[state=checked]:bg-emerald-600"
                 />
               </div>
+            </div>
+          )}
 
-              <div className="pt-2 flex justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl gap-2"
-                >
-                  <Layers className="h-4 w-4" />
-                  <span>{loading ? 'Salvando Módulo...' : 'Criar Módulo'}</span>
-                </Button>
+          {/* =========================================================
+              ETAPA 2: AULAS
+              ========================================================= */}
+          {currentStep === 2 && (
+            <div className="space-y-4 animate-in fade-in duration-200">
+              <div className="space-y-1">
+                <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+                  <BookOpen className="h-4 w-4" style={{ color: accentColor }} />
+                  <span>Etapa 2: Cadastro da Aula</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Identifique a aula, o tipo de experiência e a duração esperada.
+                </p>
               </div>
-            </form>
-          </TabsContent>
 
-          {/* TAB 4: AULA */}
-          <TabsContent value="aula" className="space-y-4 pt-3">
-            <form onSubmit={handleCreateLesson} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Curso *</Label>
-                  <select
-                    value={lessonCourseId}
-                    onChange={(e) => {
-                      setLessonCourseId(e.target.value)
-                      setLessonModuleId('')
-                    }}
-                    className="w-full h-10 px-3 text-xs rounded-xl border border-input bg-background font-medium"
-                    required
-                  >
-                    <option value="">Selecione o Curso...</option>
-                    {availableCourses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Módulo *</Label>
-                  <select
-                    value={lessonModuleId}
-                    onChange={(e) => setLessonModuleId(e.target.value)}
-                    className="w-full h-10 px-3 text-xs rounded-xl border border-input bg-background font-medium"
-                  >
-                    <option value="">Selecione o Módulo...</option>
-                    {filteredModulesForLesson.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.badge_label || `M${m.order}`}: {m.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lesson-title" className="text-xs font-bold">
+                  Título da Aula *
+                </Label>
+                <Input
+                  id="lesson-title"
+                  placeholder="Ex: Conhecendo o Menu Iniciar e Barra de Tarefas"
+                  value={lessonTitle}
+                  onChange={(e) => {
+                    setLessonTitle(e.target.value)
+                    setValidationError(null)
+                  }}
+                  className="rounded-xl"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2 space-y-1.5">
-                  <Label htmlFor="lesson-title" className="text-xs font-bold">
-                    Título da Aula *
-                  </Label>
-                  <Input
-                    id="lesson-title"
-                    placeholder="Ex: Conhecendo o Menu Iniciar e Barra de Tarefas"
-                    value={lessonTitle}
-                    onChange={(e) => setLessonTitle(e.target.value)}
-                    required
-                    className="rounded-xl"
-                  />
-                </div>
-
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold">Tipo da Aula</Label>
                   <select
@@ -776,26 +677,27 @@ export function SalaDeAulaCreationModal({
                     <option value="texto">Leitura / Artigo</option>
                   </select>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="lesson-duration" className="text-xs font-bold">
-                    Duração Estimada (minutos)
+                    Duração (minutos) *
                   </Label>
                   <Input
                     id="lesson-duration"
                     type="number"
                     min="1"
                     value={lessonDuration}
-                    onChange={(e) => setLessonDuration(e.target.value)}
+                    onChange={(e) => {
+                      setLessonDuration(e.target.value)
+                      setValidationError(null)
+                    }}
                     className="rounded-xl"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="lesson-order" className="text-xs font-bold">
-                    Ordem / Posição na Sequência
+                    Ordem na Grade
                   </Label>
                   <Input
                     id="lesson-order"
@@ -809,6 +711,36 @@ export function SalaDeAulaCreationModal({
               </div>
 
               <div className="space-y-1.5">
+                <Label htmlFor="lesson-tag" className="text-xs font-bold">
+                  Tag ou Nível de Dificuldade
+                </Label>
+                <Input
+                  id="lesson-tag"
+                  placeholder="Ex: Básico, Essencial, Avançado, Prática"
+                  value={lessonTag}
+                  onChange={(e) => setLessonTag(e.target.value)}
+                  className="rounded-xl"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              ETAPA 3: CONTEÚDO
+              ========================================================= */}
+          {currentStep === 3 && (
+            <div className="space-y-4 animate-in fade-in duration-200">
+              <div className="space-y-1">
+                <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+                  <FileText className="h-4 w-4" style={{ color: accentColor }} />
+                  <span>Etapa 3: Mídia e Conteúdo Prático</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Insira o link do vídeo, o roteiro didático e materiais de apoio para download.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
                 <Label htmlFor="lesson-video" className="text-xs font-bold">
                   URL do Vídeo (YouTube, Vimeo ou Skip Cloud)
                 </Label>
@@ -816,41 +748,324 @@ export function SalaDeAulaCreationModal({
                   id="lesson-video"
                   placeholder="https://www.youtube.com/watch?v=..."
                   value={lessonVideoUrl}
-                  onChange={(e) => setLessonVideoUrl(e.target.value)}
+                  onChange={(e) => {
+                    setLessonVideoUrl(e.target.value)
+                    setValidationError(null)
+                  }}
                   className="rounded-xl"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="lesson-content" className="text-xs font-bold">
-                  Conteúdo / Roteiro da Aula (Markdown e Instruções Práticas)
+                  Roteiro Prático & Instruções Didáticas (Markdown) *
                 </Label>
                 <Textarea
                   id="lesson-content"
-                  placeholder="Descreva o passo a passo da aula prática e orientações didáticas..."
+                  placeholder="Descreva o passo a passo da aula, exercícios práticos e orientações de tela..."
                   value={lessonContent}
-                  onChange={(e) => setLessonContent(e.target.value)}
-                  rows={3}
+                  onChange={(e) => {
+                    setLessonContent(e.target.value)
+                    setValidationError(null)
+                  }}
+                  rows={4}
                   className="rounded-xl resize-none font-mono text-xs"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl gap-2"
-                >
-                  <BookOpen className="h-4 w-4" />
-                  <span>{loading ? 'Criando Aula...' : 'Criar Aula'}</span>
-                </Button>
+              <div className="space-y-1.5">
+                <Label htmlFor="lesson-materials" className="text-xs font-bold">
+                  Links de Materiais de Apoio (PDFs, Planilhas, Apostilas)
+                </Label>
+                <Input
+                  id="lesson-materials"
+                  placeholder="Ex: https://drive.google.com/... ou apostila oficial"
+                  value={lessonMaterials}
+                  onChange={(e) => setLessonMaterials(e.target.value)}
+                  className="rounded-xl"
+                />
               </div>
-            </form>
-          </TabsContent>
-        </Tabs>
+            </div>
+          )}
+
+          {/* =========================================================
+              ETAPA 4: AVALIAÇÃO
+              ========================================================= */}
+          {currentStep === 4 && (
+            <div className="space-y-4 animate-in fade-in duration-200">
+              <div className="space-y-1">
+                <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+                  <HelpCircle className="h-4 w-4" style={{ color: accentColor }} />
+                  <span>Etapa 4: Critérios de Avaliação & Fixação</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Adicione perguntas rápidas de fixação para validar a retenção de aprendizado.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-muted/40 border border-border">
+                <div className="space-y-0.5">
+                  <Label className="text-xs font-bold cursor-pointer">
+                    Habilitar Avaliação de Fixação Nesta Aula
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Exige resposta correta do aluno antes de liberar a conclusão e o XP.
+                  </p>
+                </div>
+                <Switch
+                  checked={assessmentEnabled}
+                  onCheckedChange={setAssessmentEnabled}
+                  className="data-[state=checked]:bg-emerald-600"
+                />
+              </div>
+
+              {assessmentEnabled && (
+                <div className="space-y-3.5 p-4 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/50">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="quiz-score" className="text-xs font-bold">
+                      Aproveitamento Mínimo para Aprovação (%)
+                    </Label>
+                    <Input
+                      id="quiz-score"
+                      type="number"
+                      min="50"
+                      max="100"
+                      value={assessmentMinScore}
+                      onChange={(e) => setAssessmentMinScore(Number(e.target.value) || 70)}
+                      className="rounded-xl max-w-[140px]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="quiz-question" className="text-xs font-bold">
+                      Pergunta de Fixação *
+                    </Label>
+                    <Input
+                      id="quiz-question"
+                      placeholder="Ex: Qual o atalho padrão do Windows para abrir o menu Iniciar?"
+                      value={assessmentQuestion}
+                      onChange={(e) => {
+                        setAssessmentQuestion(e.target.value)
+                        setValidationError(null)
+                      }}
+                      className="rounded-xl"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="quiz-a" className="text-xs font-bold">
+                        Opção A
+                      </Label>
+                      <Input
+                        id="quiz-a"
+                        placeholder="Ex: Pressionar a tecla Windows"
+                        value={assessmentAnswerA}
+                        onChange={(e) => setAssessmentAnswerA(e.target.value)}
+                        className="rounded-xl"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="quiz-b" className="text-xs font-bold">
+                        Opção B
+                      </Label>
+                      <Input
+                        id="quiz-b"
+                        placeholder="Ex: Ctrl + Alt + Del"
+                        value={assessmentAnswerB}
+                        onChange={(e) => setAssessmentAnswerB(e.target.value)}
+                        className="rounded-xl"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 pt-1">
+                    <Label className="text-xs font-bold">Qual é a resposta correta?</Label>
+                    <div className="flex items-center gap-4 text-xs font-bold">
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="correct-opt"
+                          checked={assessmentCorrect === 'a'}
+                          onChange={() => setAssessmentCorrect('a')}
+                          className="accent-violet-600"
+                        />
+                        <span>Opção A é a Correta</span>
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="correct-opt"
+                          checked={assessmentCorrect === 'b'}
+                          onChange={() => setAssessmentCorrect('b')}
+                          className="accent-violet-600"
+                        />
+                        <span>Opção B é a Correta</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* =========================================================
+              ETAPA 5: PUBLICAÇÃO & RESUMO FINAL RECAPITULANDO TUDO
+              ========================================================= */}
+          {currentStep === 5 && (
+            <div className="space-y-4 animate-in fade-in duration-200">
+              <div className="space-y-1">
+                <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+                  <Rocket className="h-4 w-4" style={{ color: accentColor }} />
+                  <span>Etapa 5: Resumo e Publicação</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Revise o resumo completo do fluxo antes de confirmar a criação oficial.
+                </p>
+              </div>
+
+              {/* CARD DE RESUMO CONSOLIDADO */}
+              <div className="p-4 rounded-2xl bg-card border border-border shadow-xs space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-border/60">
+                  <span className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <GraduationCap className="h-3.5 w-3.5" style={{ color: accentColor }} />
+                    {activeCourse?.title || 'Curso Selecionado'}
+                  </span>
+                  <span className="text-[11px] font-mono font-bold text-muted-foreground">
+                    {activeCourse?.slug || 'curso'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 rounded-xl bg-muted/30 space-y-1">
+                    <strong className="text-[10px] uppercase font-black text-muted-foreground block">
+                      Módulo (Etapa 1)
+                    </strong>
+                    <p className="font-bold text-foreground">
+                      {modIcon} {modTitle || 'Sem título'}
+                    </p>
+                    <span className="text-[11px] text-muted-foreground block">
+                      Badge: {modBadge} · Ordem: #{modOrder}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-muted/30 space-y-1">
+                    <strong className="text-[10px] uppercase font-black text-muted-foreground block">
+                      Aula & Tipo (Etapa 2)
+                    </strong>
+                    <p className="font-bold text-foreground">{lessonTitle || 'Sem título'}</p>
+                    <span className="text-[11px] text-muted-foreground block">
+                      {lessonType.toUpperCase()} · {lessonDuration} min · Tag: {lessonTag}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-muted/30 space-y-1">
+                    <strong className="text-[10px] uppercase font-black text-muted-foreground block">
+                      Conteúdo & Vídeo (Etapa 3)
+                    </strong>
+                    <p className="text-[11px] text-foreground truncate">
+                      {lessonVideoUrl ? `Vídeo: ${lessonVideoUrl}` : 'Sem vídeo cadastrado'}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground line-clamp-2">
+                      Roteiro: {lessonContent || 'Sem instruções'}
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-muted/30 space-y-1">
+                    <strong className="text-[10px] uppercase font-black text-muted-foreground block">
+                      Avaliação & Fixação (Etapa 4)
+                    </strong>
+                    <p className="font-bold text-foreground">
+                      {assessmentEnabled ? 'Ativa (Fixação obrigatória)' : 'Desativada'}
+                    </p>
+                    {assessmentEnabled && (
+                      <span className="text-[11px] text-muted-foreground block">
+                        Nota mínima: {assessmentMinScore}% · Pergunta configurada
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* OPÇÕES DE PUBLICAÇÃO */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50">
+                  <div className="space-y-0.5">
+                    <Label className="text-xs font-bold cursor-pointer text-emerald-900 dark:text-emerald-200">
+                      Publicar Imediatamente na Sala de Aula
+                    </Label>
+                    <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
+                      Disponibiliza as aulas para alunos matriculados na sequência didática.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={publishImmediately}
+                    onCheckedChange={setPublishImmediately}
+                    className="data-[state=checked]:bg-emerald-600"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between p-3 rounded-2xl bg-muted/40 border border-border">
+                  <div className="space-y-0.5">
+                    <Label className="text-xs font-bold cursor-pointer">
+                      Garantir Sequência Estrita com Cadeados
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Alunos devem assistir e concluir cada aula antes de liberar a próxima.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={strictSequential}
+                    onCheckedChange={setStrictSequential}
+                    className="data-[state=checked]:bg-violet-600"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* =========================================================
+            RODAPÉ COM BOTÕES DE NAVEGAÇÃO E SUBMISSÃO FINAL
+            ========================================================= */}
+        <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={currentStep === 1 ? onClose : handlePrevStep}
+            disabled={loading}
+            className="rounded-xl text-xs font-bold gap-1"
+          >
+            {currentStep > 1 && <ChevronLeft className="h-3.5 w-3.5" />}
+            <span>{currentStep === 1 ? 'Cancelar' : 'Voltar'}</span>
+          </Button>
+
+          <div className="flex items-center gap-2">
+            {currentStep < 5 ? (
+              <Button
+                type="button"
+                onClick={handleNextStep}
+                disabled={loading}
+                className="rounded-xl text-white font-bold text-xs gap-1.5 shadow-sm"
+                style={{ backgroundColor: accentColor }}
+              >
+                <span>Avançar para {STEPS[currentStep].title}</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={handleFinalSubmit}
+                disabled={loading}
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs gap-1.5 shadow-md px-5"
+              >
+                <Check className="h-4 w-4" />
+                <span>{loading ? 'Publicando...' : 'Confirmar e Publicar Aula'}</span>
+              </Button>
+            )}
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   )

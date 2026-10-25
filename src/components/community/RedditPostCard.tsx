@@ -551,6 +551,20 @@ export function RedditPostCard({
     }
   }
 
+  // Detectar se é post espelhado da Central de Notícias / Newsletter
+  const isCentralMirror = Boolean(
+    (post.slug && post.slug.startsWith('central-')) ||
+    post.content?.includes('/comunidade/central/posts/'),
+  )
+  const centralMatch = post.content?.match(
+    /\/comunidade\/central\/posts\/([a-zA-Z0-9_-]+)\/visualizar/,
+  )
+  const centralViewUrl = centralMatch
+    ? centralMatch[0]
+    : post.slug?.startsWith('central-')
+      ? `/comunidade/central/posts/${post.slug.replace('central-', '')}/visualizar`
+      : null
+
   const displayTitle =
     post.title || (post.content.length > 80 ? post.content.slice(0, 77) + '...' : post.content)
   const displayBody = post.title ? post.content : ''
@@ -675,6 +689,11 @@ export function RedditPostCard({
               {post.post_type === 'playbook' && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:bg-violet-950 dark:text-violet-300">
                   <Sparkles className="h-2.5 w-2.5" /> Playbook
+                </span>
+              )}
+              {isCentralMirror && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-2 py-0.5 text-[9px] font-black text-white shadow-2xs">
+                  <Sparkles className="h-2.5 w-2.5" /> Central Editorial
                 </span>
               )}
             </div>
@@ -879,16 +898,51 @@ export function RedditPostCard({
           </div>
         </div>
 
-        {/* Título do Post em negrito grande */}
-        <h3 className="mt-2 text-base sm:text-lg font-black leading-snug text-foreground">
-          {displayTitle}
-        </h3>
+        {/* Título do Post em negrito grande (com link se for central mirror) */}
+        {isCentralMirror && centralViewUrl ? (
+          <Link to={centralViewUrl} className="group/title block mt-2">
+            <h3 className="text-base sm:text-lg font-black leading-snug text-foreground group-hover/title:text-violet-600 dark:group-hover/title:text-violet-400 transition-colors flex items-center gap-1.5">
+              <span>{displayTitle}</span>
+              <ExternalLink className="h-3.5 w-3.5 opacity-60 inline" />
+            </h3>
+          </Link>
+        ) : (
+          <h3 className="mt-2 text-base sm:text-lg font-black leading-snug text-foreground">
+            {displayTitle}
+          </h3>
+        )}
 
         {/* Corpo de texto se houver */}
         {displayBody && (
-          <p className="mt-1.5 whitespace-pre-wrap text-xs sm:text-sm text-foreground/80 leading-relaxed font-normal">
+          <div className="mt-1.5 whitespace-pre-wrap text-xs sm:text-sm text-foreground/80 leading-relaxed font-normal">
             {displayBody}
-          </p>
+          </div>
+        )}
+
+        {/* Card Especial de Acesso ao Post da Central */}
+        {isCentralMirror && centralViewUrl && (
+          <div className="mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-violet-500/10 via-purple-500/10 to-pink-500/10 border border-violet-200/80 dark:border-violet-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white font-bold text-sm shadow-xs">
+                📰
+              </span>
+              <div>
+                <strong className="text-xs font-black text-foreground block">
+                  Artigo Oficial da Central de Notícias
+                </strong>
+                <p className="text-[11px] text-muted-foreground">
+                  Leia a matéria completa diagramada com fontes, estilo e mídias ricas.
+                </p>
+              </div>
+            </div>
+            <Link
+              to={centralViewUrl}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white px-3.5 py-1.5 text-xs font-black shadow-xs transition shrink-0"
+            >
+              <span>Abrir Publicação</span>
+              <ExternalLink className="h-3 w-3" />
+            </Link>
+          </div>
         )}
 
         {/* Blocos Interativos Incorporados no Post (Enquetes, NPS, Cursos, Indicação, Iframes) */}

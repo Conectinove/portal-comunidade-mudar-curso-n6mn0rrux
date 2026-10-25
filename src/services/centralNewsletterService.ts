@@ -95,6 +95,7 @@ export interface CentralPost {
   click_rate?: number
   unsubscribe_rate?: number
   published_at?: string
+  feed_post_id?: string
   created?: string
   updated?: string
 }
@@ -351,18 +352,130 @@ export async function saveCentralPost(
     payload.author = postData.author
   }
 
+  let savedRecord: any
+
   if (postData.id) {
-    const record = await pb
+    savedRecord = await pb
       .collection('central_posts')
       .update(postData.id, payload, { requestKey: null })
-    return mapRecordToPost(record)
   } else {
     // Vincular autor logado se não especificado
     if (!payload.author && pb.authStore?.record?.id) {
       payload.author = pb.authStore.record.id
     }
-    const record = await pb.collection('central_posts').create(payload, { requestKey: null })
-    return mapRecordToPost(record)
+    savedRecord = await pb.collection('central_posts').create(payload, { requestKey: null })
+  }
+
+  // Sincronizar espelho na coleção "posts" do Feed
+  try {
+    const syncedFeedPostId = await syncCentralPostToFeed(savedRecord, effectiveStatus)
+    if (syncedFeedPostId !== undefined && syncedFeedPostId !== savedRecord.feed_post_id) {
+      await pb
+        .collection('central_posts')
+        .update(savedRecord.id, { feed_post_id: syncedFeedPostId || '' }, { requestKey: null })
+      savedRecord.feed_post_id = syncedFeedPostId || ''
+    }
+  } catch (syncErr) {
+    console.warn('[centralNewsletterService] Erro ao sincronizar espelho no feed:', syncErr)
+  }
+
+  return mapRecordToPost(savedRecord)
+}
+
+/**
+ * Sincroniza o post da Central no Feed ("posts"):
+ * - Se publicado: cria ou atualiza post no Feed com status 'publicado', conteúdo, título, autor e link
+ * - Se rascunho / despublicado: oculta ou despublica o post espelhado no Feed
+ */
+async function syncCentralPostToFeed(
+  centralRecord: any,
+  effectiveStatus: 'rascunho' | 'publicado' | 'agendado',
+): Promise<string | null> {
+  const authorId = centralRecord.author || pb.authStore?.record?.id || ''
+  if (!authorId) return null
+
+  let feedPostId = centralRecord.feed_post_id || ''
+
+  // Se não tem feed_post_id gravado, tentar buscar por slug ou título nos posts existentes
+  if (!feedPostId) {
+    try {
+      const existing = await pb
+        .collection('posts')
+        .getFirstListItem(
+          `slug = "central-${centralRecord.id}" || slug = "${centralRecord.slug}"`,
+          { requestKey: null },
+        )
+      if (existing) feedPostId = existing.id
+    } catch {
+      // Nenhum existente encontrado
+    }
+  }
+
+  const publicUrl = `/comunidade/central/posts/${centralRecord.id}/visualizar`
+  const postTitle = centralRecord.title || 'Publicação da Central'
+  const postSubtitle = centralRecord.subtitle || ''
+  const postText =
+    centralRecord.content_text ||
+    centralRecord.preview_text ||
+    'Confira o artigo completo publicado na Central de Notícias e Comunicação!'
+
+  const feedContent = `${postSubtitle ? `*${postSubtitle}*\n\n` : ''}${postText}\n\n👉 [Ler publicação completa online](${publicUrl})`
+
+  if (effectiveStatus === 'publicado') {
+    const feedPayload: Record<string, any> = {
+      title: postTitle,
+      subtitle: postSubtitle,
+      content: feedContent,
+      author: authorId,
+      status: 'publicado',
+      hidden: false,
+      post_type: 'regular',
+      summary:
+        centralRecord.preview_text ||
+        (postText.length > 180 ? postText.slice(0, 177) + '...' : postText),
+      cover_image: centralRecord.cover_image || '',
+      published_at: centralRecord.published_at || new Date().toISOString(),
+    }
+
+    if (feedPostId) {
+      try {
+        await pb.collection('posts').update(feedPostId, feedPayload, { requestKey: null })
+        return feedPostId
+      } catch (upErr) {
+        console.warn(
+          '[syncCentralPostToFeed] Falha ao atualizar espelho existente, recriando:',
+          upErr,
+        )
+      }
+    }
+
+    // Criar novo post no feed
+    const newFeedPost = await pb.collection('posts').create(
+      {
+        ...feedPayload,
+        slug: `central-${centralRecord.id}`,
+        likes_count: 0,
+      },
+      { requestKey: null },
+    )
+    return newFeedPost.id
+  } else {
+    // Se foi despublicado / voltou para rascunho: ocultar ou despublicar espelho no Feed
+    if (feedPostId) {
+      try {
+        await pb.collection('posts').update(
+          feedPostId,
+          {
+            status: 'rascunho',
+            hidden: true,
+          },
+          { requestKey: null },
+        )
+      } catch (err) {
+        console.warn('[syncCentralPostToFeed] Falha ao ocultar post espelhado no feed:', err)
+      }
+    }
+    return feedPostId || null
   }
 }
 
@@ -437,6 +550,7 @@ function mapRecordToPost(rec: any): CentralPost {
     border_radius_px: styles.borderRadius,
     border_width_px: styles.borderWidth,
     advanced_styles: styles,
+    feed_post_id: rec.feed_post_id || '',
     recipients_count: rec.recipients_count ?? 4,
     open_rate: rec.open_rate ?? 75,
     click_rate: rec.click_rate ?? 100,

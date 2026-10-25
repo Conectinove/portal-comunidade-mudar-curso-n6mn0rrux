@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T15:41:49.366Z",
+  "generatedAt": "2026-10-25T15:59:49.566Z",
   "collections": [
     {
       "name": "users",
@@ -10271,6 +10271,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "feed_post_id",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
