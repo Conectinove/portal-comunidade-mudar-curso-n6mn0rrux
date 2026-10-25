@@ -49,8 +49,26 @@ routerAdd(
       if (isNowCompleted && !wasCompleted) {
         xpAdded = 20
         const user = txApp.findRecordById('users', userId)
+        const oldTotal = user.getInt('xp_total')
+
+        // Gravar histórico de XP
+        try {
+          const xpHistoryCol = txApp.findCollectionByNameOrId('xp_history')
+          const xpHistoryRec = new Record(xpHistoryCol)
+          xpHistoryRec.set('user', userId)
+          xpHistoryRec.set('amount', xpAdded)
+          xpHistoryRec.set('type', 'lesson_complete')
+          xpHistoryRec.set('description', 'Conclusão de aula: ' + lesson.getString('title'))
+          xpHistoryRec.set('reference_id', lesson.id)
+          xpHistoryRec.set('balance_before', oldTotal)
+          xpHistoryRec.set('balance_after', oldTotal + xpAdded)
+          txApp.save(xpHistoryRec)
+        } catch (xpHistErr) {
+          console.warn('[classroom_progress] Aviso ao gravar xp_history:', xpHistErr)
+        }
+
         user.set('xp_month', user.getInt('xp_month') + xpAdded)
-        user.set('xp_total', user.getInt('xp_total') + xpAdded)
+        user.set('xp_total', oldTotal + xpAdded)
 
         // cálculo de nível simples: a cada 350 XP sobe um nível
         const nextLevel = Math.max(1, Math.floor(user.getInt('xp_total') / 350) + 1)

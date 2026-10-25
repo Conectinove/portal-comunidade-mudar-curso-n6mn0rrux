@@ -18,11 +18,33 @@ onRecordAfterCreateSuccess((e) => {
         notification.set('title', 'Parabéns pelo certificado! 🎓')
         notification.set('body', likerName + ' curtiu seu card comemorativo de certificado.')
       } else {
-        notification.set('title', 'Sua publicação recebeu uma curtida')
+        notification.set('title', 'Sua publicação recebeu uma curtida (+2 XP)')
         notification.set('body', likerName + ' curtiu sua publicação.')
       }
       notification.set('read', false)
       $app.save(notification)
+
+      // Credita 2 XP para o autor do post curtido
+      try {
+        const author = $app.findRecordById('users', authorId)
+        const oldXp = author.getInt('xp_total')
+        author.set('xp_month', author.getInt('xp_month') + 2)
+        author.set('xp_total', oldXp + 2)
+        $app.save(author)
+
+        const xpHistCol = $app.findCollectionByNameOrId('xp_history')
+        const xpHist = new Record(xpHistCol)
+        xpHist.set('user', authorId)
+        xpHist.set('amount', 2)
+        xpHist.set('type', 'feed_like_received')
+        xpHist.set('description', 'Curtida recebida de ' + likerName)
+        xpHist.set('reference_id', postId)
+        xpHist.set('balance_before', oldXp)
+        xpHist.set('balance_after', oldXp + 2)
+        $app.save(xpHist)
+      } catch (authorXpErr) {
+        console.warn('Aviso ao creditar XP de curtida:', authorXpErr)
+      }
     }
 
     // Parabéns automáticos para cards comemorativos de certificado

@@ -30,9 +30,23 @@ routerAdd(
       if (done) {
         reward = mission.getInt('xp_reward')
         const user = txApp.findRecordById('users', userId)
+        const oldXp = user.getInt('xp_total')
         user.set('xp_month', user.getInt('xp_month') + reward)
-        user.set('xp_total', user.getInt('xp_total') + reward)
+        user.set('xp_total', oldXp + reward)
         txApp.save(user)
+
+        try {
+          const xpHistCol = txApp.findCollectionByNameOrId('xp_history')
+          const xpHist = new Record(xpHistCol)
+          xpHist.set('user', userId)
+          xpHist.set('amount', reward)
+          xpHist.set('type', 'mission')
+          xpHist.set('description', 'Missão diária concluída: ' + mission.getString('title'))
+          xpHist.set('reference_id', mission.id)
+          xpHist.set('balance_before', oldXp)
+          xpHist.set('balance_after', oldXp + reward)
+          txApp.save(xpHist)
+        } catch (_) {}
       }
       result = { done: done, progress: progress, xp_reward: reward }
     })

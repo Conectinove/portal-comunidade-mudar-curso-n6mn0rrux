@@ -156,10 +156,37 @@ onRecordAfterCreateSuccess((e) => {
 onRecordAfterCreateSuccess((e) => {
   const rec = e.record
   try {
-    const user = $app.findRecordById('users', rec.getString('user'))
+    const userId = rec.getString('user')
+    if (!userId) {
+      e.next()
+      return
+    }
+    const user = $app.findRecordById('users', userId)
     const label = rec.getString('label') || 'Novo Selo'
     const baseUrl = $os.getenv('SITE_URL') || 'https://www.mudarcurso.com.br'
     const userName = user.getString('name') || 'Membro'
+
+    // Creditar XP ao ganhar badge
+    try {
+      const oldXp = user.getInt('xp_total')
+      const badgeXp = 40
+      user.set('xp_month', user.getInt('xp_month') + badgeXp)
+      user.set('xp_total', oldXp + badgeXp)
+      $app.save(user)
+
+      const xpHistCol = $app.findCollectionByNameOrId('xp_history')
+      const xpHist = new Record(xpHistCol)
+      xpHist.set('user', userId)
+      xpHist.set('amount', badgeXp)
+      xpHist.set('type', 'badge')
+      xpHist.set('description', 'Selo conquistado: ' + label)
+      xpHist.set('reference_id', rec.id)
+      xpHist.set('balance_before', oldXp)
+      xpHist.set('balance_after', oldXp + badgeXp)
+      $app.save(xpHist)
+    } catch (badgeXpErr) {
+      console.warn('[award_messages] Aviso ao creditar XP de badge:', badgeXpErr)
+    }
 
     const title = 'Você ganhou um novo selo! 🎖️'
     const body =

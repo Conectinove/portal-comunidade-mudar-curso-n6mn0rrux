@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T05:31:37.668Z",
+  "generatedAt": "2026-10-25T05:49:11.728Z",
   "collections": [
     {
       "name": "users",
@@ -12613,6 +12613,266 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_user_typing_goals_user ON user_typing_goals (user)"]
+    },
+    {
+      "name": "challenges",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["quiz", "streak", "presenca", "digitacao", "feed", "geral"]
+        },
+        {
+          "name": "target_value",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "xp_reward",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "start_date",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "end_date",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "badge_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unit_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_challenges_type ON challenges (type)",
+        "CREATE INDEX idx_challenges_active ON challenges (active)"
+      ]
+    },
+    {
+      "name": "challenge_participations",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "challenge",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "challenges"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "progress",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed_at",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reward_claimed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_challenge_part_unique ON challenge_participations (challenge, user)",
+        "CREATE INDEX idx_challenge_part_user ON challenge_participations (user)",
+        "CREATE INDEX idx_challenge_part_completed ON challenge_participations (completed)"
+      ]
+    },
+    {
+      "name": "xp_history",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "lesson_complete",
+            "typing_session",
+            "simulado",
+            "goal_validated",
+            "mission",
+            "badge",
+            "feed_post",
+            "feed_comment",
+            "feed_like_received",
+            "reward_redeem",
+            "challenge_reward",
+            "manual_adjustment",
+            "referral",
+            "other"
+          ]
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "reference_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "performed_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "balance_before",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "balance_after",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_xp_history_user ON xp_history (user)",
+        "CREATE INDEX idx_xp_history_type ON xp_history (type)",
+        "CREATE INDEX idx_xp_history_created ON xp_history (created)"
+      ]
     }
   ]
 }

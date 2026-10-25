@@ -665,9 +665,24 @@ export async function createPost(
   if (extra?.pin_to_top !== undefined) data.append('pin_to_top', String(extra.pin_to_top))
   if (extra?.blocks) data.append('blocks', JSON.stringify(extra.blocks))
   if (image) data.append('image', image)
-  return pb
+  const created = await pb
     .collection<PostRecord>('posts')
     .create(data, { expand: 'author,certificate,duel_friend,community' })
+
+  // Creditar XP centralizado por publicação no Feed (10 XP)
+  try {
+    const { awardXp } = await import('@/services/xpService')
+    await awardXp({
+      userId,
+      actionType: 'feed_post',
+      description: 'Publicação criada no Feed da comunidade',
+      referenceId: created.id,
+    })
+  } catch (xpErr) {
+    console.warn('[createPost] Aviso ao creditar XP de post:', xpErr)
+  }
+
+  return created
 }
 
 export async function updatePostRecord(
@@ -1074,12 +1089,39 @@ export async function addComment(
     const created = await pb
       .collection<CommentRecord>('post_comments')
       .create(payload, { expand: 'author,parent,parent.author' })
+
+    // Creditar XP centralizado de comentário
+    try {
+      const { awardXp } = await import('@/services/xpService')
+      await awardXp({
+        userId,
+        actionType: 'feed_comment',
+        description: 'Comentário em publicação no Feed',
+        referenceId: created.id,
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+
     return { comment: created, isPending: requireModeration }
   } catch (err) {
     // Fallback caso a tabela post_comments não esteja acessível por algum motivo
     const fallback = await pb
       .collection<CommentRecord>('comments')
       .create({ post: postId, author: userId, content: content.trim() }, { expand: 'author' })
+
+    try {
+      const { awardXp } = await import('@/services/xpService')
+      await awardXp({
+        userId,
+        actionType: 'feed_comment',
+        description: 'Comentário em publicação no Feed',
+        referenceId: fallback.id,
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+
     return { comment: fallback, isPending: false }
   }
 }
@@ -3088,16 +3130,17 @@ export async function validateMonthlyGoalEvidence(
     completed: true,
   })
 
-  // Creditar XP atômico ao aluno
+  // Creditar XP atômico ao aluno via xpService central
   if (goal.user && xpReward > 0) {
     try {
-      const student = await pb.collection('users').getOne(goal.user)
-      const currentMonthXp = Number(student.xp_month || 0)
-      const currentTotalXp = Number(student.xp_total || 0)
-
-      await pb.collection('users').update(goal.user, {
-        xp_month: currentMonthXp + xpReward,
-        xp_total: currentTotalXp + xpReward,
+      const { awardXp } = await import('@/services/xpService')
+      await awardXp({
+        userId: goal.user,
+        amount: xpReward,
+        actionType: 'goal_validated',
+        description: `Meta validada pela coordenação: ${goal.title}`,
+        referenceId: goalId,
+        performedBy: reviewerId,
       })
 
       await pb.collection('notifications').create({

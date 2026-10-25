@@ -118,6 +118,26 @@ routerAdd(
         const user = txApp.findRecordById('users', userId)
         const currentMonthXp = user.getInt('xp_month')
         const currentTotalXp = user.getInt('xp_total')
+
+        // Gravar histórico centralizado em xp_history
+        try {
+          const xpHistoryCol = txApp.findCollectionByNameOrId('xp_history')
+          const xpHistoryRec = new Record(xpHistoryCol)
+          xpHistoryRec.set('user', userId)
+          xpHistoryRec.set('amount', finalXp)
+          xpHistoryRec.set('type', 'simulado')
+          xpHistoryRec.set(
+            'description',
+            'Simulado concluído: ' + quiz.getString('title') + ' (' + percentage + '% de acertos)',
+          )
+          xpHistoryRec.set('reference_id', quiz.id)
+          xpHistoryRec.set('balance_before', currentTotalXp)
+          xpHistoryRec.set('balance_after', currentTotalXp + finalXp)
+          txApp.save(xpHistoryRec)
+        } catch (xpHistErr) {
+          console.warn('[quiz_submit] Aviso ao gravar xp_history:', xpHistErr)
+        }
+
         user.set('xp_month', currentMonthXp + finalXp)
         user.set('xp_total', currentTotalXp + finalXp)
 

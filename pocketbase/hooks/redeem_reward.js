@@ -23,6 +23,22 @@ routerAdd(
       user.set('xp_month', Math.max(0, user.getInt('xp_month') - cost))
       txApp.save(user)
 
+      // Registrar débito em xp_history
+      try {
+        const xpHistCol = txApp.findCollectionByNameOrId('xp_history')
+        const xpHist = new Record(xpHistCol)
+        xpHist.set('user', userId)
+        xpHist.set('amount', -cost)
+        xpHist.set('type', 'reward_redeem')
+        xpHist.set('description', 'Resgate de recompensa: ' + reward.getString('name'))
+        xpHist.set('reference_id', reward.id)
+        xpHist.set('balance_before', balance)
+        xpHist.set('balance_after', balance - cost)
+        txApp.save(xpHist)
+      } catch (histErr) {
+        console.warn('[redeem_reward] Aviso ao gravar xp_history:', histErr)
+      }
+
       const redemption = new Record(txApp.findCollectionByNameOrId('redemptions'))
       redemption.set('user', userId)
       redemption.set('reward', reward.id)

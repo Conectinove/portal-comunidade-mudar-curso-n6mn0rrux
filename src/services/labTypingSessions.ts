@@ -158,6 +158,22 @@ export async function saveTypingSession(
   if (uid) {
     try {
       savedRecord = await pb.collection('typing_sessions').create<TypingSessionRecord>(payload)
+      // Creditar XP centralizado na coleção de usuários + histórico
+      if (savedRecord && savedRecord.id && payload.xp_earned > 0) {
+        import('@/services/xpService')
+          .then(({ awardXp }) => {
+            awardXp({
+              userId: uid,
+              amount: payload.xp_earned,
+              actionType: 'typing_session',
+              description: `Treino Typing Lab concluído: ${payload.licao} (${payload.wpm} WPM)`,
+              referenceId: savedRecord?.id,
+            }).catch((err) =>
+              console.warn('[typing_sessions] Falha ao creditar XP via xpService:', err),
+            )
+          })
+          .catch(() => null)
+      }
     } catch (pbErr: any) {
       backendError = pbErr?.message || 'Erro ao comunicar com o banco de dados PocketBase'
       console.error('Falha ao salvar typing_sessions no PocketBase:', pbErr)
