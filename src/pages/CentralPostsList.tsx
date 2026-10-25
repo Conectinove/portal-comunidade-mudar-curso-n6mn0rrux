@@ -36,6 +36,7 @@ export default function CentralPostsList() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const permissions = getUserPermissions(user)
+  const isAllowed = permissions.isAdminMaster || permissions.isStudent
 
   const [posts, setPosts] = useState<CentralPost[]>([])
   const [loading, setLoading] = useState(true)
@@ -46,7 +47,11 @@ export default function CentralPostsList() {
   const loadPosts = async () => {
     try {
       setLoading(true)
-      const data = await listCentralPosts()
+      let filter: string | undefined = undefined
+      if (!permissions.isAdminMaster && user?.id) {
+        filter = `author = "${user.id}"`
+      }
+      const data = await listCentralPosts(filter)
       setPosts(data)
     } catch (err) {
       console.error('Erro ao listar posts do boletim:', err)
@@ -57,16 +62,18 @@ export default function CentralPostsList() {
   }
 
   useEffect(() => {
-    loadPosts()
-  }, [])
+    if (isAllowed) {
+      loadPosts()
+    }
+  }, [permissions.isAdminMaster, user?.id, isAllowed])
 
-  if (!permissions.isAdminMaster) {
+  if (!isAllowed) {
     return (
       <AccessDenied
-        title="Acesso Restrito — Boletim Informativo"
-        description="Esta central de posts é exclusiva para o Administrador Master."
-        requiredRole="Admin Master"
-        allowedRoles={['admin_master']}
+        title="Acesso Restrito — Central de Posts"
+        description="Esta central de posts está disponível para alunos e administradores."
+        requiredRole="Aluno ou Admin Master"
+        allowedRoles={['aluno', 'admin_master']}
         backUrl="/comunidade/central"
         backLabel="Voltar para a Central"
       />

@@ -347,12 +347,20 @@ export async function saveCentralPost(
     ...(isPublishing && !postData.published_at ? { published_at: new Date().toISOString() } : {}),
   }
 
+  if (postData.author) {
+    payload.author = postData.author
+  }
+
   if (postData.id) {
     const record = await pb
       .collection('central_posts')
       .update(postData.id, payload, { requestKey: null })
     return mapRecordToPost(record)
   } else {
+    // Vincular autor logado se não especificado
+    if (!payload.author && pb.authStore?.record?.id) {
+      payload.author = pb.authStore.record.id
+    }
     const record = await pb.collection('central_posts').create(payload, { requestKey: null })
     return mapRecordToPost(record)
   }
