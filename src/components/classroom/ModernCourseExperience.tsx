@@ -9,6 +9,7 @@ import {
   CreditCard,
   Settings,
   ChevronRight,
+  ChevronLeft,
   ArrowLeft,
   BookOpen,
   Briefcase,
@@ -1955,16 +1956,45 @@ export function ModernCourseExperience({
                           </div>
                         </div>
 
-                        <Button
-                          type="button"
-                          size="lg"
-                          onClick={() => handleActivateNextModule(nextModule)}
-                          className="w-full sm:w-auto h-11 px-5 rounded-xl text-white font-black text-xs sm:text-sm shadow-md hover:shadow-lg hover:opacity-95 gap-2 shrink-0 transition-all cursor-pointer"
-                          style={{ backgroundColor: accentColor }}
-                        >
-                          <span>Ativar o Próximo Módulo</span>
-                          <ChevronRight className="h-4 w-4 stroke-[3]" />
-                        </Button>
+                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                          {currentModuleIndex > 0 && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="lg"
+                              onClick={() => {
+                                const prevMod = sortedModules[currentModuleIndex - 1]
+                                if (prevMod) {
+                                  setActiveModuleId(prevMod.id)
+                                  try {
+                                    localStorage.setItem(
+                                      `last_active_module_${currentCourseRecord?.id || 'default'}`,
+                                      prevMod.id,
+                                    )
+                                  } catch {
+                                    /* intentionally ignored */
+                                  }
+                                  toast.info(`Retornando ao módulo "${prevMod.title}"`)
+                                }
+                              }}
+                              className="h-11 px-4 rounded-xl font-bold text-xs sm:text-sm border-border hover:bg-muted"
+                            >
+                              <ChevronLeft className="h-4 w-4 mr-1" />
+                              <span>Módulo Anterior</span>
+                            </Button>
+                          )}
+
+                          <Button
+                            type="button"
+                            size="lg"
+                            onClick={() => handleActivateNextModule(nextModule)}
+                            className="w-full sm:w-auto h-11 px-5 rounded-xl text-white font-black text-xs sm:text-sm shadow-md hover:shadow-lg hover:opacity-95 gap-2 shrink-0 transition-all cursor-pointer"
+                            style={{ backgroundColor: accentColor }}
+                          >
+                            <span>Ativar o Próximo Módulo</span>
+                            <ChevronRight className="h-4 w-4 stroke-[3]" />
+                          </Button>
+                        </div>
                       </div>
                     ) : (
                       /* ESTADO 1: Card de Próximo Módulo Bloqueado */
@@ -1989,9 +2019,38 @@ export function ModernCourseExperience({
                             </div>
                           </div>
 
-                          <span className="text-[11px] font-black text-muted-foreground shrink-0 bg-background/80 px-2.5 py-1 rounded-lg border border-border/60">
-                            {completedModuleLessons}/{totalModuleLessons} aulas
-                          </span>
+                          <div className="flex items-center gap-2">
+                            {currentModuleIndex > 0 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  const prevMod = sortedModules[currentModuleIndex - 1]
+                                  if (prevMod) {
+                                    setActiveModuleId(prevMod.id)
+                                    try {
+                                      localStorage.setItem(
+                                        `last_active_module_${currentCourseRecord?.id || 'default'}`,
+                                        prevMod.id,
+                                      )
+                                    } catch {
+                                      /* intentionally ignored */
+                                    }
+                                    toast.info(`Retornando ao módulo "${prevMod.title}"`)
+                                  }
+                                }}
+                                className="h-8 px-2.5 text-xs font-bold text-muted-foreground hover:text-foreground border border-border/50 rounded-lg"
+                              >
+                                <ChevronLeft className="h-3.5 w-3.5 mr-0.5" />
+                                Módulo Anterior
+                              </Button>
+                            )}
+
+                            <span className="text-[11px] font-black text-muted-foreground shrink-0 bg-background/80 px-2.5 py-1 rounded-lg border border-border/60">
+                              {completedModuleLessons}/{totalModuleLessons} aulas
+                            </span>
+                          </div>
                         </div>
 
                         {/* Barra de progresso */}

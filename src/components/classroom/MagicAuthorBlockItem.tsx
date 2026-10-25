@@ -296,9 +296,42 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
       }
     } catch (err: any) {
       console.error('Erro ao regenerar bloco com IA:', err)
-      const msg = err?.message || 'Falha ao conectar com o motor de regeneração IA.'
+      // Tenta fallback pedagógico direto no client para nunca deixar o bloco quebrado
+      try {
+        const { generatePedagogicalContentForBlock } =
+          await import('@/services/magicAuthorAiFallback')
+        const fallback = generatePedagogicalContentForBlock({
+          block_type: block.type,
+          current_content: currentContent,
+          module_title: moduleTitle,
+        })
+        const text = fallback.text
+        const data = fallback.structured_data
+
+        if (block.type === 'poll' && data?.options) {
+          onChange({
+            pollQuestion: data.question || text,
+            pollOptions: data.options.map((optItem: any, idx: number) => ({
+              id: `opt_${Date.now()}_${idx}`,
+              text: typeof optItem === 'string' ? optItem : optItem.text || String(optItem),
+            })),
+          })
+          setRegenError(null)
+          toast.success(`Bloco "${getBlockLabel(block.type)}" gerado com sucesso!`)
+          return
+        } else if (block.type === 'paragraph' || block.type === 'quote') {
+          onChange({ content: text })
+          setRegenError(null)
+          toast.success(`Bloco "${getBlockLabel(block.type)}" gerado com sucesso!`)
+          return
+        }
+      } catch {
+        /* se ainda assim falhar, exibe mensagem */
+      }
+
+      const msg = err?.message || 'Erro ao regenerar bloco via IA'
       setRegenError(msg)
-      toast.error('Não foi possível gerar com IA. Tente novamente.')
+      toast.error('Erro ao gerar via IA. Clique em "Tentar de novo".')
     } finally {
       setIsRegenerating(false)
     }

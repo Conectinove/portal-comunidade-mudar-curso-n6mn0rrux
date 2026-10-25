@@ -13,6 +13,7 @@ import { lazyWithRetry as lazy } from '@/lib/lazyWithRetry'
 import Login from '@/pages/Login'
 import Index from '@/pages/Index'
 import SalaDeAula from '@/pages/SalaDeAula'
+import CoursePortal from '@/pages/CoursePortal'
 import NotFound from '@/pages/NotFound'
 
 const Admin = lazy(() => import('@/pages/Admin'))
@@ -233,6 +234,8 @@ export default function App() {
                 <Route path="/catalogo" element={<Catalogo />} />
                 <Route path="/curso/serpro" element={<CursoSerpro />} />
                 <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
+                <Route path="/curso/:id" element={<CoursePortal />} />
+                <Route path="/comunidade/curso/:id" element={<CoursePortal />} />
                 <Route path="/checkout/:slug" element={<CheckoutCurso />} />
                 <Route path="/comprar/:slug" element={<CheckoutCurso />} />
                 <Route path="/matricula/serpro" element={<CheckoutSerpro />} />

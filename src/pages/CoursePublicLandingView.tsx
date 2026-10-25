@@ -373,6 +373,16 @@ export const CoursePublicLandingView: React.FC = () => {
       className="min-h-screen bg-[#0F0B1F] text-neutral-100 flex flex-col selection:bg-indigo-500 selection:text-white"
       style={{ fontFamily }}
     >
+      {/* Banner de status Privado quando despublicado */}
+      {course && course.is_published === false && (
+        <div className="bg-amber-500/15 border-b border-amber-500/30 py-3 px-4 text-center text-xs font-bold text-amber-300 flex items-center justify-center gap-2">
+          <span>
+            🔒 Curso Privado — os compartilhamentos e inscrições públicas estão desabilitados
+            temporariamente.
+          </span>
+        </div>
+      )}
+
       {/* Barra Superior / Header de Navegação */}
       <header className="sticky top-0 z-40 bg-[#0F0B1F]/90 backdrop-blur-md border-b border-indigo-950/80 px-4 sm:px-8 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">

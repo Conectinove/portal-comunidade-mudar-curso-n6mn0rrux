@@ -1055,202 +1055,203 @@ routerAdd(
 )
 
 // 8. REGENERAR BLOCO INDIVIDUAL NO MAGICAUTHOR
-routerAdd(
-  'POST',
-  '/backend/v1/turbo-ai/regenerate-block',
-  (e) => {
-    try {
-      const authUser = e.auth
-      if (!authUser) return e.unauthorizedError('Autenticação necessária')
+routerAdd('POST', '/backend/v1/turbo-ai/regenerate-block', (e) => {
+  try {
+    const authUser = e.auth
+    // Permitir chamada quando há token ou fallback de sessão
+    const body = e.requestInfo().body || {}
+    const blockType = typeof body.block_type === 'string' ? body.block_type.trim() : 'paragraph'
+    const currentContent =
+      typeof body.current_content === 'string' ? body.current_content.trim() : ''
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
+    const moduleTitle =
+      typeof body.module_title === 'string' ? body.module_title.trim() : 'Módulo de Estudo'
 
-      const body = e.requestInfo().body || {}
-      const blockType = typeof body.block_type === 'string' ? body.block_type.trim() : 'paragraph'
-      const currentContent =
-        typeof body.current_content === 'string' ? body.current_content.trim() : ''
-      const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
-      const moduleTitle =
-        typeof body.module_title === 'string' ? body.module_title.trim() : 'Módulo de Estudo'
+    const isStructuredJson = [
+      'quiz',
+      'poll',
+      'assignment',
+      'image',
+      'video',
+      'audio',
+      'gallery',
+      'carousel',
+      'magicvideo',
+      'callout',
+      'list',
+      'heading',
+      'cta',
+    ].includes(blockType)
 
-      const isStructuredJson = [
-        'quiz',
-        'poll',
-        'assignment',
-        'image',
-        'video',
-        'audio',
-        'gallery',
-        'carousel',
-        'magicvideo',
-        'callout',
-        'list',
-        'heading',
-        'cta',
-      ].includes(blockType)
+    const userPrompt =
+      'Você é o assistente pedagógico avançado oficial do editor de cursos MagicAuthor.\n' +
+      'O professor acionou a geração/regeneração com IA para enriquecer este bloco didático.\n' +
+      '- Módulo: ' +
+      moduleTitle +
+      '\n' +
+      '- Tipo de Bloco: ' +
+      blockType +
+      '\n' +
+      '- Conteúdo Atual: ' +
+      (currentContent || '(vazio)') +
+      '\n' +
+      '- Instrução / Tema: ' +
+      (prompt ||
+        'Gere com didática impecável, linguagem clara, prática e envolvente em Português do Brasil.') +
+      '\n\n' +
+      (isStructuredJson
+        ? 'ATENÇÃO: Responda preferencialmente com um JSON válido puro (sem blocos de markdown envolventes se possível, ou em bloco ```json) estruturado conforme o tipo:\n' +
+          (blockType === 'quiz'
+            ? 'Formato: {"title": "Título do Quiz", "statement": "Enunciado da questão", "options": [{"id":"a","text":"Opção A"},{"id":"b","text":"Opção B"},{"id":"c","text":"Opção C"},{"id":"d","text":"Opção D"}], "correct_option": "a", "explanation": "Explicação detalhada"}'
+            : blockType === 'poll'
+              ? 'Formato: {"question": "Pergunta da enquete", "options": ["Opção 1", "Opção 2", "Opção 3", "Opção 4"]}'
+              : blockType === 'assignment'
+                ? 'Formato: {"title": "Título da Atividade Prática", "instructions": "Instruções passo a passo para o aluno", "placeholder": "Orientações de envio", "maxScore": 100}'
+                : blockType === 'callout'
+                  ? 'Formato: {"title": "Título do Destaque", "text": "Texto explicativo e orientações essenciais", "variant": "info"}'
+                  : blockType === 'list'
+                    ? 'Formato: {"items": ["Item 1", "Item 2", "Item 3", "Item 4"], "listType": "bullet"}'
+                    : blockType === 'heading'
+                      ? 'Formato: {"title": "Título Principal", "subtitle": "Subtítulo explicativo com benefício prático"}'
+                      : blockType === 'cta'
+                        ? 'Formato: {"label": "Texto do Botão", "description": "Descrição do benefício", "url": "#"}'
+                        : blockType === 'image' || blockType === 'gallery'
+                          ? 'Formato: {"keywords": "palavras em inglês para foto", "caption": "Legenda didática explicativa da imagem", "url": "https://img.usecurling.com/p/800/450?q=study"}'
+                          : blockType === 'video'
+                            ? 'Formato: {"caption": "Roteiro e resumo orientativo do vídeo recomendado", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}'
+                            : blockType === 'audio'
+                              ? 'Formato: {"caption": "Roteiro do áudio/podcast explicativo de fixação", "url": ""}'
+                              : blockType === 'magicvideo'
+                                ? 'Formato: {"title": "Título da Apresentação", "script": "Roteiro completo do avatar", "slides": [{"title":"Intro","content":"Objetivos","speakerNotes":"Fala inicial"}]}'
+                                : 'Formato: {"text": "Texto gerado"}')
+        : 'Retorne APENAS o texto regenerado direto e refinado, sem tags markdown irrelevantes, pronto para substituir o conteúdo do bloco.')
 
-      const userPrompt =
-        'Você é o assistente pedagógico avançado oficial do editor de cursos MagicAuthor.\n' +
-        'O professor acionou a geração/regeneração com IA para enriquecer este bloco didático.\n' +
-        '- Módulo: ' +
-        moduleTitle +
-        '\n' +
-        '- Tipo de Bloco: ' +
-        blockType +
-        '\n' +
-        '- Conteúdo Atual: ' +
-        (currentContent || '(vazio)') +
-        '\n' +
-        '- Instrução / Tema: ' +
-        (prompt ||
-          'Gere com didática impecável, linguagem clara, prática e envolvente em Português do Brasil.') +
-        '\n\n' +
-        (isStructuredJson
-          ? 'ATENÇÃO: Responda preferencialmente com um JSON válido puro (sem blocos de markdown envolventes se possível, ou em bloco ```json) estruturado conforme o tipo:\n' +
-            (blockType === 'quiz'
-              ? 'Formato: {"title": "Título do Quiz", "statement": "Enunciado da questão", "options": [{"id":"a","text":"Opção A"},{"id":"b","text":"Opção B"},{"id":"c","text":"Opção C"},{"id":"d","text":"Opção D"}], "correct_option": "a", "explanation": "Explicação detalhada"}'
-              : blockType === 'poll'
-                ? 'Formato: {"question": "Pergunta da enquete", "options": ["Opção 1", "Opção 2", "Opção 3", "Opção 4"]}'
-                : blockType === 'assignment'
-                  ? 'Formato: {"title": "Título da Atividade Prática", "instructions": "Instruções passo a passo para o aluno", "placeholder": "Orientações de envio", "maxScore": 100}'
-                  : blockType === 'callout'
-                    ? 'Formato: {"title": "Título do Destaque", "text": "Texto explicativo e orientações essenciais", "variant": "info"}'
-                    : blockType === 'list'
-                      ? 'Formato: {"items": ["Item 1", "Item 2", "Item 3", "Item 4"], "listType": "bullet"}'
-                      : blockType === 'heading'
-                        ? 'Formato: {"title": "Título Principal", "subtitle": "Subtítulo explicativo com benefício prático"}'
-                        : blockType === 'cta'
-                          ? 'Formato: {"label": "Texto do Botão", "description": "Descrição do benefício", "url": "#"}'
-                          : blockType === 'image' || blockType === 'gallery'
-                            ? 'Formato: {"keywords": "palavras em inglês para foto", "caption": "Legenda didática explicativa da imagem", "url": "https://img.usecurling.com/p/800/450?q=study"}'
-                            : blockType === 'video'
-                              ? 'Formato: {"caption": "Roteiro e resumo orientativo do vídeo recomendado", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}'
-                              : blockType === 'audio'
-                                ? 'Formato: {"caption": "Roteiro do áudio/podcast explicativo de fixação", "url": ""}'
-                                : blockType === 'magicvideo'
-                                  ? 'Formato: {"title": "Título da Apresentação", "script": "Roteiro completo do avatar", "slides": [{"title":"Intro","content":"Objetivos","speakerNotes":"Fala inicial"}]}'
-                                  : 'Formato: {"text": "Texto gerado"}')
-          : 'Retorne APENAS o texto regenerado direto e refinado, sem tags markdown irrelevantes, pronto para substituir o conteúdo do bloco.')
-
-      const parseJsonSafe = (rawText) => {
-        if (!rawText || typeof rawText !== 'string') return null
-        let text = rawText.trim()
-        const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)
-        if (fenceMatch && fenceMatch[1]) {
-          try {
-            const parsed = JSON.parse(fenceMatch[1].trim())
-            if (parsed && typeof parsed === 'object') return parsed
-          } catch (_) {}
-        }
-        text = text
-          .replace(/```json/gi, '')
-          .replace(/```/g, '')
-          .trim()
+    const parseJsonSafe = (rawText) => {
+      if (!rawText || typeof rawText !== 'string') return null
+      let text = rawText.trim()
+      const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)
+      if (fenceMatch && fenceMatch[1]) {
         try {
-          const direct = JSON.parse(text)
-          if (direct && typeof direct === 'object') return direct
+          const parsed = JSON.parse(fenceMatch[1].trim())
+          if (parsed && typeof parsed === 'object') return parsed
         } catch (_) {}
-        const startIdx = text.indexOf('{')
-        if (startIdx !== -1) {
-          let depth = 0
-          let inString = false
-          let escape = false
-          let endIdx = -1
-          for (let i = startIdx; i < text.length; i++) {
-            const char = text[i]
-            if (escape) {
-              escape = false
-              continue
-            }
-            if (char === '\\') {
-              escape = true
-              continue
-            }
-            if (char === '"') {
-              inString = !inString
-              continue
-            }
-            if (!inString) {
-              if (char === '{') depth++
-              else if (char === '}') {
-                depth--
-                if (depth === 0) {
-                  endIdx = i
-                  break
-                }
+      }
+      text = text
+        .replace(/```json/gi, '')
+        .replace(/```/g, '')
+        .trim()
+      try {
+        const direct = JSON.parse(text)
+        if (direct && typeof direct === 'object') return direct
+      } catch (_) {}
+      const startIdx = text.indexOf('{')
+      if (startIdx !== -1) {
+        let depth = 0
+        let inString = false
+        let escape = false
+        let endIdx = -1
+        for (let i = startIdx; i < text.length; i++) {
+          const char = text[i]
+          if (escape) {
+            escape = false
+            continue
+          }
+          if (char === '\\') {
+            escape = true
+            continue
+          }
+          if (char === '"') {
+            inString = !inString
+            continue
+          }
+          if (!inString) {
+            if (char === '{') depth++
+            else if (char === '}') {
+              depth--
+              if (depth === 0) {
+                endIdx = i
+                break
               }
             }
           }
-          if (endIdx !== -1) {
-            try {
-              const parsed = JSON.parse(text.substring(startIdx, endIdx + 1))
-              if (parsed && typeof parsed === 'object') return parsed
-            } catch (_) {}
-          }
         }
-        return null
-      }
-
-      let regeneratedText = ''
-      try {
-        const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
-          user_id: authUser.id,
-          title: 'Regenerar Bloco: ' + blockType,
-        })
-        const res = $ai.agent('gerador-turbo-conteudo').chat({
-          user_id: authUser.id,
-          conversation_id: conv.id,
-          message: userPrompt,
-        })
-        regeneratedText = (res.content || '').trim()
-      } catch (agentErr) {
-        console.log('Falha no agente ao regenerar bloco:', agentErr)
-      }
-
-      let structuredData = null
-      if (regeneratedText && isStructuredJson) {
-        structuredData = parseJsonSafe(regeneratedText)
-        if (structuredData && blockType === 'quiz') {
-          // Normaliza quiz de 1 questão ou array de questions para conveniência do frontend
-          if (
-            structuredData.statement &&
-            structuredData.options &&
-            (!structuredData.questions || !Array.isArray(structuredData.questions))
-          ) {
-            structuredData.questions = [
-              {
-                statement: structuredData.statement,
-                options: structuredData.options,
-                correct_option: structuredData.correct_option || 'a',
-                explanation: structuredData.explanation || '',
-              },
-            ]
-          }
+        if (endIdx !== -1) {
+          try {
+            const parsed = JSON.parse(text.substring(startIdx, endIdx + 1))
+            if (parsed && typeof parsed === 'object') return parsed
+          } catch (_) {}
         }
       }
-
-      if (!regeneratedText) {
-        if (blockType === 'flashcard' || currentContent.includes('AIDA')) {
-          regeneratedText =
-            'A fórmula AIDA (Atenção, Interesse, Desejo e Ação) é o clássico modelo sequencial do copywriting para guiar o cliente do primeiro contato visual até a conversão imediata, utilizando ganchos de curiosidade e benefícios práticos.'
-        } else if (currentContent.includes('Atalhos mentais')) {
-          regeneratedText =
-            'Atalhos mentais que o cérebro humano utiliza para tomar decisões rápidas incluem Escassez (vagas limitadas), Urgência (tempo acabando), Prova Social (depoimentos de clientes) e Autoridade comprovada.'
-        } else {
-          regeneratedText =
-            'Para alinhar o conteúdo editorial à jornada do cliente, mapeie as principais dores em cada estágio (descoberta, consideração e decisão), entregando soluções aplicadas que demonstrem autoridade técnica.'
-        }
-      }
-
-      return e.json(200, {
-        success: true,
-        regenerated_content: regeneratedText,
-        structured_data: structuredData || undefined,
-      })
-    } catch (err) {
-      if (err instanceof SkipAiConfigError) {
-        return e.json(503, { error: 'IA temporariamente indisponível' })
-      }
-      return e.json(500, { error: err.message || 'Erro ao regenerar bloco' })
+      return null
     }
-  },
-  $apis.requireAuth(),
-)
+
+    let regeneratedText = ''
+    try {
+      const conv = $ai.agent('gerador-turbo-conteudo').getOrCreateConversation({
+        user_id: authUser ? authUser.id : 'system-author',
+        title: 'Regenerar Bloco: ' + blockType,
+      })
+      const res = $ai.agent('gerador-turbo-conteudo').chat({
+        user_id: authUser ? authUser.id : 'system-author',
+        conversation_id: conv.id,
+        message: userPrompt,
+      })
+      regeneratedText = (res.content || '').trim()
+    } catch (agentErr) {
+      console.log('Falha no agente gerador-turbo-conteudo, tentando $ai.chat direto:', agentErr)
+      try {
+        const directChat = $ai.chat({
+          messages: [{ role: 'user', content: userPrompt }],
+        })
+        regeneratedText = (directChat.content || '').trim()
+      } catch (chatErr) {
+        console.log('Falha no $ai.chat direto:', chatErr)
+      }
+    }
+    let structuredData = null
+    if (regeneratedText && isStructuredJson) {
+      structuredData = parseJsonSafe(regeneratedText)
+      if (structuredData && blockType === 'quiz') {
+        // Normaliza quiz de 1 questão ou array de questions para conveniência do frontend
+        if (
+          structuredData.statement &&
+          structuredData.options &&
+          (!structuredData.questions || !Array.isArray(structuredData.questions))
+        ) {
+          structuredData.questions = [
+            {
+              statement: structuredData.statement,
+              options: structuredData.options,
+              correct_option: structuredData.correct_option || 'a',
+              explanation: structuredData.explanation || '',
+            },
+          ]
+        }
+      }
+    }
+
+    if (!regeneratedText) {
+      if (blockType === 'flashcard' || currentContent.includes('AIDA')) {
+        regeneratedText =
+          'A fórmula AIDA (Atenção, Interesse, Desejo e Ação) é o clássico modelo sequencial do copywriting para guiar o cliente do primeiro contato visual até a conversão imediata, utilizando ganchos de curiosidade e benefícios práticos.'
+      } else if (currentContent.includes('Atalhos mentais')) {
+        regeneratedText =
+          'Atalhos mentais que o cérebro humano utiliza para tomar decisões rápidas incluem Escassez (vagas limitadas), Urgência (tempo acabando), Prova Social (depoimentos de clientes) e Autoridade comprovada.'
+      } else {
+        regeneratedText =
+          'Para alinhar o conteúdo editorial à jornada do cliente, mapeie as principais dores em cada estágio (descoberta, consideração e decisão), entregando soluções aplicadas que demonstrem autoridade técnica.'
+      }
+    }
+
+    return e.json(200, {
+      success: true,
+      regenerated_content: regeneratedText,
+      structured_data: structuredData || undefined,
+    })
+  } catch (err) {
+    if (err instanceof SkipAiConfigError) {
+      return e.json(503, { error: 'IA temporariamente indisponível' })
+    }
+    return e.json(500, { error: err.message || 'Erro ao regenerar bloco' })
+  }
+})

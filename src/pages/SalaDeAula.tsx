@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Sparkles, Award, Layers, PlusCircle, Compass, Share2, Upload } from 'lucide-react'
+import {
+  Plus,
+  Sparkles,
+  Award,
+  Layers,
+  PlusCircle,
+  Compass,
+  Share2,
+  Upload,
+  GraduationCap,
+} from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -1088,7 +1098,20 @@ export default function SalaDeAula() {
               <span>Importar Aulas</span>
             </Button>
 
-            {perms.isAdminMaster && activeCourse && (
+            {activeCourse && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate(`/curso/${activeCourse.id}`)}
+                className="h-9 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs"
+                title="Abrir o Portal Dedicado deste curso"
+              >
+                <GraduationCap className="h-4 w-4 text-violet-600" />
+                <span>Portal do Curso</span>
+              </Button>
+            )}
+
+            {activeCourse && (
               <Button
                 type="button"
                 variant="outline"
