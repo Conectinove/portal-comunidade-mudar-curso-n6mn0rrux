@@ -175,7 +175,10 @@ export function EdicaoAvancadaTypingLabModal({
         order: idx + 1,
       }))
       setForm(base)
-      toast.info('Configurações completas restauradas para o padrão.')
+      toast({
+        title: 'Restaurado',
+        description: 'Configurações completas restauradas para o padrão.',
+      })
       return
     }
 
@@ -274,7 +277,7 @@ export function EdicaoAvancadaTypingLabModal({
         })),
       }))
     }
-    toast.info('Valores restaurados para o padrão!')
+    toast({ title: 'Restaurado', description: 'Valores restaurados para o padrão!' })
   }
 
   // ===================== SALVAR =====================
@@ -283,15 +286,20 @@ export function EdicaoAvancadaTypingLabModal({
     try {
       const res = await saveTypingLabCustomization(form)
       onConfigSaved(form)
-      toast.success(
-        res.persistedInCloud
+      toast({
+        title: 'Sucesso',
+        description: res.persistedInCloud
           ? 'Edição Avançada do Typing Lab salva com sucesso no PocketBase!'
           : 'Edição Avançada salva no cache!',
-      )
+      })
       onOpenChange(false)
     } catch (err) {
       console.error('Erro ao salvar personalização do Typing Lab:', err)
-      toast.error('Falha ao salvar customizações do Typing Lab.')
+      toast({
+        title: 'Erro',
+        description: 'Falha ao salvar customizações do Typing Lab.',
+        variant: 'destructive',
+      })
     } finally {
       setSaving(false)
     }
@@ -454,14 +462,18 @@ export function EdicaoAvancadaTypingLabModal({
   const handleCopyCode = (code: string, label: string) => {
     navigator.clipboard.writeText(code)
     setCopiedCode(label)
-    toast.success(`Código de embed (${label}) copiado com sucesso!`)
+    toast({ title: 'Copiado', description: `Código de embed (${label}) copiado com sucesso!` })
     setTimeout(() => setCopiedCode(null), 2500)
   }
 
   // ===================== PARSER DO IMPORTADOR =====================
   const handleValidateImport = () => {
     if (!importRawText.trim()) {
-      toast.error('Cole um conteúdo CSV ou JSON para validar.')
+      toast({
+        title: 'Atenção',
+        description: 'Cole um conteúdo CSV ou JSON para validar.',
+        variant: 'destructive',
+      })
       return
     }
 
@@ -514,7 +526,10 @@ export function EdicaoAvancadaTypingLabModal({
           }
         })
         setImportRows(parsed)
-        toast.info(`${parsed.length} itens validados no JSON.`)
+        toast({
+          title: 'Validação Concluída',
+          description: `${parsed.length} itens validados no JSON.`,
+        })
         return
       } catch (err) {
         // Se falhar JSON, processa como CSV
@@ -569,13 +584,20 @@ export function EdicaoAvancadaTypingLabModal({
     })
 
     setImportRows(parsed)
-    toast.info(`${parsed.length} linhas validadas com sucesso!`)
+    toast({
+      title: 'Validação Concluída',
+      description: `${parsed.length} linhas validadas com sucesso!`,
+    })
   }
 
   const handleApplyImport = () => {
     const validRows = importRows.filter((r) => r.status !== 'error')
     if (validRows.length === 0) {
-      toast.error('Nenhuma linha válida encontrada para importar.')
+      toast({
+        title: 'Atenção',
+        description: 'Nenhuma linha válida encontrada para importar.',
+        variant: 'destructive',
+      })
       return
     }
 
@@ -596,9 +618,10 @@ export function EdicaoAvancadaTypingLabModal({
       lessons_override: [...prev.lessons_override, ...newLessons],
     }))
 
-    toast.success(
-      `${newLessons.length} novas lições foram anexadas à aba Lições & Conteúdo! Clique em Salvar para persistir.`,
-    )
+    toast({
+      title: 'Importação Anexada',
+      description: `${newLessons.length} novas lições foram anexadas à aba Lições & Conteúdo! Clique em Salvar para persistir.`,
+    })
     setImportRows([])
     setImportRawText('')
     setActiveTab('licoes')
@@ -620,9 +643,12 @@ export function EdicaoAvancadaTypingLabModal({
         playbook: activate,
       },
     }))
-    toast.info(
-      activate ? 'Todos os módulos foram ativados!' : 'Todos os módulos foram desativados.',
-    )
+    toast({
+      title: 'Módulos',
+      description: activate
+        ? 'Todos os módulos foram ativados!'
+        : 'Todos os módulos foram desativados.',
+    })
   }
 
   return (

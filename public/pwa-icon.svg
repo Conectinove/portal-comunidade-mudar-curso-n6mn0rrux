@@ -2,12 +2,12 @@
   <!-- Fundo violeta oficial #6B03ED com cantos arredondados PWA -->
   <rect width="512" height="512" rx="112" fill="#6B03ED" />
 
-  <!-- Traço M branco arredondado da nova marca -->
+  <!-- Traço M branco arredondado da marca oficial MudarCurso -->
   <path
     d="M 120 376 L 120 160 L 256 304 L 392 160 L 392 376"
     fill="none"
     stroke="#FFFFFF"
-    stroke-width="88"
+    stroke-width="80"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
@@ -18,7 +18,7 @@
     <circle cx="0" cy="0" r="45" fill="none" stroke="#FFFFFF" stroke-width="12" />
     <!-- 3 pessoas da comunidade -->
     <circle cx="-18" cy="2" r="11" fill="#FFFFFF" />
-    <circle cx="0" cy="-12" r="11" fill="#FFFFFF" />
+    <circle cx="0" cy="-14" r="11" fill="#FFFFFF" />
     <circle cx="18" cy="2" r="11" fill="#FFFFFF" />
   </g>
 </svg>

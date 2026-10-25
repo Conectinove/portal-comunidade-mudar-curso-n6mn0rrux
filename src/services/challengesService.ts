@@ -163,9 +163,26 @@ export async function listActiveChallenges(userId?: string): Promise<ChallengeWi
       if (userMetrics) {
         let metricVal = 0
         switch (ch.type) {
-          case 'digitacao':
-            metricVal = userMetrics.typingSessionsCount
+          case 'digitacao': {
+            const unitLower = (ch.unit_label || '').toLowerCase()
+            const titleLower = ch.title.toLowerCase()
+            if (
+              titleLower.includes('maratona de precis') ||
+              unitLower.includes('≥95%') ||
+              unitLower.includes('>=95%')
+            ) {
+              metricVal = userMetrics.typingGte95Count
+            } else if (titleLower.includes('foco') || unitLower.includes('minuto')) {
+              metricVal = userMetrics.typingMinutesToday
+            } else if (titleLower.includes('consistência') || unitLower.includes('dias seguidos')) {
+              metricVal = userMetrics.streakDays
+            } else if (titleLower.includes('sprint') || unitLower.includes('dias praticados')) {
+              metricVal = userMetrics.typingDaysCount
+            } else {
+              metricVal = userMetrics.typingSessionsCount
+            }
             break
+          }
           case 'streak':
             metricVal = userMetrics.streakDays
             break
@@ -207,16 +224,21 @@ export async function listActiveChallenges(userId?: string): Promise<ChallengeWi
  */
 async function fetchUserMetricsForChallenges(userId: string) {
   try {
-    const [userRes, typingRes, attRes, quizRes, postsRes, commentsRes] = await Promise.allSettled([
-      pb.collection('users').getOne(userId, { fields: 'streak' }),
-      pb.collection('typing_sessions').getList(1, 1, { filter: `user = "${userId}"` }),
-      pb.collection('attendance_records').getList(1, 1, {
-        filter: `user = "${userId}" && (status = "present" || status = "late")`,
-      }),
-      pb.collection('quiz_attempts').getList(1, 1, { filter: `user = "${userId}"` }),
-      pb.collection('posts').getList(1, 1, { filter: `author = "${userId}"` }),
-      pb.collection('post_comments').getList(1, 1, { filter: `author = "${userId}"` }),
-    ])
+    const [userRes, typingRes, attRes, quizRes, postsRes, commentsRes, typingAllRes] =
+      await Promise.allSettled([
+        pb.collection('users').getOne(userId, { fields: 'streak' }),
+        pb.collection('typing_sessions').getList(1, 1, { filter: `user = "${userId}"` }),
+        pb.collection('attendance_records').getList(1, 1, {
+          filter: `user = "${userId}" && (status = "present" || status = "late")`,
+        }),
+        pb.collection('quiz_attempts').getList(1, 1, { filter: `user = "${userId}"` }),
+        pb.collection('posts').getList(1, 1, { filter: `author = "${userId}"` }),
+        pb.collection('post_comments').getList(1, 1, { filter: `author = "${userId}"` }),
+        pb.collection('typing_sessions').getFullList({
+          filter: `user = "${userId}"`,
+          fields: 'id,accuracy,duration_seconds,created',
+        }),
+      ])
 
     const streakDays =
       userRes.status === 'fulfilled' ? Number((userRes.value as any)?.streak || 0) : 0
@@ -226,9 +248,30 @@ async function fetchUserMetricsForChallenges(userId: string) {
     const postsCount = postsRes.status === 'fulfilled' ? postsRes.value.totalItems : 0
     const commentsCount = commentsRes.status === 'fulfilled' ? commentsRes.value.totalItems : 0
 
+    // Métricas avançadas de digitação para desafios específicos
+    let typingGte95Count = 0
+    let typingMinutesToday = 0
+    const typingDaysSet = new Set<string>()
+    const todayPrefix = new Date().toISOString().slice(0, 10)
+
+    if (typingAllRes.status === 'fulfilled' && Array.isArray(typingAllRes.value)) {
+      typingAllRes.value.forEach((s: any) => {
+        if (Number(s.accuracy || 0) >= 95) typingGte95Count++
+        const dateStr = (s.created || '').slice(0, 10)
+        if (dateStr) typingDaysSet.add(dateStr)
+        if (dateStr === todayPrefix) {
+          typingMinutesToday += Number(s.duration_seconds || 0)
+        }
+      })
+    }
+    typingMinutesToday = Math.round(typingMinutesToday / 60)
+
     return {
       streakDays,
       typingSessionsCount,
+      typingGte95Count,
+      typingMinutesToday,
+      typingDaysCount: typingDaysSet.size,
       attendancesCount,
       quizzesCount,
       feedCount: postsCount + commentsCount,
@@ -272,17 +315,88 @@ export async function evaluateTypingChallenges(sessionData: {
 
     if (challenges.length === 0) return { completedCount: 0, newXpEarned: 0, completedTitles: [] }
 
-    // 2. Total de sessões do usuário para desafios cumulativos
+    // 2. Coletar histórico de sessões do usuário para avaliar metas cumulativas e temporais
     let totalSessionsCount = 1
+    let sessionsGte95Count = accuracy >= 95 ? 1 : 0
+    let minutesToday = Math.round(durationSeconds / 60)
+    let distinctDaysSet = new Set<string>()
+    let consecutiveDaysCount = 1
+
     try {
-      const allSess = await pb.collection('typing_sessions').getList(1, 1, {
+      const userSessions = await pb.collection('typing_sessions').getFullList({
         filter: `user = "${userId}"`,
+        sort: '-created',
+        fields: 'id,wpm,accuracy,duration_seconds,created',
         requestKey: null,
       })
-      totalSessionsCount = Math.max(1, allSess.totalItems)
+
+      if (userSessions.length > 0) {
+        totalSessionsCount = Math.max(totalSessionsCount, userSessions.length)
+
+        // Contagem de sessões com >= 95% de precisão
+        const historicalGte95 = userSessions.filter(
+          (s: any) => Number(s.accuracy || 0) >= 95,
+        ).length
+        sessionsGte95Count = Math.max(sessionsGte95Count, historicalGte95)
+
+        // Minutos acumulados hoje (UTC / data local do navegador)
+        const todayPrefix = new Date().toISOString().slice(0, 10)
+        let totalSecondsToday = 0
+        userSessions.forEach((s: any) => {
+          const sDate = (s.created || '').slice(0, 10)
+          if (sDate) distinctDaysSet.add(sDate)
+          if (sDate === todayPrefix) {
+            totalSecondsToday += Number(s.duration_seconds || 0)
+          }
+        })
+        distinctDaysSet.add(todayPrefix)
+        minutesToday = Math.max(minutesToday, Math.round(totalSecondsToday / 60))
+
+        // Dias consecutivos praticando (streak de digitação)
+        const sortedDatesDesc = Array.from(distinctDaysSet).sort().reverse()
+        if (sortedDatesDesc.length > 0) {
+          let streak = 0
+          let checkDate = new Date()
+          for (let i = 0; i < sortedDatesDesc.length; i++) {
+            const expectedStr = checkDate.toISOString().slice(0, 10)
+            if (sortedDatesDesc.includes(expectedStr)) {
+              streak++
+              checkDate.setDate(checkDate.getDate() - 1)
+            } else if (i === 0) {
+              // Se hoje ainda não salvou ou caiu ontem
+              checkDate.setDate(checkDate.getDate() - 1)
+              const yesterdayStr = checkDate.toISOString().slice(0, 10)
+              if (sortedDatesDesc.includes(yesterdayStr)) {
+                streak++
+                checkDate.setDate(checkDate.getDate() - 1)
+              } else {
+                break
+              }
+            } else {
+              break
+            }
+          }
+          consecutiveDaysCount = Math.max(1, streak)
+        }
+      }
     } catch {
       /* ignore */
     }
+
+    // Também consideramos streak geral da conta se disponível
+    try {
+      const userRec = await pb
+        .collection('users')
+        .getOne(userId, { fields: 'streak', requestKey: null })
+      const uStreak = Number((userRec as any)?.streak || 0)
+      if (uStreak > consecutiveDaysCount) {
+        consecutiveDaysCount = uStreak
+      }
+    } catch {
+      /* ignore */
+    }
+
+    const totalDistinctDaysCount = Math.max(1, distinctDaysSet.size)
 
     for (const ch of challenges) {
       let isCompletedNow = false
@@ -291,17 +405,73 @@ export async function evaluateTypingChallenges(sessionData: {
       const unit = (ch.unit_label || '').toLowerCase()
       const titleLower = ch.title.toLowerCase()
 
-      // Regras dos 3 desafios de digitação semeados:
-      // 1) Velocista 45+ WPM: WPM >= 45 (e precisão >= 90%)
-      // 2) Maratona do Teclado: 10 Treinos: totalSessionsCount >= 10
-      // 3) Mira Impecável: 98% Precisão: precisão >= 98% (sessão com ao menos 30s)
-      if (titleLower.includes('velocista') || unit.includes('wpm')) {
+      // 1) Zero Erros (100% de precisão e sessão relevante)
+      if (titleLower.includes('zero erro') || titleLower.includes('100%')) {
+        calculatedProgress =
+          accuracy >= 100 && (durationSeconds >= 20 || sessionData.wpm >= 15)
+            ? 100
+            : Math.min(ch.target_value, Math.round(accuracy))
+        if (accuracy >= 100 && (durationSeconds >= 20 || sessionData.wpm >= 15)) {
+          isCompletedNow = true
+        }
+      }
+      // 2) Foguete 80+ WPM
+      else if (
+        titleLower.includes('foguete') ||
+        (titleLower.includes('80+') && unit.includes('wpm'))
+      ) {
         calculatedProgress = Math.min(ch.target_value, Math.round(wpm))
         if (wpm >= ch.target_value && accuracy >= 90) {
           isCompletedNow = true
         }
-      } else if (
+      }
+      // 3) Velocista 45+ WPM
+      else if (titleLower.includes('velocista') || unit.includes('wpm')) {
+        calculatedProgress = Math.min(ch.target_value, Math.round(wpm))
+        if (wpm >= ch.target_value && accuracy >= 90) {
+          isCompletedNow = true
+        }
+      }
+      // 4) Maratona de Precisão (sessões com >= 95% de precisão)
+      else if (
+        titleLower.includes('maratona de precis') ||
+        unit.includes('≥95%') ||
+        unit.includes('>=95%')
+      ) {
+        calculatedProgress = Math.min(ch.target_value, sessionsGte95Count)
+        if (sessionsGte95Count >= ch.target_value) {
+          isCompletedNow = true
+        }
+      }
+      // 5) Maratona de Foco (minutos acumulados em um dia)
+      else if (titleLower.includes('foco') || unit.includes('minuto')) {
+        calculatedProgress = Math.min(ch.target_value, minutesToday)
+        if (minutesToday >= ch.target_value) {
+          isCompletedNow = true
+        }
+      }
+      // 6) Consistência de Aço (dias seguidos praticando)
+      else if (
+        titleLower.includes('consistência') ||
+        titleLower.includes('dias seguidos') ||
+        unit.includes('dias seguidos')
+      ) {
+        calculatedProgress = Math.min(ch.target_value, consecutiveDaysCount)
+        if (consecutiveDaysCount >= ch.target_value) {
+          isCompletedNow = true
+        }
+      }
+      // 7) Sprint 30 dias / dias praticados
+      else if (titleLower.includes('sprint') || unit.includes('dias praticados')) {
+        calculatedProgress = Math.min(ch.target_value, totalDistinctDaysCount)
+        if (totalDistinctDaysCount >= ch.target_value) {
+          isCompletedNow = true
+        }
+      }
+      // 8) Maratonista 25 Treinos / Maratona do Teclado 10 Treinos / Sessões acumuladas
+      else if (
         titleLower.includes('maratona') ||
+        titleLower.includes('maratonista') ||
         unit.includes('treino') ||
         unit.includes('sess')
       ) {
@@ -309,7 +479,9 @@ export async function evaluateTypingChallenges(sessionData: {
         if (totalSessionsCount >= ch.target_value) {
           isCompletedNow = true
         }
-      } else if (titleLower.includes('mira') || unit.includes('precis') || unit.includes('%')) {
+      }
+      // 9) Mira Impecável (98% precisão em uma sessão)
+      else if (titleLower.includes('mira') || unit.includes('precis') || unit.includes('%')) {
         calculatedProgress = Math.min(ch.target_value, Math.round(accuracy))
         if (accuracy >= ch.target_value && (durationSeconds >= 25 || durationSeconds === 0)) {
           isCompletedNow = true

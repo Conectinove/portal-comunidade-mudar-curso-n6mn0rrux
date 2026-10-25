@@ -94,7 +94,11 @@ export function GestaoPremiosTab() {
       setRewards(data)
     } catch (err) {
       console.error('Erro ao carregar prêmios:', err)
-      toast.error('Não foi possível carregar o catálogo de recompensas.')
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível carregar o catálogo de recompensas.',
+        variant: 'destructive',
+      })
     } finally {
       setLoadingRewards(false)
     }
@@ -108,7 +112,11 @@ export function GestaoPremiosTab() {
       setRedemptions(data)
     } catch (err) {
       console.error('Erro ao carregar resgates:', err)
-      toast.error('Não foi possível carregar a lista de pedidos de resgate.')
+      toast({
+        title: 'Erro',
+        description: 'Não foi possível carregar a lista de pedidos de resgate.',
+        variant: 'destructive',
+      })
     } finally {
       setLoadingRedemptions(false)
     }
@@ -159,17 +167,25 @@ export function GestaoPremiosTab() {
   // Salvar Prêmio no Catálogo
   const handleSaveReward = async () => {
     if (!form.name.trim()) {
-      toast.error('Informe o nome da recompensa.')
+      toast({
+        title: 'Atenção',
+        description: 'Informe o nome da recompensa.',
+        variant: 'destructive',
+      })
       return
     }
     if (form.xp_cost <= 0) {
-      toast.error('O custo em XP deve ser maior que zero.')
+      toast({
+        title: 'Atenção',
+        description: 'O custo em XP deve ser maior que zero.',
+        variant: 'destructive',
+      })
       return
     }
 
     try {
       setSavingReward(true)
-      const payload: Partial<RewardRecord> = {
+      const payload = {
         name: form.name.trim(),
         description: form.description.trim(),
         xp_cost: Number(form.xp_cost),
@@ -180,16 +196,20 @@ export function GestaoPremiosTab() {
 
       if (editingRewardId) {
         await updateReward(editingRewardId, payload)
-        toast.success('Prêmio atualizado com sucesso!')
+        toast({ title: 'Sucesso', description: 'Prêmio atualizado com sucesso!' })
       } else {
         await createReward(payload)
-        toast.success('Novo prêmio cadastrado no catálogo!')
+        toast({ title: 'Sucesso', description: 'Novo prêmio cadastrado no catálogo!' })
       }
       setModalOpen(false)
       await loadRewardsData()
     } catch (err) {
       console.error('Erro ao salvar recompensa:', err)
-      toast.error('Erro ao salvar prêmio. Verifique os dados e tente novamente.')
+      toast({
+        title: 'Erro',
+        description: 'Erro ao salvar prêmio. Verifique os dados e tente novamente.',
+        variant: 'destructive',
+      })
     } finally {
       setSavingReward(false)
     }
@@ -199,10 +219,17 @@ export function GestaoPremiosTab() {
   const handleToggleRewardActive = async (rw: RewardRecord) => {
     try {
       await updateReward(rw.id, { active: !rw.active })
-      toast.success(`Prêmio ${rw.active ? 'desativado' : 'ativado'} com sucesso!`)
+      toast({
+        title: 'Status Atualizado',
+        description: `Prêmio ${rw.active ? 'desativado' : 'ativado'} com sucesso!`,
+      })
       await loadRewardsData()
     } catch {
-      toast.error('Erro ao atualizar status do prêmio.')
+      toast({
+        title: 'Erro',
+        description: 'Erro ao atualizar status do prêmio.',
+        variant: 'destructive',
+      })
     }
   }
 
@@ -211,10 +238,10 @@ export function GestaoPremiosTab() {
     if (!window.confirm(`Excluir o prêmio "${rw.name}" do catálogo?`)) return
     try {
       await deleteReward(rw.id)
-      toast.success('Prêmio removido do catálogo.')
+      toast({ title: 'Prêmio Removido', description: 'Prêmio removido do catálogo com sucesso.' })
       await loadRewardsData()
     } catch {
-      toast.error('Erro ao excluir o prêmio.')
+      toast({ title: 'Erro', description: 'Erro ao excluir o prêmio.', variant: 'destructive' })
     }
   }
 
@@ -235,17 +262,19 @@ export function GestaoPremiosTab() {
     setActionLoadingId(redemption.id)
     try {
       await updateRedemptionStatus(redemption.id, newStatus)
-      toast.success(
-        newStatus === 'concluido'
-          ? 'Resgate marcado como entregue com sucesso!'
-          : newStatus === 'cancelado'
-            ? 'Resgate cancelado e XP devolvido ao aluno!'
-            : 'Status do resgate atualizado para pendente.',
-      )
+      toast({
+        title: 'Status Atualizado',
+        description:
+          newStatus === 'concluido'
+            ? 'Resgate marcado como entregue com sucesso!'
+            : newStatus === 'cancelado'
+              ? 'Resgate cancelado e XP devolvido ao aluno!'
+              : 'Status do resgate atualizado para pendente.',
+      })
       await loadRedemptionsData()
     } catch (err) {
       console.error('Erro ao atualizar status do resgate:', err)
-      toast.error('Erro ao atualizar resgate.')
+      toast({ title: 'Erro', description: 'Erro ao atualizar resgate.', variant: 'destructive' })
     } finally {
       setActionLoadingId(null)
     }
