@@ -17,6 +17,7 @@ import {
   ArrowRight,
   ExternalLink,
   Download,
+  TrendingUp,
   Calendar,
   CheckCircle2,
   Compass,
@@ -70,9 +71,16 @@ import {
 } from '@/services/studentPortal'
 import StudentJourneyTab from '@/components/student/StudentJourneyTab'
 import { StudentPerformanceDashboard } from '@/components/student/StudentPerformanceDashboard'
+import { StudentGeneralProgressSection } from '@/components/student/StudentGeneralProgressSection'
 
 const SIDEBAR_ITEMS = [
   { id: 'sala-do-aluno', label: 'Sala do aluno', icon: Layers, path: '/aluno', active: true },
+  {
+    id: 'progresso-geral',
+    label: 'Progresso Geral',
+    icon: TrendingUp,
+    path: '/aluno?tab=progresso-geral',
+  },
   { id: 'jornada', label: 'Minha Jornada', icon: Compass, path: '/aluno?tab=jornada' },
   { id: 'playbook', label: 'Playbook', icon: BookOpen, path: '/aluno/playbook' },
   { id: 'trilhas', label: 'Trilhas', icon: Layers, path: '/comunidade/sala-de-aula?tab=trilhas' },
@@ -489,6 +497,7 @@ export default function StudentPortal() {
         <div className="mt-6 flex border-b border-violet-100 dark:border-zinc-800 gap-6 overflow-x-auto">
           {[
             { id: 'sala-do-aluno', label: 'Sala do aluno' },
+            { id: 'progresso-geral', label: 'Progresso Geral' },
             { id: 'desempenho', label: 'Meu Desempenho' },
             { id: 'jornada', label: 'Minha Jornada' },
             { id: 'playbook', label: 'Playbook' },
@@ -510,7 +519,15 @@ export default function StudentPortal() {
         </div>
 
         {/* CONTEÚDO DA ABA SELECIONADA */}
-        {currentTab === 'desempenho' ? (
+        {currentTab === 'progresso-geral' ? (
+          <div className="mt-8">
+            <StudentGeneralProgressSection
+              studentId={user?.id}
+              studentName={user?.name}
+              studentEmail={user?.email}
+            />
+          </div>
+        ) : currentTab === 'desempenho' ? (
           <div className="mt-8">
             <StudentPerformanceDashboard />
           </div>

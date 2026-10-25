@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import {
   Calendar,
   Download,
   Info,
   ArrowRight,
-  TrendingUp,
   FileText,
   Clock,
   Users,
@@ -15,9 +14,14 @@ import {
   RotateCcw,
   Sparkles,
   Zap,
+  Save,
+  RefreshCw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -25,18 +29,55 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { CentralBeehiivLayout } from '@/components/central/CentralBeehiivLayout'
+import { EdicaoAvancadaCentralModal } from '@/components/central/EdicaoAvancadaCentralModal'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import { AccessDenied } from '@/components/common/AccessDenied'
-import {
-  listCentralPosts,
-  getLatestCentralPost,
-  type CentralPost,
-} from '@/services/centralNewsletterService'
+import { listCentralPosts, type CentralPost } from '@/services/centralNewsletterService'
 import { listCentralAdOffers, type CentralAdOffer } from '@/services/centralAdNetworkService'
+import {
+  getCentralSettings,
+  saveAllCentralSettings,
+  saveAppSetting,
+  type CentralSettings,
+  DEFAULT_CENTRAL_SETTINGS,
+} from '@/services/centralSettingsService'
+import {
+  getCentralCustomizationConfig,
+  type CentralCustomizationConfig,
+} from '@/services/centralCustomizationService'
 import pb from '@/lib/pocketbase/client'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+
+interface ToggleRowProps {
+  label: string
+  description?: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  disabled?: boolean
+}
+
+function ToggleRow({ label, description, checked, onChange, disabled }: ToggleRowProps) {
+  return (
+    <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-2xs flex items-start justify-between gap-4">
+      <div className="space-y-1">
+        <label className="text-sm font-black text-foreground">{label}</label>
+        {description && (
+          <p className="text-xs text-muted-foreground leading-relaxed">{description}</p>
+        )}
+      </div>
+      <Switch
+        checked={checked}
+        onCheckedChange={onChange}
+        disabled={disabled}
+        className="data-[state=checked]:bg-violet-600 shrink-0 mt-1"
+      />
+    </div>
+  )
+}
 
 export default function CentralDashboard() {
   const { user } = useAuth()
@@ -49,6 +90,26 @@ export default function CentralDashboard() {
   const [posts, setPosts] = useState<CentralPost[]>([])
   const [latestPost, setLatestPost] = useState<CentralPost | null>(null)
   const [offers, setOffers] = useState<CentralAdOffer[]>([])
+
+  // Configurações persistidas (CentralSettings via app_settings)
+  const [settings, setSettings] = useState<CentralSettings>(DEFAULT_CENTRAL_SETTINGS)
+  const [savingKey, setSavingKey] = useState<string | null>(null)
+  const [savingTab, setSavingTab] = useState<string | null>(null)
+
+  // Personalização avançada (Edição Avançada — Admin Master)
+  const [customization, setCustomization] = useState<CentralCustomizationConfig | null>(null)
+  const [advancedEditOpen, setAdvancedEditOpen] = useState(false)
+
+  // Campanha de Reengajamento (Boletim Automático — módulo de reengajamento)
+  const [reengagementTitle, setReengagementTitle] = useState('')
+  const [reengagementChannel, setReengagementChannel] = useState('email')
+  const [savingCampaign, setSavingCampaign] = useState(false)
+  const [reengagementCampaigns, setReengagementCampaigns] = useState<
+    { id: string; title: string; channel: string; created_at: string }[]
+  >([])
+
+  // Aba de configurações aberta (só Admin Master vê o botão de Configurações)
+  const [activeSettingsTab, setActiveSettingsTab] = useState('geral')
 
   useEffect(() => {
     let isMounted = true
@@ -80,6 +141,41 @@ export default function CentralDashboard() {
         if (isMounted) {
           setOffers(offersData)
         }
+
+        // 4. Configurações persistidas da Central (todas as abas)
+        try {
+          const centralSettings = await getCentralSettings()
+          if (isMounted) setSettings(centralSettings)
+        } catch (err) {
+          console.warn('Erro ao carregar configurações da Central:', err)
+        }
+
+        // 5. Customização avançada (abas/seções/textos)
+        try {
+          const cfg = await getCentralCustomizationConfig()
+          if (isMounted) setCustomization(cfg)
+        } catch (err) {
+          console.warn('Erro ao carregar customização da Central:', err)
+        }
+
+        // 6. Campanhas de reengajamento existentes (boletim_reengagement_campaigns)
+        try {
+          const campaignsRes = await pb
+            .collection('boletim_reengagement_campaigns')
+            .getList(1, 20, { sort: '-created', requestKey: null })
+          if (isMounted) {
+            setReengagementCampaigns(
+              campaignsRes.items.map((c) => ({
+                id: c.id,
+                title: c.title,
+                channel: c.channel,
+                created_at: c.created,
+              })),
+            )
+          }
+        } catch (err) {
+          console.warn('Erro ao carregar campanhas de reengajamento:', err)
+        }
       } catch (err) {
         console.error('Erro ao carregar Painel da Central:', err)
         toast.error('Erro ao buscar métricas da publicação.')
@@ -92,6 +188,72 @@ export default function CentralDashboard() {
       isMounted = false
     }
   }, [])
+
+  // Salvar uma chave individual (toggle) — persiste na app_settings via serviço
+  const handleSaveKey = async (key: keyof CentralSettings, value: unknown, label: string) => {
+    try {
+      setSavingKey(String(key))
+      setSettings((prev) => ({ ...prev, [key]: value }) as CentralSettings)
+      await saveAppSetting(key, value, `Configuração ${label} da Central`)
+      toast.success('Configuração salva', { description: label })
+    } catch (err) {
+      console.error(`Erro ao salvar ${key}:`, err)
+      toast.error('Erro ao salvar configuração no banco.')
+    } finally {
+      setSavingKey(null)
+    }
+  }
+
+  // Criar Campanha de Reengajamento (persistência real no PocketBase)
+  const handleSaveCampaign = async () => {
+    if (!reengagementTitle.trim()) return
+    try {
+      setSavingCampaign(true)
+      const created = await pb.collection('boletim_reengagement_campaigns').create({
+        title: reengagementTitle.trim(),
+        channel: reengagementChannel,
+        active: true,
+        created_by: user?.id || '',
+      })
+      setReengagementCampaigns((prev) => [
+        {
+          id: created.id,
+          title: created.title,
+          channel: created.channel,
+          created_at: created.created,
+        },
+        ...prev,
+      ])
+      toast.success('Configuração salva', {
+        description: `Campanha "${created.title}" criada com sucesso.`,
+      })
+      setReengagementTitle('')
+    } catch (err) {
+      console.error('Erro ao criar campanha de reengajamento:', err)
+      toast.error('Erro ao criar campanha no banco.')
+    } finally {
+      setSavingCampaign(false)
+    }
+  }
+
+  // Salvar o conjunto de chaves de uma aba inteira
+  const handleSaveTab = async (tabId: string, keys: (keyof CentralSettings)[]) => {
+    try {
+      setSavingTab(tabId)
+      const subset: Record<string, unknown> = {}
+      keys.forEach((k) => {
+        subset[k] = settings[k]
+      })
+      const merged = await saveAllCentralSettings(subset as Partial<CentralSettings>)
+      setSettings(merged)
+      toast.success('Configuração salva', { description: 'Alterações da aba persistidas.' })
+    } catch (err) {
+      console.error('Erro ao salvar aba:', err)
+      toast.error('Erro ao persistir alterações no banco.')
+    } finally {
+      setSavingTab(null)
+    }
+  }
 
   if (!permissions.isAdminMaster) {
     return (
@@ -114,10 +276,12 @@ export default function CentralDashboard() {
   const clickRateDisplay = latestPost?.click_rate !== undefined ? `${latestPost.click_rate}%` : '0%'
   const earningsDisplay = '$ 0,00'
 
+  const visibleTabs = (customization?.tabs || []).filter((t) => t.visible)
+
   return (
     <CentralBeehiivLayout activeItem="painel" totalSubscribersCount={totalSubscribers}>
       <div className="p-4 sm:p-8 max-w-[1240px] mx-auto space-y-6 animate-in fade-in duration-300">
-        {/* Cabeçalho da página (Captura 3): Olá Donna 👋 + Seletor de período */}
+        {/* Cabeçalho da página (Captura 3): Olá Donna 👋 + Ações rápidas */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-0.5">
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground flex items-center gap-2">
@@ -156,6 +320,33 @@ export default function CentralDashboard() {
             </Select>
           </div>
         </div>
+
+        {/* Botão Edição Avançada (só Admin Master, padrão Playbook/Trilhas) */}
+        {permissions.isAdminMaster && (
+          <div className="rounded-2xl border border-violet-200 dark:border-violet-900/50 bg-gradient-to-br from-violet-50/60 via-card to-pink-50/40 dark:from-violet-950/20 dark:to-pink-950/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 text-xs font-black text-foreground">
+                <Sparkles className="h-4 w-4 text-violet-600" />
+                <span>Personalização Avançada da Central</span>
+                <Badge className="bg-violet-600 text-white text-[10px] font-black px-2 py-0 border-0">
+                  Admin Master
+                </Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Renomeie, oculte e reordene abas e seções, além de editar os textos oficiais
+                disparados nos boletins. Alterações valem para toda a plataforma.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => setAdvancedEditOpen(true)}
+              className="rounded-xl text-xs font-black bg-violet-600 hover:bg-violet-700 text-white shadow-xs gap-1.5 self-start sm:self-auto"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Edição Avançada
+            </Button>
+          </div>
+        )}
 
         {/* 4 Cards de Métricas Principais (Captura 3) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -201,6 +392,828 @@ export default function CentralDashboard() {
               {earningsDisplay}
             </div>
           </div>
+        </div>
+
+        {/* ================================================================ */}
+        {/* PAINEL DE CONFIGURAÇÕES DA CENTRAL — 7 ABAS COM PERSISTÊNCIA */}
+        {/* ================================================================ */}
+        <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-6 shadow-2xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
+            <div>
+              <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-violet-600 animate-pulse" />
+                Configurações da Publicação
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Controle os módulos, gatilhos de boletim, notificações e critérios pedagógicos —
+                cada alteração é salva no banco.
+              </p>
+            </div>
+            <Badge
+              variant="outline"
+              className="bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800 text-[11px] font-black self-start sm:self-auto"
+            >
+              Persistência Real · PocketBase
+            </Badge>
+          </div>
+
+          <Tabs value={activeSettingsTab} onValueChange={setActiveSettingsTab}>
+            <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/40 p-1 rounded-xl w-full justify-start">
+              {visibleTabs.map((tab) => (
+                <TabsTrigger
+                  key={tab.id}
+                  value={tab.id}
+                  className="rounded-lg text-[11px] font-bold px-3 py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:text-white"
+                >
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            {/* ===================== ABA 1: GERAL ===================== */}
+            <TabsContent value="geral" className="space-y-4 pt-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-foreground">Informações Gerais</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Nome, descrição, idioma e fuso horário da publicação.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    handleSaveTab('geral', [
+                      'central_publication_name',
+                      'central_publication_description',
+                      'central_language',
+                      'central_timezone',
+                      'central_signup_button_text',
+                    ])
+                  }
+                  disabled={savingTab === 'geral'}
+                  className="rounded-xl text-xs font-bold gap-1 self-start sm:self-auto"
+                >
+                  {savingTab === 'geral' ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Salvar Aba
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-2">
+                  <label className="text-xs font-black text-foreground">Nome da publicação</label>
+                  <Input
+                    value={settings.central_publication_name}
+                    onChange={(e) =>
+                      setSettings({ ...settings, central_publication_name: e.target.value })
+                    }
+                    className="h-10 rounded-xl text-xs"
+                    placeholder="MudarCurso.com.br"
+                  />
+                </div>
+                <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-2">
+                  <label className="text-xs font-black text-foreground">
+                    Texto do botão de inscrição
+                  </label>
+                  <Input
+                    value={settings.central_signup_button_text}
+                    onChange={(e) =>
+                      setSettings({ ...settings, central_signup_button_text: e.target.value })
+                    }
+                    className="h-10 rounded-xl text-xs"
+                    placeholder="Inscreva-me Grátis"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-2">
+                <label className="text-xs font-black text-foreground">Descrição resumida</label>
+                <Textarea
+                  rows={3}
+                  value={settings.central_publication_description}
+                  onChange={(e) =>
+                    setSettings({ ...settings, central_publication_description: e.target.value })
+                  }
+                  className="rounded-xl text-xs"
+                  placeholder="Descubra como viver uma vida com propósito..."
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-2">
+                  <label className="text-xs font-black text-foreground">Idioma padrão</label>
+                  <Select
+                    value={settings.central_language}
+                    onValueChange={(val) => setSettings({ ...settings, central_language: val })}
+                  >
+                    <SelectTrigger className="h-10 rounded-xl bg-background text-xs font-bold">
+                      <SelectValue placeholder="Selecione o idioma" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Português">Português</SelectItem>
+                      <SelectItem value="Inglês">Inglês</SelectItem>
+                      <SelectItem value="Espanhol">Espanhol</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-2">
+                  <label className="text-xs font-black text-foreground">Fuso horário padrão</label>
+                  <Select
+                    value={settings.central_timezone}
+                    onValueChange={(val) => setSettings({ ...settings, central_timezone: val })}
+                  >
+                    <SelectTrigger className="h-10 rounded-xl bg-background text-xs font-bold">
+                      <SelectValue placeholder="Selecione o fuso" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Brasília">Brasília (GMT-3)</SelectItem>
+                      <SelectItem value="Manaus">Manaus (GMT-4)</SelectItem>
+                      <SelectItem value="Fernando de Noronha">
+                        Fernando de Noronha (GMT-2)
+                      </SelectItem>
+                      <SelectItem value="Lisboa">Lisboa (GMT+0)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Acesso e Políticas de Conteúdo */}
+              <div className="rounded-2xl border border-violet-200 dark:border-violet-900/50 bg-violet-50/30 dark:bg-violet-950/10 p-4 space-y-3">
+                <h4 className="text-xs font-black text-violet-800 dark:text-violet-300">
+                  Acesso e Políticas de Conteúdo
+                </h4>
+                <ToggleRow
+                  label="Publicação privada"
+                  description="Restringe o acesso ao conteúdo a leitores autorizados e remove os formulários de inscrição."
+                  checked={settings.central_private_publication}
+                  onChange={(checked) =>
+                    void handleSaveKey('central_private_publication', checked, 'Publicação privada')
+                  }
+                />
+                <ToggleRow
+                  label="Exigir aprovação do assinante"
+                  description="Habilita análise e aprovação de solicitações de assinatura na página de assinantes."
+                  checked={settings.central_require_approval}
+                  onChange={(checked) =>
+                    void handleSaveKey(
+                      'central_require_approval',
+                      checked,
+                      'Exigir aprovação do assinante',
+                    )
+                  }
+                />
+                <ToggleRow
+                  label="Fluxo de retenção de assinaturas"
+                  description="Permite que assinantes pausem assinaturas em vez de cancelar por completo."
+                  checked={settings.central_retention_flow_enabled}
+                  onChange={(checked) =>
+                    void handleSaveKey(
+                      'central_retention_flow_enabled',
+                      checked,
+                      'Fluxo de retenção de assinaturas',
+                    )
+                  }
+                />
+                <ToggleRow
+                  label="Marca própria (Plano Pro)"
+                  description="Remove os selos 'Powered by' — recurso do plano profissional."
+                  checked={settings.central_custom_branding_enabled}
+                  disabled
+                  onChange={() => {}}
+                />
+              </div>
+
+              {/* Análise UTM */}
+              <div className="rounded-2xl border border-violet-200 dark:border-violet-900/50 bg-violet-50/30 dark:bg-violet-950/10 p-4 space-y-3">
+                <h4 className="text-xs font-black text-violet-800 dark:text-violet-300">
+                  Análise UTM & Rastreamento
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-border/80 bg-background p-3 space-y-1.5">
+                    <label className="text-[11px] font-black text-muted-foreground">
+                      Fonte UTM
+                    </label>
+                    <Input
+                      value={settings.central_utm_source}
+                      onChange={(e) =>
+                        setSettings({ ...settings, central_utm_source: e.target.value })
+                      }
+                      className="h-9 rounded-lg text-xs"
+                      placeholder="www.mudarcurso.com.br"
+                    />
+                  </div>
+                  <div className="rounded-xl border border-border/80 bg-background p-3 space-y-1.5">
+                    <label className="text-[11px] font-black text-muted-foreground">
+                      UTM Médio
+                    </label>
+                    <Input
+                      value={settings.central_utm_medium}
+                      onChange={(e) =>
+                        setSettings({ ...settings, central_utm_medium: e.target.value })
+                      }
+                      className="h-9 rounded-lg text-xs"
+                      placeholder="boletim informativo"
+                    />
+                  </div>
+                  <div className="rounded-xl border border-border/80 bg-background p-3 space-y-1.5">
+                    <label className="text-[11px] font-black text-muted-foreground">
+                      Campanha UTM
+                    </label>
+                    <Input
+                      value={settings.central_utm_campaign}
+                      onChange={(e) =>
+                        setSettings({ ...settings, central_utm_campaign: e.target.value })
+                      }
+                      className="h-9 rounded-lg text-xs"
+                      placeholder="título de exemplo"
+                    />
+                  </div>
+                </div>
+                <ToggleRow
+                  label="Etiquetagem UTM automática"
+                  description="Adiciona parâmetros UTM automaticamente aos links de e-mails e posts."
+                  checked={settings.central_utm_auto_tagging}
+                  onChange={(checked) =>
+                    void handleSaveKey(
+                      'central_utm_auto_tagging',
+                      checked,
+                      'Etiquetagem UTM automática',
+                    )
+                  }
+                />
+              </div>
+            </TabsContent>
+
+            {/* ===================== ABA 2: APARÊNCIA ===================== */}
+            <TabsContent value="aparencia" className="space-y-4 pt-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-foreground">Identidade Visual & Cores</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Logotipo, miniatura padrão e paleta violeta do portal.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    handleSaveTab('aparencia', ['central_logo_url', 'central_thumbnail_url'])
+                  }
+                  disabled={savingTab === 'aparencia'}
+                  className="rounded-xl text-xs font-bold gap-1 self-start sm:self-auto"
+                >
+                  {savingTab === 'aparencia' ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Salvar Aba
+                </Button>
+              </div>
+
+              <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-2">
+                <label className="text-xs font-black text-foreground">Logotipo da publicação</label>
+                <Input
+                  value={settings.central_logo_url}
+                  onChange={(e) => setSettings({ ...settings, central_logo_url: e.target.value })}
+                  className="h-10 rounded-xl text-xs"
+                  placeholder="https://... ou data:image/..."
+                />
+              </div>
+              <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-2">
+                <label className="text-xs font-black text-foreground">
+                  Pré-visualização de miniaturas padrão
+                </label>
+                <Input
+                  value={settings.central_thumbnail_url}
+                  onChange={(e) =>
+                    setSettings({ ...settings, central_thumbnail_url: e.target.value })
+                  }
+                  className="h-10 rounded-xl text-xs"
+                  placeholder="https://... ou data:image/..."
+                />
+              </div>
+
+              <ToggleRow
+                label="Marca própria sem selos (Plano Pro)"
+                description="Experiência sem selos 'Powered by' — disponível apenas no plano Pro."
+                checked={settings.central_custom_branding_enabled}
+                disabled
+                onChange={() => {}}
+              />
+            </TabsContent>
+
+            {/* ===================== ABA 3: BOLETIM AUTOMÁTICO ===================== */}
+            <TabsContent value="boletim" className="space-y-4 pt-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+                    Automação de Desempenho Real
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] font-black bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800"
+                    >
+                      Reengajamento
+                    </Badge>
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Gatilhos de disparo do Boletim Escolar Automático e campanhas de reengajamento.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    handleSaveTab('boletim', [
+                      'central_boletim_monthly_active',
+                      'central_boletim_100pct_active',
+                      'central_boletim_visual_model',
+                      'central_boletim_header_text',
+                      'central_boletim_opening_msg',
+                      'central_boletim_footer_text',
+                      'central_socio_page_active',
+                      'central_socio_token',
+                    ])
+                  }
+                  disabled={savingTab === 'boletim'}
+                  className="rounded-xl text-xs font-bold gap-1 self-start sm:self-auto"
+                >
+                  {savingTab === 'boletim' ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Salvar Aba
+                </Button>
+              </div>
+
+              <ToggleRow
+                label="Boletim mensal consolidado"
+                description="Dispara automaticamente, no início de cada mês, o boletim escolar consolidado de cada aluno."
+                checked={settings.central_boletim_monthly_active}
+                onChange={(checked) =>
+                  void handleSaveKey(
+                    'central_boletim_monthly_active',
+                    checked,
+                    'Boletim mensal consolidado',
+                  )
+                }
+              />
+              <ToggleRow
+                label="Boletim de conclusão 100%"
+                description="Envia um boletim especial de parabéns quando o aluno conclui 100% de um curso."
+                checked={settings.central_boletim_100pct_active}
+                onChange={(checked) =>
+                  void handleSaveKey(
+                    'central_boletim_100pct_active',
+                    checked,
+                    'Boletim de conclusão 100%',
+                  )
+                }
+              />
+              <ToggleRow
+                label="Página de resultados para sócios"
+                description="Publica a página em tempo real de desempenho para sócios e investidores (protegida por token)."
+                checked={settings.central_socio_page_active}
+                onChange={(checked) =>
+                  void handleSaveKey(
+                    'central_socio_page_active',
+                    checked,
+                    'Página de resultados para sócios',
+                  )
+                }
+              />
+
+              <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-2">
+                <label className="text-xs font-black text-foreground">
+                  Token de segurança da página de sócios
+                </label>
+                <Input
+                  value={settings.central_socio_token}
+                  onChange={(e) =>
+                    setSettings({ ...settings, central_socio_token: e.target.value })
+                  }
+                  className="h-10 rounded-xl text-xs font-mono"
+                  placeholder="mc_socio_..."
+                />
+              </div>
+
+              <div className="rounded-2xl border border-violet-200 dark:border-violet-900/50 bg-violet-50/30 dark:bg-violet-950/10 p-4 space-y-3">
+                <h4 className="text-xs font-black text-violet-800 dark:text-violet-300">
+                  Modelo Visual do Boletim
+                </h4>
+                <Select
+                  value={settings.central_boletim_visual_model}
+                  onValueChange={(val) =>
+                    void handleSaveKey(
+                      'central_boletim_visual_model',
+                      val,
+                      'Modelo visual do boletim',
+                    )
+                  }
+                >
+                  <SelectTrigger className="h-10 rounded-xl bg-background text-xs font-bold">
+                    <SelectValue placeholder="Selecione o modelo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="colorido">Colorido (gradiente violeta)</SelectItem>
+                    <SelectItem value="formal">Formal (preto e branco)</SelectItem>
+                    <SelectItem value="clean">Clean (minimalista)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-3">
+                <h4 className="text-xs font-black text-foreground">Textos Oficiais dos Boletins</h4>
+                <div className="space-y-2">
+                  <label className="text-[11px] font-black text-muted-foreground">
+                    Cabeçalho oficial
+                  </label>
+                  <Input
+                    value={settings.central_boletim_header_text}
+                    onChange={(e) =>
+                      setSettings({ ...settings, central_boletim_header_text: e.target.value })
+                    }
+                    className="h-9 rounded-xl text-xs font-black"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[11px] font-black text-muted-foreground">
+                    Mensagem de abertura
+                  </label>
+                  <Textarea
+                    rows={2}
+                    value={settings.central_boletim_opening_msg}
+                    onChange={(e) =>
+                      setSettings({ ...settings, central_boletim_opening_msg: e.target.value })
+                    }
+                    className="rounded-xl text-xs"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[11px] font-black text-muted-foreground">
+                    Rodapé institucional
+                  </label>
+                  <Input
+                    value={settings.central_boletim_footer_text}
+                    onChange={(e) =>
+                      setSettings({ ...settings, central_boletim_footer_text: e.target.value })
+                    }
+                    className="h-9 rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Campanha de Reengajamento (Frente 1b — módulo de reengajamento) */}
+              <div className="rounded-2xl border border-violet-200 dark:border-violet-900/50 bg-gradient-to-br from-violet-50/50 to-pink-50/40 dark:from-violet-950/20 dark:to-pink-950/10 p-4 space-y-3">
+                <h4 className="text-xs font-black text-violet-800 dark:text-violet-300">
+                  Criar Campanha de Reengajamento
+                </h4>
+                <p className="text-[11px] text-muted-foreground">
+                  Campanhas segmentadas por curso e canal, para resgatar alunos inativos com o
+                  relatório consolidado.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-border/80 bg-background p-3 space-y-1.5">
+                    <label className="text-[11px] font-black text-muted-foreground">
+                      Título da campanha
+                    </label>
+                    <Input
+                      value={reengagementTitle}
+                      onChange={(e) => setReengagementTitle(e.target.value)}
+                      className="h-9 rounded-lg text-xs"
+                      placeholder="Ex: Retomada de Estudos — Fevereiro"
+                    />
+                  </div>
+                  <div className="rounded-xl border border-border/80 bg-background p-3 space-y-1.5">
+                    <label className="text-[11px] font-black text-muted-foreground">
+                      Canal de disparo
+                    </label>
+                    <Select value={reengagementChannel} onValueChange={setReengagementChannel}>
+                      <SelectTrigger className="h-9 rounded-lg text-xs font-bold">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="email">E-mail transacional</SelectItem>
+                        <SelectItem value="whatsapp">WhatsApp (Suri AI)</SelectItem>
+                        <SelectItem value="ambos">E-mail + WhatsApp</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => void handleSaveCampaign()}
+                  disabled={savingCampaign || !reengagementTitle.trim()}
+                  className="rounded-xl text-xs font-black bg-violet-600 hover:bg-violet-700 text-white gap-1.5"
+                >
+                  {savingCampaign ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  Criar Campanha
+                </Button>
+
+                {/* Campanhas criadas (dados reais do banco) */}
+                {reengagementCampaigns.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-violet-200/60 dark:border-violet-900/40">
+                    <h5 className="text-[11px] font-black text-muted-foreground uppercase tracking-wide">
+                      Campanhas criadas ({reengagementCampaigns.length})
+                    </h5>
+                    {reengagementCampaigns.slice(0, 5).map((campaign) => (
+                      <div
+                        key={campaign.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-background px-3 py-2"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <span className="text-xs font-bold text-foreground truncate block">
+                            {campaign.title}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            {new Date(campaign.created_at).toLocaleDateString('pt-BR')}
+                          </span>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-black bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800 shrink-0"
+                        >
+                          {campaign.channel === 'email'
+                            ? 'E-mail'
+                            : campaign.channel === 'whatsapp'
+                              ? 'WhatsApp'
+                              : 'E-mail + WhatsApp'}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* ===================== ABA 4: MÓDULOS ===================== */}
+            <TabsContent value="modulos" className="space-y-4 pt-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-foreground">Módulos da Plataforma</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Ligue e desligue recursos em tempo real para toda a base de alunos.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    handleSaveTab('modulos', [
+                      'central_modulos_sala_aula',
+                      'central_modulos_comunidade',
+                      'central_modulos_typing_lab',
+                      'central_modulos_simulados',
+                      'central_modulos_carreiras',
+                    ])
+                  }
+                  disabled={savingTab === 'modulos'}
+                  className="rounded-xl text-xs font-bold gap-1 self-start sm:self-auto"
+                >
+                  {savingTab === 'modulos' ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Salvar Aba
+                </Button>
+              </div>
+
+              <ToggleRow
+                label="Sala de Aula EAD"
+                description="Ativa o módulo de sala de aula e aulas ao vivo."
+                checked={settings.central_modulos_sala_aula}
+                onChange={(checked) =>
+                  void handleSaveKey('central_modulos_sala_aula', checked, 'Sala de Aula EAD')
+                }
+              />
+              <ToggleRow
+                label="Comunidade e Feed social"
+                description="Ativa o feed da comunidade, posts e interações sociais."
+                checked={settings.central_modulos_comunidade}
+                onChange={(checked) =>
+                  void handleSaveKey(
+                    'central_modulos_comunidade',
+                    checked,
+                    'Comunidade e Feed social',
+                  )
+                }
+              />
+              <ToggleRow
+                label="TypingLab (Digitação Profissional)"
+                description="Ativa o laboratório prático de digitação."
+                checked={settings.central_modulos_typing_lab}
+                onChange={(checked) =>
+                  void handleSaveKey(
+                    'central_modulos_typing_lab',
+                    checked,
+                    'TypingLab (Digitação Profissional)',
+                  )
+                }
+              />
+              <ToggleRow
+                label="Simulados e Provas"
+                description="Ativa o módulo de simulados e quizzes de avaliação."
+                checked={settings.central_modulos_simulados}
+                onChange={(checked) =>
+                  void handleSaveKey('central_modulos_simulados', checked, 'Simulados e Provas')
+                }
+              />
+              <ToggleRow
+                label="Carreiras e Vagas"
+                description="Ativa o módulo de carreiras, vagas e quiz vocacional."
+                checked={settings.central_modulos_carreiras}
+                onChange={(checked) =>
+                  void handleSaveKey('central_modulos_carreiras', checked, 'Carreiras e Vagas')
+                }
+              />
+            </TabsContent>
+
+            {/* ===================== ABA 5: NOTIFICAÇÕES & WHATSAPP ===================== */}
+            <TabsContent value="notificacoes" className="space-y-4 pt-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-foreground">WhatsApp & Integrações</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Canais de disparo das notificações automáticas do portal.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    handleSaveTab('notificacoes', [
+                      'central_whatsapp_enabled',
+                      'central_email_enabled',
+                    ])
+                  }
+                  disabled={savingTab === 'notificacoes'}
+                  className="rounded-xl text-xs font-bold gap-1 self-start sm:self-auto"
+                >
+                  {savingTab === 'notificacoes' ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Salvar Aba
+                </Button>
+              </div>
+
+              <ToggleRow
+                label="WhatsApp via Suri AI"
+                description="Ativa as notificações e boletins automáticos via WhatsApp (requer webhook da Suri)."
+                checked={settings.central_whatsapp_enabled}
+                onChange={(checked) =>
+                  void handleSaveKey('central_whatsapp_enabled', checked, 'WhatsApp via Suri AI')
+                }
+              />
+              <ToggleRow
+                label="E-mail transacional"
+                description="Ativa os disparos de e-mail (boletins, notificações e relatórios)."
+                checked={settings.central_email_enabled}
+                onChange={(checked) =>
+                  void handleSaveKey('central_email_enabled', checked, 'E-mail transacional')
+                }
+              />
+            </TabsContent>
+
+            {/* ===================== ABA 6: PEDAGÓGICO ===================== */}
+            <TabsContent value="pedagogico" className="space-y-4 pt-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-foreground">
+                    Critérios Acadêmicos Globais
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Frequência mínima e notas de corte aplicadas a todos os cursos.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    handleSaveTab('pedagogico', [
+                      'central_pedagogico_presenca_minima',
+                      'central_pedagogico_nota_aprovacao',
+                    ])
+                  }
+                  disabled={savingTab === 'pedagogico'}
+                  className="rounded-xl text-xs font-bold gap-1 self-start sm:self-auto"
+                >
+                  {savingTab === 'pedagogico' ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Salvar Aba
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-2">
+                  <label className="text-xs font-black text-foreground">
+                    Frequência mínima (%)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={settings.central_pedagogico_presenca_minima}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        central_pedagogico_presenca_minima: Number(e.target.value),
+                      })
+                    }
+                    className="h-10 rounded-xl text-xs font-bold"
+                  />
+                </div>
+                <div className="rounded-2xl border border-border/80 bg-background p-4 space-y-2">
+                  <label className="text-xs font-black text-foreground">Nota mínima (%)</label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={settings.central_pedagogico_nota_aprovacao}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        central_pedagogico_nota_aprovacao: Number(e.target.value),
+                      })
+                    }
+                    className="h-10 rounded-xl text-xs font-bold"
+                  />
+                </div>
+              </div>
+            </TabsContent>
+
+            {/* ===================== ABA 7: CARREIRAS & VAGAS ===================== */}
+            <TabsContent value="carreiras" className="space-y-4 pt-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-foreground">
+                    Mural de Oportunidades & Quiz
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Visibilidade do mural de vagas e do teste vocacional.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    handleSaveTab('carreiras', [
+                      'central_carreiras_mural_publico',
+                      'central_carreiras_quiz_ativo',
+                    ])
+                  }
+                  disabled={savingTab === 'carreiras'}
+                  className="rounded-xl text-xs font-bold gap-1 self-start sm:self-auto"
+                >
+                  {savingTab === 'carreiras' ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Salvar Aba
+                </Button>
+              </div>
+
+              <ToggleRow
+                label="Mural de vagas público"
+                description="Torna o mural de oportunidades acessível para alunos e visitantes."
+                checked={settings.central_carreiras_mural_publico}
+                onChange={(checked) =>
+                  void handleSaveKey(
+                    'central_carreiras_mural_publico',
+                    checked,
+                    'Mural de vagas público',
+                  )
+                }
+              />
+              <ToggleRow
+                label="Teste Vocacional & Quiz de Carreiras"
+                description="Mantém ativo o quiz de carreiras e o teste vocacional de 101 profissões."
+                checked={settings.central_carreiras_quiz_ativo}
+                onChange={(checked) =>
+                  void handleSaveKey(
+                    'central_carreiras_quiz_ativo',
+                    checked,
+                    'Teste Vocacional & Quiz de Carreiras',
+                  )
+                }
+              />
+            </TabsContent>
+          </Tabs>
         </div>
 
         {/* Linha 2 de Cards: Crescimento de assinantes + Última apresentação (Captura 3) */}
@@ -425,6 +1438,16 @@ export default function CentralDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Modal de Edição Avançada (Admin Master) */}
+      {customization && (
+        <EdicaoAvancadaCentralModal
+          open={advancedEditOpen}
+          onOpenChange={setAdvancedEditOpen}
+          config={customization}
+          onConfigSaved={(newCfg) => setCustomization(newCfg)}
+        />
+      )}
     </CentralBeehiivLayout>
   )
 }

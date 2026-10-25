@@ -50,6 +50,11 @@ import {
   type CentralLinkParam,
   DEFAULT_CENTRAL_SETTINGS,
 } from '@/services/centralSettingsService'
+import {
+  getCentralCustomizationConfig,
+  type CentralCustomizationConfig,
+} from '@/services/centralCustomizationService'
+import { EdicaoAvancadaCentralModal } from '@/components/central/EdicaoAvancadaCentralModal'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -94,6 +99,10 @@ export default function Central() {
   const [activeSection, setActiveSection] = useState('informacoes-gerais')
   const [sidebarSearch, setSidebarSearch] = useState('')
 
+  // Edição Avançada (Admin Master)
+  const [customization, setCustomization] = useState<CentralCustomizationConfig | null>(null)
+  const [advancedEditOpen, setAdvancedEditOpen] = useState(false)
+
   // Refs para rolagem suave
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({})
   const logoInputRef = useRef<HTMLInputElement>(null)
@@ -108,6 +117,12 @@ export default function Central() {
         const data = await getCentralSettings()
         if (isMounted) {
           setSettings(data)
+        }
+        try {
+          const cfg = await getCentralCustomizationConfig()
+          if (isMounted) setCustomization(cfg)
+        } catch (e) {
+          console.warn('Erro ao carregar customização na Central:', e)
         }
       } catch (err) {
         console.error('Erro ao buscar dados da Central:', err)
@@ -332,6 +347,17 @@ export default function Central() {
             <ExternalLink className="h-3.5 w-3.5" />
             Ver Portal
           </Button>
+          {permissions.isAdminMaster && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAdvancedEditOpen(true)}
+              className="rounded-xl text-xs font-black border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 gap-1.5"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+              Edição Avançada
+            </Button>
+          )}
           <Button
             size="sm"
             onClick={handleSaveAll}
@@ -1392,6 +1418,16 @@ export default function Central() {
           </main>
         </div>
       </div>
+
+      {/* Modal de Edição Avançada (Admin Master) */}
+      {customization && (
+        <EdicaoAvancadaCentralModal
+          open={advancedEditOpen}
+          onOpenChange={setAdvancedEditOpen}
+          config={customization}
+          onConfigSaved={(newCfg) => setCustomization(newCfg)}
+        />
+      )}
     </div>
   )
 }

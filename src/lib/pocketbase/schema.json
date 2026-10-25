@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T07:33:13.667Z",
+  "generatedAt": "2026-10-25T07:46:50.140Z",
   "collections": [
     {
       "name": "users",
@@ -12873,6 +12873,60 @@
         "CREATE INDEX idx_xp_history_type ON xp_history (type)",
         "CREATE INDEX idx_xp_history_created ON xp_history (created)"
       ]
+    },
+    {
+      "name": "boletim_reengagement_campaigns",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || created_by = @request.auth.id)",
+        "view": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || created_by = @request.auth.id)",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin_master'"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "channel",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["email", "whatsapp", "ambos"]
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
     }
   ]
 }

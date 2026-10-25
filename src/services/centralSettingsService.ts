@@ -157,6 +157,25 @@ export const CENTRAL_SETTING_KEYS: (keyof CentralSettings)[] = [
   'central_utm_campaign',
   'central_utm_auto_tagging',
   'central_custom_link_params',
+  'central_socio_page_active',
+  'central_socio_token',
+  'central_boletim_monthly_active',
+  'central_boletim_100pct_active',
+  'central_boletim_visual_model',
+  'central_boletim_header_text',
+  'central_boletim_opening_msg',
+  'central_boletim_footer_text',
+  'central_modulos_sala_aula',
+  'central_modulos_comunidade',
+  'central_modulos_typing_lab',
+  'central_modulos_simulados',
+  'central_modulos_carreiras',
+  'central_whatsapp_enabled',
+  'central_email_enabled',
+  'central_pedagogico_presenca_minima',
+  'central_pedagogico_nota_aprovacao',
+  'central_carreiras_mural_publico',
+  'central_carreiras_quiz_ativo',
 ]
 
 /**
@@ -343,6 +362,28 @@ export async function saveAllCentralSettings(
     central_utm_auto_tagging: 'Etiquetagem UTM automática ativa',
     central_custom_link_params:
       'Parâmetros de link personalizados para repassar dados a sistemas externos',
+    central_socio_page_active:
+      'Página de resultados em tempo real para sócios e investidores ativa',
+    central_socio_token: 'Token de segurança para visualização da página de sócios e investidores',
+    central_boletim_monthly_active:
+      'Disparo automático de boletim escolar consolidado no início de cada mês',
+    central_boletim_100pct_active:
+      'Disparo automático de boletim de conclusão ao atingir 100% de um curso',
+    central_boletim_visual_model: 'Modelo visual padrão do boletim (colorido, formal ou clean)',
+    central_boletim_header_text: 'Cabeçalho oficial exibido nos disparos de boletim',
+    central_boletim_opening_msg: 'Mensagem de abertura personalizada nos boletins',
+    central_boletim_footer_text: 'Rodapé institucional exibido nos boletins escolares',
+    central_modulos_sala_aula: 'Módulo Sala de Aula EAD ativo no portal',
+    central_modulos_comunidade: 'Módulo Comunidade e Feed social ativo',
+    central_modulos_typing_lab: 'Módulo TypingLab (Digitação Profissional) ativo',
+    central_modulos_simulados: 'Módulo de Simulados e Provas ativo',
+    central_modulos_carreiras: 'Módulo de Carreiras e Vagas ativo',
+    central_whatsapp_enabled: 'Notificações automáticas via WhatsApp (Suri AI)',
+    central_email_enabled: 'Notificações automáticas via E-mail transacional',
+    central_pedagogico_presenca_minima: 'Percentual mínimo de frequência/presença para aprovação',
+    central_pedagogico_nota_aprovacao: 'Nota mínima nos simulados/provas para certificação',
+    central_carreiras_mural_publico: 'Mural de vagas acessível para alunos e visitantes',
+    central_carreiras_quiz_ativo: 'Teste Vocacional e Quiz de Carreiras ativo',
     updated_at: 'Data da última alteração das configurações da Central',
   }
 
