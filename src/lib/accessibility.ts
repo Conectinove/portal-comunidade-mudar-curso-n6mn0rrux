@@ -97,6 +97,19 @@ export const COLOR_THEMES: ColorThemeDef[] = [
     previewGradient: 'linear-gradient(135deg, #ec4899 0%, #f43f5e 100%)',
     previewBadge: 'bg-pink-500',
   },
+  {
+    key: 'ambar',
+    name: 'Âmbar Energia',
+    label: 'Âmbar',
+    description: 'Tom quente dourado/âmbar para foco, criatividade e motivação.',
+    primary: '38 92% 50%', // #f59e0b
+    primaryHex: '#f59e0b',
+    ring: '38 92% 50%',
+    accentFrom: '#f59e0b',
+    accentTo: '#ef4444',
+    previewGradient: 'linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)',
+    previewBadge: 'bg-amber-500',
+  },
 ]
 
 export const FONT_SIZES: FontSizeDef[] = [
@@ -153,6 +166,8 @@ export function getStoredColorTheme(): ColorThemeKey {
   const legacy = localStorage.getItem('comunidade-accent')
   if (legacy === 'rosa') return 'rosa'
   if (legacy === 'oceano') return 'azul'
+  if (legacy === 'ambar') return 'ambar'
+  if (legacy === 'verde') return 'verde'
   return 'padrao'
 }
 
@@ -218,6 +233,8 @@ export function applyColorTheme(themeKey: ColorThemeKey) {
     localStorage.setItem(STORAGE_THEME_KEY, def.key)
     if (def.key === 'azul') localStorage.setItem('comunidade-accent', 'oceano')
     else if (def.key === 'rosa') localStorage.setItem('comunidade-accent', 'rosa')
+    else if (def.key === 'ambar') localStorage.setItem('comunidade-accent', 'ambar')
+    else if (def.key === 'verde') localStorage.setItem('comunidade-accent', 'verde')
     else localStorage.setItem('comunidade-accent', 'violeta')
   } catch {
     // ignorar
@@ -435,4 +452,39 @@ export function initAccessibilitySettings() {
       })
     }
   })
+}
+
+/**
+ * Sincroniza tema visual a partir de UserSettingsRecord (user_settings ou accessibility_preferences).
+ * Chamado pelo AuthProvider ou componentes de configuração para assegurar aplicação global imediata.
+ */
+export function syncGlobalThemeFromSettings(settings: {
+  accent?: string | null
+  color_theme?: string | null
+  font_size?: string | null
+  brand_glow_tone?: string | null
+}) {
+  if (typeof document === 'undefined') return
+
+  if (settings.color_theme && COLOR_THEMES.some((t) => t.key === settings.color_theme)) {
+    applyColorTheme(settings.color_theme as ColorThemeKey)
+  } else if (settings.accent) {
+    if (settings.accent === 'rosa') applyColorTheme('rosa')
+    else if (settings.accent === 'oceano') applyColorTheme('azul')
+    else if (settings.accent === 'verde') applyColorTheme('verde')
+    else if (settings.accent === 'ambar') applyColorTheme('ambar')
+    else applyColorTheme('padrao')
+  }
+
+  if (settings.font_size && FONT_SIZES.some((f) => f.key === settings.font_size)) {
+    applyFontSize(settings.font_size as FontSizeKey)
+  }
+
+  if (settings.brand_glow_tone) {
+    try {
+      localStorage.setItem('mc_brand_glow_tone', settings.brand_glow_tone)
+    } catch {
+      // quota fallback
+    }
+  }
 }

@@ -2875,12 +2875,13 @@ export async function getSettings(): Promise<UserSettingsRecord | null> {
   const userId = pb.authStore.record?.id
   if (!userId) return null
   try {
-    return await pb
+    const res = await pb
       .collection<UserSettingsRecord>('user_settings')
       .getFirstListItem(`user = "${userId}"`)
+    return res
   } catch (error) {
     if (error instanceof ClientResponseError && error.status === 404) return null
-    throw error
+    return null
   }
 }
 

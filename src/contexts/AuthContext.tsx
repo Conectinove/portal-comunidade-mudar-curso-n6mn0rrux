@@ -3,7 +3,8 @@ import type { ClientResponseError } from 'pocketbase'
 
 import pb from '@/lib/pocketbase/client'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
-import type { UserRecord } from '@/types/community'
+import type { UserRecord, UserSettingsRecord } from '@/types/community'
+import { syncGlobalThemeFromSettings } from '@/lib/accessibility'
 
 interface SignUpData {
   name: string
@@ -49,13 +50,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unsubscribe = pb.authStore.onChange((_token, record) => {
       setUser(record as UserRecord | null)
+      if (record?.id) {
+        void loadAndApplyGlobalUserTheme(record.id)
+      }
     }, true)
+
+    const loadAndApplyGlobalUserTheme = async (userId: string) => {
+      try {
+        const settings = await pb
+          .collection<UserSettingsRecord>('user_settings')
+          .getFirstListItem(`user = "${userId}"`)
+        if (settings) {
+          syncGlobalThemeFromSettings(settings)
+        }
+      } catch {
+        // silencioso se não houver preferências salvas ainda
+      }
+    }
 
     const validate = async () => {
       if (pb.authStore.isValid) {
         try {
           const result = await pb.collection<UserRecord>('users').authRefresh()
           setUser(result.record)
+          if (result.record?.id) {
+            void loadAndApplyGlobalUserTheme(result.record.id)
+          }
         } catch {
           pb.authStore.clear()
           setUser(null)

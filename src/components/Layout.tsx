@@ -141,6 +141,7 @@ export default function Layout() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
     localStorage.setItem('comunidade-tema', dark ? 'dark' : 'light')
+    window.dispatchEvent(new CustomEvent('portalThemeChanged', { detail: { darkMode: dark } }))
   }, [dark])
 
   useEffect(() => {

@@ -49,6 +49,25 @@ import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
 import { SalaDeAulaCreationModal } from '@/components/classroom/SalaDeAulaCreationModal'
 import { CourseCompletionCertificateModal } from '@/components/classroom/CourseCompletionCertificateModal'
 import { CourseShareModal } from '@/components/classroom/CourseShareModal'
+import {
+  getClassroomPanelConfig,
+  saveClassroomPanelConfig,
+  type ClassroomPanelConfig,
+  DEFAULT_CLASSROOM_PANEL_CONFIG,
+} from '@/services/classroomPanelService'
+import { EdicaoAvancadaSalaDeAulaModal } from '@/components/classroom/EdicaoAvancadaSalaDeAulaModal'
+import {
+  SlidersHorizontal,
+  ExternalLink,
+  BookMarked,
+  FileQuestion,
+  FolderDown,
+  Keyboard,
+  UserCheck,
+  Check,
+  Edit2,
+  Flame,
+} from 'lucide-react'
 
 export default function SalaDeAula() {
   const { user, refreshUser } = useAuth()
@@ -129,6 +148,14 @@ export default function SalaDeAula() {
   const [mindMapOpen, setMindMapOpen] = useState(false)
   const [magicCastOpen, setMagicCastOpen] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
+
+  // Modo de Edição Avançado do Admin Master na Sala de Aula (igual ao da 0.0.314 no dashboard)
+  const [panelConfig, setPanelConfig] = useState<ClassroomPanelConfig>(
+    DEFAULT_CLASSROOM_PANEL_CONFIG,
+  )
+  const [adminMasterEditOpen, setAdminMasterEditOpen] = useState(false)
+  const [inlineEditingKey, setInlineEditingKey] = useState<string | null>(null)
+  const [inlineEditingValue, setInlineEditingValue] = useState<string>('')
   const [lessonToEdit, setLessonToEdit] = useState<ClassroomLessonRecord | null>(null)
   const [playerOpen, setPlayerOpen] = useState(false)
   const [lessonToPlay, setLessonToPlay] = useState<ClassroomLessonRecord | null>(null)
@@ -144,6 +171,7 @@ export default function SalaDeAula() {
         fetchedModules,
         fetchedHeader,
         fetchedAllCourses,
+        fetchedPanelConfig,
       ] = await Promise.all([
         listClassroomLessons(isAdmin),
         listUserLessonProgress(),
@@ -151,8 +179,12 @@ export default function SalaDeAula() {
         listCourseModules(),
         getCourseHeaderSettings(),
         listCourses().catch(() => []),
+        getClassroomPanelConfig(),
       ])
       setLessons(fetchedLessons)
+      if (fetchedPanelConfig) {
+        setPanelConfig(fetchedPanelConfig)
+      }
       setProgressList(fetchedProgress)
       setCertificates(fetchedCerts)
 
@@ -219,6 +251,47 @@ export default function SalaDeAula() {
   const handleSaveHeaderSettings = async (newSettings: CourseHeaderSettings) => {
     const saved = await saveCourseHeaderSettings(newSettings)
     setHeaderSettings(saved || newSettings)
+  }
+
+  // Salvar alteração inline rápida (Admin Master)
+  const handleCommitInlineEdit = async (fieldKey: string, newValue: string) => {
+    const trimmed = newValue.trim()
+    if (!trimmed) {
+      setInlineEditingKey(null)
+      return
+    }
+
+    let updated = { ...panelConfig }
+    if (fieldKey === 'headerTitle') {
+      updated.headerTitle = trimmed
+    } else if (fieldKey === 'headerSubtitle') {
+      updated.headerSubtitle = trimmed
+    } else if (fieldKey === 'quickTipTitle') {
+      updated.quickTipTitle = trimmed
+    } else if (fieldKey.startsWith('program-title-')) {
+      const progId = fieldKey.replace('program-title-', '')
+      updated.programs = updated.programs.map((p) =>
+        p.id === progId ? { ...p, title: trimmed } : p,
+      )
+    } else if (fieldKey.startsWith('link-label-')) {
+      const linkId = fieldKey.replace('link-label-', '')
+      updated.quickLinks = updated.quickLinks.map((l) =>
+        l.id === linkId ? { ...l, label: trimmed } : l,
+      )
+    } else if (fieldKey.startsWith('tab-label-')) {
+      const tabId = fieldKey.replace('tab-label-', '')
+      updated.tabs = updated.tabs.map((t) => (t.id === tabId ? { ...t, label: trimmed } : t))
+    }
+
+    setPanelConfig(updated)
+    setInlineEditingKey(null)
+
+    try {
+      await saveClassroomPanelConfig(updated)
+      toast.success('Alteração salva para todos os usuários!')
+    } catch {
+      toast.error('Não foi possível salvar a alteração no servidor.')
+    }
   }
 
   const handleSaveModuleConectinove = async (
@@ -578,6 +651,15 @@ export default function SalaDeAula() {
           )
         }}
       />{' '}
+      {/* Modal de Edição Avançada da Sala de Aula (Admin Master) */}
+      {perms.isAdminMaster && (
+        <EdicaoAvancadaSalaDeAulaModal
+          open={adminMasterEditOpen}
+          onOpenChange={setAdminMasterEditOpen}
+          config={panelConfig}
+          onConfigSaved={(updated) => setPanelConfig(updated)}
+        />
+      )}
       <div
         className="mx-auto max-w-6xl space-y-6"
         style={{
@@ -585,6 +667,369 @@ export default function SalaDeAula() {
           color: headerSettings.page_text_color || undefined,
         }}
       >
+        {/* Barra Superior de Identificação & Modo Edição Admin Master */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-violet-600/10 via-pink-600/10 to-indigo-600/10 border border-violet-200 dark:border-violet-900 shadow-xs">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600 text-white font-black text-xs">
+                360
+              </span>
+              {perms.isAdminMaster && inlineEditingKey === 'headerTitle' ? (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={inlineEditingValue}
+                    onChange={(e) => setInlineEditingValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter')
+                        void handleCommitInlineEdit('headerTitle', inlineEditingValue)
+                      if (e.key === 'Escape') setInlineEditingKey(null)
+                    }}
+                    autoFocus
+                    className="h-8 px-2.5 text-base sm:text-lg font-black rounded-lg border-2 border-violet-500 bg-background text-foreground shadow-xs focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleCommitInlineEdit('headerTitle', inlineEditingValue)}
+                    className="h-8 px-2.5 rounded-lg bg-violet-600 text-white text-xs font-bold hover:bg-violet-700"
+                  >
+                    Salvar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInlineEditingKey(null)}
+                    className="h-8 px-2 rounded-lg border text-xs text-muted-foreground hover:bg-muted"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 group">
+                  <h1 className="text-base sm:text-lg font-black text-foreground">
+                    {panelConfig.headerTitle || 'Sala de Aula Virtual'}
+                  </h1>
+                  {perms.isAdminMaster && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInlineEditingKey('headerTitle')
+                        setInlineEditingValue(panelConfig.headerTitle || 'Sala de Aula Virtual')
+                      }}
+                      className="opacity-60 hover:opacity-100 transition p-1 rounded-md text-violet-600 hover:bg-violet-100 dark:hover:bg-violet-900/40"
+                      title="Editar título inline (Admin Master)"
+                    >
+                      <Edit2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            {perms.isAdminMaster && inlineEditingKey === 'headerSubtitle' ? (
+              <div className="flex items-center gap-1.5 pt-1">
+                <input
+                  type="text"
+                  value={inlineEditingValue}
+                  onChange={(e) => setInlineEditingValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter')
+                      void handleCommitInlineEdit('headerSubtitle', inlineEditingValue)
+                    if (e.key === 'Escape') setInlineEditingKey(null)
+                  }}
+                  autoFocus
+                  className="h-7 px-2 text-xs font-medium rounded-lg border-2 border-violet-500 bg-background text-foreground w-full max-w-md focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleCommitInlineEdit('headerSubtitle', inlineEditingValue)}
+                  className="h-7 px-2 rounded-lg bg-violet-600 text-white text-xs font-bold"
+                >
+                  OK
+                </button>
+              </div>
+            ) : (
+              <p
+                onClick={() => {
+                  if (perms.isAdminMaster) {
+                    setInlineEditingKey('headerSubtitle')
+                    setInlineEditingValue(panelConfig.headerSubtitle || '')
+                  }
+                }}
+                className={`text-xs text-muted-foreground ${
+                  perms.isAdminMaster ? 'cursor-pointer hover:text-foreground transition' : ''
+                }`}
+                title={perms.isAdminMaster ? 'Clique para editar subtítulo inline' : undefined}
+              >
+                {panelConfig.headerSubtitle ||
+                  'Acesse suas aulas interativas, simulados e certificados.'}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+            {perms.isAdminMaster && (
+              <Button
+                type="button"
+                onClick={() => setAdminMasterEditOpen(true)}
+                className="h-9 px-3.5 rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs gap-1.5"
+                title="Modo Edição Admin Master: customize programas, links e abas para todos os alunos"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>Edição Admin Master</span>
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Card Dica Pedagógica Fixa (se visível) */}
+        {panelConfig.quickTipVisible && (
+          <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+            <div className="flex items-start gap-3">
+              <span className="text-xl shrink-0 mt-0.5">💡</span>
+              <div className="space-y-0.5">
+                <strong className="text-xs font-black text-amber-900 dark:text-amber-200 block">
+                  {panelConfig.quickTipTitle || 'Dica do Professor'}
+                </strong>
+                <p className="text-xs text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                  {panelConfig.quickTipContent}
+                </p>
+              </div>
+            </div>
+            {perms.isAdminMaster && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setAdminMasterEditOpen(true)}
+                className="text-[11px] font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 shrink-0 self-end sm:self-center"
+              >
+                <Edit2 className="h-3 w-3 mr-1" /> Editar Dica
+              </Button>
+            )}
+          </div>
+        )}
+
+        {/* Grade de Programas / Cursos em Destaque Editáveis (Admin Master + Todos) */}
+        {panelConfig.programs &&
+          panelConfig.programs.some((p) => p.visible || perms.isAdminMaster) && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Flame className="h-3.5 w-3.5 text-amber-500" />
+                  Programas & Trilhas em Destaque
+                </h2>
+                {perms.isAdminMaster && (
+                  <button
+                    type="button"
+                    onClick={() => setAdminMasterEditOpen(true)}
+                    className="text-[11px] font-bold text-violet-600 hover:underline flex items-center gap-1"
+                  >
+                    <SlidersHorizontal className="h-3 w-3" /> Gerenciar Programas
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {panelConfig.programs
+                  .filter((p) => p.visible || perms.isAdminMaster)
+                  .map((prog) => {
+                    const isInlineEditing = inlineEditingKey === `program-title-${prog.id}`
+                    return (
+                      <div
+                        key={prog.id}
+                        className={`relative p-4 rounded-2xl border transition-all flex flex-col justify-between group ${
+                          prog.visible
+                            ? 'bg-card border-border hover:border-violet-300 dark:hover:border-violet-700 shadow-2xs hover:shadow-xs'
+                            : 'bg-muted/40 border-dashed border-amber-400/50 opacity-70'
+                        }`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full text-white"
+                              style={{ backgroundColor: prog.color || '#6366f1' }}
+                            >
+                              {prog.tag || 'Trilha'}
+                            </span>
+                            {!prog.visible && perms.isAdminMaster && (
+                              <span className="text-[9px] font-bold text-amber-600 bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 rounded">
+                                Oculto
+                              </span>
+                            )}
+                          </div>
+
+                          {perms.isAdminMaster && isInlineEditing ? (
+                            <div className="flex items-center gap-1 pt-1">
+                              <input
+                                type="text"
+                                value={inlineEditingValue}
+                                onChange={(e) => setInlineEditingValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter')
+                                    void handleCommitInlineEdit(
+                                      `program-title-${prog.id}`,
+                                      inlineEditingValue,
+                                    )
+                                  if (e.key === 'Escape') setInlineEditingKey(null)
+                                }}
+                                autoFocus
+                                className="h-7 px-1.5 text-xs font-black rounded border border-violet-500 bg-background text-foreground w-full"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleCommitInlineEdit(
+                                    `program-title-${prog.id}`,
+                                    inlineEditingValue,
+                                  )
+                                }
+                                className="h-7 px-2 rounded bg-violet-600 text-white text-[10px] font-bold"
+                              >
+                                ✓
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-start justify-between gap-1 group/title">
+                              <h3 className="text-sm font-black text-foreground group-hover:text-violet-600 transition-colors">
+                                {prog.title}
+                              </h3>
+                              {perms.isAdminMaster && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setInlineEditingKey(`program-title-${prog.id}`)
+                                    setInlineEditingValue(prog.title)
+                                  }}
+                                  className="opacity-0 group-hover/title:opacity-100 transition p-1 text-muted-foreground hover:text-violet-600"
+                                  title="Editar título inline"
+                                >
+                                  <Edit2 className="h-3 w-3" />
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                            {prog.subtitle}
+                          </p>
+                        </div>
+
+                        <div className="pt-3 mt-2 border-t border-border/50">
+                          {prog.href.startsWith('http') ? (
+                            <a
+                              href={prog.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-between w-full text-xs font-black text-violet-600 hover:text-violet-700 transition"
+                            >
+                              <span>{prog.actionLabel || 'Acessar'}</span>
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (prog.href === '/comunidade/sala-de-aula') {
+                                  setViewMode('modern')
+                                } else {
+                                  navigate(prog.href)
+                                }
+                              }}
+                              className="inline-flex items-center justify-between w-full text-xs font-black text-violet-600 hover:text-violet-700 transition"
+                            >
+                              <span>{prog.actionLabel || 'Acessar'}</span>
+                              <ChevronDown className="h-3.5 w-3.5 -rotate-90" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+              </div>
+            </div>
+          )}
+
+        {/* Atalhos Rápidos de Apoio (Simulado, Materiais, Certificados, Playbook, Typing Lab) */}
+        {panelConfig.quickLinks &&
+          panelConfig.quickLinks.some((l) => l.visible || perms.isAdminMaster) && (
+            <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/60 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <BookMarked className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+                  Atalhos Rápidos de Estudo & Ferramentas
+                </h2>
+                {perms.isAdminMaster && (
+                  <button
+                    type="button"
+                    onClick={() => setAdminMasterEditOpen(true)}
+                    className="text-[11px] font-bold text-violet-600 hover:underline flex items-center gap-1"
+                  >
+                    <SlidersHorizontal className="h-3 w-3" /> Configurar Atalhos
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
+                {panelConfig.quickLinks
+                  .filter((link) => link.visible || perms.isAdminMaster)
+                  .map((link) => {
+                    return (
+                      <button
+                        key={link.id}
+                        type="button"
+                        onClick={() => {
+                          if (link.href.startsWith('http')) {
+                            window.open(link.href, '_blank', 'noopener,noreferrer')
+                          } else {
+                            navigate(link.href)
+                          }
+                        }}
+                        className={`p-3 rounded-xl border text-left transition-all hover:-translate-y-0.5 flex flex-col justify-between gap-2 group ${
+                          link.visible
+                            ? 'bg-violet-50/40 dark:bg-violet-950/20 border-violet-100 dark:border-violet-900/40 hover:bg-violet-100/60 dark:hover:bg-violet-900/40 shadow-2xs'
+                            : 'bg-muted/40 border-dashed border-muted-foreground/30 opacity-70'
+                        }`}
+                        title={link.description || link.label}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white dark:bg-card shadow-2xs text-violet-600 dark:text-violet-400">
+                            {link.icon === 'FileQuestion' && (
+                              <FileQuestion className="h-3.5 w-3.5" />
+                            )}
+                            {link.icon === 'FolderDown' && <FolderDown className="h-3.5 w-3.5" />}
+                            {link.icon === 'Award' && <Award className="h-3.5 w-3.5" />}
+                            {link.icon === 'BookMarked' && <BookMarked className="h-3.5 w-3.5" />}
+                            {link.icon === 'Keyboard' && <Keyboard className="h-3.5 w-3.5" />}
+                            {link.icon === 'UserCheck' && <UserCheck className="h-3.5 w-3.5" />}
+                            {![
+                              'FileQuestion',
+                              'FolderDown',
+                              'Award',
+                              'BookMarked',
+                              'Keyboard',
+                              'UserCheck',
+                            ].includes(link.icon) && <ExternalLink className="h-3.5 w-3.5" />}
+                          </span>
+                          {link.badge && (
+                            <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded bg-violet-600/10 text-violet-700 dark:text-violet-300">
+                              {link.badge}
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <strong className="text-xs font-black text-foreground block group-hover:text-violet-600 transition-colors truncate">
+                            {link.label}
+                          </strong>
+                          <span className="text-[10px] text-muted-foreground line-clamp-1">
+                            {link.description || 'Acessar'}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
+              </div>
+            </div>
+          )}
+
         {/* Cabeçalho do Perfil do Aluno */}
         <StudentProfileHeader />
 
@@ -655,57 +1100,133 @@ export default function SalaDeAula() {
         {/* Toggle superior com as visões da Sala de Aula e Trilhas com IA */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 pb-3 dark:border-violet-900/40">
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none sm:flex-wrap">
-            <button
-              onClick={() => setViewMode('tracks')}
-              className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
-                viewMode === 'tracks'
-                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
-                  : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
-              )}
-            >
-              <span>🧠</span>
-              <span>Trilhas com IA</span>
-              <span className="rounded-full bg-violet-500/20 px-1.5 py-0.2 text-[9px] font-black uppercase text-current">
-                Novo
-              </span>
-            </button>
-            <button
-              onClick={() => setViewMode('modern')}
-              className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
-                viewMode === 'modern'
-                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
-                  : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
-              )}
-            >
-              <span>💻</span>
-              <span>Módulos</span>
-            </button>
-            <button
-              onClick={() => setViewMode('excel')}
-              className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
-                viewMode === 'excel'
-                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
-                  : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
-              )}
-            >
-              <span>📖</span>
-              <span>Excel (Grade)</span>
-            </button>
-            <button
-              onClick={() => setViewMode('all')}
-              className={cn(
-                'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
-                viewMode === 'all'
-                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
-                  : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
-              )}
-            >
-              <span>📚</span>
-              <span>Catálogo ({lessons.length})</span>
-            </button>
+            {panelConfig.tabs && panelConfig.tabs.length > 0 ? (
+              panelConfig.tabs
+                .filter((t) => t.visible || perms.isAdminMaster)
+                .map((tabItem) => {
+                  const isActive = viewMode === tabItem.viewMode
+                  const isEditingTab = inlineEditingKey === `tab-label-${tabItem.id}`
+                  return (
+                    <div key={tabItem.id} className="relative flex items-center">
+                      {perms.isAdminMaster && isEditingTab ? (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            value={inlineEditingValue}
+                            onChange={(e) => setInlineEditingValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter')
+                                void handleCommitInlineEdit(
+                                  `tab-label-${tabItem.id}`,
+                                  inlineEditingValue,
+                                )
+                              if (e.key === 'Escape') setInlineEditingKey(null)
+                            }}
+                            autoFocus
+                            className="h-9 px-2 text-xs font-black rounded-full border border-violet-500 bg-background text-foreground"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCommitInlineEdit(
+                                `tab-label-${tabItem.id}`,
+                                inlineEditingValue,
+                              )
+                            }
+                            className="h-8 px-2 rounded-full bg-violet-600 text-white text-[10px] font-bold"
+                          >
+                            ✓
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setViewMode(tabItem.viewMode)}
+                          onDoubleClick={() => {
+                            if (perms.isAdminMaster) {
+                              setInlineEditingKey(`tab-label-${tabItem.id}`)
+                              setInlineEditingValue(tabItem.label)
+                            }
+                          }}
+                          className={cn(
+                            'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
+                            isActive
+                              ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                              : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
+                            !tabItem.visible && perms.isAdminMaster && 'opacity-60 border-dashed',
+                          )}
+                          title={
+                            perms.isAdminMaster
+                              ? 'Clique para navegar. Duplo-clique para editar nome da aba.'
+                              : undefined
+                          }
+                        >
+                          {tabItem.viewMode === 'tracks' && <span>🧠</span>}
+                          {tabItem.viewMode === 'modern' && <span>💻</span>}
+                          {tabItem.viewMode === 'excel' && <span>📖</span>}
+                          {tabItem.viewMode === 'all' && <span>📚</span>}
+                          <span>{tabItem.label}</span>
+                          {!tabItem.visible && perms.isAdminMaster && (
+                            <span className="text-[9px] bg-amber-500 text-white px-1 rounded">
+                              oculto
+                            </span>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  )
+                })
+            ) : (
+              <>
+                <button
+                  onClick={() => setViewMode('tracks')}
+                  className={cn(
+                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
+                    viewMode === 'tracks'
+                      ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                      : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
+                  )}
+                >
+                  <span>🧠</span>
+                  <span>Trilhas com IA</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('modern')}
+                  className={cn(
+                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
+                    viewMode === 'modern'
+                      ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                      : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
+                  )}
+                >
+                  <span>💻</span>
+                  <span>Módulos</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('excel')}
+                  className={cn(
+                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
+                    viewMode === 'excel'
+                      ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                      : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
+                  )}
+                >
+                  <span>📖</span>
+                  <span>Excel (Grade)</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('all')}
+                  className={cn(
+                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
+                    viewMode === 'all'
+                      ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                      : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
+                  )}
+                >
+                  <span>📚</span>
+                  <span>Catálogo ({lessons.length})</span>
+                </button>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none sm:flex-wrap">
