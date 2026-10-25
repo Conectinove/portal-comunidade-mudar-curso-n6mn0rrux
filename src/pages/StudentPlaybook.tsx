@@ -39,6 +39,7 @@ import {
   type PlaybookLessonStatus,
 } from '@/services/studentPortal'
 import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -71,6 +72,14 @@ import {
   type PlaybookActionItem,
   type PlaybookHabitItem,
 } from '@/services/studentPortal'
+import {
+  type PlaybookPanelConfig,
+  DEFAULT_PLAYBOOK_PANEL_CONFIG,
+  getPlaybookPanelConfig,
+  savePlaybookPanelConfig,
+} from '@/services/playbookConfigService'
+import { EdicaoAvancadaPlaybookModal } from '@/components/classroom/EdicaoAvancadaPlaybookModal'
+import { SlidersHorizontal, Edit2 } from 'lucide-react'
 
 export default function StudentPlaybookPage() {
   const { user } = useAuth()
@@ -82,6 +91,14 @@ export default function StudentPlaybookPage() {
   const [isEditMode, setIsEditMode] = useState(false)
   const [saving, setSaving] = useState(false)
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null)
+
+  // Configuração global persistida em app_settings (Admin Master)
+  const [panelConfig, setPanelConfig] = useState<PlaybookPanelConfig>(DEFAULT_PLAYBOOK_PANEL_CONFIG)
+  const [adminMasterEditOpen, setAdminMasterEditOpen] = useState(false)
+  const [inlineEditingKey, setInlineEditingKey] = useState<string | null>(null)
+  const [inlineEditingValue, setInlineEditingValue] = useState('')
+
+  const perms = getUserPermissions(user)
 
   // Dialogs
   const [importModalOpen, setImportModalOpen] = useState(false)
@@ -126,13 +143,15 @@ export default function StudentPlaybookPage() {
 
     async function loadData() {
       try {
-        const [pbData, coursesList] = await Promise.all([
+        const [pbData, coursesList, pConfig] = await Promise.all([
           getStudentPlaybook(user!.id),
           listAvailableCourses(),
+          getPlaybookPanelConfig(),
         ])
         if (isMounted) {
           setPlaybook(pbData)
           setAvailableCourses(coursesList)
+          setPanelConfig(pConfig)
           if (pbData.last_autosaved_at) {
             setLastSavedTime(new Date(pbData.last_autosaved_at).toLocaleTimeString())
           }
@@ -158,6 +177,53 @@ export default function StudentPlaybookPage() {
       isMounted = false
     }
   }, [user])
+
+  // Salvar alteração rápida inline do Admin Master (título, subtítulo, metodologia...)
+  const handleCommitInlineEdit = async (fieldKey: string, newValue: string) => {
+    const trimmed = newValue.trim()
+    if (!trimmed) {
+      setInlineEditingKey(null)
+      return
+    }
+
+    let updated = { ...panelConfig }
+    if (fieldKey === 'pageTitle') {
+      updated.pageTitle = trimmed
+    } else if (fieldKey === 'pageSubtitle') {
+      updated.pageSubtitle = trimmed
+    } else if (fieldKey === 'methodologyTitle') {
+      updated.methodologyTitle = trimmed
+    } else if (fieldKey === 'methodologyDescription') {
+      updated.methodologyDescription = trimmed
+    } else if (fieldKey.startsWith('step-label-')) {
+      const stepNum = fieldKey.replace('step-label-', '')
+      updated.steps = updated.steps.map((st) =>
+        st.num === stepNum ? { ...st, label: trimmed } : st,
+      )
+    } else if (fieldKey.startsWith('section-title-')) {
+      const secId = fieldKey.replace('section-title-', '')
+      updated.sections = updated.sections.map((sec) =>
+        sec.id === secId ? { ...sec, title: trimmed } : sec,
+      )
+    }
+
+    setPanelConfig(updated)
+    setInlineEditingKey(null)
+
+    try {
+      await savePlaybookPanelConfig(updated)
+      toast({
+        title: 'Alteração salva!',
+        description: 'Texto atualizado e visível para todos os usuários.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao salvar',
+        description: 'Não foi possível salvar a alteração no servidor.',
+        variant: 'destructive',
+      })
+    }
+  }
 
   // Recarregar aulas reais quando o curso mudar
   const handleSelectCourse = async (courseTitle: string) => {
@@ -632,44 +698,180 @@ ${playbook.nota_importa}
       </div>
 
       <div className="mx-auto max-w-5xl px-4 pt-8 sm:px-8">
-        {/* TÍTULO E SUBTÍTULO EXATOS CONFORME SCREENSHOT */}
-        <div className="text-center">
-          <div className="inline-flex items-center gap-2">
-            <span className="text-violet-600 text-2xl">✨</span>
-            <h1 className="font-display text-2xl sm:text-4xl font-black text-zinc-900 dark:text-white tracking-tight">
-              Playbook · Método MUDAR
-            </h1>
+        {/* Barra Superior Exclusiva Admin Master */}
+        {perms.isAdminMaster && (
+          <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-violet-600/10 via-purple-600/10 to-indigo-600/10 border border-violet-200 dark:border-violet-900 shadow-xs">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600 text-white font-black text-xs">
+                MC
+              </span>
+              <div>
+                <strong className="text-xs font-black text-foreground block">
+                  Painel de Controle · Playbook do Aluno
+                </strong>
+                <span className="text-[11px] text-muted-foreground">
+                  Modo Admin Master ativo: edições salvas aqui valem para todos os alunos e
+                  sobrevivem ao F5.
+                </span>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              onClick={() => setAdminMasterEditOpen(true)}
+              className="h-9 px-3.5 rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs gap-1.5 shrink-0 self-start sm:self-auto"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Edição Admin Master</span>
+            </Button>
           </div>
-          <p className="mt-2 text-sm sm:text-base font-medium text-zinc-600 dark:text-zinc-300">
-            Meu plano, minhas práticas e meus próximos passos.
-          </p>
+        )}
+
+        {/* TÍTULO E SUBTÍTULO COM SUPORTE A EDIÇÃO INLINE DO ADMIN MASTER */}
+        <div className="text-center">
+          <div className="inline-flex items-center justify-center gap-2">
+            <span className="text-violet-600 text-2xl">✨</span>
+            {perms.isAdminMaster && inlineEditingKey === 'pageTitle' ? (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={inlineEditingValue}
+                  onChange={(e) => setInlineEditingValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter')
+                      void handleCommitInlineEdit('pageTitle', inlineEditingValue)
+                    if (e.key === 'Escape') setInlineEditingKey(null)
+                  }}
+                  autoFocus
+                  className="h-10 px-3 text-xl sm:text-3xl font-black rounded-lg border-2 border-violet-500 bg-background text-foreground shadow-xs focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleCommitInlineEdit('pageTitle', inlineEditingValue)}
+                  className="h-10 px-3 rounded-lg bg-violet-600 text-white text-xs font-bold hover:bg-violet-700"
+                >
+                  Salvar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInlineEditingKey(null)}
+                  className="h-10 px-2 rounded-lg border text-xs text-muted-foreground hover:bg-muted"
+                >
+                  ✕
+                </button>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 group">
+                <h1 className="font-display text-2xl sm:text-4xl font-black text-zinc-900 dark:text-white tracking-tight">
+                  {panelConfig.pageTitle || 'Playbook · Método MUDAR'}
+                </h1>
+                {perms.isAdminMaster && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInlineEditingKey('pageTitle')
+                      setInlineEditingValue(panelConfig.pageTitle || 'Playbook · Método MUDAR')
+                    }}
+                    className="opacity-60 hover:opacity-100 transition p-1 rounded-md text-violet-600 hover:bg-violet-100 dark:hover:bg-violet-900/40"
+                    title="Editar título inline (Admin Master: clique, altere e pressione Enter)"
+                  >
+                    <Edit2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {perms.isAdminMaster && inlineEditingKey === 'pageSubtitle' ? (
+            <div className="flex items-center justify-center gap-1.5 mt-2">
+              <input
+                type="text"
+                value={inlineEditingValue}
+                onChange={(e) => setInlineEditingValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter')
+                    void handleCommitInlineEdit('pageSubtitle', inlineEditingValue)
+                  if (e.key === 'Escape') setInlineEditingKey(null)
+                }}
+                autoFocus
+                className="h-8 px-2.5 text-xs sm:text-sm font-medium rounded-lg border-2 border-violet-500 bg-background text-foreground max-w-lg w-full focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => void handleCommitInlineEdit('pageSubtitle', inlineEditingValue)}
+                className="h-8 px-2.5 rounded-lg bg-violet-600 text-white text-xs font-bold"
+              >
+                OK
+              </button>
+            </div>
+          ) : (
+            <p
+              onClick={() => {
+                if (perms.isAdminMaster) {
+                  setInlineEditingKey('pageSubtitle')
+                  setInlineEditingValue(panelConfig.pageSubtitle || '')
+                }
+              }}
+              className={`mt-2 text-sm sm:text-base font-medium text-zinc-600 dark:text-zinc-300 ${
+                perms.isAdminMaster ? 'cursor-pointer hover:text-foreground transition' : ''
+              }`}
+              title={perms.isAdminMaster ? 'Clique para editar subtítulo inline' : undefined}
+            >
+              {panelConfig.pageSubtitle || 'Meu plano, minhas práticas e meus próximos passos.'}
+            </p>
+          )}
+
+          {/* Banner da Metodologia das 5 Etapas (configurável em app_settings) */}
+          <div className="mt-4 max-w-2xl mx-auto p-3.5 rounded-xl bg-violet-50/60 dark:bg-zinc-800/60 border border-violet-100 dark:border-zinc-800 text-xs">
+            <div className="flex items-center justify-center gap-1.5">
+              <strong className="text-violet-900 dark:text-violet-300 font-black">
+                {panelConfig.methodologyTitle || 'Metodologia das 5 Etapas (MUDAR)'}
+              </strong>
+              {perms.isAdminMaster && (
+                <button
+                  type="button"
+                  onClick={() => setAdminMasterEditOpen(true)}
+                  className="text-violet-600 hover:text-violet-800 p-0.5"
+                  title="Editar metodologia no modal"
+                >
+                  <Edit2 className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+            <p className="text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
+              {panelConfig.methodologyDescription ||
+                'Mapear, Unir, Desenvolver, Apresentar e Realizar — a jornada estruturada para transformar aprendizado em resultado prático.'}
+            </p>
+          </div>
         </div>
 
         {/* 5 TABS NUMERADAS CONFORME SCREENSHOT: 1 Mapear | 2 Unir | 3 Desenvolver | 4 Apresentar | 5 Realizar */}
         <div className="mt-8 grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3">
-          {[
-            { num: '1', label: '1 Mapear' },
-            { num: '2', label: '2 Unir' },
-            { num: '3', label: '3 Desenvolver' },
-            { num: '4', label: '4 Apresentar' },
-            { num: '5', label: '5 Realizar' },
-          ].map((tab) => {
-            const active = playbook.current_step === tab.num
-            return (
-              <button
-                key={tab.num}
-                type="button"
-                onClick={() => handleStepClick(tab.num as any)}
-                className={`flex items-center justify-center rounded-xl border-2 py-3 px-4 text-xs sm:text-sm font-black transition ${
-                  active
-                    ? 'border-violet-600 bg-white text-violet-700 shadow-xs dark:bg-zinc-900 dark:text-violet-300'
-                    : 'border-violet-200/60 bg-white/60 text-zinc-600 hover:border-violet-400 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-400'
-                }`}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
+          {panelConfig.steps
+            .filter((st) => st.visible || perms.isAdminMaster)
+            .map((tab) => {
+              const active = playbook.current_step === tab.num
+              return (
+                <button
+                  key={tab.num}
+                  type="button"
+                  onClick={() => handleStepClick(tab.num as any)}
+                  className={`flex items-center justify-center rounded-xl border-2 py-3 px-4 text-xs sm:text-sm font-black transition relative ${
+                    active
+                      ? 'border-violet-600 bg-white text-violet-700 shadow-xs dark:bg-zinc-900 dark:text-violet-300'
+                      : 'border-violet-200/60 bg-white/60 text-zinc-600 hover:border-violet-400 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-400'
+                  } ${!tab.visible && perms.isAdminMaster ? 'border-dashed border-amber-400 opacity-60' : ''}`}
+                  title={tab.description || tab.title}
+                >
+                  <span>{tab.label}</span>
+                  {!tab.visible && perms.isAdminMaster && (
+                    <span className="absolute -top-1.5 -right-1 text-[8px] bg-amber-500 text-white font-bold px-1 rounded-full">
+                      oculto
+                    </span>
+                  )}
+                </button>
+              )
+            })}
         </div>
 
         {/* BARRA DE AÇÕES EXATA CONFORME SCREENSHOT:
