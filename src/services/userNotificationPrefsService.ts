@@ -3,7 +3,7 @@
  * Persiste na coleção user_notification_prefs (criada na migração 0226).
  * Padrão: tudo ligado (true).
  */
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 export interface UserNotificationPrefs {
   id?: string

@@ -16,7 +16,7 @@ import {
   BellRing,
 } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
-import { Surface } from '@/components/ui/surface'
+import { Surface } from '@/components/community/CommunityUI'
 import { toast } from 'sonner'
 import {
   getUserNotificationPrefs,

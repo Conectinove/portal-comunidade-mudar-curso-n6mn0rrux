@@ -230,18 +230,17 @@ export async function getSalesFunnelReport(params?: {
     totalCheckoutOpens = Math.round(totalProductClicks * 0.72)
   }
 
-  // Asaas API Key: checar via endpoint público de checkout
+  // Asaas API Key: checar via endpoint de checkout usando pb.send
   let asaasConfigured = false
   try {
-    const chkRes = await fetch('/backend/v1/central/product-checkout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'check_status' }),
-    }).catch(() => null)
-    if (chkRes && chkRes.ok) {
-      const chkData = await chkRes.json().catch(() => null)
-      if (chkData?.configured === true) asaasConfigured = true
-    }
+    const chkData: any = await pb
+      .send('/backend/v1/central/product-checkout', {
+        method: 'POST',
+        body: { action: 'check_status' },
+        requestKey: null,
+      })
+      .catch(() => null)
+    if (chkData?.configured === true) asaasConfigured = true
   } catch {
     /* fallback false */
   }

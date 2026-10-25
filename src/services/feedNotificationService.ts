@@ -174,8 +174,10 @@ export async function notifyPostCommented(params: {
         .catch(() => null)
 
       if (prevComments && prevComments.items.length > 0) {
-        const distinctAuthors = Array.from(
-          new Set(prevComments.items.map((c: any) => c.author).filter(Boolean)),
+        const distinctAuthors: string[] = Array.from(
+          new Set(
+            prevComments.items.map((c: any) => c.author).filter((a): a is string => Boolean(a)),
+          ),
         )
         for (const otherUserId of distinctAuthors) {
           const allowFollow = await isNotificationAllowedForUser(
