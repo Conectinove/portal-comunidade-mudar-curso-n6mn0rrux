@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
   BarChart3,
+  Calendar,
   CalendarDays,
   CheckCircle2,
   Clock,
@@ -18,10 +19,13 @@ import {
   Filter,
   GraduationCap,
   HeartHandshake,
+  Layers,
   Loader2,
   Printer,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
+  Sparkles,
   Target,
   TrendingUp,
   UserCheck,
@@ -39,6 +43,7 @@ export interface RelatorioDesempenhoTurmaModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   turma: CourseClassRecord | null
+  onOpenCourseReport?: (courseId: string) => void
 }
 
 interface AlunoFrequencia {
@@ -107,9 +112,21 @@ export function RelatorioDesempenhoTurmaModal({
   open,
   onOpenChange,
   turma,
+  onOpenCourseReport,
 }: RelatorioDesempenhoTurmaModalProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Filtros Avançados
+  const [period, setPeriod] = useState<'7' | '30' | '90' | '180'>('30')
+  const [studentStatusFilter, setStudentStatusFilter] = useState<
+    'todos' | 'ativos' | 'risco' | 'topXp'
+  >('todos')
+  const [courseInfo, setCourseInfo] = useState<{
+    id: string
+    title: string
+    track?: string
+  } | null>(null)
 
   // Dados consolidados
   const [totalPlannedLessons, setTotalPlannedLessons] = useState(0)
@@ -189,6 +206,28 @@ export function RelatorioDesempenhoTurmaModal({
       try {
         const classId = turma!.id
         const courseId = turma!.course || ''
+        const periodDays = parseInt(period, 10)
+        const periodStartDate = new Date(
+          Date.now() - periodDays * 24 * 60 * 60 * 1000,
+        ).toISOString()
+
+        // Buscar informações do Curso Pai se existir
+        if (courseId) {
+          try {
+            const cRec = await pb.collection('courses').getOne(courseId)
+            if (cRec) {
+              setCourseInfo({
+                id: cRec.id,
+                title: cRec.title || 'Curso',
+                track: cRec.track || undefined,
+              })
+            }
+          } catch {
+            /* intentionally ignored */
+          }
+        } else {
+          setCourseInfo(null)
+        }
 
         // 1. Aulas da turma (class_lessons)
         const lessons = await pb
@@ -226,11 +265,11 @@ export function RelatorioDesempenhoTurmaModal({
           }
         }
 
-        // 3. Registros de presença da turma (attendance_records)
+        // 3. Registros de presença da turma (attendance_records) com filtro de período
         const attendanceList = await pb
           .collection('attendance_records')
           .getFullList({
-            filter: `class = "${classId}"`,
+            filter: `class = "${classId}" && created >= "${periodStartDate}"`,
           })
           .catch(() => [])
 
@@ -300,18 +339,17 @@ export function RelatorioDesempenhoTurmaModal({
           goalsList = await pb
             .collection('student_goals')
             .getFullList({
-              filter: `(${userFilter})`,
+              filter: `(${userFilter}) && created >= "${periodStartDate}"`,
             })
             .catch(() => [])
         } else if (courseId) {
           goalsList = await pb
             .collection('student_goals')
             .getFullList({
-              filter: `course_id = "${courseId}"`,
+              filter: `course_id = "${courseId}" && created >= "${periodStartDate}"`,
             })
             .catch(() => [])
         }
-
         let planejadaCount = 0
         let emAndamentoCount = 0
         let concluidaCount = 0
@@ -345,7 +383,7 @@ export function RelatorioDesempenhoTurmaModal({
           quizList = await pb
             .collection('quiz_attempts')
             .getFullList({
-              filter: `(${studentFilter})`,
+              filter: `(${studentFilter}) && created >= "${periodStartDate}"`,
             })
             .catch(() => [])
         }
@@ -372,13 +410,14 @@ export function RelatorioDesempenhoTurmaModal({
           npsList = await pb
             .collection('nps_responses')
             .getFullList({
-              filter: `(${npsFilter})`,
+              filter: `(${npsFilter}) && created >= "${periodStartDate}"`,
             })
             .catch(() => [])
         } else {
           npsList = await pb
             .collection('nps_responses')
             .getFullList({
+              filter: `created >= "${periodStartDate}"`,
               limit: 50,
             })
             .catch(() => [])
@@ -582,7 +621,7 @@ export function RelatorioDesempenhoTurmaModal({
               .join(' || ')
             const xpRecords = await pb
               .collection('xp_history')
-              .getFullList({ filter: `(${xpFilter})` })
+              .getFullList({ filter: `(${xpFilter}) && created >= "${periodStartDate}"` })
               .catch(() => [] as any[])
 
             const xpByStudent: Record<string, number> = {}
@@ -676,25 +715,66 @@ export function RelatorioDesempenhoTurmaModal({
     return () => {
       cancelled = true
     }
-  }, [open, turma])
+  }, [open, turma, period])
 
-  // Presença média agregada da turma
-  const presencaMediaGeral = useMemo(() => {
-    if (alunosFrequencia.length === 0) return 100
-    const totalRates = alunosFrequencia.reduce((acc, curr) => acc + curr.attendanceRate, 0)
-    return Math.round(totalRates / alunosFrequencia.length)
-  }, [alunosFrequencia])
+  // Set com top alunos por XP para filtro
+  const topXpUserIds = useMemo(() => {
+    return new Set(expandedKpis.topStudentsXp.map((s) => s.userId))
+  }, [expandedKpis.topStudentsXp])
 
-  // Alunos filtrados por frequência
+  // Alunos filtrados combinando status e frequência
   const filteredAlunos = useMemo(() => {
-    if (attendanceFilter === 'risco') {
-      return alunosFrequencia.filter((a) => a.attendanceRate < 75)
+    return alunosFrequencia.filter((a) => {
+      // 1. Filtro de frequência legada
+      if (attendanceFilter === 'risco' && a.attendanceRate >= 75) return false
+      if (attendanceFilter === 'ok' && a.attendanceRate < 75) return false
+
+      // 2. Novo filtro por status do aluno
+      if (studentStatusFilter === 'ativos') {
+        // Alunos com pelo menos 1 presença ou frequência >= 50%
+        if (a.presents === 0 && a.attendanceRate === 0) return false
+      } else if (studentStatusFilter === 'risco') {
+        if (a.attendanceRate >= 75) return false
+      } else if (studentStatusFilter === 'topXp') {
+        if (!topXpUserIds.has(a.userId)) return false
+      }
+
+      return true
+    })
+  }, [alunosFrequencia, attendanceFilter, studentStatusFilter, topXpUserIds])
+
+  // Presença média recalculada respeitando os filtros ativos
+  const presencaMediaGeral = useMemo(() => {
+    if (filteredAlunos.length === 0) {
+      if (alunosFrequencia.length === 0) return 100
+      return Math.round(
+        alunosFrequencia.reduce((acc, curr) => acc + curr.attendanceRate, 0) /
+          alunosFrequencia.length,
+      )
     }
-    if (attendanceFilter === 'ok') {
-      return alunosFrequencia.filter((a) => a.attendanceRate >= 75)
+    const totalRates = filteredAlunos.reduce((acc, curr) => acc + curr.attendanceRate, 0)
+    return Math.round(totalRates / filteredAlunos.length)
+  }, [filteredAlunos, alunosFrequencia])
+
+  // Alunos filtrados IDs para recalcular KPIs
+  const filteredUserIds = useMemo(() => {
+    return new Set(filteredAlunos.map((a) => a.userId))
+  }, [filteredAlunos])
+
+  // Ranking & XP recalculado para os alunos filtrados
+  const displayTopStudentsXp = useMemo(() => {
+    if (studentStatusFilter === 'todos' && attendanceFilter === 'todos') {
+      return expandedKpis.topStudentsXp
     }
-    return alunosFrequencia
-  }, [alunosFrequencia, attendanceFilter])
+    return expandedKpis.topStudentsXp.filter((s) => filteredUserIds.has(s.userId))
+  }, [expandedKpis.topStudentsXp, studentStatusFilter, attendanceFilter, filteredUserIds])
+
+  const handleClearFilters = () => {
+    setPeriod('30')
+    setStudentStatusFilter('todos')
+    setAttendanceFilter('todos')
+    toast.info('Filtros do relatório redefinidos para o padrão.')
+  }
 
   const handlePrint = () => {
     window.print()
@@ -880,13 +960,31 @@ export function RelatorioDesempenhoTurmaModal({
               <DialogTitle className="text-xl sm:text-2xl font-black tracking-tight text-white">
                 {turma?.name || 'Turma Selecionada'}
               </DialogTitle>
-              <DialogDescription className="text-xs text-violet-100/90 font-medium">
-                Consolidação operacional de frequência, cumprimento da grade, metas, simulados e
-                NPS.
+              <DialogDescription className="text-xs text-violet-100/90 font-medium flex flex-wrap items-center gap-2">
+                <span>
+                  Consolidação operacional de frequência, cumprimento da grade, metas, simulados e
+                  NPS.
+                </span>
+                {courseInfo && (
+                  <span className="inline-flex items-center gap-1 bg-white/20 px-2 py-0.5 rounded-md text-[11px] font-bold">
+                    <Layers className="h-3 w-3" /> Curso: {courseInfo.title}
+                  </span>
+                )}
               </DialogDescription>
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto print:hidden">
+              {courseInfo && onOpenCourseReport && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onOpenCourseReport(courseInfo.id)}
+                  className="h-9 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white text-xs font-bold gap-1.5"
+                  title="Abrir o Relatório Geral do Curso Pai desta Turma"
+                >
+                  <BarChart3 className="h-3.5 w-3.5" /> Ver Curso Pai
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -909,6 +1007,92 @@ export function RelatorioDesempenhoTurmaModal({
 
         {/* Conteúdo Central */}
         <div className="p-6 space-y-6">
+          {/* BARRA DE FILTROS AVANÇADOS DA TURMA (FRENTE 2) */}
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-violet-50/90 via-purple-50/50 to-pink-50/40 dark:from-violet-950/30 dark:via-purple-950/20 dark:to-pink-950/20 border border-violet-100 dark:border-violet-900/40 space-y-3 print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-100/80 dark:border-violet-900/40 pb-2">
+              <span className="text-xs font-black text-foreground flex items-center gap-1.5 uppercase tracking-wider">
+                <Filter className="h-3.5 w-3.5 text-violet-600" /> Filtros do Relatório
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleClearFilters}
+                className="h-7 px-2.5 rounded-xl text-[11px] font-bold text-muted-foreground hover:text-foreground hover:bg-white/60 dark:hover:bg-neutral-800 gap-1"
+              >
+                <RotateCcw className="h-3 w-3" /> Limpar filtros
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Filtro por Período */}
+              <div className="space-y-1">
+                <label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1">
+                  <Calendar className="h-3 w-3 text-violet-500" /> Período
+                </label>
+                <div className="inline-flex rounded-xl bg-white dark:bg-neutral-900 p-0.5 border border-violet-200 dark:border-violet-800 w-full justify-between">
+                  {(['7', '30', '90', '180'] as const).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setPeriod(p)}
+                      className={cn(
+                        'flex-1 py-1 text-[11px] font-black rounded-lg transition text-center',
+                        period === p
+                          ? 'bg-violet-600 text-white shadow-2xs'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {p}d
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Filtro por Status do Aluno */}
+              <div className="space-y-1">
+                <label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1">
+                  <UserCheck className="h-3 w-3 text-violet-500" /> Status do Aluno
+                </label>
+                <select
+                  value={studentStatusFilter}
+                  onChange={(e) => setStudentStatusFilter(e.target.value as any)}
+                  className="w-full h-8 px-2.5 text-xs rounded-xl bg-white dark:bg-neutral-900 border border-violet-200 dark:border-violet-800 font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-violet-500"
+                >
+                  <option value="todos">Todos os alunos</option>
+                  <option value="ativos">Alunos ativos</option>
+                  <option value="risco">Em risco (&lt; 75% freq)</option>
+                  <option value="topXp">Destacados Top XP</option>
+                </select>
+              </div>
+
+              {/* Filtro / Vínculo com Curso Pai */}
+              <div className="space-y-1">
+                <label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1">
+                  <Layers className="h-3 w-3 text-violet-500" /> Trilha / Curso
+                </label>
+                {courseInfo ? (
+                  <div className="h-8 px-2.5 flex items-center justify-between rounded-xl bg-white dark:bg-neutral-900 border border-violet-200 dark:border-violet-800 text-xs font-bold text-foreground">
+                    <span className="truncate">{courseInfo.title}</span>
+                    {onOpenCourseReport && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenCourseReport(courseInfo.id)}
+                        className="text-[10px] text-violet-600 hover:underline font-extrabold ml-1 shrink-0"
+                      >
+                        Ver curso ↗
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="h-8 px-2.5 flex items-center rounded-xl bg-white/60 dark:bg-neutral-900/60 border border-dashed border-muted text-[11px] text-muted-foreground">
+                    Turma avulsa / Geral
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
           {loading ? (
             <div className="py-16 text-center space-y-3">
               <Loader2 className="h-8 w-8 animate-spin text-violet-600 mx-auto" />
@@ -1222,12 +1406,12 @@ export function RelatorioDesempenhoTurmaModal({
                   </div>
                 </div>
 
-                {expandedKpis.topStudentsXp.length > 0 && (
+                {displayTopStudentsXp.length > 0 && (
                   <div className="space-y-1.5">
                     <span className="text-[10px] font-black uppercase text-muted-foreground">
-                      Alunos Destaque (Top 3 por XP)
+                      Alunos Destaque no filtro ({displayTopStudentsXp.length})
                     </span>
-                    {expandedKpis.topStudentsXp.map((s, i) => (
+                    {displayTopStudentsXp.map((s, i) => (
                       <div
                         key={s.userId}
                         className="flex items-center justify-between p-2 rounded-xl bg-amber-50/50 dark:bg-amber-950/10 border border-amber-100 dark:border-amber-900/30 text-xs"
@@ -1243,6 +1427,11 @@ export function RelatorioDesempenhoTurmaModal({
                         </span>
                       </div>
                     ))}
+                  </div>
+                )}
+                {displayTopStudentsXp.length === 0 && expandedKpis.topStudentsXp.length > 0 && (
+                  <div className="p-3 text-center text-[11px] text-muted-foreground border border-dashed rounded-xl">
+                    Nenhum aluno com XP relevante nos filtros atuais.
                   </div>
                 )}
               </div>

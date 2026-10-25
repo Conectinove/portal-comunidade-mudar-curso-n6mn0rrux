@@ -55,6 +55,7 @@ import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
 import { ModalEditarAula } from '@/components/admin/matriculas/ModalEditarAula'
 import { ModalEditarTurma } from '@/components/admin/matriculas/ModalEditarTurma'
 import { RelatorioDesempenhoTurmaModal } from '@/components/admin/matriculas/RelatorioDesempenhoTurmaModal'
+import { RelatorioDesempenhoCursoModal } from '@/components/admin/matriculas/RelatorioDesempenhoCursoModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
 import { GestaoDesafiosTab } from '@/components/admin/GestaoDesafiosTab'
 import { GestaoTrilhasTab } from '@/components/admin/GestaoTrilhasTab'
@@ -404,6 +405,8 @@ export default function Gestao() {
   const [editLessonModalOpen, setEditLessonModalOpen] = useState(false)
   const [editClassModalOpen, setEditClassModalOpen] = useState(false)
   const [relatorioTurmaModalOpen, setRelatorioTurmaModalOpen] = useState(false)
+  const [relatorioCursoModalOpen, setRelatorioCursoModalOpen] = useState(false)
+  const [selectedCourseForReport, setSelectedCourseForReport] = useState<CourseRecord | null>(null)
   const [magicAuthorModalOpen, setMagicAuthorModalOpen] = useState(false)
   const [magicAuthorSelectedLessonId, setMagicAuthorSelectedLessonId] = useState<string>('')
   const [courseSettingsOpen, setCourseSettingsOpen] = useState(false)
@@ -3140,7 +3143,15 @@ export default function Gestao() {
         {/* ============================================================== */}
         {isAdminMaster && (
           <TabsContent value="trilhas" className="space-y-6">
-            <GestaoTrilhasTab courses={courses} classes={classes} enrollments={enrollments} />
+            <GestaoTrilhasTab
+              courses={courses}
+              classes={classes}
+              enrollments={enrollments}
+              onOpenCourseReport={(course) => {
+                setSelectedCourseForReport(course)
+                setRelatorioCursoModalOpen(true)
+              }}
+            />
           </TabsContent>
         )}
 
@@ -3383,6 +3394,29 @@ export default function Gestao() {
         open={relatorioTurmaModalOpen}
         onOpenChange={setRelatorioTurmaModalOpen}
         turma={activeClass || null}
+        onOpenCourseReport={(courseId) => {
+          const found = courses.find((c) => c.id === courseId)
+          if (found) {
+            setSelectedCourseForReport(found)
+            setRelatorioCursoModalOpen(true)
+          } else {
+            setSelectedCourseForReport({ id: courseId, title: 'Curso Pai' } as any)
+            setRelatorioCursoModalOpen(true)
+          }
+        }}
+      />
+
+      {/* Modal de Relatório de Desempenho do Curso */}
+      <RelatorioDesempenhoCursoModal
+        open={relatorioCursoModalOpen}
+        onOpenChange={setRelatorioCursoModalOpen}
+        courseId={selectedCourseForReport?.id || null}
+        courseTitle={selectedCourseForReport?.title || ''}
+        onOpenClassReport={(classId) => {
+          setSelectedClassId(classId)
+          setRelatorioCursoModalOpen(false)
+          setRelatorioTurmaModalOpen(true)
+        }}
       />
 
       {/* Modal Avançado de Edição de Turma */}

@@ -38,6 +38,7 @@ interface GestaoTrilhasTabProps {
   courses: CourseRecord[]
   classes: CourseClassRecord[]
   enrollments: EnrollmentRecord[]
+  onOpenCourseReport?: (course: CourseRecord) => void
 }
 
 const FONT_OPTIONS = ['Poppins', 'Inter', 'Lato', 'Montserrat', 'Quicksand']
@@ -67,7 +68,12 @@ const emptyForm: EditForm = {
   button_url: '',
 }
 
-export function GestaoTrilhasTab({ courses, classes, enrollments }: GestaoTrilhasTabProps) {
+export function GestaoTrilhasTab({
+  courses,
+  classes,
+  enrollments,
+  onOpenCourseReport,
+}: GestaoTrilhasTabProps) {
   const [order, setOrder] = useState<string[]>([])
   const [lessonCounts, setLessonCounts] = useState<Record<string, number>>({})
   const [buttonConfigs, setButtonConfigs] = useState<Record<string, ButtonConfig>>({})
@@ -473,6 +479,18 @@ export function GestaoTrilhasTab({ courses, classes, enrollments }: GestaoTrilha
                       )}
                       {visible ? 'Ocultar' : 'Exibir'}
                     </Button>
+                    {onOpenCourseReport && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onOpenCourseReport(course)}
+                        className="rounded-xl text-xs font-bold gap-1 h-8 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-100/50 dark:hover:bg-violet-950/50"
+                        title="Ver Relatório de Desempenho do Curso"
+                      >
+                        <BarChart3 className="h-3 w-3 text-violet-600" />
+                        Relatório de Curso
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       onClick={() => openEdit(course)}

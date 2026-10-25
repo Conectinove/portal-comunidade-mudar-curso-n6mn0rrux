@@ -176,10 +176,33 @@ export function SuriIntegrationSettingsPanel() {
         testedAt: nowStr,
       })
 
+      const sc = res.status_code
+      const msg = res.message || ''
+
       if (res.success) {
-        toast.success('Conexão com a Suri AI validada com sucesso!')
+        toast.success(
+          msg ||
+            (sc
+              ? `Webhook respondeu ${sc} — conexão OK!`
+              : 'Conexão com a Suri AI validada com sucesso!'),
+          { duration: 5000 },
+        )
       } else {
-        toast.error(res.message || 'Falha na conexão com a Suri.')
+        if (sc === 404 || msg.includes('404')) {
+          toast.error(
+            'URL respondeu 404 — verifique se o webhook está ativo no portal da Suri (Fluxos → Webhooks) e se o fluxo foi publicado.',
+            { duration: 7000 },
+          )
+        } else if (msg.includes('stringToEscape')) {
+          toast.warning(
+            'Atenção: A Suri respondeu com stringToEscape. O webhook do portal precisa apontar para o fluxo correto e mapear o telefone (use "phone" ou "data.customer.phone").',
+            { duration: 8000 },
+          )
+        } else {
+          toast.error(msg || `URL respondeu com status ${sc || 500}. Verifique a URL do webhook.`, {
+            duration: 6000,
+          })
+        }
       }
     } catch (err: any) {
       const msg = err?.message || String(err)

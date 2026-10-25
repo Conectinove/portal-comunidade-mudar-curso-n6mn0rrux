@@ -408,6 +408,10 @@ routerAdd(
           customer: { phone: pingPhone, name: 'Teste de Conexão Portal' },
         }
 
+        console.log(
+          '[Suri Diagnostic] Testando conexão com Webhook Customizado:',
+          testCustomWebhookUrl,
+        )
         const resWeb = $http.send({
           url: testCustomWebhookUrl,
           method: 'POST',
@@ -426,24 +430,34 @@ routerAdd(
           webData = { body: resWeb.body }
         }
 
+        console.log(
+          '[Suri Diagnostic] Resposta HTTP ' + resWeb.statusCode + ' do Webhook Customizado:',
+          JSON.stringify(webData || ''),
+        )
+
         if (resWeb.statusCode >= 200 && resWeb.statusCode < 300) {
           return e.json(200, {
             success: true,
             status_code: resWeb.statusCode,
             message:
-              'Webhook Customizado da Suri conectado e respondendo com sucesso! (HTTP ' +
+              'Webhook Customizado respondeu ' +
               resWeb.statusCode +
-              ')',
+              ' — conexão OK e ativa no portal da Suri!',
             endpoint_tested: testCustomWebhookUrl,
             data: webData,
           })
         } else {
           const bodyStr = JSON.stringify(webData || '')
           let humanMsg =
-            'O Webhook Customizado da Suri respondeu com código HTTP ' + resWeb.statusCode + '.'
-          if (bodyStr.includes('stringToEscape')) {
+            'URL respondeu ' +
+            resWeb.statusCode +
+            ' — verifique se o webhook está ativo no portal da Suri.'
+          if (resWeb.statusCode === 404) {
             humanMsg =
-              'A Suri recebeu a requisição, mas o fluxo exige configurar o "Caminho do telefone no JSON" (use "phone" ou "data.customer.phone") no portal da Suri.'
+              'URL respondeu 404 — verifique se o webhook está ativo no portal da Suri (Fluxos → Webhooks) e se o fluxo foi publicado.'
+          } else if (bodyStr.includes('stringToEscape')) {
+            humanMsg =
+              'A Suri recebeu a requisição mas retornou stringToEscape: o webhook do portal precisa apontar para o fluxo correto e mapear o telefone (use "phone" ou "data.customer.phone").'
           }
           return e.json(200, {
             success: false,
@@ -454,6 +468,10 @@ routerAdd(
           })
         }
       } catch (pingErr) {
+        console.error(
+          '[Suri Diagnostic] Falha ao disparar teste para Webhook Customizado:',
+          pingErr,
+        )
         return e.json(200, {
           success: false,
           status_code: 500,
@@ -736,6 +754,10 @@ routerAdd(
           Accept: 'application/json',
         }
         if (!attempt.noAuth) attemptHeaders['Authorization'] = 'Bearer ' + cleanToken
+        console.log(
+          '[Suri Disparo] Executando envio via ' + attempt.name + ' para URL:',
+          attempt.url,
+        )
         const res = $http.send({
           url: attempt.url,
           method: 'POST',
@@ -745,6 +767,10 @@ routerAdd(
         })
         lastStatusCode = res.statusCode
         lastResponse = parseResponse(res)
+        console.log(
+          '[Suri Disparo] Resposta HTTP ' + res.statusCode + ' da Suri:',
+          JSON.stringify(lastResponse || ''),
+        )
         stepsLog.push({
           step: attempt.name,
           url: attempt.url,
@@ -759,6 +785,7 @@ routerAdd(
           readableErrorMessage = extractHumanError(lastResponse, res.statusCode)
         }
       } catch (reqErr) {
+        console.error('[Suri Disparo] Exceção na requisição HTTP para a Suri:', reqErr)
         lastResponse = { error: String(reqErr) }
         stepsLog.push({ step: attempt.name, error: String(reqErr) })
         readableErrorMessage = 'Erro de requisição: ' + String(reqErr)
