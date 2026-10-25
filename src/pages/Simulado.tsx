@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Sparkles,
   Trophy,
+  Upload,
   XCircle,
   Zap,
 } from 'lucide-react'
@@ -44,6 +45,7 @@ import {
 } from '@/services/community'
 import { QuizPerformanceComparison } from '@/components/community/QuizPerformanceComparison'
 import { PastChallengesHistory } from '@/components/community/PastChallengesHistory'
+import { ImportQuizModal } from '@/components/student/ImportQuizModal'
 import type {
   LessonTrack,
   PastChallengeItem,
@@ -95,6 +97,7 @@ export default function Simulado() {
   const [activeTab, setActiveTab] = useState<'simulados' | 'historico'>('simulados')
   const [loading, setLoading] = useState(true)
   const [selectedTrack, setSelectedTrack] = useState<string>('todas')
+  const [showImportQuizModal, setShowImportQuizModal] = useState(false)
 
   // Estado do Simulado Ativo
   const [activeQuiz, setActiveQuiz] = useState<QuizRecord | null>(null)
@@ -208,6 +211,8 @@ export default function Simulado() {
       setSubmitting(false)
     }
   }
+
+  const loadQuizzesAndAttempts = loadData
 
   // Sair do simulado
   const handleExitQuiz = () => {
@@ -662,6 +667,14 @@ export default function Simulado() {
                     <Zap className="mr-1 h-3.5 w-3.5 text-pink-600" />
                     +10 XP por acerto
                   </span>
+                  <Button
+                    variant="outline"
+                    onClick={() => setShowImportQuizModal(true)}
+                    className="rounded-full text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-900 dark:text-violet-300"
+                  >
+                    <Upload className="mr-1.5 h-3.5 w-3.5 text-violet-500" />
+                    Importar Resultados
+                  </Button>
                 </div>
               }
             />
@@ -1076,6 +1089,13 @@ export default function Simulado() {
           </div>
         )}
       </div>
+      <ImportQuizModal
+        open={showImportQuizModal}
+        onClose={() => setShowImportQuizModal(false)}
+        onImportComplete={() => {
+          void loadQuizzesAndAttempts()
+        }}
+      />
     </>
   )
 }

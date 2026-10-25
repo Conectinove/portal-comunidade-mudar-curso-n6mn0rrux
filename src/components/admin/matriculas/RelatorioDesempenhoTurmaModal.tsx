@@ -14,6 +14,8 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  Eye,
+  Filter,
   GraduationCap,
   HeartHandshake,
   Loader2,
@@ -28,6 +30,8 @@ import {
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { CourseClassRecord } from '@/types/community'
+import { cn } from '@/lib/utils'
+import { toast } from 'sonner'
 
 export interface RelatorioDesempenhoTurmaModalProps {
   open: boolean
@@ -128,6 +132,16 @@ export function RelatorioDesempenhoTurmaModal({
     submissionsTotal: 0,
     feedbackComplianceRate: 100,
   })
+
+  // Seções configuráveis no relatório
+  const [sectionConfig, setSectionConfig] = useState({
+    kpis: true,
+    metasSimulados: true,
+    frequencia: true,
+  })
+
+  // Filtro de alunos por frequência
+  const [attendanceFilter, setAttendanceFilter] = useState<'todos' | 'risco' | 'ok'>('todos')
 
   useEffect(() => {
     if (!open || !turma?.id) return
@@ -454,8 +468,163 @@ export function RelatorioDesempenhoTurmaModal({
     return Math.round(totalRates / alunosFrequencia.length)
   }, [alunosFrequencia])
 
+  // Alunos filtrados por frequência
+  const filteredAlunos = useMemo(() => {
+    if (attendanceFilter === 'risco') {
+      return alunosFrequencia.filter((a) => a.attendanceRate < 75)
+    }
+    if (attendanceFilter === 'ok') {
+      return alunosFrequencia.filter((a) => a.attendanceRate >= 75)
+    }
+    return alunosFrequencia
+  }, [alunosFrequencia, attendanceFilter])
+
   const handlePrint = () => {
     window.print()
+  }
+
+  // Exportar relatório da turma em HTML
+  const handleDownloadHtml = () => {
+    const reportHtml = `
+      <!DOCTYPE html>
+      <html lang="pt-BR">
+      <head>
+        <meta charset="UTF-8">
+        <title>Relatório Pedagógico - ${turma?.name || 'Turma'}</title>
+        <style>
+          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 32px; color: #1e1b4b; background: #fff; line-height: 1.5; }
+          .header { border-bottom: 2px solid #8b5cf6; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-start; }
+          .title { font-size: 22px; font-weight: 900; color: #5b21b6; margin: 0; }
+          .subtitle { font-size: 13px; color: #6b7280; margin-top: 4px; }
+          .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 24px; }
+          .kpi-card { border: 1px solid #ddd6fe; border-radius: 12px; padding: 14px; background: #fdfcff; }
+          .kpi-label { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #7c3aed; }
+          .kpi-value { font-size: 22px; font-weight: 900; color: #1e1b4b; margin-top: 4px; }
+          .kpi-desc { font-size: 10px; color: #6b7280; }
+          .section { margin-bottom: 24px; }
+          .section-title { font-size: 14px; font-weight: 800; color: #5b21b6; margin-bottom: 8px; border-left: 4px solid #8b5cf6; padding-left: 8px; }
+          table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+          th { background: #f5f3ff; text-align: left; padding: 8px 10px; font-size: 10px; text-transform: uppercase; color: #6b7280; border-bottom: 1px solid #ddd6fe; }
+          td { padding: 8px 10px; border-bottom: 1px solid #f3f4f6; }
+          .badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 10px; font-weight: bold; }
+          .badge-ok { background: #d1fae5; color: #065f46; }
+          .badge-risk { background: #fee2e2; color: #991b1b; }
+          .footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid #e5e7eb; font-size: 11px; color: #9ca3af; text-align: center; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div>
+            <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #7c3aed;">Portal MudarCurso · Gestão Acadêmica</div>
+            <h1 class="title">${turma?.name || 'Turma Selecionada'}</h1>
+            <div class="subtitle">Horário: ${turma?.schedule_days || 'Flexível'} (${turma?.schedule_start_time || '19:00'} às ${turma?.schedule_end_time || '21:00'}) · Gerado em ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>
+          </div>
+          <div style="font-size: 12px; font-weight: 800; background: #8b5cf6; color: #fff; padding: 6px 14px; border-radius: 20px;">Relatório de Desempenho</div>
+        </div>
+
+        ${
+          sectionConfig.kpis
+            ? `
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Presença Média</div>
+            <div class="kpi-value">${presencaMediaGeral}%</div>
+            <div class="kpi-desc">Frequência agregada da turma</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Aulas Realizadas</div>
+            <div class="kpi-value">${totalFinishedLessons} / ${totalPlannedLessons}</div>
+            <div class="kpi-desc">${totalPlannedLessons > 0 ? Math.round((totalFinishedLessons / totalPlannedLessons) * 100) : 0}% da grade ministrada</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Metas Validadas</div>
+            <div class="kpi-value">${metasSummary.comEvidencia} (${metasSummary.taxaValidada}%)</div>
+            <div class="kpi-desc">Com evidência anexada</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">NPS Médio</div>
+            <div class="kpi-value">${npsSummary.totalResponses > 0 ? npsSummary.avgScore : '—'} / 10</div>
+            <div class="kpi-desc">${npsSummary.totalResponses} resposta(s) (NPS ${npsSummary.npsScore})</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Aderência SLA</div>
+            <div class="kpi-value">${slaAdherence.enabled ? `${slaAdherence.attendanceComplianceRate}%` : 'N/A'}</div>
+            <div class="kpi-desc">Chamada (${slaAdherence.attendanceHours}h) & Feedback (${slaAdherence.feedbackHours}h)</div>
+          </div>
+        </div>
+        `
+            : ''
+        }
+
+        ${
+          sectionConfig.metasSimulados
+            ? `
+        <div class="section">
+          <div class="section-title">Metas & Aproveitamento em Simulados</div>
+          <p style="font-size: 12px; color: #4b5563;">
+            Total de metas cadastradas: <strong>${metasSummary.total}</strong> (Concluídas: ${metasSummary.concluida}, Andamento: ${metasSummary.em_andamento}, Atrasadas: ${metasSummary.atrasada}).<br/>
+            Tentativas de simulados pelos alunos: <strong>${simuladosSummary.totalAttempts}</strong> · Aproveitamento médio: <strong>${simuladosSummary.avgPercentage}%</strong> (${simuladosSummary.avgScore} pts).
+          </p>
+        </div>
+        `
+            : ''
+        }
+
+        ${
+          sectionConfig.frequencia
+            ? `
+        <div class="section">
+          <div class="section-title">Frequência Individual dos Alunos (${filteredAlunos.length})</div>
+          <table>
+            <thead>
+              <tr>
+                <th>Aluno</th>
+                <th style="text-align: center;">Registros</th>
+                <th style="text-align: center;">Presenças</th>
+                <th style="text-align: center;">Atrasos</th>
+                <th style="text-align: center;">Faltas</th>
+                <th style="text-align: right;">Frequência %</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredAlunos
+                .map(
+                  (a) => `
+                <tr>
+                  <td><strong>${a.name}</strong><br/><span style="color:#9ca3af; font-size:10px;">${a.email || ''}</span></td>
+                  <td style="text-align: center;">${a.totalRecords}</td>
+                  <td style="text-align: center; color: #059669; font-weight: bold;">${a.presents}</td>
+                  <td style="text-align: center; color: #d97706; font-weight: bold;">${a.lates}</td>
+                  <td style="text-align: center; color: #dc2626; font-weight: bold;">${a.absents}</td>
+                  <td style="text-align: right;">
+                    <span class="badge ${a.attendanceRate >= 75 ? 'badge-ok' : 'badge-risk'}">${a.attendanceRate}%</span>
+                  </td>
+                </tr>
+              `,
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+        `
+            : ''
+        }
+
+        <div class="footer">
+          Documento gerado pelo Portal Comunidade MudarCurso. Gestão Acadêmica & Acompanhamento de Turmas.
+        </div>
+      </body>
+      </html>
+    `
+
+    const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `relatorio-turma-${turma?.name ? turma.name.toLowerCase().replace(/[^a-z0-9]/g, '-') : 'desempenho'}-${new Date().toISOString().slice(0, 10)}.html`
+    a.click()
+    URL.revokeObjectURL(url)
+    toast.success('Relatório da turma baixado em HTML com sucesso!')
   }
 
   return (
@@ -478,6 +647,14 @@ export function RelatorioDesempenhoTurmaModal({
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto print:hidden">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadHtml}
+                className="h-9 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white text-xs font-bold gap-1.5"
+              >
+                <Download className="h-3.5 w-3.5" /> Baixar HTML
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -506,6 +683,42 @@ export function RelatorioDesempenhoTurmaModal({
             </div>
           ) : (
             <>
+              {/* Controles de Seção no Relatório */}
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-neutral-50/80 dark:bg-neutral-900/40 border border-neutral-200 dark:border-neutral-800 text-xs print:hidden">
+                <span className="font-extrabold text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5 text-[11px] uppercase tracking-wider">
+                  <Eye className="w-3.5 h-3.5 text-violet-600" /> Seções Visíveis:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { key: 'kpis', label: '📊 5 KPIs Centrais' },
+                    { key: 'metasSimulados', label: '🎯 Metas & Simulados' },
+                    { key: 'frequencia', label: '👥 Frequência Individual' },
+                  ].map((s) => {
+                    const active = sectionConfig[s.key as keyof typeof sectionConfig]
+                    return (
+                      <button
+                        key={s.key}
+                        type="button"
+                        onClick={() =>
+                          setSectionConfig((prev) => ({
+                            ...prev,
+                            [s.key]: !active,
+                          }))
+                        }
+                        className={cn(
+                          'px-2.5 py-1 text-xs font-bold rounded-xl border transition',
+                          active
+                            ? 'bg-violet-100 border-violet-300 text-violet-800 dark:bg-violet-950/60 dark:border-violet-700 dark:text-violet-200'
+                            : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 text-neutral-400 opacity-60',
+                        )}
+                      >
+                        {s.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
               {/* Metadados Básicos da Turma */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-xs">
                 <div>
@@ -547,261 +760,294 @@ export function RelatorioDesempenhoTurmaModal({
               </div>
 
               {/* GRID KPI: As 5 Métricas Centrais */}
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                {/* 1. Presença Média % */}
-                <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1">
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span className="text-[10px] font-black uppercase tracking-wider">
-                      Presença Média
-                    </span>
-                    <UserCheck className="h-4 w-4 text-emerald-500" />
+              {sectionConfig.kpis && (
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  {/* 1. Presença Média % */}
+                  <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span className="text-[10px] font-black uppercase tracking-wider">
+                        Presença Média
+                      </span>
+                      <UserCheck className="h-4 w-4 text-emerald-500" />
+                    </div>
+                    <div className="text-2xl font-black text-foreground">{presencaMediaGeral}%</div>
+                    <p className="text-[10px] text-muted-foreground leading-tight">
+                      Frequência média agregada dos matriculados
+                    </p>
                   </div>
-                  <div className="text-2xl font-black text-foreground">{presencaMediaGeral}%</div>
-                  <p className="text-[10px] text-muted-foreground leading-tight">
-                    Frequência média agregada dos matriculados
-                  </p>
-                </div>
 
-                {/* 2. Aulas Ministradas vs. Planejadas */}
-                <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1">
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span className="text-[10px] font-black uppercase tracking-wider">
-                      Aulas Realizadas
-                    </span>
-                    <GraduationCap className="h-4 w-4 text-violet-500" />
+                  {/* 2. Aulas Ministradas vs. Planejadas */}
+                  <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span className="text-[10px] font-black uppercase tracking-wider">
+                        Aulas Realizadas
+                      </span>
+                      <GraduationCap className="h-4 w-4 text-violet-500" />
+                    </div>
+                    <div className="text-2xl font-black text-foreground">
+                      {totalFinishedLessons}{' '}
+                      <span className="text-xs font-bold text-muted-foreground">
+                        / {totalPlannedLessons}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground leading-tight">
+                      {totalPlannedLessons > 0
+                        ? `${Math.round((totalFinishedLessons / totalPlannedLessons) * 100)}% da grade executada`
+                        : 'Sem grade cadastrada'}
+                    </p>
                   </div>
-                  <div className="text-2xl font-black text-foreground">
-                    {totalFinishedLessons}{' '}
-                    <span className="text-xs font-bold text-muted-foreground">
-                      / {totalPlannedLessons}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground leading-tight">
-                    {totalPlannedLessons > 0
-                      ? `${Math.round((totalFinishedLessons / totalPlannedLessons) * 100)}% da grade executada`
-                      : 'Sem grade cadastrada'}
-                  </p>
-                </div>
 
-                {/* 3. Metas Validadas */}
-                <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1">
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span className="text-[10px] font-black uppercase tracking-wider">
-                      Metas Validadas
-                    </span>
-                    <Target className="h-4 w-4 text-pink-500" />
+                  {/* 3. Metas Validadas */}
+                  <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span className="text-[10px] font-black uppercase tracking-wider">
+                        Metas Validadas
+                      </span>
+                      <Target className="h-4 w-4 text-pink-500" />
+                    </div>
+                    <div className="text-2xl font-black text-foreground">
+                      {metasSummary.comEvidencia}{' '}
+                      <span className="text-xs font-bold text-muted-foreground">
+                        ({metasSummary.taxaValidada}%)
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground leading-tight">
+                      Com link ou texto de evidência anexado
+                    </p>
                   </div>
-                  <div className="text-2xl font-black text-foreground">
-                    {metasSummary.comEvidencia}{' '}
-                    <span className="text-xs font-bold text-muted-foreground">
-                      ({metasSummary.taxaValidada}%)
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground leading-tight">
-                    Com link ou texto de evidência anexado
-                  </p>
-                </div>
 
-                {/* 4. NPS Médio da Turma */}
-                <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1">
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span className="text-[10px] font-black uppercase tracking-wider">
-                      NPS Médio
-                    </span>
-                    <HeartHandshake className="h-4 w-4 text-amber-500" />
+                  {/* 4. NPS Médio da Turma */}
+                  <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span className="text-[10px] font-black uppercase tracking-wider">
+                        NPS Médio
+                      </span>
+                      <HeartHandshake className="h-4 w-4 text-amber-500" />
+                    </div>
+                    <div className="text-2xl font-black text-foreground">
+                      {npsSummary.totalResponses > 0 ? npsSummary.avgScore : '—'}
+                      <span className="text-xs font-bold text-muted-foreground">
+                        {npsSummary.totalResponses > 0 ? ' / 10' : ''}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground leading-tight">
+                      {npsSummary.totalResponses > 0
+                        ? `${npsSummary.totalResponses} resposta(s) (NPS ${npsSummary.npsScore})`
+                        : 'Nenhuma resposta coletada'}
+                    </p>
                   </div>
-                  <div className="text-2xl font-black text-foreground">
-                    {npsSummary.totalResponses > 0 ? npsSummary.avgScore : '—'}
-                    <span className="text-xs font-bold text-muted-foreground">
-                      {npsSummary.totalResponses > 0 ? ' / 10' : ''}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground leading-tight">
-                    {npsSummary.totalResponses > 0
-                      ? `${npsSummary.totalResponses} resposta(s) (NPS ${npsSummary.npsScore})`
-                      : 'Nenhuma resposta coletada'}
-                  </p>
-                </div>
 
-                {/* 5. Aderência ao SLA */}
-                <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1 col-span-2 md:col-span-1">
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span className="text-[10px] font-black uppercase tracking-wider">
-                      Aderência ao SLA
-                    </span>
-                    <CheckCircle2 className="h-4 w-4 text-teal-500" />
+                  {/* 5. Aderência ao SLA */}
+                  <div className="p-4 rounded-2xl bg-card border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1 col-span-2 md:col-span-1">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span className="text-[10px] font-black uppercase tracking-wider">
+                        Aderência ao SLA
+                      </span>
+                      <CheckCircle2 className="h-4 w-4 text-teal-500" />
+                    </div>
+                    <div className="text-2xl font-black text-foreground">
+                      {slaAdherence.enabled ? `${slaAdherence.attendanceComplianceRate}%` : 'N/A'}
+                    </div>
+                    <p className="text-[10px] text-muted-foreground leading-tight">
+                      {slaAdherence.enabled
+                        ? `Chamada (${slaAdherence.attendanceHours}h) & Feedback (${slaAdherence.feedbackHours}h)`
+                        : 'SLA desativado na turma'}
+                    </p>
                   </div>
-                  <div className="text-2xl font-black text-foreground">
-                    {slaAdherence.enabled ? `${slaAdherence.attendanceComplianceRate}%` : 'N/A'}
-                  </div>
-                  <p className="text-[10px] text-muted-foreground leading-tight">
-                    {slaAdherence.enabled
-                      ? `Chamada (${slaAdherence.attendanceHours}h) & Feedback (${slaAdherence.feedbackHours}h)`
-                      : 'SLA desativado na turma'}
-                  </p>
                 </div>
-              </div>
+              )}
 
               {/* Detalhes Complementares: Metas & Simulados */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Cartão de Metas */}
-                <div className="p-4 rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-card space-y-3">
-                  <div className="flex items-center justify-between border-b pb-2">
-                    <strong className="text-xs font-black flex items-center gap-1.5">
-                      <Target className="h-4 w-4 text-pink-500" />
-                      Status das Metas dos Alunos ({metasSummary.total})
-                    </strong>
-                    <span className="text-[10px] font-bold text-muted-foreground">
-                      Validadas: {metasSummary.comEvidencia}
-                    </span>
+              {sectionConfig.metasSimulados && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Cartão de Metas */}
+                  <div className="p-4 rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-card space-y-3">
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <strong className="text-xs font-black flex items-center gap-1.5">
+                        <Target className="h-4 w-4 text-pink-500" />
+                        Status das Metas dos Alunos ({metasSummary.total})
+                      </strong>
+                      <span className="text-[10px] font-bold text-muted-foreground">
+                        Validadas: {metasSummary.comEvidencia}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-2 text-center text-xs">
+                      <div className="p-2 rounded-xl bg-violet-50/60 dark:bg-violet-950/20">
+                        <span className="text-[10px] font-bold text-muted-foreground block">
+                          Planejada
+                        </span>
+                        <strong className="font-black text-violet-700 dark:text-violet-300">
+                          {metasSummary.planejada}
+                        </strong>
+                      </div>
+                      <div className="p-2 rounded-xl bg-blue-50/60 dark:bg-blue-950/20">
+                        <span className="text-[10px] font-bold text-muted-foreground block">
+                          Andamento
+                        </span>
+                        <strong className="font-black text-blue-700 dark:text-blue-300">
+                          {metasSummary.em_andamento}
+                        </strong>
+                      </div>
+                      <div className="p-2 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20">
+                        <span className="text-[10px] font-bold text-muted-foreground block">
+                          Concluída
+                        </span>
+                        <strong className="font-black text-emerald-700 dark:text-emerald-300">
+                          {metasSummary.concluida}
+                        </strong>
+                      </div>
+                      <div className="p-2 rounded-xl bg-rose-50/60 dark:bg-rose-950/20">
+                        <span className="text-[10px] font-bold text-muted-foreground block">
+                          Atrasada
+                        </span>
+                        <strong className="font-black text-rose-700 dark:text-rose-300">
+                          {metasSummary.atrasada}
+                        </strong>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-2 text-center text-xs">
-                    <div className="p-2 rounded-xl bg-violet-50/60 dark:bg-violet-950/20">
-                      <span className="text-[10px] font-bold text-muted-foreground block">
-                        Planejada
-                      </span>
-                      <strong className="font-black text-violet-700 dark:text-violet-300">
-                        {metasSummary.planejada}
+                  {/* Cartão de Simulados & Aproveitamento */}
+                  <div className="p-4 rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-card space-y-3">
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <strong className="text-xs font-black flex items-center gap-1.5">
+                        <TrendingUp className="h-4 w-4 text-violet-600" />
+                        Aproveitamento em Simulados ({simuladosSummary.totalAttempts} tentativas)
                       </strong>
+                      <span className="text-[10px] font-bold text-muted-foreground">
+                        Média: {simuladosSummary.avgPercentage}%
+                      </span>
                     </div>
-                    <div className="p-2 rounded-xl bg-blue-50/60 dark:bg-blue-950/20">
-                      <span className="text-[10px] font-bold text-muted-foreground block">
-                        Andamento
-                      </span>
-                      <strong className="font-black text-blue-700 dark:text-blue-300">
-                        {metasSummary.em_andamento}
-                      </strong>
-                    </div>
-                    <div className="p-2 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20">
-                      <span className="text-[10px] font-bold text-muted-foreground block">
-                        Concluída
-                      </span>
-                      <strong className="font-black text-emerald-700 dark:text-emerald-300">
-                        {metasSummary.concluida}
-                      </strong>
-                    </div>
-                    <div className="p-2 rounded-xl bg-rose-50/60 dark:bg-rose-950/20">
-                      <span className="text-[10px] font-bold text-muted-foreground block">
-                        Atrasada
-                      </span>
-                      <strong className="font-black text-rose-700 dark:text-rose-300">
-                        {metasSummary.atrasada}
-                      </strong>
+
+                    <div className="grid grid-cols-2 gap-2 text-center text-xs">
+                      <div className="p-2 rounded-xl bg-violet-50/60 dark:bg-violet-950/20">
+                        <span className="text-[10px] font-bold text-muted-foreground block">
+                          Pontuação Média
+                        </span>
+                        <strong className="text-base font-black text-violet-700 dark:text-violet-300">
+                          {simuladosSummary.avgScore} pts
+                        </strong>
+                      </div>
+                      <div className="p-2 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20">
+                        <span className="text-[10px] font-bold text-muted-foreground block">
+                          Aproveitamento
+                        </span>
+                        <strong className="text-base font-black text-emerald-700 dark:text-emerald-300">
+                          {simuladosSummary.avgPercentage}%
+                        </strong>
+                      </div>
                     </div>
                   </div>
                 </div>
-
-                {/* Cartão de Simulados & Aproveitamento */}
-                <div className="p-4 rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-card space-y-3">
-                  <div className="flex items-center justify-between border-b pb-2">
-                    <strong className="text-xs font-black flex items-center gap-1.5">
-                      <TrendingUp className="h-4 w-4 text-violet-600" />
-                      Aproveitamento em Simulados ({simuladosSummary.totalAttempts} tentativas)
-                    </strong>
-                    <span className="text-[10px] font-bold text-muted-foreground">
-                      Média: {simuladosSummary.avgPercentage}%
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-center text-xs">
-                    <div className="p-2 rounded-xl bg-violet-50/60 dark:bg-violet-950/20">
-                      <span className="text-[10px] font-bold text-muted-foreground block">
-                        Pontuação Média
-                      </span>
-                      <strong className="text-base font-black text-violet-700 dark:text-violet-300">
-                        {simuladosSummary.avgScore} pts
-                      </strong>
-                    </div>
-                    <div className="p-2 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20">
-                      <span className="text-[10px] font-bold text-muted-foreground block">
-                        Aproveitamento
-                      </span>
-                      <strong className="text-base font-black text-emerald-700 dark:text-emerald-300">
-                        {simuladosSummary.avgPercentage}%
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              )}
 
               {/* LISTA DE ALUNOS COM FREQUÊNCIA INDIVIDUAL */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-sm flex items-center gap-2">
-                    <Users className="h-4 w-4 text-violet-600" />
-                    Frequência Individual dos Alunos ({alunosFrequencia.length})
-                  </h3>
-                  <span className="text-xs text-muted-foreground">
-                    Presentes, atrasos e faltas registradas
-                  </span>
-                </div>
+              {sectionConfig.frequencia && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-extrabold text-sm flex items-center gap-2">
+                      <Users className="h-4 w-4 text-violet-600" />
+                      Frequência Individual dos Alunos ({filteredAlunos.length})
+                    </h3>
 
-                {alunosFrequencia.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-2xl">
-                    Nenhum aluno matriculado nesta turma até o momento.
+                    <div className="flex items-center gap-1.5">
+                      <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+                      {(
+                        [
+                          { key: 'todos', label: 'Todos' },
+                          { key: 'ok', label: 'Frequência ≥ 75%' },
+                          { key: 'risco', label: 'Em risco < 75%' },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.key}
+                          type="button"
+                          onClick={() => setAttendanceFilter(f.key)}
+                          className={cn(
+                            'px-2.5 py-1 rounded-full text-[10px] font-black transition border',
+                            attendanceFilter === f.key
+                              ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+                              : 'bg-white dark:bg-card border-violet-100 text-muted-foreground hover:bg-violet-50 dark:border-white/10',
+                          )}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                ) : (
-                  <div className="rounded-2xl border border-violet-100 dark:border-violet-900/60 overflow-hidden">
-                    <table className="w-full text-xs text-left">
-                      <thead className="bg-violet-50/70 dark:bg-violet-950/40 text-[10px] font-black uppercase text-muted-foreground border-b">
-                        <tr>
-                          <th className="py-2.5 px-3">Aluno</th>
-                          <th className="py-2.5 px-3 text-center">Registros</th>
-                          <th className="py-2.5 px-3 text-center text-emerald-600">Presenças</th>
-                          <th className="py-2.5 px-3 text-center text-amber-600">Atrasos</th>
-                          <th className="py-2.5 px-3 text-center text-rose-600">Faltas</th>
-                          <th className="py-2.5 px-3 text-right">Frequência (%)</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-violet-100/60 dark:divide-violet-900/30">
-                        {alunosFrequencia.map((aluno) => {
-                          const isGood = aluno.attendanceRate >= 75
-                          return (
-                            <tr
-                              key={aluno.userId}
-                              className="hover:bg-violet-50/30 dark:hover:bg-white/5 transition"
-                            >
-                              <td className="py-2.5 px-3">
-                                <strong className="block text-foreground">{aluno.name}</strong>
-                                {aluno.email && (
-                                  <span className="text-[10px] text-muted-foreground">
-                                    {aluno.email}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-2.5 px-3 text-center font-mono">
-                                {aluno.totalRecords}
-                              </td>
-                              <td className="py-2.5 px-3 text-center font-bold text-emerald-600">
-                                {aluno.presents}
-                              </td>
-                              <td className="py-2.5 px-3 text-center font-bold text-amber-600">
-                                {aluno.lates}
-                              </td>
-                              <td className="py-2.5 px-3 text-center font-bold text-rose-600">
-                                {aluno.absents}
-                              </td>
-                              <td className="py-2.5 px-3 text-right">
-                                <Badge
-                                  variant="outline"
-                                  className={
-                                    isGood
-                                      ? 'border-emerald-300 text-emerald-700 bg-emerald-50/50 dark:border-emerald-800 dark:text-emerald-300'
-                                      : 'border-rose-300 text-rose-700 bg-rose-50/50 dark:border-rose-800 dark:text-rose-300'
-                                  }
-                                >
-                                  {aluno.attendanceRate}%
-                                </Badge>
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+
+                  {alunosFrequencia.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-muted-foreground border border-dashed rounded-2xl">
+                      Nenhum aluno matriculado nesta turma até o momento.
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-violet-100 dark:border-violet-900/60 overflow-hidden">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-violet-50/70 dark:bg-violet-950/40 text-[10px] font-black uppercase text-muted-foreground border-b">
+                          <tr>
+                            <th className="py-2.5 px-3">Aluno</th>
+                            <th className="py-2.5 px-3 text-center">Registros</th>
+                            <th className="py-2.5 px-3 text-center text-emerald-600">Presenças</th>
+                            <th className="py-2.5 px-3 text-center text-amber-600">Atrasos</th>
+                            <th className="py-2.5 px-3 text-center text-rose-600">Faltas</th>
+                            <th className="py-2.5 px-3 text-right">Frequência (%)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-violet-100/60 dark:divide-violet-900/30">
+                          {filteredAlunos.map((aluno) => {
+                            const isGood = aluno.attendanceRate >= 75
+                            return (
+                              <tr
+                                key={aluno.userId}
+                                className="hover:bg-violet-50/30 dark:hover:bg-white/5 transition"
+                              >
+                                <td className="py-2.5 px-3">
+                                  <strong className="block text-foreground">{aluno.name}</strong>
+                                  {aluno.email && (
+                                    <span className="text-[10px] text-muted-foreground">
+                                      {aluno.email}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 text-center font-mono">
+                                  {aluno.totalRecords}
+                                </td>
+                                <td className="py-2.5 px-3 text-center font-bold text-emerald-600">
+                                  {aluno.presents}
+                                </td>
+                                <td className="py-2.5 px-3 text-center font-bold text-amber-600">
+                                  {aluno.lates}
+                                </td>
+                                <td className="py-2.5 px-3 text-center font-bold text-rose-600">
+                                  {aluno.absents}
+                                </td>
+                                <td className="py-2.5 px-3 text-right">
+                                  <Badge
+                                    variant="outline"
+                                    className={
+                                      isGood
+                                        ? 'border-emerald-300 text-emerald-700 bg-emerald-50/50 dark:border-emerald-800 dark:text-emerald-300'
+                                        : 'border-rose-300 text-rose-700 bg-rose-50/50 dark:border-rose-800 dark:text-rose-300'
+                                    }
+                                  >
+                                    {aluno.attendanceRate}%
+                                  </Badge>
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {filteredAlunos.length === 0 && alunosFrequencia.length > 0 && (
+                    <div className="p-6 text-center text-xs text-muted-foreground border border-dashed rounded-2xl bg-violet-50/40 dark:bg-violet-950/10">
+                      Nenhum aluno neste critério de frequência.
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>

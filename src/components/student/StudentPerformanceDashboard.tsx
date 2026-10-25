@@ -22,6 +22,7 @@ import {
   Timer,
   FileText,
   Upload,
+  TrendingDown,
 } from 'lucide-react'
 import { Surface } from '@/components/community/CommunityUI'
 import { Badge } from '@/components/ui/badge'
@@ -35,12 +36,14 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import { ImportPerformanceModal } from './ImportPerformanceModal'
+import { ImportQuizModal } from './ImportQuizModal'
 import { StudentCustomReportModal } from './StudentCustomReportModal'
 
 export interface StudentPerformanceDashboardProps {
   studentId?: string
   onOpenCustomReport?: () => void
   onOpenImportModal?: () => void
+  onOpenQuizImportModal?: () => void
 }
 
 export function StudentPerformanceDashboard({
@@ -55,6 +58,7 @@ export function StudentPerformanceDashboard({
   const [data, setData] = useState<StudentPerformanceData | null>(null)
   const [internalReportOpen, setInternalReportOpen] = useState(false)
   const [internalImportOpen, setInternalImportOpen] = useState(false)
+  const [internalQuizImportOpen, setInternalQuizImportOpen] = useState(false)
 
   const fetchData = React.useCallback(() => {
     if (!targetId) {
@@ -110,9 +114,11 @@ export function StudentPerformanceDashboard({
   const bestWpmDisplay = data.typingBestWpm !== null ? `${data.typingBestWpm} WPM` : '—'
   const avgWpmDisplay = data.typingAvgWpm !== null ? `${data.typingAvgWpm} WPM` : '—'
   const avgAccDisplay = data.typingAvgAccuracy !== null ? `${data.typingAvgAccuracy}%` : '—'
+  const bestAccDisplay = data.typingBestAccuracy !== null ? `${data.typingBestAccuracy}%` : '—'
   const sessionsDisplay = data.typingTotalSessions > 0 ? `${data.typingTotalSessions}` : '—'
   const minutesDisplay =
     data.typingMinutesPracticed > 0 ? `${data.typingMinutesPracticed} min` : '—'
+  const streakDaysDisplay = data.typingStreakDays > 0 ? `${data.typingStreakDays} dias` : '—'
 
   return (
     <div className="space-y-6">
@@ -121,12 +127,17 @@ export function StudentPerformanceDashboard({
         <StudentCustomReportModal
           open={internalReportOpen}
           onClose={() => setInternalReportOpen(false)}
-          performanceData={data}
+          performanceData={data as any}
         />
       )}
       <ImportPerformanceModal
         open={internalImportOpen}
         onClose={() => setInternalImportOpen(false)}
+        onImportComplete={fetchData}
+      />
+      <ImportQuizModal
+        open={internalQuizImportOpen}
+        onClose={() => setInternalQuizImportOpen(false)}
         onImportComplete={fetchData}
       />
 
@@ -168,7 +179,18 @@ export function StudentPerformanceDashboard({
             className="rounded-2xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
           >
             <Upload className="h-3.5 w-3.5" />
-            Importar Desempenho
+            Importar Digitação
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setInternalQuizImportOpen(true)}
+            className="rounded-2xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-violet-600" />
+            Importar Simulados
           </Button>
         </div>
       </div>
@@ -291,7 +313,7 @@ export function StudentPerformanceDashboard({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           {/* Digitação 1: Melhor WPM */}
           <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-violet-50/60 to-white dark:from-violet-950/30 dark:to-card hover:border-violet-300 transition flex flex-col justify-between">
             <div className="flex items-center justify-between">
@@ -303,7 +325,7 @@ export function StudentPerformanceDashboard({
             <div className="mt-2">
               <span className="text-xl font-black text-foreground block">{bestWpmDisplay}</span>
               <p className="text-[10px] text-muted-foreground mt-0.5">
-                {data.typingBestWpm ? 'Recorde pessoal de velocidade' : 'Sem sessões'}
+                {data.typingBestWpm ? 'Recorde de velocidade' : 'Sem sessões'}
               </p>
             </div>
           </Surface>
@@ -318,11 +340,46 @@ export function StudentPerformanceDashboard({
             </div>
             <div className="mt-2">
               <span className="text-xl font-black text-foreground block">{avgWpmDisplay}</span>
-              <p className="text-[10px] text-muted-foreground mt-0.5">Ritmo médio de digitação</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Ritmo médio</p>
             </div>
           </Surface>
 
-          {/* Digitação 3: Precisão Média */}
+          {/* Digitação 3: Tendência de WPM (Última semana vs geral) - Novo 0.0.340 */}
+          <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-blue-50/60 to-white dark:from-blue-950/30 dark:to-card hover:border-blue-300 transition flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Tendência WPM
+              </span>
+              {data.typingTrendDirection === 'up' ? (
+                <TrendingUp className="h-4 w-4 text-emerald-600" />
+              ) : data.typingTrendDirection === 'down' ? (
+                <TrendingDown className="h-4 w-4 text-rose-500" />
+              ) : (
+                <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              )}
+            </div>
+            <div className="mt-2">
+              <span
+                className={cn(
+                  'text-xl font-black block',
+                  data.typingTrendDirection === 'up'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : data.typingTrendDirection === 'down'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-foreground',
+                )}
+              >
+                {data.typingTrendDelta !== null
+                  ? `${data.typingTrendDelta > 0 ? '+' : ''}${data.typingTrendDelta} WPM`
+                  : '—'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {data.typingTrendDelta !== null ? 'Últimos 7d vs geral' : 'Sem histórico semanal'}
+              </p>
+            </div>
+          </Surface>
+
+          {/* Digitação 4: Precisão Média */}
           <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-emerald-50/60 to-white dark:from-emerald-950/30 dark:to-card hover:border-emerald-300 transition flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
@@ -334,29 +391,41 @@ export function StudentPerformanceDashboard({
               <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 block">
                 {avgAccDisplay}
               </span>
-              <p className="text-[10px] text-muted-foreground mt-0.5">Acurácia média nos testes</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Acurácia média</p>
             </div>
           </Surface>
 
-          {/* Digitação 4: Total de Sessões */}
-          <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-purple-50/60 to-white dark:from-purple-950/30 dark:to-card hover:border-purple-300 transition flex flex-col justify-between">
+          {/* Digitação 5: Melhor Precisão - Novo 0.0.340 */}
+          <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-teal-50/60 to-white dark:from-teal-950/30 dark:to-card hover:border-teal-300 transition flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                Sessões Concluídas
+                Melhor Precisão
               </span>
-              <Keyboard className="h-4 w-4 text-purple-600" />
+              <Award className="h-4 w-4 text-teal-600" />
             </div>
             <div className="mt-2">
-              <span className="text-xl font-black text-foreground block">{sessionsDisplay}</span>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
-                {data.typingPerfectSessions > 0
-                  ? `${data.typingPerfectSessions} com alta precisão`
-                  : 'Exercícios finalizados'}
-              </p>
+              <span className="text-xl font-black text-teal-600 dark:text-teal-400 block">
+                {bestAccDisplay}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Pico de acurácia</p>
             </div>
           </Surface>
 
-          {/* Digitação 5: Minutos Praticados */}
+          {/* Digitação 6: Streak de Digitação (Dias seguidos) - Novo 0.0.340 */}
+          <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-amber-50/60 to-white dark:from-amber-950/30 dark:to-card hover:border-amber-300 transition flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Streak Lab
+              </span>
+              <Flame className="h-4 w-4 text-amber-500" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">{streakDaysDisplay}</span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Dias seguidos de treino</p>
+            </div>
+          </Surface>
+
+          {/* Digitação 7: Minutos Praticados */}
           <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-pink-50/60 to-white dark:from-pink-950/30 dark:to-card hover:border-pink-300 transition flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
@@ -366,10 +435,60 @@ export function StudentPerformanceDashboard({
             </div>
             <div className="mt-2">
               <span className="text-xl font-black text-foreground block">{minutesDisplay}</span>
-              <p className="text-[10px] text-muted-foreground mt-0.5">Tempo total de teclado</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {sessionsDisplay !== '—'
+                  ? `${sessionsDisplay} sessões concluídas`
+                  : 'Tempo de treino'}
+              </p>
             </div>
           </Surface>
         </div>
+
+        {/* Mini-Gráfico de Área Violeta de WPM por Semana (Novo 0.0.340) */}
+        {data.typingWeeklyAvg && data.typingWeeklyAvg.length > 0 && (
+          <Surface className="p-4 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-white/90 dark:bg-card/90">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                <TrendingUp className="h-3.5 w-3.5 text-violet-600" />
+                Evolução Semanal de Velocidade (Média WPM)
+              </span>
+              <span className="text-[10px] text-muted-foreground font-bold">
+                Últimas {data.typingWeeklyAvg.length} semanas de prática
+              </span>
+            </div>
+
+            {/* Barras/Área Mini SVG Violeta */}
+            <div className="pt-2">
+              <div className="grid grid-cols-6 gap-2 items-end h-24">
+                {(() => {
+                  const maxWeekly = Math.max(...data.typingWeeklyAvg.map((w) => w.avgWpm), 40)
+                  return data.typingWeeklyAvg.map((item, idx) => {
+                    const heightPercent = Math.max(12, Math.round((item.avgWpm / maxWeekly) * 100))
+                    return (
+                      <div
+                        key={idx}
+                        className="flex flex-col items-center gap-1.5 h-full justify-end group"
+                      >
+                        <span className="text-[10px] font-black text-violet-700 dark:text-violet-300 opacity-0 group-hover:opacity-100 transition-opacity">
+                          {item.avgWpm} WPM
+                        </span>
+                        <div className="w-full bg-violet-100 dark:bg-violet-950/60 rounded-xl h-full flex items-end p-1">
+                          <div
+                            style={{ height: `${heightPercent}%` }}
+                            className="w-full rounded-lg bg-gradient-to-t from-violet-600 to-indigo-500 transition-all shadow-xs group-hover:brightness-110"
+                          />
+                        </div>
+                        <span className="text-[10px] text-muted-foreground font-bold truncate max-w-full">
+                          {item.weekLabel}
+                        </span>
+                      </div>
+                    )
+                  })
+                })()}
+              </div>
+            </div>
+          </Surface>
+        )}
       </div>
 
       {/* Linha Dupla: Metas da Jornada + Aulas da Semana */}

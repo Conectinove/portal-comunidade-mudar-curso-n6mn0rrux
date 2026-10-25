@@ -64,6 +64,14 @@ export interface StudentPerformanceData {
   typingTotalSessions: number
   typingMinutesPracticed: number
   typingPerfectSessions: number
+
+  // KPIs derivados de digitação (0.0.340)
+  typingTrendDelta: number | null // última semana vs média geral, em pontos de WPM
+  typingTrendDirection: 'up' | 'down' | 'flat' | null
+  typingBestAccuracy: number | null
+  typingStreakDays: number // sequência de dias praticados
+  typingWeeklyAvg: Array<{ weekLabel: string; avgWpm: number; sessions: number }>
+
   typingSessions: Array<{
     id: string
     wpm: number
@@ -106,6 +114,11 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     typingTotalSessions: 0,
     typingMinutesPracticed: 0,
     typingPerfectSessions: 0,
+    typingTrendDelta: null,
+    typingTrendDirection: null,
+    typingBestAccuracy: null,
+    typingStreakDays: 0,
+    typingWeeklyAvg: [],
     typingSessions: [],
     weekLessons: [],
   }
@@ -254,6 +267,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       let sumWpm = 0
       let sumAcc = 0
       let maxWpm = 0
+      let maxAcc = 0
       let totalSeconds = 0
       let perfectCount = 0
 
@@ -269,6 +283,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
         totalSeconds += durSec
 
         if (wpmVal > maxWpm) maxWpm = wpmVal
+        if (accVal > maxAcc) maxAcc = accVal
         if (accVal >= 98 && wpmVal >= 25) perfectCount++
 
         mappedSessions.push({
@@ -286,7 +301,78 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       result.typingAvgAccuracy = Math.round(sumAcc / typingList.length)
       result.typingMinutesPracticed = Math.max(1, Math.round(totalSeconds / 60))
       result.typingPerfectSessions = perfectCount
+      result.typingBestAccuracy = maxAcc > 0 ? Math.round(maxAcc) : null
       result.typingSessions = mappedSessions
+
+      // ---- KPIs derivados (0.0.340): tendência, streak e média semanal de WPM ----
+
+      // Tendência de WPM: média dos últimos 7 dias vs média geral
+      const weekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000
+      const lastWeekSessions = mappedSessions.filter((s) => {
+        const dMs = new Date(`${s.date}T00:00:00`).getTime()
+        return !isNaN(dMs) && dMs >= weekAgoMs
+      })
+
+      if (lastWeekSessions.length > 0) {
+        const lastWeekAvg =
+          lastWeekSessions.reduce((acc, s) => acc + s.wpm, 0) / lastWeekSessions.length
+        const overallAvg = result.typingAvgWpm || 0
+        const delta = Math.round(lastWeekAvg - overallAvg)
+
+        result.typingTrendDelta = delta
+        result.typingTrendDirection = delta > 2 ? 'up' : delta < -2 ? 'down' : 'flat'
+      }
+
+      // Sequência de dias praticados (streak de digitação), contando do mais recente pra trás
+      const uniqueDays = Array.from(new Set(mappedSessions.map((s) => s.date)))
+        .sort()
+        .reverse()
+      let streakDays = 0
+      if (uniqueDays.length > 0) {
+        // A sessão mais recente define o ponto de partida — tolera até 1 dia de gap
+        const mostRecentDay = new Date(`${uniqueDays[0]}T00:00:00`)
+        const daysSinceLast = Math.floor((Date.now() - mostRecentDay.getTime()) / 86400000)
+
+        if (daysSinceLast <= 1) {
+          let cursor = mostRecentDay
+          for (const dayStr of uniqueDays) {
+            const dayDate = new Date(`${dayStr}T00:00:00`)
+            const diffDays = Math.round((cursor.getTime() - dayDate.getTime()) / 86400000)
+            if (diffDays <= 1) {
+              streakDays++
+              cursor = dayDate
+            } else {
+              break
+            }
+          }
+        }
+      }
+      result.typingStreakDays = streakDays
+
+      // Média de WPM por semana (últimas 6 semanas) para mini-gráfico violeta
+      const weeklyBuckets: Record<string, { sum: number; count: number }> = {}
+      for (const s of mappedSessions) {
+        const sDate = new Date(`${s.date}T00:00:00`)
+        if (isNaN(sDate.getTime())) continue
+        // Chave: segunda-feira da semana da sessão
+        const day = sDate.getDay()
+        const diffToMonday = (day + 6) % 7
+        const monday = new Date(sDate)
+        monday.setDate(sDate.getDate() - diffToMonday)
+        const key = monday.toISOString().slice(0, 10)
+        if (!weeklyBuckets[key]) weeklyBuckets[key] = { sum: 0, count: 0 }
+        weeklyBuckets[key].sum += s.wpm
+        weeklyBuckets[key].count += 1
+      }
+
+      result.typingWeeklyAvg = Object.entries(weeklyBuckets)
+        .map(([mondayKey, bucket]) => ({
+          weekLabel: mondayKey.slice(5).replace('-', '/'), // "MM/DD"
+          avgWpm: Math.round(bucket.sum / bucket.count),
+          sessions: bucket.count,
+        }))
+        .sort((a, b) => (a.weekLabel > b.weekLabel ? 1 : -1))
+        .slice(-6)
     }
 
     // Calcular Frequência

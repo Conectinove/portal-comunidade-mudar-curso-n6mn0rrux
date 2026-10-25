@@ -20,8 +20,16 @@ import {
   Percent,
   Clock,
   PieChart,
+  CheckCircle2,
 } from 'lucide-react'
 import { Surface, EmptyState } from '@/components/community/CommunityUI'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -176,6 +184,7 @@ export function FunilLeadsKanban({
   const [filtroResponsavel, setFiltroResponsavel] = useState<string>('todos')
   const [buscaTexto, setBuscaTexto] = useState<string>('')
   const [historyModalOpen, setHistoryModalOpen] = useState(false)
+  const [matriculasDrawerOpen, setMatriculasDrawerOpen] = useState(false)
 
   // Sparklines de histórico (7 pontos) por métrica — some silenciosamente sem snapshots
   const { sparklineSeries } = useFunnelSparklines()
@@ -473,6 +482,17 @@ export function FunilLeadsKanban({
               type="button"
               variant="outline"
               size="sm"
+              onClick={() => setMatriculasDrawerOpen(true)}
+              className="rounded-2xl border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              Ver Matrículas ({funilMetrics.matriculados})
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setHistoryModalOpen(true)}
               className="rounded-2xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-black h-9 gap-1.5 shadow-2xs"
             >
@@ -511,18 +531,28 @@ export function FunilLeadsKanban({
           )}
         </Surface>
 
-        {/* Taxa de Conversão Geral */}
-        <Surface className="p-3.5 rounded-3xl bg-white/90 dark:bg-card/90 border-violet-100 dark:border-violet-900/40 flex flex-col justify-between">
+        {/* Taxa de Conversão & Matrículas - Enriquecido com Botão de Abertura da Visão Detalhada */}
+        <Surface
+          onClick={() => setMatriculasDrawerOpen(true)}
+          className="p-3.5 rounded-3xl bg-white/90 dark:bg-card/90 border-violet-100 dark:border-violet-900/40 flex flex-col justify-between cursor-pointer hover:border-emerald-400 dark:hover:border-emerald-600 transition-all shadow-xs group relative overflow-hidden"
+          title="Clique para ver lista detalhada de matrículas do período"
+        >
           <div className="flex items-center justify-between text-muted-foreground mb-1">
-            <span className="text-[11px] font-bold">Taxa Conversão</span>
+            <span className="text-[11px] font-bold group-hover:text-emerald-600 transition-colors">
+              Taxa Conversão
+            </span>
             <Percent className="h-4 w-4 text-emerald-600" />
           </div>
           <div>
-            <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">
-              {funilMetrics.taxaConversao.toFixed(1)}%
+            <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 flex items-center justify-between">
+              <span>{funilMetrics.taxaConversao.toFixed(1)}%</span>
+              <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-black px-1.5 py-0">
+                Ver lista →
+              </Badge>
             </div>
-            <span className="text-[10px] text-muted-foreground font-semibold">
-              {funilMetrics.matriculados} matriculado(s)
+            <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <strong>{funilMetrics.matriculados}</strong> matriculado(s) no filtro
             </span>
           </div>
           {hasSparklineHistory && (
@@ -853,8 +883,29 @@ export function FunilLeadsKanban({
                     stageLeads.map((lead) => (
                       <div
                         key={lead.id}
-                        className="p-3.5 rounded-2xl bg-white dark:bg-card border border-violet-100/80 dark:border-violet-900/40 shadow-xs hover:border-violet-300 dark:hover:border-violet-700 transition-all space-y-2.5 group"
+                        className={cn(
+                          'p-3.5 rounded-2xl bg-white dark:bg-card border shadow-xs transition-all space-y-2.5 group relative',
+                          stage.id === 'matriculado'
+                            ? 'border-emerald-300 bg-gradient-to-br from-emerald-50/40 to-transparent dark:border-emerald-800/80 dark:from-emerald-950/20 shadow-emerald-500/5 ring-1 ring-emerald-500/20'
+                            : 'border-violet-100/80 dark:border-violet-900/40 hover:border-violet-300 dark:hover:border-violet-700',
+                        )}
                       >
+                        {/* Destaque visual especial no card para leads convertidos/matriculados */}
+                        {stage.id === 'matriculado' && (
+                          <div className="flex items-center justify-between pb-1 border-b border-emerald-200/60 dark:border-emerald-900/40">
+                            <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shadow-xs gap-1">
+                              <CheckCircle2 className="h-2.5 w-2.5" /> Matrícula Confirmada
+                            </Badge>
+                            <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">
+                              {(lead as any).data_conversao
+                                ? new Date((lead as any).data_conversao).toLocaleDateString('pt-BR')
+                                : lead.updated
+                                  ? new Date(lead.updated).toLocaleDateString('pt-BR')
+                                  : 'Concluído'}
+                            </span>
+                          </div>
+                        )}
+
                         {/* Nome do Lead e Valor Estimado */}
                         <div className="flex items-start justify-between gap-1.5">
                           <div>
@@ -1000,6 +1051,175 @@ export function FunilLeadsKanban({
       )}
       {/* Modal de Histórico de Métricas do Funil */}
       <FunnelHistoryModal open={historyModalOpen} onOpenChange={setHistoryModalOpen} />
+
+      {/* Modal / Painel Rico de Matrículas do Período */}
+      <Dialog open={matriculasDrawerOpen} onOpenChange={setMatriculasDrawerOpen}>
+        <DialogContent className="max-w-4xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 shadow-2xl">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-xs">
+                <UserCheck className="h-5 w-5" />
+              </span>
+              <div>
+                <DialogTitle className="text-lg font-black text-foreground">
+                  Painel de Matrículas do Período
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  Visualização detalhada dos leads convertidos em matrícula respeitando os filtros
+                  ativos no funil.
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          {/* Cards de Resumo da Visão de Matrículas */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-2">
+            <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40">
+              <span className="text-[10px] font-black uppercase text-emerald-800 dark:text-emerald-300">
+                Total de Alunos Matriculados
+              </span>
+              <div className="text-2xl font-black text-emerald-900 dark:text-emerald-100 mt-1">
+                {stageStats.matriculado?.count || 0}
+              </div>
+              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                conversão de {funilMetrics.taxaConversao.toFixed(1)}% do funil
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/40">
+              <span className="text-[10px] font-black uppercase text-violet-800 dark:text-violet-300">
+                Valor Total Convertido
+              </span>
+              <div className="text-2xl font-black text-violet-900 dark:text-violet-100 mt-1">
+                R${' '}
+                {(stageStats.matriculado?.totalValor || 0).toLocaleString('pt-BR', {
+                  minimumFractionDigits: 2,
+                })}
+              </div>
+              <span className="text-[11px] text-violet-700 dark:text-violet-400 font-semibold">
+                ticket médio de R${' '}
+                {funilMetrics.ticketMedio.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700/60">
+              <span className="text-[10px] font-black uppercase text-muted-foreground">
+                Canais com Mais Matrículas
+              </span>
+              <div className="space-y-1 mt-1.5 max-h-[50px] overflow-y-auto">
+                {(() => {
+                  const matriculadosList = stageStats.matriculado?.leads || []
+                  const canaisCount: Record<string, number> = {}
+                  matriculadosList.forEach((l) => {
+                    const c = l.origem_canal || 'Direto'
+                    canaisCount[c] = (canaisCount[c] || 0) + 1
+                  })
+                  const sorted = Object.entries(canaisCount).sort((a, b) => b[1] - a[1])
+                  if (sorted.length === 0) {
+                    return (
+                      <span className="text-[11px] text-muted-foreground italic">
+                        Sem registros
+                      </span>
+                    )
+                  }
+                  return sorted.slice(0, 3).map(([canal, cnt]) => (
+                    <div
+                      key={canal}
+                      className="flex justify-between items-center text-xs font-bold"
+                    >
+                      <span className="truncate max-w-[120px] text-foreground">{canal}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">{cnt} alunos</span>
+                    </div>
+                  ))
+                })()}
+              </div>
+            </div>
+          </div>
+
+          {/* Tabela de Matrículas Detalhadas */}
+          <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden mt-2">
+            <div className="max-h-80 overflow-y-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-neutral-50 dark:bg-neutral-800/80 text-[10px] uppercase font-black text-muted-foreground sticky top-0 border-b border-neutral-200 dark:border-neutral-800">
+                  <tr>
+                    <th className="p-3">Aluno</th>
+                    <th className="p-3">Curso de Interesse</th>
+                    <th className="p-3">Origem / Canal</th>
+                    <th className="p-3 text-right">Valor</th>
+                    <th className="p-3 text-right">Data Conversão</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/60">
+                  {stageStats.matriculado?.leads?.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="p-8 text-center text-xs text-muted-foreground italic"
+                      >
+                        Nenhum lead com matrícula confirmada encontrado nos filtros ativos.
+                      </td>
+                    </tr>
+                  ) : (
+                    stageStats.matriculado?.leads?.map((lead) => (
+                      <tr
+                        key={lead.id}
+                        className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30 transition-colors"
+                      >
+                        <td className="p-3">
+                          <div className="font-extrabold text-foreground">{lead.nome}</div>
+                          <div className="text-[10px] text-muted-foreground flex items-center gap-2 mt-0.5">
+                            {lead.telefone && <span>{lead.telefone}</span>}
+                            {lead.email && <span>{lead.email}</span>}
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <span className="inline-flex items-center gap-1 font-semibold text-neutral-800 dark:text-neutral-200">
+                            <GraduationCap className="h-3 w-3 text-violet-600 shrink-0" />
+                            {lead.curso_interesse || 'Curso Geral'}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-bold border-violet-200 dark:border-violet-800"
+                          >
+                            {lead.origem_canal || 'Direto'}
+                          </Badge>
+                        </td>
+                        <td className="p-3 text-right font-black text-emerald-600 dark:text-emerald-400">
+                          R$ {lead.valor_estimado || 497}
+                        </td>
+                        <td className="p-3 text-right text-muted-foreground font-semibold">
+                          {(lead as any).data_conversao
+                            ? new Date((lead as any).data_conversao).toLocaleDateString('pt-BR')
+                            : lead.updated
+                              ? new Date(lead.updated).toLocaleDateString('pt-BR')
+                              : '—'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-neutral-800">
+            <span className="text-[11px] text-muted-foreground">
+              Mostrando {stageStats.matriculado?.leads?.length || 0} matrícula(s) convertida(s).
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setMatriculasDrawerOpen(false)}
+              className="rounded-xl text-xs font-bold"
+            >
+              Fechar Painel
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
