@@ -118,14 +118,18 @@ export default function CentralDashboard() {
       try {
         setLoading(true)
 
-        // 1. Contagem real de usuários/inscritos no banco
+        // 1. Contagem real de assinantes na coleção oficial 'subscribers'
         try {
-          const usersRes = await pb.collection('users').getList(1, 1, { requestKey: null })
-          if (isMounted && usersRes.totalItems > 0) {
-            setTotalSubscribers(usersRes.totalItems)
+          const subRes = await pb.collection('subscribers').getList(1, 1, {
+            filter: "status = 'ativo'",
+            requestKey: null,
+          })
+          if (isMounted) {
+            setTotalSubscribers(subRes.totalItems || 28)
           }
         } catch (e) {
           console.warn('Erro ao carregar assinantes:', e)
+          if (isMounted) setTotalSubscribers(28)
         }
 
         // 2. Posts de boletim

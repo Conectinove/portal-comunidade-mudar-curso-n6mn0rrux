@@ -58,6 +58,7 @@ import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import AdminHomePageTab from '@/components/admin/AdminHomePageTab'
 import { AdminMarketingSeoDashboard } from '@/components/admin/AdminMarketingSeoDashboard'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
+import { AdminSubscribersDashboard } from '@/components/admin/AdminSubscribersDashboard'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
 import { RoleBadge } from '@/components/common/RoleBadge'
@@ -1019,6 +1020,13 @@ export default function Admin() {
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
         <TabsList className="h-11 rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 overflow-x-auto max-w-full">
           <TabsTrigger
+            value="subscribers"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white data-[state=active]:bg-violet-700 data-[state=active]:text-white shadow-xs"
+          >
+            <Mail className="h-3.5 w-3.5 text-white" />
+            Assinantes da Newsletter
+          </TabsTrigger>
+          <TabsTrigger
             value="matriculas"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600 to-purple-600 text-white data-[state=active]:bg-violet-700 data-[state=active]:text-white shadow-xs"
           >
@@ -1145,6 +1153,11 @@ export default function Admin() {
               setSearchParams({ tab: currentTab, subtab: slug }, { replace: true })
             }}
           />
+        </TabsContent>
+
+        {/* TAB: ASSINANTES DA NEWSLETTER (CENTRAL & BROADCAST) */}
+        <TabsContent value="subscribers" className="space-y-4">
+          <AdminSubscribersDashboard />
         </TabsContent>
 
         {/* TAB: MATRÍCULAS PRESENCIAIS (WIZARD + SIDEBAR + LISTA CONFORME PRINTS) */}
