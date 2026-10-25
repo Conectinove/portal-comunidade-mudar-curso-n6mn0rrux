@@ -31,6 +31,7 @@ import {
   type CentralPost,
 } from '@/services/centralNewsletterService'
 import { CentralPostShareModal } from '@/components/central/CentralPostShareModal'
+import { PostShareBadges } from '@/components/central/PostShareBadges'
 import {
   getCommunityPermissions,
   type CommunityPermissionsConfig,
@@ -348,6 +349,9 @@ export default function CentralPostsList() {
                   {post.subtitle && (
                     <p className="text-xs text-muted-foreground line-clamp-1">{post.subtitle}</p>
                   )}
+
+                  {/* Mini-badges de canais de compartilhamento (Frente 3) */}
+                  <PostShareBadges sharesCount={post.shares_count} postId={post.id} />
 
                   <div className="flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground font-semibold pt-1">
                     <span className="flex items-center gap-1" title="Data do post no banco">

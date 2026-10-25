@@ -81,6 +81,16 @@ export async function notifyPostLiked(params: {
 
     if (!authorId) return
 
+    // Respeitar preferências do usuário
+    try {
+      const { isNotificationAllowedForUser } =
+        await import('@/services/userNotificationPrefsService')
+      const allowed = await isNotificationAllowedForUser(authorId, 'likes_on_my_posts')
+      if (!allowed) return
+    } catch {
+      /* fallback */
+    }
+
     const postName = params.postTitle ? `"${params.postTitle}"` : 'sua publicação'
     await createInAppNotification({
       userId: authorId,
@@ -134,16 +144,56 @@ export async function notifyPostCommented(params: {
 
     if (!authorId) return
 
+    const { isNotificationAllowedForUser } = await import('@/services/userNotificationPrefsService')
+
+    // Respeitar preferências do autor do post
+    const allowed = await isNotificationAllowedForUser(authorId, 'comments_on_my_posts')
     const snippet =
       params.commentSnippet.length > 80
         ? `${params.commentSnippet.slice(0, 77)}...`
         : params.commentSnippet
 
-    await createInAppNotification({
-      userId: authorId,
-      title: `💬 ${params.actorName} comentou seu post`,
-      body: `"${snippet}"`,
-    })
+    if (allowed) {
+      await createInAppNotification({
+        userId: authorId,
+        title: `💬 ${params.actorName} comentou seu post`,
+        body: `"${snippet}"`,
+      })
+    }
+
+    // Notificar também usuários que comentaram anteriormente neste post (comments_on_commented_posts)
+    try {
+      const currentUserId = pb.authStore.record?.id
+      const prevComments = await pb
+        .collection('comments')
+        .getList(1, 30, {
+          filter: `post = "${params.postId}" && author != "${authorId}" && author != "${currentUserId || ''}"`,
+          fields: 'author',
+          requestKey: null,
+        })
+        .catch(() => null)
+
+      if (prevComments && prevComments.items.length > 0) {
+        const distinctAuthors = Array.from(
+          new Set(prevComments.items.map((c: any) => c.author).filter(Boolean)),
+        )
+        for (const otherUserId of distinctAuthors) {
+          const allowFollow = await isNotificationAllowedForUser(
+            otherUserId,
+            'comments_on_commented_posts',
+          )
+          if (allowFollow) {
+            await createInAppNotification({
+              userId: otherUserId,
+              title: `💬 Nova resposta em publicação que você comentou`,
+              body: `${params.actorName}: "${snippet}"`,
+            }).catch(() => {})
+          }
+        }
+      }
+    } catch {
+      /* fallback */
+    }
   } catch (err) {
     console.warn('[feedNotificationService] notifyPostCommented err:', err)
   }
@@ -180,6 +230,16 @@ export async function notifyCommentReplied(params: {
     }
 
     if (!parentAuthorId) return
+
+    // Respeitar preferências do autor do comentário pai
+    try {
+      const { isNotificationAllowedForUser } =
+        await import('@/services/userNotificationPrefsService')
+      const allowed = await isNotificationAllowedForUser(parentAuthorId, 'replies_to_my_comments')
+      if (!allowed) return
+    } catch {
+      /* fallback */
+    }
 
     const snippet =
       params.replySnippet.length > 80
@@ -218,14 +278,19 @@ export async function notifyNewEventCreated(params: {
       ? ` para ${new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(params.eventDate))}`
       : ''
 
+    const { isNotificationAllowedForUser } = await import('@/services/userNotificationPrefsService')
+
     await Promise.all(
-      targetUsers.map((u) =>
-        createInAppNotification({
+      targetUsers.map(async (u) => {
+        const allowed = await isNotificationAllowedForUser(u.id, 'events_webinars')
+        if (!allowed) return
+
+        return createInAppNotification({
           userId: u.id,
           title: `📅 Novo evento: ${params.eventTitle}`,
           body: `Um novo encontro foi agendado${formattedDate}. Confira e garanta sua vaga!`,
-        }),
-      ),
+        })
+      }),
     )
   } catch (err) {
     console.warn('[feedNotificationService] notifyNewEventCreated err:', err)

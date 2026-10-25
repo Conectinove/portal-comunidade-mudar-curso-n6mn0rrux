@@ -218,6 +218,26 @@ export function CentralMonetizationBlockRenderer({
         blockId: block.id,
       }
 
+      if (postId) {
+        const numPrice =
+          typeof price === 'number'
+            ? price
+            : parseFloat(
+                String(price)
+                  .replace(/[^\d.,]/g, '')
+                  .replace(',', '.'),
+              ) || 0
+        void trackCentralPostEvent({
+          postId,
+          eventType: 'checkout_open',
+          metadata: {
+            product_title: title,
+            product_price: numPrice,
+            block_id: block.id,
+          },
+        })
+      }
+
       if (onCheckoutProduct) {
         onCheckoutProduct(item)
       } else {
@@ -381,6 +401,25 @@ export function CentralMonetizationBlockRenderer({
         postId,
         blockId: block.id,
       }
+
+      if (postId) {
+        const numVal =
+          parseFloat(
+            String(value)
+              .replace(/[^\d.,]/g, '')
+              .replace(',', '.'),
+          ) || 0
+        void trackCentralPostEvent({
+          postId,
+          eventType: 'checkout_open',
+          metadata: {
+            product_title: `Plano ${plan}`,
+            product_price: numVal,
+            block_id: block.id,
+          },
+        })
+      }
+
       if (onCheckoutProduct) {
         onCheckoutProduct(item)
       } else {

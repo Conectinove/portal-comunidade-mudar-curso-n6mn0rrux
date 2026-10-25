@@ -173,6 +173,20 @@ export function CentralProductCheckoutModal({
         toast.info('Checkout em modo de configuração.')
       } else if (response?.status === 'success') {
         toast.success('Cobrança gerada com sucesso!')
+        if (targetPostId) {
+          void trackCentralPostEvent({
+            postId: targetPostId,
+            eventType: 'checkout_purchase',
+            metadata: {
+              product_title: product.title,
+              product_price: unitPrice,
+              total_price: totalPrice,
+              quantity,
+              payment_method: method,
+              charge_id: response?.charge_id || response?.id,
+            },
+          })
+        }
       }
     } catch (err: any) {
       console.error('Erro no checkout Asaas:', err)

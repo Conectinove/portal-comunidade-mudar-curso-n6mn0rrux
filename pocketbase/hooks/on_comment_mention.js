@@ -13,29 +13,48 @@ onRecordAfterCreateSuccess((e) => {
       const postType = post.getString('post_type') || 'regular'
 
       if (postAuthorId && postAuthorId !== authorId) {
-        const commentAuthor = $app.findRecordById('users', authorId)
-        const commentAuthorName = commentAuthor.getString('name') || 'Alguém'
-        const notif = new Record($app.findCollectionByNameOrId('notifications'))
-        notif.set('user', postAuthorId)
+        let allowComments = true
+        try {
+          const prefsList = $app.findRecordsByFilter(
+            'user_notification_prefs',
+            'user = "' + postAuthorId + '"',
+            'created',
+            1,
+            0,
+          )
+          if (prefsList.length > 0) {
+            const val = prefsList[0].get('comments_on_my_posts')
+            if (val === false) {
+              allowComments = false
+            }
+          }
+        } catch (_) {}
 
-        if (postType === 'certificate') {
-          notif.set('title', 'Comentaram no seu certificado! 🎓💬')
-          notif.set(
-            'body',
-            commentAuthorName +
-              ' comentou em comemoração ao seu certificado: "' +
-              (content.length > 90 ? content.slice(0, 87) + '...' : content) +
-              '"',
-          )
-        } else {
-          notif.set('title', commentAuthorName + ' comentou na sua publicação 💬')
-          notif.set(
-            'body',
-            '"' + (content.length > 100 ? content.slice(0, 97) + '...' : content) + '"',
-          )
+        if (allowComments) {
+          const commentAuthor = $app.findRecordById('users', authorId)
+          const commentAuthorName = commentAuthor.getString('name') || 'Alguém'
+          const notif = new Record($app.findCollectionByNameOrId('notifications'))
+          notif.set('user', postAuthorId)
+
+          if (postType === 'certificate') {
+            notif.set('title', 'Comentaram no seu certificado! 🎓💬')
+            notif.set(
+              'body',
+              commentAuthorName +
+                ' comentou em comemoração ao seu certificado: "' +
+                (content.length > 90 ? content.slice(0, 87) + '...' : content) +
+                '"',
+            )
+          } else {
+            notif.set('title', commentAuthorName + ' comentou na sua publicação 💬')
+            notif.set(
+              'body',
+              '"' + (content.length > 100 ? content.slice(0, 97) + '...' : content) + '"',
+            )
+          }
+          notif.set('read', false)
+          $app.save(notif)
         }
-        notif.set('read', false)
-        $app.save(notif)
       }
     } catch (postAuthorErr) {
       console.error('Falha ao notificar autor do post:', postAuthorErr)

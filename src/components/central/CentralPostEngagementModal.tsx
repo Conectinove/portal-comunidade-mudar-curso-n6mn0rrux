@@ -6,6 +6,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
+import { CentralSocialSharesSection } from './CentralSocialSharesSection'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -342,6 +343,9 @@ export function CentralPostEngagementModal({
                 </svg>
               </div>
             </div>
+
+            {/* FRENTE 3: COMPARTILHAMENTO POR CANAL */}
+            <CentralSocialSharesSection socialShares={metrics.socialShares} />
 
             {/* Origem do Tráfego & Top Comentários */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

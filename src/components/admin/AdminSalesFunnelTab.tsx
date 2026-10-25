@@ -1,0 +1,667 @@
+/**
+ * Painel da Aba "Funil de Vendas" para a Central Master do Portal (/comunidade/admin).
+ * - Funil visual em 4 etapas (Views → Cliques Produto → Abertura Checkout → Cobranças Asaas)
+ * - Conversão % entre etapas
+ * - Valor total potencial (soma produtos clicados × preço)
+ * - Gráfico de linha dos últimos 30 dias (SVG nativo ultra-rápido sem biblioteca externa)
+ * - Ranking de posts por receita potencial
+ * - Filtros: período (7, 14, 30 dias) e por post
+ * - Exportação CSV e botão de impressão
+ * - Estado elegante "aguardando configuração" para Asaas quando ASAAS_API_KEY não estiver ativa
+ */
+import { useState, useEffect, useMemo, useRef } from 'react'
+import {
+  TrendingUp,
+  ShoppingCart,
+  Eye,
+  CreditCard,
+  Download,
+  Printer,
+  Calendar,
+  AlertCircle,
+  Sparkles,
+  ArrowRight,
+  Loader2,
+  DollarSign,
+  Package,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Surface } from '@/components/ui/surface'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { toast } from 'sonner'
+import {
+  getSalesFunnelReport,
+  type SalesFunnelReport,
+  type FunnelStage,
+} from '@/services/salesFunnelService'
+import { listCentralPosts, type CentralPost } from '@/services/centralNewsletterService'
+
+export function AdminSalesFunnelTab() {
+  const [loading, setLoading] = useState(true)
+  const [periodDays, setPeriodDays] = useState<'7' | '14' | '30'>('30')
+  const [selectedPostId, setSelectedPostId] = useState<string>('all')
+  const [postsList, setPostsList] = useState<CentralPost[]>([])
+  const [report, setReport] = useState<SalesFunnelReport | null>(null)
+  const printableRef = useRef<HTMLDivElement>(null)
+
+  // Carregar lista de posts para o filtro
+  useEffect(() => {
+    listCentralPosts().then(setPostsList).catch(console.warn)
+  }, [])
+
+  // Carregar dados do relatório
+  const loadReport = async () => {
+    setLoading(true)
+    try {
+      const data = await getSalesFunnelReport({
+        days: Number(periodDays) as 7 | 14 | 30,
+        postId: selectedPostId,
+      })
+      setReport(data)
+    } catch (err) {
+      console.error('Erro ao carregar funil de vendas:', err)
+      toast.error('Não foi possível carregar as métricas do funil.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadReport()
+  }, [periodDays, selectedPostId])
+
+  // Formatação de Moeda BRL
+  const formatBRL = (val: number) => {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
+  }
+
+  // Exportar dados em formato CSV
+  const handleExportCsv = () => {
+    if (!report) return
+
+    const rows: string[] = []
+    rows.push('Relatório do Funil de Vendas - Central MudarCurso')
+    rows.push(`Período: Últimos ${periodDays} dias`)
+    rows.push(`Data de Extração: ${new Date().toLocaleString('pt-BR')}`)
+    rows.push('')
+
+    // Etapas do Funil
+    rows.push('ETAPAS DO FUNIL DE CONVERSÃO')
+    rows.push('Etapa,Quantidade,Conversão Etapa Anterior (%),Conversão Geral (%)')
+    report.stages.forEach((s) => {
+      rows.push(`"${s.name}",${s.count},${s.conversionFromPrevious}%,${s.conversionFromTotal}%`)
+    })
+    rows.push('')
+
+    // Ranking de Posts
+    rows.push('RANKING DE POSTS POR RECEITA POTENCIAL')
+    rows.push(
+      'ID,Título do Post,Views,Cliques em Produtos,Aberturas Checkout,Compras,Taxa Conv. (%),Receita Potencial (R$)',
+    )
+    report.rankingPosts.forEach((p) => {
+      rows.push(
+        `"${p.postId}","${p.title.replace(/"/g, '""')}",${p.views},${p.productClicks},${p.checkoutOpens},${p.purchases},${p.conversionRate}%,${p.potentialRevenue.toFixed(2)}`,
+      )
+    })
+    rows.push('')
+
+    // Histórico Diário
+    rows.push('HISTÓRICO DIÁRIO')
+    rows.push('Data,Views,Cliques Produto,Checkout Opens,Compras')
+    report.history30Days.forEach((h) => {
+      rows.push(`${h.date},${h.views},${h.productClicks},${h.checkoutOpens},${h.purchases}`)
+    })
+
+    const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute(
+      'download',
+      `funil_vendas_central_${new Date().toISOString().slice(0, 10)}.csv`,
+    )
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    toast.success('Relatório CSV baixado com sucesso!')
+  }
+
+  // Imprimir ou Salvar PDF
+  const handlePrint = () => {
+    window.print()
+  }
+
+  // Cálculos do Gráfico de Linha SVG (Últimos dias)
+  const chartData = useMemo(() => {
+    if (!report || report.history30Days.length === 0) return null
+
+    const width = 800
+    const height = 220
+    const paddingX = 40
+    const paddingY = 30
+
+    const items = report.history30Days
+    const maxVal = Math.max(
+      10,
+      ...items.map((i) => Math.max(i.views, i.productClicks * 5, i.checkoutOpens * 8)),
+    )
+
+    const stepX = (width - paddingX * 2) / Math.max(1, items.length - 1)
+
+    // Coordenadas Views
+    const pointsViews = items.map((item, idx) => ({
+      x: paddingX + idx * stepX,
+      y: height - paddingY - (item.views / maxVal) * (height - paddingY * 2),
+      val: item.views,
+      date: item.displayDate,
+    }))
+
+    // Coordenadas Cliques
+    const pointsClicks = items.map((item, idx) => ({
+      x: paddingX + idx * stepX,
+      y: height - paddingY - ((item.productClicks * 5) / maxVal) * (height - paddingY * 2),
+      val: item.productClicks,
+      date: item.displayDate,
+    }))
+
+    const dViews =
+      pointsViews.length > 0
+        ? `M ${pointsViews[0].x} ${pointsViews[0].y} ` +
+          pointsViews
+            .slice(1)
+            .map((p) => `L ${p.x} ${p.y}`)
+            .join(' ')
+        : ''
+
+    const dClicks =
+      pointsClicks.length > 0
+        ? `M ${pointsClicks[0].x} ${pointsClicks[0].y} ` +
+          pointsClicks
+            .slice(1)
+            .map((p) => `L ${p.x} ${p.y}`)
+            .join(' ')
+        : ''
+
+    return { width, height, paddingX, paddingY, pointsViews, pointsClicks, dViews, dClicks, maxVal }
+  }, [report])
+
+  return (
+    <div ref={printableRef} className="space-y-6">
+      {/* Topo: Título e Controles de Filtro / Exportação */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-border/60">
+        <div>
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-xl bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300">
+              <TrendingUp className="h-5 w-5" />
+            </div>
+            <h2 className="text-xl font-black text-foreground">
+              Funil de Vendas da Central de Posts
+            </h2>
+            <Badge
+              variant="outline"
+              className="bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950 dark:text-violet-300 text-[10px] font-black"
+            >
+              Monetização Ativa
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            Rastreamento completo da jornada: do leitor orgânico do post até a conversão e geração
+            de cobrança no Asaas.
+          </p>
+        </div>
+
+        {/* Filtros e Ações */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Filtro por Post */}
+          <div className="w-52">
+            <Select value={selectedPostId} onValueChange={setSelectedPostId}>
+              <SelectTrigger className="h-9 text-xs font-semibold rounded-xl">
+                <SelectValue placeholder="Todos os Posts" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os Posts (Geral)</SelectItem>
+                {postsList.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Filtro Período */}
+          <div className="flex items-center bg-muted/70 p-1 rounded-xl text-xs font-bold border border-border">
+            <button
+              onClick={() => setPeriodDays('7')}
+              className={`px-3 py-1 rounded-lg transition-all ${
+                periodDays === '7'
+                  ? 'bg-background text-foreground shadow-xs font-black'
+                  : 'text-muted-foreground'
+              }`}
+            >
+              7 dias
+            </button>
+            <button
+              onClick={() => setPeriodDays('14')}
+              className={`px-3 py-1 rounded-lg transition-all ${
+                periodDays === '14'
+                  ? 'bg-background text-foreground shadow-xs font-black'
+                  : 'text-muted-foreground'
+              }`}
+            >
+              14 dias
+            </button>
+            <button
+              onClick={() => setPeriodDays('30')}
+              className={`px-3 py-1 rounded-lg transition-all ${
+                periodDays === '30'
+                  ? 'bg-background text-foreground shadow-xs font-black'
+                  : 'text-muted-foreground'
+              }`}
+            >
+              30 dias
+            </button>
+          </div>
+
+          {/* Botões de Ação */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            disabled={loading || !report}
+            className="rounded-xl text-xs font-bold gap-1.5 h-9"
+          >
+            <Download className="h-3.5 w-3.5 text-muted-foreground" />
+            CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrint}
+            disabled={loading || !report}
+            className="rounded-xl text-xs font-bold gap-1.5 h-9 print:hidden"
+          >
+            <Printer className="h-3.5 w-3.5 text-muted-foreground" />
+            Imprimir
+          </Button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="py-20 flex flex-col items-center justify-center gap-3">
+          <Loader2 className="h-7 w-7 animate-spin text-violet-600" />
+          <span className="text-xs font-bold text-muted-foreground">
+            Consolidando dados do funil e eventos de monetização...
+          </span>
+        </div>
+      ) : report ? (
+        <>
+          {/* CARDS COM MÉTRICAS PRINCIPAIS */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Surface className="p-4 rounded-2xl border-border/80 shadow-xs space-y-1">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  Visualizações
+                </span>
+                <Eye className="h-4 w-4 text-violet-500" />
+              </div>
+              <div className="text-2xl font-black text-foreground">{report.totalViews}</div>
+              <p className="text-[10px] text-muted-foreground font-medium">
+                Topo do funil em artigos publicados
+              </p>
+            </Surface>
+
+            <Surface className="p-4 rounded-2xl border-border/80 shadow-xs space-y-1">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  Cliques em Ofertas
+                </span>
+                <ShoppingCart className="h-4 w-4 text-pink-500" />
+              </div>
+              <div className="text-2xl font-black text-foreground">{report.totalProductClicks}</div>
+              <p className="text-[10px] text-pink-600 font-bold">
+                Taxa de interesse:{' '}
+                {report.totalViews > 0
+                  ? ((report.totalProductClicks / report.totalViews) * 100).toFixed(1)
+                  : '0.0'}
+                %
+              </p>
+            </Surface>
+
+            <Surface className="p-4 rounded-2xl border-border/80 shadow-xs space-y-1">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  Checkouts Abertos
+                </span>
+                <CreditCard className="h-4 w-4 text-indigo-500" />
+              </div>
+              <div className="text-2xl font-black text-foreground">{report.totalCheckoutOpens}</div>
+              <p className="text-[10px] text-indigo-600 font-bold">
+                Passagem para compra:{' '}
+                {report.totalProductClicks > 0
+                  ? ((report.totalCheckoutOpens / report.totalProductClicks) * 100).toFixed(1)
+                  : '0.0'}
+                %
+              </p>
+            </Surface>
+
+            <Surface className="p-4 rounded-2xl border-violet-200 dark:border-violet-800 bg-gradient-to-br from-violet-500/10 to-purple-500/5 shadow-xs space-y-1">
+              <div className="flex items-center justify-between text-violet-700 dark:text-violet-300">
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  Receita Potencial
+                </span>
+                <DollarSign className="h-4 w-4 text-emerald-600" />
+              </div>
+              <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                {formatBRL(report.totalPotentialRevenue)}
+              </div>
+              <p className="text-[10px] text-muted-foreground font-medium">
+                Soma dos produtos clicados × preço
+              </p>
+            </Surface>
+          </div>
+
+          {/* FUNIL VISUAL EM ETAPAS */}
+          <Surface className="p-6 rounded-2xl border-border/80 shadow-sm space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black text-foreground flex items-center gap-2">
+                  <span>Jornada de Conversão do Funil</span>
+                  <Badge variant="outline" className="text-[10px] font-bold">
+                    4 Etapas
+                  </Badge>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Desempenho sequencial de conversão entre cada momento do visitante
+                </p>
+              </div>
+
+              {!report.asaasConfigured && (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300 text-xs font-semibold">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                  <span>Asaas: aguardando chave de API</span>
+                </div>
+              )}
+            </div>
+
+            {/* Grid de etapas do funil com setas */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2">
+              {report.stages.map((stage: FunnelStage, index: number) => {
+                const isAwaiting = stage.status === 'awaiting_config'
+                return (
+                  <div
+                    key={stage.key}
+                    className={`relative p-4 rounded-2xl border transition-all ${
+                      isAwaiting
+                        ? 'border-dashed border-amber-300 dark:border-amber-700 bg-amber-500/[0.03]'
+                        : 'border-violet-200/90 dark:border-violet-800/80 bg-card hover:border-violet-400'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-xs text-muted-foreground mb-2">
+                      <span className="font-extrabold text-[10px] uppercase text-violet-600 dark:text-violet-400">
+                        Etapa 0{index + 1}
+                      </span>
+                      {index > 0 && (
+                        <span className="font-black text-emerald-600 text-[11px] flex items-center">
+                          <TrendingUp className="h-3 w-3 mr-0.5" />
+                          {stage.conversionFromPrevious}%
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <h4 className="text-xs font-bold text-foreground line-clamp-1">
+                        {stage.name}
+                      </h4>
+                      <div className="text-2xl font-black text-foreground">{stage.count}</div>
+                    </div>
+
+                    {/* Barra de Conversão Geral */}
+                    <div className="mt-3 pt-2 border-t border-border/60">
+                      <div className="flex justify-between text-[10px] font-semibold text-muted-foreground mb-1">
+                        <span>Do topo (Geral)</span>
+                        <span className="font-bold text-foreground">
+                          {stage.conversionFromTotal}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-violet-600 rounded-full transition-all duration-500"
+                          style={{ width: `${Math.max(4, stage.conversionFromTotal)}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {isAwaiting && (
+                      <div className="mt-2.5 p-1.5 rounded-lg bg-amber-100/70 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 text-[10px] font-medium leading-tight text-center">
+                        Etapa pronta · Configure a ASAAS_API_KEY no painel Skip Cloud para registrar
+                        cobranças reais.
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </Surface>
+
+          {/* GRÁFICO DE LINHA DOS ÚLTIMOS 30 DIAS */}
+          {chartData && (
+            <Surface className="p-6 rounded-2xl border-border/80 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-black text-foreground flex items-center gap-2">
+                    <Calendar className="h-4 w-4 text-violet-600" />
+                    <span>Evolução Diária do Tráfego e Cliques ({periodDays} dias)</span>
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Comparativo diário entre leitura do artigo e engajamento com os blocos de
+                    monetização
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-xs font-bold">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-violet-600" />
+                    <span className="text-muted-foreground">Visualizações</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-pink-500" />
+                    <span className="text-muted-foreground">Cliques em Ofertas</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Gráfico SVG Responsivo */}
+              <div className="w-full overflow-x-auto pt-2">
+                <svg
+                  viewBox={`0 0 ${chartData.width} ${chartData.height}`}
+                  className="w-full h-48 overflow-visible select-none"
+                >
+                  {/* Linhas de fundo pontilhadas */}
+                  <line
+                    x1={chartData.paddingX}
+                    y1={chartData.paddingY}
+                    x2={chartData.width - chartData.paddingX}
+                    y2={chartData.paddingY}
+                    stroke="currentColor"
+                    strokeOpacity="0.08"
+                    strokeDasharray="4 4"
+                  />
+                  <line
+                    x1={chartData.paddingX}
+                    y1={chartData.height / 2}
+                    x2={chartData.width - chartData.paddingX}
+                    y2={chartData.height / 2}
+                    stroke="currentColor"
+                    strokeOpacity="0.08"
+                    strokeDasharray="4 4"
+                  />
+                  <line
+                    x1={chartData.paddingX}
+                    y1={chartData.height - chartData.paddingY}
+                    x2={chartData.width - chartData.paddingX}
+                    y2={chartData.height - chartData.paddingY}
+                    stroke="currentColor"
+                    strokeOpacity="0.15"
+                  />
+
+                  {/* Caminho Views */}
+                  {chartData.dViews && (
+                    <path
+                      d={chartData.dViews}
+                      fill="none"
+                      stroke="#7C3AED"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+
+                  {/* Caminho Cliques */}
+                  {chartData.dClicks && (
+                    <path
+                      d={chartData.dClicks}
+                      fill="none"
+                      stroke="#EC4899"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+
+                  {/* Pontos Views */}
+                  {chartData.pointsViews.map((pt, idx) => (
+                    <circle
+                      key={`v-${idx}`}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={pt.val > 0 ? 3.5 : 2}
+                      fill="#7C3AED"
+                      stroke="#ffffff"
+                      strokeWidth="1.5"
+                    />
+                  ))}
+
+                  {/* Pontos Cliques */}
+                  {chartData.pointsClicks.map((pt, idx) => (
+                    <circle
+                      key={`c-${idx}`}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={pt.val > 0 ? 3.5 : 2}
+                      fill="#EC4899"
+                      stroke="#ffffff"
+                      strokeWidth="1.5"
+                    />
+                  ))}
+
+                  {/* Labels de data espaçados */}
+                  {chartData.pointsViews.map((pt, idx) => {
+                    const shouldShowLabel = idx % (periodDays === '30' ? 4 : 2) === 0
+                    if (!shouldShowLabel) return null
+                    return (
+                      <text
+                        key={`label-${idx}`}
+                        x={pt.x}
+                        y={chartData.height - 4}
+                        fontSize="10"
+                        fill="currentColor"
+                        textAnchor="middle"
+                        className="text-[10px] fill-muted-foreground font-medium"
+                      >
+                        {pt.date}
+                      </text>
+                    )
+                  })}
+                </svg>
+              </div>
+            </Surface>
+          )}
+
+          {/* TABELA: RANKING DE POSTS POR RECEITA POTENCIAL */}
+          <Surface className="p-6 rounded-2xl border-border/80 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black text-foreground flex items-center gap-2">
+                  <Package className="h-4 w-4 text-violet-600" />
+                  <span>Ranking de Posts por Receita Potencial</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Quais artigos estão gerando mais interesse comercial e intenção de compra
+                </p>
+              </div>
+              <Badge variant="outline" className="text-xs font-bold">
+                {report.rankingPosts.length} posts rastreados
+              </Badge>
+            </div>
+
+            {report.rankingPosts.length === 0 ? (
+              <div className="py-12 text-center text-xs text-muted-foreground">
+                Nenhum post com métricas de monetização registradas ainda.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border/80 text-muted-foreground font-bold uppercase text-[10px]">
+                      <th className="pb-3 pl-2">Post</th>
+                      <th className="pb-3 text-center">Visualizações</th>
+                      <th className="pb-3 text-center">Cliques Oferta</th>
+                      <th className="pb-3 text-center">Checkouts</th>
+                      <th className="pb-3 text-center">Taxa Conv.</th>
+                      <th className="pb-3 pr-2 text-right">Receita Potencial</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {report.rankingPosts.map((item, index) => (
+                      <tr
+                        key={item.postId}
+                        className="hover:bg-violet-50/40 dark:hover:bg-violet-950/20 transition-colors"
+                      >
+                        <td className="py-3 pl-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-extrabold text-[11px] text-muted-foreground w-5">
+                              #{index + 1}
+                            </span>
+                            <div className="max-w-xs md:max-w-md truncate font-bold text-foreground">
+                              {item.title}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 text-center font-semibold text-muted-foreground">
+                          {item.views}
+                        </td>
+                        <td className="py-3 text-center font-bold text-pink-600">
+                          {item.productClicks}
+                        </td>
+                        <td className="py-3 text-center font-semibold text-indigo-600">
+                          {item.checkoutOpens}
+                        </td>
+                        <td className="py-3 text-center">
+                          <span className="inline-flex items-center gap-1 font-bold text-emerald-600">
+                            <TrendingUp className="h-3 w-3" />
+                            {item.conversionRate}%
+                          </span>
+                        </td>
+                        <td className="py-3 pr-2 text-right font-black text-foreground">
+                          {formatBRL(item.potentialRevenue)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Surface>
+        </>
+      ) : null}
+    </div>
+  )
+}
+export default AdminSalesFunnelTab

@@ -96,6 +96,7 @@ import {
   type FontSizeKey,
 } from '@/lib/accessibility'
 import { AccessibilityQuickControl } from '@/components/common/AccessibilityQuickControl'
+import { UserNotificationSettingsCard } from '@/components/community/UserNotificationSettingsCard'
 
 const accents: Array<{
   key: UserSettingsRecord['accent']
@@ -888,6 +889,11 @@ export default function Configuracoes() {
                 Preferências de alertas, tema claro/escuro, escala tipográfica e canais diretos.
               </p>
             </div>
+          </div>
+
+          {/* NOVA SEÇÃO: CONFIGURAÇÕES DE NOTIFICAÇÕES PESSOAIS (COMENTÁRIOS, CURTIDAS, RESPOSTAS) */}
+          <div className="settings-wide">
+            <UserNotificationSettingsCard />
           </div>
 
           {/* SEÇÃO PRINCIPAL DE TEMA & APARÊNCIA */}

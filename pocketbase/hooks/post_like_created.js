@@ -11,18 +11,41 @@ onRecordAfterCreateSuccess((e) => {
     if (authorId && authorId !== userId) {
       const liker = $app.findRecordById('users', userId)
       const likerName = liker.getString('name') || 'Alguém'
-      const notification = new Record($app.findCollectionByNameOrId('notifications'))
-      notification.set('user', authorId)
 
-      if (postType === 'certificate') {
-        notification.set('title', 'Parabéns pelo certificado! 🎓')
-        notification.set('body', likerName + ' curtiu seu card comemorativo de certificado.')
-      } else {
-        notification.set('title', 'Sua publicação recebeu uma curtida (+2 XP)')
-        notification.set('body', likerName + ' curtiu sua publicação.')
+      // Checar se o autor aceita notificações de curtidas em user_notification_prefs
+      let allowLikes = true
+      try {
+        const prefsList = $app.findRecordsByFilter(
+          'user_notification_prefs',
+          'user = "' + authorId + '"',
+          'created',
+          1,
+          0,
+        )
+        if (prefsList.length > 0) {
+          const prefVal = prefsList[0].get('likes_on_my_posts')
+          if (prefVal === false) {
+            allowLikes = false
+          }
+        }
+      } catch (prefErr) {
+        // Ignora erro e mantém padrão true
       }
-      notification.set('read', false)
-      $app.save(notification)
+
+      if (allowLikes) {
+        const notification = new Record($app.findCollectionByNameOrId('notifications'))
+        notification.set('user', authorId)
+
+        if (postType === 'certificate') {
+          notification.set('title', 'Parabéns pelo certificado! 🎓')
+          notification.set('body', likerName + ' curtiu seu card comemorativo de certificado.')
+        } else {
+          notification.set('title', 'Sua publicação recebeu uma curtida (+2 XP)')
+          notification.set('body', likerName + ' curtiu sua publicação.')
+        }
+        notification.set('read', false)
+        $app.save(notification)
+      }
 
       // Credita 2 XP para o autor do post curtido
       try {
