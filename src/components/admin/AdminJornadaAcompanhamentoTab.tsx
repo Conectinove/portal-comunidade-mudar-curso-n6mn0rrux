@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import {
   Compass,
   AlertTriangle,
+  AlertCircle,
   Clock,
   CheckCircle2,
   Users,

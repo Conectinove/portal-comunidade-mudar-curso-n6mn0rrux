@@ -230,6 +230,7 @@ export interface StaffTask {
       email: string
       phone?: string
       avatar?: string
+      role?: string
     }
     assigned_to?: {
       id: string
