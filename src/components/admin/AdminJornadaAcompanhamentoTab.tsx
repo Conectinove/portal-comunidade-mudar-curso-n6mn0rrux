@@ -95,7 +95,7 @@ export default function AdminJornadaAcompanhamentoTab() {
       setLoading(true)
       const [allTasks, allRules, allOutbox, enrollmentsRes, goalsRes, evidencesRes] =
         await Promise.all([
-          listStaffTasks(taskFilter),
+          listStaffTasks(),
           listNotificationRules(),
           listNotificationsOutbox(),
           pb.collection('enrollments').getList(1, 1, { filter: 'status = "active"' }),
