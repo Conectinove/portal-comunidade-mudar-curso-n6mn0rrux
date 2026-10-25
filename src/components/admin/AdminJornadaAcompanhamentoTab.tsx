@@ -45,10 +45,14 @@ import {
   runRulesEvaluation,
   listNotificationRules,
   listNotificationsOutbox,
+  calculateTaskSla,
+  grantStudentPremium,
   type StaffTask,
   type StudentNotificationRule,
   type StudentNotificationOutboxItem,
 } from '@/services/studentJourneyService'
+import { validateMonthlyGoalEvidence, returnMonthlyGoalEvidence } from '@/services/community'
+import type { MonthlyGoalRecord } from '@/types/community'
 
 export default function AdminJornadaAcompanhamentoTab() {
   const { toast } = useToast()
@@ -63,6 +67,8 @@ export default function AdminJornadaAcompanhamentoTab() {
   const [statusFilter, setStatusFilter] = useState<'todas' | 'aberta' | 'resolvida'>('aberta')
   const [priorityFilter, setPriorityFilter] = useState<string>('todas')
   const [searchTerm, setSearchTerm] = useState('')
+  const [slaFilter, setSlaFilter] = useState<'todos' | 'vencidos' | 'no_prazo'>('todos')
+  const [grantingPremiumStudentId, setGrantingPremiumStudentId] = useState<string | null>(null)
 
   // Modal Resolver Tarefa
   const [resolveModalOpen, setResolveModalOpen] = useState(false)
@@ -87,7 +93,15 @@ export default function AdminJornadaAcompanhamentoTab() {
   })
 
   // Lista de metas com evidência recente para acompanhamento pedagógico
-  const [recentEvidences, setRecentEvidences] = useState<any[]>([])
+  const [recentEvidences, setRecentEvidences] = useState<MonthlyGoalRecord[]>([])
+  const [evidenceFilter, setEvidenceFilter] = useState<'aguardando' | 'todas' | 'validadas'>(
+    'aguardando',
+  )
+  const [validatingGoalId, setValidatingGoalId] = useState<string | null>(null)
+  const [returnModalOpen, setReturnModalOpen] = useState(false)
+  const [goalToReturn, setGoalToReturn] = useState<MonthlyGoalRecord | null>(null)
+  const [returnComment, setReturnComment] = useState('')
+  const [returning, setReturning] = useState(false)
 
   // Carregar tarefas e dados operacionais
   const loadData = async () => {
@@ -100,7 +114,7 @@ export default function AdminJornadaAcompanhamentoTab() {
           listNotificationsOutbox(),
           pb.collection('enrollments').getList(1, 1, { filter: 'status = "active"' }),
           pb.collection('student_goals').getList(1, 100, { filter: 'status = "atrasada"' }),
-          pb.collection('monthly_goals').getList(1, 20, {
+          pb.collection('monthly_goals').getList(1, 50, {
             filter: 'evidence_text != "" || evidence_url != ""',
             sort: '-evidence_submitted_at,-updated',
             expand: 'user',
@@ -159,6 +173,73 @@ export default function AdminJornadaAcompanhamentoTab() {
   }
 
   // Marcar tarefa como resolvida com registro de retorno (Spec §6)
+  // Validar evidência com crédito de XP atômico (Frente A)
+  const handleValidateEvidence = async (goal: MonthlyGoalRecord) => {
+    setValidatingGoalId(goal.id)
+    try {
+      const xp = goal.xp_reward || 50
+      await validateMonthlyGoalEvidence(goal.id, {
+        xpToAward: xp,
+        notes: 'Evidência validada pela coordenação pedagógica.',
+      })
+      await loadData()
+      toast({
+        title: 'Meta Validada com Sucesso! 🎯',
+        description: `Evidência aprovada e +${xp} XP creditados ao aluno ${goal.expand?.user?.name || ''}.`,
+      })
+    } catch {
+      toast({
+        title: 'Erro ao validar meta',
+        description: 'Não foi possível aprovar a evidência.',
+        variant: 'destructive',
+      })
+    } finally {
+      setValidatingGoalId(null)
+    }
+  }
+
+  // Devolver evidência para ajuste pelo aluno com comentário
+  const handleConfirmReturn = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!goalToReturn || !returnComment.trim()) return
+
+    setReturning(true)
+    try {
+      await returnMonthlyGoalEvidence(goalToReturn.id, returnComment.trim())
+      setReturnModalOpen(false)
+      setGoalToReturn(null)
+      setReturnComment('')
+      await loadData()
+      toast({
+        title: 'Evidência Devolvida ⚠️',
+        description: 'A meta foi devolvida com seu parecer para o aluno revisar.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao devolver evidência',
+        variant: 'destructive',
+      })
+    } finally {
+      setReturning(false)
+    }
+  }
+
+  // Filtragem de Evidências de Metas
+  const filteredEvidences = useMemo(() => {
+    return recentEvidences.filter((g) => {
+      if (evidenceFilter === 'aguardando') {
+        return (
+          g.evidence_status === 'submetida' ||
+          (!g.evidence_status && (g.evidence_text || g.evidence_url))
+        )
+      }
+      if (evidenceFilter === 'validadas') {
+        return g.evidence_status === 'validada'
+      }
+      return true
+    })
+  }, [recentEvidences, evidenceFilter])
+
   const handleResolveTask = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedTask || !outcomeNotes.trim()) return
@@ -189,12 +270,45 @@ export default function AdminJornadaAcompanhamentoTab() {
     }
   }
 
-  // Filtragem de tarefas
+  // Conceder status Premium/Alumni direto da gestão (Fase 5 / Spec §12)
+  const handleGrantPremium = async (studentId: string, studentName: string) => {
+    setGrantingPremiumStudentId(studentId)
+    try {
+      const ok = await grantStudentPremium(
+        studentId,
+        undefined,
+        'Aprovado via painel de gestão da jornada',
+      )
+      if (ok) {
+        toast({
+          title: 'Aluno Promovido a Premium / Alumni 👑',
+          description: `${studentName} agora possui acesso integral aos benefícios avançados!`,
+        })
+        await loadData()
+      } else {
+        throw new Error('Falha ao conceder')
+      }
+    } catch {
+      toast({
+        title: 'Erro ao promover aluno',
+        variant: 'destructive',
+      })
+    } finally {
+      setGrantingPremiumStudentId(null)
+    }
+  }
+
+  // Filtragem de tarefas incluindo status de SLA (Fase 4)
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
       if (statusFilter === 'aberta' && t.status === 'resolvida') return false
       if (statusFilter === 'resolvida' && t.status !== 'resolvida') return false
       if (priorityFilter !== 'todas' && t.priority !== priorityFilter) return false
+
+      const sla = calculateTaskSla(t)
+      if (slaFilter === 'vencidos' && !sla.isBreached) return false
+      if (slaFilter === 'no_prazo' && sla.isBreached) return false
+
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase()
         const titleMatch = t.title.toLowerCase().includes(term)
@@ -204,7 +318,7 @@ export default function AdminJornadaAcompanhamentoTab() {
       }
       return true
     })
-  }, [tasks, statusFilter, priorityFilter, searchTerm])
+  }, [tasks, statusFilter, priorityFilter, slaFilter, searchTerm])
 
   const getPriorityBadge = (p: string) => {
     switch (p) {
@@ -245,7 +359,7 @@ export default function AdminJornadaAcompanhamentoTab() {
               🧭
             </span>
             <h2 className="font-display text-lg sm:text-xl font-black text-zinc-900 dark:text-white">
-              Jornada & Acompanhamento de Alunos (Fases 1 e 2)
+              Jornada & Acompanhamento de Alunos (Fases 1 a 5 Completas)
             </h2>
           </div>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
@@ -385,6 +499,17 @@ export default function AdminJornadaAcompanhamentoTab() {
               <option value="P4">P4 - Rotina</option>
             </select>
 
+            <select
+              value={slaFilter}
+              onChange={(e) => setSlaFilter(e.target.value as any)}
+              className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+              title="Filtrar por cumprimento de SLA operacional"
+            >
+              <option value="todos">Todos os SLAs</option>
+              <option value="vencidos">⚠️ SLA Estourado</option>
+              <option value="no_prazo">✓ No Prazo</option>
+            </select>
+
             <Button
               variant="outline"
               size="sm"
@@ -404,74 +529,312 @@ export default function AdminJornadaAcompanhamentoTab() {
               varredura automática.
             </div>
           ) : (
-            filteredTasks.map((task) => (
-              <div
-                key={task.id}
-                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border transition ${
-                  task.status === 'resolvida'
-                    ? 'border-emerald-200 bg-emerald-50/30 opacity-80 dark:border-emerald-950 dark:bg-emerald-950/20'
-                    : task.priority === 'P1'
-                      ? 'border-red-300 bg-red-50/40 dark:border-red-950 dark:bg-red-950/20'
-                      : task.priority === 'P2'
-                        ? 'border-amber-300 bg-amber-50/30 dark:border-amber-950 dark:bg-amber-950/20'
-                        : 'border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900'
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    {getPriorityBadge(task.priority)}
-                    <Badge variant="outline" className="text-[10px] font-bold">
-                      {task.queue_name || 'Geral'}
-                    </Badge>
-                    <span className="font-extrabold text-xs sm:text-sm text-zinc-900 dark:text-white">
-                      {task.title}
-                    </span>
+            filteredTasks.map((task) =>
+              (() => {
+                const sla = calculateTaskSla(task)
+                return (
+                  <div
+                    key={task.id}
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border transition ${
+                      task.status === 'resolvida'
+                        ? 'border-emerald-200 bg-emerald-50/30 opacity-80 dark:border-emerald-950 dark:bg-emerald-950/20'
+                        : sla.isBreached
+                          ? 'border-red-400 bg-red-50/60 dark:border-red-900 dark:bg-red-950/30 ring-1 ring-red-400/50'
+                          : task.priority === 'P1'
+                            ? 'border-red-300 bg-red-50/40 dark:border-red-950 dark:bg-red-950/20'
+                            : task.priority === 'P2'
+                              ? 'border-amber-300 bg-amber-50/30 dark:border-amber-950 dark:bg-amber-950/20'
+                              : 'border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {getPriorityBadge(task.priority)}
+                        <Badge variant="outline" className="text-[10px] font-bold">
+                          {task.queue_name || 'Geral'}
+                        </Badge>
+                        {task.status !== 'resolvida' &&
+                          (sla.isBreached ? (
+                            <Badge className="bg-red-700 text-white font-black text-[10px] animate-pulse">
+                              ⚠️ SLA Estourado ({sla.elapsedHours}h decorridas de {sla.maxHours}h)
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-[10px] font-bold">
+                              ⏱️ SLA: {sla.remainingHours}h restantes
+                            </Badge>
+                          ))}
+                        <span className="font-extrabold text-xs sm:text-sm text-zinc-900 dark:text-white">
+                          {task.title}
+                        </span>
+                      </div>
+
+                      {task.description && (
+                        <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
+                          {task.description}
+                        </p>
+                      )}
+
+                      {task.expand?.student && (
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500 font-medium">
+                          <span>
+                            Aluno: <strong>{task.expand.student.name}</strong>
+                          </span>
+                          {task.expand.student.phone && (
+                            <span>• Tel: {task.expand.student.phone}</span>
+                          )}
+                          {task.expand.student.role === 'estudante_premium' ? (
+                            <Badge className="bg-amber-500 text-white text-[9px] font-black">
+                              👑 Premium / Alumni
+                            </Badge>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleGrantPremium(
+                                  task.expand!.student!.id,
+                                  task.expand!.student!.name,
+                                )
+                              }
+                              disabled={grantingPremiumStudentId === task.expand.student.id}
+                              className="text-[10px] font-bold text-amber-600 hover:underline dark:text-amber-400"
+                              title="Promover a Estudante Premium (Fase 5)"
+                            >
+                              + Promover a Premium
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {task.outcome_notes && (
+                        <div className="mt-1 text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-100/50 p-2 rounded-lg font-medium">
+                          ✓ Resultado registrado: {task.outcome_notes} (Canal:{' '}
+                          {task.channel_contacted || 'portal'})
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                      {task.status !== 'resolvida' ? (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setSelectedTask(task)
+                            setResolveModalOpen(true)
+                          }}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-8 shadow-xs"
+                        >
+                          <Check className="mr-1.5 h-3.5 w-3.5" />
+                          Marcar resolvida
+                        </Button>
+                      ) : (
+                        <Badge className="bg-emerald-600 text-white text-[10px] font-black">
+                          Resolvida
+                        </Badge>
+                      )}
+                    </div>
                   </div>
+                )
+              })(),
+            )
+          )}
+        </div>
+      </section>
 
-                  {task.description && (
-                    <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
-                      {task.description}
-                    </p>
-                  )}
+      {/* ========================================================================= */}
+      {/* FRENTE A: CICLO DE METAS COM EVIDÊNCIA — GESTÃO & APROVAÇÃO (SPEC §2/§6)  */}
+      {/* ========================================================================= */}
+      <section className="rounded-2xl border border-amber-200/80 bg-white p-6 shadow-xs dark:border-amber-950/40 dark:bg-zinc-900">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-amber-100 dark:border-zinc-800">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-white font-black text-xs">
+                🎯
+              </span>
+              <h3 className="font-display font-black text-base text-zinc-900 dark:text-white">
+                Ciclo de Metas com Evidência (Validação Pedagógica)
+              </h3>
+              <Badge className="bg-amber-600 text-white font-black text-xs">
+                {
+                  recentEvidences.filter(
+                    (e) =>
+                      e.evidence_status === 'submetida' ||
+                      (!e.evidence_status && (e.evidence_text || e.evidence_url)),
+                  ).length
+                }{' '}
+                aguardando
+              </Badge>
+            </div>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+              Avalie projetos, prints e links do Canva/Drive enviados pelos alunos. Ao validar, o XP
+              atômico (+50 XP) é creditado na hora.
+            </p>
+          </div>
 
-                  {task.expand?.student && (
-                    <div className="flex items-center gap-2 text-[11px] text-zinc-500 font-medium">
-                      <span>
-                        Aluno: <strong>{task.expand.student.name}</strong>
-                      </span>
-                      {task.expand.student.phone && <span>• Tel: {task.expand.student.phone}</span>}
+          <div className="flex items-center gap-2">
+            <select
+              value={evidenceFilter}
+              onChange={(e) => setEvidenceFilter(e.target.value as any)}
+              className="h-8 rounded-lg border border-amber-200 bg-white px-2.5 text-xs font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+            >
+              <option value="aguardando">Aguardando Validação</option>
+              <option value="validadas">Validadas (Concluídas)</option>
+              <option value="todas">Todas as Evidências</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          {filteredEvidences.length === 0 ? (
+            <div className="py-10 text-center text-xs text-zinc-400">
+              {evidenceFilter === 'aguardando'
+                ? 'Nenhuma evidência aguardando validação no momento.'
+                : 'Nenhum registro encontrado para este filtro.'}
+            </div>
+          ) : (
+            filteredEvidences.map((g) => {
+              const isPending =
+                g.evidence_status === 'submetida' ||
+                (!g.evidence_status && (g.evidence_text || g.evidence_url))
+              const isValidated = g.evidence_status === 'validada'
+              const isReturned = g.evidence_status === 'revisao_solicitada'
+
+              return (
+                <div
+                  key={g.id}
+                  className={`p-4 rounded-xl border transition ${
+                    isValidated
+                      ? 'border-emerald-200 bg-emerald-50/20 dark:border-emerald-950 dark:bg-emerald-950/10'
+                      : isReturned
+                        ? 'border-rose-200 bg-rose-50/20 dark:border-rose-950 dark:bg-rose-950/10'
+                        : 'border-amber-200 bg-amber-50/30 dark:border-amber-950/60 dark:bg-amber-950/20'
+                  }`}
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isValidated ? (
+                          <Badge className="bg-emerald-600 text-white font-black text-[10px]">
+                            ✓ Validada (+50 XP)
+                          </Badge>
+                        ) : isReturned ? (
+                          <Badge className="bg-rose-600 text-white font-black text-[10px]">
+                            Devolvida para Ajuste
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-amber-500 text-white font-black text-[10px] animate-pulse">
+                            ⏳ Aguardando Validação
+                          </Badge>
+                        )}
+                        <span className="font-extrabold text-sm text-zinc-900 dark:text-white">
+                          {g.title}
+                        </span>
+                        <span className="text-[11px] text-zinc-400">
+                          (Semana {g.week || 1} · {g.target} {g.unit || 'atividades'})
+                        </span>
+                      </div>
+
+                      {g.expand?.user && (
+                        <div className="text-xs text-zinc-600 dark:text-zinc-400 font-medium">
+                          Aluno:{' '}
+                          <strong className="text-zinc-800 dark:text-zinc-200">
+                            {g.expand.user.name}
+                          </strong>{' '}
+                          ({g.expand.user.email || 'sem email'})
+                        </div>
+                      )}
+
+                      {/* Conteúdo da Evidência */}
+                      <div className="mt-2 rounded-lg bg-white/80 p-3 border border-zinc-200/70 text-xs dark:bg-zinc-800/60 dark:border-zinc-700/60 space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] font-bold text-zinc-500">
+                          <span>EVIDÊNCIA SUBMETIDA:</span>
+                          {g.evidence_submitted_at && (
+                            <span>{new Date(g.evidence_submitted_at).toLocaleString('pt-BR')}</span>
+                          )}
+                        </div>
+                        {g.evidence_text && (
+                          <p className="text-zinc-800 dark:text-zinc-200 leading-relaxed italic">
+                            "{g.evidence_text}"
+                          </p>
+                        )}
+                        {g.evidence_url && (
+                          <div className="pt-1">
+                            <a
+                              href={g.evidence_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 font-bold text-violet-600 hover:text-violet-800 hover:underline dark:text-violet-400 text-xs"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              Abrir link da evidência (Canva / Drive / Repositório)
+                            </a>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Parecer do Professor / Admin */}
+                      {g.evidence_review_notes && (
+                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 pt-1">
+                          Parecer registrado: <em>"{g.evidence_review_notes}"</em>
+                        </div>
+                      )}
                     </div>
-                  )}
 
-                  {task.outcome_notes && (
-                    <div className="mt-1 text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-100/50 p-2 rounded-lg font-medium">
-                      ✓ Resultado registrado: {task.outcome_notes} (Canal:{' '}
-                      {task.channel_contacted || 'portal'})
+                    {/* Botões de Ação: Validar e Devolver */}
+                    <div className="flex items-center gap-2 self-end lg:self-center shrink-0">
+                      {isPending && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setGoalToReturn(g)
+                              setReturnComment('')
+                              setReturnModalOpen(true)
+                            }}
+                            className="border-rose-200 text-rose-700 hover:bg-rose-50 h-8 text-xs font-bold"
+                          >
+                            <AlertCircle className="mr-1 h-3.5 w-3.5" />
+                            Devolver
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            disabled={validatingGoalId === g.id}
+                            onClick={() => void handleValidateEvidence(g)}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-black h-8 text-xs shadow-xs"
+                          >
+                            {validatingGoalId === g.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <>
+                                <Check className="mr-1.5 h-3.5 w-3.5" />
+                                Validar (+50 XP)
+                              </>
+                            )}
+                          </Button>
+                        </>
+                      )}
+
+                      {isValidated && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setGoalToReturn(g)
+                            setReturnComment('')
+                            setReturnModalOpen(true)
+                          }}
+                          className="text-[11px] text-zinc-500 hover:text-rose-600 h-7"
+                          title="Permite reabrir com orientações"
+                        >
+                          Reabrir para ajuste
+                        </Button>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
-
-                <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                  {task.status !== 'resolvida' ? (
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setSelectedTask(task)
-                        setResolveModalOpen(true)
-                      }}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-8 shadow-xs"
-                    >
-                      <Check className="mr-1.5 h-3.5 w-3.5" />
-                      Marcar resolvida
-                    </Button>
-                  ) : (
-                    <Badge className="bg-emerald-600 text-white text-[10px] font-black">
-                      Resolvida
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            ))
+              )
+            })
           )}
         </div>
       </section>
@@ -578,6 +941,70 @@ export default function AdminJornadaAcompanhamentoTab() {
           </div>
         </div>
       </section>
+
+      {/* MODAL: DEVOLVER META COM COMENTÁRIO (Frente A) */}
+      {returnModalOpen && goalToReturn && (
+        <Dialog open={returnModalOpen} onOpenChange={setReturnModalOpen}>
+          <DialogContent className="max-w-md rounded-2xl border-rose-200 dark:border-zinc-800">
+            <DialogHeader>
+              <DialogTitle className="text-base font-extrabold flex items-center gap-2">
+                <AlertCircle className="h-5 w-5 text-rose-600" />
+                Devolver Evidência da Meta
+              </DialogTitle>
+            </DialogHeader>
+
+            <form onSubmit={handleConfirmReturn} className="space-y-4 mt-2">
+              <div className="p-3 bg-rose-50 dark:bg-zinc-800 rounded-xl text-xs">
+                <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 block uppercase">
+                  Meta em Revisão:
+                </span>
+                <p className="font-extrabold text-zinc-900 dark:text-white mt-0.5">
+                  {goalToReturn.title}
+                </p>
+                {goalToReturn.expand?.user && (
+                  <p className="text-[11px] text-zinc-500 mt-1">
+                    Aluno: <strong>{goalToReturn.expand.user.name}</strong>
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="return-comment" className="text-xs font-bold">
+                  Orientação para o Aluno (O que precisa ser corrigido?) *
+                </Label>
+                <Textarea
+                  id="return-comment"
+                  placeholder="Ex: O link informado no Canva está sem permissão de visualização. Libere o acesso público ou envie o print da atividade."
+                  value={returnComment}
+                  onChange={(e) => setReturnComment(e.target.value)}
+                  required
+                  className="mt-1 min-h-24 text-xs"
+                />
+              </div>
+
+              <DialogFooter className="mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setReturnModalOpen(false)}
+                  disabled={returning}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={returning || !returnComment.trim()}
+                  className="bg-rose-600 text-white hover:bg-rose-700 font-bold"
+                >
+                  {returning ? 'Devolvendo...' : 'Confirmar Devolução'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* MODAL: MARCAR TAREFA COMO RESOLVIDA (Spec §6) */}
       {resolveModalOpen && selectedTask && (

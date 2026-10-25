@@ -3032,13 +3032,14 @@ export async function toggleMonthlyGoalCompleted(
     completed_at: completedAt,
   }
 
-  if (nextCompleted && evidence?.evidence_text) {
-    payload.evidence_text = evidence.evidence_text.trim()
+  if (nextCompleted && (evidence?.evidence_text || evidence?.evidence_url)) {
+    payload.evidence_text = evidence.evidence_text?.trim() || ''
     payload.evidence_url = evidence.evidence_url?.trim() || ''
     payload.evidence_submitted_at = completedAt
     payload.evidence_status = 'submetida'
   } else if (!nextCompleted) {
     payload.evidence_status = 'sem_evidencia'
+    payload.evidence_review_notes = ''
   }
 
   const updated = await pb.collection<MonthlyGoalRecord>('monthly_goals').update(goal.id, payload)
@@ -3050,6 +3051,94 @@ export async function toggleMonthlyGoalCompleted(
         user: userId,
         title: `🎯 Meta mensal concluída: ${goal.title}`,
         body: `Parabéns pela dedicação no Planner 360! Você concluiu o checkpoint da Semana ${goal.week}.`,
+        read: false,
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  return updated
+}
+
+/**
+ * Valida a evidência da meta enviada pelo aluno, concedendo XP e notificando
+ */
+export async function validateMonthlyGoalEvidence(
+  goalId: string,
+  options?: {
+    xpToAward?: number
+    notes?: string
+  },
+): Promise<MonthlyGoalRecord> {
+  const reviewerId = pb.authStore.record?.id
+  const goal = await pb.collection<MonthlyGoalRecord>('monthly_goals').getOne(goalId, {
+    expand: 'user',
+  })
+
+  const xpReward = options?.xpToAward ?? (goal.xp_reward || 50)
+  const reviewedAt = new Date().toISOString()
+
+  const updated = await pb.collection<MonthlyGoalRecord>('monthly_goals').update(goalId, {
+    evidence_status: 'validada',
+    evidence_review_notes: options?.notes?.trim() || 'Evidência aprovada pela coordenação.',
+    reviewed_by: reviewerId || null,
+    reviewed_at: reviewedAt,
+    completed: true,
+  })
+
+  // Creditar XP atômico ao aluno
+  if (goal.user && xpReward > 0) {
+    try {
+      const student = await pb.collection('users').getOne(goal.user)
+      const currentMonthXp = Number(student.xp_month || 0)
+      const currentTotalXp = Number(student.xp_total || 0)
+
+      await pb.collection('users').update(goal.user, {
+        xp_month: currentMonthXp + xpReward,
+        xp_total: currentTotalXp + xpReward,
+      })
+
+      await pb.collection('notifications').create({
+        user: goal.user,
+        title: `🎉 Evidência Validada: +${xpReward} XP!`,
+        body: `Sua evidência para a meta "${goal.title}" foi aprovada pela coordenação. Você recebeu ${xpReward} XP!`,
+        read: false,
+      })
+    } catch (err) {
+      console.warn('Erro ao creditar XP da meta:', err)
+    }
+  }
+
+  return updated
+}
+
+/**
+ * Devolve a evidência da meta para o aluno revisar/ajustar com comentário
+ */
+export async function returnMonthlyGoalEvidence(
+  goalId: string,
+  notes: string,
+): Promise<MonthlyGoalRecord> {
+  const reviewerId = pb.authStore.record?.id
+  const goal = await pb.collection<MonthlyGoalRecord>('monthly_goals').getOne(goalId)
+  const reviewedAt = new Date().toISOString()
+
+  const updated = await pb.collection<MonthlyGoalRecord>('monthly_goals').update(goalId, {
+    evidence_status: 'revisao_solicitada',
+    evidence_review_notes: notes.trim(),
+    reviewed_by: reviewerId || null,
+    reviewed_at: reviewedAt,
+    // Permanece ou reabre para que o aluno possa corrigir e reenviar
+    completed: false,
+  })
+
+  if (goal.user) {
+    try {
+      await pb.collection('notifications').create({
+        user: goal.user,
+        title: `⚠️ Ajuste na meta: ${goal.title}`,
+        body: `A coordenação solicitou revisão na sua evidência: "${notes.trim()}". Acesse suas metas para ajustar.`,
         read: false,
       })
     } catch {

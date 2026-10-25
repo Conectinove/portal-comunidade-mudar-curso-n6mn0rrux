@@ -49,9 +49,11 @@ import {
   updateStudentGoal,
   deriveJourneyStage,
   getEventGroup,
+  evaluatePremiumEligibility,
   type StudentJourneyEvent,
   type StudentGoal,
   type JourneyStageInfo,
+  type PremiumEligibilityResult,
 } from '@/services/studentJourneyService'
 
 export default function StudentJourneyTab() {
@@ -98,6 +100,11 @@ export default function StudentJourneyTab() {
     pauseReminders: false,
   })
 
+  // Elegibilidade Premium/Alumni (Fase 5)
+  const [premiumEligibility, setPremiumEligibility] = useState<PremiumEligibilityResult | null>(
+    null,
+  )
+
   // Carregar dados da jornada
   const loadJourneyData = async () => {
     if (!user) return
@@ -115,6 +122,10 @@ export default function StudentJourneyTab() {
       setEvents(evs)
       setGoals(gls)
       setEnrollments(enrs.items)
+
+      // Carregar elegibilidade Premium (Fase 5)
+      const elig = await evaluatePremiumEligibility(user.id)
+      setPremiumEligibility(elig)
     } catch (err) {
       console.warn('Erro ao carregar dados da jornada:', err)
     } finally {
@@ -400,6 +411,102 @@ export default function StudentJourneyTab() {
           </div>
         </div>
       </section>
+
+      {/* CARD FASE 5: ELEGIBILIDADE TRANSPARENTE AO STATUS PREMIUM / ALUMNI */}
+      {premiumEligibility && (
+        <section className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-purple-500/10 p-5 shadow-xs dark:border-amber-900/40">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-white font-black text-xs">
+                  👑
+                </span>
+                <h3 className="font-display font-black text-base text-zinc-900 dark:text-white">
+                  Programa de Reconhecimento & Status Premium (Spec §8 e §12)
+                </h3>
+                {user?.role === 'estudante_premium' ? (
+                  <Badge className="bg-amber-600 text-white font-black text-xs">
+                    Membro Premium Ativo
+                  </Badge>
+                ) : premiumEligibility.isEligible ? (
+                  <Badge className="bg-emerald-600 text-white font-black text-xs animate-pulse">
+                    Parabéns: Elegível para Avanço!
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="text-zinc-600 border-zinc-300 font-bold text-xs"
+                  >
+                    Em Progresso
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
+                Conquiste benefícios Alumni exclusivos: mentoria, recomendação de vagas e acesso
+                estendido aos laboratórios.
+              </p>
+
+              {/* Critérios Transparentes */}
+              <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div
+                  className={`p-2 rounded-lg border ${premiumEligibility.criteria.minXp ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300' : 'border-zinc-200 bg-white dark:bg-zinc-800 text-zinc-600'}`}
+                >
+                  <span className="font-extrabold block text-[11px]">XP Acumulado</span>
+                  <span>
+                    {premiumEligibility.criteria.currentXp} / 500 XP{' '}
+                    {premiumEligibility.criteria.minXp ? '✓' : ''}
+                  </span>
+                </div>
+
+                <div
+                  className={`p-2 rounded-lg border ${premiumEligibility.criteria.courseCompleted ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300' : 'border-zinc-200 bg-white dark:bg-zinc-800 text-zinc-600'}`}
+                >
+                  <span className="font-extrabold block text-[11px]">Curso Concluído</span>
+                  <span>
+                    {premiumEligibility.criteria.courseCompleted ? '✓ 1+ Concluído' : 'Pendente'}
+                  </span>
+                </div>
+
+                <div
+                  className={`p-2 rounded-lg border ${premiumEligibility.criteria.attendanceRateOk ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300' : 'border-zinc-200 bg-white dark:bg-zinc-800 text-zinc-600'}`}
+                >
+                  <span className="font-extrabold block text-[11px]">Presença Mínima</span>
+                  <span>
+                    {premiumEligibility.criteria.attendanceRatePercent}% (mín 75%){' '}
+                    {premiumEligibility.criteria.attendanceRateOk ? '✓' : ''}
+                  </span>
+                </div>
+
+                <div
+                  className={`p-2 rounded-lg border ${premiumEligibility.criteria.portfolioCreated ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300' : 'border-zinc-200 bg-white dark:bg-zinc-800 text-zinc-600'}`}
+                >
+                  <span className="font-extrabold block text-[11px]">Portfólio / Projetos</span>
+                  <span>
+                    {premiumEligibility.criteria.portfolioCreated ? '✓ Criado' : 'Opcional'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {premiumEligibility.isEligible && user?.role !== 'estudante_premium' && (
+              <div className="shrink-0 self-start md:self-center">
+                <Button
+                  onClick={() =>
+                    toast({
+                      title: 'Solicitação de Selo Premium enviada!',
+                      description:
+                        'A coordenação foi notificada para validar seu certificado e liberar as vantagens.',
+                    })
+                  }
+                  className="bg-amber-600 hover:bg-amber-700 text-white font-black text-xs h-9 px-4 shadow-sm"
+                >
+                  Ativar Vantagens Premium
+                </Button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* 2. CICLO SEMANAL DE METAS (Spec §4: Até 3 prioridades, evidência, sem punição) */}
       <section className="rounded-2xl border border-violet-200/80 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">

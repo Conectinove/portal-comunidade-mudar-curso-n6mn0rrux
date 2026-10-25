@@ -245,7 +245,7 @@ export default function Metas() {
     }
   }
 
-  // Confirmar conclusão com evidência
+  // Confirmar conclusão ou envio de evidência
   const handleConfirmEvidence = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!goalForEvidence) return
@@ -266,14 +266,22 @@ export default function Metas() {
       setGoalForEvidence(null)
       setEvidenceText('')
       setEvidenceUrl('')
-      toast.success(`Meta concluída com evidência! 🎯 ${goalForEvidence.title}`, {
-        description: 'Sua evidência foi registrada e está visível para a coordenação.',
+      toast.success(`Evidência enviada com sucesso! 🎯 ${goalForEvidence.title}`, {
+        description: 'Aguardando validação da equipe/coordenação pedagógica.',
       })
     } catch {
       toast.error('Erro ao registrar evidência da meta.')
     } finally {
       setSubmittingEvidence(false)
     }
+  }
+
+  // Abrir modal para anexar/editar evidência
+  const openEvidenceModal = (goal: MonthlyGoalRecord) => {
+    setGoalForEvidence(goal)
+    setEvidenceText(goal.evidence_text || '')
+    setEvidenceUrl(goal.evidence_url || '')
+    setEvidenceModalOpen(true)
   }
 
   // Deletar meta
@@ -886,17 +894,53 @@ export default function Metas() {
                               )}
                             />
 
-                            <div className="mt-3 flex items-center justify-between">
+                            {/* Badges de Status de Evidência e Validação */}
+                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                              {goal.evidence_status === 'validada' ? (
+                                <Badge className="bg-emerald-600 text-white font-black text-[10px] px-2.5 py-0.5 shadow-2xs gap-1">
+                                  <CheckCircle2 className="h-3 w-3" /> Validada pela Coordenação
+                                </Badge>
+                              ) : goal.evidence_status === 'submetida' ? (
+                                <Badge className="bg-amber-500 text-white font-black text-[10px] px-2.5 py-0.5 shadow-2xs gap-1 animate-pulse">
+                                  ⏳ Evidência enviada (aguardando validação)
+                                </Badge>
+                              ) : goal.evidence_status === 'revisao_solicitada' ? (
+                                <Badge className="bg-rose-500 text-white font-black text-[10px] px-2.5 py-0.5 shadow-2xs gap-1">
+                                  ⚠️ Devolvida para ajuste
+                                </Badge>
+                              ) : goal.completed ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-zinc-600 border-zinc-300 font-bold text-[10px]"
+                                >
+                                  Concluída sem evidência
+                                </Badge>
+                              ) : null}
+                            </div>
+
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                               {!goal.completed ? (
                                 <>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => void handleIncrement(goal)}
-                                    className="h-7 rounded-full text-[11px] font-bold border-violet-200"
-                                  >
-                                    +1 {goal.unit.slice(0, 5)}
-                                  </Button>
+                                  <div className="flex items-center gap-1.5">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => void handleIncrement(goal)}
+                                      className="h-7 rounded-full text-[11px] font-bold border-violet-200"
+                                    >
+                                      +1 {goal.unit.slice(0, 5)}
+                                    </Button>
+
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => openEvidenceModal(goal)}
+                                      className="h-7 rounded-full text-[11px] font-extrabold border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-400"
+                                      title="Anexar link do Canva, Drive ou comprovação"
+                                    >
+                                      📎 Anexar Evidência
+                                    </Button>
+                                  </div>
 
                                   <Button
                                     size="sm"
@@ -908,13 +952,18 @@ export default function Metas() {
                                   </Button>
                                 </>
                               ) : (
-                                <div className="ml-auto flex items-center gap-2">
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-600 dark:text-emerald-400">
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                    {goal.evidence_text || goal.evidence_url
-                                      ? 'Concluída com evidência'
-                                      : 'Meta dominada!'}
-                                  </span>
+                                <div className="ml-auto flex flex-wrap items-center gap-2">
+                                  {goal.evidence_status !== 'validada' && (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => openEvidenceModal(goal)}
+                                      className="h-6 text-[10px] font-bold border-violet-200 text-violet-700 hover:bg-violet-50 px-2"
+                                    >
+                                      Editar Evidência
+                                    </Button>
+                                  )}
+
                                   <Button
                                     size="sm"
                                     variant="ghost"
@@ -928,11 +977,24 @@ export default function Metas() {
                               )}
                             </div>
 
-                            {/* Exibição da Evidência Registrada */}
-                            {goal.completed && (goal.evidence_text || goal.evidence_url) && (
-                              <div className="mt-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/50 p-2.5 text-xs text-emerald-950 dark:text-emerald-200 space-y-1">
-                                <div className="flex items-center justify-between text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-400">
-                                  <span>📎 Evidência de Conclusão</span>
+                            {/* Exibição da Evidência Registrada e Devoluções */}
+                            {(goal.evidence_text || goal.evidence_url) && (
+                              <div
+                                className={cn(
+                                  'mt-2.5 rounded-xl p-2.5 text-xs space-y-1.5 border',
+                                  goal.evidence_status === 'validada'
+                                    ? 'bg-emerald-50/70 border-emerald-200/80 text-emerald-950 dark:bg-emerald-950/30 dark:border-emerald-900/60 dark:text-emerald-100'
+                                    : goal.evidence_status === 'revisao_solicitada'
+                                      ? 'bg-rose-50/70 border-rose-200 text-rose-950 dark:bg-rose-950/30 dark:border-rose-900/60 dark:text-rose-100'
+                                      : 'bg-amber-50/70 border-amber-200/80 text-amber-950 dark:bg-amber-950/30 dark:border-amber-900/60 dark:text-amber-100',
+                                )}
+                              >
+                                <div className="flex items-center justify-between text-[10px] font-black uppercase">
+                                  <span className="flex items-center gap-1">
+                                    📎 Evidência Registrada
+                                    {goal.evidence_status === 'validada' && ' · APROVADA (+XP)'}
+                                    {goal.evidence_status === 'submetida' && ' · EM ANÁLISE'}
+                                  </span>
                                   {goal.evidence_submitted_at && (
                                     <span>
                                       {new Date(goal.evidence_submitted_at).toLocaleDateString(
@@ -942,7 +1004,7 @@ export default function Metas() {
                                   )}
                                 </div>
                                 {goal.evidence_text && (
-                                  <p className="text-[11px] leading-relaxed italic text-emerald-900 dark:text-emerald-100">
+                                  <p className="text-[11px] leading-relaxed italic">
                                     "{goal.evidence_text}"
                                   </p>
                                 )}
@@ -951,11 +1013,23 @@ export default function Metas() {
                                     href={goal.evidence_url}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 hover:underline dark:text-violet-400"
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-700 hover:underline dark:text-violet-300"
                                   >
                                     <ExternalLink className="h-3 w-3" />
-                                    Ver link da evidência / projeto
+                                    Acessar link da evidência (Canva / Drive / Projeto)
                                   </a>
+                                )}
+
+                                {/* Comentário do Administrador/Professor em caso de devolução ou validação */}
+                                {goal.evidence_review_notes && (
+                                  <div className="mt-2 pt-2 border-t border-black/10 dark:border-white/10 text-[11px]">
+                                    <span className="font-extrabold block">
+                                      💬 Parecer da Equipe:
+                                    </span>
+                                    <p className="text-zinc-700 dark:text-zinc-300">
+                                      {goal.evidence_review_notes}
+                                    </p>
+                                  </div>
                                 )}
                               </div>
                             )}
@@ -1037,17 +1111,17 @@ export default function Metas() {
                 <Button
                   type="submit"
                   disabled={submittingEvidence}
-                  className="rounded-2xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                  className="rounded-2xl text-xs font-black bg-violet-600 hover:bg-violet-700 text-white gap-1.5"
                 >
                   {submittingEvidence ? (
                     <>
                       <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                      Salvando...
+                      Enviando...
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Concluir com Evidência
+                      Enviar Evidência para Validação
                     </>
                   )}
                 </Button>

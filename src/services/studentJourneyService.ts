@@ -440,10 +440,11 @@ export async function recordJourneyEvent(event: {
       .collection('student_journey_events')
       .create<StudentJourneyEvent>(payload)
 
-    // Se o evento for de conclusão de meta, aciona cancelamento inteligente de lembretes pendentes
-    if (event.event_type === 'goal_completed' && event.metadata?.goal_id) {
-      void cancelPendingRemindersForGoal(event.person_id, event.metadata.goal_id)
-    }
+    // Cancelamento inteligente de lembretes pendentes conforme o tipo de evento (Fase 3 / Spec §10.5)
+    void smartCancelPendingNotifications(event.person_id, {
+      type: event.event_type,
+      metadata: event.metadata,
+    })
 
     return created
   } catch (err) {
@@ -695,7 +696,332 @@ export interface EvaluationResult {
   evaluatedCount: number
   outboxCreatedCount: number
   staffTasksCreatedCount: number
+  slaBreachesCount?: number
+  advancementsCount?: number
   alerts: string[]
+}
+
+// ==========================================
+// FASE 3: PREFERÊNCIAS, LIMITES E CANCELAMENTO INTELIGENTE (Spec §7)
+// ==========================================
+
+export interface StudentNotificationPrefs {
+  email_enabled: boolean
+  whatsapp_enabled: boolean
+  portal_enabled: boolean
+  quiet_hours_start?: number // ex: 20
+  quiet_hours_end?: number // ex: 8
+  max_daily_promos?: number // padrão 2
+  paused_until?: string | null
+}
+
+/**
+ * Retorna as preferências de notificação do aluno do banco de dados (Spec §7)
+ */
+export async function getStudentNotificationPreferences(
+  studentId: string,
+): Promise<StudentNotificationPrefs> {
+  try {
+    const record = await pb
+      .collection('notification_preferences')
+      .getFirstListItem(`user = "${studentId}"`)
+    const raw = (record as any)?.preferences || {}
+    return {
+      email_enabled: raw.email_enabled ?? true,
+      whatsapp_enabled: raw.whatsapp_enabled ?? true,
+      portal_enabled: raw.portal_enabled ?? true,
+      quiet_hours_start: raw.quiet_hours_start ?? 20,
+      quiet_hours_end: raw.quiet_hours_end ?? 8,
+      max_daily_promos: raw.max_daily_promos ?? 2,
+      paused_until: raw.paused_until || null,
+    }
+  } catch {
+    return {
+      email_enabled: true,
+      whatsapp_enabled: true,
+      portal_enabled: true,
+      quiet_hours_start: 20,
+      quiet_hours_end: 8,
+      max_daily_promos: 2,
+      paused_until: null,
+    }
+  }
+}
+
+/**
+ * Verifica limites diários e semanais de notificações não-essenciais (Spec §7: max 2/dia e 5/semana)
+ */
+export async function checkNotificationFrequencyLimits(studentId: string): Promise<{
+  canSend: boolean
+  reason?: string
+}> {
+  try {
+    const prefs = await getStudentNotificationPreferences(studentId)
+
+    // Se estiver pausado
+    if (prefs.paused_until && new Date(prefs.paused_until) > new Date()) {
+      return { canSend: false, reason: 'Comunicações temporariamente pausadas a pedido do aluno' }
+    }
+
+    // Horário de descanso (quiet hours)
+    const currentHour = new Date().getHours()
+    const startQuiet = prefs.quiet_hours_start ?? 20
+    const endQuiet = prefs.quiet_hours_end ?? 8
+    const isQuietTime =
+      startQuiet > endQuiet
+        ? currentHour >= startQuiet || currentHour < endQuiet
+        : currentHour >= startQuiet && currentHour < endQuiet
+
+    if (isQuietTime) {
+      return { canSend: false, reason: `Horário de descanso (${startQuiet}h às ${endQuiet}h)` }
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10)
+    const sevenDaysAgoStr = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+
+    const recentOutbox = await pb.collection('student_notifications_outbox').getList(1, 10, {
+      filter: `student = "${studentId}" && (status = "sent" || status = "delivered") && created >= "${sevenDaysAgoStr}"`,
+    })
+
+    const sentToday = recentOutbox.items.filter((item) => (item.created || '').startsWith(todayStr))
+    if (sentToday.length >= (prefs.max_daily_promos ?? 2)) {
+      return {
+        canSend: false,
+        reason: 'Limite diário de notificações automatizadas atingido (máx 2)',
+      }
+    }
+
+    if (recentOutbox.totalItems >= 5) {
+      return {
+        canSend: false,
+        reason: 'Limite semanal de notificações automatizadas atingido (máx 5)',
+      }
+    }
+
+    return { canSend: true }
+  } catch {
+    return { canSend: true }
+  }
+}
+
+/**
+ * Cancelamento Inteligente: anula lembretes pendentes na outbox quando evento correspondente é concluído (Spec §10.5)
+ */
+export async function smartCancelPendingNotifications(
+  studentId: string,
+  event: { type: string; metadata?: Record<string, any> },
+): Promise<number> {
+  let cancelledCount = 0
+  try {
+    const queuedItems = await pb
+      .collection('student_notifications_outbox')
+      .getList<StudentNotificationOutboxItem>(1, 50, {
+        filter: `student = "${studentId}" && status = "queued"`,
+      })
+
+    for (const item of queuedItems.items) {
+      let shouldCancel = false
+      let reason = ''
+
+      if (event.type === 'goal_completed') {
+        if (item.rule_key === 'meta_atrasada' || item.rule_key === 'meta_proxima_prazo') {
+          shouldCancel = true
+          reason = 'Meta concluída antes do disparo'
+        }
+      } else if (event.type === 'lesson_completed') {
+        if (item.rule_key === '7d_sem_atividade' || item.rule_key === '14d_sem_atividade') {
+          shouldCancel = true
+          reason = 'Aluno reassumiu atividade letiva'
+        }
+      } else if (event.type === 'onboarding_step_completed') {
+        if (
+          item.rule_key === 'onboarding_incompleto_72h' ||
+          item.rule_key === 'acesso_nao_iniciado_48h'
+        ) {
+          shouldCancel = true
+          reason = 'Etapa de onboarding cumprida'
+        }
+      }
+
+      if (shouldCancel) {
+        await pb.collection('student_notifications_outbox').update(item.id, {
+          status: 'cancelled',
+          cancelled_reason: reason,
+        })
+        cancelledCount++
+      }
+    }
+  } catch (err) {
+    console.warn('Erro no smartCancelPendingNotifications:', err)
+  }
+  return cancelledCount
+}
+
+// ==========================================
+// FASE 4: OPERAÇÃO, SLAS E FILAS INTERNAS (Spec §6)
+// ==========================================
+
+export interface SlaStatus {
+  taskId: string
+  priority: 'P1' | 'P2' | 'P3' | 'P4'
+  maxHours: number
+  elapsedHours: number
+  isBreached: boolean
+  remainingHours: number
+}
+
+/**
+ * Calcula o cumprimento do SLA para uma tarefa interna (Spec §6)
+ * P1 = 1h útil | P2 = 24h | P3 = 48h | P4 = 72h
+ */
+export function calculateTaskSla(task: StaffTask): SlaStatus {
+  const slaHoursMap: Record<string, number> = {
+    P1: 1,
+    P2: 24,
+    P3: 48,
+    P4: 72,
+  }
+  const maxHours = task.sla_hours || slaHoursMap[task.priority] || 48
+  const createdDate = new Date(task.created)
+  const referenceDate = task.resolved_at ? new Date(task.resolved_at) : new Date()
+  const elapsedMs = referenceDate.getTime() - createdDate.getTime()
+  const elapsedHours = Math.max(0, Math.round((elapsedMs / (1000 * 60 * 60)) * 10) / 10)
+  const remainingHours = Math.round((maxHours - elapsedHours) * 10) / 10
+  const isBreached =
+    elapsedHours > maxHours && task.status !== 'resolvida' && task.status !== 'cancelada'
+
+  return {
+    taskId: task.id,
+    priority: task.priority,
+    maxHours,
+    elapsedHours,
+    isBreached,
+    remainingHours,
+  }
+}
+
+// ==========================================
+// FASE 5: AVANÇO, PORTFÓLIO, ALUMNI E PREMIUM (Spec §12, §8 e §2)
+// ==========================================
+
+export interface PremiumEligibilityResult {
+  isEligible: boolean
+  criteria: {
+    minXp: boolean
+    currentXp: number
+    targetXp: number
+    courseCompleted: boolean
+    attendanceRateOk: boolean
+    attendanceRatePercent: number
+    portfolioCreated: boolean
+  }
+}
+
+/**
+ * Avalia a elegibilidade transparente do aluno para o plano Premium ou Alumni (Spec §2 e §8)
+ * Critérios: Ter concluído ao menos 1 curso OU 80%+ de presença e 500+ XP
+ */
+export async function evaluatePremiumEligibility(
+  studentId: string,
+): Promise<PremiumEligibilityResult> {
+  const result: PremiumEligibilityResult = {
+    isEligible: false,
+    criteria: {
+      minXp: false,
+      currentXp: 0,
+      targetXp: 500,
+      courseCompleted: false,
+      attendanceRateOk: false,
+      attendanceRatePercent: 0,
+      portfolioCreated: false,
+    },
+  }
+
+  try {
+    const [user, certificates, attendances, portfolios] = await Promise.all([
+      pb.collection('users').getOne(studentId),
+      pb
+        .collection('certificates')
+        .getList(1, 1, { filter: `user = "${studentId}"` })
+        .catch(() => ({ totalItems: 0 })),
+      pb
+        .collection('attendance_records')
+        .getList(1, 50, { filter: `user = "${studentId}"` })
+        .catch(() => ({ items: [], totalItems: 0 })),
+      pb
+        .collection('portfolios')
+        .getList(1, 1, { filter: `user = "${studentId}"` })
+        .catch(() => ({ totalItems: 0 })),
+    ])
+
+    const totalXp = Number(user.xp_total || 0)
+    result.criteria.currentXp = totalXp
+    result.criteria.minXp = totalXp >= 500
+    result.criteria.courseCompleted = certificates.totalItems > 0
+    result.criteria.portfolioCreated = portfolios.totalItems > 0
+
+    if (attendances.totalItems > 0) {
+      const presents = attendances.items.filter((a: any) => a.status === 'present').length
+      const rate = Math.round((presents / attendances.totalItems) * 100)
+      result.criteria.attendanceRatePercent = rate
+      result.criteria.attendanceRateOk = rate >= 75
+    } else {
+      result.criteria.attendanceRateOk = true
+      result.criteria.attendanceRatePercent = 100
+    }
+
+    // Elegível se completou curso OU (atingiu 500 XP + presença boa)
+    if (
+      result.criteria.courseCompleted ||
+      (result.criteria.minXp && result.criteria.attendanceRateOk)
+    ) {
+      result.isEligible = true
+    }
+  } catch (err) {
+    console.warn('Erro ao avaliar elegibilidade Premium:', err)
+  }
+
+  return result
+}
+
+/**
+ * Concede status Premium/Alumni ao estudante de forma transparente e auditada (Spec §9 e §12)
+ */
+export async function grantStudentPremium(
+  studentId: string,
+  grantorId?: string,
+  reason = 'Critérios de avanço atingidos na jornada',
+): Promise<boolean> {
+  try {
+    await pb.collection('users').update(studentId, {
+      role: 'estudante_premium',
+    })
+
+    // Registrar evento de jornada auditado
+    await recordJourneyEvent({
+      person_id: studentId,
+      event_type: 'premium_granted',
+      actor_type: grantorId ? 'staff' : 'system',
+      actor_id: grantorId || 'system',
+      channel: 'portal',
+      metadata: {
+        reason,
+        granted_at: new Date().toISOString(),
+      },
+    })
+
+    await pb.collection('notifications').create({
+      user: studentId,
+      title: '👑 Parabéns! Você agora é Estudante Premium',
+      body: 'Seu avanço e dedicação foram reconhecidos. Acesso completo aos benefícios exclusivos de Alumni!',
+      read: false,
+    })
+
+    return true
+  } catch (err) {
+    console.error('Erro ao conceder status Premium:', err)
+    return false
+  }
 }
 
 export async function runRulesEvaluation(targetStudentId?: string): Promise<EvaluationResult> {
@@ -711,6 +1037,15 @@ export async function runRulesEvaluation(targetStudentId?: string): Promise<Eval
     const rules = await listNotificationRules()
     const activeRules = rules.filter((r) => r.is_active)
     if (activeRules.length === 0) return result
+
+    // Obter todas as tarefas abertas para verificar violações de SLA (Fase 4)
+    const openTasks = await listStaffTasks('aberta')
+    let slaBreaches = 0
+    for (const t of openTasks) {
+      const sla = calculateTaskSla(t)
+      if (sla.isBreached) slaBreaches++
+    }
+    result.slaBreachesCount = slaBreaches
 
     // 2. Determinar estudantes a avaliar
     let studentsToEvaluate: Array<{ id: string; name: string; email: string }> = []
@@ -791,27 +1126,30 @@ export async function runRulesEvaluation(targetStudentId?: string): Promise<Eval
           result.staffTasksCreatedCount++
         }
 
-        // Criar item na outbox
-        const existingOutbox = await pb.collection('student_notifications_outbox').getList(1, 1, {
-          filter: `student = "${st.id}" && rule_key = "meta_atrasada" && status = "queued"`,
-        })
-        if (existingOutbox.totalItems === 0) {
-          const rule = activeRules.find((r) => r.rule_key === 'meta_atrasada')
-          await pb.collection('student_notifications_outbox').create({
-            student: st.id,
-            rule_key: 'meta_atrasada',
-            title: 'Meta aguardando revisão',
-            message:
-              rule?.template_text ||
-              'Sua meta venceu ontem. O portal não pune atrasos: você pode concluir agora, estender o prazo ou pedir orientação.',
-            channel: 'portal',
-            status: 'queued',
-            priority: 'P3',
-            deep_link: '/aluno?tab=jornada',
-            attempts: 0,
-            metadata: { overdue_count: overdueGoals.length },
+        // Criar item na outbox respeitando os limites diários de frequência (Fase 3)
+        const freqCheck = await checkNotificationFrequencyLimits(st.id)
+        if (freqCheck.canSend) {
+          const existingOutbox = await pb.collection('student_notifications_outbox').getList(1, 1, {
+            filter: `student = "${st.id}" && rule_key = "meta_atrasada" && status = "queued"`,
           })
-          result.outboxCreatedCount++
+          if (existingOutbox.totalItems === 0) {
+            const rule = activeRules.find((r) => r.rule_key === 'meta_atrasada')
+            await pb.collection('student_notifications_outbox').create({
+              student: st.id,
+              rule_key: 'meta_atrasada',
+              title: 'Meta aguardando revisão',
+              message:
+                rule?.template_text ||
+                'Sua meta venceu ontem. O portal não pune atrasos: você pode concluir agora, estender o prazo ou pedir orientação.',
+              channel: 'portal',
+              status: 'queued',
+              priority: 'P3',
+              deep_link: '/aluno?tab=jornada',
+              attempts: 0,
+              metadata: { overdue_count: overdueGoals.length },
+            })
+            result.outboxCreatedCount++
+          }
         }
       }
 
@@ -839,6 +1177,17 @@ export async function runRulesEvaluation(targetStudentId?: string): Promise<Eval
             result.staffTasksCreatedCount++
             result.alerts.push(`Alerta P2: ${st.name} tem 2 faltas consecutivas`)
           }
+        }
+      } catch {
+        /* intentionally ignored */
+      }
+
+      // e. Avaliar avanço para Premium / Conclusão (Fase 5)
+      try {
+        const premCheck = await evaluatePremiumEligibility(st.id)
+        if (premCheck.isEligible) {
+          result.advancementsCount = (result.advancementsCount || 0) + 1
+          result.alerts.push(`Aluno elegível para Premium/Alumni: ${st.name}`)
         }
       } catch {
         /* intentionally ignored */
