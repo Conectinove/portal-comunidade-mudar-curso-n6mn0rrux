@@ -296,12 +296,18 @@ export default function Layout() {
 
   const readNotification = async (item: NotificationRecord) => {
     if (!item.read) {
+      const prevList = notifications
       setNotifications((current) =>
         current.map((notification) =>
           notification.id === item.id ? { ...notification, read: true } : notification,
         ),
       )
-      await markNotificationRead(item.id).catch(() => {})
+      try {
+        await markNotificationRead(item.id)
+      } catch (err) {
+        console.error('Erro ao marcar notificação como lida no banco:', err)
+        setNotifications(prevList)
+      }
     }
   }
 

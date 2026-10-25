@@ -10,12 +10,15 @@ export interface CommunityPanelBlockConfig {
   visible: boolean
   order: number
   description?: string
+  customContent?: string
 }
 
 export interface CommunityPanelConfig {
   title: string
   subtitle: string
   blocks: CommunityPanelBlockConfig[]
+  quickTipText?: string
+  quickTipTag?: string
   updated_at?: string
 }
 
@@ -175,6 +178,8 @@ export const DEFAULT_COMMUNITY_PANEL_CONFIG: CommunityPanelConfig = {
   title: 'Comunidade MudarCurso',
   subtitle: 'Dashboard geral de aprendizado, gamificação, conexões e rotina de estudos.',
   blocks: DEFAULT_COMMUNITY_PANEL_BLOCKS,
+  quickTipText: 'Mostre bastidores: autenticidade gera confiança e constância desenvolve maestria.',
+  quickTipTag: '★ Planner 360',
 }
 
 const SETTING_KEY_COMMUNITY_PANEL = 'community_panel_config'
@@ -201,6 +206,8 @@ export async function getCommunityPanelConfig(): Promise<CommunityPanelConfig> {
           title: parsed.title || DEFAULT_COMMUNITY_PANEL_CONFIG.title,
           subtitle: parsed.subtitle || DEFAULT_COMMUNITY_PANEL_CONFIG.subtitle,
           blocks: mergedBlocks,
+          quickTipText: parsed.quickTipText || DEFAULT_COMMUNITY_PANEL_CONFIG.quickTipText,
+          quickTipTag: parsed.quickTipTag || DEFAULT_COMMUNITY_PANEL_CONFIG.quickTipTag,
           updated_at: parsed.updated_at,
         }
       }

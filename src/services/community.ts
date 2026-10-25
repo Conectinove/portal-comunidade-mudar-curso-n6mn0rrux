@@ -365,6 +365,18 @@ export async function listMoods(): Promise<MoodRecord[]> {
   return pb.collection<MoodRecord>('moods').getFullList({ sort: 'date' })
 }
 
+export async function getUserTodayMood(): Promise<MoodRecord | null> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return null
+  const dateKey = localDateKey()
+  const filter = `user = "${userId}" && date >= "${dateKey} 00:00:00.000Z" && date <= "${dateKey} 23:59:59.999Z"`
+  try {
+    return await pb.collection<MoodRecord>('moods').getFirstListItem(filter)
+  } catch {
+    return null
+  }
+}
+
 export function localDateKey(date = new Date()) {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -392,6 +404,100 @@ export async function saveMood(
       date: `${dateKey} 12:00:00.000Z`,
     })
   }
+}
+
+export async function calculateUserStreak(targetUserId?: string): Promise<number> {
+  const userId = targetUserId || pb.authStore.record?.id
+  if (!userId) return 0
+
+  const activityMap: Record<string, boolean> = {}
+
+  // 1. Moods do usuário
+  try {
+    const moods = await pb.collection<MoodRecord>('moods').getFullList({
+      filter: `user = "${userId}"`,
+      sort: '-date',
+      fields: 'date',
+    })
+    for (const m of moods) {
+      if (m.date) activityMap[m.date.slice(0, 10)] = true
+    }
+  } catch {
+    // ignora
+  }
+
+  // 2. Posts do usuário
+  try {
+    const posts = await pb.collection<PostRecord>('posts').getFullList({
+      filter: `author = "${userId}"`,
+      sort: '-created',
+      fields: 'created',
+    })
+    for (const p of posts) {
+      if (p.created) activityMap[p.created.slice(0, 10)] = true
+    }
+  } catch {
+    // ignora
+  }
+
+  // 3. Progresso em aulas (lesson_progress)
+  try {
+    const progressList = await pb.collection('lesson_progress').getFullList({
+      filter: `user = "${userId}" && status = 'concluida'`,
+      sort: '-updated',
+      fields: 'completed_at,updated,created',
+    })
+    for (const pr of progressList) {
+      const dt = (pr as any).completed_at || (pr as any).updated || (pr as any).created
+      if (dt) activityMap[dt.slice(0, 10)] = true
+    }
+  } catch {
+    // ignora
+  }
+
+  // 4. Sessões de digitação concluídas (typing_sessions)
+  try {
+    const sessions = await pb.collection('typing_sessions').getFullList({
+      filter: `user = "${userId}" && completed = true`,
+      sort: '-created',
+      fields: 'created',
+    })
+    for (const s of sessions) {
+      if (s.created) activityMap[s.created.slice(0, 10)] = true
+    }
+  } catch {
+    // ignora
+  }
+
+  // 5. Tentativas de simulado (quiz_attempts)
+  try {
+    const attempts = await pb.collection('quiz_attempts').getFullList({
+      filter: `user = "${userId}"`,
+      sort: '-created',
+      fields: 'created',
+    })
+    for (const a of attempts) {
+      if (a.created) activityMap[a.created.slice(0, 10)] = true
+    }
+  } catch {
+    // ignora
+  }
+
+  // Cálculo sequencial a partir de hoje ou de ontem
+  const cursor = new Date()
+  cursor.setUTCHours(0, 0, 0, 0)
+  const todayKey = cursor.toISOString().slice(0, 10)
+  if (!activityMap[todayKey]) {
+    cursor.setUTCDate(cursor.getUTCDate() - 1)
+  }
+
+  let streak = 0
+  while (activityMap[cursor.toISOString().slice(0, 10)]) {
+    streak += 1
+    cursor.setUTCDate(cursor.getUTCDate() - 1)
+  }
+
+  return streak
 }
 
 async function enrichPosts(posts: PostRecord[]): Promise<PostRecord[]> {

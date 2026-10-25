@@ -81,9 +81,11 @@ export function FeedShareModal({ open, onOpenChange, post, onShared }: Props) {
   const handleShare = async (channel: FeedShareChannel) => {
     if (!post) return
     switch (channel) {
-      case 'whatsapp':
-        openExternal(`https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`)
+      case 'whatsapp': {
+        const fullMessage = `${shareText}\n\n${shareUrl}`
+        openExternal(`https://wa.me/?text=${encodeURIComponent(fullMessage)}`)
         break
+      }
       case 'telegram':
         openExternal(
           `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`,

@@ -38,6 +38,8 @@ import {
   UserPlus,
   UsersRound,
   Zap,
+  Pencil,
+  LoaderCircle,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -48,12 +50,14 @@ import { useAuth } from '@/contexts/AuthContext'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { useRealtime } from '@/hooks/use-realtime'
 import {
+  calculateUserStreak,
   claimMission,
   completeUserOnboarding,
   dashboardStats,
   dismissUserOnboarding,
   evaluateUserOnboardingProgress,
   getUserOnboarding,
+  getUserTodayMood,
   listEvents,
   listImportantDates,
   listMissions,
@@ -63,6 +67,7 @@ import {
   listTopDownloadedMaterialsOfWeek,
   listUsers,
   localDateKey,
+  redeemReward,
   saveMood,
 } from '@/services/community'
 import type {
@@ -313,6 +318,8 @@ export default function Index() {
     DEFAULT_COMMUNITY_PANEL_CONFIG,
   )
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+  const [editingCardId, setEditingCardId] = useState<string | null>(null)
+  const [editingCardTitle, setEditingCardTitle] = useState('')
 
   const [users, setUsers] = useState<UserRecord[]>([])
   const [missions, setMissions] = useState<MissionRecord[]>([])
@@ -320,6 +327,9 @@ export default function Index() {
   const [dates, setDates] = useState<ImportantDateRecord[]>([])
   const [events, setEvents] = useState<EventRecord[]>([])
   const [moods, setMoods] = useState<MoodRecord[]>([])
+  const [todayMoodRecord, setTodayMoodRecord] = useState<MoodRecord | null>(null)
+  const [realStreak, setRealStreak] = useState<number | null>(null)
+  const [redeemingRewardId, setRedeemingRewardId] = useState<string | null>(null)
   const [stats, setStats] = useState({ posts: 0, likes: 0, comments: 0, events: 0, activeDays: 0 })
   const [topMaterials, setTopMaterials] = useState<StudyMaterialRecord[]>([])
   const [recentPosts, setRecentPosts] = useState<PostRecord[]>([])
@@ -361,6 +371,8 @@ export default function Index() {
       listImportantDates(),
       listEvents(),
       listMoods(),
+      getUserTodayMood().catch(() => null),
+      calculateUserStreak().catch(() => 0),
       dashboardStats(),
       loadOnboardingData(),
       listTopDownloadedMaterialsOfWeek(5),
@@ -375,6 +387,8 @@ export default function Index() {
           dateRows,
           eventRows,
           moodRows,
+          todayMoodResult,
+          calculatedStreak,
           statRows,
           _onb,
           topMatRows,
@@ -387,6 +401,8 @@ export default function Index() {
           setDates(dateRows)
           setEvents(eventRows)
           setMoods(moodRows)
+          setTodayMoodRecord(todayMoodResult)
+          setRealStreak(calculatedStreak)
           setStats(statRows)
           setTopMaterials(topMatRows || [])
           setRecentPosts((postsResult as any)?.items || [])
@@ -421,7 +437,9 @@ export default function Index() {
   const completedMissions = missions.filter((mission) => mission.done).length
   const nextXp = Math.max(350, (current?.level || 1) * 350)
   const progress = Math.min(100, Math.round((((current?.xp_total || 0) % nextXp) / nextXp) * 100))
-  const todayMood = moods.find((mood) => mood.date.slice(0, 10) === localDateKey())
+  const todayMood =
+    todayMoodRecord || moods.find((mood) => mood.date.slice(0, 10) === localDateKey())
+  const effectiveStreak = realStreak !== null ? realStreak : current?.streak || 0
 
   const distribution = useMemo(() => {
     const total = Math.max(1, stats.posts + events.length + 3 + moods.length)
@@ -520,12 +538,15 @@ export default function Index() {
     setSavingMood(true)
     try {
       const saved = await saveMood(mood, note)
+      setTodayMoodRecord(saved)
       setMoods((items) => [
         ...items.filter(
           (item) => item.id !== saved.id && item.date.slice(0, 10) !== saved.date.slice(0, 10),
         ),
         saved,
       ])
+      const newStreak = await calculateUserStreak()
+      setRealStreak(newStreak)
       toast.success('Humor registrado! Obrigado por compartilhar. 💜')
       void loadOnboardingData()
     } catch {
@@ -533,6 +554,51 @@ export default function Index() {
     } finally {
       setSavingMood(false)
     }
+  }
+
+  const handleRedeemQuick = async (reward: RewardRecord) => {
+    const userXp = current?.xp_total || 0
+    if (userXp < reward.xp_cost) {
+      toast.error(
+        `Saldo insuficiente! Você tem ${userXp} XP e precisa de ${reward.xp_cost} XP para "${reward.name}".`,
+      )
+      return
+    }
+    setRedeemingRewardId(reward.id)
+    try {
+      await redeemReward(reward.id)
+      setConfetti(true)
+      toast.success(`Resgate realizado com sucesso! Você resgatou "${reward.name}".`, {
+        icon: '🎁',
+      })
+      await refreshUser()
+    } catch (err) {
+      console.error('Erro ao resgatar recompensa:', err)
+      toast.error(
+        err instanceof Error && err.message.includes('XP')
+          ? 'XP insuficiente para resgatar este prêmio.'
+          : 'Não foi possível realizar o resgate. Tente novamente mais tarde.',
+      )
+    } finally {
+      setRedeemingRewardId(null)
+    }
+  }
+
+  const handleInlineSaveTitle = async (blockId: string, newTitle: string) => {
+    const trimmed = newTitle.trim()
+    if (!trimmed) {
+      setEditingCardId(null)
+      return
+    }
+    const updatedBlocks = panelConfig.blocks.map((b) =>
+      b.id === blockId ? { ...b, title: trimmed } : b,
+    )
+    const updatedConfig: CommunityPanelConfig = {
+      ...panelConfig,
+      blocks: updatedBlocks,
+    }
+    await handleSavePanelConfig(updatedConfig)
+    setEditingCardId(null)
   }
 
   const handleDismissOnboarding = async () => {
@@ -578,23 +644,25 @@ export default function Index() {
               <span className="flex h-2.5 w-2.5 rounded-full bg-violet-600 animate-pulse" />
               <div>
                 <p className="text-xs font-black text-violet-950 dark:text-violet-200">
-                  Modo Admin Master Ativo
+                  Modo Admin Master Ativo — Customização Total da Comunidade
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  Você tem permissão para personalizar os blocos, ordem e títulos do dashboard
-                  /comunidade.
+                  Você tem permissão para editar títulos inline, reorganizar/ocultar seções e
+                  ajustar as dicas rápidas.
                 </p>
               </div>
             </div>
-            <Button
-              onClick={() => setIsEditModalOpen(true)}
-              variant="outline"
-              size="sm"
-              className="gap-2 rounded-xl border-violet-300 dark:border-violet-800 bg-white dark:bg-card font-black text-xs text-violet-700 dark:text-violet-300 hover:bg-violet-100/60 shadow-xs min-h-[44px] shrink-0"
-            >
-              <Sliders className="h-4 w-4" />
-              Editar Painel
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={() => setIsEditModalOpen(true)}
+                variant="outline"
+                size="sm"
+                className="gap-2 rounded-xl border-violet-300 dark:border-violet-800 bg-white dark:bg-card font-black text-xs text-violet-700 dark:text-violet-300 hover:bg-violet-100/60 shadow-xs min-h-[44px] shrink-0"
+              >
+                <Sliders className="h-4 w-4" />
+                Modo de Edição / Layout
+              </Button>
+            </div>
           </div>
         )}
 
@@ -704,10 +772,43 @@ export default function Index() {
                 return (
                   <Surface key="ranking" className="ranking-card stagger-item" as="section">
                     <div className="flex items-center justify-between">
-                      <h2 className="flex items-center gap-2">
-                        <Trophy className="h-4 w-4 text-violet-600 transition-transform duration-200 group-hover:rotate-6" />
-                        <span>{block.title || 'Ranking de Março'}</span>
-                      </h2>
+                      <div className="flex items-center gap-2 flex-1">
+                        <Trophy className="h-4 w-4 text-violet-600 transition-transform duration-200 group-hover:rotate-6 shrink-0" />
+                        {isAdminMaster && editingCardId === 'ranking' ? (
+                          <input
+                            type="text"
+                            value={editingCardTitle}
+                            autoFocus
+                            onChange={(e) => setEditingCardTitle(e.target.value)}
+                            onBlur={() => void handleInlineSaveTitle('ranking', editingCardTitle)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter')
+                                void handleInlineSaveTitle('ranking', editingCardTitle)
+                              if (e.key === 'Escape') setEditingCardId(null)
+                            }}
+                            className="text-xs font-black bg-white dark:bg-card border border-violet-300 dark:border-violet-700 rounded px-1.5 py-0.5 outline-hidden"
+                          />
+                        ) : (
+                          <h2
+                            className={cn(
+                              'flex items-center gap-1.5',
+                              isAdminMaster && 'cursor-pointer hover:text-violet-600',
+                            )}
+                            onClick={() => {
+                              if (isAdminMaster) {
+                                setEditingCardId('ranking')
+                                setEditingCardTitle(block.title || 'Ranking de Março')
+                              }
+                            }}
+                            title={isAdminMaster ? 'Clique para editar título inline' : undefined}
+                          >
+                            <span>{block.title || 'Ranking de Março'}</span>
+                            {isAdminMaster && (
+                              <Pencil className="h-2.5 w-2.5 opacity-50 hover:opacity-100" />
+                            )}
+                          </h2>
+                        )}
+                      </div>
                       <span className="countdown" title="Dias restantes no mês">
                         <span className="relative flex h-2 w-2">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
@@ -803,7 +904,7 @@ export default function Index() {
                     key="streak"
                     className={cn(
                       'streak-card stagger-item',
-                      !todayMood && (current?.streak || 0) > 0 && 'at-risk',
+                      !todayMood && effectiveStreak > 0 && 'at-risk',
                     )}
                     as="section"
                   >
@@ -832,9 +933,9 @@ export default function Index() {
                         🔥
                       </span>
                       <strong className="text-amber-600 dark:text-amber-400">
-                        <AnimatedCounter value={current?.streak || 1} />
+                        <AnimatedCounter value={effectiveStreak} />
                       </strong>
-                      <p>{(current?.streak || 1) === 1 ? 'dia seguido!' : 'dias seguidos!'}</p>
+                      <p>{effectiveStreak === 1 ? 'dia seguido!' : 'dias seguidos!'}</p>
                     </div>
                   </Surface>
                 )
@@ -844,10 +945,41 @@ export default function Index() {
                 return (
                   <Surface key="missions" className="missions-card stagger-item" as="section">
                     <div className="flex items-center justify-between">
-                      <p className="overline text-violet-600 dark:text-violet-400 flex items-center gap-1.5">
-                        <Target className="h-3.5 w-3.5" />
-                        <span>{block.title ? block.title.toUpperCase() : 'MISSÕES'}</span>
-                      </p>
+                      {isAdminMaster && editingCardId === 'missions' ? (
+                        <input
+                          type="text"
+                          value={editingCardTitle}
+                          autoFocus
+                          onChange={(e) => setEditingCardTitle(e.target.value)}
+                          onBlur={() => void handleInlineSaveTitle('missions', editingCardTitle)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter')
+                              void handleInlineSaveTitle('missions', editingCardTitle)
+                            if (e.key === 'Escape') setEditingCardId(null)
+                          }}
+                          className="text-xs font-black bg-white dark:bg-card border border-violet-300 dark:border-violet-700 rounded px-1.5 py-0.5 outline-hidden"
+                        />
+                      ) : (
+                        <p
+                          className={cn(
+                            'overline text-violet-600 dark:text-violet-400 flex items-center gap-1.5',
+                            isAdminMaster && 'cursor-pointer hover:underline',
+                          )}
+                          onClick={() => {
+                            if (isAdminMaster) {
+                              setEditingCardId('missions')
+                              setEditingCardTitle(block.title || 'MISSÕES')
+                            }
+                          }}
+                          title={isAdminMaster ? 'Clique para editar título inline' : undefined}
+                        >
+                          <Target className="h-3.5 w-3.5" />
+                          <span>{block.title ? block.title.toUpperCase() : 'MISSÕES'}</span>
+                          {isAdminMaster && (
+                            <Pencil className="h-2.5 w-2.5 opacity-50 hover:opacity-100" />
+                          )}
+                        </p>
+                      )}
                       <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-900/40 px-2 py-0.5 text-[10px] font-black text-violet-700 dark:text-violet-300 font-mono">
                         {completedMissions}/{missions.length}
                       </span>
@@ -1029,9 +1161,44 @@ export default function Index() {
               if (block.id === 'explore_grid') {
                 return (
                   <section key="explore_grid" className="explore-section stagger-item">
-                    <h2 className="section-title">
+                    <h2
+                      className={cn(
+                        'section-title',
+                        isAdminMaster && 'cursor-pointer hover:text-violet-600',
+                      )}
+                      onClick={() => {
+                        if (isAdminMaster) {
+                          setEditingCardId('explore_grid')
+                          setEditingCardTitle(block.title || 'Explorar Comunidade')
+                        }
+                      }}
+                      title={isAdminMaster ? 'Clique para editar título' : undefined}
+                    >
                       <Compass />
-                      {block.title || 'Explorar Comunidade'}
+                      {isAdminMaster && editingCardId === 'explore_grid' ? (
+                        <input
+                          type="text"
+                          value={editingCardTitle}
+                          autoFocus
+                          onChange={(e) => setEditingCardTitle(e.target.value)}
+                          onBlur={() =>
+                            void handleInlineSaveTitle('explore_grid', editingCardTitle)
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter')
+                              void handleInlineSaveTitle('explore_grid', editingCardTitle)
+                            if (e.key === 'Escape') setEditingCardId(null)
+                          }}
+                          className="text-sm font-black bg-white dark:bg-card border border-violet-300 dark:border-violet-700 rounded px-1.5 py-0.5 outline-hidden"
+                        />
+                      ) : (
+                        <span className="flex items-center gap-1.5">
+                          {block.title || 'Explorar Comunidade'}
+                          {isAdminMaster && (
+                            <Pencil className="h-3 w-3 opacity-50 hover:opacity-100" />
+                          )}
+                        </span>
+                      )}
                     </h2>
                     <div className="explore-grid">
                       {exploreTiles
@@ -1326,27 +1493,59 @@ export default function Index() {
                       <ChevronRight />
                     </Link>
                     <div className="mini-rewards">
-                      {rewards.slice(0, 2).map((reward) => (
-                        <Link
-                          to="/comunidade/recompensas"
-                          key={reward.id}
-                          className="group min-h-[44px]"
-                        >
-                          <span className="text-2xl transition-transform duration-200 group-hover:scale-110 select-none">
-                            {reward.icon}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <strong className="truncate group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
-                              {reward.name}
-                            </strong>
-                            <small className="flex items-center gap-1 font-mono">
-                              <Zap className="h-3 w-3 fill-current text-violet-600 dark:text-violet-400" />
-                              {reward.xp_cost} XP
-                            </small>
-                          </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-violet-600 group-hover:translate-x-0.5 transition" />
-                        </Link>
-                      ))}
+                      {rewards.slice(0, 2).map((reward) => {
+                        const canAfford = (current?.xp_total || 0) >= reward.xp_cost
+                        const isRedeeming = redeemingRewardId === reward.id
+                        return (
+                          <div
+                            key={reward.id}
+                            className="flex items-center justify-between gap-2 p-1.5 rounded-xl hover:bg-violet-50/50 dark:hover:bg-white/5 transition"
+                          >
+                            <Link
+                              to="/comunidade/recompensas"
+                              className="group flex items-center gap-2.5 min-w-0 flex-1"
+                            >
+                              <span className="text-2xl transition-transform duration-200 group-hover:scale-110 select-none">
+                                {reward.icon}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <strong className="block truncate text-xs group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+                                  {reward.name}
+                                </strong>
+                                <small className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground">
+                                  <Zap className="h-3 w-3 fill-current text-violet-600 dark:text-violet-400" />
+                                  {reward.xp_cost} XP
+                                </small>
+                              </span>
+                            </Link>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={isRedeeming}
+                              onClick={() => void handleRedeemQuick(reward)}
+                              className={cn(
+                                'h-7 rounded-lg px-2.5 text-[10px] font-black shrink-0 transition-all',
+                                canAfford
+                                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:opacity-90 shadow-2xs'
+                                  : 'bg-muted text-muted-foreground hover:bg-muted/80',
+                              )}
+                              title={
+                                canAfford
+                                  ? `Resgatar ${reward.name} por ${reward.xp_cost} XP`
+                                  : `Saldo insuficiente (${current?.xp_total || 0}/${reward.xp_cost} XP)`
+                              }
+                            >
+                              {isRedeeming ? (
+                                <LoaderCircle className="h-3 w-3 animate-spin" />
+                              ) : canAfford ? (
+                                'Resgatar'
+                              ) : (
+                                'Falta XP'
+                              )}
+                            </Button>
+                          </div>
+                        )
+                      })}
                     </div>
                     <Link
                       to="/comunidade/recompensas"
@@ -1413,16 +1612,16 @@ export default function Index() {
                     <span className="right-icon shrink-0">
                       <PartyPopper />
                     </span>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <h2>
                         <span>{block.title || 'Dica Rápida'}</span>
                         <span className="text-[10px] font-bold text-pink-600 dark:text-pink-400">
-                          ★ Planner 360
+                          {panelConfig.quickTipTag || '★ Planner 360'}
                         </span>
                       </h2>
                       <p>
-                        Mostre bastidores: autenticidade gera confiança e constância desenvolve
-                        maestria.
+                        {panelConfig.quickTipText ||
+                          'Mostre bastidores: autenticidade gera confiança e constância desenvolve maestria.'}
                       </p>
                     </div>
                   </Surface>

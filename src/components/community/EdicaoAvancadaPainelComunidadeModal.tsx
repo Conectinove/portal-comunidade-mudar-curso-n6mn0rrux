@@ -97,6 +97,8 @@ export function EdicaoAvancadaPainelComunidadeModal({
 }: EdicaoAvancadaPainelComunidadeModalProps) {
   const [modalTitle, setModalTitle] = useState('')
   const [modalSubtitle, setModalSubtitle] = useState('')
+  const [quickTipText, setQuickTipText] = useState('')
+  const [quickTipTag, setQuickTipTag] = useState('')
   const [blocks, setBlocks] = useState<CommunityPanelBlockConfig[]>([])
   const [selectedColumn, setSelectedColumn] = useState<CommunityPanelColumn | 'all'>('all')
   const [editingBlockId, setEditingBlockId] = useState<string | null>(null)
@@ -107,6 +109,8 @@ export function EdicaoAvancadaPainelComunidadeModal({
     if (open) {
       setModalTitle(config.title || DEFAULT_COMMUNITY_PANEL_CONFIG.title)
       setModalSubtitle(config.subtitle || DEFAULT_COMMUNITY_PANEL_CONFIG.subtitle)
+      setQuickTipText(config.quickTipText || DEFAULT_COMMUNITY_PANEL_CONFIG.quickTipText || '')
+      setQuickTipTag(config.quickTipTag || DEFAULT_COMMUNITY_PANEL_CONFIG.quickTipTag || '')
       setBlocks(JSON.parse(JSON.stringify(config.blocks || DEFAULT_COMMUNITY_PANEL_CONFIG.blocks)))
       setEditingBlockId(null)
       setEditingTitle('')
@@ -162,6 +166,8 @@ export function EdicaoAvancadaPainelComunidadeModal({
   const handleRestoreDefault = () => {
     setModalTitle(DEFAULT_COMMUNITY_PANEL_CONFIG.title)
     setModalSubtitle(DEFAULT_COMMUNITY_PANEL_CONFIG.subtitle)
+    setQuickTipText(DEFAULT_COMMUNITY_PANEL_CONFIG.quickTipText || '')
+    setQuickTipTag(DEFAULT_COMMUNITY_PANEL_CONFIG.quickTipTag || '')
     setBlocks(JSON.parse(JSON.stringify(DEFAULT_COMMUNITY_PANEL_CONFIG.blocks)))
     setEditingBlockId(null)
   }
@@ -172,6 +178,8 @@ export function EdicaoAvancadaPainelComunidadeModal({
       const updatedConfig: CommunityPanelConfig = {
         title: modalTitle.trim() || DEFAULT_COMMUNITY_PANEL_CONFIG.title,
         subtitle: modalSubtitle.trim() || DEFAULT_COMMUNITY_PANEL_CONFIG.subtitle,
+        quickTipText: quickTipText.trim() || DEFAULT_COMMUNITY_PANEL_CONFIG.quickTipText,
+        quickTipTag: quickTipTag.trim() || DEFAULT_COMMUNITY_PANEL_CONFIG.quickTipTag,
         blocks,
       }
       const success = await onSave(updatedConfig)
@@ -227,6 +235,37 @@ export function EdicaoAvancadaPainelComunidadeModal({
               placeholder="Ex: Dashboard geral de aprendizado e gamificação"
               className="h-10 rounded-xl text-xs"
             />
+          </div>
+        </div>
+
+        {/* Edição da Dica Rápida do Rail Direito */}
+        <div className="rounded-2xl border border-violet-100 bg-violet-50/50 dark:border-violet-900/40 dark:bg-violet-950/20 p-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-black text-violet-950 dark:text-violet-200 flex items-center gap-1.5">
+              <PartyPopper className="h-4 w-4 text-pink-500" />
+              Conteúdo da "Dica Rápida"
+            </span>
+            <span className="text-[10px] text-muted-foreground">Exibida no Rail Direito</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="sm:col-span-1 space-y-1">
+              <Label className="text-[11px] font-bold">Tag / Selo</Label>
+              <Input
+                value={quickTipTag}
+                onChange={(e) => setQuickTipTag(e.target.value)}
+                placeholder="Ex: ★ Planner 360"
+                className="h-9 rounded-xl text-xs"
+              />
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <Label className="text-[11px] font-bold">Texto da Dica</Label>
+              <Input
+                value={quickTipText}
+                onChange={(e) => setQuickTipText(e.target.value)}
+                placeholder="Ex: Mostre bastidores: autenticidade gera confiança..."
+                className="h-9 rounded-xl text-xs"
+              />
+            </div>
           </div>
         </div>
 
