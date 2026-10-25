@@ -94,6 +94,9 @@ import { getUserTypingGoal, type TypingGoalData } from '@/services/typingGoalsSe
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { evaluateAndAwardBadges } from '@/services/badgeService'
 import { evaluateTypingChallenges } from '@/services/challengesService'
+import { LabMechanicsHud } from '@/components/typing/LabMechanicsHud'
+import { LabSidebar } from '@/components/typing/LabSidebar'
+import { useLabMechanics } from '@/hooks/useLabMechanics'
 
 // Teclado virtual ABNT2 com destaque das teclas
 interface KeyDef {
@@ -385,7 +388,7 @@ const sounds = new SoundPlayer()
 
 export default function TypingLabPage() {
   const { user } = useAuth()
-  const { isAdminMaster } = getUserPermissions(user)
+  const { isAdminMaster, isProfessor } = getUserPermissions(user)
   const navigate = useNavigate()
 
   // Estados de Configuração e Materiais
@@ -591,6 +594,18 @@ export default function TypingLabPage() {
   const [showGalleryModal, setShowGalleryModal] = useState<boolean>(false)
   const [editorPreloadContent, setEditorPreloadContent] = useState<string>('')
   const [editorPreloadTitle, setEditorPreloadTitle] = useState<string>('')
+
+  // Hook dos mecânicos avançados de treino (streak, multiplicador XP, corações, metrônomo, pressão e calcanhares)
+  const mechanics = useLabMechanics({
+    customizationConfig,
+    userId: user?.id,
+    onGameOver: () => {
+      toast.error('💔 GAME OVER! Suas vidas acabaram ou a pressão atingiu o limite.', {
+        description: 'Sua sessão foi processada com o progresso atual.',
+      })
+      handleFinishSession(typedText, 'tempo_esgotado')
+    },
+  })
 
   // Sessão final salva para alimentar o preview e a tela final
   const [lastSavedSession, setLastSavedSession] = useState<{
@@ -956,6 +971,7 @@ export default function TypingLabPage() {
     setPeakWpm(0)
     setLastPhysicalKey('')
     setLastPhysicalIsError(false)
+    mechanics.resetMechanics()
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
     setTimeout(() => {
       inputRef.current?.focus()
@@ -1301,7 +1317,12 @@ export default function TypingLabPage() {
       }
     }
 
-    const xpEarned = (reason === 'concluido' ? 35 : 15) + (isPb ? 25 : 0)
+    // Registra estatísticas de erros nas teclas calcanhares de Aquiles
+    const finalTopKeys = mechanics.finalizeSessionMistakes()
+
+    const rawXp = (reason === 'concluido' ? 35 : 15) + (isPb ? 25 : 0)
+    const xpMultiplier = mechanics.comboEnabled ? mechanics.comboMultiplier.multiplier : 1.0
+    const xpEarned = Math.round(rawXp * xpMultiplier)
     setUserXp((prev) => {
       const next = prev + xpEarned
       try {
@@ -1548,6 +1569,7 @@ export default function TypingLabPage() {
 
       setLastPhysicalKey(charTyped)
       setLastPhysicalIsError(isError)
+      mechanics.registerKeystroke(charTyped, expectedChar, !isError)
 
       if (soundEnabled) {
         if (isError) {
@@ -1815,166 +1837,17 @@ export default function TypingLabPage() {
 
       {/* Layout Principal */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* 1. SIDEBAR ESQUERDA (Colapsada em fullscreen para maximizar o card de digitação) */}
-        <aside
-          className={`${
-            isFullscreen ? 'hidden' : 'w-full lg:w-60'
-          } border-r border-neutral-200 dark:border-neutral-800 bg-white/60 dark:bg-neutral-900/40 p-4 space-y-6 shrink-0 transition-all`}
-        >
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => setActiveTab('praticar')}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition ${
-                activeTab === 'praticar'
-                  ? 'bg-violet-100 text-violet-900 dark:bg-violet-900/50 dark:text-violet-200'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              }`}
-            >
-              <Keyboard className="w-4 h-4 text-violet-600" />
-              <span>Praticar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('curso')
-                toast.info('Trilha Curso 30 Dias: Módulos sequenciais da Linha Guia aos Símbolos.')
-              }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition ${
-                activeTab === 'curso'
-                  ? 'bg-violet-100 text-violet-900 dark:bg-violet-900/50 dark:text-violet-200'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              }`}
-            >
-              <GraduationCap className="w-4 h-4 text-neutral-500" />
-              <span>Curso 30 Dias</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('boas_praticas')
-                toast.info('Dica: Mantenha as costas eretas e os pulsos nivelados na mesa.')
-              }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition ${
-                activeTab === 'boas_praticas'
-                  ? 'bg-violet-100 text-violet-900 dark:bg-violet-900/50 dark:text-violet-200'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              }`}
-            >
-              <BookOpen className="w-4 h-4 text-neutral-500" />
-              <span>Boas Práticas</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('corrida')
-                toast.info('Modo Corrida WPM: Desafio de 60 segundos com aceleração!')
-              }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition ${
-                activeTab === 'corrida'
-                  ? 'bg-violet-100 text-violet-900 dark:bg-violet-900/50 dark:text-violet-200'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              }`}
-            >
-              <Trophy className="w-4 h-4 text-neutral-500" />
-              <span>Modo Corrida</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('progresso')}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition ${
-                activeTab === 'progresso'
-                  ? 'bg-violet-100 text-violet-900 dark:bg-violet-900/50 dark:text-violet-200'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              }`}
-            >
-              <Activity className="w-4 h-4 text-neutral-500" />
-              <span>Meu Progresso</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('teclado')}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition ${
-                activeTab === 'teclado'
-                  ? 'bg-violet-100 text-violet-900 dark:bg-violet-900/50 dark:text-violet-200'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              }`}
-            >
-              <Sliders className="w-4 h-4 text-neutral-500" />
-              <span>Config. Teclado</span>
-            </button>
-
-            {isAdminMaster && (
-              <button
-                type="button"
-                onClick={() => setShowMasterEditModal(true)}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-extrabold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900/50 hover:bg-violet-100 transition mt-2"
-                title="Abrir Edição Avançada do Typing Lab (Admin Master)"
-              >
-                <Sparkles className="w-4 h-4 text-violet-600 animate-pulse" />
-                <span>Edição Avançada Master</span>
-              </button>
-            )}
-          </div>
-
-          <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
-            <h4 className="text-[10px] font-black uppercase tracking-wider text-neutral-400">
-              Pedagógico
-            </h4>
-            <div className="space-y-1 text-xs text-neutral-600 dark:text-neutral-400">
-              <Link
-                to="/comunidade/sala-de-aula"
-                className="block py-1 hover:text-violet-600 transition"
-              >
-                📋 Avaliações
-              </Link>
-              <Link to="/comunidade/feed" className="block py-1 hover:text-violet-600 transition">
-                👥 Centro Social
-              </Link>
-              {isAdminMaster ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowMasterEditModal(true)}
-                    className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
-                  >
-                    <span>🛠️ Edição Avançada</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowConfigModal(true)}
-                    className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
-                  >
-                    <span>📊 Dashboard Professor</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowConfigModal(true)}
-                    className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
-                  >
-                    <span>👥 Turmas</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowConfigModal(true)}
-                    className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
-                  >
-                    <span>📝 Exercícios</span>
-                  </button>
-                </>
-              ) : (
-                <div className="text-[11px] text-neutral-400 py-1">
-                  <span>🔒 Gestão do Lab restrita ao Admin Master</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </aside>
+        {/* 1. SIDEBAR ESQUERDA (3 Grupos padronizados: Praticar Digitação, Pedagógico e Admin Master) */}
+        {!isFullscreen && (
+          <LabSidebar
+            isProfessor={isProfessor}
+            isAdminMaster={isAdminMaster}
+            activeTab={activeTab}
+            onTabChange={(tab: string) => setActiveTab(tab as any)}
+            onOpenAdvancedEdit={() => setShowMasterEditModal(true)}
+            onOpenConfig={() => setShowConfigModal(true)}
+          />
+        )}
 
         {/* 2. ÁREA CENTRAL */}
         <main className="flex-1 p-4 md:p-6 lg:p-8 flex flex-col space-y-6 overflow-y-auto">
@@ -2684,6 +2557,7 @@ export default function TypingLabPage() {
               userXp={userXp}
               bestWpm={bestWpm}
               streakDays={dailyGoals?.currentStreakDays ?? 0}
+              achillesHeelEnabled={mechanics.achillesHeelEnabled}
               onRetrySync={handleRetrySync}
               onNewSession={resetPractice}
               onOpenPreview={() => setShowPreviewModal(true)}
@@ -2710,6 +2584,23 @@ export default function TypingLabPage() {
             />
           ) : (
             <>
+              {/* HUD DOS MECÂNICOS NA TELA DE TREINO (Combo, Vidas, Metrônomo, Pressão) */}
+              <LabMechanicsHud
+                streak={mechanics.streak}
+                comboMultiplier={mechanics.comboMultiplier}
+                comboMultiplierEnabled={mechanics.comboEnabled}
+                heartsRemaining={mechanics.heartsRemaining}
+                maxHearts={mechanics.maxHearts}
+                heartsEnabled={mechanics.heartsEnabled}
+                rhythmEnabled={mechanics.rhythmEnabled}
+                targetBpm={mechanics.targetBpm}
+                currentWpm={currentMetrics.wpm}
+                zombiePressureEnabled={mechanics.zombiePressureEnabled}
+                pressurePct={mechanics.pressurePct}
+                recentMistakesCount={mechanics.recentMistakesCount}
+                isGameOver={mechanics.isGameOver}
+              />
+
               {/* Breadcrumb e Info do Exercício */}
               <div className="space-y-0.5 pt-2">
                 <div className="text-xs font-bold text-violet-700 dark:text-violet-400 flex items-center gap-1.5">
