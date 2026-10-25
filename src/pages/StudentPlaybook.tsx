@@ -99,6 +99,9 @@ export default function StudentPlaybookPage() {
   const [inlineEditingKey, setInlineEditingKey] = useState<string | null>(null)
   const [inlineEditingValue, setInlineEditingValue] = useState('')
 
+  // Cor de destaque oficial (Edição Avançada / app_settings com fallback #6B03ED)
+  const accentColor = panelConfig.accentColor || '#6B03ED'
+
   const perms = getUserPermissions(user)
 
   // Helper para renderizar player responsivo de vídeo para seções do playbook
@@ -480,6 +483,7 @@ ${playbook.nota_importa}
     const targetIndex = direction === 'up' ? index - 1 : index + 1
     if (targetIndex < 0 || targetIndex >= playbook.anotacoes_modulos.length) return
 
+    const previousModules = [...playbook.anotacoes_modulos]
     const nextModules = [...playbook.anotacoes_modulos]
     const [moved] = nextModules.splice(index, 1)
     nextModules.splice(targetIndex, 0, moved)
@@ -497,13 +501,16 @@ ${playbook.nota_importa}
     try {
       await saveStudentPlaybook(playbook.id, { anotacoes_modulos: reordered })
       toast({
-        title: 'Ordem salva! ↕️',
+        title: 'Ordem salva',
         description: 'A nova ordem dos módulos foi salva com sucesso.',
       })
     } catch {
+      // Reversão visual em caso de falha
+      setPlaybook((prev) => (prev ? { ...prev, anotacoes_modulos: previousModules } : prev))
       toast({
         title: 'Erro ao salvar ordem',
-        description: 'Não foi possível persistir a nova ordem dos módulos.',
+        description:
+          'Não foi possível persistir a nova ordem dos módulos. A ordem anterior foi restaurada.',
         variant: 'destructive',
       })
     }
@@ -511,6 +518,7 @@ ${playbook.nota_importa}
 
   const handleDropModule = async (dropIndex: number) => {
     if (!playbook || draggedModuleIndex === null || draggedModuleIndex === dropIndex) return
+    const previousModules = [...playbook.anotacoes_modulos]
     const nextModules = [...playbook.anotacoes_modulos]
     const [moved] = nextModules.splice(draggedModuleIndex, 1)
     nextModules.splice(dropIndex, 0, moved)
@@ -528,13 +536,16 @@ ${playbook.nota_importa}
     try {
       await saveStudentPlaybook(playbook.id, { anotacoes_modulos: reordered })
       toast({
-        title: 'Ordem salva! ↕️',
+        title: 'Ordem salva',
         description: 'A nova ordem dos módulos foi salva com sucesso.',
       })
     } catch {
+      // Reversão visual em caso de falha
+      setPlaybook((prev) => (prev ? { ...prev, anotacoes_modulos: previousModules } : prev))
       toast({
         title: 'Erro ao salvar ordem',
-        description: 'Não foi possível persistir a nova ordem dos módulos.',
+        description:
+          'Não foi possível persistir a nova ordem dos módulos. A ordem anterior foi restaurada.',
         variant: 'destructive',
       })
     }
@@ -546,6 +557,7 @@ ${playbook.nota_importa}
     const targetIndex = direction === 'up' ? index - 1 : index + 1
     if (targetIndex < 0 || targetIndex >= playbook.plano_acao_60_dias.length) return
 
+    const previousActions = [...playbook.plano_acao_60_dias]
     const nextActions = [...playbook.plano_acao_60_dias]
     const [moved] = nextActions.splice(index, 1)
     nextActions.splice(targetIndex, 0, moved)
@@ -557,13 +569,16 @@ ${playbook.nota_importa}
     try {
       await saveStudentPlaybook(playbook.id, { plano_acao_60_dias: reordered })
       toast({
-        title: 'Ordem salva! ↕️',
+        title: 'Ordem salva',
         description: 'A nova ordem do plano de ação foi salva com sucesso.',
       })
     } catch {
+      // Reversão visual em caso de falha
+      setPlaybook((prev) => (prev ? { ...prev, plano_acao_60_dias: previousActions } : prev))
       toast({
         title: 'Erro ao salvar ordem',
-        description: 'Não foi possível persistir a nova ordem das ações.',
+        description:
+          'Não foi possível persistir a nova ordem das ações. A ordem anterior foi restaurada.',
         variant: 'destructive',
       })
     }
@@ -571,6 +586,7 @@ ${playbook.nota_importa}
 
   const handleDropAction = async (dropIndex: number) => {
     if (!playbook || draggedActionIndex === null || draggedActionIndex === dropIndex) return
+    const previousActions = [...playbook.plano_acao_60_dias]
     const nextActions = [...playbook.plano_acao_60_dias]
     const [moved] = nextActions.splice(draggedActionIndex, 1)
     nextActions.splice(dropIndex, 0, moved)
@@ -583,13 +599,16 @@ ${playbook.nota_importa}
     try {
       await saveStudentPlaybook(playbook.id, { plano_acao_60_dias: reordered })
       toast({
-        title: 'Ordem salva! ↕️',
+        title: 'Ordem salva',
         description: 'A nova ordem do plano de ação foi salva com sucesso.',
       })
     } catch {
+      // Reversão visual em caso de falha
+      setPlaybook((prev) => (prev ? { ...prev, plano_acao_60_dias: previousActions } : prev))
       toast({
         title: 'Erro ao salvar ordem',
-        description: 'Não foi possível persistir a nova ordem das ações.',
+        description:
+          'Não foi possível persistir a nova ordem das ações. A ordem anterior foi restaurada.',
         variant: 'destructive',
       })
     }
@@ -601,6 +620,7 @@ ${playbook.nota_importa}
     const targetIndex = direction === 'up' ? index - 1 : index + 1
     if (targetIndex < 0 || targetIndex >= playbook.micro_habitos.length) return
 
+    const previousHabits = [...playbook.micro_habitos]
     const nextHabits = [...playbook.micro_habitos]
     const [moved] = nextHabits.splice(index, 1)
     nextHabits.splice(targetIndex, 0, moved)
@@ -612,13 +632,16 @@ ${playbook.nota_importa}
     try {
       await saveStudentPlaybook(playbook.id, { micro_habitos: reordered })
       toast({
-        title: 'Ordem salva! ↕️',
+        title: 'Ordem salva',
         description: 'A nova ordem dos micro-hábitos foi salva com sucesso.',
       })
     } catch {
+      // Reversão visual em caso de falha
+      setPlaybook((prev) => (prev ? { ...prev, micro_habitos: previousHabits } : prev))
       toast({
         title: 'Erro ao salvar ordem',
-        description: 'Não foi possível persistir a nova ordem dos micro-hábitos.',
+        description:
+          'Não foi possível persistir a nova ordem dos micro-hábitos. A ordem anterior foi restaurada.',
         variant: 'destructive',
       })
     }
@@ -626,6 +649,7 @@ ${playbook.nota_importa}
 
   const handleDropHabit = async (dropIndex: number) => {
     if (!playbook || draggedHabitIndex === null || draggedHabitIndex === dropIndex) return
+    const previousHabits = [...playbook.micro_habitos]
     const nextHabits = [...playbook.micro_habitos]
     const [moved] = nextHabits.splice(draggedHabitIndex, 1)
     nextHabits.splice(dropIndex, 0, moved)
@@ -638,13 +662,16 @@ ${playbook.nota_importa}
     try {
       await saveStudentPlaybook(playbook.id, { micro_habitos: reordered })
       toast({
-        title: 'Ordem salva! ↕️',
+        title: 'Ordem salva',
         description: 'A nova ordem dos micro-hábitos foi salva com sucesso.',
       })
     } catch {
+      // Reversão visual em caso de falha
+      setPlaybook((prev) => (prev ? { ...prev, micro_habitos: previousHabits } : prev))
       toast({
         title: 'Erro ao salvar ordem',
-        description: 'Não foi possível persistir a nova ordem dos micro-hábitos.',
+        description:
+          'Não foi possível persistir a nova ordem dos micro-hábitos. A ordem anterior foi restaurada.',
         variant: 'destructive',
       })
     }
@@ -1100,9 +1127,17 @@ ${playbook.nota_importa}
                   key={tab.num}
                   type="button"
                   onClick={() => handleStepClick(tab.num as any)}
+                  style={
+                    active
+                      ? {
+                          borderColor: accentColor,
+                          color: accentColor,
+                        }
+                      : undefined
+                  }
                   className={`flex items-center justify-center rounded-xl border-2 py-3 px-4 text-xs sm:text-sm font-black transition relative ${
                     active
-                      ? 'border-violet-600 bg-white text-violet-700 shadow-xs dark:bg-zinc-900 dark:text-violet-300'
+                      ? 'bg-white shadow-xs dark:bg-zinc-900'
                       : 'border-violet-200/60 bg-white/60 text-zinc-600 hover:border-violet-400 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-400'
                   } ${!tab.visible && perms.isAdminMaster ? 'border-dashed border-amber-400 opacity-60' : ''}`}
                   title={tab.description || tab.title}
@@ -1305,7 +1340,10 @@ ${playbook.nota_importa}
             7. 📌 📝 Nota que Importa */}
         <div className="mt-8 space-y-4">
           {/* 1. DADOS INICIAIS */}
-          <div className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs">
+          <div
+            className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs"
+            style={{ borderTop: `4px solid ${accentColor}` }}
+          >
             <button
               type="button"
               onClick={() =>
@@ -1318,7 +1356,10 @@ ${playbook.nota_importa}
               className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-violet-50/40 transition"
             >
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-300">
+                <span
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-white font-black text-sm shadow-xs"
+                  style={{ backgroundColor: accentColor }}
+                >
                   📖
                 </span>
                 <span className="font-display font-black text-base text-zinc-900 dark:text-white">
@@ -1654,7 +1695,10 @@ ${playbook.nota_importa}
           </div>
 
           {/* 2. ANOTAÇÕES POR MÓDULO (badge "4 módulos") */}
-          <div className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs">
+          <div
+            className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs"
+            style={{ borderTop: `4px solid ${accentColor}` }}
+          >
             <button
               type="button"
               onClick={() =>
@@ -1667,13 +1711,19 @@ ${playbook.nota_importa}
               className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-violet-50/40 transition"
             >
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white font-black text-sm">
+                <span
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-white font-black text-sm shadow-xs"
+                  style={{ backgroundColor: accentColor }}
+                >
                   🧠
                 </span>
                 <span className="font-display font-black text-base text-zinc-900 dark:text-white">
                   📝 Anotações por Módulo
                 </span>
-                <Badge className="bg-violet-600 text-white font-black hover:bg-violet-700 text-xs">
+                <Badge
+                  style={{ backgroundColor: accentColor }}
+                  className="text-white font-black text-xs hover:opacity-90"
+                >
                   {playbook.anotacoes_modulos.length} módulos
                 </Badge>
               </div>
@@ -1779,11 +1829,12 @@ ${playbook.nota_importa}
                           {/* Cabeçalho do Módulo: Alça DnD, Botões Subir/Descer, Título, Data, Prioridade, Status, Favorito, Ações */}
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-violet-100 dark:border-zinc-800">
                             <div className="flex items-center gap-2 flex-1 min-w-0">
-                              {/* Alça GripVertical para arraste nativo */}
+                              {/* Alça GripVertical para arraste nativo com cor de destaque */}
                               {(panelConfig.allowStudentReordering ?? true) && (
                                 <button
                                   type="button"
-                                  className="cursor-grab active:cursor-grabbing text-zinc-400 hover:text-violet-600 dark:text-zinc-500 dark:hover:text-violet-400 p-1 rounded-md shrink-0 transition"
+                                  style={{ color: accentColor }}
+                                  className="cursor-grab active:cursor-grabbing hover:opacity-80 p-1 rounded-md shrink-0 transition"
                                   title="Arraste para reordenar módulo"
                                 >
                                   <GripVertical className="h-4 w-4" />
@@ -2302,7 +2353,10 @@ ${playbook.nota_importa}
           </div>
 
           {/* 3. HABILIDADES & FERRAMENTAS */}
-          <div className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs">
+          <div
+            className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs"
+            style={{ borderTop: `4px solid ${accentColor}` }}
+          >
             <button
               type="button"
               onClick={() =>
@@ -2315,7 +2369,10 @@ ${playbook.nota_importa}
               className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-violet-50/40 transition"
             >
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white font-black text-sm">
+                <span
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-white font-black text-sm shadow-xs"
+                  style={{ backgroundColor: accentColor }}
+                >
                   🔧
                 </span>
                 <span className="font-display font-black text-base text-zinc-900 dark:text-white">
@@ -2374,7 +2431,10 @@ ${playbook.nota_importa}
           </div>
 
           {/* 4. PLANO DE AÇÃO IMEDIATO (60 DIAS) */}
-          <div className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs">
+          <div
+            className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs"
+            style={{ borderTop: `4px solid ${accentColor}` }}
+          >
             <button
               type="button"
               onClick={() =>
@@ -2387,7 +2447,10 @@ ${playbook.nota_importa}
               className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-violet-50/40 transition"
             >
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-300">
+                <span
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-white font-black text-sm shadow-xs"
+                  style={{ backgroundColor: accentColor }}
+                >
                   🚀
                 </span>
                 <span className="font-display font-black text-base text-zinc-900 dark:text-white">
@@ -2422,11 +2485,12 @@ ${playbook.nota_importa}
                       }`}
                     >
                       <div className="flex items-center gap-2.5 flex-1 min-w-0 pr-3">
-                        {/* Alça DnD */}
+                        {/* Alça DnD com cor de destaque */}
                         {(panelConfig.allowStudentReordering ?? true) && (
                           <button
                             type="button"
-                            className="cursor-grab active:cursor-grabbing text-zinc-400 hover:text-violet-600 p-0.5 rounded transition shrink-0"
+                            style={{ color: accentColor }}
+                            className="cursor-grab active:cursor-grabbing hover:opacity-80 p-0.5 rounded transition shrink-0"
                             title="Arraste para reordenar meta do plano"
                           >
                             <GripVertical className="h-4 w-4" />
@@ -2531,7 +2595,10 @@ ${playbook.nota_importa}
           </div>
 
           {/* 5. ROTINA DE MICRO-HÁBITOS (5–15 MIN/DIA) */}
-          <div className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs">
+          <div
+            className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs"
+            style={{ borderTop: `4px solid ${accentColor}` }}
+          >
             <button
               type="button"
               onClick={() =>
@@ -2544,7 +2611,10 @@ ${playbook.nota_importa}
               className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-violet-50/40 transition"
             >
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-300">
+                <span
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-white font-black text-sm shadow-xs"
+                  style={{ backgroundColor: accentColor }}
+                >
                   🔄
                 </span>
                 <span className="font-display font-black text-base text-zinc-900 dark:text-white">
@@ -2581,11 +2651,12 @@ ${playbook.nota_importa}
                       >
                         <div className="flex items-center justify-between text-xs font-bold text-violet-700 dark:text-violet-400 mb-1.5">
                           <div className="flex items-center gap-1.5">
-                            {/* Alça DnD */}
+                            {/* Alça DnD com cor de destaque */}
                             {(panelConfig.allowStudentReordering ?? true) && (
                               <button
                                 type="button"
-                                className="cursor-grab active:cursor-grabbing text-zinc-400 hover:text-violet-600 p-0.5 rounded transition"
+                                style={{ color: accentColor }}
+                                className="cursor-grab active:cursor-grabbing hover:opacity-80 p-0.5 rounded transition"
                                 title="Arraste para reordenar micro-hábito"
                               >
                                 <GripVertical className="h-3.5 w-3.5" />
@@ -2675,7 +2746,10 @@ ${playbook.nota_importa}
           </div>
 
           {/* 6. REFLEXÃO FINAL */}
-          <div className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs">
+          <div
+            className="rounded-2xl border border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-2xs"
+            style={{ borderTop: `4px solid ${accentColor}` }}
+          >
             <button
               type="button"
               onClick={() =>
@@ -2688,7 +2762,10 @@ ${playbook.nota_importa}
               className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-violet-50/40 transition"
             >
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white font-black text-sm">
+                <span
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-white font-black text-sm shadow-xs"
+                  style={{ backgroundColor: accentColor }}
+                >
                   💬
                 </span>
                 <span className="font-display font-black text-base text-zinc-900 dark:text-white">
@@ -2790,12 +2867,18 @@ ${playbook.nota_importa}
             )}
           </div>
 
-          {/* 7. NOTA QUE IMPORTA (CARD DESTACADO LILÁS/VIOLETA CONFORME SCREENSHOT) */}
-          <div className="rounded-2xl border-2 border-violet-300 bg-violet-50/70 p-5 dark:border-violet-900 dark:bg-violet-950/40 shadow-xs">
+          {/* 7. NOTA QUE IMPORTA (CARD DESTACADO COM ACCENT COLOR CONFORME SCREENSHOT) */}
+          <div
+            className="rounded-2xl border-2 border-violet-300 bg-violet-50/70 p-5 dark:border-violet-900 dark:bg-violet-950/40 shadow-xs"
+            style={{ borderTop: `4px solid ${accentColor}` }}
+          >
             {renderSectionVideoPlayer('nota-importa')}
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-violet-700 dark:text-violet-400">📌</span>
-              <h3 className="font-display font-black text-base text-zinc-900 dark:text-white">
+              <span style={{ color: accentColor }}>📌</span>
+              <h3
+                className="font-display font-black text-base text-zinc-900 dark:text-white"
+                style={{ color: accentColor }}
+              >
                 Nota que Importa
               </h3>
             </div>
