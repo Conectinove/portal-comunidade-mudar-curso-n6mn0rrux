@@ -1,7 +1,7 @@
 // src/components/classroom/LabSessionResultScreen.tsx
 // Tela final pós-sessão de digitação com métricas completas, gamificação e badge honesto de sincronização PocketBase.
 
-import React from 'react'
+import React, { useMemo } from 'react'
 import {
   Trophy,
   Zap,
