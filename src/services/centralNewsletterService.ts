@@ -479,8 +479,74 @@ async function syncCentralPostToFeed(
   }
 }
 
+/**
+ * Alterna a publicação de um post da Central:
+ * - Se publicado: despublica (status = 'rascunho') e oculta o espelho no Feed
+ * - Se rascunho: publica (status = 'publicado') e sincroniza o espelho no Feed
+ */
+export async function togglePublishCentralPost(
+  id: string,
+  targetStatus?: 'rascunho' | 'publicado',
+): Promise<CentralPost> {
+  const current = await getCentralPost(id)
+  if (!current) {
+    throw new Error('Post da Central não encontrado.')
+  }
+
+  const nextStatus = targetStatus || (current.status === 'publicado' ? 'rascunho' : 'publicado')
+  const payload: Record<string, any> = {
+    status: nextStatus,
+  }
+  if (nextStatus === 'publicado') {
+    payload.published_at = new Date().toISOString()
+  }
+
+  const updatedRecord = await pb
+    .collection('central_posts')
+    .update(id, payload, { requestKey: null })
+
+  // Sincronizar espelho no feed
+  try {
+    const syncedFeedPostId = await syncCentralPostToFeed(updatedRecord, nextStatus)
+    if (syncedFeedPostId !== undefined && syncedFeedPostId !== updatedRecord.feed_post_id) {
+      await pb
+        .collection('central_posts')
+        .update(updatedRecord.id, { feed_post_id: syncedFeedPostId || '' }, { requestKey: null })
+      updatedRecord.feed_post_id = syncedFeedPostId || ''
+    }
+  } catch (syncErr) {
+    console.warn('[centralNewsletterService] Erro ao sincronizar status com feed:', syncErr)
+  }
+
+  return mapRecordToPost(updatedRecord)
+}
+
 export async function deleteCentralPost(id: string): Promise<boolean> {
   try {
+    // Tentar localizar e remover o espelho associado no feed antes de deletar o post central
+    try {
+      const centralRec = await pb.collection('central_posts').getOne(id, { requestKey: null })
+      if (centralRec?.feed_post_id) {
+        await pb
+          .collection('posts')
+          .delete(centralRec.feed_post_id, { requestKey: null })
+          .catch(() => {})
+      } else {
+        const mirror = await pb
+          .collection('posts')
+          .getFirstListItem(`slug = "central-${id}"`, { requestKey: null })
+          .catch(() => null)
+        if (mirror?.id) {
+          await pb
+            .collection('posts')
+            .delete(mirror.id, { requestKey: null })
+            .catch(() => {})
+        }
+      }
+    } catch {
+      // Ignora erro ao tentar limpar espelho
+    }
+
     await pb.collection('central_posts').delete(id, { requestKey: null })
     return true
   } catch (err) {

@@ -34,7 +34,7 @@ import {
   Trash2,
   Trophy,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -121,12 +121,21 @@ export function RedditPostCard({
   isJoined = false,
   onToggleJoin,
 }: RedditPostCardProps) {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const perms = getUserPermissions(user)
   const isVisitante = !user || perms.role === 'visitante'
   const isAdmin = perms.isAdminMaster
   const isAdminMaster = perms.isAdminMaster
+  const isProfessor = perms.role === 'professor'
   const author = post.expand?.author
+  const [commPerms, setCommPerms] = useState<any>(null)
+
+  useEffect(() => {
+    import('@/services/communityPermissionsService').then((m) => {
+      m.getCommunityPermissions().then(setCommPerms)
+    })
+  }, [])
 
   // Estados de interação Reddit salvos / ocultos / seguindo
   const [isSaved, setIsSaved] = useState(initialSaved)
@@ -559,11 +568,19 @@ export function RedditPostCard({
   const centralMatch = post.content?.match(
     /\/comunidade\/central\/posts\/([a-zA-Z0-9_-]+)\/visualizar/,
   )
+  const centralPostId = centralMatch
+    ? centralMatch[1]
+    : post.slug?.startsWith('central-')
+      ? post.slug.replace('central-', '')
+      : null
   const centralViewUrl = centralMatch
     ? centralMatch[0]
-    : post.slug?.startsWith('central-')
-      ? `/comunidade/central/posts/${post.slug.replace('central-', '')}/visualizar`
+    : centralPostId
+      ? `/comunidade/central/posts/${centralPostId}/visualizar`
       : null
+  const centralEditorUrl = centralPostId
+    ? `/comunidade/central/posts/${centralPostId}/editor`
+    : null
 
   const displayTitle =
     post.title || (post.content.length > 80 ? post.content.slice(0, 77) + '...' : post.content)
@@ -571,6 +588,17 @@ export function RedditPostCard({
   const isPinned = Boolean(post.pin_to_top)
   const isHidden = Boolean(post.hidden)
   const isAuthor = Boolean(user?.id && post.author === user.id)
+  const canEditPost = isAdminMaster || isProfessor || isAuthor
+
+  const handleTriggerEdit = () => {
+    if (isCentralMirror && centralEditorUrl) {
+      navigate(centralEditorUrl)
+      return
+    }
+    if (onEdit) {
+      onEdit(post)
+    }
+  }
 
   const handlePostClickHistory = () => {
     if (user?.id && post.id) {
@@ -779,26 +807,26 @@ export function RedditPostCard({
                   <span>Denunciar</span>
                 </DropdownMenuItem>
 
-                {/* Opções do Autor do Post (Editar e Excluir) */}
-                {isAuthor && !isAdmin && (
+                {/* Opções de Edição para Professor / Autor não-admin */}
+                {canEditPost && !isAdmin && (
                   <>
                     <DropdownMenuSeparator className="my-1" />
                     <DropdownMenuItem
-                      onClick={() => {
-                        if (onEdit) onEdit(post)
-                      }}
+                      onClick={handleTriggerEdit}
                       className="text-xs font-bold gap-2.5 cursor-pointer py-1.5 rounded-xl"
                     >
                       <Edit3 className="h-3.5 w-3.5 text-violet-600" />
-                      <span>Editar post</span>
+                      <span>{isCentralMirror ? 'Editar na Central' : 'Editar post'}</span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => setDeleteConfirmOpen(true)}
-                      className="text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 gap-2.5 cursor-pointer py-1.5 rounded-xl"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Excluir post</span>
-                    </DropdownMenuItem>
+                    {isAuthor && (
+                      <DropdownMenuItem
+                        onClick={() => setDeleteConfirmOpen(true)}
+                        className="text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 gap-2.5 cursor-pointer py-1.5 rounded-xl"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Excluir post</span>
+                      </DropdownMenuItem>
+                    )}
                   </>
                 )}
 
@@ -811,13 +839,11 @@ export function RedditPostCard({
                     </div>
 
                     <DropdownMenuItem
-                      onClick={() => {
-                        if (onEdit) onEdit(post)
-                      }}
+                      onClick={handleTriggerEdit}
                       className="text-xs font-bold gap-2.5 cursor-pointer py-1.5 rounded-xl"
                     >
                       <Edit3 className="h-3.5 w-3.5 text-violet-600" />
-                      <span>Editar post</span>
+                      <span>{isCentralMirror ? 'Editar na Central' : 'Editar post'}</span>
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
@@ -935,13 +961,27 @@ export function RedditPostCard({
                 </p>
               </div>
             </div>
-            <Link
-              to={centralViewUrl}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white px-3.5 py-1.5 text-xs font-black shadow-xs transition shrink-0"
-            >
-              <span>Abrir Publicação</span>
-              <ExternalLink className="h-3 w-3" />
-            </Link>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              {canEditPost && centralEditorUrl && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleTriggerEdit}
+                  className="rounded-xl text-xs font-black gap-1 border-violet-300 hover:bg-violet-50 text-violet-700 dark:text-violet-300 dark:border-violet-700"
+                  title="Abrir no Editor da Central para atualizar o conteúdo e o espelho"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  <span>Editar Original</span>
+                </Button>
+              )}
+              <Link
+                to={centralViewUrl}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white px-3.5 py-1.5 text-xs font-black shadow-xs transition"
+              >
+                <span>Abrir Publicação</span>
+                <ExternalLink className="h-3 w-3" />
+              </Link>
+            </div>
           </div>
         )}
 
@@ -1153,19 +1193,19 @@ export function RedditPostCard({
             <span>{isSaved ? 'Salvo' : 'Salvar'}</span>
           </button>
 
-          {/* Atalhos rápidos diretos na barra inferior para Admin Master */}
-          {isAdmin && (
+          {/* Atalhos rápidos diretos na barra inferior para Admin Master e autor */}
+          {(isAdmin || (canEditPost && isCentralMirror)) && (
             <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
               <button
                 type="button"
-                onClick={() => {
-                  if (onEdit) onEdit(post)
-                }}
+                onClick={handleTriggerEdit}
                 className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-violet-700 bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/50 dark:text-violet-300 dark:hover:bg-violet-900/50 transition"
-                title="Editar post"
+                title={isCentralMirror ? 'Editar na Central' : 'Editar post'}
               >
                 <Edit3 className="h-3 w-3" />
-                <span className="hidden sm:inline">Editar</span>
+                <span className="hidden sm:inline">
+                  {isCentralMirror ? 'Editar na Central' : 'Editar'}
+                </span>
               </button>
               <button
                 type="button"

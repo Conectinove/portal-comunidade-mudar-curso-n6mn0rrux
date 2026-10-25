@@ -27,15 +27,37 @@ import { AccessDenied } from '@/components/common/AccessDenied'
 import {
   listCentralPosts,
   deleteCentralPost,
+  togglePublishCentralPost,
   type CentralPost,
 } from '@/services/centralNewsletterService'
 import { CentralPostShareModal } from '@/components/central/CentralPostShareModal'
+import {
+  getCommunityPermissions,
+  type CommunityPermissionsConfig,
+  DEFAULT_COMMUNITY_PERMISSIONS,
+} from '@/services/communityPermissionsService'
 import { toast } from 'sonner'
 
 export default function CentralPostsList() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const permissions = getUserPermissions(user)
+  const [commPerms, setCommPerms] = useState<CommunityPermissionsConfig>(
+    DEFAULT_COMMUNITY_PERMISSIONS,
+  )
+
+  useEffect(() => {
+    getCommunityPermissions().then(setCommPerms)
+  }, [])
+
+  const canCreate = permissions.isAdminMaster
+    ? true
+    : permissions.role === 'professor'
+      ? commPerms.central.canCreate.professor
+      : permissions.role === 'estudante'
+        ? commPerms.central.canCreate.estudante
+        : false
+
   const isAllowed = permissions.isAdminMaster || permissions.isStudent
 
   const [posts, setPosts] = useState<CentralPost[]>([])
@@ -81,13 +103,37 @@ export default function CentralPostsList() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Deseja realmente remover este post?')) return
+    if (
+      !confirm(
+        'Deseja realmente remover este post? Se houver espelho no Feed, ele também será removido.',
+      )
+    )
+      return
     const ok = await deleteCentralPost(id)
     if (ok) {
       toast.success('Post removido com sucesso!')
       loadPosts()
     } else {
       toast.error('Erro ao excluir post.')
+    }
+  }
+
+  const handleTogglePublish = async (post: CentralPost) => {
+    const isPublicado = post.status === 'publicado'
+    const actionLabel = isPublicado ? 'despublicar' : 'publicar'
+    try {
+      const updated = await togglePublishCentralPost(post.id)
+      setPosts((current) =>
+        current.map((p) => (p.id === post.id ? { ...p, status: updated.status } : p)),
+      )
+      toast.success(
+        updated.status === 'publicado'
+          ? 'Post publicado com sucesso e espelhado no Feed! 🚀'
+          : 'Post despublicado (voltou para rascunho) e espelho ocultado no Feed.',
+      )
+    } catch (err: any) {
+      console.error(`Erro ao ${actionLabel} post:`, err)
+      toast.error(err?.message || `Não foi possível ${actionLabel} o post.`)
     }
   }
 
@@ -143,13 +189,15 @@ export default function CentralPostsList() {
             </p>
           </div>
 
-          <Button
-            onClick={() => navigate('/comunidade/central/posts/novo/editor')}
-            className="rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-md shadow-violet-500/20 gap-1.5 self-start sm:self-auto"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Novo Post (Edição Avançada)</span>
-          </Button>
+          {canCreate && (
+            <Button
+              onClick={() => navigate('/comunidade/central/posts/novo/editor')}
+              className="rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-md shadow-violet-500/20 gap-1.5 self-start sm:self-auto"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Novo Post (Edição Avançada)</span>
+            </Button>
+          )}
         </div>
 
         {/* Filtros e Busca */}
@@ -339,6 +387,27 @@ export default function CentralPostsList() {
                       </Button>
                     </>
                   )}
+
+                  {/* Botão Publicar / Despublicar */}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleTogglePublish(post)}
+                    className={cn(
+                      'rounded-xl text-xs font-bold gap-1.5',
+                      post.status === 'publicado'
+                        ? 'text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/40 border-amber-200'
+                        : 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40 border-emerald-200',
+                    )}
+                    title={
+                      post.status === 'publicado'
+                        ? 'Despublicar e ocultar espelho'
+                        : 'Publicar e espelhar no Feed'
+                    }
+                  >
+                    <Sliders className="h-3.5 w-3.5" />
+                    <span>{post.status === 'publicado' ? 'Despublicar' : 'Publicar'}</span>
+                  </Button>
 
                   <Button
                     size="sm"

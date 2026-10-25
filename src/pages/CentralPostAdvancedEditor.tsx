@@ -708,7 +708,21 @@ export default function CentralPostAdvancedEditor() {
             </Button>
           </div>
 
-          {/* Botão Próximo (escuro) */}
+          {/* Botão Despublicar (se já publicado) */}
+          {post.status === 'publicado' && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleSave('rascunho')}
+              disabled={saving}
+              className="h-8 rounded-xl text-xs font-bold text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/40 border-amber-300 gap-1"
+              title="Voltar post para rascunho e ocultar espelho no Feed"
+            >
+              Despublicar
+            </Button>
+          )}
+
+          {/* Botão Publicar / Próximo (escuro) */}
           <Button
             size="sm"
             onClick={() => handleSave('publicado')}
@@ -716,7 +730,7 @@ export default function CentralPostAdvancedEditor() {
             className="h-8 rounded-xl bg-[#0f0a1d] hover:bg-[#1f153d] text-white font-black text-xs px-3 shadow-sm"
           >
             {saving ? <RefreshCw className="h-3 w-3 animate-spin mr-1" /> : null}
-            Próximo
+            {post.status === 'publicado' ? 'Re-publicar' : 'Próximo'}
           </Button>
 
           {/* Pré-visualização com Dropdown */}

@@ -14,6 +14,7 @@ import {
   Check,
   Settings,
   Palette,
+  ShieldCheck,
 } from 'lucide-react'
 import {
   Dialog,
@@ -28,6 +29,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
 import { toast } from 'sonner'
 import {
   type CentralCustomizationConfig,
@@ -36,6 +38,12 @@ import {
   DEFAULT_CENTRAL_CUSTOMIZATION,
   saveCentralCustomizationConfig,
 } from '@/services/centralCustomizationService'
+import {
+  type CommunityPermissionsConfig,
+  DEFAULT_COMMUNITY_PERMISSIONS,
+  getCommunityPermissions,
+  saveCommunityPermissions,
+} from '@/services/communityPermissionsService'
 
 interface EdicaoAvancadaCentralModalProps {
   open: boolean
@@ -51,7 +59,12 @@ export function EdicaoAvancadaCentralModal({
   onConfigSaved,
 }: EdicaoAvancadaCentralModalProps) {
   const [form, setForm] = useState<CentralCustomizationConfig>(config)
-  const [activeTab, setActiveTab] = useState<'abas' | 'secoes' | 'boletins' | 'aparencia'>('abas')
+  const [permissions, setPermissions] = useState<CommunityPermissionsConfig>(
+    DEFAULT_COMMUNITY_PERMISSIONS,
+  )
+  const [activeTab, setActiveTab] = useState<
+    'abas' | 'secoes' | 'permissoes' | 'boletins' | 'aparencia'
+  >('abas')
   const [saving, setSaving] = useState(false)
   const [editingTabId, setEditingTabId] = useState<string | null>(null)
   const [editingTabLabel, setEditingTabLabel] = useState('')
@@ -61,6 +74,7 @@ export function EdicaoAvancadaCentralModal({
       setForm(JSON.parse(JSON.stringify(config)))
       setEditingTabId(null)
       setEditingTabLabel('')
+      getCommunityPermissions().then((loaded) => setPermissions(loaded))
     }
   }, [open, config])
 
@@ -121,8 +135,13 @@ export function EdicaoAvancadaCentralModal({
 
   // ===================== SALVAR E RESTAURAR =====================
   const handleReset = () => {
-    if (confirm('Deseja restaurar as configurações padrão da Central para todos os usuários?')) {
+    if (
+      confirm(
+        'Deseja restaurar as configurações padrão da Central e permissões para todos os usuários?',
+      )
+    ) {
       setForm(JSON.parse(JSON.stringify(DEFAULT_CENTRAL_CUSTOMIZATION)))
+      setPermissions(JSON.parse(JSON.stringify(DEFAULT_COMMUNITY_PERMISSIONS)))
       toast.info('Valores padrão restaurados na prévia. Clique em Salvar para aplicar.')
     }
   }
@@ -130,12 +149,15 @@ export function EdicaoAvancadaCentralModal({
   const handleSave = async () => {
     setSaving(true)
     try {
-      const result = await saveCentralCustomizationConfig(form)
+      const [resConfig, resPerms] = await Promise.all([
+        saveCentralCustomizationConfig(form),
+        saveCommunityPermissions(permissions),
+      ])
       onConfigSaved(form)
       toast.success(
-        result.persistedInCloud
-          ? 'Personalização da Central salva e sincronizada para toda a plataforma!'
-          : 'Configuração salva no cache local!',
+        resConfig.persistedInCloud && resPerms.persistedInCloud
+          ? 'Personalização e permissões da Central salvas e sincronizadas para toda a plataforma!'
+          : 'Configurações e permissões salvas com sucesso!',
       )
       onOpenChange(false)
     } catch (err) {
@@ -168,7 +190,7 @@ export function EdicaoAvancadaCentralModal({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
-            <TabsList className="grid grid-cols-4 bg-muted/60 p-1 rounded-xl mb-4">
+            <TabsList className="grid grid-cols-5 bg-muted/60 p-1 rounded-xl mb-4">
               <TabsTrigger value="abas" className="rounded-lg text-xs font-bold gap-1.5">
                 <Layers className="h-3.5 w-3.5" />
                 Abas ({form.tabs.length})
@@ -176,6 +198,13 @@ export function EdicaoAvancadaCentralModal({
               <TabsTrigger value="secoes" className="rounded-lg text-xs font-bold gap-1.5">
                 <Settings className="h-3.5 w-3.5" />
                 Seções ({form.sections.length})
+              </TabsTrigger>
+              <TabsTrigger
+                value="permissoes"
+                className="rounded-lg text-xs font-bold gap-1.5 text-violet-700 dark:text-violet-300"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Permissões
               </TabsTrigger>
               <TabsTrigger value="boletins" className="rounded-lg text-xs font-bold gap-1.5">
                 <FileText className="h-3.5 w-3.5" />
@@ -368,6 +397,308 @@ export function EdicaoAvancadaCentralModal({
                           onChange={(e) => handleUpdateSection(index, { subtitle: e.target.value })}
                           className="h-8 text-xs"
                           placeholder="Subtítulo da seção..."
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </TabsContent>
+
+            {/* ABA: PERMISSÕES DE ACESSO */}
+            <TabsContent value="permissoes" className="space-y-5">
+              <div>
+                <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-violet-600" />
+                  Controle de Permissões e Acessos por Papel
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Configure quais papéis têm acesso para criar publicações na Central, interagir no
+                  Feed (criar, comentar e curtir) e visualizar seções completas da comunidade.
+                </p>
+              </div>
+
+              {/* BLOCO 1: CENTRAL EDITORIAL */}
+              <div className="p-4 rounded-xl border bg-card space-y-3">
+                <div className="flex items-center justify-between border-b pb-2">
+                  <div>
+                    <h4 className="text-xs font-black text-foreground">
+                      Central Editorial (Criação de Posts)
+                    </h4>
+                    <p className="text-[11px] text-muted-foreground">
+                      Define quem visualiza o botão "Criar Post / Nova Publicação" na Central.
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] text-violet-600 font-black">
+                    Central
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/40 border">
+                    <div>
+                      <p className="font-bold text-foreground">Admin Master</p>
+                      <p className="text-[10px] text-muted-foreground">Acesso irrestrito sempre</p>
+                    </div>
+                    <Switch checked={true} disabled />
+                  </div>
+
+                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/40 border">
+                    <div>
+                      <p className="font-bold text-foreground">Professor</p>
+                      <p className="text-[10px] text-muted-foreground">Pode publicar na Central</p>
+                    </div>
+                    <Switch
+                      checked={permissions.central.canCreate.professor}
+                      onCheckedChange={(val) =>
+                        setPermissions((prev) => ({
+                          ...prev,
+                          central: {
+                            ...prev.central,
+                            canCreate: { ...prev.central.canCreate, professor: val },
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/40 border">
+                    <div>
+                      <p className="font-bold text-foreground">Estudante</p>
+                      <p className="text-[10px] text-muted-foreground">Permitir criar posts</p>
+                    </div>
+                    <Switch
+                      checked={permissions.central.canCreate.estudante}
+                      onCheckedChange={(val) =>
+                        setPermissions((prev) => ({
+                          ...prev,
+                          central: {
+                            ...prev.central,
+                            canCreate: { ...prev.central.canCreate, estudante: val },
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* BLOCO 2: FEED DA COMUNIDADE */}
+              <div className="p-4 rounded-xl border bg-card space-y-4">
+                <div className="flex items-center justify-between border-b pb-2">
+                  <div>
+                    <h4 className="text-xs font-black text-foreground">
+                      Feed da Comunidade (Interações)
+                    </h4>
+                    <p className="text-[11px] text-muted-foreground">
+                      Controle fino de quem pode criar novos posts nativos, comentar e curtir no
+                      Feed.
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] text-indigo-600 font-black">
+                    Feed
+                  </Badge>
+                </div>
+
+                {/* Linha Criar Posts */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">
+                    1. Criar Posts no Feed
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border">
+                      <span className="font-semibold">Admin Master</span>
+                      <Switch checked={true} disabled />
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border">
+                      <span className="font-semibold">Professor</span>
+                      <Switch
+                        checked={permissions.feed.canCreate.professor}
+                        onCheckedChange={(val) =>
+                          setPermissions((prev) => ({
+                            ...prev,
+                            feed: {
+                              ...prev.feed,
+                              canCreate: { ...prev.feed.canCreate, professor: val },
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border">
+                      <span className="font-semibold">Estudante</span>
+                      <Switch
+                        checked={permissions.feed.canCreate.estudante}
+                        onCheckedChange={(val) =>
+                          setPermissions((prev) => ({
+                            ...prev,
+                            feed: {
+                              ...prev.feed,
+                              canCreate: { ...prev.feed.canCreate, estudante: val },
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Linha Comentar */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">
+                    2. Comentar em Posts
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border">
+                      <span className="font-semibold">Admin Master</span>
+                      <Switch checked={true} disabled />
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border">
+                      <span className="font-semibold">Professor</span>
+                      <Switch
+                        checked={permissions.feed.canComment.professor}
+                        onCheckedChange={(val) =>
+                          setPermissions((prev) => ({
+                            ...prev,
+                            feed: {
+                              ...prev.feed,
+                              canComment: { ...prev.feed.canComment, professor: val },
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border">
+                      <span className="font-semibold">Estudante</span>
+                      <Switch
+                        checked={permissions.feed.canComment.estudante}
+                        onCheckedChange={(val) =>
+                          setPermissions((prev) => ({
+                            ...prev,
+                            feed: {
+                              ...prev.feed,
+                              canComment: { ...prev.feed.canComment, estudante: val },
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Linha Curtir */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">
+                    3. Curtir e Reagir
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border">
+                      <span className="font-semibold">Admin Master</span>
+                      <Switch checked={true} disabled />
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border">
+                      <span className="font-semibold">Professor</span>
+                      <Switch
+                        checked={permissions.feed.canLike.professor}
+                        onCheckedChange={(val) =>
+                          setPermissions((prev) => ({
+                            ...prev,
+                            feed: {
+                              ...prev.feed,
+                              canLike: { ...prev.feed.canLike, professor: val },
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border">
+                      <span className="font-semibold">Estudante</span>
+                      <Switch
+                        checked={permissions.feed.canLike.estudante}
+                        onCheckedChange={(val) =>
+                          setPermissions((prev) => ({
+                            ...prev,
+                            feed: {
+                              ...prev.feed,
+                              canLike: { ...prev.feed.canLike, estudante: val },
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* BLOCO 3: SEÇÕES DA COMUNIDADE */}
+              <div className="p-4 rounded-xl border bg-card space-y-4">
+                <div className="flex items-center justify-between border-b pb-2">
+                  <div>
+                    <h4 className="text-xs font-black text-foreground">
+                      Visibilidade de Seções da Comunidade
+                    </h4>
+                    <p className="text-[11px] text-muted-foreground">
+                      Oculte ou exiba seções inteiras do menu da comunidade para cada papel (sem
+                      apagar dados).
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] text-amber-600 font-black">
+                    Navegação
+                  </Badge>
+                </div>
+
+                {(
+                  [
+                    { key: 'feed', label: 'Feed Social' },
+                    { key: 'eventos', label: 'Eventos' },
+                    { key: 'grupos', label: 'Grupos de Estudo' },
+                    { key: 'ranking', label: 'Ranking de Alunos' },
+                    { key: 'recompensas', label: 'Recompensas / Prêmios' },
+                  ] as const
+                ).map((sec) => (
+                  <div
+                    key={sec.key}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-lg bg-muted/20 border gap-2"
+                  >
+                    <div>
+                      <p className="text-xs font-bold text-foreground">{sec.label}</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        Seção /{sec.key === 'feed' ? 'feed' : sec.key}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] text-muted-foreground font-semibold">
+                          Prof:
+                        </span>
+                        <Switch
+                          checked={permissions.sections[sec.key].professor}
+                          onCheckedChange={(val) =>
+                            setPermissions((prev) => ({
+                              ...prev,
+                              sections: {
+                                ...prev.sections,
+                                [sec.key]: { ...prev.sections[sec.key], professor: val },
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] text-muted-foreground font-semibold">
+                          Estudante:
+                        </span>
+                        <Switch
+                          checked={permissions.sections[sec.key].estudante}
+                          onCheckedChange={(val) =>
+                            setPermissions((prev) => ({
+                              ...prev,
+                              sections: {
+                                ...prev.sections,
+                                [sec.key]: { ...prev.sections[sec.key], estudante: val },
+                              },
+                            }))
+                          }
                         />
                       </div>
                     </div>
