@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T17:58:49.897Z",
+  "generatedAt": "2026-10-25T18:18:52.066Z",
   "collections": [
     {
       "name": "users",
@@ -11075,10 +11075,10 @@
       "name": "student_shortcuts",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != '' && user = @request.auth.id",
-        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "list": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
+        "view": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
         "create": "@request.auth.id != '' && @request.body.user = @request.auth.id",
-        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
         "delete": "@request.auth.id != '' && user = @request.auth.id"
       },
       "fields": [

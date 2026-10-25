@@ -20,6 +20,8 @@ export interface StudentShortcutItem {
   title: string
   path: string
   icon: string
+  color?: string
+  isExternal?: boolean
   enabled: boolean
   order: number
 }
@@ -31,6 +33,7 @@ export interface StudentWidgetVisibility {
   assinatura: boolean
   lembretes: boolean
   atividade_vazia: boolean
+  widgets_order?: string[]
 }
 
 export interface StudentShortcutsConfig {
@@ -175,8 +178,10 @@ export const DEFAULT_SHORTCUTS: StudentShortcutItem[] = [
   {
     id: 'sala-de-aula',
     title: 'Sala de Aula',
-    path: '/comunidade/sala-de-aula',
+    path: '/aluno?tab=sala-do-aluno',
     icon: 'GraduationCap',
+    color: '#7c3aed',
+    isExternal: false,
     enabled: true,
     order: 1,
   },
@@ -185,22 +190,28 @@ export const DEFAULT_SHORTCUTS: StudentShortcutItem[] = [
     title: 'Trilhas',
     path: '/aluno?tab=trilhas',
     icon: 'Layers',
+    color: '#ec4899',
+    isExternal: false,
     enabled: true,
     order: 2,
   },
   {
     id: 'certificados',
     title: 'Certificados',
-    path: '/comunidade/certificados',
+    path: '/aluno?tab=certificados',
     icon: 'Award',
+    color: '#f59e0b',
+    isExternal: false,
     enabled: true,
     order: 3,
   },
   {
     id: 'playbook',
     title: 'Playbook',
-    path: '/aluno/playbook',
+    path: '/aluno?tab=playbook',
     icon: 'BookOpen',
+    color: '#10b981',
+    isExternal: false,
     enabled: true,
     order: 4,
   },
@@ -209,6 +220,8 @@ export const DEFAULT_SHORTCUTS: StudentShortcutItem[] = [
     title: 'Comunidade',
     path: '/comunidade',
     icon: 'Users',
+    color: '#3b82f6',
+    isExternal: false,
     enabled: true,
     order: 5,
   },
@@ -217,9 +230,18 @@ export const DEFAULT_SHORTCUTS: StudentShortcutItem[] = [
     title: 'Typing Lab',
     path: '/typing-lab',
     icon: 'Keyboard',
+    color: '#8b5cf6',
+    isExternal: false,
     enabled: true,
     order: 6,
   },
+]
+
+export const DEFAULT_WIDGETS_ORDER = [
+  'atalhos',
+  'lembretes',
+  'metricas_topo',
+  'atividades_recentes',
 ]
 
 export const DEFAULT_WIDGET_VISIBILITY: StudentWidgetVisibility = {
@@ -229,6 +251,7 @@ export const DEFAULT_WIDGET_VISIBILITY: StudentWidgetVisibility = {
   assinatura: true,
   lembretes: true,
   atividade_vazia: true,
+  widgets_order: DEFAULT_WIDGETS_ORDER,
 }
 
 // 1. Onboarding Progress API
@@ -314,23 +337,89 @@ export async function creditUserXp(userId: string, xpAmount: number): Promise<vo
 }
 
 // 2. Shortcuts Config API
+// Obter catálogo mestre de atalhos administrado pelo Admin Master (app_settings)
+export async function getMasterShortcuts(): Promise<StudentShortcutItem[]> {
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem<{ value_text: string }>('key = "student_portal_master_shortcuts"')
+    if (record?.value_text) {
+      const parsed = JSON.parse(record.value_text)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed
+      }
+    }
+  } catch (err) {
+    console.warn('[studentPortal] Fallback para atalhos padrão:', err)
+  }
+  return DEFAULT_SHORTCUTS
+}
+
+// Salvar catálogo mestre de atalhos (Apenas Admin Master)
+export async function saveMasterShortcuts(shortcuts: StudentShortcutItem[]): Promise<boolean> {
+  try {
+    const existing = await pb
+      .collection('app_settings')
+      .getFirstListItem<{ id: string }>('key = "student_portal_master_shortcuts"')
+    await pb.collection('app_settings').update(existing.id, {
+      value_text: JSON.stringify(shortcuts),
+    })
+    return true
+  } catch {
+    try {
+      await pb.collection('app_settings').create({
+        key: 'student_portal_master_shortcuts',
+        value_text: JSON.stringify(shortcuts),
+        description: 'Catálogo Mestre de atalhos do Portal do Aluno gerenciado pelo Admin Master',
+      })
+      return true
+    } catch (e) {
+      console.error('[studentPortal] Erro ao salvar catálogo mestre:', e)
+      return false
+    }
+  }
+}
+
 export async function getStudentShortcuts(userId: string): Promise<StudentShortcutsConfig> {
+  const masterList = await getMasterShortcuts()
+
   try {
     const record = await pb
       .collection('student_shortcuts')
       .getFirstListItem<StudentShortcutsConfig>(`user="${userId}"`)
+
+    // Mesclar com atalhos mestres novos se houver algum que não está no registro do usuário
+    const userShortcuts = Array.isArray(record.shortcuts) ? record.shortcuts : []
+    const userShortcutIds = new Set(userShortcuts.map((s) => s.id))
+    const mergedShortcuts = [...userShortcuts]
+
+    masterList.forEach((masterSc) => {
+      if (!userShortcutIds.has(masterSc.id)) {
+        mergedShortcuts.push({
+          ...masterSc,
+          order: mergedShortcuts.length + 1,
+        })
+      }
+    })
+
+    const widgetVis: StudentWidgetVisibility = {
+      ...DEFAULT_WIDGET_VISIBILITY,
+      ...(record.widget_visibility || {}),
+      widgets_order:
+        record.widget_visibility?.widgets_order && record.widget_visibility.widgets_order.length > 0
+          ? record.widget_visibility.widgets_order
+          : DEFAULT_WIDGETS_ORDER,
+    }
+
     return {
       ...record,
-      shortcuts:
-        Array.isArray(record.shortcuts) && record.shortcuts.length > 0
-          ? record.shortcuts
-          : DEFAULT_SHORTCUTS,
-      widget_visibility: record.widget_visibility || DEFAULT_WIDGET_VISIBILITY,
+      shortcuts: mergedShortcuts.length > 0 ? mergedShortcuts : masterList,
+      widget_visibility: widgetVis,
     }
   } catch {
     const initial: Partial<StudentShortcutsConfig> = {
       user: userId,
-      shortcuts: DEFAULT_SHORTCUTS,
+      shortcuts: masterList,
       widget_visibility: DEFAULT_WIDGET_VISIBILITY,
     }
     try {
@@ -342,7 +431,7 @@ export async function getStudentShortcuts(userId: string): Promise<StudentShortc
       return {
         id: 'local-temp',
         user: userId,
-        shortcuts: DEFAULT_SHORTCUTS,
+        shortcuts: masterList,
         widget_visibility: DEFAULT_WIDGET_VISIBILITY,
       }
     }
@@ -353,6 +442,28 @@ export async function updateStudentShortcuts(
   id: string,
   data: Partial<StudentShortcutsConfig>,
 ): Promise<StudentShortcutsConfig> {
+  if (id === 'local-temp') {
+    // Tenta persistir se o usuário estiver autenticado
+    const authId = pb.authStore.model?.id
+    if (authId) {
+      try {
+        const created = await pb.collection('student_shortcuts').create<StudentShortcutsConfig>({
+          user: authId,
+          shortcuts: data.shortcuts || DEFAULT_SHORTCUTS,
+          widget_visibility: data.widget_visibility || DEFAULT_WIDGET_VISIBILITY,
+        })
+        return created
+      } catch {
+        /* intentionally ignored */
+      }
+    }
+    return {
+      id: 'local-temp',
+      user: authId || '',
+      shortcuts: data.shortcuts || DEFAULT_SHORTCUTS,
+      widget_visibility: data.widget_visibility || DEFAULT_WIDGET_VISIBILITY,
+    }
+  }
   const updated = await pb.collection('student_shortcuts').update<StudentShortcutsConfig>(id, data)
   return updated
 }
