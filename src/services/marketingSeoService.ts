@@ -212,13 +212,14 @@ export const KNOWN_PORTAL_ROUTES: Omit<PageMetaItem, 'canonicalUrl' | 'hasOverri
   },
   {
     path: '/comunidade/feed',
-    name: 'Feed de Debates & Artigos',
+    name: 'Feed de Debates & Artigos (Modelo de Referência)',
     category: 'publica',
-    title: 'Feed Oficial — Dúvidas, Artigos e Debates',
+    title: 'Feed Oficial — Debates Práticos, Dúvidas e Artigos',
     description:
-      'Explore postagens em tempo real, artigos dos alunos e novidades acadêmicas da Comunidade MudarCurso.',
+      'Participe da maior comunidade prática de capacitação profissional: tire dúvidas com mentores, acompanhe artigos em tempo real e acelere sua carreira.',
     ogImage: '/og-image.png',
-    keywords: 'feed, artigos, novidades, comunidade mudarcurso',
+    keywords:
+      'comunidade mudarcurso, feed de debates, artigos práticos, networking profissional, mentorias, carreiras',
     isIndexed: true,
     h1Text: 'Feed da Comunidade',
   },

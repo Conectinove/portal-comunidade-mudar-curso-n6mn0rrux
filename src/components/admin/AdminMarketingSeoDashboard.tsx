@@ -44,7 +44,18 @@ import {
   X,
   Share2,
   Calendar,
+  Compass,
 } from 'lucide-react'
+import { FeedMarketingModelSection } from './marketing/FeedMarketingModelSection'
+import { MarketingQuickNavModal } from './marketing/MarketingQuickNavModal'
+import { MarketingKeywordsTab } from './marketing/MarketingKeywordsTab'
+import { MarketingAiContentTab } from './marketing/MarketingAiContentTab'
+import { MarketingSeoAuditTab } from './marketing/MarketingSeoAuditTab'
+import { MarketingSchemaTab } from './marketing/MarketingSchemaTab'
+import {
+  MarketingBacklinksTab,
+  MarketingCompetitorsTab,
+} from './marketing/MarketingBacklinksCompetitorsTab'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -211,6 +222,9 @@ export function AdminMarketingSeoDashboard({
   const [donnaMessages, setDonnaMessages] = useState<Record<string, string>>({})
   const [editingDonnaTrack, setEditingDonnaTrack] = useState<string>('tecnologia')
   const [donnaMessageInput, setDonnaMessageInput] = useState<string>('')
+
+  // Modal de Navegação Rápida & Links de Marketing
+  const [quickNavOpen, setQuickNavOpen] = useState(false)
 
   // Estados reais do UTM Builder
   const [savedUtmLinks, setSavedUtmLinks] = useState<UtmLinkItem[]>([])
@@ -1124,6 +1138,16 @@ export function AdminMarketingSeoDashboard({
             <Button
               variant="outline"
               size="sm"
+              onClick={() => setQuickNavOpen(true)}
+              className="h-10 rounded-xl bg-white/20 hover:bg-white/30 text-white border-white/40 font-black text-xs gap-1.5 shadow-sm min-h-[44px]"
+            >
+              <Compass className="h-4 w-4 text-yellow-300" />
+              Navegação Rápida
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleExportHandlersReport}
               className="h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white border-white/30 font-black text-xs gap-1.5 shadow-sm min-h-[44px]"
             >
@@ -1200,6 +1224,8 @@ export function AdminMarketingSeoDashboard({
       {/* 1. ABA DASHBOARD */}
       {currentTabSlug === 'dashboard' && (
         <div className="space-y-6">
+          {/* SEÇÃO PRINCIPAL SOLICITADA: PÁGINA MODELO DE REFERÊNCIA (/comunidade/feed) */}
+          <FeedMarketingModelSection onNavigateToTab={handleSelectTab} onSeoUpdated={loadData} />
           {/* 4 Cards de Métrica: Cupons Ativos 3 | Usos de Cupom 0 | Promoções Ativas 2 | Cliques UTM 1.923 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Card className="rounded-[20px] border-violet-100 dark:border-violet-900/50 shadow-sm hover:shadow-md transition-all duration-250 hover:-translate-y-0.5">
@@ -2355,324 +2381,23 @@ export function AdminMarketingSeoDashboard({
         </div>
       )}
 
-      {/* 4. ABA KEYWORDS */}
-      {currentTabSlug === 'keywords' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <Target className="h-5 w-5 text-violet-600" />
-              Monitoramento de Palavras-Chave (Keywords)
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Palavras-chave alvo posicionadas no Google e volume de pesquisa estimado.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[
-                { kw: 'curso serpro presencial', pos: '#2', vol: '1.400/mês', diff: 'Média' },
-                { kw: 'pacote office certificado', pos: '#4', vol: '3.200/mês', diff: 'Alta' },
-                { kw: 'redação nota 1000 curso', pos: '#3', vol: '2.800/mês', diff: 'Baixa' },
-              ].map((item, idx) => (
-                <div
-                  key={idx}
-                  className="p-3.5 rounded-xl border border-border bg-muted/20 space-y-1"
-                >
-                  <div className="flex items-center justify-between">
-                    <strong className="text-xs font-black">{item.kw}</strong>
-                    <Badge className="bg-emerald-600 text-white font-mono text-[10px]">
-                      {item.pos}
-                    </Badge>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Volume: {item.vol} • Dificuldade: {item.diff}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {/* 4. ABA KEYWORDS — TOTALMENTE FUNCIONAL */}
+      {currentTabSlug === 'keywords' && <MarketingKeywordsTab />}
 
-      {/* 5. ABA AUDITORIA SEO */}
-      {currentTabSlug === 'audit' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <Scan className="h-5 w-5 text-violet-600" />
-              Auditoria Técnica de SEO
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Verificação de links quebrados, velocidade Core Web Vitals e renderização mobile.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {[
-              {
-                check: 'Tags H1 presentes em todas as rotas públicas',
-                status: 'Aprovado (100%)',
-                color: 'text-emerald-600',
-              },
-              {
-                check: 'Carregamento de fontes e scripts com preconnect',
-                status: 'Aprovado',
-                color: 'text-emerald-600',
-              },
-              {
-                check: 'Tempo de Primeiro Conteúdo Pintado (FCP) < 1.2s',
-                status: 'Excelente (0.8s)',
-                color: 'text-emerald-600',
-              },
-              {
-                check: 'Atributos Alt em imagens dinâmicas',
-                status: 'Conforme',
-                color: 'text-emerald-600',
-              },
-            ].map((item, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between p-3 rounded-xl border bg-muted/20 text-xs"
-              >
-                <span className="font-medium">{item.check}</span>
-                <span className={cn('font-black', item.color)}>{item.status}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+      {/* 5. ABA AUDITORIA SEO — TOTALMENTE FUNCIONAL COM TESTES DO FEED */}
+      {currentTabSlug === 'audit' && <MarketingSeoAuditTab onNavigateToTab={handleSelectTab} />}
 
-      {/* 6. ABA SCHEMA MARKUP */}
-      {currentTabSlug === 'schema' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <Code2 className="h-5 w-5 text-violet-600" />
-              Schema Markup (JSON-LD Estruturado)
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Dados estruturados para rich snippets do Google (EducationalOrganization, Course).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <pre className="p-4 rounded-xl bg-card border font-mono text-xs text-foreground overflow-x-auto">
-              {`{
-  "@context": "https://schema.org",
-  "@type": "EducationalOrganization",
-  "name": "MudarCurso",
-  "url": "https://www.mudarcurso.com.br",
-  "logo": "https://www.mudarcurso.com.br/assets/logo-mudarcurso.png",
-  "description": "Cursos profissionalizantes e carreiras criativas.",
-  "sameAs": [
-    "https://instagram.com/mudarcurso"
-  ]
-}`}
-            </pre>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                navigator.clipboard.writeText('https://validator.schema.org/')
-                toast.success('Link do validador copiado!')
-              }}
-              className="rounded-xl text-xs font-bold min-h-[44px]"
-            >
-              Testar no Validador Schema.org
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+      {/* 6. ABA SCHEMA MARKUP — TOTALMENTE FUNCIONAL COM JSON-LD DO FEED */}
+      {currentTabSlug === 'schema' && <MarketingSchemaTab />}
 
-      {/* 7. ABA IA & CONTEÚDO */}
-      {currentTabSlug === 'ai-seo' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <Brain className="h-5 w-5 text-violet-600" />
-              IA & Geração de Conteúdo Estratégico
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Assistente de inteligência artificial para criar títulos magnéticos e pautas de blog.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex gap-2">
-              <Input
-                placeholder="Digite um tema (ex: Carreiras em Inteligência Artificial)"
-                className="h-10 rounded-xl text-xs"
-              />
-              <Button
-                onClick={() => toast.success('Pauta e artigos gerados com sucesso!')}
-                className="rounded-xl gradient-button text-white font-black text-xs px-4 min-h-[44px]"
-              >
-                Gerar com IA
-              </Button>
-            </div>
-            <div className="p-4 rounded-xl border bg-muted/20 space-y-2 text-xs">
-              <strong className="block text-violet-700 dark:text-violet-300">
-                Sugestões de Artigos em Alta:
-              </strong>
-              <ul className="list-disc list-inside space-y-1 text-muted-foreground">
-                <li>Como fazer transição de carreira para a área de dados em 2026</li>
-                <li>5 certificações gratuitas mais valorizadas no LinkedIn</li>
-                <li>Dicas para pontuar nota máxima na redação de concursos</li>
-              </ul>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {/* 7. ABA IA & CONTEÚDO — TOTALMENTE FUNCIONAL COM PAUTAS PARA O FEED */}
+      {currentTabSlug === 'ai-seo' && <MarketingAiContentTab />}
 
-      {/* 8. ABA BACKLINKS */}
-      {currentTabSlug === 'backlinks' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-base font-black flex items-center gap-2">
-                  <Network className="h-5 w-5 text-violet-600" />
-                  Perfil de Backlinks & Domínios de Referência
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Autoridade e links externos apontando para o portal MudarCurso e parceiros
-                  educacionais.
-                </CardDescription>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  navigator.clipboard.writeText('https://search.google.com/search-console')
-                  toast.success('Link do Google Search Console copiado!')
-                }}
-                className="rounded-xl text-xs font-bold min-h-[40px]"
-              >
-                <ExternalLink className="h-3.5 w-3.5 mr-1" /> Google Search Console
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-4 rounded-xl border bg-muted/20">
-                <span className="text-[11px] font-bold text-muted-foreground">
-                  Domain Rating Estimado (DR)
-                </span>
-                <p className="text-2xl font-black text-foreground">42 / 100</p>
-                <span className="text-[10px] text-emerald-600 font-bold">
-                  ● Domínio institucional estável
-                </span>
-              </div>
-              <div className="p-4 rounded-xl border bg-muted/20">
-                <span className="text-[11px] font-bold text-muted-foreground">
-                  Backlinks Institucionais
-                </span>
-                <p className="text-2xl font-black text-foreground">1.420</p>
-                <span className="text-[10px] text-muted-foreground">
-                  Portais de notícias, prefeituras e blogs
-                </span>
-              </div>
-              <div className="p-4 rounded-xl border bg-muted/20">
-                <span className="text-[11px] font-bold text-muted-foreground">Domínios Únicos</span>
-                <p className="text-2xl font-black text-foreground">87</p>
-                <span className="text-[10px] text-violet-600 font-bold">
-                  Conectividade regional RO/BR
-                </span>
-              </div>
-            </div>
+      {/* 8. ABA BACKLINKS — TOTALMENTE FUNCIONAL COM DOMÍNIOS APONTANDO PRO FEED */}
+      {currentTabSlug === 'backlinks' && <MarketingBacklinksTab />}
 
-            <div className="space-y-2 pt-2">
-              <span className="text-xs font-black text-foreground">
-                Principais Domínios Apontando:
-              </span>
-              {[
-                {
-                  domain: 'conectinove.com.br',
-                  links: '450 links',
-                  status: 'DoFollow (Parceiro Oficial)',
-                },
-                {
-                  domain: 'noticiasrondonia.com.br',
-                  links: '120 links',
-                  status: 'DoFollow (Assessoria)',
-                },
-                {
-                  domain: 'educacaoeprofissoes.blog.br',
-                  links: '85 links',
-                  status: 'DoFollow (Educacional)',
-                },
-                {
-                  domain: 'linkedin.com/company/mudarcurso',
-                  links: '320 links',
-                  status: 'NoFollow (Social)',
-                },
-              ].map((b, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between p-3 rounded-xl border bg-card text-xs"
-                >
-                  <span className="font-mono font-bold text-foreground">{b.domain}</span>
-                  <span className="text-muted-foreground">
-                    {b.links} · <strong className="text-violet-600">{b.status}</strong>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* 9. ABA CONCORRENTES */}
-      {currentTabSlug === 'competitors' && (
-        <Card className="rounded-[20px] border-border shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <Users className="h-5 w-5 text-violet-600" />
-              Monitoramento de Concorrentes & Benchmark Educacional
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Benchmark de tráfego orgânico e palavras-chave disputadas no setor de formação
-              profissional.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {[
-              {
-                player: 'Portais Tradicionais de Concurso & Redação',
-                rank: 'DR 48',
-                keywords: '3.400 kw',
-                overlap: '34%',
-                destaque: 'Foco em apostilas teóricas',
-              },
-              {
-                player: 'Escolas Locais de Informática Básica',
-                rank: 'DR 39',
-                keywords: '1.900 kw',
-                overlap: '28%',
-                destaque: 'Cursos sem mentoria ao vivo',
-              },
-              {
-                player: 'Plataformas EAD de Vendas & Negócios',
-                rank: 'DR 45',
-                keywords: '4.100 kw',
-                overlap: '41%',
-                destaque: 'Preço elevado e sem suporte comunitário',
-              },
-            ].map((c, i) => (
-              <div
-                key={i}
-                className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border bg-card text-xs gap-2"
-              >
-                <div>
-                  <span className="font-black text-foreground block">{c.player}</span>
-                  <span className="text-[11px] text-muted-foreground">{c.destaque}</span>
-                </div>
-                <span className="text-muted-foreground self-end sm:self-auto">
-                  {c.rank} • {c.keywords} • Sobreposição:{' '}
-                  <strong className="text-violet-600">{c.overlap}</strong>
-                </span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+      {/* 9. ABA CONCORRENTES — TOTALMENTE FUNCIONAL */}
+      {currentTabSlug === 'competitors' && <MarketingCompetitorsTab />}
 
       {/* 10. ABA CUPONS (Fiel ao screenshot 3: Cards Ativos/Inativos/Total Usos + Lista OFF90/MUDAR95/PROMO90 com Toggle, Editar, Excluir, Novo Cupom) */}
       {currentTabSlug === 'coupons' && (
@@ -3114,7 +2839,25 @@ export function AdminMarketingSeoDashboard({
           <CardContent className="space-y-4 max-w-3xl">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-bold">URL de Destino</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-bold">URL de Destino</Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      const origin =
+                        typeof window !== 'undefined'
+                          ? window.location.origin
+                          : 'https://www.mudarcurso.com.br'
+                      setUtmUrl(`${origin}/comunidade/feed`)
+                      toast.info('URL do Feed da Comunidade aplicada!')
+                    }}
+                    className="h-6 px-2 text-[11px] font-bold text-violet-600 hover:text-violet-700"
+                  >
+                    Usar Modelo /comunidade/feed
+                  </Button>
+                </div>
                 <Input
                   value={utmUrl}
                   onChange={(e) => setUtmUrl(e.target.value)}
@@ -4701,6 +4444,13 @@ export function AdminMarketingSeoDashboard({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* MODAL DE NAVEGAÇÃO RÁPIDA & LINKS DE MARKETING */}
+      <MarketingQuickNavModal
+        open={quickNavOpen}
+        onOpenChange={setQuickNavOpen}
+        onSelectTab={handleSelectTab}
+      />
     </div>
   )
 }
