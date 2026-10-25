@@ -1589,72 +1589,45 @@ export default function Gestao() {
                       <Settings className="h-3.5 w-3.5" /> Edição Avançada do Curso
                     </Button>
                   )}
-                  <Dialog open={lessonModalOpen} onOpenChange={setLessonModalOpen}>
-                    <DialogTrigger asChild>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="rounded-xl font-bold text-xs gap-1.5"
-                      >
-                        <Plus className="h-3.5 w-3.5" /> Adicionar Aula
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="rounded-[24px] border-violet-100 dark:border-violet-900 max-w-md">
-                      <DialogHeader>
-                        <DialogTitle className="text-xl font-black">Nova Aula na Grade</DialogTitle>
-                      </DialogHeader>
-                      <form onSubmit={handleCreateLesson} className="mt-3 space-y-4">
-                        <label className="field-label">
-                          <span>Título da Aula</span>
-                          <Input
-                            value={newLessonTitle}
-                            onChange={(e) => setNewLessonTitle(e.target.value)}
-                            placeholder="Ex: Resolução de Questões SERPRÓ"
-                            className="rounded-2xl"
-                          />
-                        </label>
-                        <div className="grid grid-cols-2 gap-3">
-                          <label className="field-label">
-                            <span>Ordem</span>
-                            <Input
-                              type="number"
-                              value={newLessonOrder}
-                              onChange={(e) => setNewLessonOrder(Number(e.target.value))}
-                              className="rounded-2xl"
-                            />
-                          </label>
-                          <label className="field-label">
-                            <span>Duração (min)</span>
-                            <Input
-                              type="number"
-                              value={newLessonDuration}
-                              onChange={(e) => setNewLessonDuration(Number(e.target.value))}
-                              className="rounded-2xl"
-                            />
-                          </label>
-                        </div>
-                        <label className="field-label">
-                          <span>Resumo / Tópicos</span>
-                          <Textarea
-                            value={newLessonSummary}
-                            onChange={(e) => setNewLessonSummary(e.target.value)}
-                            placeholder="Conteúdo que será abordado na aula..."
-                            className="rounded-2xl min-h-20"
-                          />
-                        </label>
-                        <Button className="gradient-button w-full mt-2">Salvar Aula</Button>
-                      </form>
-                    </DialogContent>
-                  </Dialog>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setEditingLesson(null)
+                      setEditLessonModalOpen(true)
+                    }}
+                    className="gradient-button rounded-xl font-bold text-xs gap-1.5 h-9 shadow-sm"
+                    title="Criar nova lição nesta turma pelo modal completo"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Nova Lição
+                  </Button>
                 </div>
               </div>
 
               <div className="space-y-2.5">
                 {lessons.length === 0 ? (
-                  <EmptyState
-                    title="Nenhuma aula na grade"
-                    description="Adicione a primeira aula desta turma para iniciar o cronograma pedagógico."
-                  />
+                  <div className="rounded-3xl border border-dashed border-violet-200 dark:border-violet-900/60 p-8 text-center space-y-3 bg-violet-50/30 dark:bg-violet-950/10">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 dark:bg-violet-900/40 text-violet-600 dark:text-violet-300">
+                      <BookOpen className="h-6 w-6" />
+                    </div>
+                    <div className="space-y-1">
+                      <h4 className="font-extrabold text-sm text-foreground">
+                        Nenhuma aula na grade
+                      </h4>
+                      <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                        Adicione a primeira aula desta turma para iniciar o cronograma pedagógico.
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setEditingLesson(null)
+                        setEditLessonModalOpen(true)
+                      }}
+                      className="gradient-button rounded-xl font-bold text-xs gap-1.5 shadow-sm"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Nova Lição
+                    </Button>
+                  </div>
                 ) : (
                   lessons.map((lesson, index) => {
                     const isCompleted = lesson.status === 'concluida'
@@ -3282,6 +3255,9 @@ export default function Gestao() {
         classId={selectedClassId}
         className={activeClass?.name}
         allLessons={lessons}
+        onLessonCreated={(created) => {
+          setLessons((prev) => [...prev, created].sort((a, b) => a.order - b.order))
+        }}
         onLessonUpdated={(updated) => {
           setLessons((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
           if (editingLesson?.id === updated.id) {

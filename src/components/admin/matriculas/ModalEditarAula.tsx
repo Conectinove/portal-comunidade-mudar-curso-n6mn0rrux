@@ -41,6 +41,7 @@ interface ModalEditarAulaProps {
   classId: string
   className?: string
   allLessons?: ClassLessonRecord[]
+  onLessonCreated?: (created: ClassLessonRecord) => void
   onLessonUpdated?: (updated: ClassLessonRecord) => void
   onLessonDuplicated?: (newLesson: ClassLessonRecord) => void
   onLessonsReordered?: (refreshedLessons: ClassLessonRecord[]) => void
@@ -54,12 +55,15 @@ export function ModalEditarAula({
   classId,
   className,
   allLessons = [],
+  onLessonCreated,
   onLessonUpdated,
   onLessonDuplicated,
   onLessonsReordered,
   onLessonDeleted,
 }: ModalEditarAulaProps) {
   const { toast } = useToast()
+
+  const isCreating = !lesson
 
   const [title, setTitle] = useState('')
   const [order, setOrder] = useState<number>(1)
@@ -76,36 +80,52 @@ export function ModalEditarAula({
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
-    if (lesson && open) {
-      setTitle(lesson.title || '')
-      setOrder(typeof lesson.order === 'number' ? lesson.order : 1)
-      setDurationMinutes(typeof lesson.duration_minutes === 'number' ? lesson.duration_minutes : 90)
-      // Formata data ISO para YYYY-MM-DDTHH:mm se presente
-      if (lesson.scheduled_date) {
-        try {
-          const d = new Date(lesson.scheduled_date)
-          if (!isNaN(d.getTime())) {
-            // ISO slice(0, 16) ajustado para fuso local se possível
-            const tzOffset = d.getTimezoneOffset() * 60000
-            const localISOTime = new Date(d.getTime() - tzOffset).toISOString().slice(0, 16)
-            setScheduledDate(localISOTime)
-          } else {
+    if (open) {
+      if (lesson) {
+        setTitle(lesson.title || '')
+        setOrder(typeof lesson.order === 'number' ? lesson.order : 1)
+        setDurationMinutes(
+          typeof lesson.duration_minutes === 'number' ? lesson.duration_minutes : 90,
+        )
+        // Formata data ISO para YYYY-MM-DDTHH:mm se presente
+        if (lesson.scheduled_date) {
+          try {
+            const d = new Date(lesson.scheduled_date)
+            if (!isNaN(d.getTime())) {
+              // ISO slice(0, 16) ajustado para fuso local se possível
+              const tzOffset = d.getTimezoneOffset() * 60000
+              const localISOTime = new Date(d.getTime() - tzOffset).toISOString().slice(0, 16)
+              setScheduledDate(localISOTime)
+            } else {
+              setScheduledDate('')
+            }
+          } catch {
             setScheduledDate('')
           }
-        } catch {
+        } else {
           setScheduledDate('')
         }
+        setStatus(lesson.status || 'agendada')
+        setSummary(lesson.summary || '')
+        setMaterialUrl(lesson.material_url || '')
+        setRecordingUrl(lesson.recording_url || '')
       } else {
+        // Modo criação: calcula próxima ordem na turma
+        const nextOrder =
+          allLessons.length > 0 ? Math.max(...allLessons.map((l) => Number(l.order) || 0)) + 1 : 1
+        setTitle('')
+        setOrder(nextOrder)
+        setDurationMinutes(90)
         setScheduledDate('')
+        setStatus('agendada')
+        setSummary('')
+        setMaterialUrl('')
+        setRecordingUrl('')
       }
-      setStatus(lesson.status || 'agendada')
-      setSummary(lesson.summary || '')
-      setMaterialUrl(lesson.material_url || '')
-      setRecordingUrl(lesson.recording_url || '')
     }
-  }, [lesson, open])
+  }, [lesson, open, allLessons])
 
-  if (!lesson) return null
+  if (!open) return null
 
   // Ordena aulas da turma por 'order'
   const currentClassLessons = (allLessons.length > 0 ? allLessons : [])
@@ -116,13 +136,22 @@ export function ModalEditarAula({
   const canMoveUp = currentIndex > 0
   const canMoveDown = currentIndex >= 0 && currentIndex < currentClassLessons.length - 1
 
-  // Salvar alterações
+  // Salvar alterações ou criar nova lição
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!title.trim()) {
       toast({
         title: 'Título obrigatório',
         description: 'Por favor informe o título da aula.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (isCreating && !classId) {
+      toast({
+        title: 'Turma não selecionada',
+        description: 'Selecione uma turma para vincular a lição.',
         variant: 'destructive',
       })
       return
@@ -138,29 +167,51 @@ export function ModalEditarAula({
         }
       }
 
-      const updated = await updateClassLesson(lesson.id, {
-        title: title.trim(),
-        order: Number(order) || 1,
-        duration_minutes: Number(durationMinutes) || 0,
-        scheduled_date: isoDate,
-        status,
-        summary: summary.trim(),
-        material_url: materialUrl.trim() || undefined,
-        recording_url: recordingUrl.trim() || undefined,
-      })
+      if (isCreating) {
+        const created = await createClassLesson({
+          class: classId,
+          title: title.trim(),
+          order: Number(order) || 1,
+          duration_minutes: Number(durationMinutes) || 90,
+          scheduled_date: isoDate,
+          status,
+          summary: summary.trim() || undefined,
+          material_url: materialUrl.trim() || undefined,
+          recording_url: recordingUrl.trim() || undefined,
+        })
 
-      toast({
-        title: 'Aula atualizada!',
-        description: `"${updated.title}" foi salva com sucesso.`,
-      })
+        toast({
+          title: 'Lição criada com sucesso!',
+          description: `"${created.title}" adicionada à grade da turma.`,
+        })
 
-      onLessonUpdated?.(updated)
-      onOpenChange(false)
+        onLessonCreated?.(created)
+        onOpenChange(false)
+      } else {
+        const updated = await updateClassLesson(lesson.id, {
+          title: title.trim(),
+          order: Number(order) || 1,
+          duration_minutes: Number(durationMinutes) || 0,
+          scheduled_date: isoDate,
+          status,
+          summary: summary.trim(),
+          material_url: materialUrl.trim() || undefined,
+          recording_url: recordingUrl.trim() || undefined,
+        })
+
+        toast({
+          title: 'Aula atualizada!',
+          description: `"${updated.title}" foi salva com sucesso.`,
+        })
+
+        onLessonUpdated?.(updated)
+        onOpenChange(false)
+      }
     } catch (err: any) {
-      console.error('Erro ao atualizar aula:', err)
+      console.error('Erro ao salvar aula:', err)
       toast({
         title: 'Erro ao salvar',
-        description: err?.message || 'Não foi possível atualizar a aula.',
+        description: err?.message || 'Não foi possível salvar a aula.',
         variant: 'destructive',
       })
     } finally {
@@ -294,7 +345,7 @@ export function ModalEditarAula({
               <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-sm text-sm">
                 #{order}
               </span>
-              Edição Avançada da Aula
+              {isCreating ? 'Nova Lição na Turma' : 'Edição Avançada da Aula'}
             </DialogTitle>
             <Badge
               variant="outline"
@@ -314,67 +365,71 @@ export function ModalEditarAula({
             </Badge>
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
-            {className ? `Turma: ${className} · ` : ''}Configure os detalhes pedagógicos, links de
-            gravação e cronograma desta aula.
+            {className ? `Turma: ${className} · ` : ''}
+            {isCreating
+              ? 'Preencha os campos abaixo para cadastrar uma nova lição na grade pedagógica.'
+              : 'Configure os detalhes pedagógicos, links de gravação e cronograma desta aula.'}
           </DialogDescription>
         </DialogHeader>
 
-        {/* Barra de Ações Rápidas: Reordenar / Duplicar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-muted-foreground mr-1">Reordenar:</span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!canMoveUp || reordering}
-              onClick={() => handleReorder('up')}
-              className="h-8 rounded-xl text-xs gap-1 font-bold border-violet-200 dark:border-violet-800"
-              title="Mover aula para cima"
-            >
-              <ArrowUp className="h-3.5 w-3.5" /> Subir
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!canMoveDown || reordering}
-              onClick={() => handleReorder('down')}
-              className="h-8 rounded-xl text-xs gap-1 font-bold border-violet-200 dark:border-violet-800"
-              title="Mover aula para baixo"
-            >
-              <ArrowDown className="h-3.5 w-3.5" /> Descer
-            </Button>
-          </div>
+        {/* Barra de Ações Rápidas: Reordenar / Duplicar (apenas quando editando aula existente) */}
+        {!isCreating && (
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-muted-foreground mr-1">Reordenar:</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canMoveUp || reordering}
+                onClick={() => handleReorder('up')}
+                className="h-8 rounded-xl text-xs gap-1 font-bold border-violet-200 dark:border-violet-800"
+                title="Mover aula para cima"
+              >
+                <ArrowUp className="h-3.5 w-3.5" /> Subir
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canMoveDown || reordering}
+                onClick={() => handleReorder('down')}
+                className="h-8 rounded-xl text-xs gap-1 font-bold border-violet-200 dark:border-violet-800"
+                title="Mover aula para baixo"
+              >
+                <ArrowDown className="h-3.5 w-3.5" /> Descer
+              </Button>
+            </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={duplicating}
-              onClick={handleDuplicate}
-              className="h-8 rounded-xl text-xs gap-1.5 font-bold bg-white dark:bg-zinc-800 shadow-xs hover:bg-violet-100"
-            >
-              {duplicating ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Copy className="h-3.5 w-3.5 text-violet-600" />
-              )}
-              Duplicar Aula
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={deleting}
-              onClick={handleDelete}
-              className="h-8 rounded-xl text-xs gap-1 font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Excluir
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={duplicating}
+                onClick={handleDuplicate}
+                className="h-8 rounded-xl text-xs gap-1.5 font-bold bg-white dark:bg-zinc-800 shadow-xs hover:bg-violet-100"
+              >
+                {duplicating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-violet-600" />
+                )}
+                Duplicar Aula
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={deleting}
+                onClick={handleDelete}
+                className="h-8 rounded-xl text-xs gap-1 font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Excluir
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Formulário Principal */}
         <form onSubmit={handleSave} className="space-y-4 pt-1">
@@ -526,12 +581,12 @@ export function ModalEditarAula({
               {saving ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Salvando Aula...
+                  {isCreating ? 'Criando Lição...' : 'Salvando Aula...'}
                 </>
               ) : (
                 <>
                   <Save className="h-4 w-4" />
-                  Salvar Alterações
+                  {isCreating ? 'Criar Lição' : 'Salvar Alterações'}
                 </>
               )}
             </Button>

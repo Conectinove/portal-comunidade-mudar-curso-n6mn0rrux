@@ -95,10 +95,36 @@ export function PainelPresencaTab({ classes }: PainelPresencaTabProps) {
         const nextEntries: Record<string, AttendanceStatus> = {}
         const nextIds: Record<string, string> = {}
         for (const rec of records) {
-          const uid = String(rec.user || '')
-          if (!uid) continue
-          nextEntries[uid] = rec.status as AttendanceStatus
-          nextIds[uid] = rec.id
+          // Suporta tanto o campo relacional 'user' quanto 'student' (ou nome do aluno)
+          const uid = String(rec.user || rec.student || '')
+          const rawStatus = String(rec.status || '').toLowerCase()
+          // Normaliza status em português ('presente'/'falta'/'atrasado') e inglês
+          let normalized: AttendanceStatus = 'present'
+          if (rawStatus === 'presente' || rawStatus === 'present') {
+            normalized = 'present'
+          } else if (rawStatus === 'atrasado' || rawStatus === 'late') {
+            normalized = 'late'
+          } else if (rawStatus === 'falta' || rawStatus === 'ausente' || rawStatus === 'absent') {
+            normalized = 'absent'
+          }
+
+          if (uid) {
+            nextEntries[uid] = normalized
+            nextIds[uid] = rec.id
+          } else if (rec.student_name) {
+            // Se o registro não tiver ID mas tiver o student_name, mapeia para o aluno correspondente
+            const matchedEnroll = enrollList.find(
+              (e) =>
+                (e.student_name &&
+                  e.student_name.toLowerCase() === rec.student_name.toLowerCase()) ||
+                (e.expand?.student?.name &&
+                  e.expand.student.name.toLowerCase() === rec.student_name.toLowerCase()),
+            )
+            if (matchedEnroll?.student) {
+              nextEntries[matchedEnroll.student] = normalized
+              nextIds[matchedEnroll.student] = rec.id
+            }
+          }
         }
         setEntries(nextEntries)
         setExistingIds(nextIds)
@@ -179,10 +205,13 @@ export function PainelPresencaTab({ classes }: PainelPresencaTabProps) {
 
   // Upsert idempotente: busca user+class+date existente antes de criar
   const saveAttendance = async (userId: string, status: AttendanceStatus) => {
+    const studentObj = students.find((s) => s.userId === userId)
     const payload = {
       user: userId,
+      student: userId,
+      student_name: studentObj?.name || '',
       class: selectedClassId,
-      date: `${selectedDate} 00:00:00.000Z`,
+      date: `${selectedDate} 12:00:00.000Z`,
       status,
       recorded_by: pb.authStore.record?.id || '',
     }
@@ -273,7 +302,10 @@ export function PainelPresencaTab({ classes }: PainelPresencaTabProps) {
       })
       const nextIds: Record<string, string> = {}
       for (const rec of records) {
-        nextIds[String(rec.user || '')] = rec.id
+        const uid = String(rec.user || rec.student || '')
+        if (uid) {
+          nextIds[uid] = rec.id
+        }
       }
       setExistingIds(nextIds)
     } catch {
