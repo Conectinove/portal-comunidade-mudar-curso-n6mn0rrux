@@ -64,6 +64,7 @@ import {
 } from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
 import { listNotifications, markNotificationRead } from '@/services/community'
+import { markAllNotificationsAsRead } from '@/services/feedNotificationService'
 import type {
   EventRecord,
   FriendshipRecord,
@@ -459,11 +460,27 @@ export default function Layout() {
                   <div className="border-b border-violet-100 px-5 py-4 dark:border-violet-900">
                     <div className="flex items-center justify-between">
                       <h3 className="font-extrabold">Notificações</h3>
-                      {unread > 0 && (
-                        <span className="soft-badge">
-                          {unread} nova{unread === 1 ? '' : 's'}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {unread > 0 && (
+                          <span className="soft-badge">
+                            {unread} nova{unread === 1 ? '' : 's'}
+                          </span>
+                        )}
+                        {unread > 0 && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setNotifications((current) =>
+                                current.map((item) => ({ ...item, read: true })),
+                              )
+                              await markAllNotificationsAsRead(user?.id)
+                            }}
+                            className="text-[11px] font-black text-violet-600 hover:text-violet-800 dark:text-violet-400 hover:underline"
+                          >
+                            Marcar todas como lidas
+                          </button>
+                        )}
+                      </div>
                     </div>
                     {/* Convite discreto para ativar notificações push caso ainda default */}
                     {getPushPermission() === 'default' && (

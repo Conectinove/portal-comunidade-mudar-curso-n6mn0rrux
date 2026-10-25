@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T16:04:40.479Z",
+  "generatedAt": "2026-10-25T16:25:30.661Z",
   "collections": [
     {
       "name": "users",
@@ -13201,6 +13201,182 @@
         "CREATE UNIQUE INDEX idx_subscribers_email ON subscribers (email)",
         "CREATE INDEX idx_subscribers_status ON subscribers (status)",
         "CREATE INDEX idx_subscribers_created ON subscribers (created DESC)"
+      ]
+    },
+    {
+      "name": "community_events",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor' || created_by = @request.auth.id)"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "event_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "location",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cover_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "attendee_ids",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "max_attendees",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["upcoming", "ongoing", "done", "cancelled"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_community_events_date ON community_events (event_date)",
+        "CREATE INDEX idx_community_events_status ON community_events (status)",
+        "CREATE INDEX idx_community_events_creator ON community_events (created_by)"
+      ]
+    },
+    {
+      "name": "study_groups",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor' || created_by = @request.auth.id)"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "topic",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cover_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "member_ids",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_public",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "max_members",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["active", "archived"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_study_groups_topic ON study_groups (topic)",
+        "CREATE INDEX idx_study_groups_status ON study_groups (status)",
+        "CREATE INDEX idx_study_groups_creator ON study_groups (created_by)"
       ]
     }
   ]

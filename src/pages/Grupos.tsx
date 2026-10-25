@@ -42,6 +42,8 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
 import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
+import { getCommunityPermissions } from '@/services/communityPermissionsService'
 import pb from '@/lib/pocketbase/client'
 import { extractFieldErrors } from '@/lib/pocketbase/errors'
 import { showPushNotification } from '@/lib/pushNotifications'
@@ -69,6 +71,10 @@ import type {
 
 export default function Grupos() {
   const { user } = useAuth()
+  const perms = getUserPermissions(user)
+  const canCreateGroup = perms.isAdminMaster || perms.isProfessor
+
+  const [hasSectionAccess, setHasSectionAccess] = useState(true)
   const [groups, setGroups] = useState<GroupRecord[]>([])
   const [users, setUsers] = useState<UserRecord[]>([])
   const [invites, setInvites] = useState<GroupInviteRecord[]>([])
@@ -106,11 +112,59 @@ export default function Grupos() {
 
   const loadData = async () => {
     try {
+      // Verificar permissão da seção Grupos de Estudo
+      const permConfig = await getCommunityPermissions()
+      const userRole = perms.isAdminMaster
+        ? 'admin_master'
+        : perms.isProfessor
+          ? 'professor'
+          : 'estudante'
+      const allowed = permConfig.sections.grupos[userRole] ?? true
+      setHasSectionAccess(allowed)
+
+      if (!allowed) {
+        setLoading(false)
+        return
+      }
+
       const [groupRows, userRows, inviteRows] = await Promise.all([
         listGroups(),
         listUsers('-xp_total'),
         listGroupInvites(),
       ])
+
+      // Fallback/mesclagem: sincronizar também com a coleção study_groups caso existam registros lá
+      try {
+        const sgList = await pb.collection('study_groups').getFullList({
+          sort: '-created',
+          expand: 'created_by',
+          requestKey: null,
+        })
+        const mappedSg: GroupRecord[] = sgList.map((sg: any) => ({
+          id: sg.id,
+          collectionId: sg.collectionId || 'study_groups',
+          collectionName: sg.collectionName || 'study_groups',
+          name: sg.name,
+          description: sg.description || '',
+          owner: sg.created_by,
+          members: Array.isArray(sg.member_ids) ? sg.member_ids : [],
+          is_private: !sg.is_public,
+          pinned_announcement: sg.topic ? `Tópico: ${sg.topic}` : '',
+          created: sg.created,
+          updated: sg.updated,
+        }))
+
+        // Adicionar apenas os que não constam em groups
+        const existingIds = new Set(groupRows.map((g) => g.id))
+        for (const sg of mappedSg) {
+          if (!existingIds.has(sg.id)) {
+            groupRows.push(sg)
+          }
+        }
+      } catch {
+        /* silêncio */
+      }
+
       setGroups(groupRows)
       setUsers(userRows)
       setInvites(inviteRows)
@@ -530,6 +584,25 @@ export default function Grupos() {
     setErrors({})
     try {
       const saved = await createGroup(name.trim(), description.trim(), isPrivate)
+
+      // Espelhar também em study_groups
+      try {
+        await pb.collection('study_groups').create(
+          {
+            name: name.trim(),
+            description: description.trim(),
+            topic: isPrivate ? 'Privado' : 'Estudo em Grupo',
+            created_by: user?.id,
+            member_ids: user?.id ? [user.id] : [],
+            is_public: !isPrivate,
+            status: 'active',
+          },
+          { requestKey: null },
+        )
+      } catch {
+        /* se der erro silencia */
+      }
+
       setGroups((items) => [saved, ...items])
       setName('')
       setDescription('')
@@ -538,7 +611,7 @@ export default function Grupos() {
       toast.success(
         isPrivate
           ? 'Grupo privado criado! Agora convide os membros desejados. 🔒'
-          : 'Grupo público criado! Convide a comunidade. ✨',
+          : 'Grupo de estudos criado! Convide a comunidade. ✨',
       )
       void loadData()
     } catch (error) {
@@ -595,89 +668,108 @@ export default function Grupos() {
     (inv) => inv.invitee === user?.id && inv.status === 'pending',
   )
 
+  if (!hasSectionAccess) {
+    return (
+      <div className="space-y-5">
+        <Surface className="p-12 text-center max-w-lg mx-auto">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400 mb-3">
+            <Lock className="h-7 w-7" />
+          </div>
+          <h2 className="text-lg font-black text-foreground">Acesso Restrito</h2>
+          <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+            A seção de Grupos de Estudo foi desativada para o seu perfil pela administração da
+            comunidade.
+          </p>
+        </Surface>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         eyebrow="APRENDA EM CONJUNTO"
         title="Grupos de Estudo"
         description="Encontre companhia, participe de grupos com chat interno em tempo real, tire dúvidas e crie grupos privados exclusivos."
         action={
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="gradient-button">
-                <Plus className="mr-2 h-4 w-4" />
-                Criar grupo
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="rounded-[24px] border-violet-100 dark:border-violet-900 max-w-lg">
-              <DialogHeader>
-                <DialogTitle className="text-xl font-black">Criar grupo de estudos</DialogTitle>
-                <DialogDescription>
-                  Crie um espaço acolhedor e decida se ele será aberto a todos ou privado apenas
-                  para convidados.
-                </DialogDescription>
-              </DialogHeader>
-              <form onSubmit={submit} className="mt-3 space-y-4">
-                <label className="field-label">
-                  <span>Nome do grupo</span>
-                  <Input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ex.: Biologia sem complicação"
-                    className="h-11 rounded-2xl"
-                  />
-                  {errors.name && <small className="field-error">{errors.name}</small>}
-                </label>
-
-                <label className="field-label">
-                  <span>Descrição</span>
-                  <Textarea
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Qual é o foco, as metas e como o grupo vai funcionar?"
-                    className="min-h-24 rounded-2xl"
-                  />
-                  {errors.description && (
-                    <small className="field-error">{errors.description}</small>
-                  )}
-                </label>
-
-                {/* Opção Público vs Privado */}
-                <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4 dark:border-violet-900/60 dark:bg-white/[0.03] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={cn(
-                          'flex h-9 w-9 items-center justify-center rounded-xl transition',
-                          isPrivate
-                            ? 'bg-gradient-to-tr from-pink-600 to-rose-500 text-white'
-                            : 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300',
-                        )}
-                      >
-                        {isPrivate ? <Lock className="h-4 w-4" /> : <Globe className="h-4 w-4" />}
-                      </span>
-                      <div>
-                        <strong className="block text-xs font-black">
-                          {isPrivate ? 'Grupo Privado (Apenas por Convite)' : 'Grupo Público'}
-                        </strong>
-                        <small className="text-[11px] text-muted-foreground">
-                          {isPrivate
-                            ? 'Apenas membros convidados pelo dono podem entrar e ver o conteúdo.'
-                            : 'Qualquer membro da comunidade pode entrar livremente.'}
-                        </small>
-                      </div>
-                    </div>
-                    <Switch checked={isPrivate} onCheckedChange={setIsPrivate} />
-                  </div>
-                </div>
-
-                <Button disabled={creating} className="gradient-button w-full mt-2">
-                  {creating && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
-                  {isPrivate ? 'Criar grupo privado 🔒' : 'Criar grupo público ✨'}
+          canCreateGroup ? (
+            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="gradient-button">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Criar grupo
                 </Button>
-              </form>
-            </DialogContent>
-          </Dialog>
+              </DialogTrigger>{' '}
+              <DialogContent className="rounded-[24px] border-violet-100 dark:border-violet-900 max-w-lg">
+                <DialogHeader>
+                  <DialogTitle className="text-xl font-black">Criar grupo de estudos</DialogTitle>
+                  <DialogDescription>
+                    Crie um espaço acolhedor e decida se ele será aberto a todos ou privado apenas
+                    para convidados.
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={submit} className="mt-3 space-y-4">
+                  <label className="field-label">
+                    <span>Nome do grupo</span>
+                    <Input
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Ex.: Biologia sem complicação"
+                      className="h-11 rounded-2xl"
+                    />
+                    {errors.name && <small className="field-error">{errors.name}</small>}
+                  </label>
+
+                  <label className="field-label">
+                    <span>Descrição</span>
+                    <Textarea
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Qual é o foco, as metas e como o grupo vai funcionar?"
+                      className="min-h-24 rounded-2xl"
+                    />
+                    {errors.description && (
+                      <small className="field-error">{errors.description}</small>
+                    )}
+                  </label>
+
+                  {/* Opção Público vs Privado */}
+                  <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4 dark:border-violet-900/60 dark:bg-white/[0.03] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={cn(
+                            'flex h-9 w-9 items-center justify-center rounded-xl transition',
+                            isPrivate
+                              ? 'bg-gradient-to-tr from-pink-600 to-rose-500 text-white'
+                              : 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300',
+                          )}
+                        >
+                          {isPrivate ? <Lock className="h-4 w-4" /> : <Globe className="h-4 w-4" />}
+                        </span>
+                        <div>
+                          <strong className="block text-xs font-black">
+                            {isPrivate ? 'Grupo Privado (Apenas por Convite)' : 'Grupo Público'}
+                          </strong>
+                          <small className="text-[11px] text-muted-foreground">
+                            {isPrivate
+                              ? 'Apenas membros convidados pelo dono podem entrar e ver o conteúdo.'
+                              : 'Qualquer membro da comunidade pode entrar livremente.'}
+                          </small>
+                        </div>
+                      </div>
+                      <Switch checked={isPrivate} onCheckedChange={setIsPrivate} />
+                    </div>
+                  </div>
+
+                  <Button disabled={creating} className="gradient-button w-full mt-2">
+                    {creating && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
+                    {isPrivate ? 'Criar grupo privado 🔒' : 'Criar grupo público ✨'}
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          ) : undefined
         }
       />
 

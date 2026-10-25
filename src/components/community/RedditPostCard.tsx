@@ -73,6 +73,11 @@ import {
   toggleUserPostState,
   updatePostRecord,
 } from '@/services/community'
+import {
+  notifyPostLiked,
+  notifyPostCommented,
+  notifyCommentReplied,
+} from '@/services/feedNotificationService'
 import type { CommentRecord, PostRecord, PostBlockItem } from '@/types/community'
 import { InteractiveBlockRenderer } from '@/components/community/InteractiveBlockRenderer'
 
@@ -241,6 +246,14 @@ export function RedditPostCard({
       // Sincroniza com a coleção post_likes via togglePostLike
       if (direction === 'up') {
         await togglePostLike(post.id, wasUpvoted)
+        if (!wasUpvoted) {
+          void notifyPostLiked({
+            postId: post.id,
+            actorName: user?.name || 'Um membro',
+            postTitle: post.title,
+            targetAuthorId: post.author,
+          })
+        }
       }
     } catch (err) {
       console.error('Erro ao votar:', err)
@@ -299,6 +312,13 @@ export function RedditPostCard({
         setComments((prev) => [...prev, saved])
         onChange({ ...post, comments_count: (post.comments_count || 0) + 1 })
         toast.success('Comentário publicado!')
+        void notifyPostCommented({
+          postId: post.id,
+          actorName: user?.name || 'Um membro',
+          commentSnippet: commentText.trim(),
+          postTitle: post.title,
+          targetAuthorId: post.author,
+        })
       }
       setCommentText('')
     } catch {
@@ -335,6 +355,11 @@ export function RedditPostCard({
         setComments((prev) => [...prev, saved])
         onChange({ ...post, comments_count: (post.comments_count || 0) + 1 })
         toast.success('Resposta publicada!')
+        void notifyCommentReplied({
+          parentCommentId: parentComment.id,
+          actorName: user?.name || 'Um membro',
+          replySnippet: replyText.trim(),
+        })
       }
       setReplyText('')
       setReplyingTo(null)

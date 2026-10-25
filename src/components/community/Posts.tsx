@@ -27,6 +27,7 @@ import { getUserPermissions } from '@/lib/roles'
 import { generateImage } from '@/lib/proceduralImageGenerator'
 import { cn } from '@/lib/utils'
 import { addComment, createPost, fileUrl, listComments, togglePostLike } from '@/services/community'
+import { notifyPostLiked, notifyPostCommented } from '@/services/feedNotificationService'
 import type { CommentRecord, PostRecord } from '@/types/community'
 import { MemberAvatar, Surface } from './CommunityUI'
 import { GuestAuthDialog } from './GuestAuthDialog'
@@ -355,6 +356,14 @@ export function PostCard({
     })
     try {
       await togglePostLike(post.id, Boolean(post.liked))
+      if (!previous.liked) {
+        void notifyPostLiked({
+          postId: post.id,
+          actorName: user?.name || 'Um membro',
+          postTitle: post.title,
+          targetAuthorId: post.author,
+        })
+      }
       if (!previous.liked && post.post_type === 'certificate') {
         toast.success('Parabéns enviados com sucesso!')
         // Se comentários estiverem abertos, recarrega para exibir os parabéns automáticos
@@ -410,6 +419,13 @@ export function PostCard({
         setComments((items) => [...items, saved])
         onChange({ ...post, comments_count: (post.comments_count || 0) + 1 })
         toast.success('Comentário publicado!')
+        void notifyPostCommented({
+          postId: post.id,
+          actorName: user?.name || 'Um membro',
+          commentSnippet: comment.trim(),
+          postTitle: post.title,
+          targetAuthorId: post.author,
+        })
       }
       setComment('')
     } catch {

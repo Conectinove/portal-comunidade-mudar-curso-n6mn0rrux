@@ -57,6 +57,7 @@ import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimento
 import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import AdminHomePageTab from '@/components/admin/AdminHomePageTab'
 import { AdminMarketingSeoDashboard } from '@/components/admin/AdminMarketingSeoDashboard'
+import { AdminCommunityContentTab } from '@/components/admin/AdminCommunityContentTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { AdminSubscribersDashboard } from '@/components/admin/AdminSubscribersDashboard'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
@@ -1034,6 +1035,13 @@ export default function Admin() {
             Matrículas Presenciais
             <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse ml-0.5" />
           </TabsTrigger>
+          <TabsTrigger
+            value="community-content"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/10 via-purple-600/10 to-indigo-600/10 text-violet-700 dark:text-violet-300 data-[state=active]:from-violet-600 data-[state=active]:to-indigo-600 data-[state=active]:text-white shadow-xs"
+          >
+            <Layers className="h-3.5 w-3.5" />
+            Conteúdo da Comunidade
+          </TabsTrigger>
           <TabsTrigger value="health" className="rounded-xl font-black text-xs gap-1.5">
             <Activity className="h-3.5 w-3.5 text-pink-500" />
             Saúde da Comunidade
@@ -1198,6 +1206,11 @@ export default function Admin() {
         {/* TAB: POPUPS & CAPTURA DE LEADS (NEWSLETTER + EXIT INTENT) */}
         <TabsContent value="popups-lead-capture" className="space-y-4">
           <AdminLeadCapturePanel />
+        </TabsContent>
+
+        {/* TAB: CONTEÚDO DA COMUNIDADE (CENTRAL EDITORIAL + FEED UNIFICADOS) */}
+        <TabsContent value="community-content" className="space-y-4">
+          <AdminCommunityContentTab />
         </TabsContent>
 
         {/* TAB: SAÚDE DA COMUNIDADE */}
