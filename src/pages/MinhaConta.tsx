@@ -59,6 +59,7 @@ import {
   updateUserPassword,
   updateUserProfile,
 } from '@/services/community'
+import { listUserCoursePayments, type CoursePaymentRecord } from '@/services/coursePayments'
 import type { EnrollmentRecord, UserSettingsRecord } from '@/types/community'
 
 const AVAILABLE_TOPICS = [
@@ -150,8 +151,9 @@ export default function MinhaConta() {
   const [pushEnabled, setPushEnabled] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
 
-  // 3. Estados da seção ASSINATURA
+  // 3. Estados da seção ASSINATURA & PAGAMENTOS ASAAS
   const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([])
+  const [coursePayments, setCoursePayments] = useState<CoursePaymentRecord[]>([])
   const [loadingEnrollments, setLoadingEnrollments] = useState(true)
 
   // 4. Estados da seção SEGURANÇA
@@ -194,9 +196,14 @@ export default function MinhaConta() {
       .catch(() => {})
 
     setLoadingEnrollments(true)
-    listUserEnrollments(user?.id)
-      .then(setEnrollments)
-      .catch(() => setEnrollments([]))
+    Promise.all([
+      listUserEnrollments(user?.id).catch(() => [] as EnrollmentRecord[]),
+      listUserCoursePayments(user?.id).catch(() => [] as CoursePaymentRecord[]),
+    ])
+      .then(([enrs, payments]) => {
+        setEnrollments(enrs)
+        setCoursePayments(payments)
+      })
       .finally(() => setLoadingEnrollments(false))
   }, [user?.id])
 
@@ -972,148 +979,259 @@ export default function MinhaConta() {
                 </div>
               </div>
             ) : (
-              /* Lista de Matrículas do Aluno */
-              <div className="space-y-4">
-                {enrollments.map((enrollment) => {
-                  const courseTitle =
-                    enrollment.expand?.course?.title ||
-                    'SERPRÓ — Tecnologia, Métodos & Carreira Pública'
-                  const isPaid = enrollment.payment_status === 'paga'
-                  const isPending = enrollment.payment_status === 'pendente'
+              /* Seção Histórico de Pagamentos Asaas (Course Payments) */
+              <div className="space-y-6">
+                {coursePayments.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                        Histórico de Pagamentos de Cursos (Asaas)
+                      </h3>
+                      <span className="text-[11px] font-bold text-muted-foreground">
+                        {coursePayments.length} registro(s)
+                      </span>
+                    </div>
 
-                  return (
-                    <div
-                      key={enrollment.id}
-                      className="rounded-[22px] border border-violet-100 bg-white/80 p-5 shadow-sm transition hover:border-violet-300 dark:border-violet-900/40 dark:bg-card/80 space-y-4"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <strong className="text-sm font-black text-foreground">
-                              {courseTitle}
-                            </strong>
-                            {isPaid ? (
-                              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 uppercase">
-                                EFETIVO / PAGA
-                              </span>
-                            ) : isPending ? (
-                              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[9px] font-black text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 uppercase">
-                                PAGAMENTO PENDENTE
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-muted px-2.5 py-0.5 text-[9px] font-black text-muted-foreground uppercase">
-                                CANCELADA
-                              </span>
-                            )}
-                          </div>
-                          <span className="block text-xs text-muted-foreground">
-                            Turma: {enrollment.expand?.class?.name || 'Turma 1'} · Valor: R${' '}
-                            {enrollment.amount
-                              ? Number(enrollment.amount).toFixed(2).replace('.', ',')
-                              : '297,00'}
-                          </span>
-                        </div>
+                    <div className="space-y-3">
+                      {coursePayments.map((cp) => {
+                        const courseName = cp.expand?.course?.title || 'Curso MudarCurso'
+                        const isConfirmed = cp.status === 'confirmed'
+                        const isPending = cp.status === 'pending'
+                        const methodLabel =
+                          cp.method === 'pix'
+                            ? 'PIX'
+                            : cp.method === 'cartao'
+                              ? 'Cartão de Crédito'
+                              : 'Boleto Bancário'
 
-                        {/* Botões de Ação para a Matrícula */}
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            asChild
-                            size="sm"
-                            className="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-xs font-black text-white hover:opacity-95"
+                        return (
+                          <div
+                            key={cp.id}
+                            className="rounded-2xl border border-violet-100 bg-violet-50/30 p-4 dark:border-violet-900/40 dark:bg-card/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                           >
-                            <Link to={`/aluno/${enrollment.access_code}`}>Portal do Aluno →</Link>
-                          </Button>
-                          {enrollment.asaas_invoice_url && (
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <strong className="font-black text-foreground">{courseName}</strong>
+                                {isConfirmed ? (
+                                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 uppercase">
+                                    CONFIRMADO
+                                  </span>
+                                ) : isPending ? (
+                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-black text-amber-700 dark:bg-amber-950 dark:text-amber-300 uppercase">
+                                    AGUARDANDO PAGAMENTO
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-black text-muted-foreground uppercase">
+                                    {cp.status}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground flex flex-wrap gap-2">
+                                <span>Método: {methodLabel}</span>
+                                <span>·</span>
+                                <span>
+                                  Valor: R${' '}
+                                  {Number(cp.amount).toLocaleString('pt-BR', {
+                                    minimumFractionDigits: 2,
+                                  })}
+                                </span>
+                                <span>·</span>
+                                <span>
+                                  Data: {new Date(cp.created).toLocaleDateString('pt-BR')}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              {isPending && (
+                                <Button
+                                  asChild
+                                  size="sm"
+                                  className="gradient-button rounded-xl text-xs font-bold"
+                                >
+                                  <Link to={`/checkout/${cp.course}`}>Concluir Pagamento</Link>
+                                </Button>
+                              )}
+
+                              {isConfirmed && (
+                                <Button
+                                  asChild
+                                  size="sm"
+                                  variant="outline"
+                                  className="rounded-xl text-xs font-bold border-violet-200"
+                                >
+                                  <Link to="/comunidade/sala-de-aula">Acessar Curso</Link>
+                                </Button>
+                              )}
+
+                              {cp.invoice_url && (
+                                <Button
+                                  asChild
+                                  variant="ghost"
+                                  size="sm"
+                                  className="rounded-xl text-xs font-bold"
+                                >
+                                  <a href={cp.invoice_url} target="_blank" rel="noreferrer">
+                                    Fatura <ExternalLink className="ml-1 h-3 w-3" />
+                                  </a>
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Lista de Matrículas do Aluno */}
+                <div className="space-y-4">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+                    Minhas Matrículas Ativas
+                  </h3>
+                  {enrollments.map((enrollment) => {
+                    const courseTitle =
+                      enrollment.expand?.course?.title ||
+                      'SERPRÓ — Tecnologia, Métodos & Carreira Pública'
+                    const isPaid = enrollment.payment_status === 'paga'
+                    const isPending = enrollment.payment_status === 'pendente'
+
+                    return (
+                      <div
+                        key={enrollment.id}
+                        className="rounded-[22px] border border-violet-100 bg-white/80 p-5 shadow-sm transition hover:border-violet-300 dark:border-violet-900/40 dark:bg-card/80 space-y-4"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <strong className="text-sm font-black text-foreground">
+                                {courseTitle}
+                              </strong>
+                              {isPaid ? (
+                                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 uppercase">
+                                  EFETIVO / PAGA
+                                </span>
+                              ) : isPending ? (
+                                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[9px] font-black text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 uppercase">
+                                  PAGAMENTO PENDENTE
+                                </span>
+                              ) : (
+                                <span className="rounded-full bg-muted px-2.5 py-0.5 text-[9px] font-black text-muted-foreground uppercase">
+                                  CANCELADA
+                                </span>
+                              )}
+                            </div>
+                            <span className="block text-xs text-muted-foreground">
+                              Turma: {enrollment.expand?.class?.name || 'Turma 1'} · Valor: R${' '}
+                              {enrollment.amount
+                                ? Number(enrollment.amount).toFixed(2).replace('.', ',')
+                                : '297,00'}
+                            </span>
+                          </div>
+
+                          {/* Botões de Ação para a Matrícula */}
+                          <div className="flex flex-wrap items-center gap-2">
                             <Button
                               asChild
-                              variant="outline"
                               size="sm"
-                              className="rounded-xl border-violet-200 text-xs font-bold hover:bg-violet-50 dark:border-violet-800"
+                              className="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-xs font-black text-white hover:opacity-95"
                             >
-                              <a
-                                href={enrollment.asaas_invoice_url}
-                                target="_blank"
-                                rel="noreferrer"
+                              <Link to={`/aluno/${enrollment.access_code}`}>Portal do Aluno →</Link>
+                            </Button>
+                            {enrollment.asaas_invoice_url && (
+                              <Button
+                                asChild
+                                variant="outline"
+                                size="sm"
+                                className="rounded-xl border-violet-200 text-xs font-bold hover:bg-violet-50 dark:border-violet-800"
                               >
-                                Fatura Asaas <ExternalLink className="ml-1 h-3 w-3" />
-                              </a>
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Grade de Detalhes da Matrícula */}
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 rounded-xl bg-violet-50/50 p-3.5 text-xs dark:bg-violet-950/20 border border-violet-100/60 dark:border-violet-900/30">
-                        <div>
-                          <span className="block text-[10px] font-bold text-muted-foreground">
-                            CÓDIGO DE ACESSO
-                          </span>
-                          <strong className="font-mono text-xs font-black text-violet-700 dark:text-violet-300">
-                            {enrollment.access_code}
-                          </strong>
-                        </div>
-
-                        <div>
-                          <span className="block text-[10px] font-bold text-muted-foreground">
-                            DATA DO PAGAMENTO
-                          </span>
-                          <strong className="text-foreground">
-                            {enrollment.paid_at
-                              ? new Date(enrollment.paid_at).toLocaleDateString('pt-BR')
-                              : 'Aguardando'}
-                          </strong>
-                        </div>
-
-                        <div>
-                          <span className="block text-[10px] font-bold text-muted-foreground">
-                            FORMA DE COBRANÇA
-                          </span>
-                          <strong className="text-foreground">
-                            {enrollment.billing_type || 'PIX / Cartão'}
-                          </strong>
-                        </div>
-
-                        <div>
-                          <span className="block text-[10px] font-bold text-muted-foreground">
-                            VIGÊNCIA DO CURSO
-                          </span>
-                          <strong className="text-emerald-600 dark:text-emerald-400">
-                            12 meses de acesso
-                          </strong>
-                        </div>
-                      </div>
-
-                      {/* Informações adicionais caso Pix pendente */}
-                      {isPending && enrollment.pix_copy_paste && (
-                        <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3 dark:border-amber-900/40 dark:bg-amber-950/20 space-y-2">
-                          <span className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
-                            <QrCode className="h-3.5 w-3.5" /> Chave Pix Copia e Cola para
-                            pagamento:
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <input
-                              readOnly
-                              value={enrollment.pix_copy_paste}
-                              className="flex-1 rounded-lg border border-amber-200 bg-white px-2 py-1 font-mono text-[11px] text-muted-foreground dark:bg-card"
-                            />
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                void navigator.clipboard.writeText(enrollment.pix_copy_paste || '')
-                                toast.success('Código Pix copiado!')
-                              }}
-                              className="rounded-lg text-xs font-bold"
-                            >
-                              Copiar
-                            </Button>
+                                <a
+                                  href={enrollment.asaas_invoice_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  Fatura Asaas <ExternalLink className="ml-1 h-3 w-3" />
+                                </a>
+                              </Button>
+                            )}
                           </div>
                         </div>
-                      )}
-                    </div>
-                  )
-                })}
+
+                        {/* Grade de Detalhes da Matrícula */}
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 rounded-xl bg-violet-50/50 p-3.5 text-xs dark:bg-violet-950/20 border border-violet-100/60 dark:border-violet-900/30">
+                          <div>
+                            <span className="block text-[10px] font-bold text-muted-foreground">
+                              CÓDIGO DE ACESSO
+                            </span>
+                            <strong className="font-mono text-xs font-black text-violet-700 dark:text-violet-300">
+                              {enrollment.access_code}
+                            </strong>
+                          </div>
+
+                          <div>
+                            <span className="block text-[10px] font-bold text-muted-foreground">
+                              DATA DO PAGAMENTO
+                            </span>
+                            <strong className="text-foreground">
+                              {enrollment.paid_at
+                                ? new Date(enrollment.paid_at).toLocaleDateString('pt-BR')
+                                : 'Aguardando'}
+                            </strong>
+                          </div>
+
+                          <div>
+                            <span className="block text-[10px] font-bold text-muted-foreground">
+                              FORMA DE COBRANÇA
+                            </span>
+                            <strong className="text-foreground">
+                              {enrollment.billing_type || 'PIX / Cartão'}
+                            </strong>
+                          </div>
+
+                          <div>
+                            <span className="block text-[10px] font-bold text-muted-foreground">
+                              VIGÊNCIA DO CURSO
+                            </span>
+                            <strong className="text-emerald-600 dark:text-emerald-400">
+                              12 meses de acesso
+                            </strong>
+                          </div>
+                        </div>
+
+                        {/* Informações adicionais caso Pix pendente */}
+                        {isPending && enrollment.pix_copy_paste && (
+                          <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3 dark:border-amber-900/40 dark:bg-amber-950/20 space-y-2">
+                            <span className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                              <QrCode className="h-3.5 w-3.5" /> Chave Pix Copia e Cola para
+                              pagamento:
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <input
+                                readOnly
+                                value={enrollment.pix_copy_paste}
+                                className="flex-1 rounded-lg border border-amber-200 bg-white px-2 py-1 font-mono text-[11px] text-muted-foreground dark:bg-card"
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(
+                                    enrollment.pix_copy_paste || '',
+                                  )
+                                  toast.success('Código Pix copiado!')
+                                }}
+                                className="rounded-lg text-xs font-bold"
+                              >
+                                Copiar
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             )}
           </Surface>

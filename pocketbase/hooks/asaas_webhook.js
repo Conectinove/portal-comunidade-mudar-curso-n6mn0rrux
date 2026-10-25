@@ -348,5 +348,155 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (e) => {
     }
   }
 
+  // ==============================================================
+  // 2. BUSCAR E ATUALIZAR EM `course_payments` (CHECKOUT DE CURSOS)
+  // ==============================================================
+  if (paymentId) {
+    try {
+      const coursePaymentRecs = $app.findRecordsByFilter(
+        'course_payments',
+        'asaas_payment_id = "' + paymentId + '"',
+        '-created',
+        1,
+        0,
+      )
+
+      if (coursePaymentRecs.length > 0) {
+        const cp = coursePaymentRecs[0]
+        const wasAlreadyConfirmed = cp.getString('status') === 'confirmed'
+
+        if (isConfirmed) {
+          cp.set('status', 'confirmed')
+          const paidAtDate =
+            payment.paymentDate || payment.clientPaymentDate || new Date().toISOString()
+          if (!cp.getString('paid_at')) {
+            cp.set('paid_at', paidAtDate)
+          }
+          if (payment.invoiceUrl) {
+            cp.set('invoice_url', payment.invoiceUrl)
+          }
+          if (payment.bankSlipUrl) {
+            cp.set('bank_slip_url', payment.bankSlipUrl)
+          }
+          $app.save(cp)
+
+          // Se for a primeira confirmação para este curso: matricular e notificar
+          if (!wasAlreadyConfirmed) {
+            const courseId = cp.getString('course')
+            const userId = cp.getString('user')
+            let course = null
+            let courseUser = null
+
+            try {
+              course = $app.findRecordById('courses', courseId)
+            } catch (_) {}
+
+            try {
+              courseUser = $app.findRecordById('users', userId)
+            } catch (_) {}
+
+            // Matrícula em enrollments (idempotente)
+            const existingCourseEnrollments = $app.findRecordsByFilter(
+              'enrollments',
+              'student = "' + userId + '" && course = "' + courseId + '"',
+              '-created',
+              1,
+              0,
+            )
+
+            let courseEnrollment = null
+            if (existingCourseEnrollments.length > 0) {
+              courseEnrollment = existingCourseEnrollments[0]
+              courseEnrollment.set('payment_status', 'paga')
+              if (!courseEnrollment.getString('paid_at')) {
+                courseEnrollment.set('paid_at', paidAtDate)
+              }
+              $app.save(courseEnrollment)
+            } else {
+              let classId = null
+              try {
+                const classes = $app.findRecordsByFilter(
+                  'course_classes',
+                  'course = "' + courseId + '"',
+                  '-created',
+                  1,
+                  0,
+                )
+                if (classes.length > 0) classId = classes[0].id
+              } catch (_) {}
+
+              const enrollmentsCol = $app.findCollectionByNameOrId('enrollments')
+              courseEnrollment = new Record(enrollmentsCol)
+              courseEnrollment.set('student', userId)
+              if (classId) courseEnrollment.set('class', classId)
+              courseEnrollment.set('course', courseId)
+              courseEnrollment.set('payment_status', 'paga')
+              courseEnrollment.set('paid_at', paidAtDate)
+              courseEnrollment.set('amount', cp.getInt('amount') || 497.0)
+              courseEnrollment.set('billing_type', (cp.getString('method') || 'PIX').toUpperCase())
+              courseEnrollment.set('access_code', 'MC-' + $security.randomString(8).toUpperCase())
+              courseEnrollment.set(
+                'student_name',
+                courseUser ? courseUser.getString('name') || 'Aluno' : 'Aluno',
+              )
+              courseEnrollment.set(
+                'student_email',
+                courseUser ? courseUser.getString('email') || '' : '',
+              )
+              courseEnrollment.set('enrollment_origin', 'asaas_webhook')
+              $app.save(courseEnrollment)
+            }
+
+            // Notificação interna comemorativa
+            try {
+              const notifsCol = $app.findCollectionByNameOrId('notifications')
+              const existingNotif = $app.findRecordsByFilter(
+                'notifications',
+                'user = "' + userId + '" && title ~ "Pagamento confirmado"',
+                '-created',
+                1,
+                0,
+              )
+              if (existingNotif.length === 0) {
+                const notif = new Record(notifsCol)
+                notif.set('user', userId)
+                notif.set('title', 'Pagamento confirmado! 🎉')
+                notif.set(
+                  'body',
+                  'Seu pagamento de R$ 497,00 para o curso ' +
+                    (course ? course.getString('title') : '') +
+                    ' foi confirmado com sucesso. Bons estudos!',
+                )
+                notif.set('read', false)
+                $app.save(notif)
+              }
+            } catch (notifErr) {
+              console.warn('Aviso: falha ao criar notificação de pagamento:', notifErr)
+            }
+
+            // Creditar XP ao aluno (100 XP pela compra e matrícula do curso)
+            if (courseUser) {
+              try {
+                const curXp = courseUser.getInt('xp_total') || 0
+                courseUser.set('xp_total', curXp + 100)
+                $app.save(courseUser)
+              } catch (xpErr) {
+                console.warn('Aviso: falha ao creditar XP:', xpErr)
+              }
+            }
+          }
+        } else if (isCancelled) {
+          cp.set('status', 'cancelled')
+          $app.save(cp)
+        } else if (isOverdue) {
+          cp.set('status', 'expired')
+          $app.save(cp)
+        }
+      }
+    } catch (coursePayErr) {
+      console.warn('Aviso: falha ao sincronizar course_payments no webhook Asaas:', coursePayErr)
+    }
+  }
+
   return e.json(200, { received: true, event: event })
 })

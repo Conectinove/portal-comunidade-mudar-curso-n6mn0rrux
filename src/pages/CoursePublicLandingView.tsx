@@ -698,15 +698,25 @@ export const CoursePublicLandingView: React.FC = () => {
           <div className="max-w-2xl mx-auto space-y-6">
             <div className="text-center space-y-2">
               <Badge className="bg-pink-950 text-pink-300 border border-pink-800 text-xs font-bold">
-                Garantir Acesso
+                Garantir Acesso Oficial
               </Badge>
               <h2 className="text-2xl sm:text-3xl font-black text-white">
-                {formConfig.title || 'Inscrição no Curso'}
+                {formConfig.title || 'Inscrição & Matrícula no Curso'}
               </h2>
               <p className="text-xs sm:text-sm text-neutral-400">
                 {formConfig.description ||
-                  'Preencha seus dados para receber o link de acesso e entrar na turma oficial.'}
+                  'Garanta sua vaga com acesso completo às aulas, materiais e certificado oficial por R$ 497,00.'}
               </p>
+              <div className="pt-2">
+                <Link
+                  to={`/checkout/${course.slug || course.id}`}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white font-black text-xs sm:text-sm shadow-xl transition-all"
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>Matricule-se Agora por R$ 497 (PIX, Cartão ou Boleto)</span>
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+              </div>
             </div>
 
             {formSubmitted ? (

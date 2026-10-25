@@ -670,24 +670,26 @@ export default function Catalogo() {
                         </div>
                       </div>
 
-                      {/* Rodapé do Card: Ações de Acesso */}
-                      <div className="p-4 sm:p-5 pt-0">
+                      {/* Rodapé do Card: Ações de Acesso & Checkout */}
+                      <div className="p-4 sm:p-5 pt-0 space-y-2">
+                        <Link
+                          to={`/checkout/${course.slug || course.id}`}
+                          className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl text-xs font-black text-white transition-all shadow-md hover:opacity-95 gradient-button"
+                        >
+                          <span>Comprar por R$ 497</span>
+                          <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+                        </Link>
                         <Link
                           to={targetLandingUrl}
-                          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-black text-white transition-all shadow-md hover:opacity-95"
-                          style={{
-                            backgroundColor: accentColor,
-                            boxShadow: `0 4px 12px -2px ${accentColor}60`,
-                          }}
+                          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl text-[11px] font-bold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
                         >
                           <span>
                             {linkedLandingUrl
-                              ? 'Página de Vendas Oficial 🚀'
+                              ? 'Ver Página de Vendas'
                               : isSpecialSerpro
                                 ? 'Conhecer SERPRÓ 360'
-                                : 'Ver Detalhes do Curso'}
+                                : 'Ver Detalhes'}
                           </span>
-                          <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
                         </Link>
                       </div>
                     </div>

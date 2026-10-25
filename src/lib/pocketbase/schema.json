@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T11:42:44.517Z",
+  "generatedAt": "2026-10-25T12:17:55.418Z",
   "collections": [
     {
       "name": "users",
@@ -12999,6 +12999,139 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_lab_pages_slug ON lab_custom_pages (slug)",
         "CREATE INDEX idx_lab_pages_published ON lab_custom_pages (published)"
+      ]
+    },
+    {
+      "name": "course_payments",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
+        "view": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.role = 'admin_master'",
+        "delete": "@request.auth.role = 'admin_master'"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "course",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "courses"
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "method",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pix", "cartao", "boleto"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pending", "confirmed", "expired", "refunded", "cancelled"]
+        },
+        {
+          "name": "asaas_payment_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "asaas_customer_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "invoice_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bank_slip_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bank_slip_code",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pix_qrcode_payload",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pix_qrcode_image",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "paid_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attempts",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_cp_user ON course_payments (user)",
+        "CREATE INDEX idx_cp_course ON course_payments (course)",
+        "CREATE INDEX idx_cp_status ON course_payments (status)",
+        "CREATE INDEX idx_cp_asaas_id ON course_payments (asaas_payment_id)"
       ]
     }
   ]

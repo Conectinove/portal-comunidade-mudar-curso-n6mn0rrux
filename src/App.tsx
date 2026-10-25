@@ -49,6 +49,7 @@ const DashboardAluno = lazy(() => import('@/pages/DashboardAluno'))
 const MinhaConta = lazy(() => import('@/pages/MinhaConta'))
 const TelaPublicaAluno = lazy(() => import('@/pages/TelaPublicaAluno'))
 const CheckoutSerpro = lazy(() => import('@/pages/CheckoutSerpro'))
+const CheckoutCurso = lazy(() => import('@/pages/CheckoutCurso'))
 const CursoSerpro = lazy(() => import('@/pages/CursoSerpro'))
 const PostPublicView = lazy(() => import('@/pages/PostPublicView'))
 const LandingPagePublicView = lazy(() => import('@/pages/LandingPagePublicView'))
@@ -223,6 +224,8 @@ export default function App() {
                 <Route path="/catalogo" element={<Catalogo />} />
                 <Route path="/curso/serpro" element={<CursoSerpro />} />
                 <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
+                <Route path="/checkout/:slug" element={<CheckoutCurso />} />
+                <Route path="/comprar/:slug" element={<CheckoutCurso />} />
                 <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
                 <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
                 <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
