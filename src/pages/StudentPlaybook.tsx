@@ -2531,8 +2531,8 @@ ${playbook.nota_importa}
         <EdicaoAvancadaPlaybookModal
           open={adminMasterEditOpen}
           onOpenChange={setAdminMasterEditOpen}
-          initialConfig={panelConfig}
-          onSaved={(newCfg) => {
+          config={panelConfig}
+          onConfigSaved={(newCfg) => {
             setPanelConfig(newCfg)
           }}
         />

@@ -53,6 +53,7 @@ import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
 import { ModalEditarAula } from '@/components/admin/matriculas/ModalEditarAula'
 import { ModalEditarTurma } from '@/components/admin/matriculas/ModalEditarTurma'
+import { RelatorioDesempenhoTurmaModal } from '@/components/admin/matriculas/RelatorioDesempenhoTurmaModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
 import { PainelPresencaTab } from '@/components/admin/PainelPresencaTab'
 import AdminJornadaAcompanhamentoTab from '@/components/admin/AdminJornadaAcompanhamentoTab'
@@ -396,6 +397,7 @@ export default function Gestao() {
   const [editingLesson, setEditingLesson] = useState<ClassLessonRecord | null>(null)
   const [editLessonModalOpen, setEditLessonModalOpen] = useState(false)
   const [editClassModalOpen, setEditClassModalOpen] = useState(false)
+  const [relatorioTurmaModalOpen, setRelatorioTurmaModalOpen] = useState(false)
   const [magicAuthorModalOpen, setMagicAuthorModalOpen] = useState(false)
   const [magicAuthorSelectedLessonId, setMagicAuthorSelectedLessonId] = useState<string>('')
   const [courseSettingsOpen, setCourseSettingsOpen] = useState(false)
@@ -1234,6 +1236,17 @@ export default function Gestao() {
           </select>
           {activeClass && (
             <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setRelatorioTurmaModalOpen(true)}
+                className="rounded-2xl h-10 text-xs font-black gap-1.5 border-violet-300 dark:border-violet-700 bg-violet-50/70 dark:bg-violet-950/40 text-violet-700 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/60 shadow-2xs"
+                title="Ver Relatório de Desempenho Completo da Turma (Frequência, Metas, Aulas, NPS e SLA)"
+              >
+                <BarChart3 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" />
+                Relatório de Desempenho
+              </Button>
+
               <Button
                 size="sm"
                 variant="outline"
@@ -3311,6 +3324,13 @@ export default function Gestao() {
           setCourses(refreshed)
           toast.success('Configurações do curso salvas com sucesso!')
         }}
+      />
+
+      {/* Modal de Relatório de Desempenho da Turma */}
+      <RelatorioDesempenhoTurmaModal
+        open={relatorioTurmaModalOpen}
+        onOpenChange={setRelatorioTurmaModalOpen}
+        turma={activeClass || null}
       />
 
       {/* Modal Avançado de Edição de Turma */}
