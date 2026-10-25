@@ -54,6 +54,7 @@ import { CentralSlashMenu } from '@/components/central/CentralSlashMenu'
 import { CentralBlockContextMenu } from '@/components/central/CentralBlockContextMenu'
 import { CentralInteractiveBlock } from '@/components/central/CentralInteractiveBlock'
 import { CentralParagraphStylePanel } from '@/components/central/CentralParagraphStylePanel'
+import { CentralPostShareModal } from '@/components/central/CentralPostShareModal'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -110,6 +111,9 @@ export default function CentralPostAdvancedEditor() {
   // Banner superior de anúncio dentro do canvas (fiel à captura 1: "Ganhe dinheiro com esta newsletter!")
   const [showAdBanner, setShowAdBanner] = useState(true)
   const [adOffers, setAdOffers] = useState<CentralAdOffer[]>([])
+
+  // Modal de compartilhamento Web & WhatsApp ao publicar
+  const [shareModalOpen, setShareModalOpen] = useState(false)
 
   // Modal / painel lateral colapsado ou aberto
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -556,6 +560,10 @@ export default function CentralPostAdvancedEditor() {
           ? 'Post publicado com sucesso!'
           : 'Post e configurações de estilo salvos no banco!',
       )
+      // Se publicou com sucesso, abre modal de compartilhamento Web & Zap
+      if (effectiveStatus === 'publicado' && saved.id) {
+        setShareModalOpen(true)
+      }
       if ((!id || id === 'novo') && saved.id) {
         navigate(`/comunidade/central/posts/${saved.id}/editor`, { replace: true })
       }
@@ -735,10 +743,15 @@ export default function CentralPostAdvancedEditor() {
                 Visualização Web
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => window.open(`/comunidade/post/${post.slug || 'preview'}`, '_blank')}
+                onClick={() => {
+                  const targetUrl = post.id
+                    ? `/comunidade/central/posts/${post.id}/visualizar`
+                    : `/comunidade/post/${post.slug || 'preview'}`
+                  window.open(targetUrl, '_blank')
+                }}
                 className="cursor-pointer text-violet-600 font-bold"
               >
-                Abrir em Nova Aba
+                Abrir em Nova Aba (Página Pública)
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -1507,6 +1520,22 @@ export default function CentralPostAdvancedEditor() {
           </div>
         </aside>
       </div>
+
+      {/* Modal de Compartilhamento Web & WhatsApp ao Publicar */}
+      {post.id && (
+        <CentralPostShareModal
+          open={shareModalOpen}
+          onOpenChange={setShareModalOpen}
+          post={{
+            id: post.id,
+            title: post.title || 'Boletim Oficial',
+            subtitle: post.subtitle,
+            slug: post.slug,
+            cover_image: post.cover_image,
+            author_name: post.author_name,
+          }}
+        />
+      )}
     </div>
   )
 }

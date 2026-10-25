@@ -23,6 +23,8 @@ export interface CentralCustomizationConfig {
   boletim_header_text: string
   boletim_opening_msg: string
   boletim_footer_text: string
+  accentColor?: string
+  heroStyle?: 'padrao' | 'gradiente' | 'minimalista'
   updated_at?: string
 }
 
@@ -134,6 +136,8 @@ export const DEFAULT_CENTRAL_CUSTOMIZATION: CentralCustomizationConfig = {
   boletim_opening_msg:
     'Olá! Segue o relatório consolidado do seu desempenho acadêmico, horas de estudo e progresso no Portal.',
   boletim_footer_text: 'Portal MudarCurso · Educação que transforma e gera resultados práticos.',
+  accentColor: '#6B03ED',
+  heroStyle: 'padrao',
   updated_at: new Date().toISOString(),
 }
 

@@ -179,6 +179,7 @@ const CentralDashboard = lazy(() => import('@/pages/CentralDashboard'))
 const CentralAdNetwork = lazy(() => import('@/pages/CentralAdNetwork'))
 const CentralPostsList = lazy(() => import('@/pages/CentralPostsList'))
 const CentralPostAdvancedEditor = lazy(() => import('@/pages/CentralPostAdvancedEditor'))
+const CentralPostPublicView = lazy(() => import('@/pages/CentralPostPublicView'))
 const CentralPlaceholderPage = lazy(() => import('@/pages/CentralPlaceholderPage'))
 const ConsultorPage = lazy(() => import('@/pages/Consultor'))
 const StudentOnboarding = lazy(() => import('@/pages/StudentOnboarding'))
@@ -245,6 +246,12 @@ export default function App() {
                 <Route path="/home" element={<HomePublica />} />
                 <Route path="/inicio" element={<HomePublica />} />
                 <Route path="/quiz-carreira" element={<QuizCarreira />} />
+                {/* Visualização Pública de Posts da Central (Web e Zap, acessível sem login se publicado) */}
+                <Route
+                  path="/comunidade/central/posts/:id/visualizar"
+                  element={<CentralPostPublicView />}
+                />
+                <Route path="/p/:id" element={<CentralPostPublicView />} />
                 {/* Editor Avançado de Posts com Canvas Roxo e barra superior própria estilo beehiiv */}
                 <Route
                   path="/comunidade/central/posts/:id/editor"

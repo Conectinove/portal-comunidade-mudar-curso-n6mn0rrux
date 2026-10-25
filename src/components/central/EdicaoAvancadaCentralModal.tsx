@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Check,
   Settings,
+  Palette,
 } from 'lucide-react'
 import {
   Dialog,
@@ -50,7 +51,7 @@ export function EdicaoAvancadaCentralModal({
   onConfigSaved,
 }: EdicaoAvancadaCentralModalProps) {
   const [form, setForm] = useState<CentralCustomizationConfig>(config)
-  const [activeTab, setActiveTab] = useState<'abas' | 'secoes' | 'boletins'>('abas')
+  const [activeTab, setActiveTab] = useState<'abas' | 'secoes' | 'boletins' | 'aparencia'>('abas')
   const [saving, setSaving] = useState(false)
   const [editingTabId, setEditingTabId] = useState<string | null>(null)
   const [editingTabLabel, setEditingTabLabel] = useState('')
@@ -167,18 +168,22 @@ export function EdicaoAvancadaCentralModal({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
-            <TabsList className="grid grid-cols-3 bg-muted/60 p-1 rounded-xl mb-4">
+            <TabsList className="grid grid-cols-4 bg-muted/60 p-1 rounded-xl mb-4">
               <TabsTrigger value="abas" className="rounded-lg text-xs font-bold gap-1.5">
                 <Layers className="h-3.5 w-3.5" />
-                Abas Principais ({form.tabs.length})
+                Abas ({form.tabs.length})
               </TabsTrigger>
               <TabsTrigger value="secoes" className="rounded-lg text-xs font-bold gap-1.5">
                 <Settings className="h-3.5 w-3.5" />
-                Títulos de Seções ({form.sections.length})
+                Seções ({form.sections.length})
               </TabsTrigger>
               <TabsTrigger value="boletins" className="rounded-lg text-xs font-bold gap-1.5">
                 <FileText className="h-3.5 w-3.5" />
-                Textos dos Boletins
+                Textos Oficiais
+              </TabsTrigger>
+              <TabsTrigger value="aparencia" className="rounded-lg text-xs font-bold gap-1.5">
+                <Palette className="h-3.5 w-3.5" />
+                Aparência
               </TabsTrigger>
             </TabsList>
 
@@ -428,7 +433,97 @@ export function EdicaoAvancadaCentralModal({
                 </div>
               </div>
             </TabsContent>
-          </Tabs>
+
+            {/* ABA 4: APARÊNCIA (COR DE DESTAQUE & ESTILO DO HERO) */}
+            <TabsContent value="aparencia" className="space-y-4">
+              <div>
+                <h3 className="text-sm font-black text-foreground">
+                  Aparência e Cor de Destaque da Central
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Defina a cor primária dos botões, badges e detalhes dos cards da Central, além do
+                  estilo do cabeçalho de boas-vindas.
+                </p>
+              </div>
+
+              <div className="space-y-4 bg-muted/20 p-4 rounded-xl border text-xs">
+                <div className="space-y-2">
+                  <label className="text-[11px] font-bold text-foreground block">
+                    Cor de Destaque (Accent Color)
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={form.accentColor || '#6B03ED'}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, accentColor: e.target.value }))
+                      }
+                      className="h-10 w-14 rounded-lg cursor-pointer border border-border bg-transparent p-0"
+                    />
+                    <Input
+                      value={form.accentColor || '#6B03ED'}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, accentColor: e.target.value }))
+                      }
+                      className="h-9 text-xs font-mono max-w-[140px]"
+                      placeholder="#6B03ED"
+                    />
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {[
+                        '#6B03ED',
+                        '#7c3aed',
+                        '#9333ea',
+                        '#ec4899',
+                        '#059669',
+                        '#0284c7',
+                        '#0f172a',
+                      ].map((col) => (
+                        <button
+                          key={col}
+                          type="button"
+                          onClick={() => setForm((prev) => ({ ...prev, accentColor: col }))}
+                          style={{ backgroundColor: col }}
+                          className="h-6 w-6 rounded-full border border-black/20 hover:scale-110 transition shadow-2xs"
+                          title={col}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-2 border-t border-border/60">
+                  <label className="text-[11px] font-bold text-foreground block">
+                    Estilo do Cabeçalho (Hero)
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'padrao', label: 'Padrão Editorial' },
+                      { id: 'gradiente', label: 'Gradiente Suave' },
+                      { id: 'minimalista', label: 'Minimalista Clean' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            heroStyle: opt.id as any,
+                          }))
+                        }
+                        className={`p-3 rounded-xl border text-left transition font-bold text-xs ${
+                          (form.heroStyle || 'padrao') === opt.id
+                            ? 'bg-violet-50 dark:bg-violet-950/40 border-violet-500 text-violet-700 dark:text-violet-300'
+                            : 'bg-card border-border text-muted-foreground hover:bg-muted/40'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </TabsContent>
+          </Tabs>{' '}
         </div>
 
         <DialogFooter className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 border-t p-4 bg-muted/20">

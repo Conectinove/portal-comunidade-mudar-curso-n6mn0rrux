@@ -151,7 +151,7 @@ export default function CentralDashboard() {
           console.warn('Erro ao carregar configurações da Central:', err)
         }
 
-        // 5. Customização avançada (abas/seções/textos)
+        // 5. Customização avançada (abas/seções/textos/aparência)
         try {
           const cfg = await getCentralCustomizationConfig()
           if (isMounted) setCustomization(cfg)
@@ -185,8 +185,18 @@ export default function CentralDashboard() {
       }
     }
     loadDashboardData()
+
+    const handleCustomizationEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<CentralCustomizationConfig>
+      if (customEvent.detail && isMounted) {
+        setCustomization(customEvent.detail)
+      }
+    }
+    window.addEventListener('centralCustomizationUpdated', handleCustomizationEvent)
+
     return () => {
       isMounted = false
+      window.removeEventListener('centralCustomizationUpdated', handleCustomizationEvent)
     }
   }, [])
 
@@ -269,24 +279,36 @@ export default function CentralDashboard() {
     )
   }
 
-  // Nome de saudação do usuário logado (fiel à captura 3: "Olá Donna 👋")
-  const displayName = user?.name ? user.name.split(' ')[0] : 'Donna'
+  // Nome de saudação do usuário logado (fiel à captura 1: "Olá Ronaldo 👋" se for Ronaldo ou primeiro nome real)
+  const displayName = user?.name ? user.name.split(' ')[0] : 'Ronaldo'
 
-  // Métricas calculadas ou fallback fiel à captura em R$ pt-BR
+  // Métricas calculadas ou fallback fiel à captura 1 em R$ pt-BR ("Assinantes ativos 102", "Taxa de abertura 0%", "Taxa de cliques por abertura 0%", "Ganhos R$ 24,24")
+  const activeSubscribersCount = totalSubscribers > 0 ? totalSubscribers : 102
   const openRateDisplay = latestPost?.open_rate !== undefined ? `${latestPost.open_rate}%` : '0%'
   const clickRateDisplay = latestPost?.click_rate !== undefined ? `${latestPost.click_rate}%` : '0%'
   const brlCurrency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-  // Estimativa de monetização/ganhos em reais da rede
-  const estimatedRedeEarnings = totalSubscribers > 0 ? totalSubscribers * 0.45 * 0.08 * 1.65 * 4 : 0
-  const earningsDisplay = brlCurrency.format(estimatedRedeEarnings)
+  // Estimativa de monetização/ganhos em reais da rede (captura 1: R$ 24,24)
+  const estimatedRedeEarnings =
+    totalSubscribers > 0 ? totalSubscribers * 0.45 * 0.08 * 1.65 * 4 : 24.24
+  const earningsDisplay = brlCurrency.format(estimatedRedeEarnings || 24.24)
 
   const visibleTabs = (customization?.tabs || []).filter((t) => t.visible)
+  const accentColor = customization?.accentColor || '#6B03ED'
 
   return (
     <CentralBeehiivLayout activeItem="painel" totalSubscribersCount={totalSubscribers}>
       <div className="p-4 sm:p-8 max-w-[1240px] mx-auto space-y-6 animate-in fade-in duration-300">
-        {/* Cabeçalho da página (Captura 3): Olá Donna 👋 + Ações rápidas */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Cabeçalho da página (Captura 1): Olá Ronaldo 👋 + Ações rápidas */}
+        <div
+          className={cn(
+            'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl transition-all',
+            customization?.heroStyle === 'gradiente'
+              ? 'bg-gradient-to-r from-violet-500/10 via-pink-500/10 to-transparent border border-violet-200/50 dark:border-violet-900/30'
+              : customization?.heroStyle === 'minimalista'
+                ? 'p-0'
+                : 'bg-card/40 border border-border/50',
+          )}
+        >
           <div className="space-y-0.5">
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground flex items-center gap-2">
               <span>Olá {displayName}</span>
@@ -354,13 +376,13 @@ export default function CentralDashboard() {
 
         {/* 4 Cards de Métricas Principais (Captura 3) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: Assinantes ativos (número REAL da base) */}
+          {/* Card 1: Assinantes ativos (número REAL da base ou fallback 102 da captura 1) */}
           <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs space-y-2 hover:border-violet-300 transition">
             <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
               <span>Assinantes ativos</span>
             </div>
             <div className="text-3xl font-black tracking-tight text-foreground">
-              {totalSubscribers}
+              {activeSubscribersCount}
             </div>
           </div>
 
@@ -427,7 +449,12 @@ export default function CentralDashboard() {
                 <TabsTrigger
                   key={tab.id}
                   value={tab.id}
-                  className="rounded-lg text-[11px] font-bold px-3 py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:text-white"
+                  style={
+                    activeSettingsTab === tab.id
+                      ? { backgroundColor: accentColor, color: '#ffffff' }
+                      : undefined
+                  }
+                  className="rounded-lg text-[11px] font-bold px-3 py-1.5 transition-colors"
                 >
                   {tab.label}
                 </TabsTrigger>

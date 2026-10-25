@@ -74,6 +74,8 @@ export interface CentralPost {
   slug: string
   status: 'rascunho' | 'publicado' | 'agendado'
   author?: string
+  author_name?: string
+  cover_image?: string
   content_html?: string
   content_text?: string
   words_count: number
@@ -315,6 +317,8 @@ export async function saveCentralPost(
         ? postData.slug.trim()
         : slugify(postData.title || 'new-post'),
     status: effectiveStatus,
+    author_name: postData.author_name || 'Equipe Editorial',
+    cover_image: postData.cover_image || '',
     content_html: generatedHtml,
     content_text: generatedText,
     words_count: postData.words_count || calculatedWords || 662,
@@ -409,6 +413,8 @@ function mapRecordToPost(rec: any): CentralPost {
     slug: rec.slug || '',
     status: rec.status || 'rascunho',
     author: rec.author || '',
+    author_name: rec.author_name || rec.author || 'Equipe Editorial',
+    cover_image: rec.cover_image || '',
     content_html: rec.content_html || '',
     content_text: rec.content_text || '',
     words_count: rec.words_count || 0,

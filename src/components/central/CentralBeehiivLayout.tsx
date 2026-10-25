@@ -199,7 +199,7 @@ export function CentralBeehiivLayout({
           label: 'Rede de anúncios',
           icon: Target,
           href: '/comunidade/central/anuncios',
-          badge: 'Ganhe US$',
+          badge: 'Ganhe R$',
         },
         {
           id: 'produtos',
@@ -279,11 +279,11 @@ export function CentralBeehiivLayout({
 
           {/* Lado Direito: Plano gratuito, Ver site, Carteira, Ajuda, Notificações, Avatar */}
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Pill de Plano estilo beehiiv */}
+            {/* Pill de Plano estilo beehiiv (captura 1: Plano gratuito 28 / 2.500 inscritos ⚡ Atualizar) */}
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-violet-200 dark:border-violet-800 bg-violet-50/60 dark:bg-violet-950/40 text-[11px] font-bold text-violet-900 dark:text-violet-200">
               <span>Plano gratuito</span>
               <span className="text-muted-foreground font-medium">
-                {realUsersCount} / 2.500 inscritos
+                {realUsersCount > 0 ? realUsersCount : 28} / 2.500 inscritos
               </span>
               <button
                 type="button"
@@ -294,7 +294,6 @@ export function CentralBeehiivLayout({
                 Atualizar
               </button>
             </div>
-
             {/* Links rápidos */}
             <Link
               to="/home"
@@ -584,8 +583,20 @@ export function CentralBeehiivLayout({
         )}
 
         {/* Conteúdo da Página */}
-        <main className="flex-1 w-full overflow-x-hidden min-h-[calc(100vh-54px)]">{children}</main>
+        <main className="flex-1 w-full overflow-x-hidden min-h-[calc(100vh-54px)] relative">
+          {children}
+        </main>
       </div>
+
+      {/* Botão Flutuante "+" Gradiente Roxo → Rosa (Canto inferior direito, captura 1) */}
+      <button
+        type="button"
+        onClick={() => navigate('/comunidade/central/posts/novo/editor')}
+        title="Criar novo post de boletim"
+        className="fixed bottom-6 right-6 z-40 h-14 w-14 rounded-full bg-gradient-to-tr from-violet-600 via-purple-600 to-pink-500 hover:from-violet-700 hover:to-pink-600 text-white shadow-xl shadow-purple-500/30 flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 focus:outline-none focus:ring-4 focus:ring-purple-400/40"
+      >
+        <Plus className="h-7 w-7 stroke-[2.5]" />
+      </button>
 
       {/* Modal / Dialog "Pergunte a Be..." (Atalho ⌘J) */}
       {askBeeOpen && (

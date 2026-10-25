@@ -13,6 +13,8 @@ import {
   Trash2,
   Sliders,
   Sparkles,
+  Share2,
+  Copy,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -27,6 +29,7 @@ import {
   deleteCentralPost,
   type CentralPost,
 } from '@/services/centralNewsletterService'
+import { CentralPostShareModal } from '@/components/central/CentralPostShareModal'
 import { toast } from 'sonner'
 
 export default function CentralPostsList() {
@@ -38,6 +41,7 @@ export default function CentralPostsList() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'todos' | 'publicado' | 'rascunho'>('todos')
+  const [sharingPost, setSharingPost] = useState<CentralPost | null>(null)
 
   const loadPosts = async () => {
     try {
@@ -285,7 +289,50 @@ export default function CentralPostsList() {
                 </div>
 
                 {/* Ações */}
-                <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
+                <div className="flex items-center gap-2 self-start md:self-auto shrink-0 flex-wrap">
+                  {/* Botão de Visualização Pública */}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      window.open(`/comunidade/central/posts/${post.id}/visualizar`, '_blank')
+                    }
+                    className="rounded-xl text-xs font-bold gap-1 hover:bg-muted"
+                    title="Visualizar post público"
+                  >
+                    <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span>Visualizar</span>
+                  </Button>
+
+                  {/* Se Publicado: Botão de Compartilhar (Zap & Web) e Copiar Link */}
+                  {post.status === 'publicado' && (
+                    <>
+                      <Button
+                        size="sm"
+                        onClick={() => setSharingPost(post)}
+                        className="rounded-xl text-xs font-black gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs"
+                        title="Compartilhar no WhatsApp e Web"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                        <span>Compartilhar</span>
+                      </Button>
+
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => {
+                          const fullUrl = `${window.location.origin}/comunidade/central/posts/${post.id}/visualizar`
+                          navigator.clipboard.writeText(fullUrl)
+                          toast.success('Link público copiado!')
+                        }}
+                        className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+                        title="Copiar link público"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  )}
+
                   <Button
                     size="sm"
                     variant="outline"
@@ -293,8 +340,9 @@ export default function CentralPostsList() {
                     className="rounded-xl text-xs font-black gap-1.5 hover:bg-violet-50 hover:text-violet-700 dark:hover:bg-violet-950/30"
                   >
                     <Sliders className="h-3.5 w-3.5 text-violet-600" />
-                    <span>Edição Avançada</span>
+                    <span>Editar</span>
                   </Button>
+
                   <Button
                     size="icon"
                     variant="ghost"
@@ -310,6 +358,20 @@ export default function CentralPostsList() {
           )}
         </div>
       </div>
+
+      {/* Modal de Compartilhamento Web e WhatsApp */}
+      {sharingPost && (
+        <CentralPostShareModal
+          open={Boolean(sharingPost)}
+          onOpenChange={(isOpen) => !isOpen && setSharingPost(null)}
+          post={{
+            id: sharingPost.id,
+            title: sharingPost.title,
+            subtitle: sharingPost.subtitle,
+            slug: sharingPost.slug,
+          }}
+        />
+      )}
     </CentralBeehiivLayout>
   )
 }
