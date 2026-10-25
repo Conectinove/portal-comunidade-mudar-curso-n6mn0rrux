@@ -488,7 +488,7 @@ export async function togglePublishCentralPost(
   id: string,
   targetStatus?: 'rascunho' | 'publicado',
 ): Promise<CentralPost> {
-  const current = await getCentralPost(id)
+  const current = await getCentralPostById(id)
   if (!current) {
     throw new Error('Post da Central não encontrado.')
   }
