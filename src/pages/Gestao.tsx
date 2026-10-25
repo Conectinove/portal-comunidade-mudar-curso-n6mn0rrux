@@ -299,6 +299,12 @@ export default function Gestao() {
   const [activeSubSection, setActiveSubSection] = useState<string>(sectionFromUrl || 'dashboard')
   const [loading, setLoading] = useState(true)
 
+  // Dados centrais
+  const [courses, setCourses] = useState<CourseRecord[]>([])
+  const [classes, setClasses] = useState<CourseClassRecord[]>([])
+  const [allUsers, setAllUsers] = useState<UserRecord[]>([])
+  const [selectedClassId, setSelectedClassId] = useState<string>('')
+
   const classIdFromUrl = searchParams.get('classId')
 
   // Se a URL contiver `classId=...`, garantir que seleciona a turma imediatamente
@@ -363,12 +369,6 @@ export default function Gestao() {
     isAdminMaster,
     activeSubSection,
   ])
-
-  // Dados centrais
-  const [courses, setCourses] = useState<CourseRecord[]>([])
-  const [classes, setClasses] = useState<CourseClassRecord[]>([])
-  const [allUsers, setAllUsers] = useState<UserRecord[]>([])
-  const [selectedClassId, setSelectedClassId] = useState<string>('')
 
   // Subdados da turma selecionada
   const [lessons, setLessons] = useState<ClassLessonRecord[]>([])

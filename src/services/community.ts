@@ -4431,6 +4431,9 @@ export async function updateCourseClass(
     is_live: boolean
     current_lesson_id?: string
     live_started_at?: string
+    sla_attendance_hours?: number
+    sla_feedback_hours?: number
+    sla_enabled?: boolean
   }>,
 ): Promise<import('@/types/community').CourseClassRecord> {
   return pb.collection('course_classes').update(id, data, {
@@ -10326,4 +10329,45 @@ export async function getUserNpsResponse(
     return null
   }
   return null
+}
+
+export async function listNpsResponses(
+  surveyId?: string,
+  limit = 100,
+): Promise<import('@/types/community').NpsResponseRecord[]> {
+  try {
+    const filter = surveyId ? `survey = "${surveyId}"` : ''
+    const records = await pb
+      .collection('nps_responses')
+      .getList<import('@/types/community').NpsResponseRecord>(1, limit, {
+        filter,
+        sort: '-created',
+        expand: 'user,survey',
+        requestKey: null,
+      })
+
+    // Normaliza comentário e dados do respondente para componentes consumidores
+    return records.items.map((r) => {
+      const userExp = r.expand?.user
+      const respondentName =
+        r.respondent_name ||
+        userExp?.name ||
+        (r.visitor_identifier && r.visitor_identifier !== 'visitante'
+          ? r.visitor_identifier
+          : undefined) ||
+        'Aluno da Comunidade'
+      const respondentEmail = r.respondent_email || userExp?.email || undefined
+      const comment = r.comment || r.comentario || r.feedback || ''
+
+      return {
+        ...r,
+        respondent_name: respondentName,
+        respondent_email: respondentEmail,
+        comment,
+      }
+    })
+  } catch (err) {
+    console.warn('Erro ao listar respostas NPS:', err)
+    return []
+  }
 }

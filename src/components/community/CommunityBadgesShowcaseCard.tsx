@@ -36,6 +36,7 @@ import {
   getBadgeCatalog,
   getUserEarnedBadges,
   fetchUserEvaluationMetrics,
+  evaluateAndAwardBadges,
   type BadgeEvaluationContext,
 } from '@/services/badgeService'
 import type { BadgeRecord, UserBadgeRecord } from '@/types/community'
@@ -94,7 +95,7 @@ export function CommunityBadgesShowcaseCard({
         // Dispara avaliação inicial para conceder badges elegíveis se houver usuário
         if (userId) {
           try {
-            await evaluateAndAwardBadges(userId)
+            await evaluateAndAwardBadges(undefined, userId)
           } catch (e) {
             // Silencioso se der falha de permissão ou rede
           }

@@ -267,6 +267,8 @@ export type NpsResponseRecord = RecordModel & {
   comentario?: string
   comment?: string
   visitor_identifier?: string
+  respondent_name?: string
+  respondent_email?: string
   category?: string
   created: string
   updated: string
