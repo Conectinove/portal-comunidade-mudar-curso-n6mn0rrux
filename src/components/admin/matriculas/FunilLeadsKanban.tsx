@@ -1,0 +1,797 @@
+import React, { useState, useEffect, useMemo } from 'react'
+import {
+  Users,
+  Search,
+  RotateCcw,
+  PhoneCall,
+  Mail,
+  DollarSign,
+  FilterX,
+  PlusCircle,
+  MoreHorizontal,
+  ChevronRight,
+  ChevronLeft,
+  Sparkles,
+  ArrowRight,
+  UserCheck,
+  Building,
+  GraduationCap,
+} from 'lucide-react'
+import { Surface, EmptyState } from '@/components/community/CommunityUI'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/utils'
+import { toast } from 'sonner'
+import pb from '@/lib/pocketbase/client'
+import { listCrmLeads, updateCrmLead, createCrmLead, type CrmLead } from '@/services/crmService'
+
+export type FunnelStageId =
+  | 'novo'
+  | 'contato_inicial'
+  | 'proposta'
+  | 'negociacao'
+  | 'matriculado'
+  | 'perdido'
+
+export interface StageConfig {
+  id: FunnelStageId
+  label: string
+  color: string
+  borderColor: string
+  badgeBg: string
+  colBg: string
+  iconColor: string
+}
+
+export const FUNNEL_STAGES: StageConfig[] = [
+  {
+    id: 'novo',
+    label: 'Novo Lead',
+    color: 'text-violet-600 dark:text-violet-400',
+    borderColor: 'border-violet-200 dark:border-violet-800',
+    badgeBg: 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300',
+    colBg: 'bg-violet-50/30 dark:bg-violet-950/10',
+    iconColor: 'bg-violet-500',
+  },
+  {
+    id: 'contato_inicial',
+    label: 'Contato Inicial',
+    color: 'text-blue-600 dark:text-blue-400',
+    borderColor: 'border-blue-200 dark:border-blue-800',
+    badgeBg: 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
+    colBg: 'bg-blue-50/30 dark:bg-blue-950/10',
+    iconColor: 'bg-blue-500',
+  },
+  {
+    id: 'proposta',
+    label: 'Proposta Enviada',
+    color: 'text-indigo-600 dark:text-indigo-400',
+    borderColor: 'border-indigo-200 dark:border-indigo-800',
+    badgeBg: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
+    colBg: 'bg-indigo-50/30 dark:bg-indigo-950/10',
+    iconColor: 'bg-indigo-500',
+  },
+  {
+    id: 'negociacao',
+    label: 'Em Negociação',
+    color: 'text-amber-600 dark:text-amber-400',
+    borderColor: 'border-amber-200 dark:border-amber-800',
+    badgeBg: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+    colBg: 'bg-amber-50/30 dark:bg-amber-950/10',
+    iconColor: 'bg-amber-500',
+  },
+  {
+    id: 'matriculado',
+    label: 'Matriculado',
+    color: 'text-emerald-600 dark:text-emerald-400',
+    borderColor: 'border-emerald-200 dark:border-emerald-800',
+    badgeBg: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+    colBg: 'bg-emerald-50/30 dark:bg-emerald-950/10',
+    iconColor: 'bg-emerald-500',
+  },
+  {
+    id: 'perdido',
+    label: 'Perdido',
+    color: 'text-rose-600 dark:text-rose-400',
+    borderColor: 'border-rose-200 dark:border-rose-800',
+    badgeBg: 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+    colBg: 'bg-rose-50/30 dark:bg-rose-950/10',
+    iconColor: 'bg-rose-500',
+  },
+]
+
+export function normalizeStage(rawStatus?: string): FunnelStageId {
+  const s = (rawStatus || '').toLowerCase().trim()
+  if (s === 'contatado' || s === 'contato_inicial') return 'contato_inicial'
+  if (s === 'proposta') return 'proposta'
+  if (s === 'negociacao') return 'negociacao'
+  if (s === 'ganho' || s === 'matriculado') return 'matriculado'
+  if (s === 'perdido') return 'perdido'
+  return 'novo'
+}
+
+export function toDbStatus(
+  stage: FunnelStageId,
+): 'novo' | 'contatado' | 'negociacao' | 'ganho' | 'perdido' {
+  if (stage === 'contato_inicial') return 'contatado'
+  if (stage === 'matriculado') return 'ganho'
+  if (stage === 'proposta') return 'negociacao'
+  if (stage === 'negociacao') return 'negociacao'
+  if (stage === 'perdido') return 'perdido'
+  return 'novo'
+}
+
+const ORIGENS_PADRAO = [
+  'Meta Ads',
+  'Google Ads',
+  'Indicação',
+  'Orgânico',
+  'WhatsApp',
+  'Polo Presencial',
+  'Outro',
+]
+
+interface FunilLeadsKanbanProps {
+  initialLeads?: CrmLead[]
+  onOpenNovoLead?: () => void
+  onConvertLead?: (lead: CrmLead) => void
+  showTitle?: boolean
+}
+
+export function FunilLeadsKanban({
+  initialLeads,
+  onOpenNovoLead,
+  onConvertLead,
+  showTitle = true,
+}: FunilLeadsKanbanProps) {
+  const [leads, setLeads] = useState<CrmLead[]>(initialLeads || [])
+  const [loading, setLoading] = useState(!initialLeads || initialLeads.length === 0)
+
+  // 1. Estados dos filtros em memória (sessão da página)
+  const [filtroEstagio, setFiltroEstagio] = useState<string>('todos')
+  const [filtroOrigem, setFiltroOrigem] = useState<string>('todas')
+  const [filtroResponsavel, setFiltroResponsavel] = useState<string>('todos')
+  const [buscaTexto, setBuscaTexto] = useState<string>('')
+
+  // Carregar leads do banco com fallback
+  const loadLeads = async () => {
+    try {
+      setLoading(true)
+      const data = await listCrmLeads()
+      setLeads(data)
+    } catch (err) {
+      console.warn('Erro ao carregar leads do CRM:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!initialLeads || initialLeads.length === 0) {
+      void loadLeads()
+    } else {
+      setLeads(initialLeads)
+      setLoading(false)
+    }
+  }, [initialLeads])
+
+  // Realtime subscription para crm_leads
+  useEffect(() => {
+    let unsubCleanup: (() => Promise<void>) | null = null
+    let active = true
+
+    pb.collection('crm_leads')
+      .subscribe('*', (e) => {
+        if (!active) return
+        if (e.action === 'create') {
+          setLeads((prev) => [e.record as unknown as CrmLead, ...prev])
+        } else if (e.action === 'update') {
+          setLeads((prev) =>
+            prev.map((l) => (l.id === e.record.id ? (e.record as unknown as CrmLead) : l)),
+          )
+        } else if (e.action === 'delete') {
+          setLeads((prev) => prev.filter((l) => l.id !== e.record.id))
+        }
+      })
+      .then((cleanup) => {
+        if (!active) {
+          if (typeof cleanup === 'function') cleanup().catch(() => {})
+        } else {
+          unsubCleanup = typeof cleanup === 'function' ? cleanup : null
+        }
+      })
+      .catch((err) => {
+        console.warn('[FunilLeadsKanban] Realtime crm_leads indisponível:', err)
+      })
+
+    return () => {
+      active = false
+      if (unsubCleanup) {
+        unsubCleanup().catch(() => {})
+      }
+    }
+  }, [])
+
+  // Lista dinâmica de origens existentes em crm_leads
+  const origensDisponiveis = useMemo(() => {
+    const set = new Set<string>(ORIGENS_PADRAO)
+    for (const lead of leads) {
+      if (lead.origem_canal && lead.origem_canal.trim()) {
+        set.add(lead.origem_canal.trim())
+      }
+    }
+    return Array.from(set).sort()
+  }, [leads])
+
+  // Lista dinâmica de responsáveis / atendentes existentes em crm_leads
+  const responsaveisDisponiveis = useMemo(() => {
+    const set = new Set<string>()
+    for (const lead of leads) {
+      if (lead.atendente_nome && lead.atendente_nome.trim()) {
+        set.add(lead.atendente_nome.trim())
+      } else if (lead.polo && lead.polo.trim()) {
+        set.add(lead.polo.trim())
+      }
+    }
+    if (set.size === 0) {
+      set.add('Equipe Geral')
+      set.add('Consultor Comercial')
+      set.add('Atendimento Online')
+    }
+    return Array.from(set).sort()
+  }, [leads])
+
+  // Verificação de se algum filtro está ativo
+  const hasActiveFilters =
+    filtroEstagio !== 'todos' ||
+    filtroOrigem !== 'todas' ||
+    filtroResponsavel !== 'todos' ||
+    buscaTexto.trim().length > 0
+
+  // 3. Botão "Limpar filtros" que reseta tudo
+  const handleResetFilters = () => {
+    setFiltroEstagio('todos')
+    setFiltroOrigem('todas')
+    setFiltroResponsavel('todos')
+    setBuscaTexto('')
+    toast.info('Filtros do funil resetados.')
+  }
+
+  // 2. Filtragem em memória (sessão da página — useState)
+  const filteredLeads = useMemo(() => {
+    const query = buscaTexto.toLowerCase().trim()
+
+    return leads.filter((lead) => {
+      // Filtro por estágio
+      if (filtroEstagio !== 'todos') {
+        const leadStage = normalizeStage(lead.status)
+        if (leadStage !== filtroEstagio) return false
+      }
+
+      // Filtro por origem/canal
+      if (filtroOrigem !== 'todas') {
+        const leadOrigem = (lead.origem_canal || 'Outro').trim()
+        if (leadOrigem.toLowerCase() !== filtroOrigem.toLowerCase()) return false
+      }
+
+      // Filtro por responsável
+      if (filtroResponsavel !== 'todos') {
+        const leadResp = (lead.atendente_nome || lead.polo || 'Equipe Geral').trim()
+        if (leadResp.toLowerCase() !== filtroResponsavel.toLowerCase()) return false
+      }
+
+      // Busca por nome ou email (e curso de interesse)
+      if (query.length > 0) {
+        const matchNome = (lead.nome || '').toLowerCase().includes(query)
+        const matchEmail = (lead.email || '').toLowerCase().includes(query)
+        const matchTelefone = (lead.telefone || '').includes(query)
+        const matchCurso = (lead.curso_interesse || '').toLowerCase().includes(query)
+        if (!matchNome && !matchEmail && !matchTelefone && !matchCurso) return false
+      }
+
+      return true
+    })
+  }, [leads, filtroEstagio, filtroOrigem, filtroResponsavel, buscaTexto])
+
+  // Recálculo dinâmico das contagens por estágio no Kanban
+  const stageStats = useMemo(() => {
+    const counts: Record<FunnelStageId, { count: number; totalValor: number; leads: CrmLead[] }> = {
+      novo: { count: 0, totalValor: 0, leads: [] },
+      contato_inicial: { count: 0, totalValor: 0, leads: [] },
+      proposta: { count: 0, totalValor: 0, leads: [] },
+      negociacao: { count: 0, totalValor: 0, leads: [] },
+      matriculado: { count: 0, totalValor: 0, leads: [] },
+      perdido: { count: 0, totalValor: 0, leads: [] },
+    }
+
+    for (const lead of filteredLeads) {
+      const stage = normalizeStage(lead.status)
+      counts[stage].count++
+      counts[stage].totalValor += Number(lead.valor_estimado) || 497
+      counts[stage].leads.push(lead)
+    }
+
+    return counts
+  }, [filteredLeads])
+
+  // Totalizadores gerais
+  const totalValorFiltrado = useMemo(() => {
+    return filteredLeads.reduce((acc, curr) => acc + (Number(curr.valor_estimado) || 497), 0)
+  }, [filteredLeads])
+
+  // Mover lead entre estágios com atualização otimista
+  const handleMoveStage = async (leadId: string, newStage: FunnelStageId) => {
+    const lead = leads.find((l) => l.id === leadId)
+    if (!lead) return
+
+    const previousStatus = lead.status
+    const dbStatus = toDbStatus(newStage)
+
+    // Atualização otimista
+    setLeads((prev) =>
+      prev.map((l) =>
+        l.id === leadId
+          ? {
+              ...l,
+              status: dbStatus,
+              // Guarda o estágio normalizado para exibição
+              notas: l.notas,
+            }
+          : l,
+      ),
+    )
+
+    try {
+      await updateCrmLead(leadId, { status: dbStatus })
+      const stageName = FUNNEL_STAGES.find((s) => s.id === newStage)?.label || newStage
+      toast.success(`Lead "${lead.nome}" movido para ${stageName}!`)
+
+      if (newStage === 'matriculado' && onConvertLead) {
+        onConvertLead(lead)
+      }
+    } catch (err) {
+      console.error('Erro ao atualizar estágio do lead:', err)
+      // Reverte
+      setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, status: previousStatus } : l)))
+      toast.error('Não foi possível mover o lead. Tente novamente.')
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Header do Funil / Kanban */}
+      {showTitle && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 via-purple-600 to-indigo-600 text-white shadow-md">
+              <Users className="h-5 w-5" />
+            </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-black tracking-tight text-foreground">
+                  Funil de Conversão Comercial (Pipeline de Leads)
+                </h3>
+                <Badge className="bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 font-extrabold text-[10px]">
+                  CRM Realtime
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground font-medium mt-0.5">
+                Acompanhe o avanço dos contatos desde a entrada até a matrícula confirmada.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <div className="text-right hidden md:block">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase block">
+                Valor em Pipeline
+              </span>
+              <strong className="text-sm font-black text-emerald-600 dark:text-emerald-400">
+                R$ {totalValorFiltrado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </strong>
+            </div>
+
+            {onOpenNovoLead && (
+              <Button
+                onClick={onOpenNovoLead}
+                className="gradient-button rounded-2xl text-xs font-black shadow-xs h-9 px-3.5"
+              >
+                <PlusCircle className="h-3.5 w-3.5 mr-1.5" /> Adicionar Lead
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 2. BARRA DE FILTROS ACIMA DO FUNIL / KANBAN                   */}
+      {/*    - Estágio (select)                                         */}
+      {/*    - Origem/Canal (select)                                    */}
+      {/*    - Responsável (select)                                     */}
+      {/*    - Busca por nome/email (input)                             */}
+      {/*    - Botão "Limpar filtros"                                   */}
+      {/* ============================================================== */}
+      <Surface className="p-4 space-y-3 bg-white/90 dark:bg-card/90 border-violet-100 dark:border-violet-900/40">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Campo de Busca por nome/email */}
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-violet-500" />
+            <Input
+              type="text"
+              placeholder="Buscar por nome, e-mail, telefone ou curso..."
+              value={buscaTexto}
+              onChange={(e) => setBuscaTexto(e.target.value)}
+              className="pl-9 h-10 rounded-2xl bg-muted/30 border-violet-100 dark:border-violet-900/50 text-xs font-medium placeholder:text-muted-foreground focus-visible:ring-violet-500"
+            />
+          </div>
+
+          {/* Grupo de Selects dos Filtros */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Filtro por Estágio */}
+            <div className="w-full sm:w-44">
+              <Select value={filtroEstagio} onValueChange={setFiltroEstagio}>
+                <SelectTrigger
+                  aria-label="Filtrar por estágio"
+                  className="h-10 rounded-2xl border-violet-100 dark:border-violet-900/50 bg-white dark:bg-card text-xs font-bold"
+                >
+                  <SelectValue placeholder="Estágio" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos os Estágios</SelectItem>
+                  {FUNNEL_STAGES.map((st) => (
+                    <SelectItem key={st.id} value={st.id}>
+                      {st.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Filtro por Origem / Canal */}
+            <div className="w-full sm:w-44">
+              <Select value={filtroOrigem} onValueChange={setFiltroOrigem}>
+                <SelectTrigger
+                  aria-label="Filtrar por origem ou canal"
+                  className="h-10 rounded-2xl border-violet-100 dark:border-violet-900/50 bg-white dark:bg-card text-xs font-bold"
+                >
+                  <SelectValue placeholder="Origem / Canal" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todos os Canais</SelectItem>
+                  {origensDisponiveis.map((orig) => (
+                    <SelectItem key={orig} value={orig}>
+                      {orig}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Filtro por Responsável */}
+            <div className="w-full sm:w-44">
+              <Select value={filtroResponsavel} onValueChange={setFiltroResponsavel}>
+                <SelectTrigger
+                  aria-label="Filtrar por responsável"
+                  className="h-10 rounded-2xl border-violet-100 dark:border-violet-900/50 bg-white dark:bg-card text-xs font-bold"
+                >
+                  <SelectValue placeholder="Responsável" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos os Responsáveis</SelectItem>
+                  {responsaveisDisponiveis.map((resp) => (
+                    <SelectItem key={resp} value={resp}>
+                      {resp}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Botão Limpar Filtros */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleResetFilters}
+              disabled={!hasActiveFilters}
+              className={cn(
+                'h-10 rounded-2xl border-violet-200 dark:border-violet-800 text-xs font-black transition-all gap-1.5',
+                hasActiveFilters
+                  ? 'text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 border-violet-300 shadow-xs'
+                  : 'opacity-50 cursor-not-allowed text-muted-foreground',
+              )}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Limpar filtros
+            </Button>
+          </div>
+        </div>
+
+        {/* Barra de Status dos Filtros Ativos e Contagem Dinâmica */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-violet-100/60 dark:border-violet-900/30 text-[11px]">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <span>
+              Exibindo <strong className="text-foreground">{filteredLeads.length}</strong> de{' '}
+              <strong>{leads.length}</strong> leads cadastrados
+            </span>
+            {hasActiveFilters && (
+              <Badge
+                variant="secondary"
+                className="text-[10px] font-extrabold bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+              >
+                Filtros aplicados
+              </Badge>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {FUNNEL_STAGES.map((st) => (
+              <span
+                key={st.id}
+                className={cn(
+                  'inline-flex items-center gap-1 font-bold text-[10px] px-2 py-0.5 rounded-full',
+                  stageStats[st.id].count > 0 ? st.badgeBg : 'text-muted-foreground/60 bg-muted/40',
+                )}
+              >
+                <span className={cn('h-1.5 w-1.5 rounded-full', st.iconColor)} />
+                {st.label}: {stageStats[st.id].count}
+              </span>
+            ))}
+          </div>
+        </div>
+      </Surface>
+
+      {/* ============================================================== */}
+      {/* 3. ESTADO VAZIO: se a filtragem não deixar nenhum lead         */}
+      {/* ============================================================== */}
+      {filteredLeads.length === 0 ? (
+        <EmptyState
+          icon={<FilterX className="h-6 w-6 text-violet-600" />}
+          title="Nenhum lead encontrado com os filtros aplicados"
+          description="Nenhum interessado no CRM corresponde à combinação de estágio, origem/canal, responsável ou termo de busca."
+          action={
+            <div className="flex items-center gap-2 justify-center">
+              <Button
+                onClick={handleResetFilters}
+                className="gradient-button rounded-2xl text-xs font-black shadow-xs gap-1.5"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Limpar filtros e ver todos ({leads.length})
+              </Button>
+              {onOpenNovoLead && (
+                <Button
+                  variant="outline"
+                  onClick={onOpenNovoLead}
+                  className="rounded-2xl text-xs font-bold border-violet-200 dark:border-violet-800"
+                >
+                  <PlusCircle className="h-3.5 w-3.5 mr-1" />
+                  Cadastrar Novo Lead
+                </Button>
+              )}
+            </div>
+          }
+        />
+      ) : (
+        /* ============================================================== */
+        /* 4. KANBAN COM OS 6 ESTÁGIOS E CONTAGENS RECALCULADAS           */
+        /* ============================================================== */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5 overflow-x-auto pb-4">
+          {FUNNEL_STAGES.map((stage, stageIdx) => {
+            const currentStageData = stageStats[stage.id]
+            const stageLeads = currentStageData.leads
+            const isFilterActiveForThis = filtroEstagio === 'todos' || filtroEstagio === stage.id
+
+            return (
+              <div
+                key={stage.id}
+                className={cn(
+                  'rounded-3xl border p-3.5 flex flex-col min-w-[250px] transition-all',
+                  stage.colBg,
+                  stage.borderColor,
+                  !isFilterActiveForThis && 'opacity-40 grayscale-[40%]',
+                )}
+              >
+                {/* Cabeçalho da Coluna do Kanban com Contagem Dinâmica */}
+                <div className="flex items-center justify-between border-b pb-2.5 mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className={cn('h-2.5 w-2.5 rounded-full shrink-0', stage.iconColor)} />
+                    <div>
+                      <h4
+                        className={cn(
+                          'text-xs font-black tracking-tight leading-tight',
+                          stage.color,
+                        )}
+                      >
+                        {stage.label}
+                      </h4>
+                      <span className="text-[10px] text-muted-foreground font-semibold block">
+                        R$ {currentStageData.totalValor.toLocaleString('pt-BR')}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Badge da Contagem Recalculada */}
+                  <Badge
+                    className={cn(
+                      'font-black text-xs px-2 py-0.5 rounded-full shadow-xs',
+                      currentStageData.count > 0 ? stage.badgeBg : 'bg-muted text-muted-foreground',
+                    )}
+                  >
+                    {currentStageData.count}
+                  </Badge>
+                </div>
+
+                {/* Lista de Cards de Leads na Coluna */}
+                <div className="space-y-2.5 flex-1 overflow-y-auto max-h-[680px] pr-0.5 scrollbar-thin">
+                  {stageLeads.length === 0 ? (
+                    <div className="p-4 rounded-2xl border border-dashed border-violet-200/60 dark:border-violet-900/40 text-center text-[11px] text-muted-foreground italic bg-white/40 dark:bg-card/40">
+                      Nenhum lead nesta etapa
+                    </div>
+                  ) : (
+                    stageLeads.map((lead) => (
+                      <div
+                        key={lead.id}
+                        className="p-3.5 rounded-2xl bg-white dark:bg-card border border-violet-100/80 dark:border-violet-900/40 shadow-xs hover:border-violet-300 dark:hover:border-violet-700 transition-all space-y-2.5 group"
+                      >
+                        {/* Nome do Lead e Valor Estimado */}
+                        <div className="flex items-start justify-between gap-1.5">
+                          <div>
+                            <strong className="text-xs font-black text-foreground block line-clamp-1 group-hover:text-violet-600 transition-colors">
+                              {lead.nome}
+                            </strong>
+                            <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5 font-medium line-clamp-1">
+                              <GraduationCap className="h-3 w-3 text-violet-500 shrink-0" />
+                              {lead.curso_interesse || 'Curso Geral'}
+                            </p>
+                          </div>
+
+                          <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 shrink-0 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md">
+                            R$ {lead.valor_estimado || 497}
+                          </span>
+                        </div>
+
+                        {/* Canal de Origem e Responsável */}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                          {lead.origem_canal && (
+                            <Badge
+                              variant="outline"
+                              className="text-[9px] font-bold py-0 px-1.5 rounded-md border-violet-200 dark:border-violet-800"
+                            >
+                              {lead.origem_canal}
+                            </Badge>
+                          )}
+                          <span
+                            className="text-muted-foreground font-semibold truncate max-w-[120px]"
+                            title={lead.atendente_nome || lead.polo || 'Geral'}
+                          >
+                            {lead.atendente_nome || lead.polo || 'Geral'}
+                          </span>
+                        </div>
+
+                        {/* Notas do Lead */}
+                        {lead.notas && (
+                          <p className="text-[10px] text-muted-foreground/90 italic bg-muted/30 p-1.5 rounded-xl border border-muted line-clamp-2">
+                            "{lead.notas}"
+                          </p>
+                        )}
+
+                        {/* Contatos (Telefone / WhatsApp / E-mail) */}
+                        <div className="flex items-center justify-between pt-1 border-t border-muted/60 text-xs">
+                          <div className="flex items-center gap-1.5">
+                            {lead.telefone && (
+                              <a
+                                href={`https://wa.me/55${lead.telefone.replace(/\D/g, '')}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={`Conversar com ${lead.nome} no WhatsApp`}
+                                className="h-7 w-7 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white transition-all flex items-center justify-center"
+                              >
+                                <PhoneCall className="h-3.5 w-3.5" />
+                              </a>
+                            )}
+                            {lead.email && (
+                              <a
+                                href={`mailto:${lead.email}`}
+                                title={`Enviar e-mail para ${lead.email}`}
+                                className="h-7 w-7 rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300 hover:bg-violet-600 hover:text-white transition-all flex items-center justify-center"
+                              >
+                                <Mail className="h-3.5 w-3.5" />
+                              </a>
+                            )}
+                          </div>
+
+                          {/* Menu para Mover Estágio */}
+                          <div className="flex items-center gap-1">
+                            {/* Acelerar avanço para o próximo estágio */}
+                            {stageIdx < FUNNEL_STAGES.length - 1 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleMoveStage(lead.id, FUNNEL_STAGES[stageIdx + 1].id)
+                                }
+                                title={`Avançar para ${FUNNEL_STAGES[stageIdx + 1].label}`}
+                                className="h-7 px-2 rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300 hover:bg-violet-600 hover:text-white transition-all text-[10px] font-black flex items-center gap-0.5"
+                              >
+                                Avançar <ChevronRight className="h-3 w-3" />
+                              </button>
+                            )}
+
+                            {/* Dropdown com todos os estágios */}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 rounded-xl hover:bg-muted"
+                                  title="Mover estágio"
+                                >
+                                  <MoreHorizontal className="h-3.5 w-3.5" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="w-48 text-xs font-semibold"
+                              >
+                                <DropdownMenuLabel className="text-[10px] font-black uppercase text-muted-foreground">
+                                  Mover Lead de Estágio
+                                </DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                {FUNNEL_STAGES.map((target) => (
+                                  <DropdownMenuItem
+                                    key={target.id}
+                                    disabled={target.id === stage.id}
+                                    onClick={() => handleMoveStage(lead.id, target.id)}
+                                    className={cn(
+                                      'cursor-pointer text-xs font-bold gap-2',
+                                      target.id === stage.id && 'opacity-50',
+                                    )}
+                                  >
+                                    <span
+                                      className={cn('h-2 w-2 rounded-full', target.iconColor)}
+                                    />
+                                    {target.label}
+                                  </DropdownMenuItem>
+                                ))}
+                                {onConvertLead && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      onClick={() => onConvertLead(lead)}
+                                      className="cursor-pointer text-xs font-black text-emerald-600 dark:text-emerald-400 gap-2"
+                                    >
+                                      <UserCheck className="h-3.5 w-3.5" /> Converter em Venda
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -55,6 +55,7 @@ import { CadastrosPorOrigemPanel } from '../CadastrosPorOrigemPanel'
 import { FluxoCaixaTab } from './FluxoCaixaTab'
 import { ModuloFinanceiroTab } from './ModuloFinanceiroTab'
 import { ImportarAlunosModal } from './ImportarAlunosModal'
+import { FunilLeadsKanban } from './FunilLeadsKanban'
 import {
   listCrmLeads,
   createCrmLead,
@@ -1016,92 +1017,22 @@ export function PortalVendas({
             </Surface>
           )}
 
-          {/* 5. Leads / Interessados */}
+          {/* 5. Leads / Interessados & Pipeline Funil de Conversão */}
           {activeItem === 'leads-interessados' && (
             <div className="space-y-6">
-              {/* Lista dos leads do CRM com ações de conversão */}
-              <Surface className="p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
-                  <div>
-                    <h3 className="text-base font-black text-foreground flex items-center gap-2">
-                      <Users className="h-5 w-5 text-violet-600" />
-                      Leads / Interessados Cadastrados ({leads.length})
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      Contatos em nutrição comercial e oportunidades de matrícula.
-                    </p>
-                  </div>
-                  <Button
-                    onClick={() => setActiveItem('novo-lead')}
-                    className="gradient-button rounded-2xl text-xs font-black shadow-xs"
-                  >
-                    <UserPlus className="h-3.5 w-3.5 mr-1" /> Adicionar Lead
-                  </Button>
-                </div>
-
-                <div className="divide-y border rounded-2xl overflow-hidden">
-                  {leads.map((lead) => (
-                    <div
-                      key={lead.id}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/30 transition-all"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <strong className="text-sm font-black text-foreground">
-                            {lead.nome}
-                          </strong>
-                          <Badge
-                            className={cn(
-                              'text-[10px] font-bold',
-                              lead.status === 'ganho' && 'bg-emerald-600 text-white',
-                              lead.status === 'negociacao' && 'bg-amber-500 text-white',
-                              lead.status === 'novo' && 'bg-violet-600 text-white',
-                              lead.status === 'perdido' && 'bg-rose-600 text-white',
-                            )}
-                          >
-                            {lead.status.toUpperCase()}
-                          </Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {lead.telefone || 'Sem telefone'} · {lead.email || 'Sem e-mail'} · Curso:{' '}
-                          <span className="font-bold text-violet-600">{lead.curso_interesse}</span>
-                        </p>
-                        {lead.notas && (
-                          <p className="text-[11px] text-muted-foreground/80 italic mt-1">
-                            "{lead.notas}"
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setNewSaleAluno(lead.nome)
-                            setNewSaleEmail(lead.email || '')
-                            setNewSaleTelefone(lead.telefone || '')
-                            setNewSaleCurso(lead.curso_interesse || 'Curso Web Design')
-                            setActiveItem('nova-venda')
-                            toast.info(`Convertendo lead ${lead.nome} em venda...`)
-                          }}
-                          className="rounded-xl text-xs font-bold border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300"
-                        >
-                          Converter em Venda
-                        </Button>
-                        <a
-                          href={`https://wa.me/55${(lead.telefone || '').replace(/\D/g, '')}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="h-8 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 hover:bg-emerald-700 transition-all"
-                        >
-                          <PhoneCall className="h-3 w-3" /> WhatsApp
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Surface>
+              <FunilLeadsKanban
+                initialLeads={leads}
+                onOpenNovoLead={() => setActiveItem('novo-lead')}
+                onConvertLead={(lead) => {
+                  setNewSaleAluno(lead.nome)
+                  setNewSaleEmail(lead.email || '')
+                  setNewSaleTelefone(lead.telefone || '')
+                  setNewSaleCurso(lead.curso_interesse || 'Curso Web Design')
+                  setActiveItem('nova-venda')
+                  toast.info(`Convertendo lead ${lead.nome} em venda...`)
+                }}
+                showTitle={true}
+              />
 
               <CadastrosPorOrigemPanel />
             </div>
