@@ -82,7 +82,7 @@ export async function fetchUserEvaluationMetrics(userId?: string): Promise<Badge
 
     // 3. Sessões de digitação
     try {
-      const typingRes = await pb.collection('lab_typing_sessions').getList(1, 1, {
+      const typingRes = await pb.collection('typing_sessions').getList(1, 1, {
         filter: `user = "${uid}"`,
         requestKey: null,
       })

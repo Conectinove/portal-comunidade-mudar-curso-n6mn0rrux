@@ -82,6 +82,15 @@ import {
 } from '@/components/classroom/LabSessionResultScreen'
 import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConfigModal'
 import { LabContentManagerModal } from '@/components/classroom/LabContentManagerModal'
+import { EdicaoAvancadaTypingLabModal } from '@/components/classroom/EdicaoAvancadaTypingLabModal'
+import {
+  getTypingLabCustomization,
+  DEFAULT_TYPING_LAB_CUSTOMIZATION,
+  type TypingLabCustomizationConfig,
+} from '@/services/typingLabCustomizationService'
+import { TypingGoalModal } from '@/components/student/TypingGoalModal'
+import { ImportPerformanceModal } from '@/components/student/ImportPerformanceModal'
+import { getUserTypingGoal, type TypingGoalData } from '@/services/typingGoalsService'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { evaluateAndAwardBadges } from '@/services/badgeService'
 
@@ -570,6 +579,13 @@ export default function TypingLabPage() {
   const [showConfigModal, setShowConfigModal] = useState<boolean>(false)
   const [showContentManagerModal, setShowContentManagerModal] = useState<boolean>(false)
   const [showAdvancedEditorModal, setShowAdvancedEditorModal] = useState<boolean>(false)
+  const [showMasterEditModal, setShowMasterEditModal] = useState<boolean>(false)
+  const [showGoalModal, setShowGoalModal] = useState<boolean>(false)
+  const [showImportModal, setShowImportModal] = useState<boolean>(false)
+  const [userGoal, setUserGoal] = useState<TypingGoalData | null>(null)
+  const [customizationConfig, setCustomizationConfig] = useState<TypingLabCustomizationConfig>(
+    DEFAULT_TYPING_LAB_CUSTOMIZATION,
+  )
   const [showPreviewModal, setShowPreviewModal] = useState<boolean>(false)
   const [showGalleryModal, setShowGalleryModal] = useState<boolean>(false)
   const [editorPreloadContent, setEditorPreloadContent] = useState<string>('')
@@ -608,14 +624,18 @@ export default function TypingLabPage() {
   // Carregar Metas Diárias e Ranking
   const refreshStats = useCallback(async () => {
     try {
-      const [goals, rankData, sessions] = await Promise.all([
+      const [goals, rankData, sessions, savedGoal] = await Promise.all([
         calculateDailyGoals(user?.id),
         getClassRanking('CtOnline', user?.id),
         listUserTypingSessions(user?.id, 10),
+        user?.id ? getUserTypingGoal(user.id) : Promise.resolve(null),
       ])
       setDailyGoals(goals)
       setClassRanking(rankData)
       setPastSessions(sessions)
+      if (savedGoal) {
+        setUserGoal(savedGoal)
+      }
 
       if (goals) {
         setCompletedSessions(goals.sessionsCompletedToday)
@@ -635,6 +655,27 @@ export default function TypingLabPage() {
       console.warn('Erro ao atualizar estatísticas do lab:', err)
     }
   }, [user?.id])
+
+  // Carregar customização avançada (Admin Master) ao montar
+  useEffect(() => {
+    getTypingLabCustomization()
+      .then((cfg) => setCustomizationConfig(cfg))
+      .catch((err) => console.warn('Erro ao carregar customização do lab:', err))
+  }, [])
+
+  // Escutar eventos de customização salva no modal Admin Master
+  useEffect(() => {
+    const handleCustomizationUpdated = (event: Event) => {
+      const customEvt = event as CustomEvent<TypingLabCustomizationConfig>
+      if (customEvt?.detail) {
+        setCustomizationConfig({ ...DEFAULT_TYPING_LAB_CUSTOMIZATION, ...customEvt.detail })
+      }
+    }
+    window.addEventListener('typing-lab:customization-updated', handleCustomizationUpdated)
+    return () => {
+      window.removeEventListener('typing-lab:customization-updated', handleCustomizationUpdated)
+    }
+  }, [])
 
   // Função auxiliar para aplicar as preferências vindas do Admin Master
   const applyMasterLabConfig = useCallback((cfg: LabConfigRecord | null) => {
@@ -793,15 +834,43 @@ export default function TypingLabPage() {
     return Array.from(set)
   }, [materials])
 
-  // Materiais filtrados por categoria
+  // Materiais filtrados por categoria e respeitando overrides do Admin Master
   const filteredMaterials = useMemo(() => {
-    return materials.filter((m) => {
-      if (selectedCategory && m.category && m.category !== selectedCategory) {
-        return false
-      }
-      return true
-    })
-  }, [materials, selectedCategory])
+    // 1. Mapeia com overrides de título/visibilidade da Edição Avançada
+    const overrideMap = new Map<string, { title?: string; visible?: boolean; order?: number }>()
+    if (customizationConfig?.lessons_override) {
+      customizationConfig.lessons_override.forEach((ov) => {
+        overrideMap.set(ov.id, ov)
+      })
+    }
+
+    const applied = materials
+      .map((m) => {
+        const ov = overrideMap.get(m.id)
+        if (ov) {
+          return {
+            ...m,
+            title: ov.title || m.title,
+            active: ov.visible !== false,
+            sort_order: ov.order ?? m.sort_order,
+          }
+        }
+        return m
+      })
+      .filter((m) => {
+        // Se for aluno (não admin master), oculta lições marcadas como não visíveis
+        if (!isAdminMaster && m.active === false) {
+          return false
+        }
+        if (selectedCategory && m.category && m.category !== selectedCategory) {
+          return false
+        }
+        return true
+      })
+
+    // Ordenação
+    return applied.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+  }, [materials, selectedCategory, customizationConfig, isAdminMaster])
 
   // Material atual
   const currentMaterial = useMemo(() => {
@@ -1325,6 +1394,26 @@ export default function TypingLabPage() {
         )
       }
 
+      // Comparação Meta vs Real: se o aluno atingiu a meta configurada em user_typing_goals, celebra com toast especial
+      if (userGoal && userGoal.active) {
+        const hitWpm = userGoal.targetWpm > 0 && finalWpm >= userGoal.targetWpm
+        const hitAcc = userGoal.targetAccuracy > 0 && finalAccuracy >= userGoal.targetAccuracy
+        if (hitWpm && hitAcc) {
+          toast.success(
+            `🎯 META CONQUISTADA! Você atingiu ${finalWpm} WPM com ${finalAccuracy}% de precisão! Parabéns! 🚀`,
+            { duration: 5000 },
+          )
+        } else if (hitWpm) {
+          toast.success(
+            `🚀 META DE VELOCIDADE BATIDA! ${finalWpm} WPM atingidos (meta: ${userGoal.targetWpm} WPM)!`,
+          )
+        } else if (hitAcc && finalTyped.length >= 50) {
+          toast.success(
+            `🎯 META DE PRECISÃO BATIDA! ${finalAccuracy}% de acerto (meta: ${userGoal.targetAccuracy}%)!`,
+          )
+        }
+      }
+
       // Avalia e concede badges de digitação imediatamente ("Digitador Veloz", "Mestre do Teclado", etc.)
       try {
         const newlyAwarded = await evaluateAndAwardBadges(
@@ -1797,15 +1886,17 @@ export default function TypingLabPage() {
               <span>Config. Teclado</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setShowAdvancedEditorModal(true)}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-extrabold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900/50 hover:bg-violet-100 transition mt-2"
-              title="Abrir Editor Avançado v2.0"
-            >
-              <Sparkles className="w-4 h-4 text-violet-600" />
-              <span>Habilitar Edição Avançada</span>
-            </button>
+            {isAdminMaster && (
+              <button
+                type="button"
+                onClick={() => setShowMasterEditModal(true)}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-extrabold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900/50 hover:bg-violet-100 transition mt-2"
+                title="Abrir Edição Avançada do Typing Lab (Admin Master)"
+              >
+                <Sparkles className="w-4 h-4 text-violet-600 animate-pulse" />
+                <span>Edição Avançada Master</span>
+              </button>
+            )}
           </div>
 
           <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
@@ -1824,6 +1915,13 @@ export default function TypingLabPage() {
               </Link>
               {isAdminMaster ? (
                 <>
+                  <button
+                    type="button"
+                    onClick={() => setShowMasterEditModal(true)}
+                    className="w-full text-left py-1 hover:text-violet-600 transition flex items-center gap-1.5"
+                  >
+                    <span>🛠️ Edição Avançada</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowConfigModal(true)}
@@ -1863,31 +1961,43 @@ export default function TypingLabPage() {
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-neutral-900 dark:text-white">
-                    Lab de Digitação
+                    {customizationConfig?.hero_title || 'Lab de Digitação'}
                   </h1>
                   <Badge className="bg-gradient-to-r from-violet-600 to-pink-500 text-white font-extrabold text-[11px] px-2.5 py-0.5 rounded-full shadow-2xs border-0 tracking-wide uppercase">
-                    CtLabs
+                    {customizationConfig?.hero_badge || 'CtLabs'}
                   </Badge>
                   <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-900/60 px-2.5 py-0.5 rounded-full">
-                    ABNT2
+                    {keyboardLayout}
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 max-w-2xl leading-relaxed">
-                  Transforme fluência no teclado em rendimento real. Prática orientada, medição
-                  precisa de WPM em tempo real e evolução contínua da sua digitação profissional.
+                  {customizationConfig?.hero_description ||
+                    'Transforme fluência no teclado em rendimento real. Prática orientada, medição precisa de WPM em tempo real e evolução contínua da sua digitação profissional.'}
                 </p>
               </div>
 
               {isAdminMaster && (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setShowConfigModal(true)}
-                  className="self-start sm:self-center h-10 px-4 rounded-xl text-xs font-black gap-2 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white shadow-xs transition shrink-0"
-                >
-                  <SlidersHorizontal className="w-4 h-4" />
-                  <span>Painel Admin Master</span>
-                </Button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowMasterEditModal(true)}
+                    className="self-start sm:self-center h-10 px-4 rounded-xl text-xs font-black gap-2 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white shadow-xs transition shrink-0"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Edição Avançada</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowConfigModal(true)}
+                    className="self-start sm:self-center h-10 px-3.5 rounded-xl text-xs font-bold gap-2 border-neutral-300 dark:border-neutral-700 shrink-0"
+                  >
+                    <SlidersHorizontal className="w-4 h-4 text-neutral-500" />
+                    <span>Configurações</span>
+                  </Button>
+                </div>
               )}
             </div>
 
