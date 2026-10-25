@@ -189,9 +189,32 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     imgClassName,
   )
 
-  // Se houver logo customizada definida pelo admin_master e não for variante de símbolo puro
+  // Se houver logo customizada definida pelo admin_master (seja via upload ou estúdio)
   const renderCustomLogo = () => {
-    if (!customLogoUrl || variant === 'icon') return null
+    if (!customLogoUrl) return null
+    if (variant === 'icon') {
+      return (
+        <div
+          className={cn(
+            'relative inline-flex items-center justify-center shrink-0 aspect-square transition-all duration-300 ease-out',
+            sizeClasses.iconH,
+            isInteractive && 'hover:scale-105 active:scale-95',
+          )}
+        >
+          <img
+            src={customLogoUrl}
+            alt={customLogo.alt || alt}
+            className={cn(
+              'w-full h-full object-contain rounded-2xl shadow-xs transition-all duration-300',
+              entranceAnimationClass,
+              imgClassName,
+            )}
+            loading="eager"
+          />
+        </div>
+      )
+    }
+
     return (
       <div className={cn('inline-flex items-center gap-2.5 shrink-0 select-none', sizeClasses.h)}>
         <img

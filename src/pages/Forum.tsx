@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
+import { usePortalConfig } from '@/hooks/usePortalConfig'
 import {
   fetchForumCategories,
   fetchForumThreads,
@@ -59,6 +60,7 @@ import {
 export const ForumPage: React.FC = () => {
   const { user } = useAuth()
   const { toast } = useToast()
+  const { config: portalConfig } = usePortalConfig()
 
   const [categories, setCategories] = useState<ForumCategory[]>([])
   const [selectedCategory, setSelectedCategory] = useState<ForumCategory | null>(null)
@@ -322,8 +324,15 @@ export const ForumPage: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-6 animate-in fade-in-50 duration-300">
-      {/* Top Banner Fórum */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-purple-900 via-indigo-950 to-slate-900 text-white p-6 md:p-8 shadow-xl">
+      {/* Top Banner Fórum Personalizado */}
+      <div
+        className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-purple-900 via-indigo-950 to-slate-900 text-white p-6 md:p-8 shadow-xl"
+        style={{
+          borderBottom: portalConfig?.forum?.accentColor
+            ? `3px solid ${portalConfig.forum.accentColor}`
+            : undefined,
+        }}
+      >
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-xs text-xs font-semibold text-purple-200">
@@ -331,11 +340,11 @@ export const ForumPage: React.FC = () => {
               Espaço de Troca & Dúvidas
             </div>
             <h1 className="text-2xl md:text-4xl font-extrabold tracking-tight">
-              Fórum da Comunidade MudarCurso
+              {portalConfig?.forum?.bannerTitle || 'Fórum da Comunidade MudarCurso'}
             </h1>
             <p className="text-sm md:text-base text-purple-200/80 max-w-xl">
-              Compartilhe experiências, tire dúvidas sobre as aulas, mostre seus projetos e receba
-              orientações diretas de professores e colegas.
+              {portalConfig?.forum?.bannerSubtitle ||
+                'Compartilhe experiências, tire dúvidas sobre as aulas, mostre seus projetos e receba orientações diretas de professores e colegas.'}
             </p>
           </div>
 
@@ -344,7 +353,10 @@ export const ForumPage: React.FC = () => {
               setNewThreadCatId(selectedCategory?.id || categories[0]?.id || '')
               setNewThreadModalOpen(true)
             }}
-            className="bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs gap-1.5 h-10 px-4 shadow-lg shrink-0"
+            style={{
+              backgroundColor: portalConfig?.forum?.accentColor || '#6B03ED',
+            }}
+            className="hover:opacity-90 text-white font-semibold text-xs gap-1.5 h-10 px-4 shadow-lg shrink-0"
           >
             <Plus className="w-4 h-4" /> Criar Novo Tópico
           </Button>
@@ -722,61 +734,88 @@ export const ForumPage: React.FC = () => {
                 </div>
               ) : (
                 <div className="divide-y divide-border">
-                  {threads.map((t) => (
-                    <div
-                      key={t.id}
-                      onClick={() => handleSelectThread(t)}
-                      className="p-4 hover:bg-muted/40 cursor-pointer transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="space-y-1.5 min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {t.pinned && (
-                            <Badge className="bg-amber-600 text-[10px] gap-1">
-                              <Pin className="w-3 h-3" /> Fixado
-                            </Badge>
+                  {threads.map((t) => {
+                    const isCompact = portalConfig?.forum?.cardStyle === 'compacto'
+                    const showReplies = portalConfig?.forum?.showRepliesCount ?? true
+                    const showLikes = portalConfig?.forum?.showLikesCount ?? true
+                    const showViews = portalConfig?.forum?.showViewsCount ?? true
+
+                    return (
+                      <div
+                        key={t.id}
+                        onClick={() => handleSelectThread(t)}
+                        className={`hover:bg-muted/40 cursor-pointer transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                          isCompact ? 'p-2.5 sm:p-3' : 'p-4'
+                        }`}
+                      >
+                        <div className="space-y-1 min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {t.pinned && (
+                              <Badge className="bg-amber-600 text-[10px] gap-1">
+                                <Pin className="w-3 h-3" /> Fixado
+                              </Badge>
+                            )}
+                            {t.locked && (
+                              <Badge variant="destructive" className="text-[10px] gap-1">
+                                <Lock className="w-3 h-3" /> Trancado
+                              </Badge>
+                            )}
+                            {t.expand?.categoria && (
+                              <Badge variant="outline" className="text-[10px]">
+                                {t.expand.categoria.nome}
+                              </Badge>
+                            )}
+                            <h4
+                              className="font-bold text-sm text-foreground transition-colors"
+                              style={{
+                                color: undefined,
+                              }}
+                            >
+                              {t.titulo}
+                            </h4>
+                          </div>
+
+                          {!isCompact && (
+                            <p className="text-xs text-muted-foreground line-clamp-1">
+                              {t.conteudo}
+                            </p>
                           )}
-                          {t.locked && (
-                            <Badge variant="destructive" className="text-[10px] gap-1">
-                              <Lock className="w-3 h-3" /> Trancado
-                            </Badge>
-                          )}
-                          {t.expand?.categoria && (
-                            <Badge variant="outline" className="text-[10px]">
-                              {t.expand.categoria.nome}
-                            </Badge>
-                          )}
-                          <h4 className="font-bold text-sm text-foreground hover:text-purple-600 transition-colors">
-                            {t.titulo}
-                          </h4>
+
+                          <div className="text-[11px] text-muted-foreground flex items-center gap-2">
+                            <span>
+                              Por <strong>{t.expand?.autor?.name || 'Membro'}</strong>
+                            </span>
+                            <span>·</span>
+                            <span>{new Date(t.created).toLocaleDateString('pt-BR')}</span>
+                          </div>
                         </div>
 
-                        <p className="text-xs text-muted-foreground line-clamp-1">{t.conteudo}</p>
-
-                        <div className="text-[11px] text-muted-foreground flex items-center gap-2">
-                          <span>
-                            Por <strong>{t.expand?.autor?.name || 'Membro'}</strong>
-                          </span>
-                          <span>·</span>
-                          <span>{new Date(t.created).toLocaleDateString('pt-BR')}</span>
+                        <div className="flex items-center gap-3.5 text-xs text-muted-foreground shrink-0 sm:self-center">
+                          {showReplies && (
+                            <span className="flex items-center gap-1 font-medium">
+                              <MessageSquare
+                                className="w-3.5 h-3.5"
+                                style={{ color: portalConfig?.forum?.accentColor || '#6B03ED' }}
+                              />
+                              {t.replies_count || 0}
+                            </span>
+                          )}
+                          {showLikes && (
+                            <span className="flex items-center gap-1 font-medium">
+                              <Heart className="w-3.5 h-3.5 text-rose-500" />
+                              {(t.likes || []).length}
+                            </span>
+                          )}
+                          {showViews && (
+                            <span className="flex items-center gap-1 font-medium">
+                              <Eye className="w-3.5 h-3.5" />
+                              {t.views || 0}
+                            </span>
+                          )}
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-4 text-xs text-muted-foreground shrink-0 sm:self-center">
-                        <span className="flex items-center gap-1 font-medium">
-                          <MessageSquare className="w-3.5 h-3.5 text-purple-600" />
-                          {t.replies_count || 0}
-                        </span>
-                        <span className="flex items-center gap-1 font-medium">
-                          <Heart className="w-3.5 h-3.5 text-rose-500" />
-                          {(t.likes || []).length}
-                        </span>
-                        <span className="flex items-center gap-1 font-medium">
-                          <Eye className="w-3.5 h-3.5" />
-                          {t.views || 0}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </CardContent>

@@ -47,7 +47,10 @@ import {
   ArrowDown,
   BarChart3,
   ExternalLink,
+  MessageSquare,
+  Upload,
 } from 'lucide-react'
+import logoOficialMudarCurso from '@/assets/logo-m-mudarcurso-icone-roxo-2-5a6a9.png'
 
 interface EdicaoAvancadaPortalModalProps {
   open: boolean
@@ -64,7 +67,14 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
   const { logo: currentPortalLogo, saveLogo: savePortalLogoGlobal } = usePortalLogo()
 
   const [activeTab, setActiveTab] = useState<
-    'aparencia' | 'identidade' | 'logo' | 'navegacao' | 'secoes' | 'materiais' | 'analytics'
+    | 'aparencia'
+    | 'identidade'
+    | 'logo'
+    | 'forum'
+    | 'navegacao'
+    | 'secoes'
+    | 'materiais'
+    | 'analytics'
   >('aparencia')
   const [, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -295,30 +305,89 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
     })
   }
 
-  // Aplicar logo gerada como logo oficial do Portal
+  // Manipular upload de imagem de logo
+  const handleLogoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: 'Formato inválido',
+        description: 'Por favor, selecione um arquivo de imagem (PNG, JPG, SVG ou WEBP).',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = reader.result as string
+      setConfig((prev) => ({
+        ...prev,
+        logoStudio: {
+          ...prev.logoStudio,
+          mode: 'custom_image',
+          customImageUrl: result,
+        },
+      }))
+      toast({
+        title: 'Imagem Carregada!',
+        description: 'Clique em "Aplicar no Portal" para definir como a logo ativa.',
+      })
+    }
+    reader.readAsDataURL(file)
+  }
+
+  // Aplicar logo gerada ou imagem oficial no Portal
   const handleApplyLogoToPortal = async () => {
-    if (!generatedLogoDataUrl) return
+    const isCustomImage = logoStudio.mode === 'custom_image'
+    const logoUrlToApply = isCustomImage
+      ? logoStudio.customImageUrl || logoOficialMudarCurso
+      : generatedLogoDataUrl
+
+    if (!logoUrlToApply) {
+      toast({
+        title: 'Nenhuma logo selecionada',
+        description: 'Envie uma imagem ou gere o monograma antes de aplicar.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setSaving(true)
     try {
       await savePortalLogoGlobal({
-        url: generatedLogoDataUrl,
-        alt: logoStudio.text || 'Logo Portal',
+        url: logoUrlToApply,
+        alt: logoStudio.text || 'Logo Portal MudarCurso',
       })
 
       const updatedConfig: PortalGlobalConfig = {
         ...config,
+        identity: {
+          ...config.identity,
+          faviconUrl: logoStudio.syncFavicon ? logoUrlToApply : config.identity?.faviconUrl,
+        },
         logoStudio: {
           ...logoStudio,
           dataUrl: generatedLogoDataUrl,
+          customImageUrl: isCustomImage ? logoUrlToApply : logoStudio.customImageUrl,
         },
       }
       setConfig(updatedConfig)
       await savePortalConfig(updatedConfig)
 
+      // Atualiza favicon na aba se configurado
+      if (logoStudio.syncFavicon && typeof document !== 'undefined') {
+        const existingFavicon = document.querySelector<HTMLLinkElement>("link[rel~='icon']")
+        if (existingFavicon) {
+          existingFavicon.href = logoUrlToApply
+        }
+      }
+
       toast({
         title: 'Logo Oficial Aplicada com Sucesso!',
         description:
-          'A nova logo agora é exibida no topo, rodapé e nos materiais impressos de todo o portal.',
+          'A logo da marca agora está aplicada no topo, rodapé, favicon e materiais em todo o portal.',
       })
     } catch (err: any) {
       toast({
@@ -486,32 +555,36 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             onValueChange={(v) => setActiveTab(v as any)}
             className="w-full mt-4"
           >
-            <TabsList className="grid grid-cols-7 h-9 bg-muted/60 p-1">
-              <TabsTrigger value="aparencia" className="text-xs gap-1.5">
+            <TabsList className="grid grid-cols-4 sm:grid-cols-8 h-auto gap-1 bg-muted/60 p-1">
+              <TabsTrigger value="aparencia" className="text-xs gap-1.5 py-1.5">
                 <Palette className="w-3.5 h-3.5" />
                 Aparência
               </TabsTrigger>
-              <TabsTrigger value="identidade" className="text-xs gap-1.5">
+              <TabsTrigger value="identidade" className="text-xs gap-1.5 py-1.5">
                 <Type className="w-3.5 h-3.5" />
                 Identidade
               </TabsTrigger>
-              <TabsTrigger value="logo" className="text-xs gap-1.5">
+              <TabsTrigger value="logo" className="text-xs gap-1.5 py-1.5">
                 <ImageIcon className="w-3.5 h-3.5" />
                 Logo
               </TabsTrigger>
-              <TabsTrigger value="navegacao" className="text-xs gap-1.5">
+              <TabsTrigger value="forum" className="text-xs gap-1.5 py-1.5">
+                <MessageSquare className="w-3.5 h-3.5" />
+                Fórum
+              </TabsTrigger>
+              <TabsTrigger value="navegacao" className="text-xs gap-1.5 py-1.5">
                 <Compass className="w-3.5 h-3.5" />
                 Navegação
               </TabsTrigger>
-              <TabsTrigger value="secoes" className="text-xs gap-1.5">
+              <TabsTrigger value="secoes" className="text-xs gap-1.5 py-1.5">
                 <Layout className="w-3.5 h-3.5" />
                 Seções
               </TabsTrigger>
-              <TabsTrigger value="analytics" className="text-xs gap-1.5">
+              <TabsTrigger value="analytics" className="text-xs gap-1.5 py-1.5">
                 <BarChart3 className="w-3.5 h-3.5" />
                 Analytics
               </TabsTrigger>
-              <TabsTrigger value="materiais" className="text-xs gap-1.5">
+              <TabsTrigger value="materiais" className="text-xs gap-1.5 py-1.5">
                 <Printer className="w-3.5 h-3.5" />
                 Materiais
               </TabsTrigger>
@@ -778,232 +851,580 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
 
           {activeTab === 'logo' && (
             <div className="space-y-6 animate-in fade-in-50 duration-200">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-7 space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Texto da Marca</Label>
-                      <Input
-                        value={logoStudio.text || ''}
-                        onChange={(e) =>
-                          setConfig((prev) => ({
-                            ...prev,
-                            logoStudio: { ...prev.logoStudio, text: e.target.value },
-                          }))
-                        }
-                        placeholder="MUDARCURSO"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Subtítulo / Legenda</Label>
-                      <Input
-                        value={logoStudio.subtitle || ''}
-                        onChange={(e) =>
-                          setConfig((prev) => ({
-                            ...prev,
-                            logoStudio: { ...prev.logoStudio, subtitle: e.target.value },
-                          }))
-                        }
-                        placeholder="Comunidade Oficial"
-                      />
-                    </div>
+              {/* Seletor de modo da logo: Imagem Oficial vs Monograma */}
+              <div className="flex flex-col sm:flex-row items-center justify-between p-3.5 rounded-xl border bg-gradient-to-r from-purple-500/10 via-pink-500/5 to-transparent gap-3">
+                <div>
+                  <div className="text-xs font-bold text-foreground flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4 text-purple-600" />
+                    Modo de Exibição da Logo do Portal
                   </div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    Escolha entre usar a imagem oficial da marca MudarCurso ou o monograma
+                    tipográfico gerado no estúdio.
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={logoStudio.mode === 'custom_image' ? 'default' : 'outline'}
+                    onClick={() =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        logoStudio: {
+                          ...prev.logoStudio,
+                          mode: 'custom_image',
+                          customImageUrl: prev.logoStudio.customImageUrl || logoOficialMudarCurso,
+                        },
+                      }))
+                    }
+                    className="text-xs h-8"
+                  >
+                    Imagem da Marca (Upload/Oficial)
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={logoStudio.mode !== 'custom_image' ? 'default' : 'outline'}
+                    onClick={() =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        logoStudio: { ...prev.logoStudio, mode: 'monogram' },
+                      }))
+                    }
+                    className="text-xs h-8"
+                  >
+                    Monograma Inteligente
+                  </Button>
+                </div>
+              </div>
 
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Forma do Emblema / Monograma</Label>
-                    <div className="grid grid-cols-4 gap-2">
-                      {[
-                        { id: 'circle', label: 'Círculo' },
-                        { id: 'square', label: 'Quadrado' },
-                        { id: 'shield', label: 'Escudo' },
-                        { id: 'none', label: 'Sem Forma' },
-                      ].map((shape) => (
-                        <button
-                          key={shape.id}
+              {/* Se estiver no modo Imagem Oficial */}
+              {logoStudio.mode === 'custom_image' ? (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-7 space-y-4">
+                    <div className="p-4 rounded-xl border bg-card space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-bold">
+                          Logo Oficial da Marca (M Roxo + Ícone)
+                        </Label>
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] text-purple-600 border-purple-300"
+                        >
+                          Disponível
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        A logo oficial da MudarCurso com o &ldquo;M&rdquo; roxo e o selo de
+                        comunidade foi pré-carregada. Você também pode enviar outra versão (PNG
+                        transparente, SVG, etc.).
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-3 pt-2">
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() =>
                             setConfig((prev) => ({
                               ...prev,
-                              logoStudio: { ...prev.logoStudio, shape: shape.id as any },
+                              logoStudio: {
+                                ...prev.logoStudio,
+                                customImageUrl: logoOficialMudarCurso,
+                              },
                             }))
                           }
-                          className={`py-2 px-3 rounded-lg border text-xs font-medium text-center transition-all ${
-                            logoStudio.shape === shape.id
-                              ? 'border-purple-600 bg-purple-500/10 ring-1 ring-purple-600 font-bold'
-                              : 'hover:bg-muted/60'
-                          }`}
+                          className="text-xs"
                         >
-                          {shape.label}
-                        </button>
-                      ))}
+                          Restaurar Imagem Oficial MudarCurso
+                        </Button>
+                        <label className="cursor-pointer">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handleLogoFileUpload}
+                          />
+                          <span className="inline-flex items-center justify-center rounded-md text-xs font-medium border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3">
+                            <Upload className="w-3.5 h-3.5 mr-1.5" /> Fazer Upload de Imagem
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl border bg-card space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-bold">Favicon da Aba do Navegador</Label>
+                        <Switch
+                          checked={logoStudio.syncFavicon ?? true}
+                          onCheckedChange={(checked) =>
+                            setConfig((prev) => ({
+                              ...prev,
+                              logoStudio: { ...prev.logoStudio, syncFavicon: checked },
+                            }))
+                          }
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Sincroniza automaticamente o ícone da aba do navegador com a logo da marca
+                        configurada.
+                      </p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Cor de Destaque</Label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="color"
-                          value={logoStudio.primaryColor || '#6B03ED'}
-                          onChange={(e) =>
-                            setConfig((prev) => ({
-                              ...prev,
-                              logoStudio: { ...prev.logoStudio, primaryColor: e.target.value },
-                            }))
-                          }
-                          className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
-                        />
-                        <Input
-                          value={logoStudio.primaryColor || '#6B03ED'}
-                          onChange={(e) =>
-                            setConfig((prev) => ({
-                              ...prev,
-                              logoStudio: { ...prev.logoStudio, primaryColor: e.target.value },
-                            }))
-                          }
-                          className="text-xs uppercase font-mono h-8"
+                  <div className="lg:col-span-5 flex flex-col justify-between rounded-xl border p-4 bg-muted/20">
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <Label className="text-xs font-bold flex items-center gap-1.5">
+                          <Eye className="w-3.5 h-3.5 text-purple-600" />
+                          Preview da Imagem da Marca
+                        </Label>
+                        <Badge variant="outline" className="text-[10px]">
+                          Ativa
+                        </Badge>
+                      </div>
+
+                      <div className="p-6 rounded-xl border bg-white dark:bg-zinc-950 flex items-center justify-center min-h-[160px] shadow-inner">
+                        <img
+                          src={logoStudio.customImageUrl || logoOficialMudarCurso}
+                          alt="Logo MudarCurso Preview"
+                          className="max-h-24 w-auto object-contain drop-shadow-md rounded-xl"
                         />
                       </div>
+                      <p className="text-[11px] text-muted-foreground mt-2 text-center">
+                        Esta imagem será utilizada no cabeçalho, rodapé e em todo o portal.
+                      </p>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Fundo do Emblema</Label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="color"
-                          value={logoStudio.bgColor || '#0F0B1F'}
-                          onChange={(e) =>
-                            setConfig((prev) => ({
-                              ...prev,
-                              logoStudio: { ...prev.logoStudio, bgColor: e.target.value },
-                            }))
-                          }
-                          className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
-                        />
-                        <Input
-                          value={logoStudio.bgColor || '#0F0B1F'}
-                          onChange={(e) =>
-                            setConfig((prev) => ({
-                              ...prev,
-                              logoStudio: { ...prev.logoStudio, bgColor: e.target.value },
-                            }))
-                          }
-                          className="text-xs uppercase font-mono h-8"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Cor do Texto</Label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="color"
-                          value={logoStudio.textColor || '#0F172A'}
-                          onChange={(e) =>
-                            setConfig((prev) => ({
-                              ...prev,
-                              logoStudio: { ...prev.logoStudio, textColor: e.target.value },
-                            }))
-                          }
-                          className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
-                        />
-                        <Input
-                          value={logoStudio.textColor || '#0F172A'}
-                          onChange={(e) =>
-                            setConfig((prev) => ({
-                              ...prev,
-                              logoStudio: { ...prev.logoStudio, textColor: e.target.value },
-                            }))
-                          }
-                          className="text-xs uppercase font-mono h-8"
-                        />
-                      </div>
+                    <div className="space-y-2 mt-4 pt-3 border-t">
+                      <Button
+                        onClick={handleApplyLogoToPortal}
+                        disabled={saving}
+                        className="w-full text-xs font-semibold text-white shadow-xs"
+                        style={{ backgroundColor: config.appearance?.accentColor || '#6B03ED' }}
+                      >
+                        <Check className="w-3.5 h-3.5 mr-1.5" />
+                        Aplicar Imagem no Portal (Topo & Rodapé)
+                      </Button>
                     </div>
                   </div>
+                </div>
+              ) : (
+                /* Modo Monograma Inteligente */
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-7 space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Texto da Marca</Label>
+                        <Input
+                          value={logoStudio.text || ''}
+                          onChange={(e) =>
+                            setConfig((prev) => ({
+                              ...prev,
+                              logoStudio: { ...prev.logoStudio, text: e.target.value },
+                            }))
+                          }
+                          placeholder="MUDARCURSO"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Subtítulo / Legenda</Label>
+                        <Input
+                          value={logoStudio.subtitle || ''}
+                          onChange={(e) =>
+                            setConfig((prev) => ({
+                              ...prev,
+                              logoStudio: { ...prev.logoStudio, subtitle: e.target.value },
+                            }))
+                          }
+                          placeholder="Comunidade Oficial"
+                        />
+                      </div>
+                    </div>
 
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Tipografia Oficial</Label>
-                    <div className="grid grid-cols-5 gap-2">
-                      {(['Poppins', 'Inter', 'Lato', 'Montserrat', 'Quicksand'] as const).map(
-                        (font) => (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Forma do Emblema / Monograma</Label>
+                      <div className="grid grid-cols-4 gap-2">
+                        {[
+                          { id: 'circle', label: 'Círculo' },
+                          { id: 'square', label: 'Quadrado' },
+                          { id: 'shield', label: 'Escudo' },
+                          { id: 'none', label: 'Sem Forma' },
+                        ].map((shape) => (
                           <button
-                            key={font}
+                            key={shape.id}
                             type="button"
                             onClick={() =>
                               setConfig((prev) => ({
                                 ...prev,
-                                logoStudio: { ...prev.logoStudio, fontFamily: font },
+                                logoStudio: { ...prev.logoStudio, shape: shape.id as any },
                               }))
                             }
-                            className={`py-1.5 px-2 rounded-lg border text-xs text-center transition-all ${
-                              logoStudio.fontFamily === font
+                            className={`py-2 px-3 rounded-lg border text-xs font-medium text-center transition-all ${
+                              logoStudio.shape === shape.id
                                 ? 'border-purple-600 bg-purple-500/10 ring-1 ring-purple-600 font-bold'
                                 : 'hover:bg-muted/60'
                             }`}
-                            style={{ fontFamily: font }}
                           >
-                            {font}
+                            {shape.label}
                           </button>
-                        ),
-                      )}
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Cor de Destaque</Label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={logoStudio.primaryColor || '#6B03ED'}
+                            onChange={(e) =>
+                              setConfig((prev) => ({
+                                ...prev,
+                                logoStudio: { ...prev.logoStudio, primaryColor: e.target.value },
+                              }))
+                            }
+                            className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
+                          />
+                          <Input
+                            value={logoStudio.primaryColor || '#6B03ED'}
+                            onChange={(e) =>
+                              setConfig((prev) => ({
+                                ...prev,
+                                logoStudio: { ...prev.logoStudio, primaryColor: e.target.value },
+                              }))
+                            }
+                            className="text-xs uppercase font-mono h-8"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Fundo do Emblema</Label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={logoStudio.bgColor || '#0F0B1F'}
+                            onChange={(e) =>
+                              setConfig((prev) => ({
+                                ...prev,
+                                logoStudio: { ...prev.logoStudio, bgColor: e.target.value },
+                              }))
+                            }
+                            className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
+                          />
+                          <Input
+                            value={logoStudio.bgColor || '#0F0B1F'}
+                            onChange={(e) =>
+                              setConfig((prev) => ({
+                                ...prev,
+                                logoStudio: { ...prev.logoStudio, bgColor: e.target.value },
+                              }))
+                            }
+                            className="text-xs uppercase font-mono h-8"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Cor do Texto</Label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={logoStudio.textColor || '#0F172A'}
+                            onChange={(e) =>
+                              setConfig((prev) => ({
+                                ...prev,
+                                logoStudio: { ...prev.logoStudio, textColor: e.target.value },
+                              }))
+                            }
+                            className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
+                          />
+                          <Input
+                            value={logoStudio.textColor || '#0F172A'}
+                            onChange={(e) =>
+                              setConfig((prev) => ({
+                                ...prev,
+                                logoStudio: { ...prev.logoStudio, textColor: e.target.value },
+                              }))
+                            }
+                            className="text-xs uppercase font-mono h-8"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Tipografia Oficial</Label>
+                      <div className="grid grid-cols-5 gap-2">
+                        {(['Poppins', 'Inter', 'Lato', 'Montserrat', 'Quicksand'] as const).map(
+                          (font) => (
+                            <button
+                              key={font}
+                              type="button"
+                              onClick={() =>
+                                setConfig((prev) => ({
+                                  ...prev,
+                                  logoStudio: { ...prev.logoStudio, fontFamily: font },
+                                }))
+                              }
+                              className={`py-1.5 px-2 rounded-lg border text-xs text-center transition-all ${
+                                logoStudio.fontFamily === font
+                                  ? 'border-purple-600 bg-purple-500/10 ring-1 ring-purple-600 font-bold'
+                                  : 'hover:bg-muted/60'
+                              }`}
+                              style={{ fontFamily: font }}
+                            >
+                              {font}
+                            </button>
+                          ),
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-5 flex flex-col justify-between rounded-xl border p-4 bg-muted/20">
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <Label className="text-xs font-bold flex items-center gap-1.5">
+                          <Eye className="w-3.5 h-3.5 text-purple-600" />
+                          Preview da Marca Gerada
+                        </Label>
+                        <Badge variant="outline" className="text-[10px]">
+                          Canvas 480x160
+                        </Badge>
+                      </div>
+
+                      <div className="p-4 rounded-xl border bg-white dark:bg-zinc-950 flex items-center justify-center min-h-[140px] shadow-inner">
+                        <canvas
+                          ref={logoCanvasRef}
+                          className="max-w-full h-auto object-contain drop-shadow-xs"
+                        />
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-2 text-center">
+                        Monograma inteligente vetorial gerado a partir da primeira letra do nome.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2 mt-4 pt-3 border-t">
+                      <Button
+                        onClick={handleApplyLogoToPortal}
+                        disabled={saving}
+                        className="w-full text-xs font-semibold text-white shadow-xs"
+                        style={{ backgroundColor: config.appearance?.accentColor || '#6B03ED' }}
+                      >
+                        <Check className="w-3.5 h-3.5 mr-1.5" />
+                        Aplicar no Portal (Topo & Rodapé)
+                      </Button>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleDownloadLogoPng}
+                          className="text-xs"
+                        >
+                          <Download className="w-3.5 h-3.5 mr-1" />
+                          Baixar PNG
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleDownloadLogoSvg}
+                          className="text-xs"
+                        >
+                          <Download className="w-3.5 h-3.5 mr-1" />
+                          Baixar SVG
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'forum' && (
+            <div className="space-y-6 animate-in fade-in-50 duration-200">
+              <div className="rounded-xl border p-5 bg-gradient-to-br from-indigo-500/5 to-purple-500/5 space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h4 className="text-sm font-semibold flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-purple-600" />
+                      Personalização Visual do Fórum
+                    </h4>
+                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                      Defina o estilo visual da página do fórum (/comunidade/forum): cor de
+                      destaque, layout dos cards de tópicos, textos do banner e visibilidade de
+                      contadores.
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-xs bg-background">
+                    Tema Oficial
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Título do Banner do Fórum</Label>
+                    <Input
+                      value={config.forum?.bannerTitle || ''}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          forum: {
+                            ...prev.forum!,
+                            bannerTitle: e.target.value,
+                          },
+                        }))
+                      }
+                      placeholder="Fórum da Comunidade"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Cor de Destaque do Fórum</Label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="color"
+                        value={config.forum?.accentColor || '#6B03ED'}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            forum: {
+                              ...prev.forum!,
+                              accentColor: e.target.value,
+                            },
+                          }))
+                        }
+                        className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
+                      />
+                      <Input
+                        value={config.forum?.accentColor || '#6B03ED'}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            forum: {
+                              ...prev.forum!,
+                              accentColor: e.target.value,
+                            },
+                          }))
+                        }
+                        className="text-xs uppercase font-mono h-8"
+                      />
                     </div>
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 flex flex-col justify-between rounded-xl border p-4 bg-muted/20">
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <Label className="text-xs font-bold flex items-center gap-1.5">
-                        <Eye className="w-3.5 h-3.5 text-purple-600" />
-                        Preview da Marca Gerada
-                      </Label>
-                      <Badge variant="outline" className="text-[10px]">
-                        Canvas 480x160
-                      </Badge>
-                    </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Subtítulo / Mensagem do Fórum</Label>
+                  <Textarea
+                    value={config.forum?.bannerSubtitle || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        forum: {
+                          ...prev.forum!,
+                          bannerSubtitle: e.target.value,
+                        },
+                      }))
+                    }
+                    rows={2}
+                    placeholder="Tire dúvidas das aulas, compartilhe insights e fortaleça sua rede de contatos."
+                  />
+                </div>
 
-                    <div className="p-4 rounded-xl border bg-white dark:bg-zinc-950 flex items-center justify-center min-h-[140px] shadow-inner">
-                      <canvas
-                        ref={logoCanvasRef}
-                        className="max-w-full h-auto object-contain drop-shadow-xs"
+                <div className="space-y-2 pt-2 border-t">
+                  <Label className="text-xs font-semibold">Estilo dos Cards de Tópico</Label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          forum: {
+                            ...prev.forum!,
+                            cardStyle: 'padrao',
+                          },
+                        }))
+                      }
+                      className={`p-3 rounded-xl border text-left text-xs transition-all ${
+                        config.forum?.cardStyle !== 'compacto'
+                          ? 'border-purple-600 bg-purple-500/10 ring-1 ring-purple-600'
+                          : 'hover:bg-muted/60'
+                      }`}
+                    >
+                      <div className="font-bold text-foreground">Padrão Confortável</div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5">
+                        Card com espaçamento generoso, preview de texto e autor em destaque.
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          forum: {
+                            ...prev.forum!,
+                            cardStyle: 'compacto',
+                          },
+                        }))
+                      }
+                      className={`p-3 rounded-xl border text-left text-xs transition-all ${
+                        config.forum?.cardStyle === 'compacto'
+                          ? 'border-purple-600 bg-purple-500/10 ring-1 ring-purple-600'
+                          : 'hover:bg-muted/60'
+                      }`}
+                    >
+                      <div className="font-bold text-foreground">Compacto Otimizado</div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5">
+                        Maior densidade de tópicos por tela, ideal para leitura rápida de dúvidas.
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-3 border-t">
+                  <Label className="text-xs font-semibold">Elementos Visíveis nos Tópicos</Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg border bg-card">
+                      <span className="text-xs">Contagem de Curtidas</span>
+                      <Switch
+                        checked={config.forum?.showLikesCount ?? true}
+                        onCheckedChange={(checked) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            forum: { ...prev.forum!, showLikesCount: checked },
+                          }))
+                        }
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-2 text-center">
-                      Monograma inteligente vetorial gerado a partir da primeira letra do nome.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 mt-4 pt-3 border-t">
-                    <Button
-                      onClick={handleApplyLogoToPortal}
-                      disabled={saving}
-                      className="w-full text-xs font-semibold text-white shadow-xs"
-                      style={{ backgroundColor: config.appearance?.accentColor || '#6B03ED' }}
-                    >
-                      <Check className="w-3.5 h-3.5 mr-1.5" />
-                      Aplicar no Portal (Topo & Rodapé)
-                    </Button>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleDownloadLogoPng}
-                        className="text-xs"
-                      >
-                        <Download className="w-3.5 h-3.5 mr-1" />
-                        Baixar PNG
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleDownloadLogoSvg}
-                        className="text-xs"
-                      >
-                        <Download className="w-3.5 h-3.5 mr-1" />
-                        Baixar SVG
-                      </Button>
+                    <div className="flex items-center justify-between p-2.5 rounded-lg border bg-card">
+                      <span className="text-xs">Contagem de Visualizações</span>
+                      <Switch
+                        checked={config.forum?.showViewsCount ?? true}
+                        onCheckedChange={(checked) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            forum: { ...prev.forum!, showViewsCount: checked },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 rounded-lg border bg-card">
+                      <span className="text-xs">Contagem de Respostas</span>
+                      <Switch
+                        checked={config.forum?.showRepliesCount ?? true}
+                        onCheckedChange={(checked) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            forum: { ...prev.forum!, showRepliesCount: checked },
+                          }))
+                        }
+                      />
                     </div>
                   </div>
                 </div>

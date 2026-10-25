@@ -27,11 +27,24 @@ export interface PortalLogoStudioConfig {
   fontFamily: 'Poppins' | 'Inter' | 'Lato' | 'Montserrat' | 'Quicksand'
   iconType: 'star' | 'book' | 'rocket' | 'graduation' | 'sparkles' | 'award'
   dataUrl?: string
+  mode?: 'monogram' | 'custom_image' // Modo de exibição da logo: monograma vetorial ou imagem customizada
+  customImageUrl?: string // URL da imagem oficial (upload ou anexo da marca)
+  syncFavicon?: boolean // Se true, altera o favicon da aba do navegador para a logo da marca
 }
 
 export interface PortalAnalyticsConfig {
   ga_measurement_id: string // Ex: G-XXXXXXXXXX
   enabled: boolean
+}
+
+export interface PortalForumThemeConfig {
+  accentColor: string // Ex: #6B03ED
+  cardStyle: 'padrao' | 'compacto' // Estilo dos cards de tópicos
+  bannerTitle: string
+  bannerSubtitle: string
+  showLikesCount: boolean
+  showViewsCount: boolean
+  showRepliesCount: boolean
 }
 
 export interface PortalGlobalConfig {
@@ -48,7 +61,9 @@ export interface PortalGlobalConfig {
     footerText: string
     contactEmail: string
     contactPhone: string
+    faviconUrl?: string
   }
+  forum?: PortalForumThemeConfig
   analytics?: PortalAnalyticsConfig
   navigation: PortalNavItemConfig[]
   sections: PortalSectionVisibilityConfig[]
@@ -240,6 +255,16 @@ export const DEFAULT_PORTAL_SECTIONS: PortalSectionVisibilityConfig[] = [
   },
 ]
 
+export const DEFAULT_PORTAL_FORUM_CONFIG: PortalForumThemeConfig = {
+  accentColor: '#6B03ED',
+  cardStyle: 'padrao',
+  bannerTitle: 'Fórum da Comunidade',
+  bannerSubtitle: 'Tire dúvidas das aulas, compartilhe insights e fortaleça sua rede de contatos.',
+  showLikesCount: true,
+  showViewsCount: true,
+  showRepliesCount: true,
+}
+
 export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
   appearance: {
     accentColor: '#6B03ED',
@@ -255,6 +280,7 @@ export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
     contactEmail: 'oi@mudarcurso.com.br',
     contactPhone: '(11) 98765-4321',
   },
+  forum: DEFAULT_PORTAL_FORUM_CONFIG,
   analytics: {
     ga_measurement_id: '',
     enabled: true,
@@ -270,6 +296,9 @@ export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
     textColor: '#FFFFFF',
     fontFamily: 'Poppins',
     iconType: 'sparkles',
+    mode: 'custom_image',
+    customImageUrl: '/logo-mudarcurso.svg',
+    syncFavicon: true,
   },
   updated_at: new Date().toISOString(),
 }
@@ -334,6 +363,25 @@ export function applyPortalConfigToDom(config: PortalGlobalConfig) {
     applyColorTheme(config.appearance.colorTheme)
   }
 
+  // Favicon dinâmico
+  const faviconUrl =
+    config.identity?.faviconUrl ||
+    (config.logoStudio?.syncFavicon
+      ? config.logoStudio?.customImageUrl || config.logoStudio?.dataUrl
+      : undefined)
+
+  if (faviconUrl && typeof document !== 'undefined') {
+    const existingFavicon = document.querySelector<HTMLLinkElement>("link[rel~='icon']")
+    if (existingFavicon) {
+      existingFavicon.href = faviconUrl
+    } else {
+      const link = document.createElement('link')
+      link.rel = 'icon'
+      link.href = faviconUrl
+      document.head.appendChild(link)
+    }
+  }
+
   // Injeção dinâmica do Google Analytics 4 (GA4)
   const gaId = config.analytics?.ga_measurement_id
   const gaEnabled = config.analytics?.enabled ?? true
@@ -388,6 +436,10 @@ export async function getPortalConfig(): Promise<PortalGlobalConfig> {
           Array.isArray(parsed.sections) && parsed.sections.length > 0
             ? parsed.sections
             : DEFAULT_PORTAL_SECTIONS,
+        forum: {
+          ...DEFAULT_PORTAL_FORUM_CONFIG,
+          ...(parsed.forum || {}),
+        },
         logoStudio: {
           ...DEFAULT_PORTAL_CONFIG.logoStudio,
           ...(parsed.logoStudio || {}),

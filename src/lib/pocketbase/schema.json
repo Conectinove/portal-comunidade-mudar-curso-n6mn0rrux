@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T16:56:26.587Z",
+  "generatedAt": "2026-10-25T17:25:45.271Z",
   "collections": [
     {
       "name": "users",
@@ -1696,6 +1696,24 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "student_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "grade_percent",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -13849,6 +13867,106 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_gam_rule_key ON gamification_rules (action_key)"]
+    },
+    {
+      "name": "marketing_broadcasts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'admin_master')",
+        "view": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'admin_master')",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'admin_master')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'admin_master')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'admin_master')"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "headline",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content_html",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_audience",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["subscribers", "all_users", "students"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["draft", "sent", "sending", "failed"]
+        },
+        {
+          "name": "recipients_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sent_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sent_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_broadcasts_status ON marketing_broadcasts (status)",
+        "CREATE INDEX idx_broadcasts_created ON marketing_broadcasts (created DESC)"
+      ]
     }
   ]
 }
