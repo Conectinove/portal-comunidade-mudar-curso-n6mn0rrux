@@ -1,0 +1,545 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  Search,
+  BookOpen,
+  GraduationCap,
+  Users,
+  Sparkles,
+  Zap,
+  Target,
+  FileText,
+  Sliders,
+  Sun,
+  Moon,
+  Laptop,
+  ArrowRight,
+  TrendingUp,
+  LayoutDashboard,
+  Calendar,
+  Layers,
+  Award,
+  BookOpenCheck,
+  ShieldAlert,
+} from 'lucide-react'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
+import pb from '@/lib/pocketbase/client'
+
+interface CommandItem {
+  id: string
+  title: string
+  subtitle?: string
+  category: 'Rotas do Portal' | 'Cursos & Programas' | 'Turmas' | 'Ações Rápidas'
+  icon: React.ComponentType<{ className?: string }>
+  shortcut?: string
+  keywords?: string[]
+  action: () => void
+}
+
+interface CommandPaletteProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  toggleTheme?: () => void
+  isDark?: boolean
+}
+
+export function CommandPalette({
+  open,
+  onOpenChange,
+  toggleTheme,
+  isDark = false,
+}: CommandPaletteProps) {
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const permissions = getUserPermissions(user)
+
+  const [query, setQuery] = useState('')
+  const [selectedIndex, setSelectedIndex] = useState(0)
+  const [courses, setCourses] = useState<Array<{ id: string; title: string; category?: string }>>(
+    [],
+  )
+  const [classes, setClasses] = useState<Array<{ id: string; name: string; courseName?: string }>>(
+    [],
+  )
+
+  // Busca cursos e turmas reais do banco de dados quando o modal é aberto
+  useEffect(() => {
+    if (!open) {
+      setQuery('')
+      setSelectedIndex(0)
+      return
+    }
+
+    let isMounted = true
+    const fetchData = async () => {
+      try {
+        const [cList, clsList] = await Promise.allSettled([
+          pb.collection('courses').getList(1, 20, {
+            fields: 'id,title,category,published',
+            sort: 'title',
+          }),
+          pb.collection('course_classes').getList(1, 20, {
+            fields: 'id,name,course,expand.course.title',
+            expand: 'course',
+            sort: '-created',
+          }),
+        ])
+
+        if (!isMounted) return
+
+        if (cList.status === 'fulfilled') {
+          setCourses(
+            cList.value.items.map((c) => ({
+              id: c.id,
+              title: c.title || 'Curso sem título',
+              category: c.category || 'Geral',
+            })),
+          )
+        }
+
+        if (clsList.status === 'fulfilled') {
+          setClasses(
+            clsList.value.items.map((cl) => {
+              const expand = cl.expand as { course?: { title?: string } } | undefined
+              return {
+                id: cl.id,
+                name: cl.name || 'Turma',
+                courseName: expand?.course?.title || '',
+              }
+            }),
+          )
+        }
+      } catch (err) {
+        console.warn('CommandPalette: Erro ao carregar dados complementares:', err)
+      }
+    }
+
+    void fetchData()
+
+    return () => {
+      isMounted = false
+    }
+  }, [open])
+
+  const executeAndClose = useCallback(
+    (action: () => void) => {
+      onOpenChange(false)
+      action()
+    },
+    [onOpenChange],
+  )
+
+  // Montagem da lista completa de comandos
+  const allCommands = useMemo<CommandItem[]>(() => {
+    const list: CommandItem[] = []
+
+    // 1. AÇÕES RÁPIDAS
+    list.push({
+      id: 'act-funil',
+      title: 'Abrir Funil de Leads (CRM)',
+      subtitle: 'Acompanhar pipeline comercial e conversão',
+      category: 'Ações Rápidas',
+      icon: TrendingUp,
+      keywords: ['crm', 'vendas', 'leads', 'matricula', 'comercial', 'pipeline'],
+      action: () => navigate('/gestao?tab=matriculas'),
+    })
+
+    list.push({
+      id: 'act-simulado',
+      title: 'Criar Novo Simulado / Questões',
+      subtitle: 'Painel pedagógico de simulados e quiz',
+      category: 'Ações Rápidas',
+      icon: Zap,
+      keywords: ['quiz', 'questoes', 'prova', 'teste', 'criar'],
+      action: () => navigate('/gestao?tab=simulados'),
+    })
+
+    list.push({
+      id: 'act-licao',
+      title: 'Nova Lição / Gestão de Aulas',
+      subtitle: 'Editar grade de turmas e aulas ao vivo',
+      category: 'Ações Rápidas',
+      icon: BookOpen,
+      keywords: ['aula', 'licao', 'grade', 'conteudo', 'planejamento'],
+      action: () => navigate('/gestao?tab=turmas'),
+    })
+
+    list.push({
+      id: 'act-chamada',
+      title: 'Registrar Chamada / Presença',
+      subtitle: 'Painel de presença e controle de frequência',
+      category: 'Ações Rápidas',
+      icon: Users,
+      keywords: ['presenca', 'frequencia', 'aluno', 'turma', 'chamada'],
+      action: () => navigate('/gestao?tab=presenca'),
+    })
+
+    if (toggleTheme) {
+      list.push({
+        id: 'act-theme',
+        title: isDark ? 'Alternar para Tema Claro' : 'Alternar para Tema Escuro',
+        subtitle: 'Mudar aparência visual do portal',
+        category: 'Ações Rápidas',
+        icon: isDark ? Sun : Moon,
+        keywords: ['tema', 'escuro', 'claro', 'dark', 'light', 'modo'],
+        action: toggleTheme,
+      })
+    }
+
+    // 2. PÁGINAS E ROTAS DO PORTAL
+    list.push(
+      {
+        id: 'route-comunidade',
+        title: 'Comunidade Principal',
+        subtitle: 'Feed, discussões e canais de interação',
+        category: 'Rotas do Portal',
+        icon: Users,
+        keywords: ['home', 'inicio', 'rede', 'social'],
+        action: () => navigate('/comunidade'),
+      },
+      {
+        id: 'route-feed',
+        title: 'Feed da Comunidade',
+        subtitle: 'Postagens recentes, artigos e notícias',
+        category: 'Rotas do Portal',
+        icon: Layers,
+        keywords: ['posts', 'publicacoes', 'noticias', 'timeline'],
+        action: () => navigate('/comunidade/feed'),
+      },
+      {
+        id: 'route-sala-de-aula',
+        title: 'Sala de Aula Virtual',
+        subtitle: 'Conteúdos interativos e trilhas ativas',
+        category: 'Rotas do Portal',
+        icon: GraduationCap,
+        keywords: ['cursos', 'aulas', 'estudo', 'video'],
+        action: () => navigate('/comunidade/sala-de-aula'),
+      },
+      {
+        id: 'route-simulado',
+        title: 'Simulados & Quiz (XP)',
+        subtitle: 'Exercícios práticos e ganho de pontos',
+        category: 'Rotas do Portal',
+        icon: Zap,
+        keywords: ['questoes', 'provas', 'pontos', 'gamificacao'],
+        action: () => navigate('/comunidade/simulado'),
+      },
+      {
+        id: 'route-gestao',
+        title: 'Gestão de Turmas & Ao Vivo',
+        subtitle: 'Painel operacional, turmas, aulas e presença',
+        category: 'Rotas do Portal',
+        icon: Sparkles,
+        keywords: ['admin', 'aulas', 'professores', 'planejamento'],
+        action: () => navigate('/gestao'),
+      },
+      {
+        id: 'route-metas',
+        title: 'Metas Mensais (Planner 360)',
+        subtitle: 'Planejamento de estudos e hábitos de alta performance',
+        category: 'Rotas do Portal',
+        icon: Target,
+        keywords: ['objetivos', 'habitos', 'planejamento', 'estudos'],
+        action: () => navigate('/comunidade/metas'),
+      },
+      {
+        id: 'route-playbook',
+        title: 'Playbook Método MUDAR',
+        subtitle: 'Metodologia exclusiva de aprendizagem acelerada',
+        category: 'Rotas do Portal',
+        icon: BookOpenCheck,
+        keywords: ['metodo', 'guia', 'manual', 'passo a passo'],
+        action: () => navigate('/aluno/playbook'),
+      },
+      {
+        id: 'route-typing-lab',
+        title: 'Typing Lab (Laboratório de Digitação)',
+        subtitle: 'Prática de digitação veloz e relatórios de PPM',
+        category: 'Rotas do Portal',
+        icon: Laptop,
+        keywords: ['teclado', 'digitacao', 'velocidade', 'wpm', 'ppm'],
+        action: () => navigate('/typing-lab'),
+      },
+      {
+        id: 'route-portal-aluno',
+        title: 'Portal do Aluno (Dashboard)',
+        subtitle: 'Central do estudante, progresso e agenda',
+        category: 'Rotas do Portal',
+        icon: LayoutDashboard,
+        keywords: ['aluno', 'central', 'visao geral', 'progresso'],
+        action: () => navigate('/aluno'),
+      },
+      {
+        id: 'route-configuracoes',
+        title: 'Configurações do Portal',
+        subtitle: 'Preferências de conta, perfil e integrações',
+        category: 'Rotas do Portal',
+        icon: Sliders,
+        keywords: ['ajustes', 'suri', 'whatsapp', 'notificacoes', 'perfil'],
+        action: () => navigate('/comunidade/configuracoes'),
+      },
+    )
+
+    if (permissions.isAdminMaster) {
+      list.push(
+        {
+          id: 'route-central',
+          title: 'Central de Comando (Admin)',
+          subtitle: 'Visão executiva, métricas e controle geral',
+          category: 'Rotas do Portal',
+          icon: ShieldAlert,
+          keywords: ['master', 'comando', 'ceo', 'gestao'],
+          action: () => navigate('/central'),
+        },
+        {
+          id: 'route-admin',
+          title: 'Painel Admin Master',
+          subtitle: 'Configurações avançadas, kits e landing pages',
+          category: 'Rotas do Portal',
+          icon: ShieldAlert,
+          keywords: ['config', 'sistema', 'usuarios'],
+          action: () => navigate('/comunidade/admin'),
+        },
+      )
+    }
+
+    // 3. CURSOS DO CATÁLOGO
+    for (const c of courses) {
+      list.push({
+        id: `course-${c.id}`,
+        title: c.title,
+        subtitle: `Curso · Trilha ${c.category || 'Geral'}`,
+        category: 'Cursos & Programas',
+        icon: BookOpen,
+        keywords: [c.title, c.category || '', 'curso', 'catalogo', 'programa'],
+        action: () => navigate(`/comunidade/sala-de-aula?courseId=${c.id}`),
+      })
+    }
+
+    // 4. TURMAS
+    for (const cl of classes) {
+      list.push({
+        id: `class-${cl.id}`,
+        title: cl.name,
+        subtitle: cl.courseName ? `Turma · ${cl.courseName}` : 'Turma do Portal',
+        category: 'Turmas',
+        icon: GraduationCap,
+        keywords: [cl.name, cl.courseName || '', 'turma', 'classe'],
+        action: () => navigate(`/gestao?tab=turmas&classId=${cl.id}`),
+      })
+    }
+
+    return list
+  }, [navigate, courses, classes, toggleTheme, isDark, permissions.isAdminMaster])
+
+  // Filtragem fuzzy simples sobre títulos, subtítulos e palavras-chave
+  const filteredCommands = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return allCommands
+
+    const terms = q.split(/\s+/).filter(Boolean)
+
+    return allCommands.filter((item) => {
+      const matchText = [item.title, item.subtitle || '', item.category, ...(item.keywords || [])]
+        .join(' ')
+        .toLowerCase()
+
+      // Todos os termos digitados devem coincidir em algum lugar
+      return terms.every((term) => matchText.includes(term))
+    })
+  }, [allCommands, query])
+
+  // Ajusta o índice selecionado caso a filtragem reduza a lista
+  useEffect(() => {
+    setSelectedIndex(0)
+  }, [query])
+
+  // Navegação por teclado: setas Cima/Baixo, Enter e ESC
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (filteredCommands.length === 0) return
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setSelectedIndex((prev) => (prev + 1) % filteredCommands.length)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setSelectedIndex((prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const selected = filteredCommands[selectedIndex]
+      if (selected) {
+        executeAndClose(selected.action)
+      }
+    }
+  }
+
+  // Agrupamento dos comandos filtrados por categoria
+  const groupedCommands = useMemo(() => {
+    const groups: Record<string, CommandItem[]> = {}
+    for (const item of filteredCommands) {
+      if (!groups[item.category]) {
+        groups[item.category] = []
+      }
+      groups[item.category].push(item)
+    }
+    return groups
+  }, [filteredCommands])
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-w-2xl p-0 overflow-hidden rounded-3xl border-violet-200/80 dark:border-violet-900/60 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl shadow-2xl transition-all"
+        onKeyDown={handleKeyDown}
+      >
+        <DialogHeader className="sr-only">
+          <DialogTitle>Paleta de Comandos do Portal MudarCurso</DialogTitle>
+        </DialogHeader>
+
+        {/* Campo de Busca Superior */}
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-violet-100 dark:border-violet-950/60 bg-muted/20">
+          <Search className="h-5 w-5 text-violet-600 shrink-0" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="O que você deseja fazer ou acessar? (ex: SERPRÓ, simulado, leads, tema...)"
+            autoFocus
+            className="h-9 border-none bg-transparent shadow-none text-sm font-semibold text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0 px-0"
+          />
+          {query && (
+            <button
+              onClick={() => setQuery('')}
+              className="text-xs font-bold text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded-md hover:bg-muted"
+            >
+              Limpar
+            </button>
+          )}
+          <Badge
+            variant="outline"
+            className="hidden sm:inline-flex text-[10px] font-mono border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300"
+          >
+            ESC para fechar
+          </Badge>
+        </div>
+
+        {/* Lista de Resultados Agrupados */}
+        <div className="max-h-[380px] overflow-y-auto p-2 space-y-3.5 scrollbar-thin">
+          {filteredCommands.length === 0 ? (
+            <div className="py-12 text-center text-muted-foreground space-y-2">
+              <Search className="h-8 w-8 mx-auto text-violet-400 opacity-60" />
+              <p className="text-sm font-bold text-foreground">Nenhum resultado para "{query}"</p>
+              <p className="text-xs">
+                Tente buscar por termos como "Turma", "CRM", "Simulado", "Playbook" ou "Sala de
+                Aula".
+              </p>
+            </div>
+          ) : (
+            Object.entries(groupedCommands).map(([category, items]) => (
+              <div key={category} className="space-y-1">
+                <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+                  <span>{category}</span>
+                  <span className="text-[9px] font-medium opacity-60">{items.length}</span>
+                </div>
+                {items.map((item) => {
+                  const itemIndex = filteredCommands.findIndex((cmd) => cmd.id === item.id)
+                  const isSelected = itemIndex === selectedIndex
+                  const Icon = item.icon
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => executeAndClose(item.action)}
+                      onMouseEnter={() => setSelectedIndex(itemIndex)}
+                      className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl text-left transition-all ${
+                        isSelected
+                          ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md'
+                          : 'hover:bg-violet-50/80 dark:hover:bg-white/5 text-foreground'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-xl shrink-0 transition-colors ${
+                            isSelected
+                              ? 'bg-white/20 text-white'
+                              : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
+                          }`}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p
+                            className={`text-xs font-black truncate leading-tight ${
+                              isSelected ? 'text-white' : 'text-foreground'
+                            }`}
+                          >
+                            {item.title}
+                          </p>
+                          {item.subtitle && (
+                            <p
+                              className={`text-[11px] truncate mt-0.5 ${
+                                isSelected ? 'text-white/80' : 'text-muted-foreground'
+                              }`}
+                            >
+                              {item.subtitle}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <ArrowRight
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            isSelected
+                              ? 'text-white translate-x-0.5'
+                              : 'text-muted-foreground opacity-40'
+                          }`}
+                        />
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Rodapé Informativo da Paleta de Comandos */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-violet-100 dark:border-violet-950/60 bg-muted/30 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1 font-medium">
+              <kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-[10px] text-foreground font-bold">
+                ↑
+              </kbd>
+              <kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-[10px] text-foreground font-bold">
+                ↓
+              </kbd>
+              <span>Navegar</span>
+            </span>
+            <span className="flex items-center gap-1 font-medium">
+              <kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-[10px] text-foreground font-bold">
+                Enter
+              </kbd>
+              <span>Selecionar</span>
+            </span>
+            <span className="flex items-center gap-1 font-medium">
+              <kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-[10px] text-foreground font-bold">
+                ESC
+              </kbd>
+              <span>Fechar</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1 text-[10px] font-bold text-violet-700 dark:text-violet-400">
+            <Sparkles className="h-3 w-3" />
+            <span>MudarCurso Hub · Ctrl+K</span>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

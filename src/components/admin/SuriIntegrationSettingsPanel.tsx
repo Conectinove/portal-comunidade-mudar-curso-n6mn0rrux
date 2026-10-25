@@ -162,6 +162,7 @@ export function SuriIntegrationSettingsPanel() {
     try {
       const payload: Parameters<typeof testSuriConnection>[0] = {
         endpoint,
+        custom_webhook_url: customWebhookUrl.trim(),
       }
       if (tokenInput.trim()) {
         payload.token = tokenInput.trim()
@@ -531,17 +532,50 @@ export function SuriIntegrationSettingsPanel() {
       </div>
 
       {/* Webhook Customizado da Suri (disparo de fluxo para o contato) */}
-      <div className="p-6 rounded-3xl border border-emerald-100 bg-card dark:border-white/5 shadow-xs space-y-3">
-        <div>
-          <h4 className="text-sm font-black text-foreground flex items-center gap-2">
-            <Radio className="h-4 w-4 text-emerald-600" />
-            Webhook Customizado da Suri (disparo de mensagens)
-          </h4>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Para o portal conseguir <strong>iniciar conversas</strong> no WhatsApp, a Suri exige um
-            Webhook do tipo <strong>Customizado</strong> criado no portal dela.
-          </p>
+      <div className="p-6 rounded-3xl border border-violet-100 dark:border-white/5 bg-card shadow-xs space-y-3">
+        <div className="flex items-start sm:items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h4 className="text-sm font-black text-foreground flex items-center gap-2">
+              <Radio className="h-4 w-4 text-violet-600" />
+              Webhook Customizado da Suri (Disparo de Mensagens)
+            </h4>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              O envio real de mensagens no WhatsApp é realizado via{' '}
+              <strong>Webhook Customizado</strong> do fluxo no portal da Suri.
+            </p>
+          </div>
+          <Badge
+            className={
+              savedCustomWebhookUrl &&
+              (savedCustomWebhookUrl.includes('/flow/') ||
+                savedCustomWebhookUrl.includes('hook') ||
+                savedCustomWebhookUrl.includes('webhook') ||
+                savedCustomWebhookUrl.includes('?type='))
+                ? 'bg-emerald-600 text-white text-[10px] font-black uppercase'
+                : 'bg-amber-500 text-white text-[10px] font-black uppercase'
+            }
+          >
+            {savedCustomWebhookUrl &&
+            (savedCustomWebhookUrl.includes('/flow/') ||
+              savedCustomWebhookUrl.includes('hook') ||
+              savedCustomWebhookUrl.includes('webhook') ||
+              savedCustomWebhookUrl.includes('?type='))
+              ? 'Webhook Conectado'
+              : 'Webhook Pendente'}
+          </Badge>
         </div>
+
+        {(!savedCustomWebhookUrl ||
+          savedCustomWebhookUrl === 'https://cb11960664.api.suri.ai/' ||
+          savedCustomWebhookUrl === 'https://cb11960664.api.suri.ai') && (
+          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-950 dark:text-amber-200">
+            <strong className="block font-black text-xs mb-1">
+              ⚠️ Atenção: Webhook de disparo pendente
+            </strong>
+            Crie um Webhook Customizado no portal da Suri (<strong>Fluxos → Webhooks</strong>) e
+            cole a URL do fluxo aqui.
+          </div>
+        )}
 
         <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal pl-4">
           <li>
@@ -551,30 +585,34 @@ export function SuriIntegrationSettingsPanel() {
           <li>
             Em <strong>“Caminho do telefone no JSON”</strong>, informe{' '}
             <code className="font-mono text-[11px] bg-muted px-1 rounded">phone</code> — o portal
-            envia o telefone em vários caminhos do JSON, incluindo{' '}
+            envia o telefone em múltiplos caminhos do JSON, incluindo{' '}
             <code className="font-mono text-[11px] bg-muted px-1 rounded">phone</code> na raiz.
           </li>
           <li>
-            Copie a <strong>URL completa</strong> que a Suri gera para o webhook (ela já contém o
-            tipo/canal corretos) e cole no campo abaixo. Depois clique em <strong>Salvar</strong>.
+            Copie a <strong>URL completa</strong> gerada pela Suri (ex.:{' '}
+            <code>https://cb11960664.api.suri.ai/flow/hook?type=1000...</code>) e cole no campo
+            abaixo. Em seguida, clique em <strong>Salvar</strong> e depois em{' '}
+            <strong>Testar conexão</strong>.
           </li>
         </ol>
 
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-            <LinkIcon className="h-3.5 w-3.5 text-emerald-600" />
+            <LinkIcon className="h-3.5 w-3.5 text-violet-600" />
             URL do Webhook Customizado (gerada pelo portal da Suri)
           </label>
           <Input
             value={customWebhookUrl}
             onChange={(e) => setCustomWebhookUrl(e.target.value)}
-            placeholder="Cole aqui a URL completa gerada pela Suri (ex.: https://.../flow/hook?type=XXXX...)"
-            className="rounded-2xl text-xs font-mono"
+            placeholder="Cole aqui a URL do fluxo gerada pela Suri (ex.: https://cb11960664.api.suri.ai/flow/hook?type=...)"
+            className="rounded-2xl text-xs font-mono bg-muted/20"
           />
           <span className="text-[11px] text-muted-foreground block">
-            {savedCustomWebhookUrl
-              ? '✅ URL salva — o portal vai usar esta URL inteira para disparar mensagens.'
-              : 'Sem esta URL, o disparo de mensagens cai no fallback padrão e pode falhar com o erro “stringToEscape”.'}
+            {savedCustomWebhookUrl &&
+            savedCustomWebhookUrl !== 'https://cb11960664.api.suri.ai/' &&
+            savedCustomWebhookUrl !== 'https://cb11960664.api.suri.ai'
+              ? '✅ URL configurada e salva em extra_config.custom_webhook_url — o portal dispara as mensagens diretamente para este fluxo.'
+              : 'Crie um Webhook Customizado no portal da Suri (Fluxos → Webhooks) e cole a URL do fluxo aqui.'}
           </span>
         </div>
       </div>

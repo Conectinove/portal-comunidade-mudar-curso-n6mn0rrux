@@ -21,6 +21,7 @@ import {
   MessageSquareText,
   Moon,
   Plus,
+  Search,
   UserPlus,
   Settings,
   Share2,
@@ -44,6 +45,7 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-d
 import { NewsletterBand } from '@/components/common/NewsletterBand'
 import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
 import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
+import { CommandPalette } from '@/components/common/CommandPalette'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -127,8 +129,22 @@ export default function Layout() {
   })
   const [menuLayout, setMenuLayout] = useState<MenuLayoutPreference>(getStoredMenuLayout)
   const [convidarModalOpen, setConvidarModalOpen] = useState(false)
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [fabOpen, setFabOpen] = useState(false)
+
+  // Ouvinte global para o atalho Ctrl+K / Cmd+K
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandPaletteOpen((prev) => !prev)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
   useEffect(() => {
     const handler = () => {
@@ -410,6 +426,21 @@ export default function Layout() {
           </nav>
 
           <div className="header-actions">
+            {/* Botão de Busca / Paleta de Comandos (Ctrl+K) */}
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-violet-50 dark:bg-white/5 border border-violet-200/70 dark:border-violet-900/40 text-xs font-bold text-muted-foreground hover:text-foreground hover:border-violet-400 transition shadow-2xs"
+              title="Abrir busca e comandos (Ctrl+K)"
+              aria-label="Abrir busca e comandos (Ctrl+K)"
+            >
+              <Search className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+              <span className="hidden sm:inline text-[11px] font-semibold">Buscar...</span>
+              <kbd className="hidden md:inline-flex items-center px-1.5 py-0.2 rounded bg-white dark:bg-zinc-900 border border-violet-200 dark:border-violet-800 text-[10px] font-mono font-bold text-violet-700 dark:text-violet-300">
+                ⌘K
+              </kbd>
+            </button>
+
             {/* Botão PWA no Header */}
             <PwaInstallButton variant="header" />
 
@@ -889,6 +920,14 @@ export default function Layout() {
 
       {/* Popup de Captura / Exit Intent para Visitantes nas Rotas Configuradas */}
       <ExitIntentPopup />
+
+      {/* Paleta de Comandos Global (Ctrl+K / Cmd+K) */}
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        toggleTheme={() => setDark((prev) => !prev)}
+        isDark={dark}
+      />
 
       <footer className="mx-auto w-full max-w-[1500px] border-t border-violet-100 dark:border-[#2e285d] px-4 sm:px-6 py-6 text-xs text-muted-foreground">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">

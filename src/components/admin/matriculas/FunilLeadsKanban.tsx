@@ -16,6 +16,10 @@ import {
   UserCheck,
   Building,
   GraduationCap,
+  TrendingUp,
+  Percent,
+  Clock,
+  PieChart,
 } from 'lucide-react'
 import { Surface, EmptyState } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
@@ -330,6 +334,55 @@ export function FunilLeadsKanban({
     return counts
   }, [filteredLeads])
 
+  // Métricas Consolidadas do Funil (respeitando filtros ativos)
+  const funilMetrics = useMemo(() => {
+    const totalLeads = filteredLeads.length
+    const matriculados = stageStats.matriculado.count
+    const taxaConversao = totalLeads > 0 ? (matriculados / totalLeads) * 100 : 0
+
+    // Valor total em negociação (soma dos R$ dos estágios proposta + negociação)
+    const valorEmNegociacao = stageStats.proposta.totalValor + stageStats.negociacao.totalValor
+
+    // Ticket médio das matrículas (valor total dos matriculados / quantidade de matriculados)
+    const totalValorMatriculados = stageStats.matriculado.totalValor
+    const ticketMedio = matriculados > 0 ? totalValorMatriculados / matriculados : 0
+
+    // Tempo médio no funil (dias): do created até a última movimentação (updated) se houver, ou até agora
+    let somaDiasNoFunil = 0
+    const now = Date.now()
+    for (const lead of filteredLeads) {
+      const tCreated = lead.created ? new Date(lead.created).getTime() : now
+      const tEnd = lead.updated ? new Date(lead.updated).getTime() : now
+      const diffDias = Math.max(0, (tEnd - tCreated) / (1000 * 60 * 60 * 24))
+      somaDiasNoFunil += diffDias
+    }
+    const tempoMedioDias = totalLeads > 0 ? somaDiasNoFunil / totalLeads : 0
+
+    // Leads por origem (contagem e percentual para mini visualização de chips/barras)
+    const porOrigemMap: Record<string, number> = {}
+    for (const lead of filteredLeads) {
+      const orig = (lead.origem_canal || 'Outro').trim() || 'Outro'
+      porOrigemMap[orig] = (porOrigemMap[orig] || 0) + 1
+    }
+    const leadsPorOrigem = Object.entries(porOrigemMap)
+      .map(([canal, count]) => ({
+        canal,
+        count,
+        percent: totalLeads > 0 ? Math.round((count / totalLeads) * 100) : 0,
+      }))
+      .sort((a, b) => b.count - a.count)
+
+    return {
+      totalLeads,
+      matriculados,
+      taxaConversao,
+      valorEmNegociacao,
+      ticketMedio,
+      tempoMedioDias,
+      leadsPorOrigem,
+    }
+  }, [filteredLeads, stageStats])
+
   // Totalizadores gerais
   const totalValorFiltrado = useMemo(() => {
     return filteredLeads.reduce((acc, curr) => acc + (Number(curr.valor_estimado) || 497), 0)
@@ -418,6 +471,112 @@ export function FunilLeadsKanban({
           </div>
         </div>
       )}
+
+      {/* ============================================================== */}
+      {/* 1.5 LINHA DE MÉTRICAS CONSOLIDADAS DO FUNIL DE LEADS           */}
+      {/* ============================================================== */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {/* Total de Leads */}
+        <Surface className="p-3.5 rounded-3xl bg-white/90 dark:bg-card/90 border-violet-100 dark:border-violet-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-muted-foreground mb-1">
+            <span className="text-[11px] font-bold">Total de Leads</span>
+            <Users className="h-4 w-4 text-violet-600" />
+          </div>
+          <div>
+            <div className="text-xl font-black text-foreground">{funilMetrics.totalLeads}</div>
+            <span className="text-[10px] text-muted-foreground font-semibold">no filtro ativo</span>
+          </div>
+        </Surface>
+
+        {/* Taxa de Conversão Geral */}
+        <Surface className="p-3.5 rounded-3xl bg-white/90 dark:bg-card/90 border-violet-100 dark:border-violet-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-muted-foreground mb-1">
+            <span className="text-[11px] font-bold">Taxa Conversão</span>
+            <Percent className="h-4 w-4 text-emerald-600" />
+          </div>
+          <div>
+            <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+              {funilMetrics.taxaConversao.toFixed(1)}%
+            </div>
+            <span className="text-[10px] text-muted-foreground font-semibold">
+              {funilMetrics.matriculados} matriculado(s)
+            </span>
+          </div>
+        </Surface>
+
+        {/* Valor em Negociação */}
+        <Surface className="p-3.5 rounded-3xl bg-white/90 dark:bg-card/90 border-violet-100 dark:border-violet-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-muted-foreground mb-1">
+            <span className="text-[11px] font-bold">Em Negociação</span>
+            <DollarSign className="h-4 w-4 text-amber-500" />
+          </div>
+          <div>
+            <div className="text-xl font-black text-amber-600 dark:text-amber-400">
+              R${' '}
+              {funilMetrics.valorEmNegociacao.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}
+            </div>
+            <span className="text-[10px] text-muted-foreground font-semibold">
+              proposta + negociacao
+            </span>
+          </div>
+        </Surface>
+
+        {/* Ticket Médio */}
+        <Surface className="p-3.5 rounded-3xl bg-white/90 dark:bg-card/90 border-violet-100 dark:border-violet-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-muted-foreground mb-1">
+            <span className="text-[11px] font-bold">Ticket Médio</span>
+            <TrendingUp className="h-4 w-4 text-indigo-600" />
+          </div>
+          <div>
+            <div className="text-xl font-black text-indigo-600 dark:text-indigo-400">
+              R$ {funilMetrics.ticketMedio.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}
+            </div>
+            <span className="text-[10px] text-muted-foreground font-semibold">por matrícula</span>
+          </div>
+        </Surface>
+
+        {/* Tempo Médio no Funil */}
+        <Surface className="p-3.5 rounded-3xl bg-white/90 dark:bg-card/90 border-violet-100 dark:border-violet-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-muted-foreground mb-1">
+            <span className="text-[11px] font-bold">Tempo Médio</span>
+            <Clock className="h-4 w-4 text-blue-500" />
+          </div>
+          <div>
+            <div className="text-xl font-black text-blue-600 dark:text-blue-400">
+              {funilMetrics.tempoMedioDias < 1
+                ? `${Math.round(funilMetrics.tempoMedioDias * 24)}h`
+                : `${funilMetrics.tempoMedioDias.toFixed(1)}d`}
+            </div>
+            <span className="text-[10px] text-muted-foreground font-semibold">no pipeline</span>
+          </div>
+        </Surface>
+
+        {/* Leads por Origem (Mini Chips / Barras) */}
+        <Surface className="p-3.5 rounded-3xl bg-white/90 dark:bg-card/90 border-violet-100 dark:border-violet-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-muted-foreground mb-1">
+            <span className="text-[11px] font-bold">Por Origem</span>
+            <PieChart className="h-4 w-4 text-violet-600" />
+          </div>
+          <div className="space-y-1 overflow-y-auto max-h-[46px] pr-0.5">
+            {funilMetrics.leadsPorOrigem.slice(0, 3).map((item) => (
+              <div key={item.canal} className="flex items-center justify-between text-[10px]">
+                <span
+                  className="truncate max-w-[85px] font-semibold text-muted-foreground"
+                  title={item.canal}
+                >
+                  {item.canal}
+                </span>
+                <span className="font-bold text-foreground">
+                  {item.count} <small className="text-muted-foreground">({item.percent}%)</small>
+                </span>
+              </div>
+            ))}
+            {funilMetrics.leadsPorOrigem.length === 0 && (
+              <span className="text-[10px] text-muted-foreground italic">Sem registros</span>
+            )}
+          </div>
+        </Surface>
+      </div>
 
       {/* ============================================================== */}
       {/* 2. BARRA DE FILTROS ACIMA DO FUNIL / KANBAN                   */}

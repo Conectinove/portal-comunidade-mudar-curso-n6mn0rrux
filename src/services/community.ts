@@ -956,6 +956,7 @@ export async function saveSuriSettings(payload: {
 export async function testSuriConnection(payload?: {
   token?: string
   endpoint?: string
+  custom_webhook_url?: string
 }): Promise<SuriTestConnectionResponse> {
   return apiPost<SuriTestConnectionResponse>('/backend/v1/suri/test', payload || {})
 }

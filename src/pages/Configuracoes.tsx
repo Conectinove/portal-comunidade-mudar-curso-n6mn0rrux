@@ -948,23 +948,23 @@ export default function Configuracoes() {
               </div>
             </div>
           </Surface>
-          {user?.role === 'admin' && (
+          {(user?.role === 'admin_master' || user?.role === 'admin') && (
             <Surface
               id="suri-whatsapp"
-              className="settings-card settings-wide border-emerald-500/30"
+              className="settings-card settings-wide border-violet-500/30"
             >
               <div className="settings-title">
-                <PlugZap className="text-emerald-600" />
+                <PlugZap className="text-violet-600" />
                 <div>
                   <h2 className="flex items-center gap-2">
-                    Suri AI — Gateway WhatsApp
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      Oficial
+                    WhatsApp via Suri (Integração Oficial)
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
+                      Admin Master
                     </span>
                   </h2>
                   <p>
-                    Configurações do canal Cloud API da Suri AI (cb11960664) e webhook de
-                    sincronização.
+                    Painel de integração WhatsApp via Webhook Customizado da Suri AI e webhook
+                    bidirecional.
                   </p>
                 </div>
               </div>

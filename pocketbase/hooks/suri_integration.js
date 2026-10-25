@@ -361,8 +361,109 @@ routerAdd(
       })
     }
 
-    // Testa listagem de atendentes ou departamentos conforme documentação oficial:
-    // GET CHATBOT-URL/api/attendants ou GET CHATBOT-URL/api/departments
+    // Se foi passado custom_webhook_url (ou existe salvo no banco), o teste de conexão testa
+    // prioritariamente o disparo do webhook customizado do fluxo da Suri (ping de teste).
+    let testCustomWebhookUrl = String(body.custom_webhook_url || '').trim()
+    if (!testCustomWebhookUrl) {
+      try {
+        const rRec = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+        if (rRec) {
+          const extra = JSON.parse(rRec.getString('extra_config') || '{}') || {}
+          if (extra.custom_webhook_url)
+            testCustomWebhookUrl = String(extra.custom_webhook_url).trim()
+        }
+      } catch (_) {}
+    }
+
+    const isCustomWebhookConfigured = Boolean(
+      testCustomWebhookUrl &&
+      testCustomWebhookUrl.startsWith('http') &&
+      (testCustomWebhookUrl.includes('/flow/') ||
+        testCustomWebhookUrl.includes('hook') ||
+        testCustomWebhookUrl.includes('webhook') ||
+        testCustomWebhookUrl.includes('?type=') ||
+        testCustomWebhookUrl.includes('api.suri.ai/flow')),
+    )
+
+    if (isCustomWebhookConfigured) {
+      // Dispara ping de teste pelo Webhook Customizado do fluxo da Suri
+      try {
+        const pingPhone = '556992680811'
+        const pingPayload = {
+          ping: true,
+          event: 'connection_test',
+          phone: pingPhone,
+          telefone: pingPhone,
+          whatsapp: pingPhone,
+          number: pingPhone,
+          name: 'Teste de Conexão Portal',
+          nome: 'Teste de Conexão Portal',
+          message: 'Ping de teste de conexão do Portal MudarCurso via Suri AI.',
+          mensagem: 'Ping de teste de conexão do Portal MudarCurso via Suri AI.',
+          text: 'Ping de teste de conexão do Portal MudarCurso via Suri AI.',
+          data: {
+            customer: { phone: pingPhone, name: 'Teste de Conexão Portal' },
+            phone: pingPhone,
+          },
+          customer: { phone: pingPhone, name: 'Teste de Conexão Portal' },
+        }
+
+        const resWeb = $http.send({
+          url: testCustomWebhookUrl,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(pingPayload),
+          timeout: 15,
+        })
+
+        let webData = null
+        try {
+          webData = resWeb.json
+        } catch (_) {
+          webData = { body: resWeb.body }
+        }
+
+        if (resWeb.statusCode >= 200 && resWeb.statusCode < 300) {
+          return e.json(200, {
+            success: true,
+            status_code: resWeb.statusCode,
+            message:
+              'Webhook Customizado da Suri conectado e respondendo com sucesso! (HTTP ' +
+              resWeb.statusCode +
+              ')',
+            endpoint_tested: testCustomWebhookUrl,
+            data: webData,
+          })
+        } else {
+          const bodyStr = JSON.stringify(webData || '')
+          let humanMsg =
+            'O Webhook Customizado da Suri respondeu com código HTTP ' + resWeb.statusCode + '.'
+          if (bodyStr.includes('stringToEscape')) {
+            humanMsg =
+              'A Suri recebeu a requisição, mas o fluxo exige configurar o "Caminho do telefone no JSON" (use "phone" ou "data.customer.phone") no portal da Suri.'
+          }
+          return e.json(200, {
+            success: false,
+            status_code: resWeb.statusCode,
+            message: humanMsg,
+            endpoint_tested: testCustomWebhookUrl,
+            data: webData,
+          })
+        }
+      } catch (pingErr) {
+        return e.json(200, {
+          success: false,
+          status_code: 500,
+          message: 'Falha ao contatar a URL do Webhook Customizado: ' + String(pingErr),
+          endpoint_tested: testCustomWebhookUrl,
+        })
+      }
+    }
+
+    // Se o Webhook Customizado ainda não está configurado, valida a API base com as credenciais
     const targetUrl = testEndpoint + '/api/attendants'
     try {
       const res = $http.send({
@@ -386,7 +487,8 @@ routerAdd(
         return e.json(200, {
           success: true,
           status_code: res.statusCode,
-          message: 'Conexão com a Suri AI estabelecida com sucesso! API autenticada.',
+          message:
+            'API Suri autenticada com sucesso! Para disparos de mensagem, configure a URL do Webhook Customizado do fluxo.',
           endpoint_tested: targetUrl,
           data: resData,
         })
@@ -423,7 +525,8 @@ routerAdd(
             return e.json(200, {
               success: true,
               status_code: resDep.statusCode,
-              message: 'Conexão com a Suri AI estabelecida com sucesso! (via /api/departments)',
+              message:
+                'Conexão com a Suri AI estabelecida com sucesso! (via /api/departments). Configure o Webhook Customizado para envio de mensagens.',
               endpoint_tested: testEndpoint + '/api/departments',
               data: depData,
             })
@@ -562,79 +665,22 @@ routerAdd(
       return 'Código HTTP ' + status + ': ' + strData.slice(0, 160)
     }
 
-    // ETAPA 1: Obter ou criar contato (POST /api/contacts)
-    try {
-      const contactUrl = endpoint + '/api/contacts'
-      const contactHeaders = {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: 'Bearer ' + cleanToken,
-      }
-      const contactPayload = {
-        name: contactName,
-        phone: cleanPhone,
-        channelId: channelId,
-        channelType: 1,
-      }
+    // O envio real na Suri AI só funciona via "Webhook Customizado" (Fluxos → Webhooks).
+    // Endpoints legados (/api/v1/messages, /api/messages, POST /api/contacts para envio) não funcionam.
+    // O disparo prioritário e oficial utiliza a URL do Webhook Customizado do fluxo (POST com payload: número, texto, nome).
+    const isFullCustomWebhookUrl = Boolean(
+      customWebhookUrl &&
+      customWebhookUrl.startsWith('http') &&
+      (customWebhookUrl.includes('/flow/') ||
+        customWebhookUrl.includes('hook') ||
+        customWebhookUrl.includes('webhook') ||
+        customWebhookUrl.includes('?type=') ||
+        customWebhookUrl.includes('api.suri.ai/flow')),
+    )
 
-      const cRes = $http.send({
-        url: contactUrl,
-        method: 'POST',
-        headers: contactHeaders,
-        body: JSON.stringify(contactPayload),
-        timeout: 15,
-      })
-
-      const cData = parseResponse(cRes)
-      stepsLog.push({ step: 'import_contact', status: cRes.statusCode, data: cData })
-
-      if (cRes.statusCode >= 200 && cRes.statusCode < 300) {
-        if (cData && typeof cData === 'string') {
-          contactId = cData
-        } else if (cData && cData.data) {
-          contactId = typeof cData.data === 'string' ? cData.data : cData.data.id || cData.data.Id
-        } else if (cData && cData.id) {
-          contactId = cData.id
-        }
-      }
-    } catch (cErr) {
-      stepsLog.push({ step: 'import_contact', error: String(cErr) })
-    }
-
-    // Se não obteve contactId pela criação, tenta listar o contato por telefone
-    if (!contactId) {
-      try {
-        const queryUrl = endpoint + '/api/contacts?phone=' + cleanPhone
-        const qRes = $http.send({
-          url: queryUrl,
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            Authorization: 'Bearer ' + cleanToken,
-          },
-          timeout: 15,
-        })
-        const qData = parseResponse(qRes)
-        stepsLog.push({ step: 'get_contact_by_phone', status: qRes.statusCode, data: qData })
-        if (qRes.statusCode >= 200 && qRes.statusCode < 300 && qData) {
-          const list = Array.isArray(qData) ? qData : qData.data
-          if (Array.isArray(list) && list.length > 0) {
-            contactId = list[0].id || list[0].Id
-          }
-        }
-      } catch (qErr) {
-        stepsLog.push({ step: 'get_contact_by_phone', error: String(qErr) })
-      }
-    }
-
-    // ETAPA 2: Disparo de Mensagem Direta
     const sendAttempts = []
 
-    // PRIORIDADE 0 — URL do Webhook Customizado gerada pelo portal da Suri
-    // (Fluxos → Webhooks → Customizado). A Suri valida o telefone no "Caminho do
-    // telefone no JSON" configurado no portal; enviamos o telefone em TODOS os
-    // caminhos plausíveis simultaneamente + nome e texto da mensagem.
-    if (customWebhookUrl) {
+    if (isFullCustomWebhookUrl) {
       sendAttempts.push({
         name: 'custom_webhook',
         url: customWebhookUrl,
@@ -656,50 +702,31 @@ routerAdd(
           customer: { phone: cleanPhone, name: contactName },
         },
       })
-    }
-
-    if (contactId) {
-      // API oficial "Enviar mensagem" (por contactId): texto, mídia ou template.
+    } else {
+      // Se não há URL de webhook customizado salva (ou tem só a base URL sem path de webhook),
+      // tenta disparar para o /flow/hook estruturado da Suri com channelId
       sendAttempts.push({
-        name: 'contacts_contactId_message',
-        url: endpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/message',
-        body: { type: 'text', text: messageText },
-      })
-      sendAttempts.push({
-        name: 'messages_api',
-        url: endpoint + '/api/messages',
-        body: { contactId: contactId, type: 'text', text: messageText },
-      })
-      sendAttempts.push({
-        name: 'contacts_contactId_text',
-        url: endpoint + '/api/contacts/' + encodeURIComponent(contactId) + '/text',
-        body: { text: messageText },
-      })
-    }
-
-    // Fallback: Gatilho de fluxo conversacional /flow/hook da Suri
-    // (webhook Customizado criado no portal — telefone em todos os caminhos plausíveis)
-    sendAttempts.push({
-      name: 'flow_hook_structured',
-      url: endpoint + '/flow/hook?type=1000&channelId=' + encodeURIComponent(channelId),
-      noAuth: true,
-      body: {
-        phone: cleanPhone,
-        telefone: cleanPhone,
-        whatsapp: cleanPhone,
-        number: cleanPhone,
-        name: contactName,
-        nome: contactName,
-        message: messageText,
-        mensagem: messageText,
-        text: messageText,
-        data: {
-          customer: { phone: cleanPhone, name: contactName },
+        name: 'flow_hook_structured',
+        url: endpoint + '/flow/hook?type=1000&channelId=' + encodeURIComponent(channelId),
+        noAuth: true,
+        body: {
           phone: cleanPhone,
+          telefone: cleanPhone,
+          whatsapp: cleanPhone,
+          number: cleanPhone,
+          name: contactName,
+          nome: contactName,
+          message: messageText,
+          mensagem: messageText,
+          text: messageText,
+          data: {
+            customer: { phone: cleanPhone, name: contactName },
+            phone: cleanPhone,
+          },
+          customer: { phone: cleanPhone, name: contactName },
         },
-        customer: { phone: cleanPhone, name: contactName },
-      },
-    })
+      })
+    }
 
     for (const attempt of sendAttempts) {
       usedUrl = attempt.url
