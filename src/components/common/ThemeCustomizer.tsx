@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 interface ThemeCustomizerProps {
   className?: string
   align?: 'start' | 'center' | 'end'
-  variant?: 'button' | 'dropdown' | 'inline'
+  variant?: 'button' | 'dropdown' | 'inline' | 'menu-item'
 }
 
 export const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({
@@ -131,10 +131,39 @@ export const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({
     )
   }
 
+  if (variant === 'menu-item') {
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className={cn('popover-menu-item justify-between w-full text-left', className)}
+            aria-label="Personalizar aparência e tema"
+          >
+            <span className="flex items-center gap-2">
+              <Palette className="h-4 w-4 text-violet-500" />
+              <span>Aparência & Tema</span>
+            </span>
+            <span className="text-[10px] font-bold text-violet-700 dark:text-violet-300 bg-violet-100/70 dark:bg-violet-900/60 px-2 py-0.5 rounded-full">
+              {currentModeLabel}
+            </span>
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align={align}
+          className="w-[280px] sm:w-[310px] p-0 rounded-2xl border-violet-100 dark:border-violet-900 shadow-xl overflow-hidden bg-card text-card-foreground z-50"
+        >
+          {content}
+        </PopoverContent>
+      </Popover>
+    )
+  }
+
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
+          type="button"
           className={cn('theme-button hidden xs:inline-flex', className)}
           aria-label="Abrir opções de tema e cor"
           title={`Tema: ${currentModeLabel} · Clique para opções`}
@@ -145,7 +174,7 @@ export const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({
       </PopoverTrigger>
       <PopoverContent
         align={align}
-        className="w-[280px] sm:w-[310px] p-0 rounded-2xl border-violet-100 dark:border-violet-900 shadow-xl overflow-hidden bg-card text-card-foreground"
+        className="w-[280px] sm:w-[310px] p-0 rounded-2xl border-violet-100 dark:border-violet-900 shadow-xl overflow-hidden bg-card text-card-foreground z-50"
       >
         {content}
       </PopoverContent>

@@ -30,6 +30,7 @@ import { AdvancedIntegrationsSection } from '@/components/community/AdvancedInte
 import { MemberAvatar } from '@/components/community/CommunityUI'
 import { SuriIntegrationSettingsPanel } from '@/components/admin/SuriIntegrationSettingsPanel'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
+import { ThemeCustomizer } from '@/components/common/ThemeCustomizer'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -790,6 +791,27 @@ export default function Configuracoes() {
                   </Button>
                 </div>
               </div>
+            </div>
+          </Surface>
+
+          {/* SEÇÃO PRINCIPAL DE TEMA & APARÊNCIA */}
+          <Surface
+            id="aparencia-tema"
+            className="settings-card settings-wide border-violet-200/80 dark:border-violet-800/60 shadow-md"
+          >
+            <div className="settings-title">
+              <Palette className="text-[#6B03ED] dark:text-violet-400" />
+              <div>
+                <h2>Aparência & Tema do Portal</h2>
+                <p>
+                  Escolha entre os modos Claro, Escuro ou Sistema (sincronizado automaticamente com
+                  o seu dispositivo) e selecione a cor de destaque da sua experiência.
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <ThemeCustomizer variant="inline" />
             </div>
           </Surface>
 

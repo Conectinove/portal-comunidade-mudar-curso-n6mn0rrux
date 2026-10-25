@@ -1,49 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
-  <defs>
-    <filter id="neonFaviconGlow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="1.2" result="blur" />
-      <feMerge>
-        <feMergeNode in="blur" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
-    <linearGradient id="favArrowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#A855F7" />
-      <stop offset="50%" stop-color="#7C3AED" />
-      <stop offset="100%" stop-color="#4F46E5" />
-    </linearGradient>
-  </defs>
+  <!-- Nova Logo Oficial MudarCurso 2026: quadrado violeta arredondado + "M" branco + ciclo de comunidade -->
+  <rect width="64" height="64" rx="15" fill="#6B03ED" />
 
-  <!-- Fundo escuro oficial #0F0B1F com cantos ligeiramente arredondados (squircle moderno) -->
-  <rect width="64" height="64" rx="16" fill="#0F0B1F" />
-  <!-- Borda sutil de profundidade -->
-  <rect width="64" height="64" rx="16" stroke="#312E81" stroke-width="1" />
-
-  <!-- Símbolo: Seta chevron neon para a direita -->
+  <!-- Letra M da marca (traço branco arredondado) -->
   <path
-    d="M 17 9 L 34 9 L 53 32 L 34 55 L 17 55 L 36 32 Z"
-    fill="url(#favArrowGrad)"
-    filter="url(#neonFaviconGlow)"
-    stroke="#C4B5FD"
-    stroke-width="1.2"
+    d="M 15 47 L 15 20 L 32 38 L 49 20 L 49 47"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="11"
+    stroke-linecap="round"
     stroke-linejoin="round"
   />
 
-  <!-- Círculo com comunidade humana -->
-  <g transform="translate(23, 32)">
-    <!-- Círculo neon externo #0F0B1F -->
-    <circle cx="0" cy="0" r="13.5" fill="#0F0B1F" stroke="#C4B5FD" stroke-width="2" />
-    
-    <!-- Pessoa central (branca) -->
-    <circle cx="0" cy="-3.5" r="3.2" fill="#FFFFFF" />
-    <path d="M -5.2 6.5 C -5.2 3.2 -2.6 1.8 0 1.8 C 2.6 1.8 5.2 3.2 5.2 6.5 Z" fill="#FFFFFF" />
-
-    <!-- Pessoa esquerda (lilás claro) -->
-    <circle cx="-6.2" cy="-1.5" r="2.2" fill="#C4B5FD" />
-    <path d="M -9.5 6 C -9.5 4 -7.8 2.8 -6.2 2.8 C -5 2.8 -4 3.4 -3.4 4.4 C -4.2 5 -4.8 5.8 -5 6.8 Z" fill="#C4B5FD" />
-
-    <!-- Pessoa direita (lilás claro) -->
-    <circle cx="6.2" cy="-1.5" r="2.2" fill="#C4B5FD" />
-    <path d="M 9.5 6 C 9.5 4 7.8 2.8 6.2 2.8 C 5 2.8 4 3.4 3.4 4.4 C 4.2 5 4.8 5.8 5 6.8 Z" fill="#C4B5FD" />
+  <!-- Ciclo de comunidade (seta circular + 3 pessoas) no canto inferior direito -->
+  <g>
+    <circle cx="47" cy="46" r="10" fill="#6B03ED" stroke="#FFFFFF" stroke-width="2.6" />
+    <circle cx="47" cy="46" r="5.6" fill="none" stroke="#FFFFFF" stroke-width="1.6" />
+    <circle cx="44.8" cy="46.2" r="1.4" fill="#FFFFFF" />
+    <circle cx="47" cy="44.4" r="1.4" fill="#FFFFFF" />
+    <circle cx="49.2" cy="46.2" r="1.4" fill="#FFFFFF" />
   </g>
 </svg>

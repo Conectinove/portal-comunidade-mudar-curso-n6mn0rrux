@@ -22,6 +22,7 @@ import {
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { BrandLogo } from '@/components/common/BrandLogo'
 import {
   getHomePageSections,
   getHomePageSeo,
@@ -114,18 +115,11 @@ export default function HomePublica() {
       {/* 1. Header do Portal Oficial */}
       <header className="sticky top-0 z-50 border-b border-violet-100/80 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link to="/" className="flex items-center gap-2 group">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 via-purple-600 to-fuchsia-500 text-white shadow-md shadow-violet-500/20 group-hover:scale-105 transition-transform">
-              <Compass className="h-6 w-6" />
-            </div>
-            <div>
-              <span className="text-lg font-black tracking-tight text-violet-950">
-                Mudar<span className="text-violet-600">Curso</span>
-              </span>
-              <span className="block text-[10px] font-bold text-muted-foreground -mt-1 tracking-wide">
-                SERPRÓ · Turmas ao Vivo & Práticas
-              </span>
-            </div>
+          <Link to="/" className="flex items-center gap-2.5 group">
+            <BrandLogo variant="responsive" size="md" interactive={true} />
+            <span className="hidden lg:block text-[10px] font-bold text-muted-foreground -mt-4 tracking-wide border-l pl-2.5">
+              SERPRÓ · Turmas ao Vivo & Práticas
+            </span>
           </Link>
 
           {/* Links Centrais */}
@@ -326,9 +320,7 @@ export default function HomePublica() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2 space-y-3">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600 text-white font-black text-sm">
-                MC
-              </div>
+              <BrandLogo variant="square" size="sm" interactive={true} href="/" />
               <span className="text-base font-black text-violet-950">MudarCurso</span>
             </div>
             <p className="text-xs leading-relaxed max-w-sm text-slate-600">

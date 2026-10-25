@@ -55,6 +55,8 @@ import { RoleBadge } from '@/components/common/RoleBadge'
 import { getUserPermissions } from '@/lib/roles'
 import { useRealtime } from '@/hooks/use-realtime'
 import { ConvidarAmigosModal } from '@/components/community/ConvidarAmigosModal'
+import { ThemeCustomizer } from '@/components/common/ThemeCustomizer'
+import { usePortalTheme } from '@/contexts/ThemeContext'
 import {
   getPushPermission,
   requestPushPermission,
@@ -122,11 +124,7 @@ export default function Layout() {
   const { user, loading, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const [dark, setDark] = useState(() => {
-    const stored = localStorage.getItem('comunidade-tema')
-    // Padrão branco (modo claro) caso o usuário não tenha preferência explicitamente salva
-    return stored ? stored === 'dark' : false
-  })
+  const { isDark: dark, toggleTheme } = usePortalTheme()
   const [menuLayout, setMenuLayout] = useState<MenuLayoutPreference>(getStoredMenuLayout)
   const [convidarModalOpen, setConvidarModalOpen] = useState(false)
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
@@ -153,12 +151,6 @@ export default function Layout() {
     window.addEventListener('storage', handler)
     return () => window.removeEventListener('storage', handler)
   }, [])
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-    localStorage.setItem('comunidade-tema', dark ? 'dark' : 'light')
-    window.dispatchEvent(new CustomEvent('portalThemeChanged', { detail: { darkMode: dark } }))
-  }, [dark])
 
   useEffect(() => {
     if (!user) return
@@ -447,16 +439,8 @@ export default function Layout() {
             {/* Controle de Acessibilidade (Cores + Fonte) */}
             <AccessibilityQuickControl />
 
-            <button
-              className="theme-button hidden xs:inline-flex"
-              onClick={() => setDark((value) => !value)}
-              aria-label="Alternar Tema"
-            >
-              <span className="relative h-4 w-4">
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </span>
-              <span className="hidden xl:inline">Alternar Tema</span>
-            </button>
+            {/* Customizador de Tema Completo (Modo Claro/Escuro/Sistema + Cores) */}
+            <ThemeCustomizer align="end" variant="button" />
 
             {user && (
               <Popover>
@@ -688,6 +672,7 @@ export default function Layout() {
                     <div className="px-2 py-1.5 my-1 border-t border-b border-violet-100 dark:border-violet-900/60">
                       <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
                     </div>
+                    <ThemeCustomizer variant="menu-item" align="end" />
                     <Link className="popover-menu-item" to="/comunidade/configuracoes">
                       <Settings />
                       Configurações
@@ -925,7 +910,7 @@ export default function Layout() {
       <CommandPalette
         open={commandPaletteOpen}
         onOpenChange={setCommandPaletteOpen}
-        toggleTheme={() => setDark((prev) => !prev)}
+        toggleTheme={toggleTheme}
         isDark={dark}
       />
 
@@ -1134,6 +1119,9 @@ export default function Layout() {
                 <ShieldCheck />
                 Minha Conta
               </Link>
+              <div className="col-span-2 my-1 border-t border-violet-100/60 dark:border-violet-900/40 pt-2">
+                <ThemeCustomizer variant="inline" />
+              </div>
               <Link className="sheet-nav-item" to="/comunidade/configuracoes">
                 <Settings />
                 Configurações

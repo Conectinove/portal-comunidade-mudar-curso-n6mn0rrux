@@ -7,6 +7,7 @@ import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import Layout from '@/components/Layout'
 import { AuthProvider } from '@/contexts/AuthContext'
+import { ThemeProvider } from '@/contexts/ThemeContext'
 import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/lib/lazyWithRetry'
 import Login from '@/pages/Login'
@@ -192,119 +193,121 @@ export default function App() {
     <BrowserRouter>
       <RouteTitleManager />
       <TooltipProvider>
-        <AuthProvider>
-          <Toaster />
-          <Sonner position="bottom-right" richColors closeButton />
-          <Suspense
-            fallback={
-              <div className="flex min-h-screen items-center justify-center bg-background text-sm font-bold text-muted-foreground">
-                Carregando...
-              </div>
-            }
-          >
-            <Routes>
-              <Route path="/login" element={<Login />} />
-              <Route path="/validar/:codigo" element={<ValidarCertificado />} />
-              <Route path="/validar" element={<ValidarCertificado />} />
-              <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
-              <Route path="/contrato/validar/:codigo" element={<ValidarContratoPublico />} />
-              <Route path="/validar-contrato/:codigo" element={<ValidarContratoPublico />} />
-              <Route path="/contrato/assinar/:token" element={<AssinarContratoPublico />} />
-              <Route path="/assinar-contrato/:token" element={<AssinarContratoPublico />} />
-              {/* Rotas autenticadas do Portal do Aluno */}
-              <Route path="/aluno" element={<StudentPortal />} />
-              <Route path="/aluno/onboarding" element={<StudentOnboarding />} />
-              <Route path="/aluno/playbook" element={<StudentPlaybook />} />
-              <Route path="/sala-do-aluno" element={<Navigate to="/aluno" replace />} />
-              <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
-              <Route path="/catalogo" element={<Catalogo />} />
-              <Route path="/curso/serpro" element={<CursoSerpro />} />
-              <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
-              <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
-              <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
-              <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
-              <Route path="/lp/:slug" element={<LandingPagePublicView />} />
-              <Route path="/sitemap" element={<SitemapRedirect />} />
-              <Route path="/sitemap.xml" element={<SitemapRedirect />} />
-              <Route path="/robots" element={<RobotsTxtView />} />
-              <Route path="/robots.txt" element={<RobotsTxtView />} />
-              <Route path="/pesquisa/:id" element={<PesquisaPublicaView />} />
-              <Route path="/p/:slug" element={<PostPublicView />} />
-              <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
-              <Route path="/typing-lab" element={<TypingLabPage />} />
-              <Route path="/series" element={<SeriesPublicView />} />
-              <Route path="/blog/series" element={<SeriesPublicView />} />
-              <Route path="/comunidade/series" element={<SeriesPublicView />} />
-              <Route path="/home" element={<HomePublica />} />
-              <Route path="/inicio" element={<HomePublica />} />
-              <Route path="/quiz-carreira" element={<QuizCarreira />} />
-              {/* Editor Avançado de Posts com Canvas Roxo e barra superior própria estilo beehiiv */}
-              <Route
-                path="/comunidade/central/posts/:id/editor"
-                element={<CentralPostAdvancedEditor />}
-              />
-              <Route
-                path="/comunidade/central/posts/novo/editor"
-                element={<CentralPostAdvancedEditor />}
-              />
-              <Route element={<Layout />}>
-                {' '}
-                <Route path="/dashboard" element={<DashboardAluno />} />
-                <Route path="/comunidade/dashboard" element={<DashboardAluno />} />
-                <Route path="/comunidade" element={<Index />} />
-                <Route path="/instructor" element={<Instructor />} />
-                <Route path="/comunidade/instructor" element={<Instructor />} />
-                <Route path="/consultor" element={<ConsultorPage />} />
-                <Route path="/comunidade/consultor" element={<ConsultorPage />} />
-                <Route path="/gestao" element={<Gestao />} />
-                <Route path="/comunidade/gestao" element={<Gestao />} />
-                <Route path="/central" element={<CentralDashboard />} />
-                <Route path="/comunidade/central" element={<CentralDashboard />} />
-                <Route path="/comunidade/central/painel" element={<CentralDashboard />} />
-                <Route path="/comunidade/central/anuncios" element={<CentralAdNetwork />} />
-                <Route path="/comunidade/central/posts" element={<CentralPostsList />} />
-                <Route path="/comunidade/central/configuracoes" element={<Central />} />
-                <Route path="/comunidade/central/:section" element={<CentralPlaceholderPage />} />
-                <Route path="/comunidade/feed" element={<Feed />} />{' '}
-                <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
-                <Route path="/comunidade/carreiras" element={<Carreiras />} />
-                <Route path="/comunidade/carreiras/:slug" element={<CarreiraDetalhes />} />
-                <Route path="/comunidade/metas" element={<Metas />} />
-                <Route path="/comunidade/simulado" element={<Simulado />} />
-                <Route path="/comunidade/certificados" element={<Certificados />} />
-                <Route path="/comunidade/eventos" element={<Eventos />} />
-                <Route path="/comunidade/materiais" element={<Materiais />} />
-                <Route path="/comunidade/calendario" element={<Calendario />} />
-                <Route path="/comunidade/indicacoes" element={<Indicacoes />} />
-                <Route path="/comunidade/grupos" element={<Grupos />} />
-                <Route path="/comunidade/ranking" element={<Ranking />} />
-                <Route path="/comunidade/desafios" element={<Desafios />} />
-                <Route path="/comunidade/recompensas" element={<Recompensas />} />
-                <Route path="/comunidade/conquistas" element={<Conquistas />} />
-                <Route path="/comunidade/assistente" element={<Assistente />} />
-                <Route path="/comunidade/humor" element={<Humor />} />
-                <Route path="/comunidade/membros" element={<Membros />} />
-                <Route path="/comunidade/perfil" element={<Perfil />} />
-                <Route path="/comunidade/notificacoes" element={<Notificacoes />} />
-                <Route path="/comunidade/configuracoes" element={<Configuracoes />} />
-                <Route path="/comunidade/minha-conta" element={<MinhaConta />} />
+        <ThemeProvider>
+          <AuthProvider>
+            <Toaster />
+            <Sonner position="bottom-right" richColors closeButton />
+            <Suspense
+              fallback={
+                <div className="flex min-h-screen items-center justify-center bg-background text-sm font-bold text-muted-foreground">
+                  Carregando...
+                </div>
+              }
+            >
+              <Routes>
+                <Route path="/login" element={<Login />} />
+                <Route path="/validar/:codigo" element={<ValidarCertificado />} />
+                <Route path="/validar" element={<ValidarCertificado />} />
+                <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
+                <Route path="/contrato/validar/:codigo" element={<ValidarContratoPublico />} />
+                <Route path="/validar-contrato/:codigo" element={<ValidarContratoPublico />} />
+                <Route path="/contrato/assinar/:token" element={<AssinarContratoPublico />} />
+                <Route path="/assinar-contrato/:token" element={<AssinarContratoPublico />} />
+                {/* Rotas autenticadas do Portal do Aluno */}
+                <Route path="/aluno" element={<StudentPortal />} />
+                <Route path="/aluno/onboarding" element={<StudentOnboarding />} />
+                <Route path="/aluno/playbook" element={<StudentPlaybook />} />
+                <Route path="/sala-do-aluno" element={<Navigate to="/aluno" replace />} />
+                <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
+                <Route path="/catalogo" element={<Catalogo />} />
+                <Route path="/curso/serpro" element={<CursoSerpro />} />
+                <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
+                <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
+                <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
+                <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
+                <Route path="/lp/:slug" element={<LandingPagePublicView />} />
+                <Route path="/sitemap" element={<SitemapRedirect />} />
+                <Route path="/sitemap.xml" element={<SitemapRedirect />} />
+                <Route path="/robots" element={<RobotsTxtView />} />
+                <Route path="/robots.txt" element={<RobotsTxtView />} />
+                <Route path="/pesquisa/:id" element={<PesquisaPublicaView />} />
+                <Route path="/p/:slug" element={<PostPublicView />} />
+                <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
+                <Route path="/typing-lab" element={<TypingLabPage />} />
+                <Route path="/series" element={<SeriesPublicView />} />
+                <Route path="/blog/series" element={<SeriesPublicView />} />
+                <Route path="/comunidade/series" element={<SeriesPublicView />} />
+                <Route path="/home" element={<HomePublica />} />
+                <Route path="/inicio" element={<HomePublica />} />
+                <Route path="/quiz-carreira" element={<QuizCarreira />} />
+                {/* Editor Avançado de Posts com Canvas Roxo e barra superior própria estilo beehiiv */}
                 <Route
-                  path="/minha-conta"
-                  element={<Navigate to="/comunidade/minha-conta" replace />}
+                  path="/comunidade/central/posts/:id/editor"
+                  element={<CentralPostAdvancedEditor />}
                 />
-                <Route path="/perfil" element={<Navigate to="/comunidade/perfil" replace />} />
                 <Route
-                  path="/notificacoes"
-                  element={<Navigate to="/comunidade/notificacoes" replace />}
+                  path="/comunidade/central/posts/novo/editor"
+                  element={<CentralPostAdvancedEditor />}
                 />
-                <Route path="/comunidade/admin" element={<Admin />} />
-                <Route path="/admin/marketing-seo" element={<Admin />} />
-              </Route>
-              <Route path="/" element={<Navigate to="/comunidade" replace />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
-        </AuthProvider>
+                <Route element={<Layout />}>
+                  {' '}
+                  <Route path="/dashboard" element={<DashboardAluno />} />
+                  <Route path="/comunidade/dashboard" element={<DashboardAluno />} />
+                  <Route path="/comunidade" element={<Index />} />
+                  <Route path="/instructor" element={<Instructor />} />
+                  <Route path="/comunidade/instructor" element={<Instructor />} />
+                  <Route path="/consultor" element={<ConsultorPage />} />
+                  <Route path="/comunidade/consultor" element={<ConsultorPage />} />
+                  <Route path="/gestao" element={<Gestao />} />
+                  <Route path="/comunidade/gestao" element={<Gestao />} />
+                  <Route path="/central" element={<CentralDashboard />} />
+                  <Route path="/comunidade/central" element={<CentralDashboard />} />
+                  <Route path="/comunidade/central/painel" element={<CentralDashboard />} />
+                  <Route path="/comunidade/central/anuncios" element={<CentralAdNetwork />} />
+                  <Route path="/comunidade/central/posts" element={<CentralPostsList />} />
+                  <Route path="/comunidade/central/configuracoes" element={<Central />} />
+                  <Route path="/comunidade/central/:section" element={<CentralPlaceholderPage />} />
+                  <Route path="/comunidade/feed" element={<Feed />} />{' '}
+                  <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
+                  <Route path="/comunidade/carreiras" element={<Carreiras />} />
+                  <Route path="/comunidade/carreiras/:slug" element={<CarreiraDetalhes />} />
+                  <Route path="/comunidade/metas" element={<Metas />} />
+                  <Route path="/comunidade/simulado" element={<Simulado />} />
+                  <Route path="/comunidade/certificados" element={<Certificados />} />
+                  <Route path="/comunidade/eventos" element={<Eventos />} />
+                  <Route path="/comunidade/materiais" element={<Materiais />} />
+                  <Route path="/comunidade/calendario" element={<Calendario />} />
+                  <Route path="/comunidade/indicacoes" element={<Indicacoes />} />
+                  <Route path="/comunidade/grupos" element={<Grupos />} />
+                  <Route path="/comunidade/ranking" element={<Ranking />} />
+                  <Route path="/comunidade/desafios" element={<Desafios />} />
+                  <Route path="/comunidade/recompensas" element={<Recompensas />} />
+                  <Route path="/comunidade/conquistas" element={<Conquistas />} />
+                  <Route path="/comunidade/assistente" element={<Assistente />} />
+                  <Route path="/comunidade/humor" element={<Humor />} />
+                  <Route path="/comunidade/membros" element={<Membros />} />
+                  <Route path="/comunidade/perfil" element={<Perfil />} />
+                  <Route path="/comunidade/notificacoes" element={<Notificacoes />} />
+                  <Route path="/comunidade/configuracoes" element={<Configuracoes />} />
+                  <Route path="/comunidade/minha-conta" element={<MinhaConta />} />
+                  <Route
+                    path="/minha-conta"
+                    element={<Navigate to="/comunidade/minha-conta" replace />}
+                  />
+                  <Route path="/perfil" element={<Navigate to="/comunidade/perfil" replace />} />
+                  <Route
+                    path="/notificacoes"
+                    element={<Navigate to="/comunidade/notificacoes" replace />}
+                  />
+                  <Route path="/comunidade/admin" element={<Admin />} />
+                  <Route path="/admin/marketing-seo" element={<Admin />} />
+                </Route>
+                <Route path="/" element={<Navigate to="/comunidade" replace />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          </AuthProvider>
+        </ThemeProvider>
       </TooltipProvider>
     </BrowserRouter>
   )

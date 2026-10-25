@@ -1,81 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
-  <defs>
-    <filter id="pwaNeonGlow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="10" result="blur" />
-      <feMerge>
-        <feMergeNode in="blur" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
-    <linearGradient id="pwaArrowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#A855F7" />
-      <stop offset="50%" stop-color="#7C3AED" />
-      <stop offset="100%" stop-color="#4F46E5" />
-    </linearGradient>
-    <linearGradient id="pwaGlowBorder" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#E9D5FF" />
-      <stop offset="100%" stop-color="#7C3AED" />
-    </linearGradient>
+  <!-- Fundo violeta oficial #6B03ED com cantos arredondados PWA -->
+  <rect width="512" height="512" rx="112" fill="#6B03ED" />
 
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&amp;display=swap');
-      .pwa-wordmark-mudar {
-        font-family: 'Archivo Black', 'Impact', -apple-system, BlinkMacSystemFont, sans-serif;
-        font-size: 34px;
-        font-weight: 900;
-        letter-spacing: -0.02em;
-        fill: #FFFFFF;
-      }
-      .pwa-wordmark-curso {
-        font-family: 'Archivo Black', 'Impact', -apple-system, BlinkMacSystemFont, sans-serif;
-        font-size: 34px;
-        font-weight: 900;
-        letter-spacing: -0.02em;
-        fill: #F472B6;
-      }
-    </style>
-  </defs>
+  <!-- Traço M branco arredondado da nova marca -->
+  <path
+    d="M 120 376 L 120 160 L 256 304 L 392 160 L 392 376"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="88"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
 
-  <!-- Fundo oficial #0F0B1F com cantos arredondados PWA -->
-  <rect width="512" height="512" rx="112" fill="#0F0B1F" />
-  <!-- Borda sutil neon -->
-  <rect width="512" height="512" rx="112" stroke="#312E81" stroke-width="4" />
-
-  <!-- Símbolo da Seta Neon para a direita (centralizado verticalmente) -->
-  <g transform="translate(14, -12)">
-    <g filter="url(#pwaNeonGlow)">
-      <path
-        d="M 144 80 L 268 80 L 434 246 L 268 412 L 144 412 L 310 246 Z"
-        fill="url(#pwaArrowGrad)"
-        stroke="url(#pwaGlowBorder)"
-        stroke-width="5"
-        stroke-linejoin="round"
-      />
-    </g>
-
-    <!-- Círculo com 3 pessoas no centro-esquerda da seta -->
-    <g transform="translate(186, 246)">
-      <!-- Halo exterior -->
-      <circle cx="0" cy="0" r="104" fill="#0F0B1F" stroke="#C4B5FD" stroke-width="12" />
-      
-      <!-- Pessoa central -->
-      <circle cx="0" cy="-26" r="25" fill="#FFFFFF" />
-      <path d="M -40 50 C -40 22 -20 12 0 12 C 20 12 40 22 40 50 Z" fill="#FFFFFF" />
-
-      <!-- Pessoa esquerda -->
-      <circle cx="-50" cy="-12" r="17" fill="#C4B5FD" />
-      <path d="M -76 48 C -76 32 -62 22 -50 22 C -41 22 -33 26 -28 33 C -34 38 -39 44 -40 52 Z" fill="#C4B5FD" />
-
-      <!-- Pessoa direita -->
-      <circle cx="50" cy="-12" r="17" fill="#C4B5FD" />
-      <path d="M 76 48 C 76 32 62 22 50 22 C 41 22 33 26 28 33 C 34 38 39 44 40 52 Z" fill="#C4B5FD" />
-    </g>
-  </g>
-
-  <!-- Wordmark Archivo Black oficial no rodapé com MUDAR (branco) + CURSO (rosa) -->
-  <g transform="translate(256, 474)" text-anchor="middle">
-    <text>
-      <tspan class="pwa-wordmark-mudar">MUDAR</tspan><tspan dx="4" class="pwa-wordmark-curso">CURSO</tspan>
-    </text>
+  <!-- Ciclo de comunidade no canto inferior direito -->
+  <g transform="translate(376, 368)">
+    <circle cx="0" cy="0" r="80" fill="#6B03ED" stroke="#FFFFFF" stroke-width="20" />
+    <circle cx="0" cy="0" r="45" fill="none" stroke="#FFFFFF" stroke-width="12" />
+    <!-- 3 pessoas da comunidade -->
+    <circle cx="-18" cy="2" r="11" fill="#FFFFFF" />
+    <circle cx="0" cy="-12" r="11" fill="#FFFFFF" />
+    <circle cx="18" cy="2" r="11" fill="#FFFFFF" />
   </g>
 </svg>

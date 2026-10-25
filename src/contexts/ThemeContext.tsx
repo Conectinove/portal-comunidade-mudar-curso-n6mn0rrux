@@ -16,6 +16,21 @@ export interface AccentColorOption {
   gradient: string
 }
 
+export interface ThemeModeOption {
+  mode: ThemeMode
+  label: string
+}
+
+export const THEME_MODE_OPTIONS: ThemeModeOption[] = [
+  { mode: 'light', label: 'Claro' },
+  { mode: 'dark', label: 'Escuro' },
+  { mode: 'system', label: 'Sistema' },
+]
+export const THEME_MODE_LABELS: Record<ThemeMode, string> = {
+  light: 'Claro',
+  dark: 'Escuro',
+  system: 'Sistema',
+}
 export const ACCENT_COLOR_OPTIONS: AccentColorOption[] = [
   {
     key: 'padrao',
