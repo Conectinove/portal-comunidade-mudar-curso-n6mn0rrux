@@ -45,6 +45,8 @@ import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import { listCrmLeads, updateCrmLead, createCrmLead, type CrmLead } from '@/services/crmService'
 import { FunnelHistoryModal } from '@/components/admin/matriculas/FunnelHistoryModal'
+import { useFunnelSparklines } from '@/hooks/useFunnelSparklines'
+import { FunnelSparkline } from '@/components/admin/matriculas/FunnelSparkline'
 
 export type FunnelStageId =
   | 'novo'
@@ -174,6 +176,11 @@ export function FunilLeadsKanban({
   const [filtroResponsavel, setFiltroResponsavel] = useState<string>('todos')
   const [buscaTexto, setBuscaTexto] = useState<string>('')
   const [historyModalOpen, setHistoryModalOpen] = useState(false)
+
+  // Sparklines de histórico (7 pontos) por métrica — some silenciosamente sem snapshots
+  const { sparklineSeries } = useFunnelSparklines()
+  const hasSparklineHistory =
+    sparklineSeries.total_leads.length > 1 || sparklineSeries.taxa_conversao.length > 1
 
   // Carregar leads do banco com fallback
   const loadLeads = async () => {
@@ -499,6 +506,9 @@ export function FunilLeadsKanban({
             <div className="text-xl font-black text-foreground">{funilMetrics.totalLeads}</div>
             <span className="text-[10px] text-muted-foreground font-semibold">no filtro ativo</span>
           </div>
+          {hasSparklineHistory && (
+            <FunnelSparkline data={sparklineSeries.total_leads} color="#8b5cf6" className="mt-1" />
+          )}
         </Surface>
 
         {/* Taxa de Conversão Geral */}
@@ -515,6 +525,13 @@ export function FunilLeadsKanban({
               {funilMetrics.matriculados} matriculado(s)
             </span>
           </div>
+          {hasSparklineHistory && (
+            <FunnelSparkline
+              data={sparklineSeries.taxa_conversao}
+              color="#10b981"
+              className="mt-1"
+            />
+          )}
         </Surface>
 
         {/* Valor em Negociação */}
@@ -532,6 +549,13 @@ export function FunilLeadsKanban({
               proposta + negociacao
             </span>
           </div>
+          {hasSparklineHistory && (
+            <FunnelSparkline
+              data={sparklineSeries.valor_em_negociacao}
+              color="#f59e0b"
+              className="mt-1"
+            />
+          )}
         </Surface>
 
         {/* Ticket Médio */}
@@ -546,6 +570,9 @@ export function FunilLeadsKanban({
             </div>
             <span className="text-[10px] text-muted-foreground font-semibold">por matrícula</span>
           </div>
+          {hasSparklineHistory && (
+            <FunnelSparkline data={sparklineSeries.ticket_medio} color="#6366f1" className="mt-1" />
+          )}
         </Surface>
 
         {/* Tempo Médio no Funil */}
@@ -562,6 +589,13 @@ export function FunilLeadsKanban({
             </div>
             <span className="text-[10px] text-muted-foreground font-semibold">no pipeline</span>
           </div>
+          {hasSparklineHistory && (
+            <FunnelSparkline
+              data={sparklineSeries.tempo_medio_dias}
+              color="#3b82f6"
+              className="mt-1"
+            />
+          )}
         </Surface>
 
         {/* Leads por Origem (Mini Chips / Barras) */}

@@ -53,32 +53,34 @@ export function StudentPerformanceDashboard({
 
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<StudentPerformanceData | null>(null)
+  const [internalReportOpen, setInternalReportOpen] = useState(false)
+  const [internalImportOpen, setInternalImportOpen] = useState(false)
 
-  useEffect(() => {
-    if (!targetId) return
+  const fetchData = React.useCallback(() => {
+    if (!targetId) {
+      setLoading(false)
+      return
+    }
 
-    let isMounted = true
     setLoading(true)
-
     getStudentPerformance(targetId)
       .then((res) => {
-        if (isMounted) {
-          setData(res)
-        }
+        setData(res)
       })
       .catch((err) => {
         console.warn('Erro ao carregar painel de desempenho:', err)
       })
       .finally(() => {
-        if (isMounted) {
-          setLoading(false)
-        }
+        setLoading(false)
       })
-
-    return () => {
-      isMounted = false
-    }
   }, [targetId])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  const handleOpenReport = onOpenCustomReport || (() => setInternalReportOpen(true))
+  const handleOpenImport = onOpenImportModal || (() => setInternalImportOpen(true))
 
   if (loading) {
     return (
@@ -111,12 +113,6 @@ export function StudentPerformanceDashboard({
   const sessionsDisplay = data.typingTotalSessions > 0 ? `${data.typingTotalSessions}` : '—'
   const minutesDisplay =
     data.typingMinutesPracticed > 0 ? `${data.typingMinutesPracticed} min` : '—'
-
-  const [internalReportOpen, setInternalReportOpen] = useState(false)
-  const [internalImportOpen, setInternalImportOpen] = useState(false)
-
-  const handleOpenReport = onOpenCustomReport || (() => setInternalReportOpen(true))
-  const handleOpenImport = onOpenImportModal || (() => setInternalImportOpen(true))
 
   return (
     <div className="space-y-6">

@@ -33,7 +33,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts'
-import { toast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import { useAuth } from '@/contexts/AuthContext'
 import type { StudentPerformanceData } from '@/services/studentPerformanceService'
 import {

@@ -20,7 +20,7 @@ import {
   Calendar,
   Sparkles,
 } from 'lucide-react'
-import { toast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import {
   parseExternalPerformanceData,
   saveImportedPerformanceSessions,
