@@ -114,7 +114,7 @@ export default function AdminJornadaAcompanhamentoTab() {
           listNotificationsOutbox(),
           pb.collection('enrollments').getList(1, 1, { filter: 'status = "active"' }),
           pb.collection('student_goals').getList(1, 100, { filter: 'status = "atrasada"' }),
-          pb.collection('monthly_goals').getList(1, 50, {
+          pb.collection<MonthlyGoalRecord>('monthly_goals').getList(1, 50, {
             filter: 'evidence_text != "" || evidence_url != ""',
             sort: '-evidence_submitted_at,-updated',
             expand: 'user',
