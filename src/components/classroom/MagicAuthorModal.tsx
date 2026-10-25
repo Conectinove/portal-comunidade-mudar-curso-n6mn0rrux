@@ -85,6 +85,12 @@ import { MagicAuthorNewCourseModal } from '@/components/classroom/MagicAuthorNew
 import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
 import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
 import { CourseShareModal } from '@/components/classroom/CourseShareModal'
+import { EdicaoAvancadaMagicAuthorModal } from '@/components/classroom/EdicaoAvancadaMagicAuthorModal'
+import {
+  type MagicAuthorAdvancedConfig,
+  DEFAULT_MAGIC_AUTHOR_ADVANCED_CONFIG,
+  getMagicAuthorAdvancedConfig,
+} from '@/services/magicAuthorConfigService'
 
 export interface MagicAuthorProps {
   open: boolean
@@ -772,6 +778,36 @@ export function MagicAuthorModal({
   const perms = getUserPermissions(user)
   // Criação de cursos restrita a admin_master ou professor
   const canCreateNewCourse = perms.isAdminMaster || perms.isProfessor || perms.canCreateContent
+
+  // Configuração avançada do MagicAuthor (persistência real em app_settings)
+  const [advancedConfig, setAdvancedConfig] = useState<MagicAuthorAdvancedConfig>(
+    DEFAULT_MAGIC_AUTHOR_ADVANCED_CONFIG,
+  )
+  const [edicaoAvancadaModalOpen, setEdicaoAvancadaModalOpen] = useState(false)
+
+  // Carrega configuração avançada ao abrir ou montar
+  useEffect(() => {
+    let isMounted = true
+    const loadAdvConfig = async () => {
+      try {
+        const cfg = await getMagicAuthorAdvancedConfig()
+        if (isMounted) setAdvancedConfig(cfg)
+      } catch (err) {
+        console.warn('Erro ao carregar configurações avançadas do MagicAuthor:', err)
+      }
+    }
+    if (open) {
+      void loadAdvConfig()
+    }
+    const handleUpdated = (e: any) => {
+      if (e?.detail) setAdvancedConfig(e.detail)
+    }
+    window.addEventListener('magicAuthorAdvancedConfigUpdated', handleUpdated)
+    return () => {
+      isMounted = false
+      window.removeEventListener('magicAuthorAdvancedConfigUpdated', handleUpdated)
+    }
+  }, [open])
 
   // Modais de Curso (Novo Curso, Configurar Curso e Compartilhar Curso)
   const [newCourseModalOpen, setNewCourseModalOpen] = useState(false)
@@ -1710,10 +1746,10 @@ export function MagicAuthorModal({
     setTimeout(() => setCopied(false), 2000)
   }
 
-  // GERAÇÃO COM IA (Motor turbo_ai_generator / generateAILessonContent)
-  const handleGenerateWithAI = async (mode: 'text' | 'topics') => {
+  // GERAÇÃO COM IA (Motor turbo_ai_generator / generateAILessonContent com parâmetros da Edição Avançada)
+  const handleGenerateWithAI = async (mode: 'text' | 'topics', customPrompt?: string) => {
     if (aiGeneratingMode) return // Bloqueia cliques rápidos duplicados
-    const promptText = aiPrompt.trim()
+    const promptText = (customPrompt || aiPrompt).trim()
     if (!promptText) {
       toast.warning('Digite uma instrução para a IA gerar o conteúdo.')
       return
@@ -1723,10 +1759,38 @@ export function MagicAuthorModal({
     setAiError(null)
 
     try {
+      // Parâmetros avançados configurados pelo admin_master
+      const toneMap: Record<string, string> = {
+        didatico: 'Didático & Prático (com analogias e exemplos da rotina)',
+        direto: 'Direto ao ponto, objetivo e sem rodeios',
+        inspirador: 'Inspirador e motivador para aceleração profissional',
+        tecnico: 'Técnico e preciso com terminologia profissional correta',
+        descontraido: 'Descontraído, acessível e conversacional',
+      }
+      const lengthMap: Record<string, string> = {
+        curto: 'curto (1 a 2 parágrafos objetivos)',
+        medio: 'médio (3 a 4 seções com checklist prático)',
+        detalhado: 'detalhado e aprofundado (guia completo passo a passo)',
+      }
+
+      const advPromptContext = [
+        advancedConfig.aiSystemInstructions
+          ? `Diretriz Oficial: ${advancedConfig.aiSystemInstructions}`
+          : '',
+        `Tom: ${toneMap[advancedConfig.aiTone] || advancedConfig.aiTone}`,
+        `Público-Alvo: ${advancedConfig.aiAudienceLevel}`,
+        `Idioma: ${advancedConfig.aiLanguage || 'pt-BR'}`,
+        `Extensão desejada: ${lengthMap[advancedConfig.aiContentLength] || advancedConfig.aiContentLength}`,
+        `Instrução de criação: ${promptText}`,
+        `Formato: ${mode === 'topics' ? 'Tópicos didáticos com títulos e passos práticos' : 'Texto didático corrido e explicativo'}`,
+      ]
+        .filter(Boolean)
+        .join('. ')
+
       const result = await generateTurboLessonContent({
         lesson_title: `${activeModule.title} - ${promptText}`,
         content_type: mode === 'topics' ? 'roteiro' : 'resumo',
-        additional_context: `Instrução do professor para o MagicAuthor: ${promptText}. Formato desejado: ${mode === 'topics' ? 'Tópicos didáticos com títulos e explicações práticas' : 'Texto didático direto e explicativo'}`,
+        additional_context: advPromptContext,
       })
 
       const rawContent = result.content || ''
@@ -1942,26 +2006,55 @@ export function MagicAuthorModal({
       {/* 1. BARRA SUPERIOR FIXA / STICKY: MagicAuthor + Botão Finalizar Edição */}
       <header className="h-16 border-b border-violet-100 bg-white/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shrink-0 z-30 dark:border-violet-900/40 dark:bg-slate-950/90">
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center h-10 w-10 rounded-xl bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-lg shadow-purple-500/20">
+          <div
+            className="flex items-center justify-center h-10 w-10 rounded-xl text-white shadow-lg"
+            style={{
+              backgroundColor: advancedConfig.accentColor || '#6B03ED',
+            }}
+          >
             <Sparkles className="h-5 w-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-800 dark:text-white flex items-center gap-1.5">
-                <span>MagicAuthor</span>
-                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200 dark:bg-violet-500/20 dark:text-violet-300 dark:border-violet-500/30">
-                  {targetLesson ? `Aula: ${targetLesson.title}` : 'Estúdio Visual'}
+                <span>{advancedConfig.headerTitle || 'MagicAuthor'}</span>
+                <span
+                  className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border"
+                  style={{
+                    borderColor: `${advancedConfig.accentColor || '#6B03ED'}40`,
+                    color: advancedConfig.accentColor || '#6B03ED',
+                    backgroundColor: `${advancedConfig.accentColor || '#6B03ED'}15`,
+                  }}
+                >
+                  {targetLesson
+                    ? `Aula: ${targetLesson.title}`
+                    : advancedConfig.badgeLabel || 'Estúdio Visual'}
                 </span>
               </h1>
             </div>
             <p className="text-[11px] text-muted-foreground hidden sm:block">
-              Editor imersivo de cursos e trilhas de aprendizagem
+              {advancedConfig.headerSubtitle ||
+                'Editor imersivo de cursos e trilhas de aprendizagem'}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5">
-          {/* Botão Configurar Curso (restrito a admin_master/professor) */}
+          {/* Botão Edição Avançada (visível SOMENTE para admin_master) */}
+          {perms.isAdminMaster && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setEdicaoAvancadaModalOpen(true)}
+              className="text-xs font-bold border-violet-400 bg-violet-100/70 text-violet-900 hover:bg-violet-200/90 rounded-xl shadow-xs gap-1.5 transition-all dark:bg-violet-950/70 dark:border-violet-600 dark:text-violet-200"
+              title="Abrir configurações avançadas do motor de IA, parâmetros e ferramentas do MagicAuthor"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-violet-700 dark:text-violet-300" />
+              <span>Edição Avançada</span>
+            </Button>
+          )}
+          {/* Botão Configurar Curso (restrito a admin_master/professor) */}{' '}
           {canCreateNewCourse && (
             <Button
               type="button"
@@ -1975,7 +2068,6 @@ export function MagicAuthorModal({
               <span>Configurar Curso</span>
             </Button>
           )}
-
           {/* Botão Novo Curso (restrito a admin_master/professor) */}
           {canCreateNewCourse && (
             <Button
@@ -1990,7 +2082,6 @@ export function MagicAuthorModal({
               <span>Novo Curso</span>
             </Button>
           )}
-
           <Button
             variant="outline"
             size="sm"
@@ -2001,7 +2092,6 @@ export function MagicAuthorModal({
             <span>👁️</span>
             <span>Ver como Aluno</span>
           </Button>
-
           <Button
             variant="ghost"
             size="sm"
@@ -2010,7 +2100,6 @@ export function MagicAuthorModal({
           >
             Cancelar
           </Button>
-
           {/* Botão Compartilhar Curso */}
           <Button
             type="button"
@@ -2023,30 +2112,30 @@ export function MagicAuthorModal({
             <Share2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
             <span className="hidden sm:inline">Compartilhar</span>
           </Button>
-
           {/* Opção Criar / Atualizar Home do Curso */}
-          <Button
-            type="button"
-            size="sm"
-            disabled={isSaving || isCreatingCourseHome}
-            onClick={handleCreateOrUpdateCourseHome}
-            className="bg-gradient-to-r from-fuchsia-600 via-pink-600 to-rose-500 hover:opacity-95 text-white font-black text-xs px-3.5 rounded-xl shadow-md shadow-pink-500/25 gap-1.5 transition-all"
-            title="Consolidar a Home moderna do curso com hero interativo, chips e grade de módulos"
-          >
-            {isCreatingCourseHome ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Criando Home...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-3.5 w-3.5 text-pink-200" />
-                <span className="hidden sm:inline">Criar Home do Curso</span>
-                <span className="sm:hidden">Home</span>
-              </>
-            )}
-          </Button>
-
+          {advancedConfig.visibleTools?.turboCourseHome !== false && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={isSaving || isCreatingCourseHome}
+              onClick={handleCreateOrUpdateCourseHome}
+              className="bg-gradient-to-r from-fuchsia-600 via-pink-600 to-rose-500 hover:opacity-95 text-white font-black text-xs px-3.5 rounded-xl shadow-md shadow-pink-500/25 gap-1.5 transition-all"
+              title="Consolidar a Home moderna do curso com hero interativo, chips e grade de módulos"
+            >
+              {isCreatingCourseHome ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Criando Home...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5 text-pink-200" />
+                  <span className="hidden sm:inline">Criar Home do Curso</span>
+                  <span className="sm:hidden">Home</span>
+                </>
+              )}
+            </Button>
+          )}
           <Button
             size="sm"
             disabled={isSaving || isCreatingCourseHome}
@@ -2396,983 +2485,1038 @@ export function MagicAuthorModal({
           <div className="h-4 w-px bg-violet-800/60 mx-0.5 shrink-0" />
 
           {/* Popover AI/IA: Geração com IA real e bloqueio anti-duplicidade */}
-          <Popover open={aiPopoverOpen} onOpenChange={setAiPopoverOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className={cn(
-                  'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
-                  aiPopoverOpen
-                    ? 'bg-violet-800/60 text-white shadow-xs'
-                    : 'hover:bg-violet-800/40 text-violet-300',
-                )}
+          {advancedConfig.visibleTools?.ai !== false && (
+            <Popover open={aiPopoverOpen} onOpenChange={setAiPopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn(
+                    'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
+                    aiPopoverOpen
+                      ? 'bg-violet-800/60 text-white shadow-xs'
+                      : 'hover:bg-violet-800/40 text-violet-300',
+                  )}
+                >
+                  <Wand2 className="h-3.5 w-3.5 text-violet-400 shrink-0" />
+                  <span>AI/IA</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                sideOffset={14}
+                align="center"
+                collisionPadding={16}
+                className="w-80 sm:w-96 p-4 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-700 text-white shadow-2xl z-50 space-y-3"
               >
-                <Wand2 className="h-3.5 w-3.5 text-violet-400 shrink-0" />
-                <span>AI/IA</span>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              side="top"
-              sideOffset={14}
-              align="center"
-              collisionPadding={16}
-              className="w-80 sm:w-96 p-4 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-700 text-white shadow-2xl z-50 space-y-3"
-            >
-              <div className="flex items-center justify-between pb-2 border-b border-violet-900/40">
-                <div className="flex items-center gap-2">
-                  <span className="p-1.5 rounded-lg bg-violet-600/20 text-violet-300">
-                    <Sparkles className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-black text-white">Assistente de Conteúdo IA</p>
-                    <p className="text-[10px] text-violet-300">
-                      Geração de blocos didáticos para este módulo
-                    </p>
+                <div className="flex items-center justify-between pb-2 border-b border-violet-900/40">
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 rounded-lg bg-violet-600/20 text-violet-300">
+                      <Sparkles className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-black text-white">Assistente de Conteúdo IA</p>
+                      <p className="text-[10px] text-violet-300">
+                        Tom {advancedConfig.aiTone} · Nível {advancedConfig.aiAudienceLevel} ·
+                        Extensão {advancedConfig.aiContentLength}
+                      </p>
+                    </div>
                   </div>
+                  {perms.isAdminMaster && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAiPopoverOpen(false)
+                        setEdicaoAvancadaModalOpen(true)
+                      }}
+                      className="text-[10px] text-violet-300 hover:text-white underline font-bold"
+                    >
+                      Editar IA
+                    </button>
+                  )}
                 </div>
-              </div>
 
-              {/* Banner de erro com botão "Tentar de novo" padrão do portal */}
-              {aiError && (
-                <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 p-2.5 space-y-2">
-                  <div className="flex items-start gap-2 text-rose-300 text-xs">
-                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-400" />
-                    <p className="text-[11px] leading-tight flex-1">{aiError}</p>
+                {/* Atalhos Rápidos (Presets configurados pelo Admin Master) */}
+                {Array.isArray(advancedConfig.aiPresets) && advancedConfig.aiPresets.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold text-violet-300 uppercase tracking-wide block">
+                      Modelos Rápidos (1 clique):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {advancedConfig.aiPresets.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          disabled={aiGeneratingMode !== null}
+                          onClick={() => {
+                            setAiPrompt(preset.prompt)
+                            void handleGenerateWithAI(preset.type, preset.prompt)
+                          }}
+                          className="px-2 py-1 rounded-lg bg-violet-950/80 hover:bg-violet-850 border border-violet-800 text-[10px] font-bold text-violet-200 hover:text-white transition-all flex items-center gap-1 shadow-2xs"
+                        >
+                          <Sparkles className="h-2.5 w-2.5 text-pink-400" />
+                          <span>{preset.title}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                )}
+
+                {/* Banner de erro com botão "Tentar de novo" padrão do portal */}
+                {aiError && (
+                  <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 p-2.5 space-y-2">
+                    <div className="flex items-start gap-2 text-rose-300 text-xs">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-400" />
+                      <p className="text-[11px] leading-tight flex-1">{aiError}</p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleGenerateWithAI(aiGeneratingMode || 'text')}
+                      className="h-6 w-full text-[10px] font-bold border-rose-800 bg-rose-950/80 text-rose-200 hover:bg-rose-900/60 rounded-md"
+                    >
+                      <RotateCcw className="h-3 w-3 mr-1" /> Tentar de novo
+                    </Button>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-semibold text-slate-300">
+                    O que você deseja que a IA escreva?
+                  </label>
+                  <Textarea
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    placeholder={
+                      advancedConfig.aiDefaultPromptPlaceholder ||
+                      'Ex: Explique este tópico com passo a passo prático e checklist...'
+                    }
+                    rows={3}
+                    disabled={aiGeneratingMode !== null}
+                    className="w-full text-xs bg-slate-950/80 border-slate-800 text-slate-200 rounded-xl focus:border-violet-500 resize-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  {/* 1. Gerar Texto com IA */}
                   <Button
                     type="button"
-                    variant="outline"
                     size="sm"
-                    onClick={() => handleGenerateWithAI(aiGeneratingMode || 'text')}
-                    className="h-6 w-full text-[10px] font-bold border-rose-800 bg-rose-950/80 text-rose-200 hover:bg-rose-900/60 rounded-md"
+                    disabled={aiGeneratingMode !== null || !aiPrompt.trim()}
+                    onClick={() => handleGenerateWithAI('text')}
+                    className="h-8 text-xs font-black bg-gradient-to-r from-violet-600 to-purple-600 hover:opacity-95 text-white rounded-xl shadow-xs"
                   >
-                    <RotateCcw className="h-3 w-3 mr-1" /> Tentar de novo
+                    {aiGeneratingMode === 'text' ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
+                        <span>Gerando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileText className="h-3.5 w-3.5 mr-1" />
+                        <span>Gerar Texto</span>
+                      </>
+                    )}
+                  </Button>
+
+                  {/* 2. Gerar Tópico(s) com IA */}
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={aiGeneratingMode !== null || !aiPrompt.trim()}
+                    onClick={() => handleGenerateWithAI('topics')}
+                    className="h-8 text-xs font-black bg-gradient-to-r from-purple-600 to-pink-500 hover:opacity-95 text-white rounded-xl shadow-xs"
+                  >
+                    {aiGeneratingMode === 'topics' ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
+                        <span>Gerando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <List className="h-3.5 w-3.5 mr-1" />
+                        <span>Gerar Tópicos</span>
+                      </>
+                    )}
                   </Button>
                 </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold text-slate-300">
-                  O que você deseja que a IA escreva?
-                </label>
-                <Textarea
-                  value={aiPrompt}
-                  onChange={(e) => setAiPrompt(e.target.value)}
-                  placeholder="Ex: Explique a função PROCV no Excel com um exemplo prático passo a passo de consulta de preços..."
-                  rows={3}
-                  disabled={aiGeneratingMode !== null}
-                  className="w-full text-xs bg-slate-950/80 border-slate-800 text-slate-200 rounded-xl focus:border-violet-500 resize-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                {/* 1. Gerar Texto com IA */}
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={aiGeneratingMode !== null || !aiPrompt.trim()}
-                  onClick={() => handleGenerateWithAI('text')}
-                  className="h-8 text-xs font-black bg-gradient-to-r from-violet-600 to-purple-600 hover:opacity-95 text-white rounded-xl shadow-xs"
-                >
-                  {aiGeneratingMode === 'text' ? (
-                    <>
-                      <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
-                      <span>Gerando...</span>
-                    </>
-                  ) : (
-                    <>
-                      <FileText className="h-3.5 w-3.5 mr-1" />
-                      <span>Gerar Texto</span>
-                    </>
-                  )}
-                </Button>
-
-                {/* 2. Gerar Tópico(s) com IA */}
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={aiGeneratingMode !== null || !aiPrompt.trim()}
-                  onClick={() => handleGenerateWithAI('topics')}
-                  className="h-8 text-xs font-black bg-gradient-to-r from-purple-600 to-pink-500 hover:opacity-95 text-white rounded-xl shadow-xs"
-                >
-                  {aiGeneratingMode === 'topics' ? (
-                    <>
-                      <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
-                      <span>Gerando...</span>
-                    </>
-                  ) : (
-                    <>
-                      <List className="h-3.5 w-3.5 mr-1" />
-                      <span>Gerar Tópicos</span>
-                    </>
-                  )}
-                </Button>
-              </div>
-            </PopoverContent>
-          </Popover>
+              </PopoverContent>
+            </Popover>
+          )}
 
           {/* 1. Popover Texto: Parágrafo, Título/Subtítulo, Citação, Lista Marcadores, Lista Numerada */}
-          {(isBlockTypeEnabled('paragraph') ||
-            isBlockTypeEnabled('heading') ||
-            isBlockTypeEnabled('quote') ||
-            isBlockTypeEnabled('list')) && (
-            <Popover open={textPopoverOpen} onOpenChange={setTextPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(
-                    'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
-                    textPopoverOpen
-                      ? 'bg-violet-800/60 text-white'
-                      : 'hover:bg-violet-800/40 text-slate-200',
-                  )}
+          {advancedConfig.visibleTools?.text !== false &&
+            (isBlockTypeEnabled('paragraph') ||
+              isBlockTypeEnabled('heading') ||
+              isBlockTypeEnabled('quote') ||
+              isBlockTypeEnabled('list')) && (
+              <Popover open={textPopoverOpen} onOpenChange={setTextPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
+                      textPopoverOpen
+                        ? 'bg-violet-800/60 text-white'
+                        : 'hover:bg-violet-800/40 text-slate-200',
+                    )}
+                  >
+                    <FileText className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                    <span>Texto</span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  side="top"
+                  sideOffset={14}
+                  align="center"
+                  collisionPadding={16}
+                  className="w-80 p-3 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
                 >
-                  <FileText className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                  <span>Texto</span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                side="top"
-                sideOffset={14}
-                align="center"
-                collisionPadding={16}
-                className="w-80 p-3 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 pb-1 border-b border-violet-900/40">
-                    <span className="p-1 rounded-lg bg-slate-800 text-slate-200">📝</span>
-                    <div>
-                      <p className="text-xs font-black text-slate-200">Inserir Bloco de Texto</p>
-                      <p className="text-[10px] text-slate-400">Escolha o formato tipográfico</p>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 pb-1 border-b border-violet-900/40">
+                      <span className="p-1 rounded-lg bg-slate-800 text-slate-200">📝</span>
+                      <div>
+                        <p className="text-xs font-black text-slate-200">Inserir Bloco de Texto</p>
+                        <p className="text-[10px] text-slate-400">Escolha o formato tipográfico</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-1.5 pt-1">
+                      {/* Parágrafo */}
+                      {isBlockTypeEnabled('paragraph') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'paragraph',
+                              content:
+                                'Clique para editar este parágrafo com as orientações do módulo...',
+                            })
+                            setTextPopoverOpen(false)
+                            toast.success('Parágrafo inserido!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <AlignLeft className="h-4 w-4 text-violet-400 shrink-0" />
+                          <div>
+                            <span className="font-bold block">Parágrafo</span>
+                            <span className="text-[10px] text-slate-400">
+                              Texto padrão com formatação livre
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Título / Subtítulo */}
+                      {isBlockTypeEnabled('heading') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'heading',
+                              level: 2,
+                              title: 'Título da Seção',
+                              subtitle: 'Subtítulo explicativo com o objetivo prático',
+                            })
+                            setTextPopoverOpen(false)
+                            toast.success('Título inserido!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <HeadingIcon className="h-4 w-4 text-pink-400 shrink-0" />
+                          <div>
+                            <span className="font-bold block">Título / Subtítulo</span>
+                            <span className="text-[10px] text-slate-400">
+                              Destaque de cabeçalho H1, H2 ou H3
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Citação em Destaque */}
+                      {isBlockTypeEnabled('quote') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'quote',
+                              content:
+                                'O conhecimento prático transforma rotinas e acelera carreiras.',
+                              quoteAuthor: 'Metodologia Conectinove 360',
+                            })
+                            setTextPopoverOpen(false)
+                            toast.success('Citação inserida!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <Quote className="h-4 w-4 text-amber-400 shrink-0" />
+                          <div>
+                            <span className="font-bold block">Citação em Destaque</span>
+                            <span className="text-[10px] text-slate-400">
+                              Blockquote estilizado com autor
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Lista com Marcadores e Numerada */}
+                      {isBlockTypeEnabled('list') && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              insertBlock({
+                                type: 'list',
+                                listType: 'bullet',
+                                listItems: [
+                                  'Compreender os conceitos principais',
+                                  'Executar a prática orientada no software',
+                                  'Revisar o checklist final de entrega',
+                                ],
+                              })
+                              setTextPopoverOpen(false)
+                              toast.success('Lista com marcadores inserida!')
+                            }}
+                            className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                          >
+                            <List className="h-4 w-4 text-emerald-400 shrink-0" />
+                            <div>
+                              <span className="font-bold block">Lista com Marcadores</span>
+                              <span className="text-[10px] text-slate-400">
+                                Itens em tópicos com bullets
+                              </span>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              insertBlock({
+                                type: 'list',
+                                listType: 'ordered',
+                                listItems: [
+                                  'Passo 1: Preparação do ambiente de trabalho',
+                                  'Passo 2: Execução dos comandos principais',
+                                  'Passo 3: Validação do resultado final',
+                                ],
+                              })
+                              setTextPopoverOpen(false)
+                              toast.success('Lista numerada inserida!')
+                            }}
+                            className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                          >
+                            <ListOrdered className="h-4 w-4 text-sky-400 shrink-0" />
+                            <div>
+                              <span className="font-bold block">Lista Numerada</span>
+                              <span className="text-[10px] text-slate-400">
+                                Sequência passo a passo ordenada
+                              </span>
+                            </div>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
-
-                  <div className="grid grid-cols-1 gap-1.5 pt-1">
-                    {/* Parágrafo */}
-                    {isBlockTypeEnabled('paragraph') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'paragraph',
-                            content:
-                              'Clique para editar este parágrafo com as orientações do módulo...',
-                          })
-                          setTextPopoverOpen(false)
-                          toast.success('Parágrafo inserido!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <AlignLeft className="h-4 w-4 text-violet-400 shrink-0" />
-                        <div>
-                          <span className="font-bold block">Parágrafo</span>
-                          <span className="text-[10px] text-slate-400">
-                            Texto padrão com formatação livre
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Título / Subtítulo */}
-                    {isBlockTypeEnabled('heading') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'heading',
-                            level: 2,
-                            title: 'Título da Seção',
-                            subtitle: 'Subtítulo explicativo com o objetivo prático',
-                          })
-                          setTextPopoverOpen(false)
-                          toast.success('Título inserido!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <HeadingIcon className="h-4 w-4 text-pink-400 shrink-0" />
-                        <div>
-                          <span className="font-bold block">Título / Subtítulo</span>
-                          <span className="text-[10px] text-slate-400">
-                            Destaque de cabeçalho H1, H2 ou H3
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Citação em Destaque */}
-                    {isBlockTypeEnabled('quote') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'quote',
-                            content:
-                              'O conhecimento prático transforma rotinas e acelera carreiras.',
-                            quoteAuthor: 'Metodologia Conectinove 360',
-                          })
-                          setTextPopoverOpen(false)
-                          toast.success('Citação inserida!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <Quote className="h-4 w-4 text-amber-400 shrink-0" />
-                        <div>
-                          <span className="font-bold block">Citação em Destaque</span>
-                          <span className="text-[10px] text-slate-400">
-                            Blockquote estilizado com autor
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Lista com Marcadores e Numerada */}
-                    {isBlockTypeEnabled('list') && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertBlock({
-                              type: 'list',
-                              listType: 'bullet',
-                              listItems: [
-                                'Compreender os conceitos principais',
-                                'Executar a prática orientada no software',
-                                'Revisar o checklist final de entrega',
-                              ],
-                            })
-                            setTextPopoverOpen(false)
-                            toast.success('Lista com marcadores inserida!')
-                          }}
-                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                        >
-                          <List className="h-4 w-4 text-emerald-400 shrink-0" />
-                          <div>
-                            <span className="font-bold block">Lista com Marcadores</span>
-                            <span className="text-[10px] text-slate-400">
-                              Itens em tópicos com bullets
-                            </span>
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertBlock({
-                              type: 'list',
-                              listType: 'ordered',
-                              listItems: [
-                                'Passo 1: Preparação do ambiente de trabalho',
-                                'Passo 2: Execução dos comandos principais',
-                                'Passo 3: Validação do resultado final',
-                              ],
-                            })
-                            setTextPopoverOpen(false)
-                            toast.success('Lista numerada inserida!')
-                          }}
-                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                        >
-                          <ListOrdered className="h-4 w-4 text-sky-400 shrink-0" />
-                          <div>
-                            <span className="font-bold block">Lista Numerada</span>
-                            <span className="text-[10px] text-slate-400">
-                              Sequência passo a passo ordenada
-                            </span>
-                          </div>
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-          )}
+                </PopoverContent>
+              </Popover>
+            )}
 
           {/* 2. Popover Divisores: Linha Simples, Linha Gradiente, Espaço em Branco, Divisor com Título */}
-          {(isBlockTypeEnabled('divider') ||
-            isBlockTypeEnabled('spacer') ||
-            isBlockTypeEnabled('divider_title')) && (
-            <Popover open={dividersPopoverOpen} onOpenChange={setDividersPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(
-                    'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
-                    dividersPopoverOpen
-                      ? 'bg-violet-800/60 text-white'
-                      : 'hover:bg-violet-800/40 text-slate-200',
-                  )}
+          {advancedConfig.visibleTools?.dividers !== false &&
+            (isBlockTypeEnabled('divider') ||
+              isBlockTypeEnabled('spacer') ||
+              isBlockTypeEnabled('divider_title')) && (
+              <Popover open={dividersPopoverOpen} onOpenChange={setDividersPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
+                      dividersPopoverOpen
+                        ? 'bg-violet-800/60 text-white'
+                        : 'hover:bg-violet-800/40 text-slate-200',
+                    )}
+                  >
+                    <Layers className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                    <span>Divisores</span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  side="top"
+                  sideOffset={14}
+                  align="center"
+                  collisionPadding={16}
+                  className="w-80 p-3 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
                 >
-                  <Layers className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                  <span>Divisores</span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                side="top"
-                sideOffset={14}
-                align="center"
-                collisionPadding={16}
-                className="w-80 p-3 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 pb-1 border-b border-violet-900/40">
-                    <span className="p-1 rounded-lg bg-slate-800 text-slate-200">➗</span>
-                    <div>
-                      <p className="text-xs font-black text-slate-200">Divisores e Espaçamento</p>
-                      <p className="text-[10px] text-slate-400">Quebras visuais entre seções</p>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 pb-1 border-b border-violet-900/40">
+                      <span className="p-1 rounded-lg bg-slate-800 text-slate-200">➗</span>
+                      <div>
+                        <p className="text-xs font-black text-slate-200">Divisores e Espaçamento</p>
+                        <p className="text-[10px] text-slate-400">Quebras visuais entre seções</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-1.5 pt-1">
+                      {/* Linha Simples */}
+                      {isBlockTypeEnabled('divider') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'divider',
+                              dividerVariant: 'simple',
+                            })
+                            setDividersPopoverOpen(false)
+                            toast.success('Linha divisória inserida!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <div className="w-5 flex items-center justify-center">
+                            <div className="w-4 border-t border-slate-400" />
+                          </div>
+                          <div>
+                            <span className="font-bold block">Linha Simples</span>
+                            <span className="text-[10px] text-slate-400">
+                              Separador clássico sutil
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Linha com Gradiente Roxo -> Rosa */}
+                      {isBlockTypeEnabled('spacer') && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              insertBlock({
+                                type: 'spacer',
+                                dividerVariant: 'gradient',
+                              })
+                              setDividersPopoverOpen(false)
+                              toast.success('Linha gradiente inserida!')
+                            }}
+                            className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                          >
+                            <div className="w-5 flex items-center justify-center">
+                              <div className="h-1 w-4 rounded-full bg-gradient-to-r from-violet-500 to-pink-500" />
+                            </div>
+                            <div>
+                              <span className="font-bold block text-pink-300">
+                                Gradiente Roxo → Rosa
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                Padrão visual vibrante da Comunidade
+                              </span>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              insertBlock({
+                                type: 'spacer',
+                                dividerVariant: 'spacer',
+                                spacerHeight: 'md',
+                              })
+                              setDividersPopoverOpen(false)
+                              toast.success('Espaçador em branco inserido!')
+                            }}
+                            className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                          >
+                            <div className="w-5 flex items-center justify-center">
+                              <div className="h-3 w-4 rounded border border-dashed border-slate-400" />
+                            </div>
+                            <div>
+                              <span className="font-bold block">Espaço em Branco (Spacer)</span>
+                              <span className="text-[10px] text-slate-400">
+                                Respiro vertical ajustável (16px a 64px)
+                              </span>
+                            </div>
+                          </button>
+                        </>
+                      )}
+
+                      {/* Divisor com Título Centralizado */}
+                      {(isBlockTypeEnabled('divider_title') || isBlockTypeEnabled('divider')) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'divider-title',
+                              dividerTitle: 'Nova Seção Prática',
+                            })
+                            setDividersPopoverOpen(false)
+                            toast.success('Divisor com título inserido!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <div className="w-5 flex items-center justify-center font-bold text-[10px] text-violet-400">
+                            —T—
+                          </div>
+                          <div>
+                            <span className="font-bold block">Divisor com Título</span>
+                            <span className="text-[10px] text-slate-400">
+                              Linha com etiqueta de seção no centro
+                            </span>
+                          </div>
+                        </button>
+                      )}
                     </div>
                   </div>
-
-                  <div className="grid grid-cols-1 gap-1.5 pt-1">
-                    {/* Linha Simples */}
-                    {isBlockTypeEnabled('divider') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'divider',
-                            dividerVariant: 'simple',
-                          })
-                          setDividersPopoverOpen(false)
-                          toast.success('Linha divisória inserida!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <div className="w-5 flex items-center justify-center">
-                          <div className="w-4 border-t border-slate-400" />
-                        </div>
-                        <div>
-                          <span className="font-bold block">Linha Simples</span>
-                          <span className="text-[10px] text-slate-400">
-                            Separador clássico sutil
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Linha com Gradiente Roxo -> Rosa */}
-                    {isBlockTypeEnabled('spacer') && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertBlock({
-                              type: 'spacer',
-                              dividerVariant: 'gradient',
-                            })
-                            setDividersPopoverOpen(false)
-                            toast.success('Linha gradiente inserida!')
-                          }}
-                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                        >
-                          <div className="w-5 flex items-center justify-center">
-                            <div className="h-1 w-4 rounded-full bg-gradient-to-r from-violet-500 to-pink-500" />
-                          </div>
-                          <div>
-                            <span className="font-bold block text-pink-300">
-                              Gradiente Roxo → Rosa
-                            </span>
-                            <span className="text-[10px] text-slate-400">
-                              Padrão visual vibrante da Comunidade
-                            </span>
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertBlock({
-                              type: 'spacer',
-                              dividerVariant: 'spacer',
-                              spacerHeight: 'md',
-                            })
-                            setDividersPopoverOpen(false)
-                            toast.success('Espaçador em branco inserido!')
-                          }}
-                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                        >
-                          <div className="w-5 flex items-center justify-center">
-                            <div className="h-3 w-4 rounded border border-dashed border-slate-400" />
-                          </div>
-                          <div>
-                            <span className="font-bold block">Espaço em Branco (Spacer)</span>
-                            <span className="text-[10px] text-slate-400">
-                              Respiro vertical ajustável (16px a 64px)
-                            </span>
-                          </div>
-                        </button>
-                      </>
-                    )}
-
-                    {/* Divisor com Título Centralizado */}
-                    {(isBlockTypeEnabled('divider_title') || isBlockTypeEnabled('divider')) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'divider-title',
-                            dividerTitle: 'Nova Seção Prática',
-                          })
-                          setDividersPopoverOpen(false)
-                          toast.success('Divisor com título inserido!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <div className="w-5 flex items-center justify-center font-bold text-[10px] text-violet-400">
-                          —T—
-                        </div>
-                        <div>
-                          <span className="font-bold block">Divisor com Título</span>
-                          <span className="text-[10px] text-slate-400">
-                            Linha com etiqueta de seção no centro
-                          </span>
-                        </div>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-          )}
+                </PopoverContent>
+              </Popover>
+            )}
 
           {/* 3. Popover Mídias: Imagem por URL, Vídeo Embed, Áudio Embed, Galeria Simples */}
-          {(isBlockTypeEnabled('image') ||
-            isBlockTypeEnabled('video') ||
-            isBlockTypeEnabled('audio') ||
-            isBlockTypeEnabled('gallery') ||
-            isBlockTypeEnabled('embed') ||
-            isBlockTypeEnabled('carousel') ||
-            isBlockTypeEnabled('magicvideo')) && (
-            <Popover open={mediasPopoverOpen} onOpenChange={setMediasPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(
-                    'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
-                    mediasPopoverOpen
-                      ? 'bg-violet-800/60 text-white'
-                      : 'hover:bg-violet-800/40 text-slate-200',
-                  )}
+          {advancedConfig.visibleTools?.medias !== false &&
+            (isBlockTypeEnabled('image') ||
+              isBlockTypeEnabled('video') ||
+              isBlockTypeEnabled('audio') ||
+              isBlockTypeEnabled('gallery') ||
+              isBlockTypeEnabled('embed') ||
+              isBlockTypeEnabled('carousel') ||
+              isBlockTypeEnabled('magicvideo')) && (
+              <Popover open={mediasPopoverOpen} onOpenChange={setMediasPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
+                      mediasPopoverOpen
+                        ? 'bg-violet-800/60 text-white'
+                        : 'hover:bg-violet-800/40 text-slate-200',
+                    )}
+                  >
+                    <Video className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                    <span>Mídias</span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  side="top"
+                  sideOffset={14}
+                  align="center"
+                  collisionPadding={16}
+                  className="w-80 p-3 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
                 >
-                  <Video className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                  <span>Mídias</span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                side="top"
-                sideOffset={14}
-                align="center"
-                collisionPadding={16}
-                className="w-80 p-3 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 pb-1 border-b border-violet-900/40">
-                    <span className="p-1 rounded-lg bg-pink-950/60 text-pink-300">🎬</span>
-                    <div>
-                      <p className="text-xs font-black text-slate-200">Inserir Mídia</p>
-                      <p className="text-[10px] text-slate-400">
-                        Imagens, vídeos e áudios interativos
-                      </p>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 pb-1 border-b border-violet-900/40">
+                      <span className="p-1 rounded-lg bg-pink-950/60 text-pink-300">🎬</span>
+                      <div>
+                        <p className="text-xs font-black text-slate-200">Inserir Mídia</p>
+                        <p className="text-[10px] text-slate-400">
+                          Imagens, vídeos e áudios interativos
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-1.5 pt-1">
+                      {/* Imagem por URL */}
+                      {isBlockTypeEnabled('image') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'image',
+                              url: 'https://img.usecurling.com/p/800/450?q=study',
+                              caption: 'Infográfico ou material de apoio do módulo',
+                            })
+                            setMediasPopoverOpen(false)
+                            toast.success('Bloco de imagem inserido!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <ImageIcon className="h-4 w-4 text-violet-400 shrink-0" />
+                          <div>
+                            <span className="font-bold block">Imagem por URL</span>
+                            <span className="text-[10px] text-slate-400">
+                              Link direto com legenda editável
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Vídeo Embed */}
+                      {isBlockTypeEnabled('video') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'video',
+                              url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                              caption: 'Assista à explicação antes de realizar o exercício',
+                            })
+                            setMediasPopoverOpen(false)
+                            toast.success('Bloco de vídeo inserido!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <Video className="h-4 w-4 text-pink-400 shrink-0" />
+                          <div>
+                            <span className="font-bold block">Vídeo Embed (YouTube/Vimeo)</span>
+                            <span className="text-[10px] text-slate-400">
+                              Player responsivo automático a partir do link
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Áudio Embed */}
+                      {isBlockTypeEnabled('audio') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'audio',
+                              url: '',
+                              caption: 'Podcast ou narração complementar',
+                            })
+                            setMediasPopoverOpen(false)
+                            toast.success('Bloco de áudio inserido!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <Music className="h-4 w-4 text-purple-400 shrink-0" />
+                          <div>
+                            <span className="font-bold block">Áudio / Podcast Embed</span>
+                            <span className="text-[10px] text-slate-400">
+                              Player nativo para arquivos MP3 ou streaming
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Galeria Simples */}
+                      {isBlockTypeEnabled('gallery') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'gallery',
+                              images: [
+                                {
+                                  url: 'https://img.usecurling.com/p/600/400?q=workspace&sig=1',
+                                  caption: 'Tela 1: Configuração',
+                                },
+                                {
+                                  url: 'https://img.usecurling.com/p/600/400?q=desk&sig=2',
+                                  caption: 'Tela 2: Execução',
+                                },
+                              ],
+                            })
+                            setMediasPopoverOpen(false)
+                            toast.success('Galeria de fotos inserida!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <div className="grid grid-cols-2 gap-0.5 w-4 h-4 text-pink-400 shrink-0">
+                            <div className="bg-current rounded-xs" />
+                            <div className="bg-current rounded-xs" />
+                            <div className="bg-current rounded-xs" />
+                            <div className="bg-current rounded-xs" />
+                          </div>
+                          <div>
+                            <span className="font-bold block">Galeria Simples (Grid)</span>
+                            <span className="text-[10px] text-slate-400">
+                              Grade de 2+ imagens com legendas
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Captura 2: Conteúdo Embed Avançado (SlideShare, Spotify, YouTube, etc) */}
+                      {isBlockTypeEnabled('embed') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMediasPopoverOpen(false)
+                            setEmbedModalOpen(true)
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <span className="font-mono text-violet-400 font-bold">&lt;/&gt;</span>
+                          <div>
+                            <span className="font-bold block text-violet-300">
+                              Inserir Conteúdo Embed
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              SlideShare, Spotify, H5P, iframe ou URL direta
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Captura 3: Configurar Carrossel */}
+                      {isBlockTypeEnabled('carousel') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMediasPopoverOpen(false)
+                            setCarouselModalOpen(true)
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <Layers className="h-4 w-4 text-pink-400 shrink-0" />
+                          <div>
+                            <span className="font-bold block text-pink-300">
+                              Configurar Carrossel
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              Upload, IA ou URL com 2 estilos e slides reordenáveis
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Captura 1: MagicVideo */}
+                      {isBlockTypeEnabled('magicvideo') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMediasPopoverOpen(false)
+                            setMagicVideoModalOpen(true)
+                          }}
+                          className="w-full text-left p-2 rounded-xl bg-gradient-to-r from-violet-950/60 to-fuchsia-950/60 hover:from-violet-900/80 hover:to-fuchsia-900/80 border border-fuchsia-800/40 flex items-center gap-2.5 text-xs text-white transition-all shadow-sm"
+                        >
+                          <div className="w-5 h-5 rounded-lg bg-gradient-to-tr from-violet-600 to-pink-500 flex items-center justify-center text-white shrink-0">
+                            <Video className="h-3 w-3" />
+                          </div>
+                          <div>
+                            <span className="font-black block text-fuchsia-300">
+                              MagicVideo (Avatar IA)
+                            </span>
+                            <span className="text-[10px] text-slate-300">
+                              Vídeo com apresentador virtual e narração em 4 etapas
+                            </span>
+                          </div>
+                        </button>
+                      )}
                     </div>
                   </div>
-
-                  <div className="grid grid-cols-1 gap-1.5 pt-1">
-                    {/* Imagem por URL */}
-                    {isBlockTypeEnabled('image') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'image',
-                            url: 'https://img.usecurling.com/p/800/450?q=study',
-                            caption: 'Infográfico ou material de apoio do módulo',
-                          })
-                          setMediasPopoverOpen(false)
-                          toast.success('Bloco de imagem inserido!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <ImageIcon className="h-4 w-4 text-violet-400 shrink-0" />
-                        <div>
-                          <span className="font-bold block">Imagem por URL</span>
-                          <span className="text-[10px] text-slate-400">
-                            Link direto com legenda editável
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Vídeo Embed */}
-                    {isBlockTypeEnabled('video') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'video',
-                            url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-                            caption: 'Assista à explicação antes de realizar o exercício',
-                          })
-                          setMediasPopoverOpen(false)
-                          toast.success('Bloco de vídeo inserido!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <Video className="h-4 w-4 text-pink-400 shrink-0" />
-                        <div>
-                          <span className="font-bold block">Vídeo Embed (YouTube/Vimeo)</span>
-                          <span className="text-[10px] text-slate-400">
-                            Player responsivo automático a partir do link
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Áudio Embed */}
-                    {isBlockTypeEnabled('audio') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'audio',
-                            url: '',
-                            caption: 'Podcast ou narração complementar',
-                          })
-                          setMediasPopoverOpen(false)
-                          toast.success('Bloco de áudio inserido!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <Music className="h-4 w-4 text-purple-400 shrink-0" />
-                        <div>
-                          <span className="font-bold block">Áudio / Podcast Embed</span>
-                          <span className="text-[10px] text-slate-400">
-                            Player nativo para arquivos MP3 ou streaming
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Galeria Simples */}
-                    {isBlockTypeEnabled('gallery') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'gallery',
-                            images: [
-                              {
-                                url: 'https://img.usecurling.com/p/600/400?q=workspace&sig=1',
-                                caption: 'Tela 1: Configuração',
-                              },
-                              {
-                                url: 'https://img.usecurling.com/p/600/400?q=desk&sig=2',
-                                caption: 'Tela 2: Execução',
-                              },
-                            ],
-                          })
-                          setMediasPopoverOpen(false)
-                          toast.success('Galeria de fotos inserida!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <div className="grid grid-cols-2 gap-0.5 w-4 h-4 text-pink-400 shrink-0">
-                          <div className="bg-current rounded-xs" />
-                          <div className="bg-current rounded-xs" />
-                          <div className="bg-current rounded-xs" />
-                          <div className="bg-current rounded-xs" />
-                        </div>
-                        <div>
-                          <span className="font-bold block">Galeria Simples (Grid)</span>
-                          <span className="text-[10px] text-slate-400">
-                            Grade de 2+ imagens com legendas
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Captura 2: Conteúdo Embed Avançado (SlideShare, Spotify, YouTube, etc) */}
-                    {isBlockTypeEnabled('embed') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMediasPopoverOpen(false)
-                          setEmbedModalOpen(true)
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <span className="font-mono text-violet-400 font-bold">&lt;/&gt;</span>
-                        <div>
-                          <span className="font-bold block text-violet-300">
-                            Inserir Conteúdo Embed
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            SlideShare, Spotify, H5P, iframe ou URL direta
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Captura 3: Configurar Carrossel */}
-                    {isBlockTypeEnabled('carousel') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMediasPopoverOpen(false)
-                          setCarouselModalOpen(true)
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <Layers className="h-4 w-4 text-pink-400 shrink-0" />
-                        <div>
-                          <span className="font-bold block text-pink-300">
-                            Configurar Carrossel
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            Upload, IA ou URL com 2 estilos e slides reordenáveis
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Captura 1: MagicVideo */}
-                    {isBlockTypeEnabled('magicvideo') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMediasPopoverOpen(false)
-                          setMagicVideoModalOpen(true)
-                        }}
-                        className="w-full text-left p-2 rounded-xl bg-gradient-to-r from-violet-950/60 to-fuchsia-950/60 hover:from-violet-900/80 hover:to-fuchsia-900/80 border border-fuchsia-800/40 flex items-center gap-2.5 text-xs text-white transition-all shadow-sm"
-                      >
-                        <div className="w-5 h-5 rounded-lg bg-gradient-to-tr from-violet-600 to-pink-500 flex items-center justify-center text-white shrink-0">
-                          <Video className="h-3 w-3" />
-                        </div>
-                        <div>
-                          <span className="font-black block text-fuchsia-300">
-                            MagicVideo (Avatar IA)
-                          </span>
-                          <span className="text-[10px] text-slate-300">
-                            Vídeo com apresentador virtual e narração em 4 etapas
-                          </span>
-                        </div>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-          )}
+                </PopoverContent>
+              </Popover>
+            )}
 
           {/* Popover Interações: Enquete, Aviso/Destaque, Botão/CTA */}
-          {(isBlockTypeEnabled('poll') ||
-            isBlockTypeEnabled('callout') ||
-            isBlockTypeEnabled('cta')) && (
-            <Popover open={interactionsPopoverOpen} onOpenChange={setInteractionsPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(
-                    'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
-                    interactionsPopoverOpen
-                      ? 'bg-violet-800/60 text-white shadow-xs'
-                      : 'hover:bg-violet-800/40 text-slate-200',
-                  )}
+          {advancedConfig.visibleTools?.interactions !== false &&
+            (isBlockTypeEnabled('poll') ||
+              isBlockTypeEnabled('callout') ||
+              isBlockTypeEnabled('cta')) && (
+              <Popover open={interactionsPopoverOpen} onOpenChange={setInteractionsPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
+                      interactionsPopoverOpen
+                        ? 'bg-violet-800/60 text-white shadow-xs'
+                        : 'hover:bg-violet-800/40 text-slate-200',
+                    )}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                    <span>Interações</span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  side="top"
+                  sideOffset={14}
+                  align="center"
+                  collisionPadding={16}
+                  className="w-80 p-3 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
                 >
-                  <HelpCircle className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                  <span>Interações</span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                side="top"
-                sideOffset={14}
-                align="center"
-                collisionPadding={16}
-                className="w-80 p-3 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 pb-1 border-b border-violet-900/40">
-                    <span className="p-1 rounded-lg bg-violet-900/50 text-violet-300">💡</span>
-                    <div>
-                      <p className="text-xs font-black text-slate-200">Inserir Bloco Interativo</p>
-                      <p className="text-[10px] text-slate-400">Engajamento ativo dos alunos</p>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 pb-1 border-b border-violet-900/40">
+                      <span className="p-1 rounded-lg bg-violet-900/50 text-violet-300">💡</span>
+                      <div>
+                        <p className="text-xs font-black text-slate-200">
+                          Inserir Bloco Interativo
+                        </p>
+                        <p className="text-[10px] text-slate-400">Engajamento ativo dos alunos</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-1.5 pt-1">
+                      {/* 1. Enquete Interativa */}
+                      {isBlockTypeEnabled('poll') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'poll',
+                              pollQuestion: 'Qual conceito foi mais relevante para você até aqui?',
+                              pollOptions: [
+                                { id: 'opt_1', text: 'Entendi o raciocínio e a lógica prática' },
+                                {
+                                  id: 'opt_2',
+                                  text: 'Gostei dos atalhos e dicas de produtividade',
+                                },
+                                { id: 'opt_3', text: 'Preciso praticar mais os exercícios' },
+                              ],
+                            })
+                            setInteractionsPopoverOpen(false)
+                            toast.success('Enquete inserida!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <BarChart2 className="h-4 w-4 text-violet-400 shrink-0" />
+                          <div>
+                            <span className="font-bold block">Enquete Interativa</span>
+                            <span className="text-[10px] text-slate-400">
+                              Pergunta com 2 a 4 alternativas com votação real
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* 2. Aviso / Destaque (Callout) */}
+                      {isBlockTypeEnabled('callout') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'callout',
+                              calloutVariant: 'info',
+                              calloutTitle: 'Dica do Professor Conectinove',
+                              calloutText:
+                                'Antes de prosseguir, certifique-se de salvar sua planilha ou arquivo de aula na pasta correspondente.',
+                            })
+                            setInteractionsPopoverOpen(false)
+                            toast.success('Bloco de destaque inserido!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <AlertCircle className="h-4 w-4 text-sky-400 shrink-0" />
+                          <div>
+                            <span className="font-bold block">Aviso / Destaque (Callout)</span>
+                            <span className="text-[10px] text-slate-400">
+                              Caixa estilizada (informativa, atenção ou sucesso)
+                            </span>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* 3. Botão / CTA */}
+                      {isBlockTypeEnabled('cta') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'cta',
+                              ctaLabel: 'Baixar Arquivo da Aula',
+                              ctaUrl: 'https://',
+                              ctaDescription: 'Material complementar em formato digital',
+                            })
+                            setInteractionsPopoverOpen(false)
+                            toast.success('Botão CTA inserido!')
+                          }}
+                          className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
+                        >
+                          <ArrowRight className="h-4 w-4 text-pink-400 shrink-0" />
+                          <div>
+                            <span className="font-bold block text-pink-300">Botão / CTA</span>
+                            <span className="text-[10px] text-slate-400">
+                              Botão gradiente roxo→rosa com link externo ou material
+                            </span>
+                          </div>
+                        </button>
+                      )}
                     </div>
                   </div>
-
-                  <div className="grid grid-cols-1 gap-1.5 pt-1">
-                    {/* 1. Enquete Interativa */}
-                    {isBlockTypeEnabled('poll') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'poll',
-                            pollQuestion: 'Qual conceito foi mais relevante para você até aqui?',
-                            pollOptions: [
-                              { id: 'opt_1', text: 'Entendi o raciocínio e a lógica prática' },
-                              { id: 'opt_2', text: 'Gostei dos atalhos e dicas de produtividade' },
-                              { id: 'opt_3', text: 'Preciso praticar mais os exercícios' },
-                            ],
-                          })
-                          setInteractionsPopoverOpen(false)
-                          toast.success('Enquete inserida!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <BarChart2 className="h-4 w-4 text-violet-400 shrink-0" />
-                        <div>
-                          <span className="font-bold block">Enquete Interativa</span>
-                          <span className="text-[10px] text-slate-400">
-                            Pergunta com 2 a 4 alternativas com votação real
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* 2. Aviso / Destaque (Callout) */}
-                    {isBlockTypeEnabled('callout') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'callout',
-                            calloutVariant: 'info',
-                            calloutTitle: 'Dica do Professor Conectinove',
-                            calloutText:
-                              'Antes de prosseguir, certifique-se de salvar sua planilha ou arquivo de aula na pasta correspondente.',
-                          })
-                          setInteractionsPopoverOpen(false)
-                          toast.success('Bloco de destaque inserido!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <AlertCircle className="h-4 w-4 text-sky-400 shrink-0" />
-                        <div>
-                          <span className="font-bold block">Aviso / Destaque (Callout)</span>
-                          <span className="text-[10px] text-slate-400">
-                            Caixa estilizada (informativa, atenção ou sucesso)
-                          </span>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* 3. Botão / CTA */}
-                    {isBlockTypeEnabled('cta') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'cta',
-                            ctaLabel: 'Baixar Arquivo da Aula',
-                            ctaUrl: 'https://',
-                            ctaDescription: 'Material complementar em formato digital',
-                          })
-                          setInteractionsPopoverOpen(false)
-                          toast.success('Botão CTA inserido!')
-                        }}
-                        className="w-full text-left p-2 rounded-xl hover:bg-violet-900/30 border border-transparent hover:border-violet-700/40 flex items-center gap-2.5 text-xs text-slate-200 transition-all"
-                      >
-                        <ArrowRight className="h-4 w-4 text-pink-400 shrink-0" />
-                        <div>
-                          <span className="font-bold block text-pink-300">Botão / CTA</span>
-                          <span className="text-[10px] text-slate-400">
-                            Botão gradiente roxo→rosa com link externo ou material
-                          </span>
-                        </div>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-          )}
+                </PopoverContent>
+              </Popover>
+            )}
 
           {/* Popover Avaliações: Quiz da aula e Tarefa/Entrega */}
-          {(isBlockTypeEnabled('quiz') || isBlockTypeEnabled('assignment')) && (
-            <Popover open={evaluationsPopoverOpen} onOpenChange={setEvaluationsPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(
-                    'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
-                    evaluationsPopoverOpen
-                      ? 'bg-violet-800/60 text-white shadow-xs'
-                      : 'hover:bg-violet-800/40 text-slate-200',
-                  )}
+          {advancedConfig.visibleTools?.evaluations !== false &&
+            (isBlockTypeEnabled('quiz') || isBlockTypeEnabled('assignment')) && (
+              <Popover open={evaluationsPopoverOpen} onOpenChange={setEvaluationsPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      'h-8 px-2 sm:px-2.5 rounded-xl font-bold text-xs gap-1.5 shrink-0 transition-colors',
+                      evaluationsPopoverOpen
+                        ? 'bg-violet-800/60 text-white shadow-xs'
+                        : 'hover:bg-violet-800/40 text-slate-200',
+                    )}
+                  >
+                    <CheckCircle className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                    <span>Avaliações</span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  side="top"
+                  sideOffset={14}
+                  align="center"
+                  collisionPadding={16}
+                  className="w-84 sm:w-96 p-3.5 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50 max-h-[85vh] overflow-y-auto"
                 >
-                  <CheckCircle className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                  <span>Avaliações</span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                side="top"
-                sideOffset={14}
-                align="center"
-                collisionPadding={16}
-                className="w-84 sm:w-96 p-3.5 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-violet-750 text-white shadow-2xl z-50 max-h-[85vh] overflow-y-auto"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 pb-1.5 border-b border-violet-900/40">
-                    <span className="p-1 rounded-lg bg-emerald-950/60 text-emerald-300">🎯</span>
-                    <div>
-                      <p className="text-xs font-black text-slate-200">Avaliações e Entregas</p>
-                      <p className="text-[10px] text-slate-400">
-                        Provas pontuadas e envio de tarefas práticas
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Opção 1: Criar Quiz Rápido */}
-                  {isBlockTypeEnabled('quiz') && (
-                    <div className="p-2.5 rounded-xl bg-violet-950/30 border border-violet-800/40 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-violet-200 flex items-center gap-1.5">
-                          <HelpCircle className="h-3.5 w-3.5 text-pink-400" />
-                          Criar Quiz Rápido
-                        </span>
-                        <span className="text-[9px] font-bold text-amber-300 bg-amber-950/60 px-1.5 py-0.5 rounded">
-                          +20 XP
-                        </span>
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 pb-1.5 border-b border-violet-900/40">
+                      <span className="p-1 rounded-lg bg-emerald-950/60 text-emerald-300">🎯</span>
+                      <div>
+                        <p className="text-xs font-black text-slate-200">Avaliações e Entregas</p>
+                        <p className="text-[10px] text-slate-400">
+                          Provas pontuadas e envio de tarefas práticas
+                        </p>
                       </div>
-                      <p className="text-[10px] text-slate-400">
-                        Insere uma pergunta com 4 alternativas e gabarito interativo direto no
-                        módulo.
-                      </p>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'quiz',
-                            quizTitle: `Quiz do Módulo: ${activeModule.title}`,
-                            quizXpReward: 20,
-                            quizQuestions: [
-                              {
-                                id: `q_${Date.now()}_1`,
-                                statement:
-                                  'Qual das alternativas representa a melhor prática abordada neste módulo?',
-                                options: [
-                                  {
-                                    id: 'a',
-                                    text: 'Planejar antes de executar e conferir os resultados',
-                                  },
-                                  { id: 'b', text: 'Executar sem salvar cópia de segurança' },
-                                  { id: 'c', text: 'Ignorar os atalhos e formatações' },
-                                  { id: 'd', text: 'Pular a etapa de revisão' },
-                                ],
-                                correct_option: 'a',
-                                explanation:
-                                  'A preparação orientada e o checklist de validação garantem alta precisão profissional.',
-                              },
-                            ],
-                          })
-                          setEvaluationsPopoverOpen(false)
-                          toast.success('Quiz inserido no módulo!')
-                        }}
-                        className="w-full h-7 bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold rounded-lg shadow-xs mt-1"
-                      >
-                        <Plus className="h-3 w-3 mr-1" /> Inserir Quiz Rápido
-                      </Button>
                     </div>
-                  )}
 
-                  {/* Opção 2: Vincular Quiz do Banco (se houver) */}
-                  {isBlockTypeEnabled('quiz') && availableQuizzes.length > 0 && (
-                    <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-300">
-                          Vincular Simulado Existente:
-                        </span>
-                        <span className="text-[10px] text-emerald-400 font-bold">
-                          {availableQuizzes.length} disponíveis
-                        </span>
+                    {/* Opção 1: Criar Quiz Rápido */}
+                    {isBlockTypeEnabled('quiz') && (
+                      <div className="p-2.5 rounded-xl bg-violet-950/30 border border-violet-800/40 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-violet-200 flex items-center gap-1.5">
+                            <HelpCircle className="h-3.5 w-3.5 text-pink-400" />
+                            Criar Quiz Rápido
+                          </span>
+                          <span className="text-[9px] font-bold text-amber-300 bg-amber-950/60 px-1.5 py-0.5 rounded">
+                            +20 XP
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          Insere uma pergunta com 4 alternativas e gabarito interativo direto no
+                          módulo.
+                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'quiz',
+                              quizTitle: `Quiz do Módulo: ${activeModule.title}`,
+                              quizXpReward: 20,
+                              quizQuestions: [
+                                {
+                                  id: `q_${Date.now()}_1`,
+                                  statement:
+                                    'Qual das alternativas representa a melhor prática abordada neste módulo?',
+                                  options: [
+                                    {
+                                      id: 'a',
+                                      text: 'Planejar antes de executar e conferir os resultados',
+                                    },
+                                    { id: 'b', text: 'Executar sem salvar cópia de segurança' },
+                                    { id: 'c', text: 'Ignorar os atalhos e formatações' },
+                                    { id: 'd', text: 'Pular a etapa de revisão' },
+                                  ],
+                                  correct_option: 'a',
+                                  explanation:
+                                    'A preparação orientada e o checklist de validação garantem alta precisão profissional.',
+                                },
+                              ],
+                            })
+                            setEvaluationsPopoverOpen(false)
+                            toast.success('Quiz inserido no módulo!')
+                          }}
+                          className="w-full h-7 bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold rounded-lg shadow-xs mt-1"
+                        >
+                          <Plus className="h-3 w-3 mr-1" /> Inserir Quiz Rápido
+                        </Button>
                       </div>
+                    )}
 
-                      <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
-                        {availableQuizzes.slice(0, 5).map((qz) => (
-                          <div
-                            key={qz.id}
-                            className="flex items-center justify-between p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800/80 border border-slate-800/60 text-xs text-slate-300 transition-colors"
-                          >
-                            <span className="truncate max-w-[170px] text-[11px] font-medium">
-                              {qz.title}
-                            </span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleLinkExistingQuiz(qz)}
-                              className="h-5 px-1.5 text-[9px] font-black uppercase text-pink-300 hover:text-white hover:bg-pink-900/40 rounded"
+                    {/* Opção 2: Vincular Quiz do Banco (se houver) */}
+                    {isBlockTypeEnabled('quiz') && availableQuizzes.length > 0 && (
+                      <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-300">
+                            Vincular Simulado Existente:
+                          </span>
+                          <span className="text-[10px] text-emerald-400 font-bold">
+                            {availableQuizzes.length} disponíveis
+                          </span>
+                        </div>
+
+                        <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+                          {availableQuizzes.slice(0, 5).map((qz) => (
+                            <div
+                              key={qz.id}
+                              className="flex items-center justify-between p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800/80 border border-slate-800/60 text-xs text-slate-300 transition-colors"
                             >
-                              Vincular ✓
-                            </Button>
-                          </div>
-                        ))}
+                              <span className="truncate max-w-[170px] text-[11px] font-medium">
+                                {qz.title}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleLinkExistingQuiz(qz)}
+                                className="h-5 px-1.5 text-[9px] font-black uppercase text-pink-300 hover:text-white hover:bg-pink-900/40 rounded"
+                              >
+                                Vincular ✓
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Opção 3: Tarefa / Entrega de Aluno */}
-                  {isBlockTypeEnabled('assignment') && (
-                    <div className="p-2.5 rounded-xl bg-emerald-950/20 border border-emerald-900/40 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                          <FileCheck className="h-3.5 w-3.5 text-emerald-400" />
-                          Tarefa Prática / Entrega
-                        </span>
-                        <span className="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 px-1.5 py-0.5 rounded">
-                          Avaliação
-                        </span>
+                    {/* Opção 3: Tarefa / Entrega de Aluno */}
+                    {isBlockTypeEnabled('assignment') && (
+                      <div className="p-2.5 rounded-xl bg-emerald-950/20 border border-emerald-900/40 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                            <FileCheck className="h-3.5 w-3.5 text-emerald-400" />
+                            Tarefa Prática / Entrega
+                          </span>
+                          <span className="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 px-1.5 py-0.5 rounded">
+                            Avaliação
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          Insere campo de resposta para o aluno enviar texto e link do projeto
+                          realizado.
+                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            insertBlock({
+                              type: 'assignment',
+                              assignmentTitle: `Entrega Prática: ${activeModule.title}`,
+                              assignmentInstructions:
+                                'Aplique as orientações deste módulo e cole no campo abaixo o resumo da sua entrega ou o link do seu arquivo.',
+                              assignmentPlaceholder:
+                                'Escreva aqui sua resposta ou cole o link do Google Drive/One Drive...',
+                              assignmentMaxScore: 100,
+                            })
+                            setEvaluationsPopoverOpen(false)
+                            toast.success('Bloco de Tarefa inserido no módulo!')
+                          }}
+                          className="w-full h-7 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg shadow-xs mt-1"
+                        >
+                          <Plus className="h-3 w-3 mr-1" /> Inserir Tarefa Prática
+                        </Button>
                       </div>
-                      <p className="text-[10px] text-slate-400">
-                        Insere campo de resposta para o aluno enviar texto e link do projeto
-                        realizado.
-                      </p>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => {
-                          insertBlock({
-                            type: 'assignment',
-                            assignmentTitle: `Entrega Prática: ${activeModule.title}`,
-                            assignmentInstructions:
-                              'Aplique as orientações deste módulo e cole no campo abaixo o resumo da sua entrega ou o link do seu arquivo.',
-                            assignmentPlaceholder:
-                              'Escreva aqui sua resposta ou cole o link do Google Drive/One Drive...',
-                            assignmentMaxScore: 100,
-                          })
-                          setEvaluationsPopoverOpen(false)
-                          toast.success('Bloco de Tarefa inserido no módulo!')
-                        }}
-                        className="w-full h-7 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg shadow-xs mt-1"
-                      >
-                        <Plus className="h-3 w-3 mr-1" /> Inserir Tarefa Prática
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              </PopoverContent>
-            </Popover>
-          )}
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
 
           <div className="h-4 w-px bg-violet-800/80 mx-1 shrink-0" />
 
-          {/* Botão Copiar */}
           {/* Botão Importar Documento (PDF/Word/Excel/HTML/JSON) */}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleOpenDocumentImport()}
-            title="Importar documento de fora para o módulo (Word, PDF, Excel, PPT, HTML, JSON)"
-            className="h-8 px-2 sm:px-2.5 rounded-xl hover:bg-violet-800/40 text-emerald-300 font-bold text-xs gap-1.5 shrink-0"
-          >
-            <span className="text-xs">📥</span>
-            <span className="hidden sm:inline">Importar</span>
-          </Button>
+          {advancedConfig.visibleTools?.documentImport !== false && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => handleOpenDocumentImport()}
+              title="Importar documento de fora para o módulo (Word, PDF, Excel, PPT, HTML, JSON)"
+              className="h-8 px-2 sm:px-2.5 rounded-xl hover:bg-violet-800/40 text-emerald-300 font-bold text-xs gap-1.5 shrink-0"
+            >
+              <span className="text-xs">📥</span>
+              <span className="hidden sm:inline">Importar</span>
+            </Button>
+          )}
 
           {/* Botão Carregar Modelo */}
           <Button
