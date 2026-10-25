@@ -17,6 +17,7 @@ import {
   UserCheck,
   Trash2,
   AlertTriangle,
+  Trophy,
 } from 'lucide-react'
 import { Surface, Confetti } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
@@ -465,6 +466,35 @@ export function ModernCourseExperience({
     const previousLesson = activeLessons[lessonIndex - 1]
     if (!previousLesson) return true
     return progressMap.get(previousLesson.id)?.status === 'concluida'
+  }
+
+  // Lógica de Ativar o Próximo Módulo
+  const completedModuleLessons = activeLessons.filter(
+    (l) => progressMap.get(l.id)?.status === 'concluida',
+  ).length
+  const totalModuleLessons = activeLessons.length
+  const allLessonsDone = totalModuleLessons > 0 && completedModuleLessons === totalModuleLessons
+  const currentModuleIndex = sortedModules.findIndex((m) => m.id === currentActiveModule?.id)
+  const isLastModule = currentModuleIndex === sortedModules.length - 1
+  const nextModule =
+    !isLastModule && currentModuleIndex >= 0 ? sortedModules[currentModuleIndex + 1] : null
+
+  const handleActivateNextModule = (next: any) => {
+    if (!next) return
+    setActiveModuleId(next.id)
+    try {
+      localStorage.setItem(`last_active_module_${currentCourseRecord?.id || 'default'}`, next.id)
+    } catch (e) {
+      /* fallback seguro */
+    }
+    toast.success(`Parabéns! Módulo "${next.title}" ativado com sucesso! 🚀`, {
+      description: 'Bons estudos no próximo estágio da sua jornada.',
+    })
+    setTimeout(() => {
+      const headerEl = document.getElementById('modulos-do-programa')
+      if (headerEl) headerEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      else window.scrollTo({ top: 120, behavior: 'smooth' })
+    }, 100)
   }
 
   // Identifica a próxima aula ativa do aluno dentro do módulo selecionado (ou da lista geral)
@@ -1875,6 +1905,111 @@ export function ModernCourseExperience({
                     >
                       {isExamUnlocked ? 'Iniciar Prova' : 'Prova Trancada'}
                     </Button>
+                  </div>
+                )}
+
+                {/* ATIVAR O PRÓXIMO MÓDULO */}
+                {!isLastModule && nextModule && (
+                  <div className="pt-1">
+                    {allLessonsDone ? (
+                      /* ESTADO 2: Card Celebratório 100% completo */
+                      <div
+                        className="rounded-2xl border-2 p-4 transition-all duration-300 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                        style={{
+                          borderColor: accentColor,
+                          backgroundColor: `${accentColor}0D`,
+                        }}
+                      >
+                        <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                          <div
+                            className="h-12 w-12 rounded-xl flex items-center justify-center shrink-0 shadow-xs text-white"
+                            style={{ backgroundColor: accentColor }}
+                          >
+                            <Trophy className="h-6 w-6 stroke-[2.5]" />
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider"
+                                style={{
+                                  backgroundColor: `${accentColor}20`,
+                                  color: accentColor,
+                                }}
+                              >
+                                <CheckCircle2 className="h-3 w-3" />
+                                Módulo Concluído · 100% Completo
+                              </span>
+                            </div>
+
+                            <h4 className="text-sm sm:text-base font-black text-foreground tracking-tight">
+                              Pronto para o próximo nível?
+                            </h4>
+
+                            <p className="text-xs text-muted-foreground truncate">
+                              Próximo módulo:{' '}
+                              <strong className="text-foreground font-bold">
+                                {nextModule.title}
+                              </strong>
+                            </p>
+                          </div>
+                        </div>
+
+                        <Button
+                          type="button"
+                          size="lg"
+                          onClick={() => handleActivateNextModule(nextModule)}
+                          className="w-full sm:w-auto h-11 px-5 rounded-xl text-white font-black text-xs sm:text-sm shadow-md hover:shadow-lg hover:opacity-95 gap-2 shrink-0 transition-all cursor-pointer"
+                          style={{ backgroundColor: accentColor }}
+                        >
+                          <span>Ativar o Próximo Módulo</span>
+                          <ChevronRight className="h-4 w-4 stroke-[3]" />
+                        </Button>
+                      </div>
+                    ) : (
+                      /* ESTADO 1: Card de Próximo Módulo Bloqueado */
+                      <div className="rounded-2xl border border-dashed border-border/80 bg-muted/20 p-4 space-y-3">
+                        <div className="flex items-start sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="h-9 w-9 rounded-xl bg-muted/80 text-muted-foreground flex items-center justify-center shrink-0">
+                              <Lock className="h-4 w-4" />
+                            </div>
+
+                            <div className="min-w-0">
+                              <h4 className="text-xs sm:text-sm font-black text-foreground truncate">
+                                Próximo Módulo: {nextModule.title}
+                              </h4>
+                              <p className="text-[11px] text-muted-foreground">
+                                {totalModuleLessons - completedModuleLessons > 1
+                                  ? `Faltam ${totalModuleLessons - completedModuleLessons} aulas para desbloquear o próximo módulo`
+                                  : totalModuleLessons - completedModuleLessons === 1
+                                    ? 'Falta 1 aula para desbloquear o próximo módulo'
+                                    : 'Complete a avaliação para liberar o próximo módulo'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <span className="text-[11px] font-black text-muted-foreground shrink-0 bg-background/80 px-2.5 py-1 rounded-lg border border-border/60">
+                            {completedModuleLessons}/{totalModuleLessons} aulas
+                          </span>
+                        </div>
+
+                        {/* Barra de progresso */}
+                        <div className="w-full bg-muted/60 rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className="h-1.5 rounded-full transition-all duration-300"
+                            style={{
+                              width: `${
+                                totalModuleLessons > 0
+                                  ? Math.round((completedModuleLessons / totalModuleLessons) * 100)
+                                  : 0
+                              }%`,
+                              backgroundColor: accentColor,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
