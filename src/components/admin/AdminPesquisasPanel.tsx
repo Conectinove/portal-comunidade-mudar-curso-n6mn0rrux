@@ -57,6 +57,8 @@ export default function AdminPesquisasPanel() {
     return 'todos'
   })
 
+  const { toast } = useToast()
+
   // Persistir filtro entre trocas de aba na gestão
   useEffect(() => {
     try {
@@ -64,7 +66,7 @@ export default function AdminPesquisasPanel() {
     } catch {
       // ignore
     }
-  }, [feedbackFilter])  const { toast } = useToast()
+  }, [feedbackFilter])
 
   // Form states
   const [title, setTitle] = useState('')
