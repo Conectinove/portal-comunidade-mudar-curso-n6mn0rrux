@@ -110,6 +110,8 @@ export interface StudentPerformanceData {
   courseAverageProgressPercent: number | null
   coursesEnrolledCount: number
   coursesCompletedCount: number
+  level?: number | null
+  userRole?: string
   typingGoalAchieved: boolean
   typingGoalTargetWpm: number | null
   typingGoalTargetAccuracy: number | null
@@ -223,6 +225,8 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
         result.xpTotal = u.xp_total !== undefined && u.xp_total !== null ? Number(u.xp_total) : null
         result.xpMonth = u.xp_month !== undefined && u.xp_month !== null ? Number(u.xp_month) : null
         result.streak = u.streak !== undefined && u.streak !== null ? Number(u.streak) : null
+        result.level = u.level !== undefined && u.level !== null ? Number(u.level) : 1
+        result.userRole = u.role || 'aluno'
       })
       .catch(() => {})
 
@@ -249,6 +253,11 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
         filter: `student = "${studentId}"`,
       })
       .catch(() => [] as any[])
+
+    // 3.1 Progresso Consolidado de Cursos
+    const coursesProgressPromise = import('./courseProgressService')
+      .then((m) => m.getStudentCourseProgress(studentId))
+      .catch(() => null)
 
     // 4. Presença do aluno (attendance_records)
     const attendancePromise = pb
@@ -412,6 +421,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       rewardsRes,
       challengeParts,
       xpHistoryList,
+      coursesProgressRes,
     ] = await Promise.all([
       userPromise,
       rankingPromise,
@@ -432,8 +442,25 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       rewardsPromise,
       challengesPromise,
       xpHistoryPromise,
+      coursesProgressPromise,
     ])
 
+    if (coursesProgressRes) {
+      result.coursesEnrolledCount = coursesProgressRes.totalEnrolledCourses
+      result.coursesCompletedCount = coursesProgressRes.totalCompletedCourses
+      result.courseAverageProgressPercent = coursesProgressRes.averageProgressPercent
+      if (coursesProgressRes.courses.length > 0) {
+        const sumCompleted = coursesProgressRes.courses.reduce(
+          (acc, c) => acc + c.completedLessons,
+          0,
+        )
+        const sumTotal = coursesProgressRes.courses.reduce((acc, c) => acc + c.totalLessons, 0)
+        if (sumTotal > 0) {
+          result.completedLessonsCount = sumCompleted
+          result.totalLessonsCount = sumTotal
+        }
+      }
+    }
     // Processar Desafios do aluno (Frente 4)
     if (challengeParts && challengeParts.length > 0) {
       let earnedFromChallenges = 0

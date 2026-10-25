@@ -14,8 +14,11 @@ import {
   BookOpen,
   MessageSquare,
   Users,
+  FileText,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
+import { StudentIndividualReportModal } from '@/components/student/StudentIndividualReportModal'
+import { Button } from '@/components/ui/button'
 import {
   fetchGamificationLevels,
   fetchGamificationRules,
@@ -40,6 +43,7 @@ export const GamificacaoPage: React.FC = () => {
   const [history, setHistory] = useState<XpHistoryRecord[]>([])
   const [ranking, setRanking] = useState<RankingItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [reportModalOpen, setReportModalOpen] = useState(false)
 
   const currentXp = Number(user?.xp_total || 0)
   const currentStreak = Number(user?.streak_days || 0)
@@ -122,14 +126,27 @@ export const GamificacaoPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/10 shadow-lg">
-            <div className="text-4xl">{currentLvl.icone}</div>
-            <div>
-              <div className="text-xs uppercase font-bold tracking-wider text-purple-300">
-                Nível {currentLvl.level_number}
+          <div className="flex flex-col sm:flex-row items-end sm:items-center gap-3">
+            <Button
+              type="button"
+              onClick={() => setReportModalOpen(true)}
+              className="bg-white/20 hover:bg-white/30 text-white font-black text-xs rounded-xl backdrop-blur-md border border-white/20 shadow-md gap-2"
+            >
+              <FileText className="w-4 h-4 text-yellow-300" />
+              Meu Relatório de Progresso
+            </Button>
+
+            <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/10 shadow-lg">
+              <div className="text-4xl">{currentLvl.icone}</div>
+              <div>
+                <div className="text-xs uppercase font-bold tracking-wider text-purple-300">
+                  Nível {currentLvl.level_number}
+                </div>
+                <div className="text-lg font-bold">{currentLvl.nome}</div>
+                <div className="text-xs text-purple-200/70 font-mono">
+                  {currentXp} XP Acumulados
+                </div>
               </div>
-              <div className="text-lg font-bold">{currentLvl.nome}</div>
-              <div className="text-xs text-purple-200/70 font-mono">{currentXp} XP Acumulados</div>
             </div>
           </div>
         </div>
@@ -431,6 +448,16 @@ export const GamificacaoPage: React.FC = () => {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {user?.id && (
+        <StudentIndividualReportModal
+          open={reportModalOpen}
+          onClose={() => setReportModalOpen(false)}
+          studentId={user.id}
+          studentName={user.name}
+          studentEmail={user.email}
+        />
+      )}
     </div>
   )
 }

@@ -99,7 +99,7 @@ export default function ValidarCertificado() {
           <Input
             value={searchCode}
             onChange={(e) => setSearchCode(e.target.value)}
-            placeholder="Digite o código (ex: MC-CERT-7X89K2 ou MC-INF-8924)..."
+            placeholder="Digite o código (ex: MUDAR-8K9P-4X2L ou MC-CERT-7X89K2)..."
             className="border-0 shadow-none focus-visible:ring-0 text-xs sm:text-sm font-mono h-10"
           />
           <Button

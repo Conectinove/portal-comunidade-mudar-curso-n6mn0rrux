@@ -56,7 +56,9 @@ export function CourseCompletionCertificateModal({
   const courseTitle = course?.title || 'Curso Conectinove'
   const courseHours = (course as any)?.duration_hours || course?.workload_hours || 15
   const issueDateStr = new Date().toLocaleDateString('pt-BR')
-  const verificationCode = `MC-${(course?.slug || 'CURSO').toUpperCase().slice(0, 4)}-${Date.now().toString(36).toUpperCase()}`
+  const rand1 = Math.random().toString(36).substring(2, 6).toUpperCase()
+  const rand2 = Math.random().toString(36).substring(2, 6).toUpperCase()
+  const verificationCode = `MUDAR-${rand1}-${rand2}`
 
   const handleDownloadPdf = async () => {
     if (!is100Percent) {

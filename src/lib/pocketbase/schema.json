@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T17:41:08.275Z",
+  "generatedAt": "2026-10-25T17:58:49.897Z",
   "collections": [
     {
       "name": "users",
@@ -1643,7 +1643,7 @@
         {
           "name": "track",
           "type": "select",
-          "required": true,
+          "required": false,
           "system": false,
           "selectValues": [
             "Português",
@@ -1712,6 +1712,12 @@
         {
           "name": "grade_percent",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_id",
+          "type": "text",
           "required": false,
           "system": false
         }

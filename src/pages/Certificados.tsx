@@ -8,6 +8,7 @@ import {
   Download,
   ExternalLink,
   GraduationCap,
+  Printer,
   RotateCcw,
   Search,
   Share2,
@@ -68,11 +69,112 @@ export default function Certificados() {
   }
 
   const handleCopyLink = (code: string) => {
-    const url = `${window.location.origin}/validar/${code}`
+    const url = `${window.location.origin}/verificar-certificado/${code}`
     void navigator.clipboard.writeText(url)
     toast.success('Link público de validação copiado!', {
       description: 'Qualquer pessoa ou instituição pode validar a autenticidade por esse link.',
     })
+  }
+
+  const handlePrintCertificate = (cert: CertificateRecord) => {
+    // Abrir janela com diploma oficial formatado para impressão
+    const issueDate = cert.issued_at
+      ? new Date(cert.issued_at).toLocaleDateString('pt-BR')
+      : new Date().toLocaleDateString('pt-BR')
+    const student = cert.student_name || cert.user_name || user?.name || 'Estudante'
+    const course = cert.course_title || cert.track || 'Curso Oficial'
+    const hours = cert.duration_hours || 15
+
+    const printWin = window.open('', '_blank')
+    if (!printWin) {
+      window.print()
+      return
+    }
+
+    printWin.document.write(`
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Certificado - ${student}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 20px; background: #fff; color: #1e1b4b; }
+    .cert-frame {
+      border: 8px double #6B03ED;
+      padding: 32px 48px;
+      position: relative;
+      background: linear-gradient(145deg, #ffffff 0%, #faf8ff 100%);
+      border-radius: 12px;
+      min-height: 520px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+    }
+    .cert-corner { position: absolute; width: 36px; height: 36px; border: 3px solid #6B03ED; }
+    .tl { top: 10px; left: 10px; border-right: none; border-bottom: none; }
+    .tr { top: 10px; right: 10px; border-left: none; border-bottom: none; }
+    .bl { bottom: 10px; left: 10px; border-right: none; border-top: none; }
+    .br { bottom: 10px; right: 10px; border-left: none; border-top: none; }
+    .header-logo { font-size: 24px; font-weight: 900; letter-spacing: 2px; color: #6B03ED; margin-bottom: 8px; text-transform: uppercase; }
+    .cert-title { font-size: 32px; font-weight: 900; letter-spacing: 4px; text-transform: uppercase; color: #6B03ED; margin: 4px 0; }
+    .cert-subtitle { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #64748b; margin-bottom: 24px; }
+    .cert-body { font-size: 15px; line-height: 1.8; color: #334155; max-width: 760px; margin: 0 auto 20px; }
+    .student-name { font-size: 28px; font-weight: 900; color: #0f172a; display: block; margin: 10px 0; border-bottom: 2px solid #6B03ED; padding-bottom: 4px; }
+    .code-box { display: inline-block; padding: 6px 14px; background: #f3e8ff; border-radius: 8px; font-family: monospace; font-size: 13px; font-weight: 900; color: #6B03ED; margin-top: 10px; }
+    .signatures { display: flex; justify-content: space-around; margin-top: 30px; }
+    .sign-box { width: 220px; text-align: center; }
+    .sign-line { border-top: 1.5px solid #64748b; margin-bottom: 6px; }
+    .sign-role { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="cert-frame">
+    <div class="cert-corner tl"></div><div class="cert-corner tr"></div>
+    <div class="cert-corner bl"></div><div class="cert-corner br"></div>
+    <div>
+      <div class="header-logo">PORTAL COMUNIDADE MUDARCURSO · CONECTINOVE</div>
+      <div class="cert-title">Certificado de Conclusão</div>
+      <div class="cert-subtitle">Reconhecimento Acadêmico & Formação Profissional</div>
+      <div class="cert-body">
+        Certificamos com distinção que
+        <span class="student-name">${student}</span>
+        concluiu com êxito todas as etapas teórico-práticas do programa de capacitação
+        <strong style="color: #6B03ED; font-size: 18px;">${course}</strong>,
+        com carga horária oficial estimada de <strong>${hours} horas</strong> de imersão técnica,
+        cumprindo integralmente os requisitos pedagógicos exigidos.
+      </div>
+      <div class="code-box">Código de Autenticidade: ${cert.code}</div>
+    </div>
+    <div>
+      <p style="font-size: 12px; color: #64748b; margin-bottom: 16px;">
+        Emitido em ${issueDate}. Válido em todo território nacional via /verificar-certificado/${cert.code}.
+      </p>
+      <div class="signatures">
+        <div class="sign-box">
+          <div class="sign-line"></div>
+          <strong style="font-size: 12px;">Prof. Ronaldo Barreto</strong>
+          <div class="sign-role">Coordenação Pedagógica</div>
+        </div>
+        <div class="sign-box">
+          <div class="sign-line"></div>
+          <strong style="font-size: 12px;">Direção Geral</strong>
+          <div class="sign-role">Comunidade MudarCurso</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    window.onload = function() {
+      setTimeout(function() { window.print(); }, 400);
+    };
+  </script>
+</body>
+</html>
+    `)
+    printWin.document.close()
   }
 
   const handleShareOnFeed = async (cert: CertificateRecord) => {
@@ -218,9 +320,11 @@ export default function Certificados() {
                       </span>
                       <div>
                         <span className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-pink-400 block">
-                          TRILHA OFICIAL
+                          CERTIFICAÇÃO OFICIAL
                         </span>
-                        <h3 className="text-base font-black text-foreground">{cert.track}</h3>
+                        <h3 className="text-base font-black text-foreground">
+                          {cert.course_title || cert.track}
+                        </h3>
                       </div>
                     </div>
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
@@ -261,10 +365,20 @@ export default function Certificados() {
                     <Button
                       size="sm"
                       onClick={() => handleDownload(cert)}
-                      className="gradient-button rounded-full px-3.5 text-xs font-bold"
+                      className="gradient-button rounded-full px-3 text-xs font-bold"
                     >
                       <Download className="mr-1.5 h-3.5 w-3.5" />
                       Baixar PDF
+                    </Button>
+
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handlePrintCertificate(cert)}
+                      className="rounded-full px-3 text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                    >
+                      <Printer className="mr-1.5 h-3.5 w-3.5" />
+                      Imprimir
                     </Button>
 
                     <Button
@@ -290,7 +404,7 @@ export default function Certificados() {
                       <Copy className="mr-1 h-3.5 w-3.5" />
                       Copiar Link
                     </Button>
-                    <Link to={`/validar/${cert.code}`} target="_blank">
+                    <Link to={`/verificar-certificado/${cert.code}`} target="_blank">
                       <Button
                         size="sm"
                         variant="ghost"

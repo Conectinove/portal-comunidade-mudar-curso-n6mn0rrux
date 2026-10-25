@@ -348,6 +348,16 @@ export default function SalaDeAula() {
           description: 'Seu nível e ranking foram atualizados!',
         })
 
+        if (res.certificate_issued) {
+          toast.success('🏆 Certificado desbloqueado!', {
+            description: `Você atingiu 100% de conclusão em "${res.certificate_issued.course_title}". Código: ${res.certificate_issued.code}`,
+            action: {
+              label: 'Ver Certificado',
+              onClick: () => navigate('/comunidade/certificados'),
+            },
+          })
+        }
+
         if (user?.id) {
           void recordJourneyEvent({
             person_id: user.id,
@@ -461,7 +471,9 @@ export default function SalaDeAula() {
       // Calcular minutos totais
       const totalMinutes = trackLessons.reduce((sum, l) => sum + (l.duration_minutes || 0), 0)
       const hours = Math.max(1, Math.round(totalMinutes / 60))
-      const code = `MC-${trackName.slice(0, 3).toUpperCase()}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`
+      const rand1 = Math.random().toString(36).substring(2, 6).toUpperCase()
+      const rand2 = Math.random().toString(36).substring(2, 6).toUpperCase()
+      const code = `MUDAR-${rand1}-${rand2}`
       const dateStr = new Date().toLocaleDateString('pt-BR')
 
       // 1. Salvar no backend PocketBase se ainda não existir

@@ -291,38 +291,41 @@ export function StudentPerformanceDashboard({
           </div>
         </Surface>
 
-        {/* Card 2: Aulas Concluídas */}
+        {/* Card 2: Aulas Concluídas & % Curso */}
         <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-indigo-50/50 to-white dark:from-indigo-950/20 dark:to-card hover:border-indigo-300 transition flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-              Aulas Concluídas
+              Aulas & Conclusão
             </span>
             <GraduationCap className="h-4 w-4 text-indigo-600" />
           </div>
           <div className="mt-2">
             <span className="text-xl font-black text-foreground block">
-              {data.completedLessonsCount > 0 ? data.completedLessonsCount : '—'}
+              {data.completedLessonsCount > 0
+                ? `${data.completedLessonsCount}/${data.totalLessonsCount || '—'}`
+                : '—'}
             </span>
             <p className="text-[10px] text-muted-foreground mt-0.5">
-              {data.totalLessonsCount > 0
-                ? `de ${data.totalLessonsCount} na grade`
-                : 'Progresso da grade'}
+              {data.courseAverageProgressPercent !== null
+                ? `${data.courseAverageProgressPercent}% concluído`
+                : 'Progresso do curso'}
             </p>
           </div>
         </Surface>
 
-        {/* Card 3: XP Acumulado */}
+        {/* Card 3: XP Acumulado & Nível */}
         <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-amber-50/50 to-white dark:from-amber-950/20 dark:to-card hover:border-amber-300 transition flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-              XP Total
+              XP & Nível
             </span>
             <Sparkles className="h-4 w-4 text-amber-500" />
           </div>
           <div className="mt-2">
             <span className="text-xl font-black text-foreground block">{xpDisplay}</span>
             <p className="text-[10px] text-muted-foreground mt-0.5">
-              {rankDisplay !== '—' ? `Posição ${rankDisplay} no ranking` : 'Gamificação'}
+              Nível {data.level || 1} ·{' '}
+              {rankDisplay !== '—' ? `Rank ${rankDisplay}` : 'Gamificação'}
             </p>
           </div>
         </Surface>

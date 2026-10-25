@@ -890,6 +890,24 @@ export function ListaMatriculas({
 
                             <button
                               type="button"
+                              onClick={() => {
+                                const sid = enr.student
+                                if (sid) {
+                                  setReportStudent({
+                                    id: sid,
+                                    name: studentName,
+                                    email: student?.email,
+                                  })
+                                }
+                              }}
+                              title="Ver Relatório de Progresso e Desempenho do Aluno"
+                              className="p-1.5 text-violet-600 hover:text-violet-800 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                            >
+                              <FileText className="h-4 w-4" />
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => onOpenEnrollmentModal && onOpenEnrollmentModal(enr)}
                               title="Ver detalhes da matrícula"
                               className="p-1.5 text-muted-foreground hover:text-violet-600 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40"
@@ -930,6 +948,17 @@ export function ListaMatriculas({
           onRefresh?.()
         }}
       />
+
+      {/* Modal de Relatório Consolidado de Progresso do Aluno */}
+      {reportStudent && (
+        <StudentIndividualReportModal
+          open={!!reportStudent}
+          onClose={() => setReportStudent(null)}
+          studentId={reportStudent.id}
+          studentName={reportStudent.name}
+          studentEmail={reportStudent.email}
+        />
+      )}
     </div>
   )
 }

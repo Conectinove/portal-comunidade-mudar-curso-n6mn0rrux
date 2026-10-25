@@ -1272,6 +1272,12 @@ export async function updateLessonProgress(
     status: 'nao_iniciada' | 'em_andamento' | 'concluida'
     xp_added: number
     completed: boolean
+    certificate_issued?: {
+      id: string
+      code: string
+      course_title: string
+      student_name: string
+    } | null
   }>('/backend/v1/classroom/progress', {
     lesson_id: lessonId,
     status,
@@ -1667,27 +1673,26 @@ export async function lookupValidationDocument(
   try {
     const cert = await getCertificateByCode(code)
     if (cert) {
+      const studentName = cert.student_name || cert.user_name || 'Aluno Concluinte'
+      const courseTitle = cert.course_title || cert.track || 'Curso Oficial'
       return {
         type: 'certificado',
         code: cert.code,
         title: 'Certificado de Conclusão Oficial',
-        studentName: cert.user_name || 'Aluno Concluinte',
-        courseOrProgram: cert.track || 'Formação Planner 360',
+        studentName,
+        courseOrProgram: courseTitle,
         issueDate: cert.issued_at
           ? new Date(cert.issued_at).toLocaleDateString('pt-BR')
           : new Date().toLocaleDateString('pt-BR'),
-        hoursOrValidity: `${cert.duration_hours || 6} horas de estudos práticos`,
+        hoursOrValidity: `${cert.duration_hours || 15} horas de formação técnica`,
         status: 'valid',
         institution: 'Comunidade MudarCurso & Instituto Conectinove Educação',
         details: {
-          lessonsCount: cert.lessons_count || 24,
+          lessonsCount: cert.lessons_count || 12,
           modulesList: [
-            'Módulo 1: Introdução ao Ambiente Digital & Sistema Operacional',
-            'Módulo 2: Digitação Profissional, Produtividade & Atalhos',
-            'Módulo 3: Ferramentas de Escritório: Documentos Técnicos',
-            'Módulo 4: Planilhas Inteligentes & Fórmulas Essenciais',
-            'Módulo 5: Internet Segura & Gestão de Arquivos',
-            'Módulo 6: Produtividade com Inteligência Artificial',
+            'Aulas Teóricas e Demonstrações Práticas Passo a Passo',
+            'Exercícios Aplicados e Fixação de Conteúdo',
+            'Avaliação de Desempenho e Domínio das Competências',
           ],
         },
       }
@@ -1718,22 +1723,21 @@ export async function lookupValidationDocument(
     }
   }
 
-  // 3. Fallback para códigos de teste/demonstração gerados no editor (ex: MC-CERT-*, CERT-*)
-  if (upperCode.includes('CERT') || upperCode.startsWith('MC-')) {
+  // 3. Fallback apenas se for demonstrativo de teste específico
+  if (upperCode === 'MC-CERT-DEMO' || upperCode === 'CERT-TESTE') {
     return {
       type: 'certificado',
       code: upperCode,
-      title: 'Certificado de Capacitação Técnica',
-      studentName: 'Estudante Certificado',
-      courseOrProgram: 'Informática Essencial & Metodologia 360',
+      title: 'Certificado de Demonstração',
+      studentName: 'Estudante Teste',
+      courseOrProgram: 'Treinamento Demonstrativo',
       issueDate: new Date().toLocaleDateString('pt-BR'),
-      hoursOrValidity: '6 horas de formação prática',
+      hoursOrValidity: '10 horas de formação',
       status: 'valid',
       institution: 'Comunidade MudarCurso & Instituto Conectinove',
       details: {
-        lessonsCount: 24,
-        observations:
-          'Documento emitido conforme a Lei de Diretrizes e Bases da Educação Nacional (LDB 9.394/96).',
+        lessonsCount: 5,
+        observations: 'Registro de demonstração do sistema.',
       },
     }
   }

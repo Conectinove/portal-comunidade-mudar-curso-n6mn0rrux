@@ -88,8 +88,12 @@ function RouteTitleManager() {
       defaultTitle = `Validação de Contrato · ${brand}`
     else if (path.startsWith('/assinar-contrato') || path.startsWith('/contrato/assinar'))
       defaultTitle = `Assinatura Eletrônica de Contrato · ${brand}`
-    else if (path.startsWith('/validar') || path.startsWith('/certificado'))
-      defaultTitle = `Validação de Certificado · ${brand}`
+    else if (
+      path.startsWith('/verificar-certificado') ||
+      path.startsWith('/validar') ||
+      path.startsWith('/certificado')
+    )
+      defaultTitle = `Verificação de Certificado · ${brand}`
     else if (path === '/curso/serpro') defaultTitle = `Formação SERPRÓ Planner 360 · ${brand}`
     else if (path.startsWith('/matricula')) defaultTitle = `Matrícula Online Segura · ${brand}`
     else if (path === '/dashboard' || path === '/comunidade/dashboard')
@@ -212,6 +216,8 @@ export default function App() {
             >
               <Routes>
                 <Route path="/login" element={<Login />} />
+                <Route path="/verificar-certificado/:codigo" element={<ValidarCertificado />} />
+                <Route path="/verificar-certificado" element={<ValidarCertificado />} />
                 <Route path="/validar/:codigo" element={<ValidarCertificado />} />
                 <Route path="/validar" element={<ValidarCertificado />} />
                 <Route path="/certificado/:codigo" element={<ValidarCertificado />} />

@@ -86,15 +86,15 @@ export function StudentIndividualReportModal({
   const [period, setPeriod] = useState<PeriodOption>('30')
   const [sections, setSections] = useState({
     kpis: true,
-    metas: true,
+    cursos: true,
     desafios: true,
     digitacao: true,
     simulados: true,
+    metas: true,
     certificacoes: true,
     badges: true,
     evolucao: true,
   })
-
   const loadStudentData = useCallback(async () => {
     if (!studentId) return
     setLoading(true)
@@ -223,15 +223,15 @@ export function StudentIndividualReportModal({
     <div class="kpi-card">
       <div class="kpi-label">Aulas Concluídas</div>
       <div class="kpi-value">${data.completedLessonsCount} / ${data.totalLessonsCount > 0 ? data.totalLessonsCount : '—'}</div>
-      <div class="kpi-desc">Grade ministrada</div>
+      <div class="kpi-desc">${data.courseAverageProgressPercent !== null ? `${data.courseAverageProgressPercent}% concluído` : 'Grade curricular'}</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">XP & Ranking</div>
+      <div class="kpi-label">XP & Nível</div>
       <div class="kpi-value">${data.xpTotal !== null ? `${data.xpTotal.toLocaleString('pt-BR')} XP` : '—'}</div>
-      <div class="kpi-desc">${data.rankingPosition !== null ? `Posição #${data.rankingPosition}` : 'Sem ranking'}</div>
+      <div class="kpi-desc">Nível ${data.level || 1} · ${data.rankingPosition !== null ? `Posição #${data.rankingPosition}` : 'Sem ranking'}</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">Ofensiva</div>
+      <div class="kpi-label">Ofensiva de Estudos</div>
       <div class="kpi-value">${data.streak !== null ? `${data.streak} dias` : '—'}</div>
       <div class="kpi-desc">Constância de estudo</div>
     </div>
@@ -562,6 +562,7 @@ export function StudentIndividualReportModal({
               </span>
               {[
                 { key: 'kpis', label: 'KPIs' },
+                { key: 'cursos', label: 'Cursos & Aulas' },
                 { key: 'desafios', label: 'Desafios' },
                 { key: 'digitacao', label: 'Digitação' },
                 { key: 'simulados', label: 'Simulados' },
@@ -668,16 +669,16 @@ export function StudentIndividualReportModal({
                       </div>
                       <p className="text-[10px] text-muted-foreground mt-0.5">
                         {data.totalLessonsCount > 0
-                          ? `de ${data.totalLessonsCount} na grade`
+                          ? `de ${data.totalLessonsCount} aulas (${data.courseAverageProgressPercent ?? 0}%)`
                           : 'Progresso da grade'}
                       </p>
                     </div>
 
-                    {/* XP & Ranking */}
+                    {/* XP & Nível */}
                     <div className="p-4 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-amber-50/50 to-white dark:from-amber-950/20 dark:to-card">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-black uppercase text-muted-foreground">
-                          XP Total
+                          XP & Nível
                         </span>
                         <Sparkles className="h-4 w-4 text-amber-500" />
                       </div>
@@ -685,8 +686,9 @@ export function StudentIndividualReportModal({
                         {data.xpTotal !== null ? `${data.xpTotal.toLocaleString('pt-BR')} XP` : '—'}
                       </div>
                       <p className="text-[10px] text-muted-foreground mt-0.5">
+                        Nível {data.level || 1} ·{' '}
                         {data.rankingPosition !== null
-                          ? `Posição #${data.rankingPosition} no ranking`
+                          ? `#${data.rankingPosition} no ranking`
                           : 'Gamificação'}
                       </p>
                     </div>
@@ -695,14 +697,16 @@ export function StudentIndividualReportModal({
                     <div className="p-4 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-rose-50/50 to-white dark:from-rose-950/20 dark:to-card">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-black uppercase text-muted-foreground">
-                          Ofensiva
+                          Ofensiva de Estudos
                         </span>
                         <Flame className="h-4 w-4 text-rose-500" />
                       </div>
                       <div className="text-2xl font-black mt-2 text-foreground">
                         {data.streak !== null ? `${data.streak} dias` : '—'}
                       </div>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">Constância diária</p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        Dias seguidos de estudo
+                      </p>
                     </div>
                   </div>
 
@@ -772,6 +776,69 @@ export function StudentIndividualReportModal({
                         {data.rewardsClaimedCount > 0
                           ? `${data.rewardsClaimedCount} resgates realizados`
                           : 'Missões concluídas'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Seção Cursos & Conclusão de Aulas */}
+              {sections.cursos && (
+                <div className="p-4 rounded-3xl border border-violet-100 dark:border-violet-900/40 bg-card space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                      <GraduationCap className="h-3.5 w-3.5 text-violet-600" />
+                      Progresso Acadêmico em Cursos & Aulas
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] font-bold border-violet-200 text-violet-700"
+                    >
+                      {data.courseAverageProgressPercent !== null
+                        ? `${data.courseAverageProgressPercent}% Conclusão Geral`
+                        : 'Em andamento'}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="p-3 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40">
+                      <span className="text-[10px] font-bold text-muted-foreground block">
+                        Cursos Matriculados
+                      </span>
+                      <span className="text-xl font-black text-violet-800 dark:text-violet-300 mt-1 block">
+                        {data.coursesEnrolledCount > 0 ? data.coursesEnrolledCount : 1}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                        {data.coursesCompletedCount} curso(s) 100% concluído(s)
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40">
+                      <span className="text-[10px] font-bold text-muted-foreground block">
+                        Aulas Concluídas vs Total
+                      </span>
+                      <span className="text-xl font-black text-indigo-700 dark:text-indigo-400 mt-1 block">
+                        {data.completedLessonsCount} /{' '}
+                        {data.totalLessonsCount > 0 ? data.totalLessonsCount : '—'}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                        {data.totalLessonsCount > 0
+                          ? `${Math.round((data.completedLessonsCount / data.totalLessonsCount) * 100)}% das aulas finalizadas`
+                          : 'Aulas da grade'}
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40">
+                      <span className="text-[10px] font-bold text-muted-foreground block">
+                        Notas Médias em Provas
+                      </span>
+                      <span className="text-xl font-black text-emerald-700 dark:text-emerald-400 mt-1 block">
+                        {data.quizAverageScore !== null ? `${data.quizAverageScore}%` : '—'}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                        {data.quizAttemptsCount > 0
+                          ? `${data.quizAttemptsCount} simulado(s) realizado(s)`
+                          : 'Sem provas no período'}
                       </span>
                     </div>
                   </div>
