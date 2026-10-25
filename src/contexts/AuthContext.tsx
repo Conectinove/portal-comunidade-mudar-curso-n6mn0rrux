@@ -10,6 +10,7 @@ interface SignUpData {
   name: string
   email: string
   password: string
+  phone?: string
 }
 
 interface AuthContextValue {
@@ -19,6 +20,7 @@ interface AuthContextValue {
   signUp: (data: SignUpData) => Promise<void>
   logout: () => void
   refreshUser: () => Promise<void>
+  requestPasswordReset: (email: string) => Promise<{ success: boolean; error?: unknown }>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -94,13 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: async (email, password) => {
         await pb.collection<UserRecord>('users').authWithPassword(email.trim(), password)
       },
-      signUp: async ({ name, email, password }) => {
+      signUp: async ({ name, email, password, phone }) => {
         try {
           await pb.collection<UserRecord>('users').create({
             name: name.trim(),
             email: email.trim(),
             password,
             passwordConfirm: password,
+            phone: phone ? phone.trim() : undefined,
             level: 1,
             xp_month: 0,
             xp_total: 0,
@@ -130,6 +133,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!pb.authStore.isValid) return
         const result = await pb.collection<UserRecord>('users').authRefresh()
         setUser(result.record)
+      },
+      requestPasswordReset: async (email: string) => {
+        try {
+          await pb.collection('users').requestPasswordReset(email.trim())
+          return { success: true }
+        } catch (error) {
+          return { success: false, error }
+        }
       },
     }),
     [user, loading],
