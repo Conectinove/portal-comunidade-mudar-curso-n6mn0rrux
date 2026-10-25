@@ -29,15 +29,15 @@ import type { CourseRecord } from '@/types/community'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Surface } from '@/components/ui/surface'
+import { Card } from '@/components/ui/card'
 
 const PRICE_BRL = 497.0
 
 export default function CheckoutCurso() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
-  const { user, isAuthenticated, loading: authLoading } = useAuth()
-
+  const { user, loading: authLoading } = useAuth()
+  const isAuthenticated = Boolean(user && pb.authStore.isValid)
   const [course, setCourse] = useState<CourseRecord | null>(null)
   const [loadingCourse, setLoadingCourse] = useState(true)
   const [alreadyEnrolled, setAlreadyEnrolled] = useState(false)
@@ -253,7 +253,7 @@ export default function CheckoutCurso() {
   if (!course) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <Surface className="max-w-md w-full p-6 text-center space-y-4">
+        <Card className="max-w-md w-full p-6 text-center space-y-4">
           <AlertCircle className="h-12 w-12 text-rose-500 mx-auto" />
           <h2 className="text-xl font-black text-foreground">Curso não encontrado</h2>
           <p className="text-xs text-muted-foreground">
@@ -262,7 +262,7 @@ export default function CheckoutCurso() {
           <Button asChild className="rounded-2xl">
             <Link to="/catalogo">Voltar ao Catálogo de Cursos</Link>
           </Button>
-        </Surface>
+        </Card>
       </div>
     )
   }
@@ -291,7 +291,7 @@ export default function CheckoutCurso() {
 
         {/* ALUNO JÁ MATRICULADO OU PAGAMENTO JÁ CONFIRMADO */}
         {(alreadyEnrolled || paymentConfirmed) && (
-          <Surface className="p-8 text-center space-y-6 border-emerald-500/40 bg-emerald-500/5 shadow-xl rounded-3xl">
+          <Card className="p-8 text-center space-y-6 border-emerald-500/40 bg-emerald-500/5 shadow-xl rounded-3xl">
             <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-10 h-10" />
             </div>
@@ -329,7 +329,7 @@ export default function CheckoutCurso() {
                 <Link to="/comunidade/minha-conta">Ver Meus Pagamentos</Link>
               </Button>
             </div>
-          </Surface>
+          </Card>
         )}
 
         {/* FLUXO NORMAL DE CHECKOUT */}
@@ -337,7 +337,7 @@ export default function CheckoutCurso() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Coluna da Esquerda: Resumo do Curso */}
             <div className="lg:col-span-5 space-y-4">
-              <Surface className="p-5 sm:p-6 rounded-3xl border space-y-4 shadow-sm">
+              <Card className="p-5 sm:p-6 rounded-3xl border space-y-4 shadow-sm">
                 <div className="space-y-2">
                   <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 bg-violet-100 dark:bg-violet-950 px-2.5 py-0.5 rounded-full">
                     Checkout Oficial de Cursos
@@ -413,14 +413,14 @@ export default function CheckoutCurso() {
                   <Lock className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                   <span>Garantia incondicional de 7 dias com reembolso integral.</span>
                 </div>
-              </Surface>
+              </Card>
             </div>
 
             {/* Coluna da Direita: Seleção de Método & Cobrança Asaas */}
             <div className="lg:col-span-7 space-y-4">
               {/* SE A COBRANÇA JÁ FOI GERADA */}
               {checkoutResult ? (
-                <Surface className="p-6 sm:p-7 rounded-3xl border border-violet-200 dark:border-violet-800/80 space-y-5 shadow-lg">
+                <Card className="p-6 sm:p-7 rounded-3xl border border-violet-200 dark:border-violet-800/80 space-y-5 shadow-lg">
                   <div className="flex items-center justify-between border-b pb-4">
                     <div className="flex items-center gap-2.5">
                       <div className="h-10 w-10 rounded-2xl bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400 flex items-center justify-center">
@@ -649,7 +649,7 @@ export default function CheckoutCurso() {
                       )}
                     </Button>
                   </div>
-                </Surface>
+                </Card>
               ) : (
                 /* FORMULÁRIO DE SELEÇÃO E DADOS */
                 <form
