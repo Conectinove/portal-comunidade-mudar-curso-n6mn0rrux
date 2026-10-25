@@ -49,6 +49,11 @@ import {
   DEFAULT_COMMUNITY_PANEL_CONFIG,
 } from '@/services/communityPanelService'
 import {
+  getCentralCustomizationConfig,
+  DEFAULT_CENTRAL_CUSTOMIZATION,
+  type CentralCustomizationConfig,
+} from '@/services/centralCustomizationService'
+import {
   Sliders,
   Sparkles as SparklesIcon,
   Bot,
@@ -170,6 +175,9 @@ export default function Configuracoes() {
   const [comunidadePainelModalOpen, setComunidadePainelModalOpen] = useState(false)
 
   // Estados dos configs para os modais existentes
+  const [centralConfig, setCentralConfig] = useState<CentralCustomizationConfig>(
+    DEFAULT_CENTRAL_CUSTOMIZATION,
+  )
   const [playbookConfig, setPlaybookConfig] = useState(DEFAULT_PLAYBOOK_PANEL_CONFIG)
   const [magicAuthorConfig, setMagicAuthorConfig] = useState(DEFAULT_MAGIC_AUTHOR_ADVANCED_CONFIG)
   const [comunidadePainelConfig, setComunidadePainelConfig] = useState(
@@ -191,6 +199,9 @@ export default function Configuracoes() {
         .catch(() => {})
       getCommunityPanelConfig()
         .then(setComunidadePainelConfig)
+        .catch(() => {})
+      getCentralCustomizationConfig()
+        .then(setCentralConfig)
         .catch(() => {})
     }
   }, [user?.role])
@@ -1272,7 +1283,12 @@ export default function Configuracoes() {
       <EdicaoAvancadaPortalModal open={portalModalOpen} onOpenChange={setPortalModalOpen} />
 
       {/* MODAL 2: EDIÇÃO AVANÇADA DA CENTRAL */}
-      <EdicaoAvancadaCentralModal open={centralModalOpen} onOpenChange={setCentralModalOpen} />
+      <EdicaoAvancadaCentralModal
+        open={centralModalOpen}
+        onOpenChange={setCentralModalOpen}
+        config={centralConfig}
+        onConfigSaved={(c) => setCentralConfig(c)}
+      />
 
       {/* MODAL 3: EDIÇÃO AVANÇADA DO PLAYBOOK */}
       <EdicaoAvancadaPlaybookModal

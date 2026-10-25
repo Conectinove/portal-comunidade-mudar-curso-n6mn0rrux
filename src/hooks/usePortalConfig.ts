@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import {
   getPortalConfig,
+  savePortalConfig,
   DEFAULT_PORTAL_CONFIG,
   type PortalGlobalConfig,
+  type PortalLogoStudioConfig,
 } from '@/services/portalConfigService'
 import pb from '@/lib/pocketbase/client'
 
@@ -18,6 +20,9 @@ export function usePortalConfig(): {
   config: PortalGlobalConfig
   loading: boolean
   reload: () => Promise<void>
+  saveLogo: (
+    logoData: Partial<PortalLogoStudioConfig> | { url?: string; text?: string },
+  ) => Promise<void>
 } {
   const [config, setConfig] = useState<PortalGlobalConfig>(cachedConfig || DEFAULT_PORTAL_CONFIG)
   const [loading, setLoading] = useState<boolean>(!cachedConfig)
@@ -32,6 +37,23 @@ export function usePortalConfig(): {
     } finally {
       setLoading(false)
     }
+  }
+
+  const saveLogo = async (
+    logoData: Partial<PortalLogoStudioConfig> | { url?: string; text?: string },
+  ) => {
+    const current = cachedConfig || (await getPortalConfig())
+    const updated: PortalGlobalConfig = {
+      ...current,
+      logoStudio: {
+        ...current.logoStudio,
+        ...(logoData as any),
+        dataUrl: (logoData as any).url || (logoData as any).dataUrl || current.logoStudio?.dataUrl,
+      },
+    }
+    await savePortalConfig(updated)
+    setCachedPortalConfig(updated)
+    setConfig(updated)
   }
 
   useEffect(() => {
@@ -79,5 +101,5 @@ export function usePortalConfig(): {
     }
   }, [])
 
-  return { config, loading, reload }
+  return { config, loading, reload, saveLogo }
 }

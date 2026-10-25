@@ -301,9 +301,6 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
       await savePortalLogoGlobal({
         url: generatedLogoDataUrl,
         alt: logoStudio.text || 'Logo Portal',
-        aspectRatio: 'horizontal',
-        displayMode: 'image',
-        customClasses: '',
       })
 
       const updatedConfig: PortalGlobalConfig = {

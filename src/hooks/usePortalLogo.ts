@@ -15,6 +15,7 @@ export function usePortalLogo(): {
   logo: PortalLogoConfig | null
   loading: boolean
   reload: () => Promise<void>
+  saveLogo: (newLogo: PortalLogoConfig) => Promise<void>
 } {
   const [logo, setLogo] = useState<PortalLogoConfig | null>(cachedLogo)
   const [loading, setLoading] = useState<boolean>(!cachedLogo)
@@ -29,6 +30,13 @@ export function usePortalLogo(): {
     } finally {
       setLoading(false)
     }
+  }
+
+  const saveLogo = async (newLogo: PortalLogoConfig) => {
+    const { updatePortalLogo } = await import('@/services/community')
+    await updatePortalLogo(newLogo)
+    setCachedPortalLogo(newLogo)
+    setLogo(newLogo)
   }
 
   useEffect(() => {
@@ -63,5 +71,5 @@ export function usePortalLogo(): {
     }
   }, [])
 
-  return { logo, loading, reload }
+  return { logo, loading, reload, saveLogo }
 }
