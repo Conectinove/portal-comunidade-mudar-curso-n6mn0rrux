@@ -41,6 +41,14 @@ export function CentralSocialSharesSection({ socialShares }: CentralSocialShares
         return <span className="text-xs font-black text-[#E1306C]">IG</span>
       case 'tiktok':
         return <span className="text-xs font-black text-foreground">TT</span>
+      case 'snapchat':
+        return <span className="text-xs font-black text-amber-500">👻 SC</span>
+      case 'tumblr':
+        return <span className="text-xs font-black text-[#36465D] dark:text-sky-300">t</span>
+      case 'bluesky':
+        return <span className="text-xs font-black text-[#0085FF]">🦋 BS</span>
+      case 'mastodon':
+        return <span className="text-xs font-black text-[#6364FF]">🦣 MD</span>
       default:
         return <Share2 className="h-4 w-4 text-blue-500" />
     }

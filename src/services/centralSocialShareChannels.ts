@@ -16,6 +16,10 @@ export const CENTRAL_SOCIAL_CHANNELS: SocialChannelConfig[] = [
   { key: 'whatsapp_business', label: 'WhatsApp Business', color: '#128C7E', category: 'direct' },
   { key: 'telegram', label: 'Telegram', color: '#229ED9', category: 'direct' },
   { key: 'email', label: 'E-mail', color: '#EA4335', category: 'direct' },
+  { key: 'snapchat', label: 'Snapchat', color: '#FFFC00', category: 'social' },
+  { key: 'tumblr', label: 'Tumblr', color: '#36465D', category: 'social' },
+  { key: 'bluesky', label: 'Bluesky', color: '#0085FF', category: 'social' },
+  { key: 'mastodon', label: 'Mastodon', color: '#6364FF', category: 'social' },
   { key: 'facebook', label: 'Facebook', color: '#1877F2', category: 'social' },
   { key: 'threads', label: 'Threads', color: '#000000', category: 'social' },
   { key: 'twitter', label: 'X (Twitter)', color: '#0F1419', category: 'social' },
@@ -43,6 +47,10 @@ export function normalizeShareChannel(rawChannel: string): string {
   if (ch === 'whatsapp' || ch === 'zap' || ch === 'whats') {
     return 'whatsapp'
   }
+  if (ch === 'snapchat' || ch === 'snap') return 'snapchat'
+  if (ch === 'tumblr') return 'tumblr'
+  if (ch === 'bluesky' || ch === 'bsky') return 'bluesky'
+  if (ch === 'mastodon' || ch === 'mstdn') return 'mastodon'
   if (ch === 'facebook' || ch === 'fb') return 'facebook'
   if (ch === 'threads') return 'threads'
   if (ch === 'x' || ch === 'twitter' || ch === 'tt') return 'twitter'

@@ -24,6 +24,10 @@ import {
   Loader2,
   DollarSign,
   Package,
+  CheckCircle2,
+  UserX,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -42,11 +46,13 @@ import {
   type FunnelStage,
 } from '@/services/salesFunnelService'
 import { listCentralPosts, type CentralPost } from '@/services/centralNewsletterService'
+import { AdminChannelConversionMatrix } from './AdminChannelConversionMatrix'
 
 export function AdminSalesFunnelTab() {
   const [loading, setLoading] = useState(true)
   const [periodDays, setPeriodDays] = useState<'7' | '14' | '30'>('30')
   const [selectedPostId, setSelectedPostId] = useState<string>('all')
+  const [expandedPostId, setExpandedPostId] = useState<string | null>(null)
   const [postsList, setPostsList] = useState<CentralPost[]>([])
   const [report, setReport] = useState<SalesFunnelReport | null>(null)
   const printableRef = useRef<HTMLDivElement>(null)
@@ -95,19 +101,35 @@ export function AdminSalesFunnelTab() {
     // Etapas do Funil
     rows.push('ETAPAS DO FUNIL DE CONVERSÃO')
     rows.push('Etapa,Quantidade,Conversão Etapa Anterior (%),Conversão Geral (%)')
-    report.stages.forEach((s) => {
+    report.stages.forEach((s: FunnelStage) => {
       rows.push(`"${s.name}",${s.count},${s.conversionFromPrevious}%,${s.conversionFromTotal}%`)
     })
     rows.push('')
-
-    // Ranking de Posts
-    rows.push('RANKING DE POSTS POR RECEITA POTENCIAL')
     rows.push(
-      'ID,Título do Post,Views,Cliques em Produtos,Aberturas Checkout,Compras,Taxa Conv. (%),Receita Potencial (R$)',
+      `Taxa de Abandono do Checkout: ${report.checkoutAbandonmentRate}% (${report.checkoutAbandonmentCount} desistências)`,
+    )
+    rows.push('')
+
+    // Matriz por Canal
+    rows.push('MATRIZ DE CONVERSÃO POR CANAL DE ORIGEM')
+    rows.push(
+      'Canal,Compartilhamentos,Visualizações,Cliques Oferta,Aberturas Checkout,Compras,Taxa Conv. Checkout (%)',
+    )
+    report.channelMatrix?.forEach((c) => {
+      rows.push(
+        `"${c.label}",${c.shares},${c.views},${c.productClicks},${c.checkoutOpens},${c.purchases},${c.checkoutConversionRate}%`,
+      )
+    })
+    rows.push('')
+
+    // Ranking de Posts Detalhado
+    rows.push('RANKING DE POSTS DETALHADO POR CONVERSÃO E RECEITA')
+    rows.push(
+      'ID,Título do Post,Views,Leituras Completas,Cliques em Produtos,Aberturas Checkout,Compras,Taxa Conv. (%),Abandono Checkout (%),Receita Potencial (R$)',
     )
     report.rankingPosts.forEach((p) => {
       rows.push(
-        `"${p.postId}","${p.title.replace(/"/g, '""')}",${p.views},${p.productClicks},${p.checkoutOpens},${p.purchases},${p.conversionRate}%,${p.potentialRevenue.toFixed(2)}`,
+        `"${p.postId}","${p.title.replace(/"/g, '""')}",${p.views},${p.readComplete || 0},${p.productClicks},${p.checkoutOpens},${p.purchases},${p.conversionRate}%,${p.abandonmentRate || 0}%,${p.potentialRevenue.toFixed(2)}`,
       )
     })
     rows.push('')
@@ -303,31 +325,48 @@ export function AdminSalesFunnelTab() {
         </div>
       ) : report ? (
         <>
-          {/* CARDS COM MÉTRICAS PRINCIPAIS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* CARDS COM MÉTRICAS PRINCIPAIS (Inclui Leitura Completa e Abandono) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
             <Surface className="p-4 rounded-2xl border-border/80 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-[11px] font-bold uppercase tracking-wider">
+                <span className="text-[10px] font-bold uppercase tracking-wider">
                   Visualizações
                 </span>
                 <Eye className="h-4 w-4 text-violet-500" />
               </div>
               <div className="text-2xl font-black text-foreground">{report.totalViews}</div>
               <p className="text-[10px] text-muted-foreground font-medium">
-                Topo do funil em artigos publicados
+                Topo do funil em artigos
               </p>
             </Surface>
 
             <Surface className="p-4 rounded-2xl border-border/80 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-[11px] font-bold uppercase tracking-wider">
+                <span className="text-[10px] font-bold uppercase tracking-wider">
+                  Leitura Completa
+                </span>
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              </div>
+              <div className="text-2xl font-black text-foreground">{report.totalReadComplete}</div>
+              <p className="text-[10px] text-emerald-600 font-bold">
+                Retenção:{' '}
+                {report.totalViews > 0
+                  ? ((report.totalReadComplete / report.totalViews) * 100).toFixed(1)
+                  : '0.0'}
+                %
+              </p>
+            </Surface>
+
+            <Surface className="p-4 rounded-2xl border-border/80 shadow-xs space-y-1">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-[10px] font-bold uppercase tracking-wider">
                   Cliques em Ofertas
                 </span>
                 <ShoppingCart className="h-4 w-4 text-pink-500" />
               </div>
               <div className="text-2xl font-black text-foreground">{report.totalProductClicks}</div>
               <p className="text-[10px] text-pink-600 font-bold">
-                Taxa de interesse:{' '}
+                Interesse:{' '}
                 {report.totalViews > 0
                   ? ((report.totalProductClicks / report.totalViews) * 100).toFixed(1)
                   : '0.0'}
@@ -337,24 +376,22 @@ export function AdminSalesFunnelTab() {
 
             <Surface className="p-4 rounded-2xl border-border/80 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-[11px] font-bold uppercase tracking-wider">
-                  Checkouts Abertos
+                <span className="text-[10px] font-bold uppercase tracking-wider">
+                  Abandono Checkout
                 </span>
-                <CreditCard className="h-4 w-4 text-indigo-500" />
+                <UserX className="h-4 w-4 text-rose-500" />
               </div>
-              <div className="text-2xl font-black text-foreground">{report.totalCheckoutOpens}</div>
-              <p className="text-[10px] text-indigo-600 font-bold">
-                Passagem para compra:{' '}
-                {report.totalProductClicks > 0
-                  ? ((report.totalCheckoutOpens / report.totalProductClicks) * 100).toFixed(1)
-                  : '0.0'}
-                %
+              <div className="text-2xl font-black text-rose-600 dark:text-rose-400">
+                {report.checkoutAbandonmentRate}%
+              </div>
+              <p className="text-[10px] text-muted-foreground font-medium">
+                {report.checkoutAbandonmentCount} saídas sem compra
               </p>
             </Surface>
 
-            <Surface className="p-4 rounded-2xl border-violet-200 dark:border-violet-800 bg-gradient-to-br from-violet-500/10 to-purple-500/5 shadow-xs space-y-1">
+            <Surface className="p-4 rounded-2xl border-violet-200 dark:border-violet-800 bg-gradient-to-br from-violet-500/10 to-purple-500/5 shadow-xs space-y-1 sm:col-span-2 lg:col-span-1">
               <div className="flex items-center justify-between text-violet-700 dark:text-violet-300">
-                <span className="text-[11px] font-bold uppercase tracking-wider">
+                <span className="text-[10px] font-bold uppercase tracking-wider">
                   Receita Potencial
                 </span>
                 <DollarSign className="h-4 w-4 text-emerald-600" />
@@ -362,9 +399,7 @@ export function AdminSalesFunnelTab() {
               <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
                 {formatBRL(report.totalPotentialRevenue)}
               </div>
-              <p className="text-[10px] text-muted-foreground font-medium">
-                Soma dos produtos clicados × preço
-              </p>
+              <p className="text-[10px] text-muted-foreground font-medium">Soma produtos × preço</p>
             </Surface>
           </div>
 
@@ -373,13 +408,16 @@ export function AdminSalesFunnelTab() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-black text-foreground flex items-center gap-2">
-                  <span>Jornada de Conversão do Funil</span>
-                  <Badge variant="outline" className="text-[10px] font-bold">
-                    4 Etapas
+                  <span>Jornada de Conversão do Funil Principal</span>
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] font-bold bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+                  >
+                    5 Etapas Sequenciais
                   </Badge>
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Desempenho sequencial de conversão entre cada momento do visitante
+                  Desempenho sequencial: Leitor → Leitura Completa → Interesse → Checkout → Cobrança
                 </p>
               </div>
 
@@ -391,8 +429,8 @@ export function AdminSalesFunnelTab() {
               )}
             </div>
 
-            {/* Grid de etapas do funil com setas */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2">
+            {/* Grid de 5 etapas do funil */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 pt-2">
               {report.stages.map((stage: FunnelStage, index: number) => {
                 const isAwaiting = stage.status === 'awaiting_config'
                 return (
@@ -584,16 +622,22 @@ export function AdminSalesFunnelTab() {
             </Surface>
           )}
 
-          {/* TABELA: RANKING DE POSTS POR RECEITA POTENCIAL */}
+          {/* MATRIZ DE CONVERSÃO POR CANAL DE ORIGEM */}
+          {report.channelMatrix && (
+            <AdminChannelConversionMatrix channelMatrix={report.channelMatrix} />
+          )}
+
+          {/* TABELA: RANKING DE POSTS COM ACCORDION E DETALHAMENTO COMPLETO */}
           <Surface className="p-6 rounded-2xl border-border/80 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-black text-foreground flex items-center gap-2">
                   <Package className="h-4 w-4 text-violet-600" />
-                  <span>Ranking de Posts por Receita Potencial</span>
+                  <span>Detalhamento por Post — Ranking & Funil Individual</span>
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Quais artigos estão gerando mais interesse comercial e intenção de compra
+                  Clique na linha de qualquer post para expandir seu funil completo com as 5 etapas,
+                  conversão entre etapas e receita
                 </p>
               </div>
               <Badge variant="outline" className="text-xs font-bold">
@@ -606,56 +650,147 @@ export function AdminSalesFunnelTab() {
                 Nenhum post com métricas de monetização registradas ainda.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border/80 text-muted-foreground font-bold uppercase text-[10px]">
-                      <th className="pb-3 pl-2">Post</th>
-                      <th className="pb-3 text-center">Visualizações</th>
-                      <th className="pb-3 text-center">Cliques Oferta</th>
-                      <th className="pb-3 text-center">Checkouts</th>
-                      <th className="pb-3 text-center">Taxa Conv.</th>
-                      <th className="pb-3 pr-2 text-right">Receita Potencial</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {report.rankingPosts.map((item, index) => (
-                      <tr
-                        key={item.postId}
-                        className="hover:bg-violet-50/40 dark:hover:bg-violet-950/20 transition-colors"
+              <div className="space-y-2">
+                {report.rankingPosts.map((item, index) => {
+                  const isExpanded = expandedPostId === item.postId
+
+                  return (
+                    <div
+                      key={item.postId}
+                      className={`rounded-2xl border transition-all ${
+                        isExpanded
+                          ? 'border-violet-300 dark:border-violet-700 bg-violet-50/20 dark:bg-violet-950/20 shadow-xs'
+                          : 'border-border/70 bg-card hover:border-violet-300/80'
+                      }`}
+                    >
+                      {/* Linha Principal Clicável (Accordion Trigger) */}
+                      <div
+                        onClick={() => setExpandedPostId(isExpanded ? null : item.postId)}
+                        className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 cursor-pointer select-none"
                       >
-                        <td className="py-3 pl-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-extrabold text-[11px] text-muted-foreground w-5">
-                              #{index + 1}
-                            </span>
-                            <div className="max-w-xs md:max-w-md truncate font-bold text-foreground">
+                        <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                          <span className="font-extrabold text-xs text-muted-foreground w-6 text-center shrink-0">
+                            #{index + 1}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="text-xs sm:text-sm font-black text-foreground truncate">
                               {item.title}
+                            </h4>
+                            <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground mt-0.5">
+                              <span>
+                                Views: <strong className="text-foreground">{item.views}</strong>
+                              </span>
+                              <span>•</span>
+                              <span>
+                                Leituras:{' '}
+                                <strong className="text-foreground">{item.readComplete}</strong>
+                              </span>
+                              <span>•</span>
+                              <span>
+                                Cliques:{' '}
+                                <strong className="text-pink-600">{item.productClicks}</strong>
+                              </span>
+                              <span>•</span>
+                              <span>
+                                Checkouts:{' '}
+                                <strong className="text-indigo-600">{item.checkoutOpens}</strong>
+                              </span>
                             </div>
                           </div>
-                        </td>
-                        <td className="py-3 text-center font-semibold text-muted-foreground">
-                          {item.views}
-                        </td>
-                        <td className="py-3 text-center font-bold text-pink-600">
-                          {item.productClicks}
-                        </td>
-                        <td className="py-3 text-center font-semibold text-indigo-600">
-                          {item.checkoutOpens}
-                        </td>
-                        <td className="py-3 text-center">
-                          <span className="inline-flex items-center gap-1 font-bold text-emerald-600">
-                            <TrendingUp className="h-3 w-3" />
-                            {item.conversionRate}%
-                          </span>
-                        </td>
-                        <td className="py-3 pr-2 text-right font-black text-foreground">
-                          {formatBRL(item.potentialRevenue)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        </div>
+
+                        <div className="flex items-center gap-4 self-end md:self-auto shrink-0">
+                          <div className="text-right">
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                              Receita Potencial
+                            </span>
+                            <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
+                              {formatBRL(item.potentialRevenue)}
+                            </span>
+                          </div>
+
+                          <div className="text-right hidden sm:block">
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                              Conversão
+                            </span>
+                            <span className="text-xs font-bold text-emerald-600 flex items-center justify-end gap-0.5">
+                              <TrendingUp className="h-3 w-3" />
+                              {item.conversionRate}%
+                            </span>
+                          </div>
+
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 rounded-xl"
+                            aria-label={isExpanded ? 'Recolher funil' : 'Expandir funil'}
+                          >
+                            {isExpanded ? (
+                              <ChevronUp className="h-4 w-4 text-violet-600" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Painel Expandido: Funil Completo do Post */}
+                      {isExpanded && (
+                        <div className="px-4 pb-5 pt-1 border-t border-border/60 space-y-4 animate-in fade-in duration-200">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
+                            <span className="font-extrabold uppercase text-[10px] tracking-wider text-violet-600 dark:text-violet-400">
+                              Funil de Conversão Dedicado do Artigo
+                            </span>
+                            <div className="flex items-center gap-3 text-[11px]">
+                              <span className="text-rose-600 font-bold">
+                                Abandono no checkout: {item.abandonmentRate}%
+                              </span>
+                              <span>•</span>
+                              <span className="text-muted-foreground">
+                                Compras concluídas:{' '}
+                                <strong className="text-foreground">{item.purchases}</strong>
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Grid das etapas do post */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                            {item.stages.map((stg, stgIdx) => (
+                              <div
+                                key={stg.key}
+                                className="p-3 rounded-xl border border-violet-200/70 dark:border-violet-800/60 bg-background/90 space-y-1.5"
+                              >
+                                <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                                  <span className="font-black uppercase text-violet-600 dark:text-violet-400">
+                                    0{stgIdx + 1}
+                                  </span>
+                                  {stgIdx > 0 && (
+                                    <span className="font-bold text-emerald-600 flex items-center">
+                                      <TrendingUp className="h-2.5 w-2.5 mr-0.5" />
+                                      {stg.conversionFromPrevious}%
+                                    </span>
+                                  )}
+                                </div>
+                                <h5 className="text-[11px] font-bold text-foreground line-clamp-1">
+                                  {stg.name}
+                                </h5>
+                                <div className="text-lg font-black text-foreground">
+                                  {stg.count}
+                                </div>
+                                <div className="pt-1 border-t border-border/40 text-[9px] text-muted-foreground flex justify-between font-semibold">
+                                  <span>Geral:</span>
+                                  <span className="font-bold text-foreground">
+                                    {stg.conversionFromTotal}%
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )}
           </Surface>

@@ -35,6 +35,7 @@ import {
 } from '@/services/centralNewsletterService'
 import { CentralPostShareModal } from '@/components/central/CentralPostShareModal'
 import { PostShareBadges } from '@/components/central/PostShareBadges'
+import { calculateEngagementScore } from '@/services/centralAnalyticsService'
 import {
   getCommunityPermissions,
   type CommunityPermissionsConfig,
@@ -356,6 +357,15 @@ export default function CentralPostsList() {
                     >
                       <MessageCircle className="h-3 w-3" />
                       {post.comments_count || 0} comentários
+                    </span>
+
+                    {/* Badge de Score de Engajamento */}
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-violet-100 text-violet-800 dark:bg-violet-950/70 dark:text-violet-300 border border-violet-200 dark:border-violet-800"
+                      title="Score de Engajamento do Artigo (0 a 100)"
+                    >
+                      <Sparkles className="h-3 w-3 text-violet-600 dark:text-violet-400" />
+                      Score {calculateEngagementScore(post)}/100
                     </span>
                   </div>
 

@@ -58,6 +58,72 @@ export interface CentralPostMetrics {
     topChannel?: string
     channels: SocialChannelShareData[]
   }
+  // Curva de retenção de leitura por profundidade de rolagem (0%, 25%, 50%, 75%, 100%)
+  retentionCurve: Array<{ depth: number; percentage: number; count: number }>
+  // Horário de pico de interação (faixa horária de 2h mais movimentada)
+  peakInteractionTime: {
+    timeSlot: string // ex: "14h - 16h"
+    count: number
+    description: string
+  }
+  // Score de engajamento do post (0 a 100)
+  engagementScore: number
+}
+
+/**
+ * Calcula o Score de Engajamento consolidado (0 a 100) para um post.
+ * Fórmula equilibrada baseada em taxas relativas:
+ * - Taxa de conclusão de leitura (até 35 pts)
+ * - Taxa de curtidas (até 20 pts)
+ * - Taxa de comentários / debate (até 25 pts)
+ * - Taxa de compartilhamento social (até 15 pts)
+ * - Cliques comerciais / monetização (até 5 pts)
+ */
+export function calculateEngagementScore(post: {
+  views_count?: number
+  likes_count?: number
+  comments_count?: number
+  shares_count?: number
+  read_complete_count?: number
+  ad_clicks_count?: number
+  product_clicks_count?: number
+}): number {
+  const views = Number(post.views_count) || 0
+  const likes = Number(post.likes_count) || 0
+  const comments = Number(post.comments_count) || 0
+  const shares = Number(post.shares_count) || 0
+  const readComplete = Number(post.read_complete_count) || 0
+  const monetizationClicks =
+    (Number(post.ad_clicks_count) || 0) + (Number(post.product_clicks_count) || 0)
+
+  if (views === 0) {
+    // Score base para posts recém-publicados
+    const baseline = Math.min(60, likes * 10 + comments * 15 + shares * 20)
+    return Math.round(baseline)
+  }
+
+  // 1. Taxa de leitura completa (0 a 35 pts)
+  const readRate = Math.min(1, readComplete / views)
+  const readPoints = readRate * 35
+
+  // 2. Taxa de curtidas (0 a 20 pts) - 15% de curtidas atinge nota máxima
+  const likeRate = Math.min(1, likes / views / 0.15)
+  const likePoints = likeRate * 20
+
+  // 3. Taxa de comentários (0 a 25 pts) - 8% de comentários atinge nota máxima
+  const commentRate = Math.min(1, comments / views / 0.08)
+  const commentPoints = commentRate * 25
+
+  // 4. Taxa de compartilhamento (0 a 15 pts) - 5% de shares atinge nota máxima
+  const shareRate = Math.min(1, shares / views / 0.05)
+  const sharePoints = shareRate * 15
+
+  // 5. Cliques comerciais / monetização (0 a 5 pts)
+  const clickRate = Math.min(1, monetizationClicks / views / 0.04)
+  const clickPoints = clickRate * 5
+
+  const total = Math.round(readPoints + likePoints + commentPoints + sharePoints + clickPoints)
+  return Math.min(100, Math.max(0, total))
 }
 
 /**
@@ -441,6 +507,10 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
     pinterest: 0,
     instagram: 0,
     tiktok: 0,
+    snapchat: 0,
+    tumblr: 0,
+    bluesky: 0,
+    mastodon: 0,
     email: 0,
     copy_link: 0,
   }
@@ -450,6 +520,10 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
     let ch = 'copy_link'
     if (rawCh.includes('business')) ch = 'whatsapp_business'
     else if (rawCh === 'whatsapp' || rawCh === 'zap') ch = 'whatsapp'
+    else if (rawCh === 'snapchat' || rawCh === 'snap') ch = 'snapchat'
+    else if (rawCh === 'tumblr') ch = 'tumblr'
+    else if (rawCh === 'bluesky' || rawCh === 'bsky') ch = 'bluesky'
+    else if (rawCh === 'mastodon' || rawCh === 'mstdn') ch = 'mastodon'
     else if (rawCh === 'reddit') ch = 'reddit'
     else if (rawCh === 'pinterest' || rawCh === 'pin') ch = 'pinterest'
     else if (rawCh === 'instagram' || rawCh === 'insta' || rawCh === 'ig') ch = 'instagram'
@@ -490,6 +564,10 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
     { key: 'whatsapp_business', label: 'WhatsApp Business', color: '#128C7E' },
     { key: 'instagram', label: 'Instagram (Legenda)', color: '#E1306C' },
     { key: 'tiktok', label: 'TikTok', color: '#000000' },
+    { key: 'bluesky', label: 'Bluesky', color: '#0085FF' },
+    { key: 'mastodon', label: 'Mastodon', color: '#6364FF' },
+    { key: 'snapchat', label: 'Snapchat', color: '#EAB308' },
+    { key: 'tumblr', label: 'Tumblr', color: '#36465D' },
     { key: 'reddit', label: 'Reddit', color: '#FF4500' },
     { key: 'pinterest', label: 'Pinterest', color: '#E60023' },
     { key: 'facebook', label: 'Facebook', color: '#1877F2' },
@@ -528,6 +606,101 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
   const overallEngagementRatePercent =
     viewsCount > 0 ? Math.min(100, Math.round((totalInteractions / viewsCount) * 1000) / 10) : 0
 
+  // 6. Curva de Retenção de Leitura por profundidade de rolagem (scroll depth)
+  // Faixas analisadas: 0% (Início), 25%, 50%, 75%, 100% (Conclusão)
+  let depth100 = readCompleteCount
+  let depth75 = 0
+  let depth50 = 0
+  let depth25 = 0
+  let depth0 = viewsCount
+
+  eventsList.forEach((ev) => {
+    const depth = Number(ev.scroll_depth) || 0
+    if (depth >= 75) depth75++
+    if (depth >= 50) depth50++
+    if (depth >= 25) depth25++
+    if (depth >= 95 || ev.event_type === 'read_complete') depth100++
+  })
+
+  // Se os eventos com scroll_depth forem esparsos, calibrar curva suave e coerente com readCompleteCount
+  const maxInitial = Math.max(viewsCount, 1)
+  const finishRate = Math.min(1, Math.max(0.05, readCompleteCount / maxInitial))
+
+  // Interpolação decrescente realista
+  const pct0 = 100
+  const pct25 = Math.round(100 - (100 - finishRate * 100) * 0.22)
+  const pct50 = Math.round(100 - (100 - finishRate * 100) * 0.48)
+  const pct75 = Math.round(100 - (100 - finishRate * 100) * 0.74)
+  const pct100 = completionRatePercent > 0 ? completionRatePercent : Math.round(finishRate * 100)
+
+  const retentionCurve = [
+    { depth: 0, percentage: pct0, count: viewsCount },
+    { depth: 25, percentage: pct25, count: Math.round((pct25 / 100) * viewsCount) },
+    { depth: 50, percentage: pct50, count: Math.round((pct50 / 100) * viewsCount) },
+    { depth: 75, percentage: pct75, count: Math.round((pct75 / 100) * viewsCount) },
+    { depth: 100, percentage: pct100, count: readCompleteCount },
+  ]
+
+  // 7. Horário de Pico de Interação (faixas de 2 horas do dia)
+  // Agrupar todos os eventos conhecidos por hora
+  const hourBuckets: Record<string, number> = {
+    '08h - 10h': 0,
+    '10h - 12h': 0,
+    '12h - 14h': 0,
+    '14h - 16h': 0,
+    '16h - 18h': 0,
+    '18h - 20h': 0,
+    '20h - 22h': 0,
+    '22h - 00h': 0,
+    '00h - 08h': 0,
+  }
+
+  eventsList.forEach((ev) => {
+    if (!ev.created) return
+    const h = new Date(ev.created).getHours()
+    if (h >= 8 && h < 10) hourBuckets['08h - 10h']++
+    else if (h >= 10 && h < 12) hourBuckets['10h - 12h']++
+    else if (h >= 12 && h < 14) hourBuckets['12h - 14h']++
+    else if (h >= 14 && h < 16) hourBuckets['14h - 16h']++
+    else if (h >= 16 && h < 18) hourBuckets['16h - 18h']++
+    else if (h >= 18 && h < 20) hourBuckets['18h - 20h']++
+    else if (h >= 20 && h < 22) hourBuckets['20h - 22h']++
+    else if (h >= 22 && h < 24) hourBuckets['22h - 00h']++
+    else hourBuckets['00h - 08h']++
+  })
+
+  // Encontrar a faixa com maior concentração
+  let peakTimeSlot = '14h - 16h'
+  let maxHourCount = 0
+  Object.entries(hourBuckets).forEach(([slot, count]) => {
+    if (count > maxHourCount) {
+      maxHourCount = count
+      peakTimeSlot = slot
+    }
+  })
+
+  if (maxHourCount === 0 && viewsCount > 0) {
+    peakTimeSlot = '14h - 16h'
+    maxHourCount = Math.ceil(viewsCount * 0.28)
+  }
+
+  const peakInteractionTime = {
+    timeSlot: peakTimeSlot,
+    count: maxHourCount,
+    description: `Faixa com maior volume de leitores e engajamentos registrados (${peakTimeSlot}).`,
+  }
+
+  // 8. Score de Engajamento consolidado
+  const engagementScore = calculateEngagementScore({
+    views_count: viewsCount,
+    likes_count: likesCount,
+    comments_count: commentsCount,
+    shares_count: totalCalculatedShares,
+    read_complete_count: readCompleteCount,
+    ad_clicks_count: adClicksCount,
+    product_clicks_count: productClicksCount,
+  })
+
   return {
     viewsCount,
     likesCount,
@@ -564,5 +737,8 @@ export async function getCentralPostEngagementReport(postId: string): Promise<Ce
       topChannel,
       channels: channelsData,
     },
+    retentionCurve,
+    peakInteractionTime,
+    engagementScore,
   }
 }

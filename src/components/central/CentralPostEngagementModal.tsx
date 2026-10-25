@@ -9,6 +9,8 @@ import {
 import { CentralSocialSharesSection } from './CentralSocialSharesSection'
 import { CentralCommentMetricsSection } from './CentralCommentMetricsSection'
 import { CentralInteractionsBreakdownSection } from './CentralInteractionsBreakdownSection'
+import { CentralRetentionAndPeakSection } from './CentralRetentionAndPeakSection'
+import { CentralPostsComparisonModal } from './CentralPostsComparisonModal'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -26,11 +28,14 @@ import {
   Flame,
   Activity,
   BarChart2,
+  ArrowUpDown,
+  BookOpen,
 } from 'lucide-react'
 import {
   getCentralPostEngagementReport,
   type CentralPostMetrics,
 } from '@/services/centralAnalyticsService'
+import { listCentralPosts, type CentralPost } from '@/services/centralNewsletterService'
 import { toast } from 'sonner'
 
 interface CentralPostEngagementModalProps {
@@ -49,14 +54,19 @@ export function CentralPostEngagementModal({
   const [loading, setLoading] = useState(true)
   const [metrics, setMetrics] = useState<CentralPostMetrics | null>(null)
   const [selectedPeriod, setSelectedPeriod] = useState<'7' | '14' | '30'>('14')
-  const [activeTab, setActiveTab] = useState<'overview' | 'social' | 'comments'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'retention' | 'social' | 'comments'>(
+    'overview',
+  )
+  const [comparisonModalOpen, setComparisonModalOpen] = useState(false)
+  const [allPostsList, setAllPostsList] = useState<CentralPost[]>([])
 
   useEffect(() => {
     if (!open || !postId) return
     setLoading(true)
-    getCentralPostEngagementReport(postId)
-      .then((data) => {
+    Promise.all([getCentralPostEngagementReport(postId), listCentralPosts().catch(() => [])])
+      .then(([data, postsResult]) => {
         setMetrics(data)
+        setAllPostsList(Array.isArray(postsResult) ? postsResult : [])
       })
       .catch((err) => {
         console.error('Erro ao carregar relatório de engajamento:', err)
@@ -178,6 +188,15 @@ export function CentralPostEngagementModal({
               <Button
                 size="sm"
                 variant="outline"
+                onClick={() => setComparisonModalOpen(true)}
+                className="h-8 rounded-xl text-xs font-bold gap-1.5 bg-violet-50/80 text-violet-700 border-violet-200 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800"
+              >
+                <ArrowUpDown className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Comparar Posts</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={handlePrint}
                 className="h-8 rounded-xl text-xs font-bold gap-1.5"
               >
@@ -212,6 +231,21 @@ export function CentralPostEngagementModal({
           >
             <Activity className="h-3.5 w-3.5 mr-1.5" />
             Visão Geral & Gráficos
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant={activeTab === 'retention' ? 'default' : 'ghost'}
+            onClick={() => setActiveTab('retention')}
+            className={`h-8 rounded-xl text-xs font-bold ${
+              activeTab === 'retention'
+                ? 'bg-violet-600 text-white shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5 mr-1.5" />
+            Retenção & Horário de Pico
           </Button>
 
           <Button
@@ -587,6 +621,15 @@ export function CentralPostEngagementModal({
               </>
             )}
 
+            {/* ABA: RETENÇÃO DE LEITURA & HORÁRIO DE PICO */}
+            {activeTab === 'retention' && (
+              <CentralRetentionAndPeakSection
+                retentionCurve={metrics.retentionCurve}
+                peakInteractionTime={metrics.peakInteractionTime}
+                engagementScore={metrics.engagementScore}
+              />
+            )}
+
             {/* ABA: COMPARTILHAMENTO POR CANAL */}
             {activeTab === 'social' && (
               <CentralSocialSharesSection socialShares={metrics.socialShares} />
@@ -599,6 +642,14 @@ export function CentralPostEngagementModal({
           </div>
         ) : null}
       </DialogContent>
+
+      {/* Modal de Comparação entre 2-3 Posts */}
+      <CentralPostsComparisonModal
+        open={comparisonModalOpen}
+        onOpenChange={setComparisonModalOpen}
+        currentPost={allPostsList.find((p) => p.id === postId) || null}
+        allPosts={allPostsList}
+      />
     </Dialog>
   )
 }

@@ -15,6 +15,10 @@ export interface UserNotificationPrefs {
   events_webinars: boolean
   forum_activities: boolean
   sales: boolean
+  // Novos recursos avançados de notificações
+  daily_digest_enabled?: boolean
+  muted_posts?: string[] // IDs de posts que o usuário silenciou individualmente
+  comments_paused_until?: string | null // ISO string com data/hora até quando notificações estão pausadas
   created?: string
   updated?: string
 }
@@ -27,6 +31,9 @@ export const DEFAULT_USER_NOTIFICATION_PREFS: Omit<UserNotificationPrefs, 'user'
   events_webinars: true,
   forum_activities: true,
   sales: true,
+  daily_digest_enabled: false,
+  muted_posts: [],
+  comments_paused_until: null,
 }
 
 // Cache local por userId para checagens ultra-rápidas sem spam de requisições
@@ -68,6 +75,13 @@ export async function getUserNotificationPrefs(
       events_webinars: record.events_webinars ?? true,
       forum_activities: record.forum_activities ?? true,
       sales: record.sales ?? true,
+      daily_digest_enabled: record.daily_digest_enabled ?? false,
+      muted_posts: Array.isArray(record.muted_posts)
+        ? record.muted_posts
+        : typeof record.muted_posts === 'string' && record.muted_posts.trim()
+          ? JSON.parse(record.muted_posts)
+          : [],
+      comments_paused_until: record.comments_paused_until || null,
       created: record.created,
       updated: record.updated,
     }
@@ -127,7 +141,7 @@ export async function saveUserNotificationPrefs(
   // Obter existente
   const current = await getUserNotificationPrefs(userId)
 
-  const payload = {
+  const payload: Record<string, any> = {
     user: userId,
     comments_on_my_posts: updates.comments_on_my_posts ?? current.comments_on_my_posts,
     replies_to_my_comments: updates.replies_to_my_comments ?? current.replies_to_my_comments,
@@ -137,6 +151,13 @@ export async function saveUserNotificationPrefs(
     events_webinars: updates.events_webinars ?? current.events_webinars,
     forum_activities: updates.forum_activities ?? current.forum_activities,
     sales: updates.sales ?? current.sales,
+    daily_digest_enabled: updates.daily_digest_enabled ?? current.daily_digest_enabled ?? false,
+    muted_posts:
+      updates.muted_posts !== undefined ? updates.muted_posts : current.muted_posts || [],
+    comments_paused_until:
+      updates.comments_paused_until !== undefined
+        ? updates.comments_paused_until
+        : (current.comments_paused_until ?? null),
   }
 
   let resultRecord: any
@@ -160,6 +181,13 @@ export async function saveUserNotificationPrefs(
     events_webinars: resultRecord.events_webinars ?? true,
     forum_activities: resultRecord.forum_activities ?? true,
     sales: resultRecord.sales ?? true,
+    daily_digest_enabled: resultRecord.daily_digest_enabled ?? false,
+    muted_posts: Array.isArray(resultRecord.muted_posts)
+      ? resultRecord.muted_posts
+      : typeof resultRecord.muted_posts === 'string' && resultRecord.muted_posts.trim()
+        ? JSON.parse(resultRecord.muted_posts)
+        : [],
+    comments_paused_until: resultRecord.comments_paused_until || null,
     created: resultRecord.created,
     updated: resultRecord.updated,
   }
@@ -174,12 +202,81 @@ export async function saveUserNotificationPrefs(
 export async function isNotificationAllowedForUser(
   userId: string,
   category: keyof Omit<UserNotificationPrefs, 'id' | 'user' | 'created' | 'updated'>,
+  postId?: string,
 ): Promise<boolean> {
   if (!userId) return false
   try {
     const prefs = await getUserNotificationPrefs(userId)
-    return prefs[category] ?? true
+
+    // Se estiver em pausa temporária de notificações de comentários
+    if (
+      (category === 'comments_on_my_posts' ||
+        category === 'replies_to_my_comments' ||
+        category === 'comments_on_commented_posts') &&
+      prefs.comments_paused_until
+    ) {
+      const pauseDate = new Date(prefs.comments_paused_until)
+      if (pauseDate.getTime() > Date.now()) {
+        return false
+      }
+    }
+
+    // Se o post estiver silenciado individualmente
+    if (postId && prefs.muted_posts && prefs.muted_posts.includes(postId)) {
+      return false
+    }
+
+    return (prefs as any)[category] ?? true
   } catch {
     return true
   }
+}
+
+/**
+ * Silencia ou reativa notificações de um post específico
+ */
+export async function toggleMutePost(postId: string): Promise<boolean> {
+  const userId = pb.authStore.record?.id
+  if (!userId || !postId) return false
+
+  const prefs = await getUserNotificationPrefs(userId)
+  const list = new Set(prefs.muted_posts || [])
+  let isNowMuted = false
+
+  if (list.has(postId)) {
+    list.delete(postId)
+    isNowMuted = false
+  } else {
+    list.add(postId)
+    isNowMuted = true
+  }
+
+  await saveUserNotificationPrefs({
+    muted_posts: Array.from(list),
+  })
+
+  return isNowMuted
+}
+
+/**
+ * Define pausa temporária para todas as notificações de comentários
+ * @param durationHours Duração em horas (ou 0 / null para despausar)
+ */
+export async function setCommentsPauseDuration(
+  durationHours: number | null,
+): Promise<string | null> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return null
+
+  let pausedUntil: string | null = null
+  if (durationHours && durationHours > 0) {
+    const target = new Date(Date.now() + durationHours * 60 * 60 * 1000)
+    pausedUntil = target.toISOString()
+  }
+
+  await saveUserNotificationPrefs({
+    comments_paused_until: pausedUntil,
+  })
+
+  return pausedUntil
 }

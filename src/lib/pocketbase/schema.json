@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T21:27:13.627Z",
+  "generatedAt": "2026-10-25T21:41:31.766Z",
   "collections": [
     {
       "name": "users",
@@ -14139,6 +14139,24 @@
         {
           "name": "sales",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "daily_digest_enabled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "muted_posts",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comments_paused_until",
+          "type": "date",
           "required": false,
           "system": false
         }

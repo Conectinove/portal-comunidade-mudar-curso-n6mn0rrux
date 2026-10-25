@@ -431,6 +431,92 @@ export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostS
                 <span>X / Twitter</span>
               </Button>
 
+              {/* Snapchat */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void trackCentralPostEvent({
+                    postId: post.id,
+                    eventType: 'share',
+                    channel: 'snapchat',
+                  })
+                  const snapUrl = `https://snapchat.com/scan?attachmentUrl=${encodeURIComponent(fullPublicUrl)}`
+                  window.open(snapUrl, '_blank')
+                }}
+                className="h-10 rounded-xl font-bold text-xs gap-1.5 hover:bg-yellow-50 dark:hover:bg-yellow-950/20 border-yellow-300 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300"
+              >
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#FFFC00] text-black font-black text-[10px] shadow-2xs border border-black/10">
+                  👻
+                </span>
+                <span>Snapchat</span>
+                <ExternalLink className="h-3 w-3 opacity-60" />
+              </Button>
+
+              {/* Tumblr */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void trackCentralPostEvent({
+                    postId: post.id,
+                    eventType: 'share',
+                    channel: 'tumblr',
+                  })
+                  const tumblrUrl = `https://tumblr.com/widgets/share/tool?canonicalUrl=${encodeURIComponent(fullPublicUrl)}&title=${encodeURIComponent(post.title || 'Boletim MudarCurso')}`
+                  window.open(tumblrUrl, '_blank')
+                }}
+                className="h-10 rounded-xl font-bold text-xs gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-900 border-slate-300 dark:border-slate-700 text-[#36465D] dark:text-slate-300"
+              >
+                <span className="font-serif font-black text-sm text-[#36465D] dark:text-sky-300">
+                  t
+                </span>
+                <span>Tumblr</span>
+                <ExternalLink className="h-3 w-3 opacity-60" />
+              </Button>
+
+              {/* Bluesky */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void trackCentralPostEvent({
+                    postId: post.id,
+                    eventType: 'share',
+                    channel: 'bluesky',
+                  })
+                  const bskyText = `${post.title || 'Boletim MudarCurso'} ${fullPublicUrl}`
+                  const bskyUrl = `https://bsky.app/intent/compose?text=${encodeURIComponent(bskyText)}`
+                  window.open(bskyUrl, '_blank')
+                }}
+                className="h-10 rounded-xl font-bold text-xs gap-1.5 hover:bg-sky-50 dark:hover:bg-sky-950/20 border-sky-300 dark:border-sky-800 text-[#0085FF] dark:text-sky-400"
+              >
+                <span className="text-sm">🦋</span>
+                <span>Bluesky</span>
+                <ExternalLink className="h-3 w-3 opacity-60" />
+              </Button>
+
+              {/* Mastodon */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void trackCentralPostEvent({
+                    postId: post.id,
+                    eventType: 'share',
+                    channel: 'mastodon',
+                  })
+                  const mstdText = `${post.title || 'Boletim MudarCurso'}`
+                  const mastodonUrl = `https://mastodonshare.com/?text=${encodeURIComponent(mstdText)}&url=${encodeURIComponent(fullPublicUrl)}`
+                  window.open(mastodonUrl, '_blank')
+                }}
+                className="h-10 rounded-xl font-bold text-xs gap-1.5 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 border-indigo-300 dark:border-indigo-800 text-[#6364FF] dark:text-indigo-400"
+              >
+                <span className="font-black text-xs text-[#6364FF]">🦣</span>
+                <span>Mastodon</span>
+                <ExternalLink className="h-3 w-3 opacity-60" />
+              </Button>
+
               {/* Email */}
               <Button
                 type="button"

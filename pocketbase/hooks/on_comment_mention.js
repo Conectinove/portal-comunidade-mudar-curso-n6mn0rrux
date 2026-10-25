@@ -23,8 +23,32 @@ onRecordAfterCreateSuccess((e) => {
             0,
           )
           if (prefsList.length > 0) {
-            const val = prefsList[0].get('comments_on_my_posts')
+            const prefRec = prefsList[0]
+            const val = prefRec.get('comments_on_my_posts')
             if (val === false) {
+              allowComments = false
+            }
+
+            // Checar se as notificações estão pausadas temporariamente
+            const pausedUntilStr = prefRec.getString('comments_paused_until')
+            if (pausedUntilStr) {
+              const pauseDate = new Date(pausedUntilStr)
+              if (pauseDate.getTime() > Date.now()) {
+                allowComments = false
+              }
+            }
+
+            // Checar se o post específico está silenciado
+            const mutedPostsRaw = prefRec.get('muted_posts')
+            let mutedList = []
+            if (Array.isArray(mutedPostsRaw)) {
+              mutedList = mutedPostsRaw
+            } else if (typeof mutedPostsRaw === 'string' && mutedPostsRaw.trim()) {
+              try {
+                mutedList = JSON.parse(mutedPostsRaw)
+              } catch (_) {}
+            }
+            if (mutedList.indexOf(postId) !== -1) {
               allowComments = false
             }
           }
