@@ -73,7 +73,7 @@ export default function CentralPostsList() {
         title="Acesso Restrito — Central de Posts"
         description="Esta central de posts está disponível para alunos e administradores."
         requiredRole="Aluno ou Admin Master"
-        allowedRoles={['aluno', 'admin_master']}
+        allowedRoles={['estudante', 'estudante_premium', 'admin_master']}
         backUrl="/comunidade/central"
         backLabel="Voltar para a Central"
       />
