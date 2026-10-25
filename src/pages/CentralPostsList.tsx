@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { CentralBeehiivLayout } from '@/components/central/CentralBeehiivLayout'
+import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import { AccessDenied } from '@/components/common/AccessDenied'
@@ -36,6 +37,7 @@ export default function CentralPostsList() {
   const [posts, setPosts] = useState<CentralPost[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'todos' | 'publicado' | 'rascunho'>('todos')
 
   const loadPosts = async () => {
     try {
@@ -78,9 +80,37 @@ export default function CentralPostsList() {
     }
   }
 
-  const filteredPosts = posts.filter((p) =>
-    (p.title + ' ' + (p.subtitle || '')).toLowerCase().includes(search.toLowerCase()),
-  )
+  const publicadosCount = posts.filter((p) => p.status === 'publicado').length
+  const rascunhosCount = posts.filter((p) => p.status !== 'publicado').length
+
+  const filteredPosts = posts.filter((p) => {
+    const matchesSearch = (p.title + ' ' + (p.subtitle || ''))
+      .toLowerCase()
+      .includes(search.toLowerCase())
+    const matchesStatus =
+      statusFilter === 'todos'
+        ? true
+        : statusFilter === 'publicado'
+          ? p.status === 'publicado'
+          : p.status !== 'publicado'
+    return matchesSearch && matchesStatus
+  })
+
+  const formatDate = (isoDate?: string) => {
+    if (!isoDate) return 'Não definida'
+    try {
+      const d = new Date(isoDate)
+      return d.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    } catch {
+      return isoDate
+    }
+  }
 
   return (
     <CentralBeehiivLayout activeItem="boletim">
@@ -111,16 +141,59 @@ export default function CentralPostsList() {
           </Button>
         </div>
 
-        {/* Barra de busca */}
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder="Buscar post por título..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 pr-3 h-10 rounded-xl bg-card border-border/80 text-xs shadow-2xs font-medium"
-          />
+        {/* Filtros e Busca */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Barra de busca */}
+          <div className="relative max-w-md w-full">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Buscar post por título..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 pr-3 h-10 rounded-xl bg-card border-border/80 text-xs shadow-2xs font-medium"
+            />
+          </div>
+
+          {/* Abas de filtro de status real */}
+          <div className="inline-flex items-center p-1 rounded-xl bg-muted/60 border border-border text-xs font-bold self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('todos')}
+              className={cn(
+                'px-3 py-1.5 rounded-lg transition-all',
+                statusFilter === 'todos'
+                  ? 'bg-card text-foreground font-black shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              Todos ({posts.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('publicado')}
+              className={cn(
+                'px-3 py-1.5 rounded-lg transition-all',
+                statusFilter === 'publicado'
+                  ? 'bg-card text-emerald-600 dark:text-emerald-400 font-black shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              Publicados ({publicadosCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('rascunho')}
+              className={cn(
+                'px-3 py-1.5 rounded-lg transition-all',
+                statusFilter === 'rascunho'
+                  ? 'bg-card text-amber-600 dark:text-amber-400 font-black shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              Rascunhos ({rascunhosCount})
+            </button>
+          </div>
         </div>
 
         {/* Lista de Posts */}
@@ -175,6 +248,12 @@ export default function CentralPostsList() {
                   )}
 
                   <div className="flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground font-semibold pt-1">
+                    <span className="flex items-center gap-1" title="Data do post no banco">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {post.status === 'publicado' && post.published_at
+                        ? `Publicado: ${formatDate(post.published_at)}`
+                        : `Criado: ${formatDate(post.created)}`}
+                    </span>
                     <span className="flex items-center gap-1">
                       <Mail className="h-3.5 w-3.5" />
                       Abertura: {post.open_rate ?? 0}%
@@ -187,13 +266,20 @@ export default function CentralPostsList() {
                       <Users className="h-3.5 w-3.5" />
                       Destinatários: {post.recipients_count ?? 0}
                     </span>
-                    {/* Badge da cor do canvas */}
+                    {/* Badge da cor do canvas e do post */}
                     <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-muted border border-border text-[10px]">
                       <span
-                        className="h-2 w-2 rounded-full"
+                        className="h-2 w-2 rounded-full border border-black/20"
                         style={{ backgroundColor: post.canvas_bg_color || '#6B03ED' }}
                       />
                       Canvas: {post.canvas_bg_color || '#6B03ED'}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-muted border border-border text-[10px]">
+                      <span
+                        className="h-2 w-2 rounded-full border border-black/20"
+                        style={{ backgroundColor: post.post_bg_color || '#F8EAFF' }}
+                      />
+                      Card: {post.post_bg_color || '#F8EAFF'}
                     </span>
                   </div>
                 </div>

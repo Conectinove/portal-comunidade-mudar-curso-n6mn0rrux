@@ -136,11 +136,40 @@ export default function CentralPostAdvancedEditor() {
           const loaded = await getCentralPostById(id)
           if (loaded && isMounted) {
             setPost(loaded)
-            if (loaded.advanced_styles?.blocks && loaded.advanced_styles.blocks.length > 0) {
-              setBlocks(loaded.advanced_styles.blocks)
-              setSelectedBlockId(loaded.advanced_styles.blocks[0].id)
+            const loadedBlocks =
+              loaded.advanced_styles?.blocks && loaded.advanced_styles.blocks.length > 0
+                ? loaded.advanced_styles.blocks
+                : INITIAL_POST_BLOCKS
+            setBlocks(loadedBlocks)
+            if (loadedBlocks[0]?.id) {
+              setSelectedBlockId(loadedBlocks[0].id)
             }
           }
+        } else if (isMounted) {
+          // Reset para estado inicial limpo de novo post
+          setPost({
+            title: '',
+            subtitle: '',
+            status: 'rascunho',
+            words_count: 0,
+            preview_text: '',
+            canvas_bg_color: DEFAULT_POST_STYLES.canvasBg,
+            post_bg_color: DEFAULT_POST_STYLES.postBg,
+            border_color: DEFAULT_POST_STYLES.borderColor,
+            margin_px: DEFAULT_POST_STYLES.margin,
+            margin_mode: DEFAULT_POST_STYLES.marginMode,
+            padding_px: DEFAULT_POST_STYLES.padding,
+            padding_mode: DEFAULT_POST_STYLES.paddingMode,
+            border_radius_px: DEFAULT_POST_STYLES.borderRadius,
+            border_width_px: DEFAULT_POST_STYLES.borderWidth,
+            advanced_styles: {
+              ...DEFAULT_POST_STYLES,
+              paragraphStyles: DEFAULT_PARAGRAPH_STYLES,
+              blocks: INITIAL_POST_BLOCKS,
+            },
+          })
+          setBlocks(INITIAL_POST_BLOCKS)
+          setSelectedBlockId(INITIAL_POST_BLOCKS[0]?.id || null)
         }
         const offers = await listCentralAdOffers()
         if (isMounted) setAdOffers(offers)
@@ -478,23 +507,56 @@ export default function CentralPostAdvancedEditor() {
   const handleSave = async (statusOverride?: 'rascunho' | 'publicado') => {
     try {
       setSaving(true)
-      const toSave = {
-        ...post,
-        id: post.id || (id !== 'novo' ? id : undefined),
-        status: statusOverride || post.status || 'rascunho',
-        advanced_styles: {
-          ...currentStyles,
-          blocks,
+      const effectiveStatus = statusOverride || post.status || 'rascunho'
+
+      const completeStyles: CentralPostStyles & { blocks: CentralBlock[] } = {
+        ...currentStyles,
+        canvasBg: currentStyles.canvasBg,
+        postBg: currentStyles.postBg,
+        borderColor: currentStyles.borderColor,
+        margin: currentStyles.margin,
+        marginMode: currentStyles.marginMode,
+        padding: currentStyles.padding,
+        paddingMode: currentStyles.paddingMode,
+        borderRadius: currentStyles.borderRadius,
+        borderWidth: currentStyles.borderWidth,
+        fontFamily: currentStyles.fontFamily,
+        textColor: currentStyles.textColor,
+        paragraphStyles: {
+          ...paragraphStyles,
         },
+        blocks,
       }
+
+      const toSave: Partial<CentralPost> & { id?: string } = {
+        ...post,
+        id: post.id || (id && id !== 'novo' ? id : undefined),
+        title: post.title && post.title.trim() ? post.title.trim() : 'New post',
+        subtitle: post.subtitle || '',
+        status: effectiveStatus,
+        canvas_bg_color: completeStyles.canvasBg,
+        post_bg_color: completeStyles.postBg,
+        border_color: completeStyles.borderColor,
+        margin_px: completeStyles.margin,
+        margin_mode: completeStyles.marginMode,
+        padding_px: completeStyles.padding,
+        padding_mode: completeStyles.paddingMode,
+        border_radius_px: completeStyles.borderRadius,
+        border_width_px: completeStyles.borderWidth,
+        advanced_styles: completeStyles,
+      }
+
       const saved = await saveCentralPost(toSave)
       setPost(saved)
+      if (saved.advanced_styles?.blocks) {
+        setBlocks(saved.advanced_styles.blocks)
+      }
       toast.success(
-        statusOverride === 'publicado'
+        effectiveStatus === 'publicado'
           ? 'Post publicado com sucesso!'
-          : 'Alterações e blocos salvos com sucesso!',
+          : 'Post e configurações de estilo salvos no banco!',
       )
-      if (id === 'novo' && saved.id) {
+      if ((!id || id === 'novo') && saved.id) {
         navigate(`/comunidade/central/posts/${saved.id}/editor`, { replace: true })
       }
     } catch (err) {

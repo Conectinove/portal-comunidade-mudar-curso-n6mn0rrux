@@ -274,23 +274,56 @@ export default function Login() {
     }
   }
 
-  // Social Login: Google / Facebook
+  // Social Login: Google / Facebook via fluxo nativo pb.collection('users').authWithOAuth2
   const handleSocialAuth = async (provider: 'google' | 'facebook') => {
     const providerName = provider === 'google' ? 'Google' : 'Facebook'
     setSocialLoading(provider)
+    setGeneralError('')
     try {
-      await pb.collection('users').authWithOAuth2({ provider })
-      navigate((location.state as { from?: string } | null)?.from || '/comunidade', {
-        replace: true,
-      })
-    } catch (error) {
+      // Chama o fluxo real do SDK PocketBase para o provedor
+      const authData = await pb.collection('users').authWithOAuth2({ provider })
+      if (authData?.record) {
+        toast.success(`Bem-vindo! Login com ${providerName} realizado com sucesso.`)
+        navigate((location.state as { from?: string } | null)?.from || '/comunidade', {
+          replace: true,
+        })
+      }
+    } catch (error: any) {
       const msg = getErrorMessage(error)
-      console.warn(`OAuth ${provider} error:`, msg)
-      // Como verificado, o backend não tem OAuth2 configurado (get_auth_config vazio)
-      toast.info(`Login com ${providerName} em breve`, {
-        description: `A integração oficial com ${providerName} está em homologação. Por favor, entre usando seu e-mail e senha.`,
-        duration: 6000,
-      })
+      const errStatus = error?.status || error?.statusCode || 0
+      console.warn(`OAuth ${provider} response:`, { status: errStatus, message: msg, error })
+
+      // Se o usuário cancelou ou fechou a janela do popup
+      const isPopupClosed =
+        /closed|cancel|popup|aborted/i.test(msg) || error?.isAbort || error?.name === 'AbortError'
+
+      if (isPopupClosed) {
+        toast.info(`Autenticação com ${providerName} cancelada.`)
+        return
+      }
+
+      // Se o provedor não estiver configurado no backend (ex: 400 Failed to authenticate / provider not found / get_auth_config vazio)
+      const isNotConfigured =
+        errStatus === 400 ||
+        errStatus === 404 ||
+        /not enabled|not configured|missing provider|invalid provider|failed to authenticate/i.test(
+          msg,
+        ) ||
+        !msg
+
+      if (isNotConfigured) {
+        toast.info(`Login com ${providerName} em configuração`, {
+          description: `O provedor ${providerName} ainda não foi ativado no painel da aplicação. Por favor, utilize seu e-mail e senha para acessar.`,
+          duration: 7000,
+        })
+        setGeneralError(
+          `O acesso com ${providerName} está em homologação. Por favor, entre com seu e-mail e senha abaixo.`,
+        )
+      } else {
+        toast.error(`Falha ao autenticar com ${providerName}.`, {
+          description: msg || 'Tente novamente ou utilize seu e-mail e senha.',
+        })
+      }
     } finally {
       setSocialLoading(null)
     }

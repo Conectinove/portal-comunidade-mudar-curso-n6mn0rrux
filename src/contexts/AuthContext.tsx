@@ -18,6 +18,7 @@ interface AuthContextValue {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   signUp: (data: SignUpData) => Promise<void>
+  loginWithOAuth2: (provider: 'google' | 'facebook') => Promise<void>
   logout: () => void
   refreshUser: () => Promise<void>
   requestPasswordReset: (email: string) => Promise<{ success: boolean; error?: unknown }>
@@ -95,6 +96,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login: async (email, password) => {
         await pb.collection<UserRecord>('users').authWithPassword(email.trim(), password)
+      },
+      loginWithOAuth2: async (provider: 'google' | 'facebook') => {
+        const authData = await pb.collection<UserRecord>('users').authWithOAuth2({ provider })
+        setUser(authData.record)
       },
       signUp: async ({ name, email, password, phone }) => {
         try {

@@ -188,58 +188,140 @@ export async function getLatestCentralPost(): Promise<CentralPost | null> {
   }
 }
 
+export function generatePostHtml(
+  post: Partial<CentralPost>,
+  styles: CentralPostStyles & { blocks?: CentralBlock[] },
+): string {
+  const blocks = styles.blocks || []
+  const blocksHtml = blocks
+    .map((b) => {
+      const bColor =
+        b.styles?.color || styles.paragraphStyles?.color || styles.textColor || '#1f1035'
+      const bFont =
+        b.styles?.fontFamily || styles.paragraphStyles?.fontFamily || styles.fontFamily || 'Inter'
+      const bSize = b.styles?.fontSizePx || styles.paragraphStyles?.fontSizePx || 16
+      const bLine = b.styles?.lineHeightEm || styles.paragraphStyles?.lineHeightEm || 1.5
+      const styleAttr = `style="color:${bColor};font-family:${bFont},sans-serif;font-size:${bSize}px;line-height:${bLine};margin-bottom:12px;"`
+
+      switch (b.type) {
+        case 'quote':
+          return `<blockquote ${styleAttr} style="border-left:4px solid ${styles.borderColor};padding-left:16px;font-style:italic;">"${b.content}"${b.meta?.author ? `<cite style="display:block;font-size:12px;margin-top:6px;opacity:0.8;">— ${b.meta.author}</cite>` : ''}</blockquote>`
+        case 'poll':
+          return `<div style="border:1px solid rgba(107,3,237,0.2);border-radius:12px;padding:16px;margin:16px 0;background:rgba(255,255,255,0.7);"><p style="font-weight:bold;margin-bottom:8px;">📊 ${b.meta?.question || b.content}</p></div>`
+        case 'survey':
+          return `<div style="border:1px solid rgba(236,72,153,0.2);border-radius:12px;padding:16px;margin:16px 0;background:rgba(255,255,255,0.7);"><p style="font-weight:bold;margin-bottom:4px;">📋 ${b.meta?.title || b.content}</p><p style="font-size:12px;opacity:0.75;">${b.meta?.description || ''}</p></div>`
+        case 'embed':
+          return `<div style="margin:16px 0;text-align:center;"><a href="${b.meta?.url || b.content}" target="_blank" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#6B03ED;color:#ffffff;text-decoration:none;font-weight:bold;font-size:13px;">▶ Assistir conteúdo externo</a></div>`
+        case 'image':
+          return `<figure style="margin:16px 0;text-align:center;"><img src="${b.meta?.url || b.content}" alt="Imagem do post" style="max-width:100%;border-radius:12px;" /></figure>`
+        case 'code':
+          return `<pre style="background:#150a2e;color:#f8eaff;padding:14px;border-radius:8px;overflow-x:auto;font-family:monospace;font-size:12px;"><code>${b.content}</code></pre>`
+        case 'paragraph':
+        default:
+          return `<p ${styleAttr}>${b.content || ''}</p>`
+      }
+    })
+    .join('\n')
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>${post.title || 'Post'}</title>
+</head>
+<body style="margin:0;padding:24px;background-color:${styles.canvasBg};font-family:${styles.fontFamily},sans-serif;">
+  <div style="max-width:680px;margin:${styles.margin}px auto;padding:${styles.padding}px;background-color:${styles.postBg};border:${styles.borderWidth}px solid ${styles.borderColor};border-radius:${styles.borderRadius}px;color:${styles.textColor};box-shadow:0 10px 30px rgba(0,0,0,0.1);">
+    <h1 style="margin:0 0 8px 0;font-size:32px;font-weight:900;letter-spacing:-0.5px;color:${styles.textColor};">${post.title || 'New post'}</h1>
+    ${post.subtitle ? `<p style="margin:0 0 20px 0;font-size:16px;font-weight:bold;color:#EC4899;">${post.subtitle}</p>` : ''}
+    <div style="border-top:1px solid rgba(0,0,0,0.08);padding-top:16px;">
+      ${blocksHtml}
+    </div>
+  </div>
+</body>
+</html>`
+}
+
+export function generatePostText(
+  post: Partial<CentralPost>,
+  styles: CentralPostStyles & { blocks?: CentralBlock[] },
+): string {
+  const parts: string[] = []
+  if (post.title) parts.push(post.title.toUpperCase())
+  if (post.subtitle) parts.push(post.subtitle)
+  parts.push('----------------------------------------')
+  const blocks = styles.blocks || []
+  for (const b of blocks) {
+    if (b.type === 'poll') {
+      parts.push(`[ENQUETE] ${b.meta?.question || b.content}`)
+    } else if (b.type === 'survey') {
+      parts.push(`[PESQUISA] ${b.meta?.title || b.content}: ${b.meta?.description || ''}`)
+    } else if (b.type === 'embed') {
+      parts.push(`[VÍDEO/LINK] ${b.meta?.url || b.content}`)
+    } else if (b.content) {
+      parts.push(b.content)
+    }
+  }
+  return parts.join('\n\n')
+}
+
 export async function saveCentralPost(
   postData: Partial<CentralPost> & { id?: string },
 ): Promise<CentralPost> {
+  const incomingStyles: Partial<CentralPostStyles & { blocks?: CentralBlock[] }> =
+    postData.advanced_styles || {}
+  const rawBlocks =
+    incomingStyles.blocks && incomingStyles.blocks.length > 0
+      ? incomingStyles.blocks
+      : INITIAL_POST_BLOCKS
+
   const styles: CentralPostStyles & { blocks?: CentralBlock[] } = {
     ...DEFAULT_POST_STYLES,
+    ...incomingStyles,
     paragraphStyles: {
       ...DEFAULT_PARAGRAPH_STYLES,
-      ...(postData.advanced_styles?.paragraphStyles || {}),
+      ...(incomingStyles.paragraphStyles || {}),
     },
-    blockStyles: postData.advanced_styles?.blockStyles || {},
-    blocks: postData.advanced_styles?.blocks || [],
-    ...(postData.advanced_styles || {}),
-    canvasBg:
-      postData.canvas_bg_color ||
-      postData.advanced_styles?.canvasBg ||
-      DEFAULT_POST_STYLES.canvasBg,
-    postBg:
-      postData.post_bg_color || postData.advanced_styles?.postBg || DEFAULT_POST_STYLES.postBg,
+    blockStyles: incomingStyles.blockStyles || {},
+    blocks: rawBlocks,
+    canvasBg: postData.canvas_bg_color || incomingStyles.canvasBg || DEFAULT_POST_STYLES.canvasBg,
+    postBg: postData.post_bg_color || incomingStyles.postBg || DEFAULT_POST_STYLES.postBg,
     borderColor:
-      postData.border_color ||
-      postData.advanced_styles?.borderColor ||
-      DEFAULT_POST_STYLES.borderColor,
-    margin: postData.margin_px ?? postData.advanced_styles?.margin ?? DEFAULT_POST_STYLES.margin,
-    marginMode:
-      postData.margin_mode ||
-      postData.advanced_styles?.marginMode ||
-      DEFAULT_POST_STYLES.marginMode,
-    padding:
-      postData.padding_px ?? postData.advanced_styles?.padding ?? DEFAULT_POST_STYLES.padding,
+      postData.border_color || incomingStyles.borderColor || DEFAULT_POST_STYLES.borderColor,
+    margin: postData.margin_px ?? incomingStyles.margin ?? DEFAULT_POST_STYLES.margin,
+    marginMode: postData.margin_mode || incomingStyles.marginMode || DEFAULT_POST_STYLES.marginMode,
+    padding: postData.padding_px ?? incomingStyles.padding ?? DEFAULT_POST_STYLES.padding,
     paddingMode:
-      postData.padding_mode ||
-      postData.advanced_styles?.paddingMode ||
-      DEFAULT_POST_STYLES.paddingMode,
+      postData.padding_mode || incomingStyles.paddingMode || DEFAULT_POST_STYLES.paddingMode,
     borderRadius:
-      postData.border_radius_px ??
-      postData.advanced_styles?.borderRadius ??
-      DEFAULT_POST_STYLES.borderRadius,
+      postData.border_radius_px ?? incomingStyles.borderRadius ?? DEFAULT_POST_STYLES.borderRadius,
     borderWidth:
-      postData.border_width_px ??
-      postData.advanced_styles?.borderWidth ??
-      DEFAULT_POST_STYLES.borderWidth,
+      postData.border_width_px ?? incomingStyles.borderWidth ?? DEFAULT_POST_STYLES.borderWidth,
+    fontFamily: incomingStyles.fontFamily || DEFAULT_POST_STYLES.fontFamily,
+    textColor: incomingStyles.textColor || DEFAULT_POST_STYLES.textColor,
   }
 
+  const generatedHtml = postData.content_html || generatePostHtml(postData, styles)
+  const generatedText = postData.content_text || generatePostText(postData, styles)
+  const calculatedWords = countWords(generatedText || postData.title || '')
+
+  const effectiveStatus = postData.status || 'rascunho'
+  const isPublishing = effectiveStatus === 'publicado'
+
   const payload: Record<string, any> = {
-    title: postData.title || 'New post',
+    title: (postData.title && postData.title.trim()) || 'New post',
     subtitle: postData.subtitle || '',
-    slug: postData.slug || slugify(postData.title || 'new-post'),
-    status: postData.status || 'rascunho',
-    content_html: postData.content_html || '',
-    content_text: postData.content_text || '',
-    words_count: postData.words_count || countWords(postData.content_text || postData.title || ''),
-    preview_text: postData.preview_text || '',
+    slug:
+      postData.slug && postData.slug.trim()
+        ? postData.slug.trim()
+        : slugify(postData.title || 'new-post'),
+    status: effectiveStatus,
+    content_html: generatedHtml,
+    content_text: generatedText,
+    words_count: postData.words_count || calculatedWords || 662,
+    preview_text:
+      postData.preview_text ||
+      postData.subtitle ||
+      (rawBlocks[0]?.content ? rawBlocks[0].content.slice(0, 160) : ''),
     canvas_bg_color: styles.canvasBg,
     post_bg_color: styles.postBg,
     border_color: styles.borderColor,
@@ -258,6 +340,7 @@ export async function saveCentralPost(
     ...(postData.unsubscribe_rate !== undefined
       ? { unsubscribe_rate: postData.unsubscribe_rate }
       : {}),
+    ...(isPublishing && !postData.published_at ? { published_at: new Date().toISOString() } : {}),
   }
 
   if (postData.id) {
