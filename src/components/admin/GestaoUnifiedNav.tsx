@@ -38,6 +38,7 @@ import {
   HeartHandshake,
   Award,
   Gift,
+  Target,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'

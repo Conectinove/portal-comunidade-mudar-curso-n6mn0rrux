@@ -38,8 +38,10 @@ import {
   UsersRound,
   X,
   Zap,
+  CreditCard,
   Mail,
   Rocket,
+  TrendingUp,
   Video,
   MessageSquare,
 } from 'lucide-react'
@@ -194,6 +196,19 @@ export default function Layout() {
   const navigate = useNavigate()
   const { isDark: dark, toggleTheme } = usePortalTheme()
   const [menuLayout, setMenuLayout] = useState<MenuLayoutPreference>(getStoredMenuLayout)
+
+  const permissions = useMemo(() => getUserPermissions(user), [user])
+
+  const navItems = useMemo(() => {
+    return ALL_NAV_ITEMS.filter((item) => {
+      if (item.tier === 'comum') return true
+      if (item.tier === 'premium') return permissions.isPremium
+      if (item.tier === 'professor') return permissions.isProfessor
+      if (item.tier === 'vendedor') return permissions.isVendedor
+      if (item.tier === 'master') return permissions.isAdminMaster
+      return false
+    })
+  }, [permissions])
   const [convidarModalOpen, setConvidarModalOpen] = useState(false)
   const { config: portalGlobalConfig } = usePortalConfig()
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
