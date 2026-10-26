@@ -717,9 +717,8 @@ export default function CursoSerpro() {
             </div>
             <h3 className="text-base font-black text-foreground">Suporte da Donna Simpática</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Avisos instantâneos e acolhedores no seu WhatsApp pela Donna Simpática
-              (+556992686170). Links de acesso, lembretes de aulas e suporte direto sem
-              complicações.
+              Avisos instantâneos e acolhedores no seu WhatsApp pela Donna Simpática (+55 69
+              99268-0811). Links de acesso, lembretes de aulas e suporte direto sem complicações.
             </p>
           </Surface>
 

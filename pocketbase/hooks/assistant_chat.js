@@ -17,12 +17,12 @@ routerAdd(
       history.set('content', message)
       $app.save(history)
 
-      const conv = $ai.agent('assistente-comunidade').getOrCreateConversation({
+      const conv = $ai.agent('donna-simpatica').getOrCreateConversation({
         user_id: userId,
         id: body.conversation_id || null,
         title: message.slice(0, 80),
       })
-      const iter = $ai.agent('assistente-comunidade').chat({
+      const iter = $ai.agent('donna-simpatica').chat({
         user_id: userId,
         conversation_id: conv.id,
         message: message,

@@ -280,7 +280,7 @@ cronAdd('serpro-checkout-leads-nurture', '0 10 * * *', () => {
           '</div>' +
           '<div class="donna-box">' +
           '<strong>💬 Dúvidas sobre o curso ou pagamento?</strong><br>' +
-          'A Donna Simpática está à disposição no WhatsApp (+55 69 9268-6170) para tirar qualquer dúvida sobre o cronograma, formas de pagamento via Pix/cartão ou acesso às aulas!' +
+          'A Donna Simpática está à disposição no WhatsApp (+55 69 99268-0811) para tirar qualquer dúvida sobre o cronograma, formas de pagamento via Pix/cartão ou acesso às aulas!' +
           '</div>' +
           '</div>' +
           '<div class="footer">' +

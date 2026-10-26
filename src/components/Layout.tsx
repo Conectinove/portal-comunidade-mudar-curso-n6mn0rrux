@@ -125,7 +125,7 @@ const mobileItems = [
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
   { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
-  { label: 'Assistente', path: '/comunidade/assistente', icon: Sparkles },
+  { label: 'Donna Simpática', path: '/comunidade/assistente', icon: Sparkles },
 ]
 
 function matchesPath(pathname: string, path: string, exact?: boolean) {

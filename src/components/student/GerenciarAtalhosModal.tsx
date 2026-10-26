@@ -339,7 +339,7 @@ export function GerenciarAtalhosModal({
       },
       {
         title: 'Ajuda no WhatsApp',
-        path: 'https://wa.me/5569992686170',
+        path: 'https://wa.me/556992680811',
         icon: 'Sparkles',
         color: '#10b981',
         isExternal: true,

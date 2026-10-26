@@ -13,10 +13,10 @@ import { backendUrl, listChatMessages, saveAssistantMessage } from '@/services/c
 import type { ChatMessageRecord } from '@/types/community'
 
 const suggestions = [
-  'Como organizar meu cronograma para mudar de vida?',
-  'Como manter minha ofensiva de estudos sem desanimar?',
-  'Quais matérias priorizar na Sala de Aula?',
-  'Como funcionam as missões e recompensas em XP?',
+  'O que você gostaria de aprender ou aprimorar hoje? 🎯',
+  'Qual é sua área de interesse ou setor em que busca se destacar? 💡',
+  'Você está procurando uma mudança completa de carreira ou quer melhorar suas habilidades atuais? 🚀',
+  'Quais são as trilhas de aprendizado disponíveis da Conectinove?',
 ]
 
 function renderMarkdown(content: string) {
@@ -137,13 +137,13 @@ export default function Assistente() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <PageHeader
-        eyebrow="COMUNIDADE MUDARCURSO"
-        title="Assistente da Comunidade"
-        description="Seu mentor de rotina, constância e motivação. Planeje estudos, tire dúvidas sobre a comunidade e avance rumo à sua aprovação ou transição de carreira."
+        eyebrow="ORIENTAÇÃO PROFISSIONAL & EDUCACIONAL"
+        title="Donna Simpática 🌟"
+        description="Sua orientadora de carreira e aprendizado. Descubra a trilha ideal para você!"
         action={
           <span className="soft-badge">
             <span className="mr-1 h-2 w-2 rounded-full bg-emerald-500" />
-            Mentor Online
+            Orientadora Online
           </span>
         }
       />
@@ -153,8 +153,8 @@ export default function Assistente() {
             <Sparkles className="h-5 w-5" />
           </span>
           <div>
-            <h2>Assistente da Comunidade MudarCurso</h2>
-            <p>Apoio acolhedor para mudar de curso e transformar sua rotina</p>
+            <h2>Donna Simpática 🌟</h2>
+            <p>Sua orientadora de carreira e aprendizado. Descubra a trilha ideal para você!</p>
           </div>
         </div>
         <div className="chat-messages">
@@ -163,9 +163,10 @@ export default function Assistente() {
               <span className="!h-16 !w-16 !rounded-3xl !bg-gradient-to-br !from-violet-600 !to-pink-500 !text-white !shadow-[0_8px_24px_rgba(168,85,247,0.35)]">
                 <WandSparkles className="h-7 w-7" />
               </span>
-              <h3>Olá, concurseiro e estudante! 💜</h3>
+              <h3>Olá! Eu sou a Donna Simpática 🌟</h3>
               <p>
-                Sou o Assistente da Comunidade MudarCurso. Como posso impulsionar seus estudos hoje?
+                Sua assistente de orientação profissional e educacional. Como posso ajudar você a
+                descobrir a trilha ideal hoje?
               </p>
               <div>
                 {suggestions.map((suggestion) => (
@@ -217,7 +218,7 @@ export default function Assistente() {
                 void send()
               }
             }}
-            placeholder="Converse com o Assistente da Comunidade MudarCurso…"
+            placeholder="Converse com a Donna Simpática 🌟 sobre sua carreira e aprendizado…"
             maxLength={4000}
             disabled={streaming}
           />
@@ -231,7 +232,7 @@ export default function Assistente() {
           </Button>
         </form>
         <p className="pb-4 text-center text-[10px] text-muted-foreground">
-          O Assistente da Comunidade apoia sua rotina. Confirme datas e editais oficiais.
+          Donna Simpática 🌟 apoia sua jornada educacional e profissional.
         </p>
       </Surface>
     </div>

@@ -37,7 +37,7 @@ import { Gift } from 'lucide-react'
 import { ThemeCustomizer } from '@/components/common/ThemeCustomizer'
 
 const WHATSAPP_SUPPORT_URL =
-  'https://wa.me/556992686170?text=Ol%C3%A1%21+Preciso+de+ajuda+com+o+meu+acesso+ao+Portal+MudarCurso.'
+  'https://wa.me/556992680811?text=Ol%C3%A1%21+Preciso+de+ajuda+com+o+meu+acesso+ao+Portal+MudarCurso.'
 
 export default function Login() {
   const { user, loading, login, signUp, requestPasswordReset } = useAuth()

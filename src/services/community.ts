@@ -3931,12 +3931,12 @@ export async function evaluateUserOnboardingProgress(): Promise<{
     },
     {
       id: 'ai_assistant',
-      title: 'Conversar com o Assistente IA',
-      description: 'Tire uma dúvida pedagógica ou peça um plano de rotina ao mentor IA.',
+      title: 'Conversar com a Donna Simpática 🌟',
+      description: 'Orientação de carreira e aprendizado. Descubra sua trilha ideal.',
       actionUrl: '/comunidade/assistente',
-      actionLabel: 'Abrir assistente',
+      actionLabel: 'Abrir Donna Simpática',
       completed: userAssistantMessages > 0,
-      icon: '🤖',
+      icon: '🌟',
     },
   ]
 

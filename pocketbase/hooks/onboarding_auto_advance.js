@@ -61,7 +61,7 @@ cronAdd('onboarding-auto-advance', '0 11 * * *', () => {
   // 4. Credenciais WATI
   let watiEndpoint = ($os.getenv('WATI_ENDPOINT') || '').trim()
   let watiToken = ($os.getenv('WATI_ACCESS_TOKEN') || $os.getenv('WHATSAPP_TOKEN') || '').trim()
-  let senderPhone = ($os.getenv('WATI_SENDER_PHONE') || '+556992686170').trim()
+  let senderPhone = ($os.getenv('WATI_SENDER_PHONE') || '+556992680811').trim()
 
   try {
     const watiConfigs = $app.findRecordsByFilter('whatsapp_config', "id != ''", 'key', 15, 0)

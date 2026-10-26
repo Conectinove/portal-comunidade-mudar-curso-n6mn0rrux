@@ -199,7 +199,7 @@ routerAdd('POST', '/backend/v1/campaigns/serpro-launch/dispatch', (e) => {
       '<strong>💖 Mensagem da Donna Simpática:</strong><br>' +
       'Oi, ' +
       userName +
-      '! Estou aqui acompanhando cada passo da sua jornada. Se precisar tirar dúvidas sobre o curso, cronograma ou formas de pagamento, estou sempre à disposição no WhatsApp (+55 69 9268-6170). As vagas com preço promocional são limitadas ao Lote 1, então garanta logo a sua!' +
+      '! Estou aqui acompanhando cada passo da sua jornada. Se precisar tirar dúvidas sobre o curso, cronograma ou formas de pagamento, estou sempre à disposição no WhatsApp (+55 69 99268-0811). As vagas com preço promocional são limitadas ao Lote 1, então garanta logo a sua!' +
       '</div>' +
       '</div>' +
       '<div class="footer">' +

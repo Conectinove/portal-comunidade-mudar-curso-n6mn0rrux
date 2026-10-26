@@ -225,8 +225,8 @@ const exploreTiles = [
     color: 'emerald',
   },
   {
-    title: 'Assistente',
-    caption: 'Tire dúvidas',
+    title: 'Donna Simpática',
+    caption: 'Orientação de carreira',
     icon: Bot,
     path: '/comunidade/assistente',
     color: 'violet',
@@ -1079,21 +1079,21 @@ export default function Index() {
                     <div className="min-w-0 flex-1">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 dark:bg-white/10 px-3 py-1 text-xs font-black text-violet-700 dark:text-violet-300 shadow-xs border border-violet-200/50 dark:border-white/10 backdrop-blur-md">
                         <Sparkles className="h-3.5 w-3.5 text-pink-500 animate-pulse" />
-                        <span>{block.title || 'Assistente MudarCurso'}</span>
+                        <span>{block.title || 'Donna Simpática 🌟'}</span>
                       </span>
                       <h1 className="mt-2 text-xl sm:text-2xl font-black tracking-tight text-foreground">
-                        Seu Mentor de Estudos e Rotina
+                        Sua Orientadora de Carreira e Aprendizado
                       </h1>
                       <p className="mt-1 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                        Organize sua semana, tire dúvidas dos conteúdos, mantenha sua ofensiva de
-                        estudos e avance na sua carreira com constância.
+                        Descubra a trilha ideal para você, explore cursos e profissões e receba
+                        orientações personalizadas.
                       </p>
                     </div>
                     <Button
                       className="gradient-button shrink-0 shadow-lg group-hover:shadow-violet-500/25 transition-all min-h-[44px]"
                       onClick={() => navigate('/comunidade/assistente')}
                     >
-                      <span>Conversar com a IA</span>
+                      <span>Falar com a Donna</span>
                       <ChevronRight className="h-4 w-4 ml-1 transition-transform group-hover:translate-x-1" />
                     </Button>
                   </Surface>
