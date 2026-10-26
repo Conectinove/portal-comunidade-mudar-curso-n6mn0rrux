@@ -18,6 +18,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/contexts/AuthContext'
+import { convertCommonLinkToNativeEmbed } from '@/lib/embedTransforms'
 import {
   submitPollVote,
   getPollVote,
@@ -180,46 +181,74 @@ export function InteractiveBlockRenderer({
   }
 
   // -------------------------------------------------------------
-  // 5. IFRAME SEGURO RESPONSIVO (Sandbox com Whitelist)
+  // 5. IFRAME SEGURO / EMBED INCORPORADO (YouTube, Vimeo, Spotify, Instagram, TikTok, X, Canva, CodePen, etc.)
   // -------------------------------------------------------------
-  if (block.type === 'iframe_tool') {
-    const rawUrl = block.url || config.url || ''
-    const title = block.title || config.title || 'Ferramenta Integrada'
-    const height = config.height || 460
+  if (block.type === 'iframe_tool' || block.type === 'embed') {
+    const rawInput = block.url || config.url || block.content || ''
+    const title = block.title || config.title || 'Conteúdo Incorporado'
+    const height = config.height || 480
     const desc = config.description || ''
 
+    const embedResult = convertCommonLinkToNativeEmbed(rawInput, title)
+
     return (
-      <div className="my-6 rounded-3xl border border-violet-100 dark:border-white/10 overflow-hidden bg-card shadow-sm space-y-2">
-        <div className="px-4 py-3 border-b border-border/70 bg-muted/30 flex items-center justify-between">
+      <div className="my-6 rounded-3xl border border-violet-200/80 dark:border-violet-900/60 overflow-hidden bg-card shadow-sm hover:shadow-md transition space-y-2">
+        <div className="px-4 py-3 border-b border-border/70 bg-violet-50/40 dark:bg-zinc-900/40 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
               <ShieldCheck className="h-3.5 w-3.5" />
             </span>
             <div>
-              <h5 className="text-xs font-black text-foreground">{title}</h5>
+              <h5 className="text-xs font-black text-foreground flex items-center gap-2">
+                <span>{embedResult ? embedResult.providerLabel : title}</span>
+                {embedResult?.cardNativePreview?.badge && (
+                  <Badge variant="outline" className="text-[9px] py-0 h-4 border-violet-300">
+                    {embedResult.cardNativePreview.badge}
+                  </Badge>
+                )}
+              </h5>
               {desc && <p className="text-[10px] text-muted-foreground">{desc}</p>}
             </div>
           </div>
-          <a
-            href={rawUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="text-[11px] font-bold text-violet-600 hover:underline flex items-center gap-1"
-          >
-            Abrir Externo <ExternalLink className="h-3 w-3" />
-          </a>
+          {rawInput && (
+            <a
+              href={rawInput.startsWith('http') ? rawInput : '#'}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="text-[11px] font-bold text-violet-600 hover:underline flex items-center gap-1"
+            >
+              Abrir Fonte <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
         </div>
 
-        <div className="relative w-full bg-muted/10 overflow-hidden" style={{ minHeight: height }}>
-          <iframe
-            src={rawUrl}
-            title={title}
-            sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-            className="w-full border-0"
-            style={{ height: `${height}px` }}
-            loading="lazy"
-          />
-        </div>
+        {embedResult ? (
+          <div className="p-3">
+            <div
+              className="rounded-2xl overflow-hidden border border-border/60 bg-black/5"
+              dangerouslySetInnerHTML={{ __html: embedResult.iframeHtml }}
+            />
+            {embedResult.cardNativePreview?.description && (
+              <p className="text-[11px] text-muted-foreground mt-2 px-1">
+                {embedResult.cardNativePreview.description}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div
+            className="relative w-full bg-muted/10 overflow-hidden"
+            style={{ minHeight: height }}
+          >
+            <iframe
+              src={rawInput}
+              title={title}
+              sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+              className="w-full border-0"
+              style={{ height: `${height}px` }}
+              loading="lazy"
+            />
+          </div>
+        )}
       </div>
     )
   }

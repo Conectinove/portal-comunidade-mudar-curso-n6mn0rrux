@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T00:21:05.199Z",
+  "generatedAt": "2026-10-26T00:39:26.147Z",
   "collections": [
     {
       "name": "users",
@@ -623,9 +623,9 @@
       "apiRules": {
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != '' && owner = @request.auth.id",
-        "update": "@request.auth.id != '' && (owner = @request.auth.id || @request.auth.role = 'admin')",
-        "delete": "@request.auth.id != '' && (owner = @request.auth.id || @request.auth.role = 'admin')"
+        "create": "@request.auth.id != \"\" && (owner = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "update": "@request.auth.id != \"\" && (owner = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (owner = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
       },
       "fields": [
         {
@@ -14680,6 +14680,32 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "http_method",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["POST", "PUT"]
+        },
+        {
+          "name": "custom_headers",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payload_format",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["flat_json", "nested_crm", "form_urlencoded"]
+        },
+        {
+          "name": "field_mapping",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": []
@@ -14770,7 +14796,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["web", "whatsapp"]
+          "selectValues": ["web", "whatsapp", "carreiras_ia"]
         },
         {
           "name": "session_id",
@@ -14807,7 +14833,15 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["cursos", "precos", "planner", "certificado", "suporte", "duvida_geral"]
+          "selectValues": [
+            "cursos",
+            "precos",
+            "planner",
+            "certificado",
+            "suporte",
+            "duvida_geral",
+            "carreiras_emprego"
+          ]
         },
         {
           "name": "tempo_resposta_ms",
@@ -14849,6 +14883,116 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "crm_logs",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
+      },
+      "fields": [
+        {
+          "name": "integration_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "integration_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "endpoint_url",
+          "type": "url",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "http_method",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status_code",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "response_time_ms",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payload_sent",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "response_body",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_test",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_resend",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_crm_logs_event ON crm_logs (event_type)",
+        "CREATE INDEX idx_crm_logs_status ON crm_logs (status)",
+        "CREATE INDEX idx_crm_logs_created ON crm_logs (created DESC)"
+      ]
     }
   ]
 }

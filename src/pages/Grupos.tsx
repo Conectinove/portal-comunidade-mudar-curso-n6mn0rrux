@@ -50,7 +50,9 @@ import { showPushNotification } from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
 import {
   createGroup,
-  deleteGroupMessage,
+  updateGroup,
+  deleteGroup,
+  getCommunityPermissions,
   listGroupInvites,
   listGroupMessages,
   listGroups,
@@ -85,6 +87,17 @@ export default function Grupos() {
   const [selectedInviteeId, setSelectedInviteeId] = useState<string | null>(null)
   const [sendingInvite, setSendingInvite] = useState(false)
   const [respondingInviteId, setRespondingInviteId] = useState<string | null>(null)
+
+  // Poderes do Admin Master: Edição e Exclusão com confirmação digitada
+  const [editingGroup, setEditingGroup] = useState<GroupRecord | null>(null)
+  const [editGroupName, setEditGroupName] = useState('')
+  const [editGroupDescription, setEditGroupDescription] = useState('')
+  const [editGroupIsPrivate, setEditGroupIsPrivate] = useState(false)
+  const [savingGroupEdit, setSavingGroupEdit] = useState(false)
+
+  const [deletingGroup, setDeletingGroup] = useState<GroupRecord | null>(null)
+  const [deleteConfirmationInput, setDeleteConfirmationInput] = useState('')
+  const [deletingGroupInProgress, setDeletingGroupInProgress] = useState(false)
 
   // Anúncio permanente: modal de edição
   const [editingAnnouncementGroup, setEditingAnnouncementGroup] = useState<GroupRecord | null>(null)
@@ -306,6 +319,73 @@ export default function Grupos() {
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'Não foi possível remover o anúncio.'
       toast.error(errorMsg)
+    }
+  }
+
+  // Funções de Edição e Exclusão pelo Admin Master
+  const handleOpenEditGroup = (group: GroupRecord) => {
+    setEditingGroup(group)
+    setEditGroupName(group.name)
+    setEditGroupDescription(group.description || '')
+    setEditGroupIsPrivate(Boolean(group.is_private))
+  }
+
+  const handleSaveGroupEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingGroup) return
+    const trimmed = editGroupName.trim()
+    if (!trimmed) {
+      toast.error('O nome do grupo é obrigatório.')
+      return
+    }
+
+    setSavingGroupEdit(true)
+    try {
+      const updated = await updateGroup(editingGroup.id, {
+        name: trimmed,
+        description: editGroupDescription.trim(),
+        is_private: editGroupIsPrivate,
+      })
+      setGroups((prev) => prev.map((g) => (g.id === updated.id ? { ...g, ...updated } : g)))
+      if (activeChatGroup?.id === updated.id) {
+        setActiveChatGroup((prev) => (prev ? { ...prev, ...updated } : null))
+      }
+      toast.success('Grupo atualizado com sucesso pelo Admin Master! ✏️')
+      setEditingGroup(null)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao editar grupo.'
+      toast.error(msg)
+    } finally {
+      setSavingGroupEdit(false)
+    }
+  }
+
+  const handleOpenDeleteGroup = (group: GroupRecord) => {
+    setDeletingGroup(group)
+    setDeleteConfirmationInput('')
+  }
+
+  const handleConfirmDeleteGroup = async () => {
+    if (!deletingGroup) return
+    if (deleteConfirmationInput.trim() !== deletingGroup.name.trim()) {
+      toast.error('Digite exatamente o nome do grupo para autorizar a exclusão.')
+      return
+    }
+
+    setDeletingGroupInProgress(true)
+    try {
+      await deleteGroup(deletingGroup.id)
+      setGroups((prev) => prev.filter((g) => g.id !== deletingGroup.id))
+      if (activeChatGroup?.id === deletingGroup.id) {
+        setActiveChatGroup(null)
+      }
+      toast.success(`Grupo "${deletingGroup.name}" excluído com sucesso.`)
+      setDeletingGroup(null)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao excluir grupo.'
+      toast.error(msg)
+    } finally {
+      setDeletingGroupInProgress(false)
     }
   }
 
@@ -907,6 +987,38 @@ export default function Grupos() {
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-black uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                           Seu Grupo
                         </span>
+                      )}
+
+                      {/* Menu de Gestão para Admin Master / Dono */}
+                      {(perms.isAdminMaster || isOwner) && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground"
+                              title="Opções do grupo"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44 text-xs font-medium">
+                            <DropdownMenuItem
+                              onClick={() => handleOpenEditGroup(group)}
+                              className="gap-2 cursor-pointer"
+                            >
+                              <Edit2 className="h-3.5 w-3.5 text-violet-600" />
+                              <span>Editar Grupo</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleOpenDeleteGroup(group)}
+                              className="gap-2 text-rose-600 focus:text-rose-700 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Excluir Grupo</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       )}
                     </div>
                   </div>
@@ -1635,6 +1747,196 @@ export default function Grupos() {
               >
                 {sendingInvite && <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
                 Enviar Convite ✉️
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Edição do Grupo pelo Admin Master / Dono */}
+      <Dialog
+        open={Boolean(editingGroup)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingGroup(null)
+          }
+        }}
+      >
+        <DialogContent className="rounded-[28px] border-violet-100 dark:border-violet-900 max-w-lg">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600 text-white shadow-xs text-sm">
+                <Edit2 className="h-4 w-4" />
+              </span>
+              <div>
+                <span className="soft-badge text-[10px] font-black uppercase text-violet-700 dark:text-violet-300">
+                  Gestão Avançada · Admin Master
+                </span>
+                <DialogTitle className="text-lg font-black text-foreground">
+                  Editar Dados do Grupo
+                </DialogTitle>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground pt-1">
+              Altere nome, descrição e visibilidade pública/privada do grupo na comunidade.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveGroupEdit} className="space-y-4 mt-2">
+            <div>
+              <label className="text-xs font-black text-foreground mb-1 block">Nome do Grupo</label>
+              <Input
+                value={editGroupName}
+                onChange={(e) => setEditGroupName(e.target.value)}
+                placeholder="Ex: Grupo de Estudos Redação"
+                className="h-10 rounded-2xl text-xs"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-black text-foreground mb-1 block">
+                Descrição do Grupo
+              </label>
+              <Textarea
+                value={editGroupDescription}
+                onChange={(e) => setEditGroupDescription(e.target.value)}
+                rows={3}
+                placeholder="Objetivos e informações do grupo..."
+                className="rounded-2xl text-xs"
+              />
+            </div>
+
+            <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4 dark:border-violet-900/60 dark:bg-white/[0.03] space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={cn(
+                      'flex h-9 w-9 items-center justify-center rounded-xl transition',
+                      editGroupIsPrivate
+                        ? 'bg-gradient-to-tr from-pink-600 to-rose-500 text-white'
+                        : 'bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300',
+                    )}
+                  >
+                    {editGroupIsPrivate ? (
+                      <Lock className="h-4 w-4" />
+                    ) : (
+                      <Globe className="h-4 w-4" />
+                    )}
+                  </span>
+                  <div>
+                    <strong className="block text-xs font-black">
+                      {editGroupIsPrivate ? 'Grupo Privado (Convite)' : 'Grupo Aberto (Público)'}
+                    </strong>
+                    <small className="text-[11px] text-muted-foreground">
+                      {editGroupIsPrivate
+                        ? 'Apenas membros autorizados ou convidados podem acessar o chat.'
+                        : 'Livre acesso para qualquer usuário da comunidade.'}
+                    </small>
+                  </div>
+                </div>
+                <Switch checked={editGroupIsPrivate} onCheckedChange={setEditGroupIsPrivate} />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditingGroup(null)}
+                className="rounded-full text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={savingGroupEdit}
+                className="gradient-button rounded-full text-xs font-black px-5 shadow-sm"
+              >
+                {savingGroupEdit && <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                Salvar Alterações
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Exclusão do Grupo com Confirmação Digitada */}
+      <Dialog
+        open={Boolean(deletingGroup)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeletingGroup(null)
+            setDeleteConfirmationInput('')
+          }
+        }}
+      >
+        <DialogContent className="rounded-[28px] border-rose-200 dark:border-rose-900/60 max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-600 text-white shadow-xs text-sm">
+                <Trash2 className="h-4 w-4" />
+              </span>
+              <div>
+                <span className="soft-badge text-[10px] font-black uppercase text-rose-700 dark:text-rose-300">
+                  Zona de Perigo · Admin Master
+                </span>
+                <DialogTitle className="text-lg font-black text-foreground">
+                  Excluir Grupo Permanentemente
+                </DialogTitle>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground pt-1">
+              Esta ação removerá o grupo &quot;<strong>{deletingGroup?.name}</strong>&quot; e
+              desvinculará suas mensagens.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 mt-2">
+            <div className="p-3 bg-rose-50 dark:bg-rose-950/30 rounded-2xl border border-rose-200 dark:border-rose-900/50 text-xs text-rose-800 dark:text-rose-300 space-y-1.5">
+              <p className="font-bold">Confirmação obrigatória:</p>
+              <p>Para confirmar a exclusão, digite exatamente o nome do grupo abaixo:</p>
+              <p className="font-mono font-bold text-rose-900 dark:text-rose-200 bg-white/70 dark:bg-black/30 p-1.5 rounded-lg border">
+                {deletingGroup?.name}
+              </p>
+            </div>
+
+            <div>
+              <Input
+                value={deleteConfirmationInput}
+                onChange={(e) => setDeleteConfirmationInput(e.target.value)}
+                placeholder="Digite o nome do grupo aqui..."
+                className="h-10 rounded-2xl text-xs font-semibold"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDeletingGroup(null)}
+                className="rounded-full text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                disabled={
+                  deletingGroupInProgress ||
+                  deleteConfirmationInput.trim() !== deletingGroup?.name.trim()
+                }
+                onClick={handleConfirmDeleteGroup}
+                className="rounded-full text-xs font-black px-5 bg-rose-600 hover:bg-rose-700 shadow-sm"
+              >
+                {deletingGroupInProgress && (
+                  <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                )}
+                Excluir Grupo
               </Button>
             </div>
           </div>

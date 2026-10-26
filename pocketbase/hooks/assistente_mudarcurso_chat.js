@@ -48,39 +48,54 @@ routerAdd('POST', '/backend/v1/assistente-mudarcurso/chat', (e) => {
       title: message.slice(0, 80),
     })
 
+    // Canal pode ser passado no body (ex: 'carreiras_ia' ou 'web')
+    const canalRequested = String(body.canal || 'web').trim()
+    const canalValid = canalRequested === 'carreiras_ia' ? 'carreiras_ia' : 'web'
+
     // Registrar conversa na coleção chatbot_logs para o painel de performance
     try {
       const lower = message.toLowerCase()
       let cat = 'duvida_geral'
-      if (lower.includes('curso') || lower.includes('aula') || lower.includes('trilha'))
+      if (
+        canalValid === 'carreiras_ia' ||
+        lower.includes('carreira') ||
+        lower.includes('trabalho') ||
+        lower.includes('emprego') ||
+        lower.includes('vaga') ||
+        lower.includes('profiss') ||
+        lower.includes('salario')
+      ) {
+        cat = 'carreiras_emprego'
+      } else if (lower.includes('curso') || lower.includes('aula') || lower.includes('trilha')) {
         cat = 'cursos'
-      else if (
+      } else if (
         lower.includes('preço') ||
         lower.includes('preco') ||
         lower.includes('valor') ||
         lower.includes('pagar') ||
         lower.includes('497')
-      )
+      ) {
         cat = 'precos'
-      else if (
+      } else if (
         lower.includes('planner') ||
         lower.includes('estudo') ||
         lower.includes('cronograma')
-      )
+      ) {
         cat = 'planner'
-      else if (
+      } else if (
         lower.includes('certificado') ||
         lower.includes('diploma') ||
         lower.includes('horas')
-      )
+      ) {
         cat = 'certificado'
-      else if (
+      } else if (
         lower.includes('suporte') ||
         lower.includes('ajuda') ||
         lower.includes('atendente') ||
         lower.includes('humano')
-      )
+      ) {
         cat = 'suporte'
+      }
 
       const wantsHuman =
         lower.includes('humano') ||
@@ -90,11 +105,16 @@ routerAdd('POST', '/backend/v1/assistente-mudarcurso/chat', (e) => {
       const logsCol = $app.findCollectionByNameOrId('chatbot_logs')
       if (logsCol) {
         const logRec = new Record(logsCol)
-        logRec.set('canal', 'web')
+        logRec.set('canal', canalValid)
         logRec.set('session_id', conv.id)
         logRec.set('user_id', userId || 'anonimo')
         logRec.set('pergunta', message.slice(0, 500))
-        logRec.set('resposta', 'Resposta em streaming via Assistente MudarCurso')
+        logRec.set(
+          'resposta',
+          canalValid === 'carreiras_ia'
+            ? 'Orientação vocacional e de carreiras via IA'
+            : 'Resposta em streaming via Assistente MudarCurso',
+        )
         logRec.set('categoria', cat)
         logRec.set('tempo_resposta_ms', 1150)
         logRec.set('tokens_estimados', Math.round(message.length / 3))

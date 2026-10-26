@@ -3,564 +3,1112 @@ import {
   Webhook,
   CheckCircle2,
   AlertCircle,
-  Send,
+  Play,
+  Activity,
   Plus,
   Trash2,
   RefreshCw,
-  Sliders,
-  ExternalLink,
+  Clock,
   ShieldCheck,
+  Send,
+  Sliders,
+  FileSpreadsheet,
+  Layers,
+  Code,
   Check,
+  X,
+  ExternalLink,
 } from 'lucide-react'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+} from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog'
-import { useToast } from '@/hooks/use-toast'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   listCrmIntegrations,
   saveCrmIntegration,
   deleteCrmIntegration,
   sendTestLeadToCrm,
-  type CrmIntegration,
+  pingCrmWebhook,
+  listCrmLogs,
+  resendCrmLog,
+  CRM_DEFAULT_EVENTS,
+  CrmIntegration,
+  CrmLogRecord,
+  CrmCustomHeader,
+  CrmPayloadFormat,
+  CrmPingResult,
 } from '@/services/crmIntegrationService'
+import { useToast } from '@/hooks/use-toast'
 
-const AVAILABLE_EVENTS = [
-  { key: 'lead_novo', label: 'Novo Lead', desc: 'Disparado ao captar qualquer lead' },
-  {
-    key: 'lead_qualificado',
-    label: 'Lead Qualificado (Score ≥ 70)',
-    desc: 'Leads quentes ou muito quentes',
-  },
-  { key: 'venda', label: 'Venda Iniciada', desc: 'Ao abrir checkout ou gerar pedido' },
-  { key: 'matricula', label: 'Matrícula Paga', desc: 'Ao confirmar pagamento do curso (R$ 497)' },
-]
-
-export const CrmIntegrationCard: React.FC = () => {
+export default function CrmIntegrationCard() {
   const { toast } = useToast()
   const [integrations, setIntegrations] = useState<CrmIntegration[]>([])
   const [loading, setLoading] = useState(true)
-  const [testingId, setTestingId] = useState<string | null>(null)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [activeTab, setActiveTab] = useState<'config' | 'events' | 'advanced' | 'logs'>('config')
 
-  // Formulário do modal
-  const [form, setForm] = useState<Partial<CrmIntegration>>({
-    name: '',
-    provider: 'webhook',
-    endpoint_url: '',
-    api_key_hint: '',
-    auth_header_name: 'Authorization',
-    auth_header_prefix: 'Bearer',
-    active: true,
-    events_enabled: ['lead_novo', 'lead_qualificado', 'venda', 'matricula'],
-    mask_phone: false,
+  // Estado do formulário da integração selecionada / nova
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [name, setName] = useState('Webhook CRM Principal')
+  const [provider, setProvider] = useState('webhook')
+  const [endpointUrl, setEndpointUrl] = useState('')
+  const [httpMethod, setHttpMethod] = useState<'POST' | 'PUT'>('POST')
+  const [payloadFormat, setPayloadFormat] = useState<CrmPayloadFormat>('flat_json')
+  const [authHeaderName, setAuthHeaderName] = useState('Authorization')
+  const [authHeaderPrefix, setAuthHeaderPrefix] = useState('Bearer')
+  const [apiKeyInput, setApiKeyInput] = useState('')
+  const [active, setActive] = useState(true)
+  const [maskPhone, setMaskPhone] = useState(true)
+  const [eventsEnabled, setEventsEnabled] = useState<string[]>([
+    'lead_novo',
+    'lead_qualificado',
+    'venda',
+    'matricula',
+  ])
+  const [customHeaders, setCustomHeaders] = useState<CrmCustomHeader[]>([])
+  const [fieldMapping, setFieldMapping] = useState<Record<string, string>>({
+    nome: 'nome',
+    email: 'email',
+    whatsapp: 'whatsapp',
+    score: 'score',
+    curso_interesse: 'curso_interesse',
+    valor: 'valor',
   })
-  const [testApiKey, setTestApiKey] = useState('')
 
-  const loadIntegrations = async () => {
+  // Teste de conexão / Ping
+  const [testingPing, setTestingPing] = useState(false)
+  const [pingResult, setPingResult] = useState<CrmPingResult | null>(null)
+
+  // Teste de Lead
+  const [sendingTest, setSendingTest] = useState(false)
+  const [testEventType, setTestEventType] = useState('lead_qualificado')
+
+  // Logs
+  const [logs, setLogs] = useState<CrmLogRecord[]>([])
+  const [loadingLogs, setLoadingLogs] = useState(false)
+  const [logFilterStatus, setLogFilterStatus] = useState<'all' | 'success' | 'error'>('all')
+  const [logFilterEvent, setLogFilterEvent] = useState<string>('all')
+  const [resendingLogId, setResendingLogId] = useState<string | null>(null)
+
+  const loadData = async () => {
     setLoading(true)
-    try {
-      const data = await listCrmIntegrations()
-      setIntegrations(data)
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao carregar integrações CRM',
-        description: err?.message || 'Falha de conexão',
-        variant: 'destructive',
-      })
-    } finally {
-      setLoading(false)
+    const list = await listCrmIntegrations()
+    setIntegrations(list)
+
+    if (list.length > 0) {
+      applyIntegrationToForm(list[0])
+    } else {
+      resetForm()
     }
+    setLoading(false)
+  }
+
+  const loadLogsData = async () => {
+    setLoadingLogs(true)
+    const items = await listCrmLogs(100)
+    setLogs(items)
+    setLoadingLogs(false)
   }
 
   useEffect(() => {
-    loadIntegrations()
+    loadData()
   }, [])
 
-  const handleOpenEdit = (item?: CrmIntegration) => {
-    if (item) {
-      setForm({
-        ...item,
-        events_enabled: Array.isArray(item.events_enabled) ? item.events_enabled : [],
-      })
-    } else {
-      setForm({
-        name: 'Webhook CRM Comercial',
-        provider: 'webhook',
-        endpoint_url: '',
-        api_key_hint: '',
-        auth_header_name: 'Authorization',
-        auth_header_prefix: 'Bearer',
-        active: true,
-        events_enabled: ['lead_novo', 'lead_qualificado', 'venda', 'matricula'],
-        mask_phone: false,
-      })
+  useEffect(() => {
+    if (activeTab === 'logs') {
+      loadLogsData()
     }
-    setTestApiKey('')
-    setModalOpen(true)
+  }, [activeTab])
+
+  const applyIntegrationToForm = (item: CrmIntegration) => {
+    setSelectedId(item.id)
+    setName(item.name || 'Webhook CRM Principal')
+    setProvider(item.provider || 'webhook')
+    setEndpointUrl(item.endpoint_url || '')
+    setHttpMethod(item.http_method || 'POST')
+    setPayloadFormat(item.payload_format || 'flat_json')
+    setAuthHeaderName(item.auth_header_name || 'Authorization')
+    setAuthHeaderPrefix(item.auth_header_prefix || 'Bearer')
+    setApiKeyInput(item.api_key_hint || '')
+    setActive(item.active !== false)
+    setMaskPhone(item.mask_phone !== false)
+    setEventsEnabled(
+      item.events_enabled && item.events_enabled.length > 0
+        ? item.events_enabled
+        : ['lead_novo', 'lead_qualificado', 'venda', 'matricula'],
+    )
+    setCustomHeaders(item.custom_headers || [])
+    setFieldMapping(
+      item.field_mapping && Object.keys(item.field_mapping).length > 0
+        ? item.field_mapping
+        : {
+            nome: 'nome',
+            email: 'email',
+            whatsapp: 'whatsapp',
+            score: 'score',
+            curso_interesse: 'curso_interesse',
+            valor: 'valor',
+          },
+    )
+    setPingResult(null)
+  }
+
+  const resetForm = () => {
+    setSelectedId(null)
+    setName('Nova Integração CRM')
+    setProvider('webhook')
+    setEndpointUrl('')
+    setHttpMethod('POST')
+    setPayloadFormat('flat_json')
+    setAuthHeaderName('Authorization')
+    setAuthHeaderPrefix('Bearer')
+    setApiKeyInput('')
+    setActive(true)
+    setMaskPhone(true)
+    setEventsEnabled(['lead_novo', 'lead_qualificado', 'venda', 'matricula'])
+    setCustomHeaders([])
+    setFieldMapping({
+      nome: 'nome',
+      email: 'email',
+      whatsapp: 'whatsapp',
+      score: 'score',
+      curso_interesse: 'curso_interesse',
+      valor: 'valor',
+    })
+    setPingResult(null)
   }
 
   const handleSave = async () => {
-    if (!form.name || !form.endpoint_url) {
+    if (!endpointUrl || !endpointUrl.startsWith('http')) {
       toast({
-        title: 'Campos obrigatórios',
-        description: 'Nome e URL do Webhook são obrigatórios.',
+        title: 'URL inválida',
+        description: 'Informe uma URL válida iniciando com https:// ou http://',
         variant: 'destructive',
       })
       return
     }
 
-    setSaving(true)
     try {
-      await saveCrmIntegration(form)
-      toast({
-        title: 'Integração CRM salva com sucesso!',
-        description: 'Os eventos configurados serão enviados para o webhook.',
+      const saved = await saveCrmIntegration({
+        id: selectedId || undefined,
+        name,
+        provider,
+        endpoint_url: endpointUrl,
+        http_method: httpMethod,
+        payload_format: payloadFormat,
+        auth_header_name: authHeaderName,
+        auth_header_prefix: authHeaderPrefix,
+        api_key_hint: apiKeyInput,
+        active,
+        events_enabled: eventsEnabled,
+        mask_phone: maskPhone,
+        custom_headers: customHeaders.filter((h) => h.name.trim() !== ''),
+        field_mapping: fieldMapping,
       })
-      setModalOpen(false)
-      loadIntegrations()
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao salvar integração',
-        description: err?.message || 'Falha ao salvar no banco',
-        variant: 'destructive',
-      })
-    } finally {
-      setSaving(false)
-    }
-  }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Deseja realmente remover esta integração de CRM?')) return
-    try {
-      await deleteCrmIntegration(id)
-      toast({ title: 'Integração removida' })
-      loadIntegrations()
+      toast({
+        title: 'Configurações salvas',
+        description: 'A integração com o CRM foi gravada com sucesso.',
+      })
+      loadData()
+      setSelectedId(saved.id)
     } catch (err: any) {
       toast({
-        title: 'Erro ao excluir',
-        description: err?.message,
-        variant: 'destructive',
-      })
-    }
-  }
-
-  const handleToggleActive = async (item: CrmIntegration, active: boolean) => {
-    try {
-      await saveCrmIntegration({ ...item, active })
-      setIntegrations((prev) => prev.map((i) => (i.id === item.id ? { ...i, active } : i)))
-      toast({
-        title: active ? 'Integração ativada' : 'Integração desativada',
-      })
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao alterar status',
-        description: err?.message,
+        title: 'Erro ao salvar',
+        description: err.message || 'Não foi possível gravar no banco.',
         variant: 'destructive',
       })
     }
   }
 
-  const handleSendTestLead = async (item: CrmIntegration) => {
-    setTestingId(item.id)
+  const handleDelete = async () => {
+    if (!selectedId) return
+    if (!window.confirm('Tem certeza que deseja remover esta integração?')) return
+    const ok = await deleteCrmIntegration(selectedId)
+    if (ok) {
+      toast({ title: 'Integração excluída' })
+      loadData()
+    }
+  }
+
+  const handlePingTest = async () => {
+    if (!endpointUrl || !endpointUrl.startsWith('http')) {
+      toast({
+        title: 'URL obrigatória',
+        description: 'Digite a URL do webhook antes de testar a conexão.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setTestingPing(true)
+    setPingResult(null)
     try {
-      const res = await sendTestLeadToCrm(item.id)
-      const firstRes = res.results?.[0]
-      if (firstRes?.success) {
+      const res = await pingCrmWebhook({
+        endpoint_url: endpointUrl,
+        http_method: httpMethod,
+        auth_header_name: authHeaderName,
+        auth_header_prefix: authHeaderPrefix,
+        api_key: apiKeyInput,
+        custom_headers: customHeaders,
+      })
+      setPingResult(res)
+      if (res.success) {
         toast({
-          title: 'Lead de teste enviado com sucesso! 🚀',
-          description: `O CRM em ${item.endpoint_url} respondeu com código HTTP ${firstRes.status_code}.`,
+          title: 'Conexão OK!',
+          description: `HTTP ${res.status_code} em ${res.response_time_ms}ms`,
         })
       } else {
         toast({
-          title: 'CRM respondeu com erro ou rejeitou',
-          description: firstRes?.error || 'Verifique o endpoint e os cabeçalhos de autenticação.',
+          title: 'Falha no teste de conexão',
+          description: res.friendly_message,
           variant: 'destructive',
         })
       }
-      loadIntegrations()
     } catch (err: any) {
       toast({
-        title: 'Falha ao enviar lead de teste',
-        description: err?.message || 'Erro de rede',
+        title: 'Erro ao conectar',
+        description: err.message,
         variant: 'destructive',
       })
     } finally {
-      setTestingId(null)
+      setTestingPing(false)
     }
   }
 
-  const toggleEventInForm = (eventKey: string) => {
-    const current = form.events_enabled || []
-    if (current.includes(eventKey)) {
-      setForm({ ...form, events_enabled: current.filter((k) => k !== eventKey) })
-    } else {
-      setForm({ ...form, events_enabled: [...current, eventKey] })
+  const handleSendTestLead = async () => {
+    if (!selectedId) {
+      toast({
+        title: 'Salve antes de testar',
+        description: 'Grave a configuração antes de disparar o lead de teste.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setSendingTest(true)
+    try {
+      const res = await sendTestLeadToCrm(selectedId, apiKeyInput, testEventType)
+      const first = res.results?.[0]
+      if (first?.success) {
+        toast({
+          title: 'Lead de teste disparado com sucesso!',
+          description: `Status: HTTP ${first.status_code} (${first.response_time_ms}ms)`,
+        })
+      } else {
+        toast({
+          title: 'CRM respondeu com erro',
+          description: first?.error || 'Verifique o endpoint ou cabeçalhos de autenticação.',
+          variant: 'destructive',
+        })
+      }
+      loadData()
+      if (activeTab === 'logs') loadLogsData()
+    } catch (err: any) {
+      toast({
+        title: 'Erro no disparo de teste',
+        description: err.message,
+        variant: 'destructive',
+      })
+    } finally {
+      setSendingTest(false)
     }
   }
+
+  const handleResendLog = async (logId: string) => {
+    setResendingLogId(logId)
+    try {
+      const res = await resendCrmLog(logId)
+      if (res.success) {
+        toast({
+          title: 'Evento reenviado!',
+          description: res.message,
+        })
+      } else {
+        toast({
+          title: 'Falha no reenvio',
+          description: res.message,
+          variant: 'destructive',
+        })
+      }
+      loadLogsData()
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao reenviar',
+        description: err.message,
+        variant: 'destructive',
+      })
+    } finally {
+      setResendingLogId(null)
+    }
+  }
+
+  const handleExportCsv = () => {
+    if (filteredLogs.length === 0) {
+      toast({ title: 'Nenhum log para exportar' })
+      return
+    }
+
+    const headers = ['Data', 'Evento', 'Status', 'HTTP Code', 'Tempo (ms)', 'Endpoint', 'Erro']
+    const rows = filteredLogs.map((l) => [
+      `"${new Date(l.created).toLocaleString('pt-BR')}"`,
+      `"${l.event_type}"`,
+      `"${l.status}"`,
+      l.status_code || '',
+      l.response_time_ms || '',
+      `"${l.endpoint_url}"`,
+      `"${(l.error_message || '').replace(/"/g, '""')}"`,
+    ])
+
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `crm_logs_mudarcurso_${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const toggleEvent = (key: string) => {
+    setEventsEnabled((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    )
+  }
+
+  const addCustomHeader = () => {
+    setCustomHeaders((prev) => [...prev, { name: '', value: '' }])
+  }
+
+  const updateCustomHeader = (idx: number, field: 'name' | 'value', val: string) => {
+    setCustomHeaders((prev) => {
+      const next = [...prev]
+      next[idx] = { ...next[idx], [field]: val }
+      return next
+    })
+  }
+
+  const removeCustomHeader = (idx: number) => {
+    setCustomHeaders((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  const currentItem = integrations.find((i) => i.id === selectedId)
+
+  // Filtragem dos logs
+  const filteredLogs = logs.filter((log) => {
+    if (logFilterStatus !== 'all' && log.status !== logFilterStatus) return false
+    if (logFilterEvent !== 'all' && log.event_type !== logFilterEvent) return false
+    return true
+  })
 
   return (
-    <Card className="border-violet-200 dark:border-violet-900 shadow-sm">
-      <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-violet-600 text-white shadow-sm">
+    <Card className="border border-violet-200 dark:border-violet-900/40 shadow-sm bg-white dark:bg-zinc-950">
+      <CardHeader className="bg-gradient-to-r from-violet-500/10 via-purple-500/5 to-transparent pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-violet-600 text-white shadow-md shadow-violet-500/20">
               <Webhook className="w-5 h-5" />
             </div>
             <div>
-              <CardTitle className="text-base sm:text-lg font-black tracking-tight">
-                Integração CRM Externo (Webhooks Universais)
+              <CardTitle className="text-lg font-bold flex items-center gap-2 text-zinc-900 dark:text-zinc-100">
+                Integração com CRM Externo
+                <Badge
+                  variant="outline"
+                  className="border-violet-300 text-violet-700 dark:text-violet-300"
+                >
+                  v2.0 Webhook Avançado
+                </Badge>
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Conecte o Portal Comunidade MudarCurso com qualquer CRM que aceite Webhooks (RD
-                Station, HubSpot, Pipedrive, ActiveCampaign e ferramentas próprias).
+              <CardDescription className="text-xs text-zinc-600 dark:text-zinc-400">
+                Sincronize leads, compras, matrículas, cadastros e quizzes com HubSpot, RD Station,
+                Pipedrive, ActiveCampaign ou Webhook próprio.
               </CardDescription>
             </div>
           </div>
-        </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadIntegrations}
-            disabled={loading}
-            className="text-xs gap-1.5"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Atualizar
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => handleOpenEdit()}
-            className="gradient-button text-xs font-bold gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Nova Conexão CRM
-          </Button>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={resetForm}
+              className="text-xs gap-1 border-violet-300 text-violet-700 hover:bg-violet-50"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Novo Webhook
+            </Button>
+            {integrations.length > 1 && (
+              <Select
+                value={selectedId || ''}
+                onValueChange={(val) => {
+                  const found = integrations.find((i) => i.id === val)
+                  if (found) applyIntegrationToForm(found)
+                }}
+              >
+                <SelectTrigger className="w-[180px] h-8 text-xs">
+                  <SelectValue placeholder="Selecionar CRM" />
+                </SelectTrigger>
+                <SelectContent>
+                  {integrations.map((i) => (
+                    <SelectItem key={i.id} value={i.id}>
+                      {i.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4 pt-0">
-        {integrations.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl border border-dashed border-violet-200 dark:border-violet-900/60 bg-violet-50/40 dark:bg-violet-950/20">
-            <Webhook className="w-10 h-10 mx-auto text-violet-400 mb-2" />
-            <h4 className="font-bold text-sm text-foreground">Nenhum CRM conectado ainda</h4>
-            <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1 mb-4">
-              Configure a URL do Webhook do seu CRM para que novos leads, leads quentes e matrículas
-              sejam sincronizados automaticamente.
-            </p>
-            <Button
-              size="sm"
-              onClick={() => handleOpenEdit()}
-              className="gradient-button text-xs font-bold"
-            >
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              Configurar Primeiro CRM
-            </Button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4">
-            {integrations.map((item) => (
-              <div
-                key={item.id}
-                className="p-4 sm:p-5 rounded-2xl border border-violet-100 dark:border-violet-900 bg-card hover:border-violet-300 dark:hover:border-violet-700 transition-all shadow-xs"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-black text-sm text-foreground">{item.name}</span>
-                      <Badge
-                        variant={item.active ? 'default' : 'secondary'}
-                        className={`text-[10px] font-bold ${
-                          item.active
-                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                            : 'bg-muted text-muted-foreground'
-                        }`}
-                      >
-                        {item.active ? '● Conectado' : '○ Desconectado'}
-                      </Badge>
-                      {item.mask_phone && (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] text-amber-700 dark:text-amber-300 border-amber-300"
-                        >
-                          WhatsApp Mascarado
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="text-xs font-mono text-muted-foreground break-all flex items-center gap-1.5">
-                      <ExternalLink className="w-3 h-3 shrink-0 text-violet-500" />
-                      <span>{item.endpoint_url}</span>
-                    </div>
-                  </div>
+      <CardContent className="pt-4 space-y-4">
+        {/* Status bar */}
+        {currentItem && (
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-zinc-50 dark:bg-zinc-900/60 rounded-lg border text-xs">
+            <div className="flex items-center gap-3">
+              <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                Status da Conexão:
+              </span>
+              {currentItem.last_sync_status === 'success' ? (
+                <Badge className="bg-emerald-600 hover:bg-emerald-700 gap-1 text-[11px]">
+                  <CheckCircle2 className="w-3 h-3" /> Conectado / Sucesso
+                </Badge>
+              ) : currentItem.last_sync_status === 'error' ? (
+                <Badge variant="destructive" className="gap-1 text-[11px]">
+                  <AlertCircle className="w-3 h-3" /> Falha recente
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[11px]">
+                  Nunca sincronizado
+                </Badge>
+              )}
+              {currentItem.last_sync_at && (
+                <span className="text-zinc-500 flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  {new Date(currentItem.last_sync_at).toLocaleString('pt-BR')}
+                </span>
+              )}
+            </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="flex items-center gap-2 mr-2">
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {item.active ? 'Ativo' : 'Pausado'}
-                      </span>
-                      <Switch
-                        checked={item.active}
-                        onCheckedChange={(checked) => handleToggleActive(item, checked)}
-                      />
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={testingId === item.id}
-                      onClick={() => handleSendTestLead(item)}
-                      className="text-xs font-bold gap-1.5 border-violet-200 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
-                    >
-                      <Send
-                        className={`w-3.5 h-3.5 ${testingId === item.id ? 'animate-bounce' : ''}`}
-                      />
-                      Enviar lead de teste
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleOpenEdit(item)}
-                      className="text-xs h-8 px-2"
-                      title="Editar parâmetros"
-                    >
-                      <Sliders className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleDelete(item.id)}
-                      className="text-xs h-8 px-2 text-destructive hover:bg-destructive/10"
-                      title="Remover integração"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 text-xs">
-                  <div>
-                    <span className="text-[11px] text-muted-foreground block font-medium">
-                      Eventos Ativos
-                    </span>
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {item.events_enabled.map((ev) => (
-                        <span
-                          key={ev}
-                          className="px-1.5 py-0.5 rounded bg-violet-100/70 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 text-[10px] font-bold"
-                        >
-                          {ev.replace('_', ' ')}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-[11px] text-muted-foreground block font-medium">
-                      Estatísticas de Disparo
-                    </span>
-                    <div className="flex items-center gap-3 mt-1 font-mono text-xs">
-                      <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> {item.success_count || 0} sucessos
-                      </span>
-                      <span className="text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5" /> {item.error_count || 0} falhas
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-[11px] text-muted-foreground block font-medium">
-                      Última Sincronização
-                    </span>
-                    <div className="mt-1 text-[11px] text-foreground">
-                      {item.last_sync_at ? (
-                        <span>
-                          {new Date(item.last_sync_at).toLocaleString('pt-BR')} ·{' '}
-                          <strong
-                            className={
-                              item.last_sync_status === 'success'
-                                ? 'text-emerald-600'
-                                : 'text-rose-600'
-                            }
-                          >
-                            {item.last_sync_status === 'success' ? 'Sucesso' : 'Falha'}
-                          </strong>
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">Ainda não sincronizado</span>
-                      )}
-                      {item.last_sync_message && (
-                        <p className="text-[10px] text-muted-foreground truncate mt-0.5 font-mono">
-                          {item.last_sync_message}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
+            <div className="flex items-center gap-3 text-zinc-600 dark:text-zinc-400">
+              <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                {currentItem.success_count || 0} sucessos
+              </span>
+              <span>•</span>
+              <span className="text-rose-700 dark:text-rose-400 font-medium">
+                {currentItem.error_count || 0} erros
+              </span>
+            </div>
           </div>
         )}
-      </CardContent>
 
-      {/* Modal de Configuração de Conexão */}
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="text-base font-black flex items-center gap-2">
-              <Webhook className="w-5 h-5 text-violet-600" />
-              {form.id ? 'Editar Integração CRM' : 'Nova Conexão com CRM'}
-            </DialogTitle>
-          </DialogHeader>
+        <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full">
+          <TabsList className="grid grid-cols-4 w-full bg-violet-50/50 dark:bg-zinc-900 p-1">
+            <TabsTrigger value="config" className="text-xs gap-1.5">
+              <Sliders className="w-3.5 h-3.5" />
+              Endpoint & Auth
+            </TabsTrigger>
+            <TabsTrigger value="events" className="text-xs gap-1.5">
+              <Activity className="w-3.5 h-3.5" />
+              Eventos ({eventsEnabled.length})
+            </TabsTrigger>
+            <TabsTrigger value="advanced" className="text-xs gap-1.5">
+              <Layers className="w-3.5 h-3.5" />
+              Headers & Mapeamento
+            </TabsTrigger>
+            <TabsTrigger value="logs" className="text-xs gap-1.5">
+              <Code className="w-3.5 h-3.5" />
+              Histórico de Logs ({logs.length})
+            </TabsTrigger>
+          </TabsList>
 
-          <div className="space-y-4 py-2 text-xs">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold">Nome da Integração</Label>
-              <Input
-                placeholder="Ex: RD Station Marketing, HubSpot Leads ou Webhook Zapier"
-                value={form.name || ''}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="h-9 text-xs"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold">URL do Webhook do CRM</Label>
-              <Input
-                placeholder="https://api.crm.com/v1/leads/webhook"
-                value={form.endpoint_url || ''}
-                onChange={(e) => setForm({ ...form, endpoint_url: e.target.value })}
-                className="h-9 text-xs font-mono"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Cole a URL pública onde seu CRM recebe requisições HTTP POST.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Header de Autenticação (opcional)</Label>
+          {/* ABA 1: ENDPOINT & AUTENTICAÇÃO */}
+          <TabsContent value="config" className="space-y-4 pt-2">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="md:col-span-2 space-y-1.5">
+                <Label className="text-xs font-semibold">Identificação da Integração</Label>
                 <Input
-                  placeholder="Authorization"
-                  value={form.auth_header_name || ''}
-                  onChange={(e) => setForm({ ...form, auth_header_name: e.target.value })}
-                  className="h-9 text-xs font-mono"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ex: RD Station - Funil Principal"
+                  className="h-9 text-xs"
                 />
               </div>
+
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Prefixo do Token (opcional)</Label>
-                <Input
-                  placeholder="Bearer, Token ou vazio"
-                  value={form.auth_header_prefix || ''}
-                  onChange={(e) => setForm({ ...form, auth_header_prefix: e.target.value })}
-                  className="h-9 text-xs font-mono"
-                />
+                <Label className="text-xs font-semibold">Provedor CRM</Label>
+                <Select value={provider} onValueChange={setProvider}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="webhook">Webhook Genérico</SelectItem>
+                    <SelectItem value="rd_station">RD Station Marketing</SelectItem>
+                    <SelectItem value="hubspot">HubSpot CRM</SelectItem>
+                    <SelectItem value="pipedrive">Pipedrive</SelectItem>
+                    <SelectItem value="active_campaign">ActiveCampaign</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div className="md:col-span-3 space-y-1.5">
+                <Label className="text-xs font-semibold flex items-center justify-between">
+                  <span>URL do Webhook (Endpoint)</span>
+                  <span className="text-[11px] text-zinc-500 font-normal">
+                    Requer HTTPS de produção
+                  </span>
+                </Label>
+                <Input
+                  value={endpointUrl}
+                  onChange={(e) => setEndpointUrl(e.target.value)}
+                  placeholder="https://api.rd.services/platform/conversions ou https://hooks.zapier.com/..."
+                  className="h-9 text-xs font-mono"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Método HTTP</Label>
+                <Select value={httpMethod} onValueChange={(v: 'POST' | 'PUT') => setHttpMethod(v)}>
+                  <SelectTrigger className="h-9 text-xs font-mono">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="POST">POST (Padrão)</SelectItem>
+                    <SelectItem value="PUT">PUT (Atualizar)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Formato do Payload</Label>
+                <Select
+                  value={payloadFormat}
+                  onValueChange={(v: CrmPayloadFormat) => setPayloadFormat(v)}
+                >
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="flat_json">JSON Plano (Flat Webhook)</SelectItem>
+                    <SelectItem value="nested_crm">JSON Aninhado (HubSpot / RD)</SelectItem>
+                    <SelectItem value="form_urlencoded">Form Urlencoded</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Header de Autorização</Label>
+                <Input
+                  value={authHeaderName}
+                  onChange={(e) => setAuthHeaderName(e.target.value)}
+                  placeholder="Authorization ou token"
+                  className="h-9 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Prefixo do Token</Label>
+                <Input
+                  value={authHeaderPrefix}
+                  onChange={(e) => setAuthHeaderPrefix(e.target.value)}
+                  placeholder="Bearer (ou vazio)"
+                  className="h-9 text-xs"
+                />
+              </div>
+            </div>
+
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold">Dica da Chave / Secret Hint</Label>
+              <Label className="text-xs font-semibold flex items-center justify-between">
+                <span>Chave de API / Token do CRM (Opcional)</span>
+                <span className="text-[11px] text-zinc-500 font-normal">
+                  Também pode ser configurado via segredo CRM_API_KEY
+                </span>
+              </Label>
               <Input
-                placeholder="Ex: ****9a4b (a chave real fica em segurança no backend)"
-                value={form.api_key_hint || ''}
-                onChange={(e) => setForm({ ...form, api_key_hint: e.target.value })}
+                type="password"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder="Insira o Bearer token ou chave de API privada do seu CRM..."
                 className="h-9 text-xs font-mono"
               />
-              <p className="text-[10px] text-muted-foreground">
-                Por segurança, o token real do webhook pode ser configurado na variável de ambiente{' '}
-                <code className="text-violet-600 font-mono">CRM_API_KEY</code>.
+            </div>
+
+            {/* Teste de conexão rápido (Ping) */}
+            <div className="p-3 bg-violet-50/70 dark:bg-violet-950/20 border border-violet-200 dark:border-violet-900/50 rounded-lg space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-bold text-violet-900 dark:text-violet-200 flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5 text-violet-600" />
+                    Teste Real de Conexão (Ping)
+                  </h4>
+                  <p className="text-[11px] text-violet-700 dark:text-violet-300">
+                    Envia um pacote de verificação ao webhook para medir tempo de resposta e validar
+                    status HTTP.
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handlePingTest}
+                  disabled={testingPing}
+                  className="h-8 text-xs gap-1 border-violet-300 text-violet-800 bg-white hover:bg-violet-50 dark:bg-zinc-900"
+                >
+                  {testingPing ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" />
+                  )}
+                  {testingPing ? 'Testando...' : 'Testar Conexão (Ping)'}
+                </Button>
+              </div>
+
+              {pingResult && (
+                <div
+                  className={`mt-2 p-2.5 rounded border text-xs flex items-start gap-2 ${
+                    pingResult.success
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-900/50 dark:text-emerald-300'
+                      : 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/30 dark:border-rose-900/50 dark:text-rose-300'
+                  }`}
+                >
+                  {pingResult.success ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  )}
+                  <div className="flex-1 space-y-1">
+                    <div className="font-semibold flex items-center justify-between">
+                      <span>{pingResult.friendly_message}</span>
+                      <span className="font-mono text-[11px]">
+                        HTTP {pingResult.status_code} • {pingResult.response_time_ms}ms
+                      </span>
+                    </div>
+                    {pingResult.response_sample && (
+                      <p className="text-[10px] font-mono text-zinc-600 dark:text-zinc-400 truncate">
+                        Resposta: {pingResult.response_sample}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <Switch checked={active} onCheckedChange={setActive} id="switch-active" />
+                  <Label htmlFor="switch-active" className="text-xs cursor-pointer">
+                    Integração Ativa
+                  </Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch checked={maskPhone} onCheckedChange={setMaskPhone} id="switch-mask" />
+                  <Label
+                    htmlFor="switch-mask"
+                    className="text-xs cursor-pointer flex items-center gap-1"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                    Mascarar telefone LGPD: (XX) 9****-**12
+                  </Label>
+                </div>
+              </div>
+
+              {selectedId && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleDelete}
+                  className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-8 gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Excluir Integração
+                </Button>
+              )}
+            </div>
+          </TabsContent>
+
+          {/* ABA 2: EVENTOS DISPARÁVEIS */}
+          <TabsContent value="events" className="space-y-4 pt-2">
+            <div className="space-y-1">
+              <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                Selecione quais eventos enviar automaticamente ao CRM
+              </h4>
+              <p className="text-[11px] text-zinc-500">
+                O servidor sincroniza em tempo real apenas os eventos marcados abaixo.
               </p>
             </div>
 
-            <div className="space-y-2 pt-1 border-t">
-              <Label className="text-xs font-bold">Eventos que acionam o envio ao CRM:</Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {AVAILABLE_EVENTS.map((ev) => {
-                  const isChecked = (form.events_enabled || []).includes(ev.key)
-                  return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {CRM_DEFAULT_EVENTS.map((evt) => {
+                const isChecked = eventsEnabled.includes(evt.key)
+                return (
+                  <div
+                    key={evt.key}
+                    onClick={() => toggleEvent(evt.key)}
+                    className={`p-3 rounded-lg border cursor-pointer transition-all flex items-start gap-3 ${
+                      isChecked
+                        ? 'border-violet-500 bg-violet-50/50 dark:bg-violet-950/20 shadow-sm'
+                        : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900/40'
+                    }`}
+                  >
                     <div
-                      key={ev.key}
-                      onClick={() => toggleEventInForm(ev.key)}
-                      className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-start gap-2 ${
+                      className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center border transition-colors ${
                         isChecked
-                          ? 'border-violet-500 bg-violet-50/60 dark:bg-violet-950/30'
-                          : 'border-border bg-card opacity-70 hover:opacity-100'
+                          ? 'bg-violet-600 border-violet-600 text-white'
+                          : 'border-zinc-400 bg-white dark:bg-zinc-800'
                       }`}
                     >
-                      <div
-                        className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center border text-white ${
-                          isChecked ? 'bg-violet-600 border-violet-600' : 'border-muted-foreground'
-                        }`}
-                      >
-                        {isChecked && <Check className="w-3 h-3" />}
-                      </div>
-                      <div className="space-y-0.5">
-                        <strong className="block text-xs font-bold text-foreground">
-                          {ev.label}
-                        </strong>
-                        <span className="text-[10px] text-muted-foreground block leading-tight">
-                          {ev.desc}
+                      {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                          {evt.label}
                         </span>
+                        <code className="text-[10px] text-zinc-500 font-mono">{evt.key}</code>
+                      </div>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">{evt.desc}</p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Teste manual com evento selecionado */}
+            <div className="p-3 bg-zinc-50 dark:bg-zinc-900/60 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
+                  <Send className="w-3.5 h-3.5 text-violet-600" />
+                  Disparo de Teste com Amostra Completa
+                </span>
+                <p className="text-[11px] text-zinc-500">
+                  Envia um payload realista com dados de aluno, score, curso e UTMs.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Select value={testEventType} onValueChange={setTestEventType}>
+                  <SelectTrigger className="w-[180px] h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CRM_DEFAULT_EVENTS.map((e) => (
+                      <SelectItem key={e.key} value={e.key}>
+                        {e.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Button
+                  size="sm"
+                  onClick={handleSendTestLead}
+                  disabled={sendingTest || !selectedId}
+                  className="h-8 text-xs gap-1.5 bg-violet-600 hover:bg-violet-700 text-white"
+                >
+                  {sendingTest ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" />
+                  )}
+                  {sendingTest ? 'Enviando...' : 'Enviar Lead de Teste'}
+                </Button>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* ABA 3: HEADERS CUSTOMIZADOS & MAPEAMENTO DE CAMPOS */}
+          <TabsContent value="advanced" className="space-y-4 pt-2">
+            {/* Headers Customizados */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                    Headers Personalizados
+                  </h4>
+                  <p className="text-[11px] text-zinc-500">
+                    Adicione cabeçalhos HTTP adicionais exigidos pelo seu CRM (ex: X-Tenant-Id,
+                    X-Api-Key).
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={addCustomHeader}
+                  className="h-7 text-xs gap-1 border-violet-300 text-violet-700"
+                >
+                  <Plus className="w-3 h-3" />
+                  Adicionar Header
+                </Button>
+              </div>
+
+              {customHeaders.length === 0 ? (
+                <div className="p-3 text-center border border-dashed rounded-lg text-xs text-zinc-500">
+                  Nenhum cabeçalho personalizado. O webhook utilizará apenas Content-Type e
+                  Authorization padrão.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {customHeaders.map((header, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <Input
+                        value={header.name}
+                        onChange={(e) => updateCustomHeader(idx, 'name', e.target.value)}
+                        placeholder="Nome (ex: X-Custom-Token)"
+                        className="h-8 text-xs font-mono"
+                      />
+                      <Input
+                        value={header.value}
+                        onChange={(e) => updateCustomHeader(idx, 'value', e.target.value)}
+                        placeholder="Valor do header"
+                        className="h-8 text-xs font-mono"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeCustomHeader(idx)}
+                        className="h-8 w-8 text-zinc-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Mapeamento de Campos */}
+            <div className="space-y-2 pt-2 border-t">
+              <div>
+                <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                  Mapeamento de Campos (Interno → CRM)
+                </h4>
+                <p className="text-[11px] text-zinc-500">
+                  Defina o nome da chave que seu CRM espera receber para cada campo do portal.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {[
+                  { key: 'nome', label: 'Nome Completo', default: 'nome' },
+                  { key: 'email', label: 'E-mail', default: 'email' },
+                  { key: 'whatsapp', label: 'WhatsApp / Telefone', default: 'whatsapp' },
+                  { key: 'score', label: 'Score do Lead', default: 'score' },
+                  {
+                    key: 'curso_interesse',
+                    label: 'Curso de Interesse',
+                    default: 'curso_interesse',
+                  },
+                  { key: 'valor', label: 'Valor da Matrícula', default: 'valor' },
+                  { key: 'origem', label: 'Origem do Tráfego', default: 'origem' },
+                  { key: 'quiz_resultado', label: 'Resultado do Quiz', default: 'quiz_resultado' },
+                  {
+                    key: 'post_titulo',
+                    label: 'Título do Post Compartilhado',
+                    default: 'post_titulo',
+                  },
+                ].map((f) => (
+                  <div key={f.key} className="p-2 border rounded-md bg-zinc-50 dark:bg-zinc-900/40">
+                    <Label className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                      {f.label}{' '}
+                      <span className="font-mono text-[10px] text-zinc-400">({f.key})</span>
+                    </Label>
+                    <Input
+                      value={fieldMapping[f.key] ?? f.default}
+                      onChange={(e) =>
+                        setFieldMapping((prev) => ({ ...prev, [f.key]: e.target.value }))
+                      }
+                      placeholder={f.default}
+                      className="h-7 text-xs font-mono mt-1"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* ABA 4: HISTÓRICO DE LOGS E AUDITORIA */}
+          <TabsContent value="logs" className="space-y-3 pt-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Select
+                  value={logFilterStatus}
+                  onValueChange={(v: 'all' | 'success' | 'error') => setLogFilterStatus(v)}
+                >
+                  <SelectTrigger className="w-[130px] h-8 text-xs">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os Status</SelectItem>
+                    <SelectItem value="success">Apenas Sucesso</SelectItem>
+                    <SelectItem value="error">Apenas Erros</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={logFilterEvent} onValueChange={setLogFilterEvent}>
+                  <SelectTrigger className="w-[150px] h-8 text-xs">
+                    <SelectValue placeholder="Evento" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os Eventos</SelectItem>
+                    {CRM_DEFAULT_EVENTS.map((e) => (
+                      <SelectItem key={e.key} value={e.key}>
+                        {e.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={loadLogsData}
+                  disabled={loadingLogs}
+                  className="h-8 text-xs gap-1 border-zinc-300"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingLogs ? 'animate-spin' : ''}`} />
+                  Atualizar
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCsv}
+                  className="h-8 text-xs gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  Exportar CSV
+                </Button>
+              </div>
+            </div>
+
+            {loadingLogs ? (
+              <div className="p-8 text-center text-xs text-zinc-500">Carregando logs do CRM...</div>
+            ) : filteredLogs.length === 0 ? (
+              <div className="p-8 text-center border border-dashed rounded-lg text-xs text-zinc-500">
+                Nenhum log encontrado para os filtros selecionados.
+              </div>
+            ) : (
+              <div className="border rounded-lg overflow-hidden divide-y divide-zinc-200 dark:divide-zinc-800 max-h-[400px] overflow-y-auto">
+                {filteredLogs.map((log) => {
+                  const isSuccess = log.status === 'success'
+                  return (
+                    <div
+                      key={log.id}
+                      className="p-3 text-xs bg-white dark:bg-zinc-950 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div className="space-y-1 flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {isSuccess ? (
+                            <Badge className="bg-emerald-600 hover:bg-emerald-700 text-[10px] gap-1 py-0 h-5">
+                              <CheckCircle2 className="w-3 h-3" /> HTTP {log.status_code || 200}
+                            </Badge>
+                          ) : (
+                            <Badge variant="destructive" className="text-[10px] gap-1 py-0 h-5">
+                              <AlertCircle className="w-3 h-3" /> HTTP {log.status_code || 500}
+                            </Badge>
+                          )}
+
+                          <Badge variant="outline" className="font-mono text-[10px] py-0 h-5">
+                            {log.event_type}
+                          </Badge>
+
+                          {log.http_method && (
+                            <Badge variant="secondary" className="font-mono text-[10px] py-0 h-5">
+                              {log.http_method}
+                            </Badge>
+                          )}
+
+                          {log.is_test && (
+                            <Badge className="bg-amber-500 hover:bg-amber-600 text-[10px] py-0 h-5">
+                              Teste
+                            </Badge>
+                          )}
+
+                          {log.is_resend && (
+                            <Badge className="bg-blue-600 hover:bg-blue-700 text-[10px] py-0 h-5">
+                              Reenvio
+                            </Badge>
+                          )}
+
+                          <span className="text-[11px] text-zinc-400">
+                            {new Date(log.created).toLocaleString('pt-BR')}
+                          </span>
+
+                          {log.response_time_ms !== undefined && (
+                            <span className="text-[10px] text-zinc-500">
+                              ({log.response_time_ms}ms)
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400 truncate">
+                          {log.endpoint_url}
+                        </p>
+
+                        {log.error_message && (
+                          <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium truncate">
+                            Erro: {log.error_message}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleResendLog(log.id)}
+                          disabled={resendingLogId === log.id}
+                          className="h-7 text-xs gap-1 border-violet-300 text-violet-700 hover:bg-violet-50"
+                        >
+                          <RefreshCw
+                            className={`w-3 h-3 ${resendingLogId === log.id ? 'animate-spin' : ''}`}
+                          />
+                          Reenviar
+                        </Button>
                       </div>
                     </div>
                   )
                 })}
               </div>
-            </div>
+            )}
+          </TabsContent>
+        </Tabs>
+      </CardContent>
 
-            <div className="flex items-center justify-between p-3 rounded-xl border bg-muted/20">
-              <div className="space-y-0.5">
-                <strong className="text-xs font-bold flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-violet-600" />
-                  Privacidade: Mascarar WhatsApp no payload
-                </strong>
-                <p className="text-[10px] text-muted-foreground">
-                  Quando ativo, envia o formato (XX) 9****-**12 no webhook em vez do número
-                  completo.
-                </p>
-              </div>
-              <Switch
-                checked={form.mask_phone || false}
-                onCheckedChange={(mask_phone) => setForm({ ...form, mask_phone })}
-              />
-            </div>
-          </div>
+      <CardFooter className="bg-zinc-50/70 dark:bg-zinc-900/50 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3">
+        <p className="text-xs text-zinc-500">
+          Disparos ocorrem automaticamente no Lead Scoring, Matrículas, Vendas e Atividades.
+        </p>
 
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setModalOpen(false)}
-              disabled={saving}
-              className="text-xs"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleSave}
-              disabled={saving}
-              className="gradient-button text-xs font-bold"
-            >
-              {saving ? 'Salvando...' : 'Salvar Integração'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={handleSave}
+            disabled={loading}
+            className="h-8 text-xs gap-1.5 bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
+          >
+            <Check className="w-3.5 h-3.5" />
+            Salvar Configurações
+          </Button>
+        </div>
+      </CardFooter>
     </Card>
   )
 }
-
-export default CrmIntegrationCard

@@ -447,7 +447,7 @@ export function CentralInteractiveBlock({
     )
   }
 
-  // Bloco 3: EMBED (YouTube, Vimeo, Instagram, X/Twitter, etc.)
+  // Bloco 3: EMBED (YouTube, Vimeo, Spotify, Instagram, TikTok, X, Canva, SlideShare, CodePen, etc.)
   if (block.type === 'embed') {
     const rawUrl = block.meta?.url || block.content || ''
     const embedResult = convertCommonLinkToNativeEmbed(rawUrl, block.meta?.title)
@@ -464,61 +464,87 @@ export function CentralInteractiveBlock({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+            <div className="h-7 w-7 rounded-lg bg-violet-600/10 text-violet-600 dark:text-violet-400 flex items-center justify-center">
               <Tv className="h-4 w-4" />
             </div>
-            <span className="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-              {embedResult ? embedResult.providerLabel : 'Incorporação Externa (Embed)'}
-            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                {embedResult ? embedResult.providerLabel : 'Incorporar / Embed'}
+              </span>
+              {embedResult?.cardNativePreview?.badge && (
+                <Badge variant="outline" className="text-[9px] py-0 h-4 border-violet-300">
+                  {embedResult.cardNativePreview.badge}
+                </Badge>
+              )}
+            </div>
           </div>
           {rawUrl && (
             <a
-              href={rawUrl}
+              href={rawUrl.startsWith('http') ? rawUrl : '#'}
               target="_blank"
               rel="noreferrer"
               className="text-[11px] font-bold text-violet-600 hover:underline inline-flex items-center gap-1"
             >
-              <span>Abrir URL</span>
+              <span>Abrir Fonte</span>
               <ExternalLink className="h-3 w-3" />
             </a>
           )}
         </div>
 
         {isEditing && (
-          <div className="space-y-1.5">
-            <Input
-              type="url"
-              placeholder="Cole a URL do YouTube, Vimeo, Instagram, Spotify ou página..."
-              value={rawUrl}
-              onChange={(e) => {
-                const val = e.target.value
-                onUpdateBlock({
-                  content: val,
-                  meta: { ...block.meta, url: val },
-                })
-              }}
-              className="text-xs h-9 bg-white dark:bg-card"
-            />
-            <p className="text-[10px] text-muted-foreground">
-              Suporta YouTube, Vimeo, Loom, Spotify, Instagram, Tally, Typeform, Calendly e URLs
-              seguras.
+          <div className="space-y-2">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-foreground">
+                URL do Conteúdo ou Código &lt;iframe&gt;
+              </label>
+              <Input
+                type="text"
+                placeholder="Cole a URL (YouTube, Vimeo, Spotify, Instagram, TikTok, X, Canva, CodePen) ou <iframe...>"
+                value={rawUrl}
+                onChange={(e) => {
+                  const val = e.target.value
+                  onUpdateBlock({
+                    content: val,
+                    meta: { ...block.meta, url: val },
+                  })
+                }}
+                className="text-xs h-9 bg-white dark:bg-card font-mono"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground leading-relaxed">
+              💡 <strong>Suporte completo:</strong> YouTube, Vimeo, Spotify, Instagram, TikTok,
+              X/Twitter, Canva, SlideShare, CodePen, Google Maps, Tally, Typeform e código
+              &lt;iframe&gt; sanitizado contra scripts inseguros.
             </p>
           </div>
         )}
 
         {/* Preview do Embed */}
         {embedResult ? (
-          <div
-            className="rounded-xl overflow-hidden border border-border shadow-xs bg-black/5"
-            dangerouslySetInnerHTML={{ __html: embedResult.iframeHtml }}
-          />
+          <div className="space-y-2">
+            <div
+              className="rounded-xl overflow-hidden border border-border shadow-xs bg-black/5"
+              dangerouslySetInnerHTML={{ __html: embedResult.iframeHtml }}
+            />
+            {embedResult.cardNativePreview?.description && (
+              <p className="text-[11px] text-muted-foreground italic px-1">
+                {embedResult.cardNativePreview.description}
+              </p>
+            )}
+          </div>
         ) : rawUrl ? (
-          <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-            URL: {rawUrl} (Preview não disponível como iframe nativo)
+          <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground bg-muted/20">
+            <p className="font-semibold text-foreground">URL ou código inserido:</p>
+            <p className="font-mono text-[11px] text-violet-600 truncate mt-1">{rawUrl}</p>
+            <p className="text-[10px] text-muted-foreground mt-2">
+              (Caso o provedor bloqueie iframes remotos, um preview seguro de link será exibido aos
+              leitores)
+            </p>
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-indigo-200 p-6 text-center text-xs text-muted-foreground">
-            Insira a URL do vídeo ou rede social acima para visualizar o embed ao vivo.
+          <div className="rounded-xl border border-dashed border-violet-200 dark:border-violet-900/60 p-6 text-center text-xs text-muted-foreground bg-violet-50/30 dark:bg-violet-950/20">
+            Insira uma URL de mídia, rede social ou código iframe acima para incorporar conteúdo
+            interativo ao post.
           </div>
         )}
       </div>

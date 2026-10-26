@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { CareerAiAdvisor } from '@/components/common/CareerAiAdvisor'
 import {
   Compass,
   Search,
@@ -172,6 +173,11 @@ export default function ExplorarCarreirasPublica() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+        {/* Consultor de Carreiras, Trabalho & Empregos IA */}
+        <section id="consultor-ia" className="pt-2">
+          <CareerAiAdvisor />
+        </section>
+
         {/* Banner Superior */}
         <div className="rounded-3xl bg-gradient-to-br from-violet-950 via-purple-900 to-indigo-950 p-6 sm:p-10 text-white shadow-xl relative overflow-hidden">
           <div className="relative z-10 max-w-2xl space-y-3">
