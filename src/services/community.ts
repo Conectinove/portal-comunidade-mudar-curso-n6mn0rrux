@@ -702,7 +702,8 @@ export async function createPost(
     data.append('blocks', JSON.stringify(extra.blocks))
     data.append('content_blocks', JSON.stringify(extra.blocks))
   }
-  if (image) data.append('image', image)  const created = await pb
+  if (image) data.append('image', image)
+  const created = await pb
     .collection<PostRecord>('posts')
     .create(data, { expand: 'author,certificate,duel_friend,community' })
 

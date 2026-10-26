@@ -832,6 +832,51 @@ export type ClassroomLessonRecord = RecordModel & {
   materials?: CourseBonusItem[]
   footnotes?: string[]
   premium_features?: LessonPremiumFeaturesConfig
+  lesson_structure?: LessonStructureConfig
+}
+
+export type LessonObjectiveItem = {
+  id?: string
+  text: string
+}
+
+export type LessonResourceItem = {
+  id?: string
+  type: 'video' | 'file' | 'checklist' | 'link'
+  title: string
+  url?: string
+  description?: string
+}
+
+export type LessonStructureConfig = {
+  module_name?: string
+  lesson_index?: number
+  total_lessons?: number
+  objectives?: string[]
+  pro_tip?: string
+  lesson_goal?: string
+  tabs?: {
+    technical_practice?: string
+    market_application?: string
+    portfolio_asset?: string
+  }
+  applied_exercise?: string
+  resources?: {
+    video_tutorial?: {
+      title?: string
+      url?: string
+      duration?: string
+    }
+    model_file?: {
+      title?: string
+      url?: string
+      size?: string
+    }
+    delivery_checklist?: {
+      title?: string
+      items?: string[]
+    }
+  }
 }
 
 export type PremiumFeatureKey =
