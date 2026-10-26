@@ -43,9 +43,21 @@ export interface GoogleAdsPortalConfig {
   }
 }
 
+export interface PortalAnalyticsEventsConfig {
+  page_view?: boolean
+  career_interest?: boolean
+  course_access?: boolean
+  lesson_complete?: boolean
+  quiz?: boolean
+  share?: boolean
+  checkout_begin?: boolean
+  purchase?: boolean
+}
+
 export interface PortalAnalyticsConfig {
   ga_measurement_id: string // Ex: G-XXXXXXXXXX
   enabled: boolean
+  events?: PortalAnalyticsEventsConfig
 }
 
 export interface PortalForumThemeConfig {
@@ -296,6 +308,16 @@ export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
   analytics: {
     ga_measurement_id: '',
     enabled: true,
+    events: {
+      page_view: true,
+      career_interest: true,
+      course_access: true,
+      lesson_complete: true,
+      quiz: true,
+      share: true,
+      checkout_begin: true,
+      purchase: true,
+    },
   },
   google_ads: {
     ads_conversion_id: '',
@@ -454,6 +476,10 @@ export async function getPortalConfig(): Promise<PortalGlobalConfig> {
         analytics: {
           ...DEFAULT_PORTAL_CONFIG.analytics!,
           ...(parsed.analytics || {}),
+          events: {
+            ...DEFAULT_PORTAL_CONFIG.analytics!.events,
+            ...(parsed.analytics?.events || {}),
+          },
         },
         navigation:
           Array.isArray(parsed.navigation) && parsed.navigation.length > 0

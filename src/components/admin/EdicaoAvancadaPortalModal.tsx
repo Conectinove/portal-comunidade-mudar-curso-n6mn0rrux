@@ -23,6 +23,15 @@ import {
   type PortalGlobalConfig,
 } from '@/services/portalConfigService'
 import { GoogleAdsSettingsCard } from '@/components/admin/GoogleAdsSettingsCard'
+import { GoogleAnalyticsSettingsCard } from '@/components/admin/GoogleAnalyticsSettingsCard'
+import { EmailMarketingSettingsCard } from '@/components/admin/EmailMarketingSettingsCard'
+import { FacebookAdsSettingsCard } from '@/components/admin/FacebookAdsSettingsCard'
+import {
+  getEmailMarketingConfig,
+  saveEmailMarketingConfig,
+  type EmailMarketingConfig,
+  DEFAULT_EMAIL_MARKETING_CONFIG,
+} from '@/services/emailMarketingIntegrationService'
 import {
   PRINTED_TEMPLATES,
   generateMaterialHtml,
@@ -82,6 +91,9 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
 
   // Estado geral da configuração
   const [config, setConfig] = useState<PortalGlobalConfig>(DEFAULT_PORTAL_CONFIG)
+  const [emailMarketingConfig, setEmailMarketingConfig] = useState<EmailMarketingConfig>(
+    DEFAULT_EMAIL_MARKETING_CONFIG,
+  )
 
   // Estado da aba Materiais Impressos
   const [selectedTemplateId, setSelectedTemplateId] =
@@ -110,10 +122,11 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
     let mounted = true
     setLoading(true)
 
-    getPortalConfig()
-      .then((cfg) => {
+    Promise.all([getPortalConfig(), getEmailMarketingConfig()])
+      .then(([cfg, emCfg]) => {
         if (!mounted) return
         setConfig(cfg)
+        setEmailMarketingConfig(emCfg)
         setMaterialData((prev) => ({
           ...prev,
           schoolName: cfg.identity?.portalName || prev.schoolName,
@@ -121,6 +134,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
           contactEmail: cfg.identity?.contactEmail || prev.contactEmail,
         }))
       })
+      .catch((err) => console.warn('Erro ao carregar dados:', err))
       .finally(() => {
         if (mounted) setLoading(false)
       })
@@ -229,13 +243,17 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
   const handleSaveAll = async () => {
     setSaving(true)
     try {
-      const res = await savePortalConfig(config)
-      if (res.success) {
+      const [res, emRes] = await Promise.all([
+        savePortalConfig(config),
+        saveEmailMarketingConfig(emailMarketingConfig),
+      ])
+      if (res.success || emRes.success) {
         toast({
           title: 'Configurações do Portal Atualizadas!',
-          description: res.persistedInCloud
-            ? 'Alterações gravadas no banco de dados e aplicadas em tempo real a todos os usuários.'
-            : 'Alterações aplicadas localmente neste navegador com sucesso.',
+          description:
+            res.persistedInCloud || emRes.persistedInCloud
+              ? 'Alterações gravadas no banco de dados e aplicadas em tempo real a todos os usuários.'
+              : 'Alterações aplicadas localmente neste navegador com sucesso.',
         })
         onSaved?.()
       } else {
@@ -1539,123 +1557,36 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
 
           {activeTab === 'analytics' && (
             <div className="space-y-6 animate-in fade-in-50 duration-200">
-              <div className="rounded-xl border p-5 bg-gradient-to-br from-purple-500/5 to-indigo-500/5 space-y-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h4 className="text-sm font-semibold flex items-center gap-2">
-                      <BarChart3 className="w-4 h-4 text-purple-600" />
-                      Google Analytics 4 (GA4)
-                    </h4>
-                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                      Monitore acessos, engajamento dos alunos, visualizações de aulas, webinars e
-                      atividade no fórum. O script{' '}
-                      <code className="bg-muted px-1 py-0.5 rounded text-[11px] font-mono">
-                        gtag.js
-                      </code>{' '}
-                      é injetado de forma segura e dinâmica no portal apenas quando o ID estiver
-                      preenchido.
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="shrink-0 text-xs gap-1 bg-background">
-                    {config.analytics?.ga_measurement_id?.trim() ? (
-                      <span className="flex items-center gap-1 text-emerald-600 font-medium">
-                        <Check className="w-3 h-3" /> Ativo
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">Não configurado</span>
-                    )}
-                  </Badge>
-                </div>
+              {/* Card Dedicado Google Analytics 4 */}
+              <GoogleAnalyticsSettingsCard
+                value={config.analytics}
+                onChange={(gaCfg) => {
+                  setConfig((prev) => ({
+                    ...prev,
+                    analytics: gaCfg,
+                  }))
+                }}
+              />
 
-                <div className="space-y-2 pt-2 border-t">
-                  <Label className="text-xs font-semibold flex items-center justify-between">
-                    <span>ID de Medição do Google Analytics (Measurement ID)</span>
-                    <a
-                      href="https://analytics.google.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-purple-600 hover:underline flex items-center gap-1"
-                    >
-                      Acessar painel do GA <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </Label>
-                  <Input
-                    value={config.analytics?.ga_measurement_id || ''}
-                    onChange={(e) => {
-                      const val = e.target.value.trim().toUpperCase()
-                      setConfig((prev) => ({
-                        ...prev,
-                        analytics: {
-                          ga_measurement_id: val,
-                          enabled: prev.analytics?.enabled ?? true,
-                        },
-                      }))
-                    }}
-                    placeholder="G-XXXXXXXXXX"
-                    className="font-mono text-xs uppercase"
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    Formato: <strong className="font-mono">G-XXXXXXX</strong>. Se você deixar este
-                    campo vazio, nenhum script externo será carregado e a plataforma funcionará
-                    perfeitamente.
-                  </p>
-                </div>
+              {/* Card E-mail Marketing & Automação de Leads */}
+              <EmailMarketingSettingsCard
+                value={emailMarketingConfig}
+                onChange={setEmailMarketingConfig}
+              />
 
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="ga_enabled"
-                    checked={config.analytics?.enabled !== false}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        analytics: {
-                          ga_measurement_id: prev.analytics?.ga_measurement_id || '',
-                          enabled: e.target.checked,
-                        },
-                      }))
-                    }
-                    className="rounded border-input text-purple-600 focus:ring-purple-500 w-4 h-4 cursor-pointer"
-                  />
-                  <label htmlFor="ga_enabled" className="text-xs font-medium cursor-pointer">
-                    Habilitar rastreamento dinâmico pelo portal
-                  </label>
-                </div>
+              {/* Card Google Ads Integrado */}
+              <GoogleAdsSettingsCard
+                value={config.google_ads}
+                onChange={(adsCfg) => {
+                  setConfig((prev) => ({
+                    ...prev,
+                    google_ads: adsCfg,
+                  }))
+                }}
+              />
 
-                <div className="rounded-lg bg-muted/40 p-3.5 border text-xs space-y-1.5">
-                  <div className="font-semibold text-foreground flex items-center gap-1.5">
-                    💡 Onde encontrar seu ID de Medição no Google Analytics:
-                  </div>
-                  <ol className="list-decimal list-inside space-y-1 text-muted-foreground text-[11px] pl-1 leading-relaxed">
-                    <li>Acesse sua conta no Google Analytics (analytics.google.com).</li>
-                    <li>
-                      Vá em <strong>Administrador (engrenagem)</strong> &rarr;{' '}
-                      <strong>Coleta e modificação de dados</strong> &rarr;{' '}
-                      <strong>Fluxos de dados</strong>.
-                    </li>
-                    <li>
-                      Clique no fluxo da Web do MudarCurso e copie o <strong>ID DA MEDIÇÃO</strong>{' '}
-                      (ex: <code className="font-mono">G-ABC1234567</code>).
-                    </li>
-                    <li>
-                      Cole no campo acima e clique em <strong>Salvar Configurações</strong>.
-                    </li>
-                  </ol>
-                </div>
-
-                {/* Bloco Google Ads Integrado */}
-                <div className="pt-4 border-t">
-                  <GoogleAdsSettingsCard
-                    value={config.google_ads}
-                    onChange={(adsCfg) => {
-                      setConfig((prev) => ({
-                        ...prev,
-                        google_ads: adsCfg,
-                      }))
-                    }}
-                  />
-                </div>
-              </div>
+              {/* Card Facebook Ads & Conversions API */}
+              <FacebookAdsSettingsCard />
             </div>
           )}
 

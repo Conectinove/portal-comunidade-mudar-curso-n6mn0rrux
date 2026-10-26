@@ -146,8 +146,75 @@ function recordLocalCareerMetric(type: 'chip' | 'career' | 'quiz', name?: string
 /**
  * Função utilitária central para envio seguro de eventos GA4
  */
+// Cache local dos toggles de eventos lidos da configuração do portal
+let cachedAnalyticsEvents: Record<string, boolean> = {
+  page_view: true,
+  career_interest: true,
+  course_access: true,
+  lesson_complete: true,
+  quiz: true,
+  share: true,
+  checkout_begin: true,
+  purchase: true,
+}
+
+// Mapeamento de nome de evento do GA4 para categoria de toggle
+const EVENT_TO_CATEGORY_MAP: Record<string, string> = {
+  page_view: 'page_view',
+  navigation_click: 'page_view',
+  cta_click: 'career_interest',
+  career_interest_chip_click: 'career_interest',
+  career_combination_selected: 'career_interest',
+  career_suggested_click: 'career_interest',
+  course_view: 'course_access',
+  lesson_start: 'course_access',
+  lesson_complete: 'lesson_complete',
+  quiz_start: 'quiz',
+  quiz_complete: 'quiz',
+  share: 'share',
+  begin_checkout: 'checkout_begin',
+  purchase: 'purchase',
+}
+
+export function updateAnalyticsEventsConfig(events?: Record<string, boolean>) {
+  if (events) {
+    cachedAnalyticsEvents = { ...cachedAnalyticsEvents, ...events }
+  }
+}
+
+// Inicializa cache no boot a partir do portalConfig
+if (typeof window !== 'undefined') {
+  try {
+    const local = localStorage.getItem('mc_portal_global_config')
+    if (local) {
+      const parsed = JSON.parse(local)
+      if (parsed?.analytics?.events) {
+        updateAnalyticsEventsConfig(parsed.analytics.events)
+      }
+    }
+  } catch {
+    /* intentionally ignored */
+  }
+  window.addEventListener('portalConfigUpdated', ((e: CustomEvent) => {
+    if (e.detail?.analytics?.events) {
+      updateAnalyticsEventsConfig(e.detail.analytics.events)
+    }
+  }) as EventListener)
+}
+
+export function isEventCategoryEnabled(categoryOrEvent: string): boolean {
+  const category = EVENT_TO_CATEGORY_MAP[categoryOrEvent] || categoryOrEvent
+  return cachedAnalyticsEvents[category] !== false
+}
+
 export function trackPortalEvent(eventName: string, params: Record<string, any> = {}): void {
   if (typeof window === 'undefined') return
+
+  // Verifica se o evento está habilitado nas configurações
+  const category = EVENT_TO_CATEGORY_MAP[eventName] || eventName
+  if (cachedAnalyticsEvents[category] === false) {
+    return
+  }
 
   const win = window as any
 

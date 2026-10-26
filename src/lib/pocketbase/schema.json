@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T01:34:46.657Z",
+  "generatedAt": "2026-10-26T02:02:34.907Z",
   "collections": [
     {
       "name": "users",
@@ -15094,6 +15094,111 @@
         "CREATE INDEX idx_suri_logs_event ON suri_logs (event)",
         "CREATE INDEX idx_suri_logs_status ON suri_logs (status)",
         "CREATE INDEX idx_suri_logs_created ON suri_logs (created DESC)"
+      ]
+    },
+    {
+      "name": "email_marketing_logs",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "create": "",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
+      },
+      "fields": [
+        {
+          "name": "provider",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "contact_email",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "contact_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status_code",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "response_time_ms",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "response_body",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_test",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_resend",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_em_logs_provider ON email_marketing_logs (provider)",
+        "CREATE INDEX idx_em_logs_event ON email_marketing_logs (event_type)",
+        "CREATE INDEX idx_em_logs_status ON email_marketing_logs (status)",
+        "CREATE INDEX idx_em_logs_created ON email_marketing_logs (created DESC)"
       ]
     }
   ]
