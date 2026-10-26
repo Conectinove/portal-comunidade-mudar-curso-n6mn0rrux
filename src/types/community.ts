@@ -333,8 +333,11 @@ export type FeedShareChannel =
   | 'whatsapp'
   | 'telegram'
   | 'facebook'
+  | 'twitter'
+  | 'linkedin'
   | 'email'
   | 'incorporar'
+  | 'native'
   | 'mais'
 
 export type FeedShareEventRecord = RecordModel & {
@@ -362,6 +365,7 @@ export type PostRecord = RecordModel & {
   summary?: string
   cover_image?: string
   blocks?: PostBlockItem[]
+  content_blocks?: any[]
   embeds?: PostEmbedItem[]
   seo_title?: string
   seo_description?: string
@@ -428,6 +432,8 @@ export type CommentRecord = RecordModel & {
   content: string
   status?: CommentStatus
   parent?: string
+  likes_count?: number
+  liked?: boolean
   expand?: {
     author?: UserRecord
     parent?: CommentRecord

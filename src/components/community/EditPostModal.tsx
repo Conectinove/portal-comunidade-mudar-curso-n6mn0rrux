@@ -1,4 +1,6 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
+import { InsertBetweenBlockDivider } from '@/components/classroom/InsertBetweenBlockDivider'
+import { ArrowUp, ArrowDown } from 'lucide-react'
 import {
   AlertCircle,
   Bot,
@@ -132,20 +134,25 @@ export function EditPostModal({
   const [content, setContent] = useState(post.content || '')
   const [coverImage, setCoverImage] = useState(post.cover_image || '')
 
-  // Estado Blocos
-  const [blocks, setBlocks] = useState<PostBlockItem[]>(
-    Array.isArray(post.blocks) && post.blocks.length > 0
-      ? post.blocks
-      : [
-          {
-            id: 'b-1',
-            type: 'paragraph',
-            content:
-              post.content ||
-              'Comece a escrever o conteúdo detalhado deste artigo em blocos ricos...',
-          },
-        ],
-  )
+  // Estado Blocos (compatível com blocks e content_blocks da migração 0246)
+  const initialBlocks = useMemo<PostBlockItem[]>(() => {
+    if (Array.isArray(post.content_blocks) && post.content_blocks.length > 0) {
+      return post.content_blocks as PostBlockItem[]
+    }
+    if (Array.isArray(post.blocks) && post.blocks.length > 0) {
+      return post.blocks
+    }
+    return [
+      {
+        id: 'b-1',
+        type: 'paragraph',
+        content:
+          post.content || 'Comece a escrever o conteúdo detalhado deste artigo em blocos ricos...',
+      },
+    ]
+  }, [post.content_blocks, post.blocks, post.content])
+
+  const [blocks, setBlocks] = useState<PostBlockItem[]>(initialBlocks)
 
   // Estado Embeds
   const [embeds, setEmbeds] = useState<PostEmbedItem[]>(
@@ -196,17 +203,19 @@ export function EditPostModal({
     setSummary(post.summary || '')
     setContent(post.content || '')
     setCoverImage(post.cover_image || '')
-    setBlocks(
-      Array.isArray(post.blocks) && post.blocks.length > 0
-        ? post.blocks
-        : [
-            {
-              id: 'b-1',
-              type: 'paragraph',
-              content: post.content || '',
-            },
-          ],
-    )
+    const postBlocks =
+      Array.isArray(post.content_blocks) && post.content_blocks.length > 0
+        ? (post.content_blocks as PostBlockItem[])
+        : Array.isArray(post.blocks) && post.blocks.length > 0
+          ? post.blocks
+          : [
+              {
+                id: 'b-1',
+                type: 'paragraph',
+                content: post.content || '',
+              },
+            ]
+    setBlocks(postBlocks)
     setEmbeds(Array.isArray(post.embeds) ? post.embeds : [])
     setSeoTitle(post.seo_title || '')
     setSeoDescription(post.seo_description || '')
@@ -303,6 +312,34 @@ export function EditPostModal({
     }
   }
 
+  // Atalho de teclado: Ctrl+S ou Cmd+S para salvar rapidamente
+  useEffect(() => {
+    if (!open) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        void handleSave(true)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [
+    open,
+    title,
+    subtitle,
+    slug,
+    layout,
+    summary,
+    content,
+    coverImage,
+    blocks,
+    embeds,
+    status,
+    visibility,
+    pinToTop,
+    allowComments,
+  ])
+
   // Persistir alterações
   const handleSave = async (showToast = true) => {
     setSaving(true)
@@ -317,6 +354,7 @@ export function EditPostModal({
         content: content.trim() || summary.trim() || title.trim(),
         cover_image: coverImage.trim(),
         blocks,
+        content_blocks: blocks,
         embeds,
         seo_title: seoTitle.trim(),
         seo_description: seoDescription.trim(),
@@ -440,6 +478,40 @@ export function EditPostModal({
 
   const removeBlock = (blockId: string) => {
     setBlocks((prev) => prev.filter((b) => b.id !== blockId))
+  }
+
+  // Mover bloco para cima ou para baixo
+  const moveBlock = (index: number, direction: 'up' | 'down') => {
+    setBlocks((prev) => {
+      const targetIndex = direction === 'up' ? index - 1 : index + 1
+      if (targetIndex < 0 || targetIndex >= prev.length) return prev
+      const copy = [...prev]
+      const [item] = copy.splice(index, 1)
+      copy.splice(targetIndex, 0, item)
+      return copy
+    })
+  }
+
+  // Inserir bloco em uma posição específica usando InsertBetweenBlockDivider
+  const insertBlockAt = (index: number, template: any) => {
+    const newId = `b-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const newBlock: PostBlockItem = {
+      id: newId,
+      type: template.type || 'paragraph',
+      content: template.content || '',
+      title: template.title || '',
+      items: template.listItems || template.items,
+      url: template.url || '',
+      caption: template.caption || template.quoteAuthor || '',
+      buttonText: template.ctaLabel || template.buttonText,
+      buttonUrl: template.ctaUrl || template.buttonUrl,
+      config: template.config,
+    }
+    setBlocks((prev) => {
+      const copy = [...prev]
+      copy.splice(index, 0, newBlock)
+      return copy
+    })
   }
 
   // Gerenciamento de Embeds
@@ -909,7 +981,6 @@ export function EditPostModal({
                     setBlocks((prev) => [...prev, newBlock])
                   }}
                 />
-
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-muted/40 border">
                   <div>
                     <h3 className="text-sm font-black text-foreground">
@@ -985,182 +1056,228 @@ export function EditPostModal({
                     </Button>
                   </div>
                 </div>
+                <div className="space-y-2">
+                  <InsertBetweenBlockDivider
+                    index={0}
+                    onInsertBlock={(template) => insertBlockAt(0, template)}
+                  />
 
-                <div className="space-y-3">
                   {blocks.map((block, index) => (
-                    <div
-                      key={block.id}
-                      className="p-4 rounded-2xl border border-violet-100 dark:border-white/5 bg-card shadow-xs space-y-3 relative group"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950 px-2 py-0.5 rounded-full">
-                          Bloco {index + 1}: {block.type}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => removeBlock(block.id)}
-                          className="h-7 w-7 text-muted-foreground hover:text-red-500 rounded-lg"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                      {block.type === 'heading' && (
-                        <Input
-                          value={block.title || ''}
-                          onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-                          placeholder="Digite o subtítulo..."
-                          className="text-sm font-bold rounded-xl"
-                        />
-                      )}
-                      {block.type === 'paragraph' && (
-                        <Textarea
-                          value={block.content || ''}
-                          onChange={(e) => updateBlock(block.id, { content: e.target.value })}
-                          rows={3}
-                          placeholder="Escreva o parágrafo..."
-                          className="text-xs rounded-xl resize-none"
-                        />
-                      )}
-                      {block.type === 'quote' && (
-                        <div className="space-y-2">
+                    <div key={block.id} className="space-y-2">
+                      <div className="p-4 rounded-2xl border border-violet-100 dark:border-white/5 bg-card shadow-xs space-y-3 relative group transition-all hover:border-violet-300 dark:hover:border-violet-800">
+                        <div className="flex items-center justify-between pb-2 border-b border-violet-100/60 dark:border-white/5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950 px-2.5 py-0.5 rounded-full">
+                              Bloco {index + 1}: {block.type}
+                            </span>
+                            <span className="text-[10px] font-mono text-muted-foreground">
+                              {block.content?.length || block.title?.length || 0} caracteres
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              disabled={index === 0}
+                              onClick={() => moveBlock(index, 'up')}
+                              title="Mover para cima"
+                              className="h-7 w-7 text-muted-foreground hover:text-violet-600 rounded-lg disabled:opacity-30"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              disabled={index === blocks.length - 1}
+                              onClick={() => moveBlock(index, 'down')}
+                              title="Mover para baixo"
+                              className="h-7 w-7 text-muted-foreground hover:text-violet-600 rounded-lg disabled:opacity-30"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeBlock(block.id)}
+                              title="Excluir bloco"
+                              className="h-7 w-7 text-muted-foreground hover:text-red-500 rounded-lg"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                        {block.type === 'heading' && (
+                          <Input
+                            value={block.title || block.content || ''}
+                            onChange={(e) =>
+                              updateBlock(block.id, {
+                                title: e.target.value,
+                                content: e.target.value,
+                              })
+                            }
+                            placeholder="Digite o subtítulo..."
+                            className="text-sm font-bold rounded-xl"
+                          />
+                        )}
+                        {block.type === 'paragraph' && (
                           <Textarea
                             value={block.content || ''}
                             onChange={(e) => updateBlock(block.id, { content: e.target.value })}
-                            rows={2}
-                            placeholder="Texto da citação..."
-                            className="text-xs italic rounded-xl resize-none border-l-4 border-l-violet-600"
-                          />
-                          <Input
-                            value={block.caption || ''}
-                            onChange={(e) => updateBlock(block.id, { caption: e.target.value })}
-                            placeholder="Autor da frase / Fonte"
-                            className="text-xs rounded-xl"
-                          />
-                        </div>
-                      )}
-                      {block.type === 'list' && (
-                        <div className="space-y-2">
-                          <Label className="text-xs text-muted-foreground">
-                            Itens da lista (um por linha):
-                          </Label>
-                          <Textarea
-                            value={(block.items || []).join('\n')}
-                            onChange={(e) =>
-                              updateBlock(block.id, {
-                                items: e.target.value.split('\n').filter(Boolean),
-                              })
-                            }
                             rows={3}
-                            className="text-xs rounded-xl font-mono"
+                            placeholder="Escreva o parágrafo..."
+                            className="text-xs rounded-xl resize-none leading-relaxed"
                           />
-                        </div>
-                      )}
-                      {block.type === 'image' && (
-                        <div className="space-y-2">
-                          <Input
-                            value={block.url || ''}
-                            onChange={(e) => updateBlock(block.id, { url: e.target.value })}
-                            placeholder="URL da imagem..."
-                            className="text-xs rounded-xl font-mono"
-                          />
-                          <Input
-                            value={block.caption || ''}
-                            onChange={(e) => updateBlock(block.id, { caption: e.target.value })}
-                            placeholder="Legenda da imagem..."
-                            className="text-xs rounded-xl"
-                          />
-                          {block.url && (
-                            <img
-                              src={block.url}
-                              alt={block.caption}
-                              className="max-h-40 rounded-xl object-cover"
+                        )}
+                        {block.type === 'quote' && (
+                          <div className="space-y-2">
+                            <Textarea
+                              value={block.content || ''}
+                              onChange={(e) => updateBlock(block.id, { content: e.target.value })}
+                              rows={2}
+                              placeholder="Texto da citação..."
+                              className="text-xs italic rounded-xl resize-none border-l-4 border-l-violet-600"
                             />
-                          )}
-                        </div>
-                      )}
-                      {block.type === 'divider' && (
-                        <div className="py-2">
-                          <hr className="border-t-2 border-dashed border-violet-200 dark:border-violet-900" />
-                        </div>
-                      )}
-                      {block.type === 'cta' && (
-                        <div className="space-y-2 p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-200/60 dark:border-violet-900/60">
-                          <Input
-                            value={block.title || ''}
-                            onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-                            placeholder="Título da chamada (ex: Matricule-se com Desconto)"
-                            className="text-xs font-bold rounded-lg"
-                          />
-                          <div className="grid grid-cols-2 gap-2">
                             <Input
-                              value={block.buttonText || ''}
+                              value={block.caption || ''}
+                              onChange={(e) => updateBlock(block.id, { caption: e.target.value })}
+                              placeholder="Autor da frase / Fonte"
+                              className="text-xs rounded-xl"
+                            />
+                          </div>
+                        )}
+                        {block.type === 'list' && (
+                          <div className="space-y-2">
+                            <Label className="text-xs text-muted-foreground">
+                              Itens da lista (um por linha):
+                            </Label>
+                            <Textarea
+                              value={(block.items || []).join('\n')}
                               onChange={(e) =>
-                                updateBlock(block.id, { buttonText: e.target.value })
-                              }
-                              placeholder="Texto do Botão"
-                              className="text-xs rounded-lg"
-                            />
-                            <Input
-                              value={block.buttonUrl || ''}
-                              onChange={(e) => updateBlock(block.id, { buttonUrl: e.target.value })}
-                              placeholder="Link do Botão"
-                              className="text-xs rounded-lg font-mono"
-                            />
-                          </div>
-                        </div>
-                      )}
-                      {/* Preview/Configuração de Bloco Interativo no Editor */}
-                      {['quiz', 'nps', 'course', 'referral', 'iframe_tool'].includes(
-                        block.type,
-                      ) && (
-                        <div className="p-3 rounded-xl bg-violet-50/40 dark:bg-violet-950/20 border border-violet-200/60 dark:border-violet-800/40 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-black text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
-                              {block.type === 'quiz' && <HelpCircle className="h-3.5 w-3.5" />}
-                              {block.type === 'nps' && <BarChart3 className="h-3.5 w-3.5" />}
-                              {block.type === 'course' && <BookOpen className="h-3.5 w-3.5" />}
-                              {block.type === 'referral' && <Share2 className="h-3.5 w-3.5" />}
-                              {block.type === 'iframe_tool' && <Globe className="h-3.5 w-3.5" />}
-                              Bloco Interativo: {block.type.toUpperCase()}
-                            </span>
-                            <span className="text-[10px] font-mono text-muted-foreground">
-                              Configurado e ativo
-                            </span>
-                          </div>
-
-                          <Input
-                            value={block.title || ''}
-                            onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-                            placeholder="Título exibido no bloco..."
-                            className="text-xs font-bold rounded-lg bg-white dark:bg-black/20"
-                          />
-
-                          {block.type === 'iframe_tool' && (
-                            <Input
-                              value={block.url || (block.config as any)?.url || ''}
-                              onChange={(e) => {
-                                const nextUrl = e.target.value
                                 updateBlock(block.id, {
-                                  url: nextUrl,
-                                  config: { ...(block.config || {}), url: nextUrl },
+                                  items: e.target.value.split('\n').filter(Boolean),
                                 })
-                              }}
-                              placeholder="URL do Iframe..."
-                              className="text-xs font-mono rounded-lg bg-white dark:bg-black/20"
+                              }
+                              rows={3}
+                              className="text-xs rounded-xl font-mono"
                             />
-                          )}
+                          </div>
+                        )}
+                        {block.type === 'image' && (
+                          <div className="space-y-2">
+                            <Input
+                              value={block.url || ''}
+                              onChange={(e) => updateBlock(block.id, { url: e.target.value })}
+                              placeholder="URL da imagem..."
+                              className="text-xs rounded-xl font-mono"
+                            />
+                            <Input
+                              value={block.caption || ''}
+                              onChange={(e) => updateBlock(block.id, { caption: e.target.value })}
+                              placeholder="Legenda da imagem..."
+                              className="text-xs rounded-xl"
+                            />
+                            {block.url && (
+                              <img
+                                src={block.url}
+                                alt={block.caption}
+                                className="max-h-40 rounded-xl object-cover"
+                              />
+                            )}
+                          </div>
+                        )}
+                        {block.type === 'divider' && (
+                          <div className="py-2">
+                            <hr className="border-t-2 border-dashed border-violet-200 dark:border-violet-900" />
+                          </div>
+                        )}
+                        {block.type === 'cta' && (
+                          <div className="space-y-2 p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-200/60 dark:border-violet-900/60">
+                            <Input
+                              value={block.title || ''}
+                              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
+                              placeholder="Título da chamada (ex: Matricule-se com Desconto)"
+                              className="text-xs font-bold rounded-lg"
+                            />
+                            <div className="grid grid-cols-2 gap-2">
+                              <Input
+                                value={block.buttonText || ''}
+                                onChange={(e) =>
+                                  updateBlock(block.id, { buttonText: e.target.value })
+                                }
+                                placeholder="Texto do Botão"
+                                className="text-xs rounded-lg"
+                              />
+                              <Input
+                                value={block.buttonUrl || ''}
+                                onChange={(e) =>
+                                  updateBlock(block.id, { buttonUrl: e.target.value })
+                                }
+                                placeholder="Link do Botão"
+                                className="text-xs rounded-lg font-mono"
+                              />
+                            </div>
+                          </div>
+                        )}
+                        {/* Preview/Configuração de Bloco Interativo no Editor */}
+                        {['quiz', 'nps', 'course', 'referral', 'iframe_tool'].includes(
+                          block.type,
+                        ) && (
+                          <div className="p-3 rounded-xl bg-violet-50/40 dark:bg-violet-950/20 border border-violet-200/60 dark:border-violet-800/40 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-black text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                                {block.type === 'quiz' && <HelpCircle className="h-3.5 w-3.5" />}
+                                {block.type === 'nps' && <BarChart3 className="h-3.5 w-3.5" />}
+                                {block.type === 'course' && <BookOpen className="h-3.5 w-3.5" />}
+                                {block.type === 'referral' && <Share2 className="h-3.5 w-3.5" />}
+                                {block.type === 'iframe_tool' && <Globe className="h-3.5 w-3.5" />}
+                                Bloco Interativo: {block.type.toUpperCase()}
+                              </span>
+                              <span className="text-[10px] font-mono text-muted-foreground">
+                                Configurado e ativo
+                              </span>
+                            </div>
 
-                          <p className="text-[11px] text-muted-foreground italic">
-                            Este bloco será renderizado interativamente com suporte a votos,
-                            registros reais ou navegação responsiva direta no feed.
-                          </p>
-                        </div>
-                      )}{' '}
+                            <Input
+                              value={block.title || ''}
+                              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
+                              placeholder="Título exibido no bloco..."
+                              className="text-xs font-bold rounded-lg bg-white dark:bg-black/20"
+                            />
+
+                            {block.type === 'iframe_tool' && (
+                              <Input
+                                value={block.url || (block.config as any)?.url || ''}
+                                onChange={(e) => {
+                                  const nextUrl = e.target.value
+                                  updateBlock(block.id, {
+                                    url: nextUrl,
+                                    config: { ...(block.config || {}), url: nextUrl },
+                                  })
+                                }}
+                                placeholder="URL do Iframe..."
+                                className="text-xs font-mono rounded-lg bg-white dark:bg-black/20"
+                              />
+                            )}
+
+                            <p className="text-[11px] text-muted-foreground italic">
+                              Este bloco será renderizado interativamente com suporte a votos,
+                              registros reais ou navegação responsiva direta no feed.
+                            </p>
+                          </div>
+                        )}{' '}
+                      </div>
+
+                      <InsertBetweenBlockDivider
+                        index={index + 1}
+                        onInsertBlock={(template) => insertBlockAt(index + 1, template)}
+                      />
                     </div>
                   ))}
-                </div>
+                </div>{' '}
               </TabsContent>
 
               {/* ================= ABA EMBED ================= */}
