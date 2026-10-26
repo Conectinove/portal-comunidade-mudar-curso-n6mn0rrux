@@ -73,6 +73,7 @@ export function CrmIntegrationCard() {
   const [authHeaderName, setAuthHeaderName] = useState('Authorization')
   const [authHeaderPrefix, setAuthHeaderPrefix] = useState('Bearer')
   const [apiKeyInput, setApiKeyInput] = useState('')
+  const [showApiKey, setShowApiKey] = useState(false)
   const [active, setActive] = useState(true)
   const [maskPhone, setMaskPhone] = useState(true)
   const [eventsEnabled, setEventsEnabled] = useState<string[]>([
@@ -568,17 +569,63 @@ export function CrmIntegrationCard() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div className="md:col-span-3 space-y-1.5">
                 <Label className="text-xs font-semibold flex items-center justify-between">
-                  <span>URL do Webhook (Endpoint)</span>
+                  <span className="flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100">
+                    <Webhook className="w-3.5 h-3.5 text-violet-600" />
+                    URL do Webhook do CRM (Endpoint de Destino) *
+                  </span>
                   <span className="text-[11px] text-zinc-500 font-normal">
-                    Requer HTTPS de produção
+                    URL visível e editável para conferência do Admin Master
                   </span>
                 </Label>
-                <Input
-                  value={endpointUrl}
-                  onChange={(e) => setEndpointUrl(e.target.value)}
-                  placeholder="https://api.rd.services/platform/conversions ou https://hooks.zapier.com/..."
-                  className="h-9 text-xs font-mono"
-                />
+                <div className="relative">
+                  <Input
+                    type="url"
+                    value={endpointUrl}
+                    onChange={(e) => setEndpointUrl(e.target.value)}
+                    placeholder="https://api.rd.services/platform/conversions ou https://hooks.zapier.com/hooks/catch/..."
+                    className={`h-9 text-xs font-mono pr-28 ${
+                      endpointUrl &&
+                      !endpointUrl.startsWith('http://') &&
+                      !endpointUrl.startsWith('https://')
+                        ? 'border-rose-400 focus-visible:ring-rose-400'
+                        : endpointUrl.startsWith('https://')
+                          ? 'border-emerald-300 dark:border-emerald-800'
+                          : ''
+                    }`}
+                  />
+                  <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    {endpointUrl ? (
+                      endpointUrl.startsWith('https://') ? (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] py-0 h-5 border-emerald-400 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40"
+                        >
+                          HTTPS OK
+                        </Badge>
+                      ) : endpointUrl.startsWith('http://') ? (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] py-0 h-5 border-amber-400 text-amber-700 bg-amber-50"
+                        >
+                          HTTP
+                        </Badge>
+                      ) : (
+                        <Badge variant="destructive" className="text-[10px] py-0 h-5">
+                          Inválida
+                        </Badge>
+                      )
+                    ) : (
+                      <span className="text-[10px] text-zinc-400 mr-1 font-mono">
+                        Não configurado
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <p className="text-[11px] text-zinc-500">
+                  Cole aqui a URL completa do endpoint fornecido pelo seu CRM (HubSpot, RD Station,
+                  ActiveCampaign, Zapier, n8n ou Webhook HTTP próprio). A URL nunca é mascarada para
+                  o administrador.
+                </p>
               </div>
 
               <div className="space-y-1.5">
@@ -635,19 +682,36 @@ export function CrmIntegrationCard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold flex items-center justify-between">
-                <span>Chave de API / Token do CRM (Opcional)</span>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold flex items-center gap-1.5">
+                  <Key className="w-3.5 h-3.5 text-zinc-500" />
+                  Chave de API / Token do CRM (Opcional)
+                </Label>
                 <span className="text-[11px] text-zinc-500 font-normal">
-                  Também pode ser configurado via segredo CRM_API_KEY
+                  Pode ser informado aqui ou via segredo de ambiente{' '}
+                  <code className="text-[10px] bg-zinc-100 dark:bg-zinc-800 px-1 rounded">
+                    CRM_API_KEY
+                  </code>
                 </span>
-              </Label>
-              <Input
-                type="password"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder="Insira o Bearer token ou chave de API privada do seu CRM..."
-                className="h-9 text-xs font-mono"
-              />
+              </div>
+              <div className="relative">
+                <Input
+                  type={showApiKey ? 'text' : 'password'}
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  placeholder="Insira o Bearer token ou chave de API privada do seu CRM..."
+                  className="h-9 text-xs font-mono pr-20"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowApiKey((v) => !v)}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 h-7 px-2 text-[11px] text-zinc-500 hover:text-zinc-800"
+                >
+                  {showApiKey ? 'Ocultar' : 'Ver chave'}
+                </Button>
+              </div>
             </div>
 
             {/* Teste de conexão rápido (Ping) */}

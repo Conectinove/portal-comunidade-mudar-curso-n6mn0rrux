@@ -28,7 +28,7 @@ import { RedditAdminComposerModal } from '@/components/community/RedditAdminComp
 import { EditPostModal } from '@/components/community/EditPostModal'
 import { CreateCommunityModal } from '@/components/community/CreateCommunityModal'
 import { RedditCommunityHeader } from '@/components/community/RedditCommunityHeader'
-import { ThematicSeriesSection } from '@/components/series/ThematicSeriesSection'
+
 import { RedditCommunitySidebar } from '@/components/community/RedditCommunitySidebar'
 import { RedditModerationQueueModal } from '@/components/community/RedditModerationQueueModal'
 import { RedditNavSidebar } from '@/components/community/RedditNavSidebar'
@@ -123,7 +123,6 @@ export default function Feed() {
   const [sortBy, setSortBy] = useState<SortOption>('melhores')
   const [viewMode, setViewMode] = useState<ViewMode>('card')
   const [isJoined, setIsJoined] = useState(true)
-  const [showThematicSeries, setShowThematicSeries] = useState(false)
   const [userPostStates, setUserPostStates] = useState<
     Record<string, { saved: boolean; hidden: boolean; following: boolean }>
   >({})
@@ -141,11 +140,6 @@ export default function Feed() {
       })
       .catch(() => toast.error('Não foi possível carregar o feed.'))
       .finally(() => setLoading(false))
-
-    // Carregar configuração se Séries Temáticas aparecem no Feed (padrão false)
-    getAppSetting('feed_thematic_series_enabled')
-      .then((val) => setShowThematicSeries(val))
-      .catch(() => setShowThematicSeries(false))
 
     // Se for admin, carrega contador total de pendentes (posts + comentários)
     if (isAdmin) {
@@ -809,13 +803,6 @@ export default function Feed() {
                 }}
               />
 
-              {/* Séries Temáticas: REMOVIDAS do cabeçalho. Só aparecem se habilitadas pelo Admin Master */}
-              {showThematicSeries && (
-                <div className="rounded-3xl border border-purple-200/60 bg-gradient-to-r from-purple-500/10 via-violet-500/5 to-transparent p-4 sm:p-5 dark:border-purple-900/40">
-                  <ThematicSeriesSection isPublicView={false} />
-                </div>
-              )}
-
               {/* Destaques da Semana / Fixados */}
               {highlights.length > 0 && (
                 <div className="rounded-2xl border border-pink-200/60 bg-gradient-to-r from-violet-500/10 via-pink-500/5 to-transparent p-3 sm:p-4 dark:border-pink-900/40">
@@ -1082,9 +1069,6 @@ export default function Feed() {
           open={adminPostsOpen}
           onOpenChange={setAdminPostsOpen}
           onPostsChanged={() => {
-            getAppSetting('feed_thematic_series_enabled')
-              .then((val) => setShowThematicSeries(val))
-              .catch(() => {})
             listPosts(1, 15)
               .then((r) => setPosts(r.items))
               .catch(() => {})

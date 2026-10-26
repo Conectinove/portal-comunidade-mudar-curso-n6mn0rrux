@@ -52,42 +52,61 @@ export interface CrmLogRecord {
 }
 
 export const CRM_DEFAULT_EVENTS = [
-  { key: 'lead_novo', label: 'Novo Lead', desc: 'Disparado ao captar qualquer lead' },
+  { key: 'lead_novo', label: 'Novo Lead', desc: 'Disparado ao captar qualquer lead no portal' },
   {
     key: 'lead_qualificado',
     label: 'Lead Qualificado (Score ≥ 70)',
-    desc: 'Leads quentes ou muito quentes',
+    desc: 'Leads quentes ou muito quentes no funil',
+  },
+  {
+    key: 'compra_aprovada',
+    label: 'Compra Aprovada / Pagamento Confirmado',
+    desc: 'Pagamento confirmado via Asaas/Gateway de qualquer curso ou produto',
   },
   {
     key: 'venda',
-    label: 'Venda Confirmada / Checkout',
+    label: 'Venda Iniciada / Checkout',
     desc: 'Ao abrir checkout ou registrar intenção de compra',
   },
-  { key: 'matricula', label: 'Matrícula Paga', desc: 'Ao confirmar pagamento do curso (R$ 497)' },
+  {
+    key: 'matricula',
+    label: 'Matrícula Paga',
+    desc: 'Ao confirmar pagamento da matrícula do curso',
+  },
   {
     key: 'conta_criada',
-    label: 'Conta Criada',
+    label: 'Conta Criada (Novo Aluno/Membro)',
     desc: 'Novo cadastro de aluno ou membro no portal',
   },
   {
-    key: 'quiz_vocacional_concluido',
-    label: 'Quiz Vocacional Concluído',
-    desc: 'Ao concluir teste de aptidão profissional',
+    key: 'perfil_atualizado',
+    label: 'Perfil do Aluno Atualizado',
+    desc: 'Ao editar dados pessoais, bio, telefone ou foto de perfil',
   },
   {
-    key: 'feedback_curso_recebido',
-    label: 'Feedback / Avaliação Recebida',
-    desc: 'Nota de aula ou avaliação de curso',
-  },
-  {
-    key: 'post_compartilhado',
-    label: 'Post Compartilhado',
-    desc: 'Ao compartilhar publicação nos canais sociais',
+    key: 'post_publicado',
+    label: 'Post Publicado no Feed',
+    desc: 'Quando aluno ou professor publica um novo conteúdo na Comunidade',
   },
   {
     key: 'aula_concluida',
     label: 'Aula Concluída',
     desc: 'Ao concluir aula na plataforma (progresso do aluno)',
+  },
+  {
+    key: 'curso_concluido',
+    label: 'Curso Concluído (100%)',
+    desc: 'Quando o aluno atinge 100% de conclusão de todos os módulos do curso',
+  },
+  {
+    key: 'quiz_concluido',
+    label: 'Quiz / Simulado Concluído',
+    desc: 'Ao submeter e pontuar em qualquer simulado ou quiz de conhecimento',
+  },
+  {
+    key: 'quiz_vocacional_concluido',
+    label: 'Quiz Vocacional Concluído',
+    desc: 'Ao concluir teste de aptidão profissional',
   },
   {
     key: 'certificado_emitido',
@@ -96,8 +115,23 @@ export const CRM_DEFAULT_EVENTS = [
   },
   {
     key: 'aluno_em_risco',
-    label: 'Aluno em Risco (14+ dias)',
-    desc: 'Disparado para retenção quando aluno fica inativo por 14 dias ou mais',
+    label: 'Aluno em Risco (14+ dias sem acesso)',
+    desc: 'Disparado para retenção preventiva aos 14 dias de inatividade',
+  },
+  {
+    key: 'aluno_inativo_30d',
+    label: 'Aluno Inativo (30 dias sem acesso)',
+    desc: 'Disparado para régua de reativação profunda aos 30 dias de inatividade',
+  },
+  {
+    key: 'feedback_curso_recebido',
+    label: 'Feedback / Avaliação Recebida',
+    desc: 'Nota de aula ou avaliação de curso enviada pelo aluno',
+  },
+  {
+    key: 'post_compartilhado',
+    label: 'Post Compartilhado',
+    desc: 'Ao compartilhar publicação nos canais sociais',
   },
 ]
 
@@ -376,7 +410,16 @@ export async function saveCrmIntegration(
     events_enabled:
       data.events_enabled && data.events_enabled.length > 0
         ? data.events_enabled
-        : ['lead_novo', 'lead_qualificado', 'venda', 'matricula'],
+        : [
+            'lead_novo',
+            'lead_qualificado',
+            'compra_aprovada',
+            'matricula',
+            'post_publicado',
+            'curso_concluido',
+            'quiz_concluido',
+            'certificado_emitido',
+          ],
     mask_phone: Boolean(data.mask_phone),
   }
 
@@ -413,7 +456,7 @@ export interface CrmDispatchResult {
 export async function sendTestLeadToCrm(
   integrationId: string,
   apiKeyOverride?: string,
-  eventType: string = 'lead_qualificado',
+  eventType: string = 'compra_aprovada',
 ): Promise<CrmDispatchResult> {
   const baseUrl = import.meta.env.VITE_POCKETBASE_URL || ''
   const response = await fetch(`${baseUrl}/backend/v1/crm/dispatch`, {
@@ -425,21 +468,26 @@ export async function sendTestLeadToCrm(
       event_type: eventType,
       api_key: apiKeyOverride || undefined,
       payload: {
-        id: 'teste_lead_123',
-        nome: 'Lead Demonstração MudarCurso',
-        email: 'aluno.demo@exemplo.com.br',
+        id: 'teste_crm_' + Date.now(),
+        nome: 'Aluno Demonstração MudarCurso',
+        email: 'aluno.demo@mudarcurso.com.br',
         whatsapp: '69992680811',
+        telefone: '69992680811',
         score: 95,
         score_tier: 'Muito Quente',
         curso_interesse: 'Informática Essencial & Carreiras Digitais',
+        curso_nome: 'Formação Completa em Tecnologia',
         origem: 'teste_painel_admin',
-        utm_source: 'meta_ads',
-        utm_medium: 'cpc',
-        utm_campaign: 'matriculas_abertas_2026',
+        utm_source: 'portal_admin',
+        utm_medium: 'crm_webhook_test',
+        utm_campaign: 'validacao_webhook_2026',
         valor: 497,
-        quiz_resultado: 'Designer Digital & Multimídia',
+        status_pagamento: 'CONFIRMED',
+        quiz_titulo: 'Simulado de Conhecimentos Gerais & Raciocínio Lógico',
+        quiz_resultado: 'Designer Digital & Multimídia (90% de acertos)',
         avaliacao_nota: 10,
         post_titulo: 'Como iniciar no mercado criativo em 2026',
+        dias_inativo: eventType === 'aluno_inativo_30d' ? 30 : 14,
       },
     }),
   })
