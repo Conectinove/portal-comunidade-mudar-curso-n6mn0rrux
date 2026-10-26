@@ -49,6 +49,7 @@ import {
   Globe,
   TrendingUp,
   Bot,
+  Bell,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
