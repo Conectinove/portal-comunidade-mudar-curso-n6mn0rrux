@@ -411,3 +411,578 @@ routerAdd('POST', '/backend/v1/email-marketing/sync', (e) => {
     error: errorMessage || undefined,
   })
 })
+
+/**
+ * GATILHOS AUTOMÁTICOS EM TEMPO REAL PARA OS 5 EVENTOS:
+ * 1. lead_captado: newsletter_leads & landing_leads
+ * 2. cadastro_conta: users
+ * 3. quiz_concluido: career_quiz_results
+ * 4. checkout_iniciado: central_post_events (checkout_open)
+ * 5. matricula_paga: enrollments & course_payments
+ *
+ * REGRA POCKETBASE JSVM: NENHUMA função ou variável de topo é acessada
+ * dentro de callbacks. TODA a lógica, helpers de envio e variáveis são
+ * declaradas INLINE dentro de cada callback de onRecordAfterCreateSuccess / onRecordAfterUpdateSuccess.
+ */
+
+// 1. LEAD CAPTADO: newsletter_leads
+onRecordAfterCreateSuccess((e) => {
+  try {
+    const record = e.record
+    const email = record.get('email')
+    if (email && typeof email === 'string' && email.includes('@')) {
+      let cfg = null
+      try {
+        const settingRec = $app.findFirstRecordByFilter(
+          'app_settings',
+          'key = "email_marketing_config"',
+        )
+        if (settingRec) {
+          const val = settingRec.get('value_text')
+          if (val) cfg = JSON.parse(val)
+        }
+      } catch (setErr) {
+        /* ignore */
+      }
+
+      if (cfg && cfg.enabled && cfg.events?.lead_captado !== false) {
+        const provider = cfg.provider || 'webhook'
+        const apiKey = cfg.apiKey || ''
+        const webhookUrl = cfg.webhookUrl || ''
+        const listId = cfg.listId || ''
+        const name = record.get('name') || record.get('nome') || ''
+        const phone = record.get('whatsapp') || record.get('phone') || ''
+
+        const canSend = (provider === 'webhook' && webhookUrl) || (provider !== 'webhook' && apiKey)
+        if (canSend) {
+          let status = 'error'
+          let statusCode = 0
+          let errorMessage = ''
+          let respBody = ''
+          const t0 = Date.now()
+
+          if (provider === 'webhook') {
+            try {
+              const res = $http.send({
+                url: webhookUrl,
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  event: 'lead_captado',
+                  email,
+                  name,
+                  phone,
+                  tags: ['newsletter-lead'],
+                  timestamp: new Date().toISOString(),
+                }),
+                timeout: 10,
+              })
+              statusCode = res.statusCode
+              respBody = res.raw || ''
+              if (statusCode >= 200 && statusCode < 300) status = 'success'
+              else errorMessage = 'HTTP ' + statusCode
+            } catch (err) {
+              errorMessage = err.message || 'Falha webhook'
+            }
+          } else if (provider === 'brevo') {
+            try {
+              const payload = {
+                email,
+                attributes: { NOME: name, WHATSAPP: phone },
+                updateEnabled: true,
+              }
+              if (listId) {
+                const numId = parseInt(listId, 10)
+                if (!isNaN(numId)) payload.listIds = [numId]
+              }
+              const res = $http.send({
+                url: 'https://api.brevo.com/v3/contacts',
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'api-key': apiKey,
+                },
+                body: JSON.stringify(payload),
+                timeout: 10,
+              })
+              statusCode = res.statusCode
+              respBody = res.raw || ''
+              if (statusCode >= 200 && statusCode < 300) status = 'success'
+              else errorMessage = 'Brevo HTTP ' + statusCode
+            } catch (err) {
+              errorMessage = err.message || 'Falha Brevo'
+            }
+          }
+
+          const elapsed = Date.now() - t0
+          try {
+            const logsCol = $app.findCollectionByNameOrId('email_marketing_logs')
+            if (logsCol) {
+              const log = new Record(logsCol)
+              log.set('provider', provider)
+              log.set('event_type', 'lead_captado')
+              log.set('contact_email', email)
+              log.set('contact_name', name)
+              log.set('tags', ['newsletter-lead'])
+              log.set('status', status)
+              log.set('status_code', statusCode)
+              log.set('response_time_ms', elapsed)
+              log.set('response_body', respBody)
+              log.set('error_message', errorMessage)
+              log.set('is_test', false)
+              log.set('is_resend', false)
+              $app.save(log)
+            }
+          } catch (lErr) {
+            /* ignore */
+          }
+        }
+      }
+    }
+  } catch (globalErr) {
+    console.warn('[hook:lead_captado] Erro:', globalErr)
+  } finally {
+    e.next()
+  }
+}, 'newsletter_leads')
+
+// 2. CADASTRO DE CONTA: users
+onRecordAfterCreateSuccess((e) => {
+  try {
+    const record = e.record
+    const email = record.get('email')
+    if (email && typeof email === 'string' && email.includes('@')) {
+      let cfg = null
+      try {
+        const settingRec = $app.findFirstRecordByFilter(
+          'app_settings',
+          'key = "email_marketing_config"',
+        )
+        if (settingRec) {
+          const val = settingRec.get('value_text')
+          if (val) cfg = JSON.parse(val)
+        }
+      } catch (setErr) {
+        /* ignore */
+      }
+
+      if (cfg && cfg.enabled && cfg.events?.cadastro_conta !== false) {
+        const provider = cfg.provider || 'webhook'
+        const apiKey = cfg.apiKey || ''
+        const webhookUrl = cfg.webhookUrl || ''
+        const listId = cfg.listId || ''
+        const name = record.get('name') || ''
+
+        const canSend = (provider === 'webhook' && webhookUrl) || (provider !== 'webhook' && apiKey)
+        if (canSend) {
+          let status = 'error'
+          let statusCode = 0
+          let errorMessage = ''
+          let respBody = ''
+          const t0 = Date.now()
+
+          if (provider === 'webhook') {
+            try {
+              const res = $http.send({
+                url: webhookUrl,
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  event: 'cadastro_conta',
+                  email,
+                  name,
+                  tags: ['membro-comunidade', 'novo-usuario'],
+                  timestamp: new Date().toISOString(),
+                }),
+                timeout: 10,
+              })
+              statusCode = res.statusCode
+              respBody = res.raw || ''
+              if (statusCode >= 200 && statusCode < 300) status = 'success'
+              else errorMessage = 'HTTP ' + statusCode
+            } catch (err) {
+              errorMessage = err.message || 'Falha webhook'
+            }
+          } else if (provider === 'brevo') {
+            try {
+              const payload = {
+                email,
+                attributes: { NOME: name },
+                updateEnabled: true,
+              }
+              if (listId) {
+                const numId = parseInt(listId, 10)
+                if (!isNaN(numId)) payload.listIds = [numId]
+              }
+              const res = $http.send({
+                url: 'https://api.brevo.com/v3/contacts',
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'api-key': apiKey,
+                },
+                body: JSON.stringify(payload),
+                timeout: 10,
+              })
+              statusCode = res.statusCode
+              respBody = res.raw || ''
+              if (statusCode >= 200 && statusCode < 300) status = 'success'
+              else errorMessage = 'Brevo HTTP ' + statusCode
+            } catch (err) {
+              errorMessage = err.message || 'Falha Brevo'
+            }
+          }
+
+          const elapsed = Date.now() - t0
+          try {
+            const logsCol = $app.findCollectionByNameOrId('email_marketing_logs')
+            if (logsCol) {
+              const log = new Record(logsCol)
+              log.set('provider', provider)
+              log.set('event_type', 'cadastro_conta')
+              log.set('contact_email', email)
+              log.set('contact_name', name)
+              log.set('tags', ['membro-comunidade', 'novo-usuario'])
+              log.set('status', status)
+              log.set('status_code', statusCode)
+              log.set('response_time_ms', elapsed)
+              log.set('response_body', respBody)
+              log.set('error_message', errorMessage)
+              log.set('is_test', false)
+              log.set('is_resend', false)
+              $app.save(log)
+            }
+          } catch (lErr) {
+            /* ignore */
+          }
+        }
+      }
+    }
+  } catch (globalErr) {
+    console.warn('[hook:cadastro_conta] Erro:', globalErr)
+  } finally {
+    e.next()
+  }
+}, 'users')
+
+// 3. QUIZ CONCLUÍDO: career_quiz_results
+onRecordAfterCreateSuccess((e) => {
+  try {
+    const record = e.record
+    const email = record.get('email')
+    if (email && typeof email === 'string' && email.includes('@')) {
+      let cfg = null
+      try {
+        const settingRec = $app.findFirstRecordByFilter(
+          'app_settings',
+          'key = "email_marketing_config"',
+        )
+        if (settingRec) {
+          const val = settingRec.get('value_text')
+          if (val) cfg = JSON.parse(val)
+        }
+      } catch (setErr) {
+        /* ignore */
+      }
+
+      if (cfg && cfg.enabled && cfg.events?.quiz_concluido !== false) {
+        const provider = cfg.provider || 'webhook'
+        const apiKey = cfg.apiKey || ''
+        const webhookUrl = cfg.webhookUrl || ''
+        const name = record.get('name') || ''
+        const careerInterest = record.get('career_title') || record.get('dominant_track') || ''
+
+        const canSend = (provider === 'webhook' && webhookUrl) || (provider !== 'webhook' && apiKey)
+        if (canSend) {
+          let status = 'error'
+          let statusCode = 0
+          let errorMessage = ''
+          let respBody = ''
+          const t0 = Date.now()
+
+          if (provider === 'webhook') {
+            try {
+              const res = $http.send({
+                url: webhookUrl,
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  event: 'quiz_concluido',
+                  email,
+                  name,
+                  careerInterest,
+                  tags: ['quiz-concluido', 'carreiras'],
+                  timestamp: new Date().toISOString(),
+                }),
+                timeout: 10,
+              })
+              statusCode = res.statusCode
+              respBody = res.raw || ''
+              if (statusCode >= 200 && statusCode < 300) status = 'success'
+              else errorMessage = 'HTTP ' + statusCode
+            } catch (err) {
+              errorMessage = err.message || 'Falha webhook'
+            }
+          }
+
+          const elapsed = Date.now() - t0
+          try {
+            const logsCol = $app.findCollectionByNameOrId('email_marketing_logs')
+            if (logsCol) {
+              const log = new Record(logsCol)
+              log.set('provider', provider)
+              log.set('event_type', 'quiz_concluido')
+              log.set('contact_email', email)
+              log.set('contact_name', name)
+              log.set('tags', ['quiz-concluido', 'carreiras'])
+              log.set('status', status)
+              log.set('status_code', statusCode)
+              log.set('response_time_ms', elapsed)
+              log.set('response_body', respBody)
+              log.set('error_message', errorMessage)
+              log.set('is_test', false)
+              log.set('is_resend', false)
+              $app.save(log)
+            }
+          } catch (lErr) {
+            /* ignore */
+          }
+        }
+      }
+    }
+  } catch (globalErr) {
+    console.warn('[hook:quiz_concluido] Erro:', globalErr)
+  } finally {
+    e.next()
+  }
+}, 'career_quiz_results')
+
+// 4. CHECKOUT INICIADO: central_post_events
+onRecordAfterCreateSuccess((e) => {
+  try {
+    const record = e.record
+    const evType = record.get('event_type')
+    if (evType === 'checkout_open') {
+      const email =
+        record.get('email') || record.get('contact_email') || record.get('metadata')?.email
+      if (email && typeof email === 'string' && email.includes('@')) {
+        let cfg = null
+        try {
+          const settingRec = $app.findFirstRecordByFilter(
+            'app_settings',
+            'key = "email_marketing_config"',
+          )
+          if (settingRec) {
+            const val = settingRec.get('value_text')
+            if (val) cfg = JSON.parse(val)
+          }
+        } catch (setErr) {
+          /* ignore */
+        }
+
+        if (cfg && cfg.enabled && cfg.events?.checkout_iniciado !== false) {
+          const provider = cfg.provider || 'webhook'
+          const apiKey = cfg.apiKey || ''
+          const webhookUrl = cfg.webhookUrl || ''
+
+          const canSend =
+            (provider === 'webhook' && webhookUrl) || (provider !== 'webhook' && apiKey)
+          if (canSend && provider === 'webhook') {
+            let status = 'error'
+            let statusCode = 0
+            let errorMessage = ''
+            let respBody = ''
+            const t0 = Date.now()
+
+            try {
+              const res = $http.send({
+                url: webhookUrl,
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  event: 'checkout_iniciado',
+                  email,
+                  post: record.get('post'),
+                  tags: ['checkout-aberto', 'carrinho-ativo'],
+                  timestamp: new Date().toISOString(),
+                }),
+                timeout: 10,
+              })
+              statusCode = res.statusCode
+              respBody = res.raw || ''
+              if (statusCode >= 200 && statusCode < 300) status = 'success'
+              else errorMessage = 'HTTP ' + statusCode
+            } catch (err) {
+              errorMessage = err.message || 'Falha webhook'
+            }
+
+            const elapsed = Date.now() - t0
+            try {
+              const logsCol = $app.findCollectionByNameOrId('email_marketing_logs')
+              if (logsCol) {
+                const log = new Record(logsCol)
+                log.set('provider', provider)
+                log.set('event_type', 'checkout_iniciado')
+                log.set('contact_email', email)
+                log.set('tags', ['checkout-aberto', 'carrinho-ativo'])
+                log.set('status', status)
+                log.set('status_code', statusCode)
+                log.set('response_time_ms', elapsed)
+                log.set('response_body', respBody)
+                log.set('error_message', errorMessage)
+                log.set('is_test', false)
+                log.set('is_resend', false)
+                $app.save(log)
+              }
+            } catch (lErr) {
+              /* ignore */
+            }
+          }
+        }
+      }
+    }
+  } catch (globalErr) {
+    console.warn('[hook:checkout_iniciado] Erro:', globalErr)
+  } finally {
+    e.next()
+  }
+}, 'central_post_events')
+
+// 5. MATRÍCULA PAGA: course_payments
+onRecordAfterUpdateSuccess((e) => {
+  try {
+    const record = e.record
+    const st = (record.get('status') || '').toLowerCase()
+    if (st === 'paid' || st === 'confirmed' || st === 'paga') {
+      let email = record.get('customer_email') || record.get('email')
+      let name = record.get('customer_name') || ''
+      const userId = record.get('user')
+
+      if (!email && userId) {
+        try {
+          const uRec = $app.findRecordById('users', userId)
+          if (uRec) {
+            email = uRec.get('email')
+            if (!name) name = uRec.get('name')
+          }
+        } catch (uErr) {
+          /* ignore */
+        }
+      }
+
+      if (email && typeof email === 'string' && email.includes('@')) {
+        let cfg = null
+        try {
+          const settingRec = $app.findFirstRecordByFilter(
+            'app_settings',
+            'key = "email_marketing_config"',
+          )
+          if (settingRec) {
+            const val = settingRec.get('value_text')
+            if (val) cfg = JSON.parse(val)
+          }
+        } catch (setErr) {
+          /* ignore */
+        }
+
+        if (cfg && cfg.enabled && cfg.events?.matricula_paga !== false) {
+          const provider = cfg.provider || 'webhook'
+          const apiKey = cfg.apiKey || ''
+          const webhookUrl = cfg.webhookUrl || ''
+          const listId = cfg.listId || ''
+
+          const canSend =
+            (provider === 'webhook' && webhookUrl) || (provider !== 'webhook' && apiKey)
+          if (canSend) {
+            let status = 'error'
+            let statusCode = 0
+            let errorMessage = ''
+            let respBody = ''
+            const t0 = Date.now()
+
+            if (provider === 'webhook') {
+              try {
+                const res = $http.send({
+                  url: webhookUrl,
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    event: 'matricula_paga',
+                    email,
+                    name,
+                    course: record.get('course'),
+                    amount: record.get('amount'),
+                    tags: ['aluno-matriculado', 'cliente-ativo'],
+                    timestamp: new Date().toISOString(),
+                  }),
+                  timeout: 10,
+                })
+                statusCode = res.statusCode
+                respBody = res.raw || ''
+                if (statusCode >= 200 && statusCode < 300) status = 'success'
+                else errorMessage = 'HTTP ' + statusCode
+              } catch (err) {
+                errorMessage = err.message || 'Falha webhook'
+              }
+            } else if (provider === 'brevo') {
+              try {
+                const payload = {
+                  email,
+                  attributes: { NOME: name },
+                  updateEnabled: true,
+                }
+                if (listId) {
+                  const numId = parseInt(listId, 10)
+                  if (!isNaN(numId)) payload.listIds = [numId]
+                }
+                const res = $http.send({
+                  url: 'https://api.brevo.com/v3/contacts',
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'api-key': apiKey,
+                  },
+                  body: JSON.stringify(payload),
+                  timeout: 10,
+                })
+                statusCode = res.statusCode
+                respBody = res.raw || ''
+                if (statusCode >= 200 && statusCode < 300) status = 'success'
+                else errorMessage = 'Brevo HTTP ' + statusCode
+              } catch (err) {
+                errorMessage = err.message || 'Falha Brevo'
+              }
+            }
+
+            const elapsed = Date.now() - t0
+            try {
+              const logsCol = $app.findCollectionByNameOrId('email_marketing_logs')
+              if (logsCol) {
+                const log = new Record(logsCol)
+                log.set('provider', provider)
+                log.set('event_type', 'matricula_paga')
+                log.set('contact_email', email)
+                log.set('contact_name', name)
+                log.set('tags', ['aluno-matriculado', 'cliente-ativo'])
+                log.set('status', status)
+                log.set('status_code', statusCode)
+                log.set('response_time_ms', elapsed)
+                log.set('response_body', respBody)
+                log.set('error_message', errorMessage)
+                log.set('is_test', false)
+                log.set('is_resend', false)
+                $app.save(log)
+              }
+            } catch (lErr) {
+              /* ignore */
+            }
+          }
+        }
+      }
+    }
+  } catch (globalErr) {
+    console.warn('[hook:matricula_paga] Erro:', globalErr)
+  } finally {
+    e.next()
+  }
+}, 'course_payments')

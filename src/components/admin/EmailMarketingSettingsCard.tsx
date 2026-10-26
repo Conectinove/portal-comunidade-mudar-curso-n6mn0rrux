@@ -39,10 +39,13 @@ import {
   type EmailMarketingConfig,
   type EmailMarketingProvider,
   type EmailMarketingLog,
+  type BatchSyncSubscriberItem,
+  type BatchSyncSummary,
   DEFAULT_EMAIL_MARKETING_CONFIG,
   testEmailMarketingConnection,
   listEmailMarketingLogs,
   resendEmailMarketingLog,
+  syncSubscribersInBatches,
 } from '@/services/emailMarketingIntegrationService'
 
 interface EmailMarketingSettingsCardProps {
@@ -69,6 +72,18 @@ export function EmailMarketingSettingsCard({ value, onChange }: EmailMarketingSe
   const [loadingLogs, setLoadingLogs] = useState(false)
   const [resendingId, setResendingId] = useState<string | null>(null)
   const [logFilter, setLogFilter] = useState<'all' | 'success' | 'error'>('all')
+
+  // Estado da Sincronização em Lote de Inscritos
+  const [syncingBatch, setSyncingBatch] = useState(false)
+  const [batchProgress, setBatchProgress] = useState<{
+    processed: number
+    total: number
+    currentBatch: number
+    totalBatches: number
+  } | null>(null)
+  const [batchSummary, setBatchSummary] = useState<BatchSyncSummary | null>(null)
+  const [batchItems, setBatchItems] = useState<BatchSyncSubscriberItem[]>([])
+  const [batchModalOpen, setBatchModalOpen] = useState(false)
 
   const isConfigured = Boolean(
     (current.provider === 'webhook' && current.webhookUrl) ||
@@ -164,6 +179,43 @@ export function EmailMarketingSettingsCard({ value, onChange }: EmailMarketingSe
       void loadLogs()
     }
   }, [activeTab])
+
+  const handleStartBatchSync = async () => {
+    if (!isConfigured) {
+      toast.error('Configure a API Key ou Webhook antes de sincronizar contatos.')
+      return
+    }
+
+    setSyncingBatch(true)
+    setBatchSummary(null)
+    setBatchProgress(null)
+    setBatchModalOpen(true)
+
+    try {
+      const res = await syncSubscribersInBatches({
+        batchSize: 50,
+        onProgress: (p) => {
+          setBatchProgress({
+            processed: p.processed,
+            total: p.total,
+            currentBatch: p.currentBatch,
+            totalBatches: p.totalBatches,
+          })
+          setBatchItems(p.items)
+        },
+      })
+      setBatchSummary(res.summary)
+      setBatchItems(res.items)
+      toast.success(
+        `Sincronização concluída! ${res.summary.successCount} novos enviados, ${res.summary.skippedCount} já atualizados, ${res.summary.errorCount} falhas.`,
+      )
+      void loadLogs()
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao sincronizar em lotes.')
+    } finally {
+      setSyncingBatch(false)
+    }
+  }
 
   const handleResend = async (log: EmailMarketingLog) => {
     setResendingId(log.id)
@@ -274,6 +326,145 @@ export function EmailMarketingSettingsCard({ value, onChange }: EmailMarketingSe
             <span className="hidden sm:inline">Logs</span>
           </TabsTrigger>
         </TabsList>
+
+        {/* BOTÃO E MODAL DE SINCRONIZAÇÃO EM LOTE */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-violet-200 dark:border-violet-900/60 bg-violet-50/50 dark:bg-violet-950/20">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-black text-foreground">
+                Sincronização em Lote de Inscritos
+              </span>
+              <Badge variant="outline" className="text-[10px] font-mono">
+                Lotes de 50
+              </Badge>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Dispara todos os contatos de newsletter_leads para o provedor com idempotência
+              automática.
+            </p>
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleStartBatchSync}
+            disabled={syncingBatch || !isConfigured}
+            className="rounded-xl text-xs font-black gap-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700 shadow-xs h-9 shrink-0"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${syncingBatch ? 'animate-spin' : ''}`} />
+            {syncingBatch ? 'Sincronizando lotes...' : 'Sincronizar inscritos agora'}
+          </Button>
+        </div>
+
+        {/* PAINEL DE PROGRESSO & TABELA DE STATUS DO LOTE */}
+        {(syncingBatch || batchSummary || batchItems.length > 0) && (
+          <div className="p-4 rounded-xl border border-border/80 bg-muted/20 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-foreground">
+                Status da Sincronização em Lote
+              </span>
+              {batchProgress && (
+                <span className="text-[11px] font-mono font-bold text-violet-600">
+                  {batchProgress.processed} de {batchProgress.total} contatos (
+                  {batchProgress.currentBatch}/{batchProgress.totalBatches} lotes)
+                </span>
+              )}
+            </div>
+
+            {/* Barra de progresso */}
+            {batchProgress && batchProgress.total > 0 && (
+              <div className="w-full bg-muted/60 rounded-full h-2 overflow-hidden">
+                <div
+                  className="bg-gradient-to-r from-violet-600 to-emerald-500 h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${Math.round((batchProgress.processed / batchProgress.total) * 100)}%`,
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Resumo Final */}
+            {batchSummary && (
+              <div className="grid grid-cols-4 gap-2 pt-1">
+                <div className="p-2 rounded-lg border bg-background text-center">
+                  <span className="text-[9px] uppercase font-bold text-muted-foreground block">
+                    Total
+                  </span>
+                  <span className="text-sm font-black text-foreground">{batchSummary.total}</span>
+                </div>
+                <div className="p-2 rounded-lg border bg-background text-center">
+                  <span className="text-[9px] uppercase font-bold text-emerald-600 block">
+                    Enviados
+                  </span>
+                  <span className="text-sm font-black text-emerald-600">
+                    {batchSummary.successCount}
+                  </span>
+                </div>
+                <div className="p-2 rounded-lg border bg-background text-center">
+                  <span className="text-[9px] uppercase font-bold text-indigo-600 block">
+                    Ignorados
+                  </span>
+                  <span className="text-sm font-black text-indigo-600">
+                    {batchSummary.skippedCount}
+                  </span>
+                </div>
+                <div className="p-2 rounded-lg border bg-background text-center">
+                  <span className="text-[9px] uppercase font-bold text-rose-600 block">Erros</span>
+                  <span className="text-sm font-black text-rose-600">
+                    {batchSummary.errorCount}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Tabela de contatos processados */}
+            <div className="border rounded-xl overflow-hidden max-h-48 overflow-y-auto">
+              <table className="w-full text-[11px] text-left">
+                <thead className="bg-muted/50 border-b text-[10px] font-bold uppercase text-muted-foreground">
+                  <tr>
+                    <th className="p-2">Contato</th>
+                    <th className="p-2">Status</th>
+                    <th className="p-2">Código HTTP</th>
+                    <th className="p-2">Mensagem</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {batchItems.slice(0, 30).map((it) => (
+                    <tr key={it.id} className="hover:bg-muted/30">
+                      <td className="p-2 font-mono font-bold">{it.maskedEmail}</td>
+                      <td className="p-2">
+                        <Badge
+                          variant="outline"
+                          className={`text-[9px] font-bold ${
+                            it.status === 'success'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                              : it.status === 'skipped'
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-300'
+                                : it.status === 'error'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-300'
+                                  : 'bg-muted text-muted-foreground'
+                          }`}
+                        >
+                          {it.status === 'success'
+                            ? 'Sincronizado'
+                            : it.status === 'skipped'
+                              ? 'Já enviado'
+                              : it.status === 'error'
+                                ? 'Falha'
+                                : 'Pendente'}
+                        </Badge>
+                      </td>
+                      <td className="p-2 font-mono">{it.statusCode || '—'}</td>
+                      <td className="p-2 text-muted-foreground truncate max-w-xs">
+                        {it.message || '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         {/* 1. ABA CONEXÃO */}
         <TabsContent value="config" className="space-y-4 pt-3">

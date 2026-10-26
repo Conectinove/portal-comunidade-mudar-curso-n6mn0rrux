@@ -99,14 +99,36 @@ export interface SalesFunnelReport {
  * Carrega relatório do Funil de Vendas para o período selecionado (7, 14 ou 30 dias)
  * e opcionalmente filtrado por post específico.
  */
-export async function getSalesFunnelReport(params?: {
-  days?: 7 | 14 | 30
+export interface SalesFunnelFilterParams {
+  days?: number
+  startDate?: string
+  endDate?: string
+  channel?: string
+  includeTestVisits?: boolean
   postId?: string
-}): Promise<SalesFunnelReport> {
+}
+
+export async function getSalesFunnelReport(
+  params?: SalesFunnelFilterParams,
+): Promise<SalesFunnelReport> {
   const days = params?.days || 30
   const targetPostId = params?.postId && params.postId !== 'all' ? params.postId : null
+  const targetChannel =
+    params?.channel && params.channel !== 'all' ? params.channel.toLowerCase() : null
+  const includeTest = Boolean(params?.includeTestVisits)
 
-  const startDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+  let startDateStr = params?.startDate
+  let endDateStr = params?.endDate
+
+  if (!startDateStr) {
+    startDateStr = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+  } else {
+    // Garantir formato ISO completo
+    if (!startDateStr.includes('T')) startDateStr = `${startDateStr}T00:00:00.000Z`
+  }
+  if (endDateStr) {
+    if (!endDateStr.includes('T')) endDateStr = `${endDateStr}T23:59:59.999Z`
+  }
 
   // 1. Carregar posts da Central para obter títulos e referências
   let posts: any[] = []
@@ -151,15 +173,18 @@ export async function getSalesFunnelReport(params?: {
   })
 
   // 2. Carregar eventos de central_post_events
-  let filterStr = `created >= "${startDate}"`
+  let filterParts: string[] = [`created >= "${startDateStr}"`]
+  if (endDateStr) {
+    filterParts.push(`created <= "${endDateStr}"`)
+  }
   if (targetPostId) {
-    filterStr += ` && post = "${targetPostId}"`
+    filterParts.push(`post = "${targetPostId}"`)
   }
 
   let events: any[] = []
   try {
     const evRes = await pb.collection('central_post_events').getList(1, 1000, {
-      filter: filterStr,
+      filter: filterParts.join(' && '),
       sort: 'created',
       requestKey: null,
     })
@@ -167,6 +192,38 @@ export async function getSalesFunnelReport(params?: {
   } catch (err) {
     console.warn('[salesFunnelService] Erro ao carregar eventos:', err)
   }
+
+  // Filtragem em memória: is_test e canal
+  events = events.filter((ev: any) => {
+    // Test toggle
+    if (!includeTest) {
+      if (ev.is_test === true || ev.metadata?.is_test === true) return false
+    }
+
+    // Canal específico
+    if (targetChannel) {
+      const c = (
+        ev.channel ||
+        ev.metadata?.channel ||
+        ev.metadata?.utm_source ||
+        ev.metadata?.source_channel ||
+        'organico'
+      ).toLowerCase()
+
+      let norm = 'organico'
+      if (c.includes('zap') || c.includes('whats')) norm = 'whatsapp'
+      else if (c.includes('meta') || c.includes('fb') || c.includes('insta')) norm = 'meta_ads'
+      else if (c.includes('google')) norm = 'google_ads'
+      else if (c.includes('email') || c.includes('mail')) norm = 'email_marketing'
+      else if (c.includes('indic') || c.includes('ref')) norm = 'indicacao'
+
+      if (targetChannel !== 'all' && norm !== targetChannel && !c.includes(targetChannel)) {
+        return false
+      }
+    }
+
+    return true
+  })
 
   // 3. Contabilizar totais por etapa (incluindo etapa intermediária Leitura Completa)
   let totalViews = 0

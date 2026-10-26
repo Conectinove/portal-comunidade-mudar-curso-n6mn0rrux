@@ -310,3 +310,178 @@ export async function resendEmailMarketingLog(log: EmailMarketingLog): Promise<b
   })
   return res.success
 }
+
+export interface BatchSyncSubscriberItem {
+  id: string
+  email: string
+  maskedEmail: string
+  name?: string
+  status: 'pending' | 'success' | 'error' | 'skipped'
+  statusCode?: number
+  message?: string
+  timestamp?: string
+}
+
+export interface BatchSyncSummary {
+  total: number
+  processed: number
+  successCount: number
+  errorCount: number
+  skippedCount: number
+}
+
+/**
+ * Executa a sincronização em lotes de 50 contatos de newsletter_leads
+ * com verificação idempotente em email_marketing_logs.
+ */
+export async function syncSubscribersInBatches(options?: {
+  batchSize?: number
+  onProgress?: (progress: {
+    processed: number
+    total: number
+    currentBatch: number
+    totalBatches: number
+    items: BatchSyncSubscriberItem[]
+  }) => void
+}): Promise<{
+  summary: BatchSyncSummary
+  items: BatchSyncSubscriberItem[]
+}> {
+  const cfg = await getEmailMarketingConfig()
+  const isConfigured = Boolean(
+    (cfg.provider === 'webhook' && cfg.webhookUrl) || (cfg.provider !== 'webhook' && cfg.apiKey),
+  )
+
+  if (!isConfigured) {
+    throw new Error('Provedor de E-mail Marketing não está configurado (API Key ou URL ausente).')
+  }
+
+  // 1. Carregar todos os leads da newsletter
+  const leads = await pb.collection('newsletter_leads').getFullList({
+    sort: '-created',
+    requestKey: null,
+  })
+
+  // 2. Carregar logs de sucesso dos últimos 14 dias para idempotência
+  const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()
+  let recentSuccessEmails = new Set<string>()
+  try {
+    const successLogs = await pb.collection('email_marketing_logs').getList(1, 500, {
+      filter: `status = "success" && created >= "${fourteenDaysAgo}"`,
+      requestKey: null,
+    })
+    successLogs.items.forEach((l: any) => {
+      if (l.contact_email) recentSuccessEmails.add(l.contact_email.toLowerCase().trim())
+    })
+  } catch (err) {
+    console.warn('[emailMarketingService] Não foi possível verificar logs recentes:', err)
+  }
+
+  const maskEmailHelper = (em: string) => {
+    if (!em) return ''
+    const [u, d] = em.split('@')
+    if (!d) return '••••'
+    const maskedUser = u.length > 2 ? `${u.slice(0, 2)}•••` : '••'
+    return `${maskedUser}@${d}`
+  }
+
+  const items: BatchSyncSubscriberItem[] = leads.map((l: any) => ({
+    id: l.id,
+    email: l.email || '',
+    maskedEmail: maskEmailHelper(l.email || ''),
+    name: l.name || l.nome || '',
+    status: 'pending',
+  }))
+
+  const batchSize = options?.batchSize || 50
+  const total = items.length
+  let successCount = 0
+  let errorCount = 0
+  let skippedCount = 0
+  let processed = 0
+
+  const totalBatches = Math.ceil(total / batchSize)
+
+  for (let b = 0; b < totalBatches; b++) {
+    const startIdx = b * batchSize
+    const endIdx = Math.min(startIdx + batchSize, total)
+    const currentBatchSlice = items.slice(startIdx, endIdx)
+
+    // Processar itens do lote sequencialmente/paralelo limitado
+    await Promise.all(
+      currentBatchSlice.map(async (item) => {
+        const cleanEmail = item.email.toLowerCase().trim()
+
+        if (!cleanEmail || !cleanEmail.includes('@')) {
+          item.status = 'error'
+          item.message = 'E-mail inválido'
+          item.statusCode = 400
+          item.timestamp = new Date().toISOString()
+          errorCount++
+          processed++
+          return
+        }
+
+        // Idempotência: pula quem já foi sincronizado recentemente
+        if (recentSuccessEmails.has(cleanEmail)) {
+          item.status = 'skipped'
+          item.message = 'Já sincronizado recentemente'
+          item.statusCode = 200
+          item.timestamp = new Date().toISOString()
+          skippedCount++
+          processed++
+          return
+        }
+
+        try {
+          const res = await syncEmailMarketingContact({
+            eventType: 'lead_captado',
+            email: item.email,
+            name: item.name,
+            tags: ['newsletter-lead', 'batch-sync'],
+          })
+
+          if (res.success) {
+            item.status = 'success'
+            item.statusCode = res.statusCode || 200
+            item.message = 'Sincronizado'
+            recentSuccessEmails.add(cleanEmail)
+            successCount++
+          } else {
+            item.status = 'error'
+            item.statusCode = res.statusCode || 500
+            item.message = res.error || 'Falha no envio'
+            errorCount++
+          }
+        } catch (err: any) {
+          item.status = 'error'
+          item.statusCode = 500
+          item.message = err?.message || 'Erro inesperado'
+          errorCount++
+        }
+
+        item.timestamp = new Date().toISOString()
+        processed++
+      }),
+    )
+
+    options?.onProgress?.({
+      processed,
+      total,
+      currentBatch: b + 1,
+      totalBatches,
+      items: [...items],
+    })
+  }
+
+  return {
+    summary: {
+      total,
+      processed,
+      successCount,
+      errorCount,
+      skippedCount,
+    },
+    items,
+  }
+}

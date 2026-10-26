@@ -82,6 +82,7 @@ import { AdminGamificationTab } from '@/components/admin/AdminGamificationTab'
 import { AdminChatbotReportTab } from '@/components/admin/AdminChatbotReportTab'
 import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
 import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
+import { AdminUnifiedDashboardTab } from '@/components/admin/AdminUnifiedDashboardTab'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
 import { RoleBadge } from '@/components/common/RoleBadge'
@@ -1042,6 +1043,18 @@ export default function Admin() {
       {/* Tabs Principais */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
         <TabsList className="h-11 rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 overflow-x-auto max-w-full">
+          {isAdmin && (
+            <TabsTrigger
+              value="dashboard"
+              className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white data-[state=active]:from-violet-700 data-[state=active]:to-indigo-700 data-[state=active]:text-white shadow-xs"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              Painel Geral
+              <Badge className="bg-amber-400 text-purple-950 font-black text-[9px] px-1 py-0 uppercase">
+                Master
+              </Badge>
+            </TabsTrigger>
+          )}
           <TabsTrigger
             value="email-marketing"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 text-white data-[state=active]:from-violet-700 data-[state=active]:to-pink-700 data-[state=active]:text-white shadow-xs"
@@ -1264,6 +1277,13 @@ export default function Admin() {
             Configurações do Admin
           </TabsTrigger>
         </TabsList>
+
+        {/* TAB: PAINEL GERAL (DASHBOARD UNIFICADO EXCLUSIVO ADMIN MASTER) */}
+        {isAdmin && (
+          <TabsContent value="dashboard" className="space-y-4">
+            <AdminUnifiedDashboardTab onNavigateTab={(tab) => handleTabChange(tab)} />
+          </TabsContent>
+        )}
 
         {/* TAB: MARKETING & SEO (PAINEL 360 COM 18 ABAS, DIAGNÓSTICO E EDIÇÃO AVANÇADA) */}
         <TabsContent value="marketing-seo" className="space-y-4">

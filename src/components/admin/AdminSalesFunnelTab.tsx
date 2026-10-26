@@ -60,7 +60,11 @@ import { facebookAdsService, type MetaAdsStatus } from '@/services/facebookAdsSe
 
 export function AdminSalesFunnelTab() {
   const [loading, setLoading] = useState(true)
-  const [periodDays, setPeriodDays] = useState<'7' | '14' | '30'>('30')
+  const [periodDays, setPeriodDays] = useState<'7' | '14' | '30' | '90' | 'custom'>('30')
+  const [customStartDate, setCustomStartDate] = useState<string>('')
+  const [customEndDate, setCustomEndDate] = useState<string>('')
+  const [selectedChannel, setSelectedChannel] = useState<string>('all')
+  const [includeTestVisits, setIncludeTestVisits] = useState<boolean>(false)
   const [selectedPostId, setSelectedPostId] = useState<string>('all')
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null)
   const [currentGoal, setCurrentGoal] = useState<SalesFunnelGoalRecord | null>(null)
@@ -80,12 +84,17 @@ export function AdminSalesFunnelTab() {
   const loadReport = async () => {
     setLoading(true)
     try {
+      const numericDays = periodDays === 'custom' ? 30 : Number(periodDays)
       const [data, gAds, fbStatus] = await Promise.all([
         getSalesFunnelReport({
-          days: Number(periodDays) as 7 | 14 | 30,
+          days: numericDays,
+          startDate: periodDays === 'custom' && customStartDate ? customStartDate : undefined,
+          endDate: periodDays === 'custom' && customEndDate ? customEndDate : undefined,
+          channel: selectedChannel,
+          includeTestVisits,
           postId: selectedPostId,
         }),
-        getGoogleAdsFunnelData(Number(periodDays)),
+        getGoogleAdsFunnelData(numericDays),
         facebookAdsService.getStatus().catch(() => null),
       ])
       setReport(data)
@@ -101,7 +110,14 @@ export function AdminSalesFunnelTab() {
 
   useEffect(() => {
     void loadReport()
-  }, [periodDays, selectedPostId])
+  }, [
+    periodDays,
+    customStartDate,
+    customEndDate,
+    selectedChannel,
+    includeTestVisits,
+    selectedPostId,
+  ])
 
   // Formatação de Moeda BRL
   const formatBRL = (val: number) => {
@@ -114,7 +130,11 @@ export function AdminSalesFunnelTab() {
 
     const rows: string[] = []
     rows.push('Relatório do Funil de Vendas - Central MudarCurso')
-    rows.push(`Período: Últimos ${periodDays} dias`)
+    rows.push(
+      `Período: ${periodDays === 'custom' ? `${customStartDate || 'início'} até ${customEndDate || 'hoje'}` : `Últimos ${periodDays} dias`}`,
+    )
+    rows.push(`Canal: ${selectedChannel === 'all' ? 'Todos os canais' : selectedChannel}`)
+    rows.push(`Incluir Visitas de Teste: ${includeTestVisits ? 'Sim' : 'Não'}`)
     rows.push(`Data de Extração: ${new Date().toLocaleString('pt-BR')}`)
     rows.push('')
 
@@ -305,13 +325,13 @@ export function AdminSalesFunnelTab() {
         {/* Filtros e Ações */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Filtro por Post */}
-          <div className="w-52">
+          <div className="w-44">
             <Select value={selectedPostId} onValueChange={setSelectedPostId}>
               <SelectTrigger className="h-9 text-xs font-semibold rounded-xl">
                 <SelectValue placeholder="Todos os Posts" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todos os Posts (Geral)</SelectItem>
+                <SelectItem value="all">Todos os Posts</SelectItem>
                 {postsList.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
                     {p.title}
@@ -321,38 +341,112 @@ export function AdminSalesFunnelTab() {
             </Select>
           </div>
 
+          {/* Filtro por Canal */}
+          <div className="w-40">
+            <Select value={selectedChannel} onValueChange={setSelectedChannel}>
+              <SelectTrigger className="h-9 text-xs font-semibold rounded-xl">
+                <SelectValue placeholder="Canal" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os Canais</SelectItem>
+                <SelectItem value="organico">Orgânico</SelectItem>
+                <SelectItem value="meta_ads">Meta Ads (Facebook/Insta)</SelectItem>
+                <SelectItem value="google_ads">Google Ads</SelectItem>
+                <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                <SelectItem value="email_marketing">E-mail Marketing</SelectItem>
+                <SelectItem value="indicacao">Indicação</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Filtro Período */}
           <div className="flex items-center bg-muted/70 p-1 rounded-xl text-xs font-bold border border-border">
             <button
               onClick={() => setPeriodDays('7')}
-              className={`px-3 py-1 rounded-lg transition-all ${
+              className={`px-2.5 py-1 rounded-lg transition-all ${
                 periodDays === '7'
                   ? 'bg-background text-foreground shadow-xs font-black'
                   : 'text-muted-foreground'
               }`}
             >
-              7 dias
+              7d
             </button>
             <button
               onClick={() => setPeriodDays('14')}
-              className={`px-3 py-1 rounded-lg transition-all ${
+              className={`px-2.5 py-1 rounded-lg transition-all ${
                 periodDays === '14'
                   ? 'bg-background text-foreground shadow-xs font-black'
                   : 'text-muted-foreground'
               }`}
             >
-              14 dias
+              14d
             </button>
             <button
               onClick={() => setPeriodDays('30')}
-              className={`px-3 py-1 rounded-lg transition-all ${
+              className={`px-2.5 py-1 rounded-lg transition-all ${
                 periodDays === '30'
                   ? 'bg-background text-foreground shadow-xs font-black'
                   : 'text-muted-foreground'
               }`}
             >
-              30 dias
+              30d
             </button>
+            <button
+              onClick={() => setPeriodDays('90')}
+              className={`px-2.5 py-1 rounded-lg transition-all ${
+                periodDays === '90'
+                  ? 'bg-background text-foreground shadow-xs font-black'
+                  : 'text-muted-foreground'
+              }`}
+            >
+              90d
+            </button>
+            <button
+              onClick={() => setPeriodDays('custom')}
+              className={`px-2.5 py-1 rounded-lg transition-all ${
+                periodDays === 'custom'
+                  ? 'bg-background text-foreground shadow-xs font-black'
+                  : 'text-muted-foreground'
+              }`}
+            >
+              Custom
+            </button>
+          </div>
+
+          {/* Seletor Customizado de Datas */}
+          {periodDays === 'custom' && (
+            <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-xl border border-border">
+              <input
+                type="date"
+                value={customStartDate}
+                onChange={(e) => setCustomStartDate(e.target.value)}
+                className="h-7 text-[11px] rounded-lg px-2 bg-background border border-border/80"
+              />
+              <span className="text-[10px] text-muted-foreground">até</span>
+              <input
+                type="date"
+                value={customEndDate}
+                onChange={(e) => setCustomEndDate(e.target.value)}
+                className="h-7 text-[11px] rounded-lg px-2 bg-background border border-border/80"
+              />
+            </div>
+          )}
+
+          {/* Toggle Incluir Visitas de Teste */}
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border bg-muted/30">
+            <label
+              htmlFor="toggle-test-visits"
+              className="text-[11px] font-bold text-muted-foreground cursor-pointer select-none"
+            >
+              Incluir testes
+            </label>
+            <input
+              id="toggle-test-visits"
+              type="checkbox"
+              checked={includeTestVisits}
+              onChange={(e) => setIncludeTestVisits(e.target.checked)}
+              className="rounded accent-violet-600 h-3.5 w-3.5 cursor-pointer"
+            />
           </div>
 
           {/* Botões de Ação */}
