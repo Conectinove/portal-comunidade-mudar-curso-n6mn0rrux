@@ -169,6 +169,12 @@ const FONT_OPTIONS = [
   { id: 'Lato', name: 'Lato (Equilibrada)', font: "'Lato', sans-serif" },
 ]
 
+import pb from '@/lib/pocketbase/client'
+import { useAuth } from '@/contexts/AuthContext'
+import { canAccessAdvancedEdition } from '@/lib/roles'
+import { CourseContentBlocksEditor } from '@/components/classroom/CourseContentBlocksEditor'
+import type { MagicAuthorBlock } from '@/types/community'
+
 export function CourseSettingsModal({
   open,
   isOpen,
@@ -178,6 +184,8 @@ export function CourseSettingsModal({
   onSave,
   courseSlug,
 }: CourseSettingsModalProps) {
+  const { user } = useAuth()
+  const isMasterAdmin = canAccessAdvancedEdition(user)
   const isModalOpen = open ?? isOpen ?? false
   const effectiveCourseSlug =
     courseSlug || course?.slug || (course?.id ? `curso-${course.id}` : 'domine-informatica')
@@ -199,8 +207,41 @@ export function CourseSettingsModal({
   }, [settings, course])
   // Aba ativa
   const [activeTab, setActiveTab] = useState<
-    'visual' | 'onboarding' | 'navigation' | 'layout' | 'addons'
+    'visual' | 'onboarding' | 'navigation' | 'layout' | 'addons' | 'advanced_content'
   >('visual')
+
+  // Estado dos blocos de conteúdo avançado do curso (content_blocks)
+  const [courseContentBlocks, setCourseContentBlocks] = useState<MagicAuthorBlock[]>(() => {
+    const raw = (course as any)?.content_blocks
+    if (Array.isArray(raw)) return raw
+    if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed)) return parsed
+      } catch (e) {
+        // ignora
+      }
+    }
+    return []
+  })
+
+  // Sincroniza blocos caso o curso mude
+  useEffect(() => {
+    if (!course) return
+    const raw = (course as any)?.content_blocks
+    if (Array.isArray(raw)) {
+      setCourseContentBlocks(raw)
+    } else if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed)) setCourseContentBlocks(parsed)
+      } catch (e) {
+        setCourseContentBlocks([])
+      }
+    } else {
+      setCourseContentBlocks([])
+    }
+  }, [course])
 
   // Estado do formulário - Aba VISUAL
   const [courseCover, setCourseCover] = useState<string>(
@@ -505,6 +546,17 @@ export function CourseSettingsModal({
         await saveCourseHeaderSettings(updatedPayload, undefined, effectiveCourseSlug)
       }
 
+      // Se for Admin Master e tiver ID de curso, persiste content_blocks na coleção courses
+      if (isMasterAdmin && course?.id) {
+        try {
+          await pb.collection('courses').update(course.id, {
+            content_blocks: courseContentBlocks,
+          })
+        } catch (cErr) {
+          console.warn('Erro ao atualizar content_blocks do curso:', cErr)
+        }
+      }
+
       // 2. Salva os 19 blocos habilitados via saveCourseEnabledBlocks
       await saveCourseEnabledBlocks(enabledBlocks, effectiveCourseSlug)
 
@@ -725,7 +777,11 @@ export function CourseSettingsModal({
           className="flex-1 flex flex-col overflow-hidden"
         >
           <div className="px-6 pt-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-            <TabsList className="grid grid-cols-5 w-full max-w-2xl h-10 p-1 bg-slate-200/60 dark:bg-slate-800/80 rounded-xl">
+            <TabsList
+              className={`grid w-full h-10 p-1 bg-slate-200/60 dark:bg-slate-800/80 rounded-xl ${
+                isMasterAdmin ? 'grid-cols-6 max-w-3xl' : 'grid-cols-5 max-w-2xl'
+              }`}
+            >
               <TabsTrigger
                 value="visual"
                 className="gap-1.5 text-xs font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm rounded-lg"
@@ -761,6 +817,17 @@ export function CourseSettingsModal({
                 <Puzzle className="w-3.5 h-3.5" />
                 <span>Add-ons</span>
               </TabsTrigger>
+
+              {/* Aba Conteúdo Avançado — Visível SOMENTE para Admin Master */}
+              {isMasterAdmin && (
+                <TabsTrigger
+                  value="advanced_content"
+                  className="gap-1.5 text-xs font-black data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-pink-600 data-[state=active]:text-white data-[state=active]:shadow-sm rounded-lg text-violet-700 dark:text-violet-300"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Conteúdo Avançado</span>
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -2286,6 +2353,22 @@ export function CourseSettingsModal({
                 )}
               </div>
             </TabsContent>
+
+            {/* ============================================================== */}
+            {/* ABA CONTEÚDO AVANÇADO (SOMENTE Admin Master) */}
+            {/* ============================================================== */}
+            {isMasterAdmin && (
+              <TabsContent
+                value="advanced_content"
+                className="mt-0 space-y-4 focus-visible:outline-none"
+              >
+                <CourseContentBlocksEditor
+                  blocks={courseContentBlocks}
+                  onChange={setCourseContentBlocks}
+                  disabled={saving}
+                />
+              </TabsContent>
+            )}
           </div>
         </Tabs>
 

@@ -30,6 +30,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { detectTrackForCourse } from '@/components/classroom/StandardizeCatalogModal'
 
 const PRICE_BRL = 497.0
 
@@ -47,6 +55,7 @@ export default function CheckoutCurso() {
   const [email, setEmail] = useState('')
   const [cpf, setCpf] = useState('')
   const [selectedMethod, setSelectedMethod] = useState<'pix' | 'cartao' | 'boleto'>('pix')
+  const [installments, setInstallments] = useState<number>(1)
 
   // Estado de submissão e cobrança
   const [submitting, setSubmitting] = useState(false)
@@ -200,6 +209,7 @@ export default function CheckoutCurso() {
       const res = await createCourseCheckout({
         course_id: course.id,
         method: selectedMethod,
+        installments: selectedMethod === 'cartao' ? installments : 1,
         name: name.trim(),
         email: email.trim(),
         cpf: cleanCpf,
@@ -281,6 +291,31 @@ export default function CheckoutCurso() {
       currency: 'BRL',
     })
   }, [])
+
+  // Trilha e identidade visual do curso
+  const trackInfo = useMemo(() => {
+    if (!course) return null
+    const track = detectTrackForCourse(course)
+    const color = track.accent || '#8b5cf6'
+    return { track, color }
+  }, [course])
+
+  // Opções de parcelas de 1x até 12x
+  const installmentOptions = useMemo(() => {
+    return Array.from({ length: 12 }, (_, i) => {
+      const count = i + 1
+      const perMonth = PRICE_BRL / count
+      const formattedPerMonth = perMonth.toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+      })
+      return {
+        count,
+        label: `${count}x de ${formattedPerMonth} sem juros (Total: ${formattedPrice})`,
+        perMonthFormatted: formattedPerMonth,
+      }
+    })
+  }, [formattedPrice])
 
   if (loadingCourse || authLoading) {
     return (
@@ -390,11 +425,40 @@ export default function CheckoutCurso() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Coluna da Esquerda: Resumo do Curso */}
             <div className="lg:col-span-5 space-y-4">
-              <Card className="p-5 sm:p-6 rounded-3xl border space-y-4 shadow-sm">
+              <Card
+                className="p-5 sm:p-6 rounded-3xl border space-y-4 shadow-sm relative overflow-hidden"
+                style={
+                  trackInfo?.color
+                    ? {
+                        borderColor: `${trackInfo.color}50`,
+                        boxShadow: `0 4px 20px -2px ${trackInfo.color}15`,
+                      }
+                    : undefined
+                }
+              >
+                {/* Glow decorativo da trilha */}
+                {trackInfo?.color && (
+                  <div
+                    className="absolute -top-10 -right-10 w-28 h-28 rounded-full pointer-events-none blur-2xl opacity-30"
+                    style={{ backgroundColor: trackInfo.color }}
+                  />
+                )}
+
                 <div className="space-y-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 bg-violet-100 dark:bg-violet-950 px-2.5 py-0.5 rounded-full">
-                    Checkout Oficial de Cursos
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 bg-violet-100 dark:bg-violet-950 px-2.5 py-0.5 rounded-full">
+                      Checkout Oficial de Cursos
+                    </span>
+                    {trackInfo?.track && (
+                      <span
+                        className="text-[10px] font-black uppercase tracking-wider text-white px-2.5 py-0.5 rounded-full shadow-xs"
+                        style={{ backgroundColor: trackInfo.color }}
+                      >
+                        {trackInfo.track.name}
+                      </span>
+                    )}
+                  </div>
+
                   <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight leading-snug">
                     {course.title}
                   </h1>
@@ -405,12 +469,22 @@ export default function CheckoutCurso() {
                 </div>
 
                 {course.course_cover && (
-                  <div className="aspect-video rounded-2xl overflow-hidden bg-muted border border-border/50">
+                  <div className="aspect-video rounded-2xl overflow-hidden bg-muted border border-border/50 relative">
                     <img
                       src={course.course_cover}
                       alt={course.title}
                       className="w-full h-full object-cover"
                     />
+                    {trackInfo?.track && (
+                      <div className="absolute top-2.5 left-2.5">
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white shadow-md backdrop-blur-md"
+                          style={{ backgroundColor: trackInfo.color }}
+                        >
+                          Trilha: {trackInfo.track.name}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -767,14 +841,16 @@ export default function CheckoutCurso() {
                           }`}
                         />
                         <span className="text-[10px] font-black uppercase text-violet-600 dark:text-violet-400 bg-violet-100 dark:bg-violet-950 px-2 py-0.5 rounded-full">
-                          Até 12x
+                          1x a 12x
                         </span>
                       </div>
                       <div>
                         <strong className="block text-xs font-black text-foreground">
                           Cartão de Crédito
                         </strong>
-                        <span className="text-[11px] text-muted-foreground">Checkout Asaas</span>
+                        <span className="text-[11px] text-muted-foreground">
+                          Parcelamento Asaas
+                        </span>
                       </div>
                     </button>
 
@@ -810,6 +886,51 @@ export default function CheckoutCurso() {
                       </div>
                     </button>
                   </div>
+
+                  {/* Seletor de Parcelamento quando Cartão de Crédito estiver selecionado */}
+                  {selectedMethod === 'cartao' && (
+                    <div className="p-4 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/50 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-black text-foreground flex items-center gap-1.5">
+                          <CreditCard className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+                          Número de Parcelas no Cartão
+                        </label>
+                        <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300">
+                          Total: {formattedPrice}
+                        </span>
+                      </div>
+
+                      <Select
+                        value={String(installments)}
+                        onValueChange={(val) => setInstallments(Number(val) || 1)}
+                      >
+                        <SelectTrigger className="w-full bg-background rounded-xl text-xs font-medium h-10">
+                          <SelectValue placeholder="Selecione as parcelas" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-60 rounded-xl">
+                          {installmentOptions.map((opt) => (
+                            <SelectItem
+                              key={opt.count}
+                              value={String(opt.count)}
+                              className="text-xs font-medium"
+                            >
+                              {opt.count === 1
+                                ? `1x de ${opt.perMonthFormatted} à vista (Total: ${formattedPrice})`
+                                : `${opt.count}x de ${opt.perMonthFormatted} sem juros (Total: ${formattedPrice})`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[11px] text-muted-foreground">
+                        Parcelamento criado diretamente na cobrança do Asaas em {installments}x de{' '}
+                        {(PRICE_BRL / installments).toLocaleString('pt-BR', {
+                          style: 'currency',
+                          currency: 'BRL',
+                        })}
+                        .
+                      </p>
+                    </div>
+                  )}
 
                   {/* Campos do Comprador */}
                   <div className="space-y-3.5 pt-2 border-t">

@@ -133,12 +133,11 @@ export default function Catalogo() {
   >('relevancia')
   const [modalityFilter, setModalityFilter] = useState<'todas' | 'com_preco' | 'gratuitos'>('todas')
 
-  // Carregar dados de cursos do PocketBase
+  // Carregar TODOS os cursos da coleção real via getFullList (sem limite de página que esconda itens), ordenados por título
   const loadCourses = useCallback(async () => {
     setIsLoading(true)
     try {
       const records = await pb.collection('courses').getFullList<CourseRecord>({
-        filter: 'active = true',
         sort: 'title',
         requestKey: null,
       })
@@ -693,10 +692,17 @@ export default function Catalogo() {
                       key={course.id}
                       className="group relative flex flex-col justify-between rounded-3xl border bg-card overflow-hidden shadow-xs hover:shadow-2xl transition-all duration-300 hover:-translate-y-1.5"
                       style={{
-                        borderColor: `${accentColor}35`,
+                        borderColor: `${accentColor}60`,
+                        boxShadow: `0 4px 20px -2px ${accentColor}18`,
                         fontFamily,
                       }}
                     >
+                      {/* Brilho / iluminação de destaque sutil na cor da trilha no topo */}
+                      <div
+                        className="absolute -top-12 -right-12 w-32 h-32 rounded-full pointer-events-none blur-2xl opacity-40 group-hover:opacity-80 transition-opacity"
+                        style={{ backgroundColor: accentColor }}
+                      />
+
                       {/* Topo da Vitrine: Capa 16:9 com overlay gradiente + badges */}
                       <div>
                         <div className="relative aspect-video w-full overflow-hidden bg-muted">
@@ -711,8 +717,11 @@ export default function Catalogo() {
                           {/* Faixa Superior: Badge da Trilha + Selo Especial */}
                           <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
                             <span
-                              className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-white shadow-md backdrop-blur-md"
-                              style={{ backgroundColor: accentColor }}
+                              className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-white shadow-md backdrop-blur-md border border-white/20"
+                              style={{
+                                backgroundColor: accentColor,
+                                boxShadow: `0 2px 10px ${accentColor}60`,
+                              }}
                             >
                               {track.name}
                             </span>
