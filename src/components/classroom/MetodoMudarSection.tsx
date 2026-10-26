@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   Compass,
   Link2,
@@ -14,8 +14,14 @@ import {
   CheckCircle2,
   Sparkles,
   ArrowRight,
+  ExternalLink,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import {
+  ExternalAppEmbedModal,
+  EXTERNAL_APPS,
+  type ExternalAppConfig,
+} from './ExternalAppEmbedModal'
 
 interface MetodoEtapa {
   letter: string
@@ -93,52 +99,90 @@ const ETAPAS_MUDAR: MetodoEtapa[] = [
 ]
 
 interface DestinoCaminho {
+  id: string
   titulo: string
   descricao: string
   icon: React.ElementType
   color: string
+  appTarget?: 'projovem' | 'donnavende'
+  appLabel?: string
 }
 
 const CAMINHOS_DESTINO: DestinoCaminho[] = [
   {
+    id: 'primeiro-emprego',
     titulo: 'Primeiro emprego',
     descricao: 'Base prática para as primeiras vagas da área.',
     icon: Briefcase,
     color: '#6366f1',
+    appTarget: 'projovem',
+    appLabel: 'App Projovem',
   },
   {
+    id: 'renda-extra',
     titulo: 'Renda extra',
     descricao: 'Serviços rápidos, freelas e trabalhos por projeto.',
     icon: Coins,
     color: '#ec4899',
+    appTarget: 'donnavende',
+    appLabel: 'App DonnaVende',
   },
   {
+    id: 'profissionalizacao',
     titulo: 'Profissionalização',
     descricao: 'Mais organização, técnica e postura no mercado.',
     icon: ShieldCheck,
     color: '#8b5cf6',
+    // Pode direcionar para trilha da comunidade ou catálogo de formações
   },
   {
+    id: 'prestacao-servico',
     titulo: 'Prestação de serviço',
     descricao: 'Ofereça soluções para clientes locais e online.',
     icon: Wrench,
     color: '#f59e0b',
+    appTarget: 'donnavende',
+    appLabel: 'App DonnaVende',
   },
   {
+    id: 'portfolio',
     titulo: 'Portfólio',
     descricao: 'Evidências reais do que você sabe fazer.',
     icon: FolderKanban,
     color: '#0ea5e9',
+    appTarget: 'donnavende',
+    appLabel: 'App DonnaVende',
   },
   {
+    id: 'negocio-proprio',
     titulo: 'Negócio próprio',
     descricao: 'Ponto de partida para abrir seu próprio serviço.',
     icon: Building2,
     color: '#10b981',
+    appTarget: 'donnavende',
+    appLabel: 'App DonnaVende',
   },
 ]
 
 export const MetodoMudarSection: React.FC = () => {
+  const [selectedApp, setSelectedApp] = useState<ExternalAppConfig | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [cardContext, setCardContext] = useState<string>('')
+
+  const handleCardClick = (caminho: DestinoCaminho) => {
+    if (caminho.appTarget) {
+      setSelectedApp(EXTERNAL_APPS[caminho.appTarget])
+      setCardContext(caminho.titulo)
+      setModalOpen(true)
+    } else {
+      // Para "Profissionalização", rolar suavemente até a vitrine de cursos oficiais
+      const elem = document.getElementById('cursos')
+      if (elem) {
+        elem.scrollIntoView({ behavior: 'smooth' })
+      }
+    }
+  }
+
   return (
     <section id="metodo-mudar" className="relative py-16 sm:py-24 overflow-hidden border-b">
       {/* Luzes e gradientes de fundo sutis */}
@@ -328,52 +372,97 @@ export const MetodoMudarSection: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
             {CAMINHOS_DESTINO.map((caminho) => {
               const Icon = caminho.icon
+              const hasApp = Boolean(caminho.appTarget)
+
               return (
-                <div
+                <button
                   key={caminho.titulo}
-                  className="group relative rounded-2xl border bg-card p-5 shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 space-y-3"
+                  type="button"
+                  onClick={() => handleCardClick(caminho)}
+                  className="group relative rounded-2xl border bg-card p-5 shadow-xs hover:shadow-lg transition-all duration-200 hover:-translate-y-1 space-y-3 text-left w-full cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-violet-400/50"
                   style={{
-                    borderColor: `${caminho.color}30`,
+                    borderColor: `${caminho.color}35`,
                   }}
                 >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm transition-transform group-hover:scale-105"
-                      style={{ backgroundColor: caminho.color }}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="text-sm sm:text-base font-black text-foreground tracking-tight group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
-                        {caminho.titulo}
-                      </h4>
-                      <Badge
-                        variant="outline"
-                        className="text-[9px] px-1.5 py-0 mt-0.5 font-bold uppercase"
+                  {/* Luz de hover no canto do card */}
+                  <div
+                    className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-10 transition-opacity pointer-events-none"
+                    style={{ backgroundColor: caminho.color }}
+                  />
+
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm transition-transform duration-300 group-hover:scale-110"
                         style={{
-                          borderColor: `${caminho.color}50`,
-                          color: caminho.color,
+                          backgroundColor: caminho.color,
+                          boxShadow: `0 6px 14px -3px ${caminho.color}45`,
                         }}
                       >
-                        Oportunidade Real
-                      </Badge>
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm sm:text-base font-black text-foreground tracking-tight group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+                          {caminho.titulo}
+                        </h4>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge
+                            variant="outline"
+                            className="text-[9px] px-1.5 py-0 mt-0.5 font-bold uppercase tracking-wider"
+                            style={{
+                              borderColor: `${caminho.color}50`,
+                              color: caminho.color,
+                            }}
+                          >
+                            Oportunidade Real
+                          </Badge>
+                          {caminho.appLabel && (
+                            <span className="text-[9px] font-bold text-muted-foreground/80 mt-0.5">
+                              · {caminho.appLabel}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
+
+                    {hasApp && (
+                      <span
+                        className="w-6 h-6 rounded-lg flex items-center justify-center text-xs opacity-60 group-hover:opacity-100 group-hover:bg-muted transition-all"
+                        title={`Abrir ${caminho.appLabel} embutido`}
+                      >
+                        <ExternalLink className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground" />
+                      </span>
+                    )}
                   </div>
 
                   <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
                     {caminho.descricao}
                   </p>
 
-                  <div className="pt-1 flex items-center gap-1 text-[11px] font-bold text-muted-foreground group-hover:text-foreground transition-colors">
-                    <span>Aprender na prática</span>
-                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+                  <div className="pt-1 flex items-center justify-between border-t border-border/60">
+                    <div className="flex items-center gap-1.5 text-[11px] font-black text-violet-700 dark:text-violet-300 group-hover:text-violet-600 dark:group-hover:text-violet-200 transition-colors">
+                      <span>Aprender na prática</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                    </div>
+
+                    <span className="text-[10px] text-muted-foreground font-semibold">
+                      {hasApp ? 'Embutido nativo' : 'Na plataforma'}
+                    </span>
                   </div>
-                </div>
+                </button>
               )
             })}
           </div>
         </div>
       </div>
+
+      {/* Modal Embutido Nativo com Iframe + Fallback */}
+      <ExternalAppEmbedModal
+        app={selectedApp}
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        initialPathContext={cardContext}
+      />
     </section>
   )
 }

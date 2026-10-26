@@ -21,6 +21,12 @@ import {
   PlayCircle,
   Users,
   Compass,
+  ArrowUpDown,
+  ShoppingBag,
+  Flame,
+  Check,
+  Eye,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -119,9 +125,12 @@ export default function Catalogo() {
   const [courseLandingsMap, setCourseLandingsMap] = useState<Record<string, string>>({})
   const [isLoading, setIsLoading] = useState(true)
 
-  // Filtros
+  // Filtros e ordenação estilo vitrine / e-commerce
   const [search, setSearch] = useState('')
   const [activeTrack, setActiveTrack] = useState<string>('todas')
+  const [sortBy, setSortBy] = useState<
+    'relevancia' | 'mais_buscados' | 'recentes' | 'menor_preco' | 'maior_preco'
+  >('relevancia')
   const [modalityFilter, setModalityFilter] = useState<'todas' | 'com_preco' | 'gratuitos'>('todas')
 
   // Carregar dados de cursos do PocketBase
@@ -186,9 +195,9 @@ export default function Catalogo() {
     void loadCourses()
   }, [loadCourses])
 
-  // Filtragem de cursos
+  // Filtragem e ordenação inteligente estilo Vitrine / E-commerce
   const filteredCourses = useMemo(() => {
-    return courses.filter((course) => {
+    const list = courses.filter((course) => {
       const track = detectTrackForCourse(course)
 
       // Filtro por trilha
@@ -215,7 +224,48 @@ export default function Catalogo() {
 
       return true
     })
-  }, [courses, activeTrack, search, modalityFilter])
+
+    // Ordenação dinâmica
+    return list.sort((a, b) => {
+      const aIsSerpro = a.slug?.includes('serpro') ? 1 : 0
+      const bIsSerpro = b.slug?.includes('serpro') ? 1 : 0
+
+      if (sortBy === 'relevancia') {
+        // Cursos em destaque / SERPRÓ primeiro, depois ordem alfabética
+        if (bIsSerpro !== aIsSerpro) return bIsSerpro - aIsSerpro
+        const aLessons = lessonsCountMap[a.id] || 0
+        const bLessons = lessonsCountMap[b.id] || 0
+        if (bLessons !== aLessons) return bLessons - aLessons
+        return (a.title || '').localeCompare(b.title || '')
+      }
+
+      if (sortBy === 'mais_buscados') {
+        const aLessons = lessonsCountMap[a.id] || 0
+        const bLessons = lessonsCountMap[b.id] || 0
+        return bLessons - aLessons
+      }
+
+      if (sortBy === 'recentes') {
+        const aDate = new Date(a.created || a.updated || 0).getTime()
+        const bDate = new Date(b.created || b.updated || 0).getTime()
+        return bDate - aDate
+      }
+
+      if (sortBy === 'menor_preco') {
+        const aPrice = a.price || 0
+        const bPrice = b.price || 0
+        return aPrice - bPrice
+      }
+
+      if (sortBy === 'maior_preco') {
+        const aPrice = a.price || 0
+        const bPrice = b.price || 0
+        return bPrice - aPrice
+      }
+
+      return 0
+    })
+  }, [courses, activeTrack, search, modalityFilter, sortBy, lessonsCountMap])
 
   // Estatísticas calculadas
   const stats = useMemo(() => {
@@ -243,11 +293,15 @@ export default function Catalogo() {
   const clearFilters = () => {
     setSearch('')
     setActiveTrack('todas')
+    setSortBy('relevancia')
     setModalityFilter('todas')
   }
 
   const hasActiveFilters =
-    search.trim() !== '' || activeTrack !== 'todas' || modalityFilter !== 'todas'
+    search.trim() !== '' ||
+    activeTrack !== 'todas' ||
+    modalityFilter !== 'todas' ||
+    sortBy !== 'relevancia'
 
   const activeTrackMeta = TRACK_TABS.find((t) => t.id === activeTrack) || TRACK_TABS[0]
 
@@ -379,189 +433,241 @@ export default function Catalogo() {
         {/* 3. Seção Método MUDAR (Texto literal + 5 etapas + subseções) */}
         <MetodoMudarSection />
 
-        {/* 4. Vitrine de Cursos com Filtros por Trilha e Busca */}
+        {/* 4. Vitrine / Loja Dinâmica de Cursos Oficiais (Estilo E-commerce Moderno) */}
         <section id="cursos" className="py-12 sm:py-20">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-            {/* Faixa Única de Controle e Estatísticas */}
-            <Surface className="rounded-2xl border border-violet-200/80 bg-gradient-to-r from-violet-500/10 via-fuchsia-500/5 to-transparent p-4 sm:p-5 shadow-xs dark:border-violet-900/60 space-y-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-600 via-purple-600 to-pink-500 text-white shadow-xs">
-                    <BookOpen className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-lg sm:text-xl font-black tracking-tight text-foreground truncate">
-                        Grade Oficial de Cursos
-                      </h2>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950 px-2.5 py-0.5 text-[10px] font-black text-violet-700 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800">
-                        <Sparkles className="h-2.5 w-2.5" /> {filteredCourses.length} disponíveis
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {activeTrackMeta.description}
-                    </p>
-                  </div>
+            {/* Header da Vitrine / Loja Dinâmica */}
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border/80 pb-6">
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-100 dark:bg-violet-950/70 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 text-[11px] font-black uppercase tracking-wider">
+                  <ShoppingBag className="h-3.5 w-3.5 text-pink-500" />
+                  Vitrine Oficial de Cursos
                 </div>
-
-                {/* Badges de Contagem Viva */}
-                <div className="flex items-center gap-2 self-start sm:self-center shrink-0 flex-wrap">
-                  <span className="inline-flex items-center gap-1 rounded-xl bg-violet-50 dark:bg-violet-950/60 border border-violet-200/80 dark:border-violet-800 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:text-violet-300">
-                    <Layers className="h-3 w-3" /> {courses.length} cursos cadastrados
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-xl bg-pink-50 dark:bg-pink-950/60 border border-pink-200/80 dark:border-pink-800 px-2.5 py-1 text-[11px] font-bold text-pink-700 dark:text-pink-300">
-                    <Target className="h-3 w-3" /> 5 trilhas profissionais
-                  </span>
-                </div>
+                <h2 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-foreground">
+                  Loja Dinâmica & Formações
+                </h2>
+                <p className="text-xs sm:text-sm text-muted-foreground max-w-xl">
+                  Escolha seu curso com base na sua trilha de interesse, garanta acesso imediato com
+                  garantia incondicional e receba certificação com validação digital.
+                </p>
               </div>
 
-              {/* Linha 1 de Filtros: Barra de Busca + Filtro de Modalidade */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-violet-100 dark:border-violet-900/50">
-                <div className="relative flex-1 max-w-md">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              {/* Badges de Destaque da Loja */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 rounded-2xl bg-card border border-violet-200 dark:border-violet-800/80 px-3.5 py-2 text-xs font-bold text-foreground shadow-xs">
+                  <Flame className="h-4 w-4 text-orange-500" />
+                  <span>{courses.length} formações oficiais</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-2xl bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800/80 px-3.5 py-2 text-xs font-bold text-violet-700 dark:text-violet-300 shadow-xs">
+                  <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                  <span>Método MUDAR incluso</span>
+                </span>
+              </div>
+            </div>
+
+            {/* Painel de Filtros Avançados: Busca + Ordenação + Modalidade + Trilhas */}
+            <Surface className="rounded-3xl border border-violet-200/80 bg-card/70 p-4 sm:p-5 shadow-xs dark:border-violet-900/60 space-y-4 backdrop-blur-sm">
+              {/* Linha Superior: Busca + Dropdown de Ordenação + Limpar Filtros */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="relative flex-1 max-w-lg">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Buscar curso por título, nicho ou palavra-chave..."
-                    className="h-9 pl-9 pr-8 rounded-xl border-violet-200 bg-background text-xs focus-visible:ring-violet-400 dark:border-violet-800"
+                    placeholder="Buscar curso, ferramenta (ex: Excel, Linux, Copywriting) ou nicho..."
+                    className="h-10 pl-10 pr-9 rounded-2xl border-violet-200 bg-background text-xs sm:text-sm focus-visible:ring-violet-400 dark:border-violet-800"
                   />
                   {search && (
                     <button
                       type="button"
                       onClick={() => setSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-4 w-4" />
                     </button>
                   )}
                 </div>
 
-                {/* Filtro de Modalidade (Todos / Com Preço / Comunidade) */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setModalityFilter('todas')}
-                    className={cn(
-                      'px-3 py-1.5 rounded-xl text-xs font-black transition-all whitespace-nowrap shadow-2xs',
-                      modalityFilter === 'todas'
-                        ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 text-white shadow-xs'
-                        : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
-                    )}
-                  >
-                    Todos ({courses.length})
-                  </button>
+                {/* Controles de Ordenação e Filtro Rápido */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  {/* Dropdown de Ordenação */}
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border border-border bg-background text-xs font-bold text-foreground">
+                    <ArrowUpDown className="h-3.5 w-3.5 text-violet-500" />
+                    <span className="text-muted-foreground text-[11px]">Ordenar:</span>
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as any)}
+                      aria-label="Ordenar cursos por"
+                      className="bg-transparent font-black text-xs text-foreground focus:outline-hidden cursor-pointer"
+                    >
+                      <option value="relevancia">Relevância / Destaques</option>
+                      <option value="mais_buscados">Mais Conteúdo (Aulas)</option>
+                      <option value="recentes">Mais Recentes</option>
+                      <option value="menor_preco">Menor Preço</option>
+                      <option value="maior_preco">Maior Preço</option>
+                    </select>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setModalityFilter('com_preco')}
-                    className={cn(
-                      'px-3 py-1.5 rounded-xl text-xs font-black transition-all whitespace-nowrap shadow-2xs',
-                      modalityFilter === 'com_preco'
-                        ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 text-white shadow-xs'
-                        : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
-                    )}
-                  >
-                    Formações com Certificação
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setModalityFilter('gratuitos')}
-                    className={cn(
-                      'px-3 py-1.5 rounded-xl text-xs font-black transition-all whitespace-nowrap shadow-2xs',
-                      modalityFilter === 'gratuitos'
-                        ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 text-white shadow-xs'
-                        : 'bg-card border border-violet-200 dark:border-violet-800 text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
-                    )}
-                  >
-                    Inclusos na Comunidade
-                  </button>
+                  {/* Filtro de Modalidade (Todos / Com Preço / Comunidade) */}
+                  <div className="inline-flex p-1 rounded-2xl bg-muted/60 border border-border/80 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setModalityFilter('todas')}
+                      className={cn(
+                        'px-2.5 py-1 rounded-xl font-bold transition-all',
+                        modalityFilter === 'todas'
+                          ? 'bg-card text-foreground shadow-xs font-black'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      Todos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModalityFilter('com_preco')}
+                      className={cn(
+                        'px-2.5 py-1 rounded-xl font-bold transition-all',
+                        modalityFilter === 'com_preco'
+                          ? 'bg-card text-foreground shadow-xs font-black'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      Certificação
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModalityFilter('gratuitos')}
+                      className={cn(
+                        'px-2.5 py-1 rounded-xl font-bold transition-all',
+                        modalityFilter === 'gratuitos'
+                          ? 'bg-card text-foreground shadow-xs font-black'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      Comunidade
+                    </button>
+                  </div>
 
                   {hasActiveFilters && (
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={clearFilters}
-                      className="h-8 rounded-xl text-xs font-bold text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40 px-2.5 gap-1 shrink-0"
+                      className="h-9 rounded-2xl text-xs font-bold text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40 px-3 gap-1.5 shrink-0"
                     >
                       <RotateCcw className="h-3 w-3" />
-                      Limpar
+                      Limpar Filtros
                     </Button>
                   )}
                 </div>
               </div>
 
-              {/* Linha 2 de Filtros: Pílulas de Trilhas Oficiais */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none pt-1">
-                {TRACK_TABS.map((track) => {
-                  const isActive = activeTrack === track.id
-                  const count = track.id === 'todas' ? courses.length : stats.byTrack[track.id] || 0
+              {/* Linha Inferior: Pílulas das Trilhas Oficiais com Contagem Viva e Estilos Dinâmicos */}
+              <div className="pt-2 border-t border-border/60">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                  {TRACK_TABS.map((track) => {
+                    const isActive = activeTrack === track.id
+                    const count =
+                      track.id === 'todas' ? courses.length : stats.byTrack[track.id] || 0
 
-                  return (
-                    <button
-                      key={track.id}
-                      type="button"
-                      onClick={() => setActiveTrack(track.id)}
-                      className={cn(
-                        'px-3.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 border shadow-2xs',
-                        isActive
-                          ? 'text-white border-transparent shadow-xs'
-                          : 'bg-card border-violet-200 dark:border-violet-800/80 text-foreground/80 hover:border-violet-400 hover:text-foreground',
-                      )}
-                      style={{
-                        backgroundColor: isActive ? track.color : undefined,
-                        borderColor: isActive ? track.color : undefined,
-                      }}
-                    >
-                      <span>{track.emoji}</span>
-                      <span>{track.name}</span>
-                      <span
+                    return (
+                      <button
+                        key={track.id}
+                        type="button"
+                        onClick={() => setActiveTrack(track.id)}
                         className={cn(
-                          'text-[10px] px-1.5 py-0.2 rounded-md font-bold',
-                          isActive ? 'bg-black/20 text-white' : 'bg-muted text-muted-foreground',
+                          'px-4 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap shrink-0 border cursor-pointer',
+                          isActive
+                            ? 'text-white shadow-md scale-[1.02]'
+                            : 'bg-background border-border/80 text-foreground/80 hover:border-violet-400 hover:text-foreground',
                         )}
+                        style={{
+                          backgroundColor: isActive ? track.color : undefined,
+                          borderColor: isActive ? track.color : undefined,
+                        }}
                       >
-                        {count}
-                      </span>
-                    </button>
-                  )
-                })}
+                        <span className="text-sm">{track.emoji}</span>
+                        <span>{track.name}</span>
+                        <span
+                          className={cn(
+                            'text-[10px] px-1.5 py-0.5 rounded-full font-bold',
+                            isActive ? 'bg-black/25 text-white' : 'bg-muted text-muted-foreground',
+                          )}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             </Surface>
 
-            {/* Grid de Cursos Padronizados */}
+            {/* Informações da Trilha Ativa */}
+            <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: activeTrackMeta.color }}
+                />
+                <span className="font-bold text-foreground">{activeTrackMeta.name}:</span>
+                <span className="hidden sm:inline">{activeTrackMeta.description}</span>
+              </div>
+              <span className="font-bold shrink-0">
+                Mostrando <strong className="text-foreground">{filteredCourses.length}</strong> de{' '}
+                {courses.length}
+              </span>
+            </div>
+
+            {/* Estado de Carregamento com Skeletons Estilo Loja */}
             {isLoading ? (
-              <div className="py-16 text-center space-y-3">
-                <div className="w-10 h-10 border-4 border-violet-600 border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-xs text-muted-foreground font-bold">
-                  Carregando catálogo de cursos...
-                </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-3xl border border-border/70 bg-card overflow-hidden shadow-xs space-y-4 animate-pulse"
+                  >
+                    <div className="aspect-video w-full bg-muted/80" />
+                    <div className="p-5 space-y-3">
+                      <div className="h-4 bg-muted rounded-full w-3/4" />
+                      <div className="h-3 bg-muted rounded-full w-full" />
+                      <div className="h-3 bg-muted rounded-full w-2/3" />
+                      <div className="pt-3 border-t border-border/50 flex justify-between items-center">
+                        <div className="h-5 bg-muted rounded-md w-20" />
+                        <div className="h-8 bg-muted rounded-xl w-28" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : filteredCourses.length === 0 ? (
-              <Surface className="p-8 sm:p-12 rounded-3xl border border-dashed border-violet-200 dark:border-violet-800 text-center space-y-3">
-                <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-900/40 dark:text-violet-300">
-                  <Search className="h-6 w-6" />
+              <Surface className="p-8 sm:p-14 rounded-3xl border border-dashed border-violet-200 dark:border-violet-800 text-center space-y-4">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-3xl bg-violet-100 text-violet-600 dark:bg-violet-900/40 dark:text-violet-300 shadow-xs">
+                  <Search className="h-7 w-7" />
                 </div>
-                <h3 className="text-base font-black text-foreground">
-                  Nenhum curso encontrado para os filtros selecionados
-                </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-                  Tente alterar o termo de busca ou selecionar outra trilha para ver os cursos
-                  disponíveis.
-                </p>
+                <div className="space-y-1">
+                  <h3 className="text-lg font-black text-foreground">
+                    Nenhum curso encontrado na vitrine
+                  </h3>
+                  <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
+                    Não encontramos resultados para sua combinação de busca e filtros. Tente outros
+                    termos ou limpe os filtros para navegar por todo o catálogo.
+                  </p>
+                </div>
                 <div className="pt-2">
                   <Button
                     type="button"
                     onClick={clearFilters}
-                    className="gradient-button h-9 px-4 rounded-xl text-xs font-black gap-1.5"
+                    className="gradient-button h-10 px-5 rounded-2xl text-xs font-black gap-2 shadow-md"
                   >
-                    <RotateCcw className="h-3 w-3" />
+                    <RotateCcw className="h-3.5 w-3.5" />
                     Limpar Todos os Filtros
                   </Button>
                 </div>
               </Surface>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              /* Grade Estilo Vitrine E-Commerce dos Cursos Oficiais */
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
                 {filteredCourses.map((course) => {
                   const track = detectTrackForCourse(course)
                   const accentColor = course.accent_color || track.accent
@@ -574,123 +680,169 @@ export default function Catalogo() {
                     linkedLandingUrl ||
                     (isSpecialSerpro ? '/curso/serpro' : `/cursos/${course.slug}`)
 
-                  // Imagem de capa com fallback robusto
+                  // Imagem de capa padronizada com fallback seguro
                   const coverImage =
                     course.course_cover ||
                     course.module_banner_image ||
                     `https://img.usecurling.com/p/800/450?q=${encodeURIComponent(track.coverKeyword)}`
 
+                  const displayPrice = course.price && course.price > 0 ? course.price : 497
+
                   return (
                     <div
                       key={course.id}
-                      className="group relative flex flex-col justify-between rounded-3xl border bg-card overflow-hidden shadow-xs hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
+                      className="group relative flex flex-col justify-between rounded-3xl border bg-card overflow-hidden shadow-xs hover:shadow-2xl transition-all duration-300 hover:-translate-y-1.5"
                       style={{
                         borderColor: `${accentColor}35`,
                         fontFamily,
                       }}
                     >
-                      {/* Topo: Capa 16:9 com badge de trilha */}
+                      {/* Topo da Vitrine: Capa 16:9 com overlay gradiente + badges */}
                       <div>
                         <div className="relative aspect-video w-full overflow-hidden bg-muted">
                           <img
                             src={coverImage}
                             alt={course.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500 ease-out"
                             loading="lazy"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
 
-                          {/* Badge de Trilha no Canto Superior */}
-                          <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                          {/* Faixa Superior: Badge da Trilha + Selo Especial */}
+                          <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
                             <span
                               className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-white shadow-md backdrop-blur-md"
                               style={{ backgroundColor: accentColor }}
                             >
                               {track.name}
                             </span>
-                            {isSpecialSerpro && (
-                              <Badge className="bg-pink-600 hover:bg-pink-600 text-white text-[9px] font-black uppercase">
-                                Em Destaque
+
+                            {isSpecialSerpro ? (
+                              <Badge className="bg-pink-600 hover:bg-pink-600 text-white text-[9px] font-black uppercase tracking-wider shadow-md">
+                                ★ Em Destaque
                               </Badge>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-black/60 text-white/90 text-[10px] font-bold backdrop-blur-md border border-white/10">
+                                Oficial MUDAR
+                              </span>
                             )}
                           </div>
 
-                          {/* Preço / Modalidade no Canto Inferior da Imagem */}
-                          <div className="absolute bottom-2.5 right-3">
-                            {course.price && course.price > 0 ? (
-                              <span className="px-2.5 py-1 rounded-xl bg-black/80 text-white font-black text-xs backdrop-blur-md border border-white/20">
-                                R${' '}
-                                {Number(course.price).toLocaleString('pt-BR', {
-                                  minimumFractionDigits: 2,
-                                })}
+                          {/* Faixa Inferior da Capa: Preço e Modalidade de Compra */}
+                          <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
+                            <div className="space-y-0.5">
+                              <span className="text-[10px] text-white/80 block uppercase font-bold tracking-wider">
+                                Valor da Inscrição
                               </span>
-                            ) : (
-                              <span className="px-2.5 py-1 rounded-xl bg-emerald-600/90 text-white font-black text-[11px] backdrop-blur-md border border-emerald-400/40">
-                                Incluso na Comunidade
-                              </span>
-                            )}
+                              <div className="inline-flex items-baseline gap-1 text-white">
+                                <span className="text-xs font-bold text-white/90">R$</span>
+                                <span className="text-xl sm:text-2xl font-black tracking-tight leading-none">
+                                  {Number(displayPrice).toLocaleString('pt-BR', {
+                                    minimumFractionDigits: 0,
+                                    maximumFractionDigits: 0,
+                                  })}
+                                </span>
+                                <span className="text-[10px] text-white/70">à vista ou PIX</span>
+                              </div>
+                            </div>
+
+                            <span className="px-2.5 py-1 rounded-xl bg-white/90 text-slate-900 font-black text-[11px] shadow-sm backdrop-blur-md">
+                              {course.price && course.price > 0
+                                ? 'Certificado Incluso'
+                                : 'Acesso Livre'}
+                            </span>
                           </div>
                         </div>
 
-                        {/* Conteúdo do Card */}
+                        {/* Corpo do Card da Vitrine */}
                         <div className="p-4 sm:p-5 space-y-3">
                           <div className="space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                              <span
+                                className="w-2 h-2 rounded-full inline-block"
+                                style={{ backgroundColor: accentColor }}
+                              />
+                              <span>Fonte {fontFamily}</span>
+                              <span>·</span>
+                              <span>Método MUDAR</span>
+                            </div>
+
                             <h3 className="text-base sm:text-lg font-black text-foreground tracking-tight leading-snug group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
                               {course.title}
                             </h3>
+
                             <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
                               {course.description ||
-                                'Formação prática passo a passo pelo Método MUDAR com exercícios, mentoria e certificação oficial.'}
+                                'Formação prática passo a passo pelo Método MUDAR com exercícios, mentoria e certificação oficial com validação por QR Code.'}
                             </p>
                           </div>
 
-                          {/* Metadados: Aulas, Fonte, Método */}
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground pt-1 border-t border-border/60">
-                            {lessonsCount > 0 ? (
-                              <span className="inline-flex items-center gap-1 font-bold text-foreground">
-                                <PlayCircle className="h-3 w-3 text-violet-500" />
-                                {lessonsCount} aulas gravadas
+                          {/* Recursos Inclusos na Formação */}
+                          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60 text-[11px]">
+                            <div className="flex items-center gap-1.5 text-foreground/90 font-bold">
+                              <PlayCircle className="h-3.5 w-3.5 text-violet-500 shrink-0" />
+                              <span className="truncate">
+                                {lessonsCount > 0
+                                  ? `${lessonsCount} aulas gravadas`
+                                  : 'Formação guiada'}
                               </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 font-bold text-foreground">
-                                <GraduationCap className="h-3 w-3 text-violet-500" />
-                                Formação Guiada
-                              </span>
-                            )}
-                            <span>·</span>
-                            <span className="inline-flex items-center gap-1">
-                              <Award className="h-3 w-3 text-pink-500" />
-                              Certificado Digital
-                            </span>
-                            <span>·</span>
-                            <span className="text-[10px] font-bold text-muted-foreground">
-                              Fonte: {fontFamily}
-                            </span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 text-foreground/90 font-bold">
+                              <Award className="h-3.5 w-3.5 text-pink-500 shrink-0" />
+                              <span className="truncate">Certificado com QR</span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 text-muted-foreground">
+                              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                              <span className="truncate">Garantia 7 dias</span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 text-muted-foreground">
+                              <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                              <span className="truncate">Acesso imediato</span>
+                            </div>
                           </div>
                         </div>
                       </div>
 
-                      {/* Rodapé do Card: Ações de Acesso & Checkout */}
+                      {/* Rodapé da Vitrine: Botão de Checkout E-Commerce + Ver Detalhes */}
                       <div className="p-4 sm:p-5 pt-0 space-y-2">
                         <Link
                           to={`/checkout/${course.slug || course.id}`}
-                          className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl text-xs font-black text-white transition-all shadow-md hover:opacity-95 gradient-button"
+                          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl text-xs font-black text-white transition-all shadow-md hover:shadow-lg hover:opacity-95 gradient-button"
                         >
-                          <span>Comprar por R$ 497</span>
+                          <ShoppingBag className="h-3.5 w-3.5" />
+                          <span>
+                            Garantir Vaga por R${' '}
+                            {Number(displayPrice).toLocaleString('pt-BR', {
+                              minimumFractionDigits: 0,
+                            })}
+                          </span>
                           <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
                         </Link>
-                        <Link
-                          to={targetLandingUrl}
-                          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl text-[11px] font-bold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-                        >
-                          <span>
-                            {linkedLandingUrl
-                              ? 'Ver Página de Vendas'
-                              : isSpecialSerpro
-                                ? 'Conhecer SERPRÓ 360'
-                                : 'Ver Detalhes'}
-                          </span>
-                        </Link>
+
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <Link
+                            to={targetLandingUrl}
+                            className="flex-1 text-center py-1.5 px-3 rounded-xl text-[11px] font-bold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                          >
+                            <span>
+                              {linkedLandingUrl
+                                ? 'Página de Vendas'
+                                : isSpecialSerpro
+                                  ? 'Conhecer SERPRÓ 360'
+                                  : 'Mais Detalhes do Curso'}
+                            </span>
+                          </Link>
+
+                          <Link
+                            to="/comunidade/sala-de-aula"
+                            className="text-[11px] font-bold text-violet-600 dark:text-violet-400 hover:underline px-2 py-1"
+                          >
+                            Sala de Aula
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   )
