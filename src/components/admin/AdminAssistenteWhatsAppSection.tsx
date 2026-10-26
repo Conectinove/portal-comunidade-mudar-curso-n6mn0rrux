@@ -31,6 +31,7 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 import { SuriAuditLogsTab } from './SuriAuditLogsTab'
+import { DonnaAbTonePerformancePanel } from './DonnaAbTonePerformancePanel'
 
 interface WhatsAppChatRecord {
   id: string
@@ -67,10 +68,10 @@ export function AdminAssistenteWhatsAppSection() {
   const [loading, setLoading] = useState(true)
   const [toggling, setToggling] = useState(false)
   const [copiedReceipt, setCopiedReceipt] = useState(false)
-  const [subTab, setSubTab] = useState<'guia' | 'logs'>('guia')
+  const [subTab, setSubTab] = useState<'guia' | 'ab_performance' | 'logs'>('guia')
 
   // Estado do teste
-  const [testPhone, setTestPhone] = useState('556992680811')
+  const [testPhone, setTestPhone] = useState('5569992680811')
   const [testMessage, setTestMessage] = useState(
     'Olá! Mensagem de teste do Assistente MudarCurso no WhatsApp.',
   )
@@ -404,8 +405,8 @@ export function AdminAssistenteWhatsAppSection() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-          {/* Sub-abas: Guia de Configuração vs Histórico de Logs */}
-          <div className="flex items-center bg-muted/70 p-1 rounded-2xl border border-border/70">
+          {/* Sub-abas: Guia de Configuração vs A/B & Performance vs Histórico de Logs */}
+          <div className="flex items-center bg-muted/70 p-1 rounded-2xl border border-border/70 gap-1 flex-wrap">
             <Button
               size="sm"
               variant={subTab === 'guia' ? 'default' : 'ghost'}
@@ -413,6 +414,15 @@ export function AdminAssistenteWhatsAppSection() {
               className="h-8 text-xs font-bold rounded-xl px-3"
             >
               Checklist & Configuração
+            </Button>
+            <Button
+              size="sm"
+              variant={subTab === 'ab_performance' ? 'default' : 'ghost'}
+              onClick={() => setSubTab('ab_performance')}
+              className="h-8 text-xs font-bold rounded-xl px-3 gap-1.5"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+              A/B & Performance Donna
             </Button>
             <Button
               size="sm"
@@ -449,6 +459,8 @@ export function AdminAssistenteWhatsAppSection() {
       {/* Renderização Condicional por Sub-Aba */}
       {subTab === 'logs' ? (
         <SuriAuditLogsTab />
+      ) : subTab === 'ab_performance' ? (
+        <DonnaAbTonePerformancePanel />
       ) : (
         <>
           {/* CHECKLIST VISUAL DOS 5 PASSOS */}
@@ -699,7 +711,7 @@ export function AdminAssistenteWhatsAppSection() {
                     <Input
                       value={testPhone}
                       onChange={(e) => setTestPhone(e.target.value)}
-                      placeholder="556992680811"
+                      placeholder="5569992680811"
                       className="h-9 text-xs rounded-xl font-mono bg-background"
                       required
                     />
@@ -792,8 +804,8 @@ export function AdminAssistenteWhatsAppSection() {
                         <strong>Atenção com a Janela de 24h:</strong> O WhatsApp (Meta) exige que o
                         cliente tenha enviado uma mensagem ao número nos últimos 24h, a menos que
                         seja um template oficialmente aprovado. Peça ao aluno ou ao seu número de
-                        teste mandar qualquer "Oi" para o WhatsApp conectado (556992680811) antes do
-                        teste.
+                        teste mandar qualquer "Oi" para o WhatsApp conectado (5569992680811) antes
+                        do teste.
                       </span>
                     </div>
                   )}

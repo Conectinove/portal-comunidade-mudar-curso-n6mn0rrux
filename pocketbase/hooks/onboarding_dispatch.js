@@ -71,7 +71,7 @@ routerAdd(
     // WATI credentials
     let watiEndpoint = ($os.getenv('WATI_ENDPOINT') || '').trim()
     let watiToken = ($os.getenv('WATI_ACCESS_TOKEN') || $os.getenv('WHATSAPP_TOKEN') || '').trim()
-    let senderPhone = ($os.getenv('WATI_SENDER_PHONE') || '+556992680811').trim()
+    let senderPhone = ($os.getenv('WATI_SENDER_PHONE') || '+5569992680811').trim()
 
     try {
       const watiConfigs = $app.findRecordsByFilter('whatsapp_config', "id != ''", 'key', 15, 0)
@@ -207,7 +207,7 @@ routerAdd(
 
             // Backoff crescente: tentativa 1 -> 200ms, 2 -> 500ms
             if (!sentOk && attempt < 3) {
-              $os.sleep(attempt * 200)
+              sleep(attempt * 200)
             }
           }
 

@@ -577,7 +577,7 @@ export default function Admin() {
   const handleSendDonnaWaBroadcast = async () => {
     if (
       !confirm(
-        'Deseja disparar agora a mensagem de divulgação oficial da Donna Simpática para o WhatsApp do Ronaldo (+556992680811)?',
+        'Deseja disparar agora a mensagem de divulgação oficial da Donna Simpática para o WhatsApp do Ronaldo (+5569992680811)?',
       )
     ) {
       return
@@ -2317,7 +2317,7 @@ export default function Admin() {
                   Número Remetente
                 </span>
                 <span className="text-sm font-black text-foreground font-mono">
-                  {whatsappStatus?.sender_phone || '+556992680811'}
+                  {whatsappStatus?.sender_phone || '+5569992680811'}
                 </span>
               </div>
 
@@ -2919,7 +2919,7 @@ export default function Admin() {
                       <MessageCircle className="h-3.5 w-3.5 mr-1 text-emerald-600" />
                       {sendingWaBroadcast
                         ? 'Enviando WhatsApp...'
-                        : 'Reenviar WhatsApp Donna (+556992680811)'}
+                        : 'Reenviar WhatsApp Donna (+5569992680811)'}
                     </Button>
 
                     <Button

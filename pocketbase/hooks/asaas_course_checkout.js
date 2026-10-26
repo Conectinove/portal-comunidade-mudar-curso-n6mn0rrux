@@ -60,7 +60,46 @@ routerAdd(
       'Aluno MudarCurso'
     ).trim()
     const studentEmail = (body.email || user.getString('email') || '').trim()
-    const coursePrice = 497.0 // Preço aprovado: R$ 497,00 por curso
+    let coursePrice = 497.0 // Preço base aprovado: R$ 497,00 por curso
+    let couponApplied = null
+    let discountAmount = 0
+
+    // Validação opcional de cupom de desconto (ex: DONNA10)
+    const rawCoupon = (body.coupon || body.coupon_code || '').toString().trim().toUpperCase()
+    if (rawCoupon) {
+      try {
+        const foundCoupons = $app.findRecordsByFilter(
+          'coupons',
+          'code = "' + rawCoupon + '" && active = true',
+          '-created',
+          1,
+          0,
+        )
+        if (foundCoupons.length > 0) {
+          const cRec = foundCoupons[0]
+          const discType = cRec.getString('discount_type')
+          const discVal = Number(cRec.get('discount_value')) || 0
+          if (discType === 'percentage' && discVal > 0) {
+            discountAmount = Math.round(((coursePrice * discVal) / 100) * 100) / 100
+          } else if (discVal > 0) {
+            discountAmount = discVal
+          }
+          if (discountAmount > 0) {
+            coursePrice = Math.max(1, Math.round((coursePrice - discountAmount) * 100) / 100)
+            couponApplied = {
+              id: cRec.id,
+              code: rawCoupon,
+              discount_type: discType,
+              discount_value: discVal,
+              discount_amount: discountAmount,
+            }
+          }
+        }
+      } catch (errCoupon) {
+        console.warn('Erro ao validar cupom no checkout:', errCoupon)
+      }
+    }
+
     const installmentsInput = Math.max(1, Math.min(12, parseInt(body.installments || 1, 10) || 1))
 
     // Mapeamento do método para billingType do Asaas
@@ -293,6 +332,8 @@ routerAdd(
         student_name: studentName,
         student_email: studentEmail,
         installments: installmentsInput,
+        coupon_applied: couponApplied || undefined,
+        discount_amount: discountAmount > 0 ? discountAmount : undefined,
         error_detail: asaasErrorDetail || undefined,
       }),
     )
@@ -330,6 +371,8 @@ routerAdd(
       pix_qrcode_payload: pixQrCodePayload,
       pix_qrcode_image: pixQrCodeImage,
       course_title: course.getString('title'),
+      coupon_applied: couponApplied || undefined,
+      discount_amount: discountAmount > 0 ? discountAmount : undefined,
       message: 'Cobrança gerada com sucesso! Aguardando confirmação do pagamento.',
     })
   },

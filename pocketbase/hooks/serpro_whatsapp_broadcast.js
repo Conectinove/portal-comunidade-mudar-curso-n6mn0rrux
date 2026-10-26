@@ -195,7 +195,7 @@ routerAdd('POST', '/backend/v1/whatsapp/broadcast-serpro', (e) => {
 
     return e.json(200, {
       success: true,
-      sender_phone: '+556992680811',
+      sender_phone: '+5569992680811',
       profile_name: profileName || 'Donna Simpática',
       total: batchList.length,
       sent: sentCount,
@@ -208,8 +208,8 @@ routerAdd('POST', '/backend/v1/whatsapp/broadcast-serpro', (e) => {
     return e.forbiddenError('Acesso negado: apenas administradores podem disparar a divulgação.')
   }
 
-  // Alvo estrito: apenas o dono Ronaldo (+556992680811)
-  const targetPhone = '556992680811'
+  // Alvo estrito: apenas o dono Ronaldo (+5569992680811)
+  const targetPhone = '5569992680811'
   const targetUrlProduction = 'https://portal-comunidade-mudar-curso-93990.goskip.app/curso/serpro'
 
   const customMessage = (body.message || body.custom_message || '').toString().trim()

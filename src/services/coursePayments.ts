@@ -39,6 +39,7 @@ export interface CourseCheckoutPayload {
   name?: string
   email?: string
   cpf?: string
+  coupon?: string
 }
 
 export interface CourseCheckoutResponse {
@@ -60,6 +61,14 @@ export interface CourseCheckoutResponse {
   course_title?: string
   message: string
   enrollment_id?: string
+  coupon_applied?: {
+    id?: string
+    code?: string
+    discount_type?: string
+    discount_value?: number
+    discount_amount?: number
+  }
+  discount_amount?: number
 }
 
 export interface CheckPaymentStatusResponse {

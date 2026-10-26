@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T15:35:30.660Z",
+  "generatedAt": "2026-10-26T15:48:07.209Z",
   "collections": [
     {
       "name": "users",
@@ -10667,6 +10667,20 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "tone",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "Profissional",
+            "Amigável",
+            "Urgente",
+            "Empático",
+            "Consultivo",
+            "Vendas Técnicas"
+          ]
         }
       ],
       "indexes": [

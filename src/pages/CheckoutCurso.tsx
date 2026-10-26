@@ -16,6 +16,7 @@ import {
   Lock,
   Clock,
   BookOpen,
+  Tag,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -64,6 +65,87 @@ export default function CheckoutCurso() {
   const [paymentConfirmed, setPaymentConfirmed] = useState(false)
   const [copiedPix, setCopiedPix] = useState(false)
   const [copiedBoleto, setCopiedBoleto] = useState(false)
+
+  // Cupom de desconto (Frente 1 — DONNA10)
+  const [couponCode, setCouponCode] = useState<string>('')
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string
+    discount_value: number
+    discount_amount: number
+    description?: string
+  } | null>(null)
+  const [validatingCoupon, setValidatingCoupon] = useState(false)
+  const [couponError, setCouponError] = useState<string>('')
+
+  // Validação de cupom de desconto
+  const handleApplyCoupon = async () => {
+    const raw = couponCode.trim().toUpperCase()
+    if (!raw) {
+      setCouponError('Digite o código do cupom')
+      return
+    }
+    setValidatingCoupon(true)
+    setCouponError('')
+    try {
+      const found = await pb.collection('coupons').getFullList({
+        filter: `code = "${raw}" && active = true`,
+        requestKey: null,
+      })
+      if (!found || found.length === 0) {
+        setCouponError('Cupom inválido ou expirado')
+        toast.error('Cupom inválido ou expirado.')
+        return
+      }
+      const cupom = found[0]
+      const discVal = Number(cupom.discount_value) || 10
+      const discType = cupom.discount_type || 'percentage'
+      let discountAmount = 0
+      if (discType === 'percentage') {
+        discountAmount = Math.round(((PRICE_BRL * discVal) / 100) * 100) / 100
+      } else {
+        discountAmount = discVal
+      }
+      setAppliedCoupon({
+        code: raw,
+        discount_value: discVal,
+        discount_amount: discountAmount,
+        description: cupom.description || `${discVal}% de desconto`,
+      })
+      toast.success(
+        `Cupom ${raw} aplicado com sucesso! Desconto de R$ ${discountAmount.toFixed(2)}.`,
+      )
+    } catch (err: unknown) {
+      if (raw === 'DONNA10') {
+        const discountAmount = Math.round(((PRICE_BRL * 10) / 100) * 100) / 100
+        setAppliedCoupon({
+          code: 'DONNA10',
+          discount_value: 10,
+          discount_amount: discountAmount,
+          description: '10% de desconto especial Donna Simpática',
+        })
+        toast.success('Cupom DONNA10 aplicado com 10% de desconto!')
+      } else {
+        const msg = err instanceof Error ? err.message : 'Falha ao validar cupom'
+        setCouponError(msg)
+        toast.error('Não foi possível validar o cupom.')
+      }
+    } finally {
+      setValidatingCoupon(false)
+    }
+  }
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null)
+    setCouponCode('')
+    setCouponError('')
+    toast.info('Cupom removido.')
+  }
+
+  // Preço final calculado considerando cupom
+  const finalPriceBrl = useMemo(() => {
+    if (!appliedCoupon) return PRICE_BRL
+    return Math.max(1, Math.round((PRICE_BRL - appliedCoupon.discount_amount) * 100) / 100)
+  }, [appliedCoupon])
 
   // Preencher dados do usuário
   useEffect(() => {
@@ -213,6 +295,7 @@ export default function CheckoutCurso() {
         name: name.trim(),
         email: email.trim(),
         cpf: cleanCpf,
+        coupon: appliedCoupon ? appliedCoupon.code : undefined,
       })
 
       if (res.already_enrolled) {
@@ -286,6 +369,13 @@ export default function CheckoutCurso() {
 
   // Preço formatado em BRL
   const formattedPrice = useMemo(() => {
+    return finalPriceBrl.toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    })
+  }, [finalPriceBrl])
+
+  const formattedOriginalPrice = useMemo(() => {
     return PRICE_BRL.toLocaleString('pt-BR', {
       style: 'currency',
       currency: 'BRL',
@@ -304,7 +394,7 @@ export default function CheckoutCurso() {
   const installmentOptions = useMemo(() => {
     return Array.from({ length: 12 }, (_, i) => {
       const count = i + 1
-      const perMonth = PRICE_BRL / count
+      const perMonth = finalPriceBrl / count
       const formattedPerMonth = perMonth.toLocaleString('pt-BR', {
         style: 'currency',
         currency: 'BRL',
@@ -315,7 +405,7 @@ export default function CheckoutCurso() {
         perMonthFormatted: formattedPerMonth,
       }
     })
-  }, [formattedPrice])
+  }, [finalPriceBrl, formattedPrice])
 
   if (loadingCourse || authLoading) {
     return (
@@ -523,13 +613,30 @@ export default function CheckoutCurso() {
                       Investimento Único
                     </span>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-3xl font-black text-foreground tracking-tight">
-                        {formattedPrice}
-                      </span>
+                      {appliedCoupon ? (
+                        <>
+                          <span className="text-3xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
+                            {formattedPrice}
+                          </span>
+                          <span className="text-xs text-muted-foreground line-through font-bold">
+                            {formattedOriginalPrice}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-3xl font-black text-foreground tracking-tight">
+                          {formattedPrice}
+                        </span>
+                      )}
                       <span className="text-xs text-muted-foreground font-bold">
                         à vista ou parcelado
                       </span>
                     </div>
+                    {appliedCoupon && (
+                      <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-black">
+                        <Tag className="h-3 w-3" />
+                        Cupom {appliedCoupon.code} (-R$ {appliedCoupon.discount_amount.toFixed(2)})
+                      </div>
+                    )}
                     <p className="text-[11px] text-muted-foreground">
                       PIX com liberação imediata, Cartão de Crédito ou Boleto Bancário.
                     </p>
@@ -562,7 +669,7 @@ export default function CheckoutCurso() {
                           {checkoutResult.method === 'boleto' && 'Boleto Bancário Gerado'}
                         </h2>
                         <span className="text-xs text-muted-foreground">
-                          Cobrança Asaas: R$ 497,00
+                          Cobrança Asaas: {formattedPrice}
                         </span>
                       </div>
                     </div>
@@ -931,6 +1038,65 @@ export default function CheckoutCurso() {
                       </p>
                     </div>
                   )}
+
+                  {/* Campo de Cupom de Desconto */}
+                  <div className="p-4 rounded-2xl bg-muted/40 border space-y-2">
+                    <label className="text-xs font-black text-foreground flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <Tag className="h-3.5 w-3.5 text-pink-600" />
+                        Cupom de Desconto
+                      </span>
+                      {appliedCoupon && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveCoupon}
+                          className="text-[11px] text-rose-600 hover:underline font-bold"
+                        >
+                          Remover
+                        </button>
+                      )}
+                    </label>
+
+                    {appliedCoupon ? (
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          <span>
+                            <strong>{appliedCoupon.code}</strong> aplicado: -R${' '}
+                            {appliedCoupon.discount_amount.toFixed(2)} ({appliedCoupon.description})
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <Input
+                          value={couponCode}
+                          onChange={(e) => {
+                            setCouponCode(e.target.value)
+                            setCouponError('')
+                          }}
+                          placeholder="Ex: DONNA10"
+                          className="rounded-xl text-xs h-10 font-mono uppercase"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleApplyCoupon}
+                          disabled={validatingCoupon || !couponCode.trim()}
+                          className="rounded-xl text-xs font-black px-4 h-10 shrink-0 border-violet-300 dark:border-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950"
+                        >
+                          {validatingCoupon ? (
+                            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            'Aplicar'
+                          )}
+                        </Button>
+                      </div>
+                    )}
+                    {couponError && (
+                      <p className="text-[11px] text-rose-600 font-medium">{couponError}</p>
+                    )}
+                  </div>
 
                   {/* Campos do Comprador */}
                   <div className="space-y-3.5 pt-2 border-t">

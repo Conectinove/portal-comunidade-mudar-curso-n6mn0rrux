@@ -253,7 +253,7 @@ export async function fetchChatbotAnalytics(periodDays = 30): Promise<ChatbotPer
       conectado: suriActive && customWebhookConfigured,
       customWebhookConfigured,
       webhookUrl: customWebhookUrl || 'Não configurada (definir em Configurações > Suri)',
-      canal: 'WhatsApp Suri AI (556992680811)',
+      canal: 'WhatsApp Suri AI (5569992680811)',
       mensagemStatus: customWebhookConfigured
         ? 'Canal WhatsApp ativo e sincronizado com o Assistente IA'
         : 'Webhook Customizado pendente no portal da Suri (Fluxos → Webhooks)',

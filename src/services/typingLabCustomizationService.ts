@@ -113,7 +113,7 @@ export const DEFAULT_TYPING_LAB_CUSTOMIZATION: TypingLabCustomizationConfig = {
   welcome_message:
     'Bem-vindo ao Laboratório de Digitação! Posicione os dedos na linha guia e inicie sua prática diária.',
   contact_email: 'contato@mudarcurso.com.br',
-  contact_whatsapp: '556992680811',
+  contact_whatsapp: '5569992680811',
   maintenance_mode: false,
 
   // Pedagógico

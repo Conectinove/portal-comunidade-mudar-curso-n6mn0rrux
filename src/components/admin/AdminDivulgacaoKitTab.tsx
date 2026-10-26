@@ -46,7 +46,7 @@ import type { VideoTestimonialRecord } from '@/types/community'
 import { cn } from '@/lib/utils'
 
 const PRODUCTION_SERPRO_URL = 'https://portal-comunidade-mudar-curso-93990.goskip.app/curso/serpro'
-const OWNER_PHONE = '+556992680811'
+const OWNER_PHONE = '+5569992680811'
 
 interface PromoCopy {
   id: string
