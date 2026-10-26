@@ -16,6 +16,11 @@ import {
   Award,
   Loader2,
   Clock,
+  Lock,
+  ChevronRight,
+  Check,
+  ShieldCheck,
+  GraduationCap,
   X,
   ExternalLink,
 } from 'lucide-react'
@@ -203,12 +208,22 @@ export default function StudentOnboarding() {
   const watchedCount = progressData?.watched_tutorials?.length || 0
   const completedMissionsCount = progressData?.completed_missions?.length || 1
 
+  const isBolsista =
+    progressData?.enrollment_type === 'bolsa' ||
+    progressData?.enrollment_type === 'isencao' ||
+    progressData?.enrollment_type === 'cortesia' ||
+    user?.role === 'aluno_bolsista'
+
+  const courseTitle = progressData?.course_title || 'Comunidade MudarCurso'
+
   // Cálculo real de progresso (%):
   // 3 pilares: Tour guiado (1/1 = 15%), Tutoriais (0..5 = 35%), Missões (1..7 = 50%)
   const tourWeight = progressData?.guided_tour_done ? 15 : 0
   const tutorialsWeight = Math.round((watchedCount / 5) * 35)
   const missionsWeight = Math.round((completedMissionsCount / 7) * 50)
   const totalPercentage = Math.min(100, tourWeight + tutorialsWeight + missionsWeight)
+
+  const timelineSteps = progressData?.step_timeline || []
 
   const handleToggleWatchedTutorial = async (tutorialId: string) => {
     if (!user || !progressData) return
@@ -386,21 +401,60 @@ export default function StudentOnboarding() {
       </div>
 
       <div className="mx-auto max-w-5xl px-4 pt-8 sm:px-8">
-        {/* CABEÇALHO EXATO DO USUÁRIO */}
+        {/* CABEÇALHO COM DISTINÇÃO BOLSA VS PAGO E ATIVAÇÃO AUTOMÁTICA */}
         <div className="rounded-3xl border border-violet-200/60 bg-gradient-to-br from-white via-violet-50/40 to-white p-6 sm:p-10 shadow-sm dark:border-zinc-800 dark:from-zinc-900 dark:via-violet-950/20 dark:to-zinc-900 relative overflow-hidden">
           <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-violet-500/10 blur-3xl pointer-events-none" />
           <div className="relative z-10 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 text-xs font-black text-violet-700 dark:bg-violet-950/80 dark:text-violet-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              Boas-vindas ao MudarCurso
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 text-xs font-black text-violet-700 dark:bg-violet-950/80 dark:text-violet-300">
+                <Sparkles className="h-3.5 w-3.5" />
+                Boas-vindas ao MudarCurso
+              </span>
+
+              {isBolsista ? (
+                <Badge className="bg-amber-500 hover:bg-amber-600 text-white font-black text-xs px-2.5 py-0.5 rounded-full shadow-xs">
+                  🎓 Bolsa de Estudos Ativa
+                </Badge>
+              ) : (
+                <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-2.5 py-0.5 rounded-full shadow-xs">
+                  ✓ Matrícula Paga Confirmada
+                </Badge>
+              )}
+
+              {courseTitle && (
+                <span className="text-xs font-bold text-muted-foreground">• {courseTitle}</span>
+              )}
+            </div>
+
             <h2 className="mt-3 font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
               {studentName}
             </h2>
             <p className="mt-2 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed font-medium">
-              Seu próximo passo começa aqui. Organize seu perfil, explore seus cursos e prepare sua
-              rotina de estudos.
+              Sua matrícula foi ativada com sucesso! Seus primeiros passos já estão preparados para
+              acelerar seus estudos na Comunidade MudarCurso.
             </p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Button
+                asChild
+                className="bg-violet-600 hover:bg-violet-700 text-white font-black text-xs h-9 px-4 rounded-xl shadow-sm shadow-violet-500/20"
+              >
+                <a href="#timeline-etapas">
+                  <span>Começar agora</span>
+                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                </a>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                className="text-xs font-bold h-9 px-4 rounded-xl border-violet-200 dark:border-zinc-700"
+              >
+                <a href="/comunidade/sala-de-aula">
+                  <GraduationCap className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
+                  Ir direto para Sala de Aula
+                </a>
+              </Button>
+            </div>
           </div>
 
           {/* CARD DE PROGRESSO CALCULADO REAL */}
@@ -408,35 +462,140 @@ export default function StudentOnboarding() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
               <div>
                 <span className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-400">
-                  Seu progresso
+                  Seu progresso de integração
                 </span>
                 <div className="flex items-center gap-2 mt-0.5">
                   <span className="text-3xl font-black text-zinc-900 dark:text-white">
                     {totalPercentage}%
                   </span>
                   <span className="text-xs font-semibold text-muted-foreground">
-                    concluído da integração
+                    concluído da jornada inicial
                   </span>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                  Tour guiado (Concluído)
+                  Matrícula ativa (100%)
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <PlayCircle className="h-4 w-4 text-violet-500" />
-                  Tutoriais ({watchedCount}/5 assistidos)
+                  Tutoriais ({watchedCount}/5)
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Award className="h-4 w-4 text-amber-500" />
-                  Missões ({completedMissionsCount}/7 completas)
+                  Missões ({completedMissionsCount}/7)
                 </span>
               </div>
             </div>
             <Progress value={totalPercentage} className="h-3 bg-violet-100 dark:bg-zinc-800" />
           </div>
         </div>
+
+        {/* TIMELINE DE ETAPAS DO ONBOARDING (REQUISITO 1) */}
+        <section id="timeline-etapas" className="mt-10 scroll-mt-24">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
+            <div>
+              <span className="text-[11px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-400">
+                Trilha de Integração
+              </span>
+              <h3 className="text-lg font-black text-zinc-900 dark:text-white">
+                Timeline de Etapas do Onboarding
+              </h3>
+              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">
+                Progresso salvo automaticamente para retomar de onde parou.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {timelineSteps.map((step, idx) => {
+              return (
+                <div
+                  key={step.id}
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border p-4 sm:p-5 transition-all duration-200 ${
+                    step.completed
+                      ? 'border-emerald-200/80 bg-emerald-50/30 dark:border-emerald-950/40 dark:bg-emerald-950/10'
+                      : step.unlocked
+                        ? 'border-violet-200 bg-white hover:border-violet-400 dark:border-zinc-800 dark:bg-zinc-900 shadow-xs'
+                        : 'border-zinc-200/60 bg-zinc-50/50 dark:border-zinc-800/50 dark:bg-zinc-900/40 opacity-75'
+                  }`}
+                >
+                  <div className="flex items-start gap-3.5">
+                    <div
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-black text-xs transition-colors duration-200 ${
+                        step.completed
+                          ? 'bg-emerald-500 text-white'
+                          : step.unlocked
+                            ? 'bg-violet-600 text-white shadow-xs'
+                            : 'bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                      }`}
+                    >
+                      {step.completed ? (
+                        <Check className="h-4 w-4" />
+                      ) : step.unlocked ? (
+                        <span>{idx + 1}</span>
+                      ) : (
+                        <Lock className="h-4 w-4" />
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                          Etapa {idx + 1}
+                        </span>
+                        <h4 className="font-extrabold text-sm text-zinc-900 dark:text-zinc-100">
+                          {step.title}
+                        </h4>
+                        {step.completed && (
+                          <Badge className="bg-emerald-500 text-white text-[10px] font-black">
+                            ✓ Concluída
+                          </Badge>
+                        )}
+                        {!step.completed && step.unlocked && (
+                          <Badge className="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300 text-[10px] font-black">
+                            Liberada
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 font-normal leading-relaxed">
+                        {step.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 shrink-0">
+                    {step.actionUrl && (
+                      <Button
+                        size="sm"
+                        disabled={!step.unlocked}
+                        onClick={() => {
+                          if (step.actionUrl?.startsWith('#')) {
+                            const el = document.getElementById(step.actionUrl.replace('#', ''))
+                            if (el) el.scrollIntoView({ behavior: 'smooth' })
+                          } else if (step.actionUrl) {
+                            navigate(step.actionUrl)
+                          }
+                        }}
+                        className={`h-9 px-4 text-xs font-black transition-all duration-200 ${
+                          step.completed
+                            ? 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+                            : step.unlocked
+                              ? 'bg-violet-600 text-white hover:bg-violet-700 shadow-violet-500/20'
+                              : 'bg-zinc-200 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-600 cursor-not-allowed'
+                        }`}
+                      >
+                        <span>{step.actionLabel || (step.completed ? 'Rever' : 'Iniciar')}</span>
+                        <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
 
         {/* SEÇÃO: TUTORIAIS ESSENCIAIS */}
         <section id="tutoriais" className="mt-10 scroll-mt-24">

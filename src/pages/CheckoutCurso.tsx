@@ -359,6 +359,16 @@ export default function CheckoutCurso() {
                 asChild
                 className="gradient-button rounded-2xl h-11 px-6 font-black text-xs gap-2 shadow-lg"
               >
+                <Link to="/aluno/onboarding">
+                  <Sparkles className="h-4 w-4" />
+                  Começar Primeiros Passos (Onboarding)
+                </Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                className="rounded-2xl h-11 px-6 font-bold text-xs gap-2"
+              >
                 <Link to="/comunidade/sala-de-aula">
                   <GraduationCap className="h-4 w-4" />
                   Ir para a Sala de Aula

@@ -202,6 +202,60 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
           maximumFractionDigits: 2,
         })
 
+        // 5.1 Auto-ativar Onboarding do Aluno correspondente à matrícula/compra
+        try {
+          let customerUserId = ''
+          if (customerEmail) {
+            const userMatch = $app.findRecordsByFilter(
+              'users',
+              'email = "' + customerEmail.replace(/"/g, '') + '"',
+              'created',
+              1,
+              0,
+            )
+            if (userMatch.length > 0) {
+              customerUserId = userMatch[0].id
+            }
+          }
+
+          if (customerUserId) {
+            const progCol = $app.findCollectionByNameOrId('student_onboarding_progress')
+            const existingProgress = $app.findRecordsByFilter(
+              'student_onboarding_progress',
+              'user = "' + customerUserId + '"',
+              'created',
+              1,
+              0,
+            )
+
+            if (existingProgress.length > 0) {
+              const rec = existingProgress[0]
+              rec.set('course_title', productName)
+              rec.set('enrollment_type', 'pago')
+              rec.set('skipped', false)
+              $app.save(rec)
+            } else {
+              const newProg = new Record(progCol)
+              newProg.set('user', customerUserId)
+              newProg.set('course_title', productName)
+              newProg.set('enrollment_type', 'pago')
+              newProg.set('guided_tour_done', true)
+              newProg.set('watched_tutorials', JSON.stringify([]))
+              newProg.set('completed_missions', JSON.stringify(['missao-1']))
+              newProg.set('claimed_xp_missions', JSON.stringify(['missao-1']))
+              newProg.set('total_xp_earned', 100)
+              newProg.set('skipped', false)
+              newProg.set('completed', false)
+              $app.save(newProg)
+            }
+          }
+        } catch (onboardingErr) {
+          console.warn(
+            '[asaas-webhook] Erro não-bloqueante ao auto-ativar onboarding:',
+            onboardingErr,
+          )
+        }
+
         // Notificar autor do post
         if (authorId) {
           try {

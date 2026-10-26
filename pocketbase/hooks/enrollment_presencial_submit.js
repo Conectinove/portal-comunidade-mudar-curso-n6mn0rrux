@@ -769,6 +769,50 @@ routerAdd(
     contract.set('sent_whatsapp', sentWhatsApp)
     $app.save(contract)
 
+    // 10.1 Auto-ativar Onboarding do Aluno (Bolsa ou Matrícula Paga)
+    try {
+      if (studentUser && studentUser.id) {
+        const progCol = $app.findCollectionByNameOrId('student_onboarding_progress')
+        const existingProg = $app.findRecordsByFilter(
+          'student_onboarding_progress',
+          'user = "' + studentUser.id + '"',
+          'created',
+          1,
+          0,
+        )
+
+        const enrollmentType =
+          isBolsa || paymentMethod === 'GRATIS' || discountAmount >= originalPrice
+            ? 'bolsa'
+            : 'pago'
+
+        if (existingProg.length > 0) {
+          const ep = existingProg[0]
+          ep.set('course_id', course ? course.id : '')
+          ep.set('course_title', courseTitle || '')
+          ep.set('enrollment_type', enrollmentType)
+          ep.set('skipped', false)
+          $app.save(ep)
+        } else {
+          const np = new Record(progCol)
+          np.set('user', studentUser.id)
+          np.set('course_id', course ? course.id : '')
+          np.set('course_title', courseTitle || '')
+          np.set('enrollment_type', enrollmentType)
+          np.set('guided_tour_done', true)
+          np.set('watched_tutorials', JSON.stringify([]))
+          np.set('completed_missions', JSON.stringify(['missao-1']))
+          np.set('claimed_xp_missions', JSON.stringify(['missao-1']))
+          np.set('total_xp_earned', 100)
+          np.set('skipped', false)
+          np.set('completed', false)
+          $app.save(np)
+        }
+      }
+    } catch (onboardingErr) {
+      console.log('Aviso ao auto-ativar onboarding:', onboardingErr)
+    }
+
     // Lançamento automático no fluxo de caixa se for pago
     try {
       const cashFlowCol = $app.findCollectionByNameOrId('cash_flow')

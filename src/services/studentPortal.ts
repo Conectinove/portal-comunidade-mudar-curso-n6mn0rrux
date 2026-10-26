@@ -1,5 +1,19 @@
 import pb from '@/lib/pocketbase/client'
 
+export type EnrollmentType = 'pago' | 'bolsa' | 'isencao' | 'cortesia'
+
+export interface OnboardingTimelineStep {
+  id: string
+  title: string
+  description: string
+  durationMinutes?: number
+  completed: boolean
+  unlocked: boolean
+  actionUrl?: string
+  actionLabel?: string
+  icon?: string
+}
+
 export interface StudentOnboardingProgress {
   id: string
   user: string
@@ -11,6 +25,12 @@ export interface StudentOnboardingProgress {
   skipped: boolean
   completed: boolean
   completed_at?: string
+  course_id?: string
+  course_title?: string
+  enrollment_type?: EnrollmentType
+  current_step_index?: number
+  step_timeline?: OnboardingTimelineStep[]
+  last_visited_at?: string
   created?: string
   updated?: string
 }
@@ -254,7 +274,139 @@ export const DEFAULT_WIDGET_VISIBILITY: StudentWidgetVisibility = {
   widgets_order: DEFAULT_WIDGETS_ORDER,
 }
 
-// 1. Onboarding Progress API
+// Passos padrão da timeline para novos matriculados (pagos ou bolsas)
+export const DEFAULT_TIMELINE_STEPS: OnboardingTimelineStep[] = [
+  {
+    id: 'step-1-boas-vindas',
+    title: 'Boas-vindas e Ativação da Matrícula',
+    description: 'Conheça sua metodologia, liberação do acesso e visão geral da plataforma.',
+    durationMinutes: 3,
+    completed: true,
+    unlocked: true,
+    actionUrl: '#boas-vindas',
+    actionLabel: 'Rever',
+    icon: 'Sparkles',
+  },
+  {
+    id: 'step-2-perfil',
+    title: 'Configuração do Perfil e Preferências',
+    description: 'Defina seu foco profissional, objetivos e foto para networking.',
+    durationMinutes: 4,
+    completed: false,
+    unlocked: true,
+    actionUrl: '/comunidade/perfil',
+    actionLabel: 'Configurar',
+    icon: 'User',
+  },
+  {
+    id: 'step-3-tutoriais',
+    title: 'Tutoriais Essenciais & Método MUDAR',
+    description: 'Aprenda a circular pelas salas de aula, dashboard e recursos inteligentes.',
+    durationMinutes: 10,
+    completed: false,
+    unlocked: true,
+    actionUrl: '#tutoriais',
+    actionLabel: 'Começar agora',
+    icon: 'BookOpen',
+  },
+  {
+    id: 'step-4-copiloto-ia',
+    title: 'Ativação do Copiloto de IA & Donna',
+    description: 'Descubra como tirar dúvidas instantâneas e gerar resumos inteligentes.',
+    durationMinutes: 5,
+    completed: false,
+    unlocked: false,
+    actionUrl: '/comunidade/assistente',
+    actionLabel: 'Explorar IA',
+    icon: 'Bot',
+  },
+  {
+    id: 'step-5-primeira-aula',
+    title: 'Decolagem: Primeira Aula e Playbook',
+    description: 'Inicie o primeiro módulo do seu curso e coloque a mão na massa.',
+    durationMinutes: 15,
+    completed: false,
+    unlocked: false,
+    actionUrl: '/comunidade/sala-de-aula',
+    actionLabel: 'Ir para Aula',
+    icon: 'GraduationCap',
+  },
+]
+
+// 1. Onboarding Progress API com Ativação Automática por Matrícula ou Bolsa
+export async function activateStudentOnboardingForEnrollment(
+  userId: string,
+  options?: {
+    courseId?: string
+    courseTitle?: string
+    enrollmentType?: EnrollmentType
+  },
+): Promise<StudentOnboardingProgress> {
+  const enrollmentType = options?.enrollmentType || 'pago'
+  const courseId = options?.courseId || ''
+  const courseTitle = options?.courseTitle || 'Comunidade MudarCurso'
+
+  try {
+    // Verificar se já existe progresso deste usuário
+    const existing = await pb
+      .collection('student_onboarding_progress')
+      .getFirstListItem<StudentOnboardingProgress>(`user="${userId}"`)
+
+    const updated = await pb
+      .collection('student_onboarding_progress')
+      .update<StudentOnboardingProgress>(existing.id, {
+        course_id: courseId || existing.course_id,
+        course_title: courseTitle || existing.course_title,
+        enrollment_type: enrollmentType,
+        skipped: false,
+        last_visited_at: new Date().toISOString(),
+      })
+    return updated
+  } catch {
+    // Cria novo registro com primeiros passos já ativados
+    const initial: Partial<StudentOnboardingProgress> = {
+      user: userId,
+      guided_tour_done: true,
+      watched_tutorials: [],
+      completed_missions: ['missao-1'],
+      claimed_xp_missions: ['missao-1'],
+      total_xp_earned: 100,
+      skipped: false,
+      completed: false,
+      course_id: courseId,
+      course_title: courseTitle,
+      enrollment_type: enrollmentType,
+      current_step_index: 0,
+      step_timeline: DEFAULT_TIMELINE_STEPS,
+      last_visited_at: new Date().toISOString(),
+    }
+
+    try {
+      return await pb
+        .collection('student_onboarding_progress')
+        .create<StudentOnboardingProgress>(initial)
+    } catch {
+      return {
+        id: 'local-temp',
+        user: userId,
+        guided_tour_done: true,
+        watched_tutorials: [],
+        completed_missions: ['missao-1'],
+        claimed_xp_missions: ['missao-1'],
+        total_xp_earned: 100,
+        skipped: false,
+        completed: false,
+        course_id: courseId,
+        course_title: courseTitle,
+        enrollment_type: enrollmentType,
+        current_step_index: 0,
+        step_timeline: DEFAULT_TIMELINE_STEPS,
+        last_visited_at: new Date().toISOString(),
+      }
+    }
+  }
+}
+
 export async function getStudentOnboardingProgress(
   userId: string,
 ): Promise<StudentOnboardingProgress> {
@@ -262,8 +414,40 @@ export async function getStudentOnboardingProgress(
     const record = await pb
       .collection('student_onboarding_progress')
       .getFirstListItem<StudentOnboardingProgress>(`user="${userId}"`)
+
+    // Detecta se há tipo de matrícula já associado ou busca nos dados do usuário / matrículas
+    let enrollmentType: EnrollmentType = record.enrollment_type || 'pago'
+    let courseTitle = record.course_title
+    let courseId = record.course_id
+
+    // Se ainda não tem tipo de matrícula, tenta descobrir se é bolsista
+    if (!record.enrollment_type) {
+      try {
+        const userRec = await pb.collection('users').getOne(userId, { requestKey: null })
+        if (
+          userRec.is_bolsista ||
+          userRec.bolsista ||
+          userRec.role === 'aluno_bolsista' ||
+          userRec.tipo_aluno === 'bolsista'
+        ) {
+          enrollmentType = 'bolsa'
+        }
+      } catch {
+        /* ignora fallback */
+      }
+    }
+
+    const steps =
+      Array.isArray(record.step_timeline) && record.step_timeline.length > 0
+        ? record.step_timeline
+        : DEFAULT_TIMELINE_STEPS
+
     return {
       ...record,
+      course_id: courseId,
+      course_title: courseTitle,
+      enrollment_type: enrollmentType,
+      step_timeline: steps,
       watched_tutorials: Array.isArray(record.watched_tutorials) ? record.watched_tutorials : [],
       completed_missions: Array.isArray(record.completed_missions)
         ? record.completed_missions
@@ -274,7 +458,38 @@ export async function getStudentOnboardingProgress(
       total_xp_earned: record.total_xp_earned || 100,
     }
   } catch (err: unknown) {
-    // If not found, create initial state: tour done, mission 7 (Decole na sua primeira aula) done by default matching screenshots
+    // Auto-ativação imediata ao entrar pela primeira vez
+    let enrollmentType: EnrollmentType = 'pago'
+    let courseTitle = 'Comunidade MudarCurso'
+    let courseId = ''
+
+    try {
+      const userRec = await pb.collection('users').getOne(userId, { requestKey: null })
+      if (
+        userRec.is_bolsista ||
+        userRec.bolsista ||
+        userRec.role === 'aluno_bolsista' ||
+        userRec.tipo_aluno === 'bolsista'
+      ) {
+        enrollmentType = 'bolsa'
+      }
+
+      // Tenta achar matrícula ativa recente para associar o curso real
+      const matriculas = await pb.collection('presencial_matriculas').getList(1, 1, {
+        filter: `student_user = "${userId}" || student_email = "${userRec.email}"`,
+        sort: '-created',
+        requestKey: null,
+      })
+      if (matriculas.items.length > 0) {
+        const mat = matriculas.items[0]
+        if (mat.course_name) courseTitle = mat.course_name
+        if (mat.course) courseId = mat.course
+        if (mat.is_bolsista || mat.status_financeiro === 'bolsa') enrollmentType = 'bolsa'
+      }
+    } catch {
+      /* ignora erro de checagem */
+    }
+
     const initial: Partial<StudentOnboardingProgress> = {
       user: userId,
       guided_tour_done: true,
@@ -284,6 +499,12 @@ export async function getStudentOnboardingProgress(
       total_xp_earned: 100,
       skipped: false,
       completed: false,
+      course_id: courseId,
+      course_title: courseTitle,
+      enrollment_type: enrollmentType,
+      current_step_index: 0,
+      step_timeline: DEFAULT_TIMELINE_STEPS,
+      last_visited_at: new Date().toISOString(),
     }
     try {
       const created = await pb
@@ -301,6 +522,12 @@ export async function getStudentOnboardingProgress(
         total_xp_earned: 100,
         skipped: false,
         completed: false,
+        course_id: courseId,
+        course_title: courseTitle,
+        enrollment_type: enrollmentType,
+        current_step_index: 0,
+        step_timeline: DEFAULT_TIMELINE_STEPS,
+        last_visited_at: new Date().toISOString(),
       }
     }
   }
