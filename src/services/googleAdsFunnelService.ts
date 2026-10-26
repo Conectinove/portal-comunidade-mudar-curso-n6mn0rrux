@@ -25,6 +25,12 @@ export interface GoogleAdsFunnelSummary {
     conversionIdMasked: string
     hasPurchaseLabel: boolean
     hasLeadLabel: boolean
+    labels?: {
+      purchase?: string
+      lead_creative?: string
+      company_partner?: string
+      user_signup?: string
+    }
   }
   totals: {
     totalLeadsGoogleAds: number

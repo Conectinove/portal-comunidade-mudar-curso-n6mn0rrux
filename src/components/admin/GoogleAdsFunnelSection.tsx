@@ -195,9 +195,23 @@ export const GoogleAdsFunnelSection: React.FC<GoogleAdsFunnelSectionProps> = ({
                 <tr>
                   <th className="py-2.5 px-3">Campanha (utm_campaign)</th>
                   <th className="py-2.5 px-3">Origem</th>
-                  <th className="py-2.5 px-3 text-center">Leads Gerados</th>
+                  <th className="py-2.5 px-3 text-center">
+                    Leads Gerados
+                    {data?.status?.labels?.lead_creative && (
+                      <span className="block font-mono text-[9px] text-violet-600 dark:text-violet-400 font-normal">
+                        label: {data.status.labels.lead_creative}
+                      </span>
+                    )}
+                  </th>
                   <th className="py-2.5 px-3 text-center">Checkouts</th>
-                  <th className="py-2.5 px-3 text-center">Matrículas</th>
+                  <th className="py-2.5 px-3 text-center">
+                    Matrículas (Compras)
+                    {data?.status?.labels?.purchase && (
+                      <span className="block font-mono text-[9px] text-emerald-600 dark:text-emerald-400 font-normal">
+                        label: {data.status.labels.purchase}
+                      </span>
+                    )}
+                  </th>
                   <th className="py-2.5 px-3 text-right">Taxa Conv.</th>
                   <th className="py-2.5 px-3 text-right">Receita (R$)</th>
                 </tr>

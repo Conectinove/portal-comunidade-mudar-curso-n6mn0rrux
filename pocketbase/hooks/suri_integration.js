@@ -832,6 +832,35 @@ routerAdd(
       console.warn('Erro ao gravar log de whatsapp_messages:', saveLogErr)
     }
 
+    // Registrar auditoria dedicada em suri_logs (sem credenciais/token)
+    try {
+      const suriLogsCol = $app.findCollectionByNameOrId('suri_logs')
+      if (suriLogsCol) {
+        const suriLog = new Record(suriLogsCol)
+        suriLog.set('direction', 'outbound')
+        suriLog.set('event', 'send_attempt')
+        suriLog.set('channel_id', channelId || '')
+        suriLog.set('phone', cleanPhone)
+        suriLog.set('status', sendSuccess ? 'ok' : 'erro')
+        suriLog.set('status_code', lastStatusCode || (sendSuccess ? 200 : 400))
+        suriLog.set('payload_summary', String(messageText || '').slice(0, 300))
+        suriLog.set(
+          'error_message',
+          sendSuccess ? '' : String(readableErrorMessage || 'Falha no envio'),
+        )
+        suriLog.set('conversation_ref', 'wa_' + cleanPhone)
+        suriLog.set('raw_payload', {
+          endpoint: usedUrl,
+          statusCode: lastStatusCode,
+          success: sendSuccess,
+          error: readableErrorMessage || null,
+        })
+        $app.save(suriLog)
+      }
+    } catch (suriLogErr) {
+      console.warn('Erro ao gravar log em suri_logs:', suriLogErr)
+    }
+
     if (sendSuccess) {
       return e.json(200, {
         success: true,
@@ -914,6 +943,31 @@ routerAdd('POST', '/backend/v1/suri/webhook', (e) => {
     rec.set('raw_payload', rawBody)
 
     $app.save(rec)
+
+    // Auditoria dedicada em suri_logs
+    try {
+      const suriLogsCol = $app.findCollectionByNameOrId('suri_logs')
+      if (suriLogsCol) {
+        const suriLog = new Record(suriLogsCol)
+        suriLog.set('direction', 'inbound')
+        suriLog.set('event', eventType.includes('status') ? 'delivery_status' : 'message_received')
+        suriLog.set('channel_id', String(rawBody.channelId || rawBody.channel_id || ''))
+        suriLog.set('phone', senderPhone || '')
+        suriLog.set('status', 'ok')
+        suriLog.set('status_code', 200)
+        suriLog.set('payload_summary', String(messageText || `[Evento ${eventType}]`).slice(0, 300))
+        suriLog.set('conversation_ref', senderPhone ? 'wa_' + senderPhone.replace(/\D/g, '') : '')
+        // Não logar tokens nem credenciais
+        const safeBody = { ...rawBody }
+        delete safeBody.token
+        delete safeBody.authorization
+        delete safeBody.apiKey
+        suriLog.set('raw_payload', safeBody)
+        $app.save(suriLog)
+      }
+    } catch (suriInErr) {
+      console.warn('Erro ao gravar inbound em suri_logs:', suriInErr)
+    }
   } catch (saveErr) {
     console.warn('Erro ao gravar evento de webhook da Suri:', saveErr)
   }

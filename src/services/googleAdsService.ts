@@ -10,15 +10,25 @@
  */
 import { getPortalConfig } from './portalConfigService'
 
+export interface GoogleAdsLabelsConfig {
+  purchase?: string // Ex: AbCdEfGhIjKlMnOpQr (compra finalizada)
+  lead_creative?: string // lead da landing de carreiras
+  company_partner?: string // cadastro de empresa
+  user_signup?: string // cadastro de conta
+}
+
 export interface GoogleAdsConfig {
   ads_conversion_id: string // Ex: AW-123456789 ou 123456789
   enabled: boolean
-  labels?: {
-    purchase?: string // Ex: AbCdEfGhIjKlMnOpQr
-    lead_creative?: string
-    company_partner?: string
-    user_signup?: string
-  }
+  labels?: GoogleAdsLabelsConfig
+}
+
+/** Fallback dos 4 labels fixos caso o usuário não configure individualmente no painel */
+export const DEFAULT_GOOGLE_ADS_LABELS: Record<keyof GoogleAdsLabelsConfig, string> = {
+  purchase: 'MC_PURCHASE_BRL',
+  lead_creative: 'MC_LEAD_CARREIRAS',
+  company_partner: 'MC_COMPANY_B2B',
+  user_signup: 'MC_SIGNUP_ACCOUNT',
 }
 
 const SCRIPT_TAG_ID = 'google-ads-gtag-script'
@@ -26,7 +36,7 @@ const SCRIPT_TAG_ID = 'google-ads-gtag-script'
 class GoogleAdsService {
   private conversionId = ''
   private enabled = false
-  private labels: NonNullable<GoogleAdsConfig['labels']> = {}
+  private labels: NonNullable<GoogleAdsConfig['labels']> = { ...DEFAULT_GOOGLE_ADS_LABELS }
   private isLoaded = false
   private pendingEvents: Array<() => void> = []
 
@@ -48,7 +58,15 @@ class GoogleAdsService {
 
       this.conversionId = normalizedId
       this.enabled = true
-      this.labels = adsConfig.labels || {}
+      // Mescla rótulos configurados com fallback fixo
+      this.labels = {
+        purchase: adsConfig.labels?.purchase?.trim() || DEFAULT_GOOGLE_ADS_LABELS.purchase,
+        lead_creative:
+          adsConfig.labels?.lead_creative?.trim() || DEFAULT_GOOGLE_ADS_LABELS.lead_creative,
+        company_partner:
+          adsConfig.labels?.company_partner?.trim() || DEFAULT_GOOGLE_ADS_LABELS.company_partner,
+        user_signup: adsConfig.labels?.user_signup?.trim() || DEFAULT_GOOGLE_ADS_LABELS.user_signup,
+      }
 
       this.injectScript(normalizedId)
     } catch (err) {
@@ -62,10 +80,23 @@ class GoogleAdsService {
   public cleanup(): void {
     this.conversionId = ''
     this.enabled = false
+    this.labels = { ...DEFAULT_GOOGLE_ADS_LABELS }
     this.isLoaded = false
     if (typeof document !== 'undefined') {
       const script = document.getElementById(SCRIPT_TAG_ID)
       if (script) script.remove()
+    }
+  }
+
+  /**
+   * Retorna os rótulos atualmente ativos (configurados ou fallback padrão)
+   */
+  public getActiveLabels(): Record<keyof GoogleAdsLabelsConfig, string> {
+    return {
+      purchase: this.labels.purchase || DEFAULT_GOOGLE_ADS_LABELS.purchase,
+      lead_creative: this.labels.lead_creative || DEFAULT_GOOGLE_ADS_LABELS.lead_creative,
+      company_partner: this.labels.company_partner || DEFAULT_GOOGLE_ADS_LABELS.company_partner,
+      user_signup: this.labels.user_signup || DEFAULT_GOOGLE_ADS_LABELS.user_signup,
     }
   }
 
@@ -137,8 +168,8 @@ class GoogleAdsService {
       const win = window as any
       if (typeof win.gtag !== 'function') return
 
-      const label = this.labels[labelKey]?.trim() || ''
-      const sendTo = label ? `${this.conversionId}/${label}` : this.conversionId
+      const rawLabel = this.labels[labelKey]?.trim() || DEFAULT_GOOGLE_ADS_LABELS[labelKey] || ''
+      const sendTo = rawLabel ? `${this.conversionId}/${rawLabel}` : this.conversionId
 
       // Anonimização mandatória: SEM PII
       const sanitized = { ...params }
@@ -224,6 +255,7 @@ class GoogleAdsService {
     hasPurchaseLabel: boolean
     hasLeadLabel: boolean
     conversionIdMasked: string
+    labels: Record<keyof GoogleAdsLabelsConfig, string>
   }> {
     try {
       const cfg = await getPortalConfig()
@@ -238,12 +270,32 @@ class GoogleAdsService {
         conversionIdMasked = `${clean.slice(0, 5)}•••${clean.slice(-2)}`
       }
 
+      const activeLabels: Record<keyof GoogleAdsLabelsConfig, string> = {
+        purchase:
+          ads?.labels?.purchase?.trim() ||
+          this.labels?.purchase ||
+          DEFAULT_GOOGLE_ADS_LABELS.purchase,
+        lead_creative:
+          ads?.labels?.lead_creative?.trim() ||
+          this.labels?.lead_creative ||
+          DEFAULT_GOOGLE_ADS_LABELS.lead_creative,
+        company_partner:
+          ads?.labels?.company_partner?.trim() ||
+          this.labels?.company_partner ||
+          DEFAULT_GOOGLE_ADS_LABELS.company_partner,
+        user_signup:
+          ads?.labels?.user_signup?.trim() ||
+          this.labels?.user_signup ||
+          DEFAULT_GOOGLE_ADS_LABELS.user_signup,
+      }
+
       return {
         isConfigured,
         enabled,
-        hasPurchaseLabel: Boolean(ads?.labels?.purchase?.trim()),
-        hasLeadLabel: Boolean(ads?.labels?.lead_creative?.trim()),
+        hasPurchaseLabel: Boolean(activeLabels.purchase),
+        hasLeadLabel: Boolean(activeLabels.lead_creative),
         conversionIdMasked,
+        labels: activeLabels,
       }
     } catch {
       return {
@@ -252,6 +304,7 @@ class GoogleAdsService {
         hasPurchaseLabel: Boolean(this.labels?.purchase),
         hasLeadLabel: Boolean(this.labels?.lead_creative),
         conversionIdMasked: this.conversionId ? 'AW-•••' : '',
+        labels: { ...this.labels },
       }
     }
   }

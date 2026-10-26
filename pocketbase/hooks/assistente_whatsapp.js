@@ -222,6 +222,34 @@ routerAdd(
 
       const success = res.statusCode >= 200 && res.statusCode < 300
 
+      // Gravar auditoria em suri_logs
+      try {
+        const suriLogsCol = $app.findCollectionByNameOrId('suri_logs')
+        if (suriLogsCol) {
+          const sLog = new Record(suriLogsCol)
+          sLog.set('direction', 'outbound')
+          sLog.set('event', 'webhook_test')
+          sLog.set('channel_id', diagnostics.channel_identifier || '')
+          sLog.set('phone', testPhone)
+          sLog.set('status', success ? 'ok' : 'erro')
+          sLog.set('status_code', res.statusCode)
+          sLog.set('payload_summary', 'Teste de conexão: ' + testMsg.slice(0, 150))
+          sLog.set(
+            'error_message',
+            success ? '' : diagnostics.rejection_reason || 'Erro HTTP ' + res.statusCode,
+          )
+          sLog.set('conversation_ref', 'wa_' + testPhone)
+          sLog.set('raw_payload', {
+            statusCode: res.statusCode,
+            success,
+            response: resData,
+          })
+          $app.save(sLog)
+        }
+      } catch (logErr) {
+        console.warn('Erro ao gravar teste em suri_logs:', logErr)
+      }
+
       if (!success) {
         if (
           res.statusCode === 400 &&
@@ -263,6 +291,25 @@ routerAdd(
       diagnostics.rejection_reason = 'Falha ao contatar a URL do Webhook: ' + String(httpErr)
       diagnostics.recommendation =
         'Verifique a conectividade com a internet e a validade da URL do Webhook.'
+
+      // Gravar falha em suri_logs
+      try {
+        const suriLogsCol = $app.findCollectionByNameOrId('suri_logs')
+        if (suriLogsCol) {
+          const sLog = new Record(suriLogsCol)
+          sLog.set('direction', 'outbound')
+          sLog.set('event', 'webhook_test')
+          sLog.set('channel_id', diagnostics.channel_identifier || '')
+          sLog.set('phone', testPhone)
+          sLog.set('status', 'erro')
+          sLog.set('status_code', 500)
+          sLog.set('payload_summary', 'Teste de conexão falhou na requisição')
+          sLog.set('error_message', String(httpErr))
+          sLog.set('conversation_ref', 'wa_' + testPhone)
+          $app.save(sLog)
+        }
+      } catch (_) {}
+
       return e.json(200, {
         success: false,
         gate_active: isGateActive,
@@ -542,6 +589,27 @@ routerAdd('POST', '/backend/v1/assistente-whatsapp/incoming', (e) => {
       if (!sendSuccess) {
         sendError = 'HTTP ' + res.statusCode
       }
+
+      // Gravar disparo automático da resposta em suri_logs
+      try {
+        const suriLogsCol = $app.findCollectionByNameOrId('suri_logs')
+        if (suriLogsCol) {
+          const sLog = new Record(suriLogsCol)
+          sLog.set('direction', 'outbound')
+          sLog.set('event', 'send_attempt')
+          sLog.set('phone', senderPhone)
+          sLog.set('status', sendSuccess ? 'ok' : 'erro')
+          sLog.set('status_code', res.statusCode)
+          sLog.set('payload_summary', String(reply || '').slice(0, 300))
+          sLog.set('error_message', sendSuccess ? '' : 'HTTP ' + res.statusCode)
+          sLog.set('conversation_ref', 'wa_' + senderPhone)
+          sLog.set('raw_payload', {
+            statusCode: res.statusCode,
+            success: sendSuccess,
+          })
+          $app.save(sLog)
+        }
+      } catch (_) {}
     } catch (sendErr) {
       sendError = String(sendErr)
     }

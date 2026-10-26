@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T01:06:24.801Z",
+  "generatedAt": "2026-10-26T01:34:46.657Z",
   "collections": [
     {
       "name": "users",
@@ -14992,6 +14992,108 @@
         "CREATE INDEX idx_crm_logs_event ON crm_logs (event_type)",
         "CREATE INDEX idx_crm_logs_status ON crm_logs (status)",
         "CREATE INDEX idx_crm_logs_created ON crm_logs (created DESC)"
+      ]
+    },
+    {
+      "name": "suri_logs",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "create": "",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
+      },
+      "fields": [
+        {
+          "name": "direction",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["inbound", "outbound"]
+        },
+        {
+          "name": "event",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["message_received", "send_attempt", "webhook_test", "delivery_status"]
+        },
+        {
+          "name": "channel_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["ok", "erro"]
+        },
+        {
+          "name": "status_code",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "response_time_ms",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payload_summary",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conversation_ref",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "raw_payload",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_suri_logs_direction ON suri_logs (direction)",
+        "CREATE INDEX idx_suri_logs_event ON suri_logs (event)",
+        "CREATE INDEX idx_suri_logs_status ON suri_logs (status)",
+        "CREATE INDEX idx_suri_logs_created ON suri_logs (created DESC)"
       ]
     }
   ]
