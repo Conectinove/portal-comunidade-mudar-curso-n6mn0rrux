@@ -92,6 +92,7 @@ export interface PortalGlobalConfig {
   navigation: PortalNavItemConfig[]
   sections: PortalSectionVisibilityConfig[]
   logoStudio: PortalLogoStudioConfig
+  external_lms_webhook?: string
   updated_at?: string
 }
 
@@ -344,6 +345,7 @@ export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
     customImageUrl: '/logo-mudarcurso.svg',
     syncFavicon: true,
   },
+  external_lms_webhook: '',
   updated_at: new Date().toISOString(),
 }
 
@@ -497,6 +499,10 @@ export async function getPortalConfig(): Promise<PortalGlobalConfig> {
           ...DEFAULT_PORTAL_CONFIG.logoStudio,
           ...(parsed.logoStudio || {}),
         },
+        external_lms_webhook:
+          typeof parsed.external_lms_webhook === 'string'
+            ? parsed.external_lms_webhook
+            : DEFAULT_PORTAL_CONFIG.external_lms_webhook,
       }
 
       cachedPortalConfig = merged

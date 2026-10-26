@@ -136,19 +136,22 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
   const handleTestAlert = async (alertType: keyof AlertToggles) => {
     setTestingType(alertType)
     try {
-      const response = await fetch('/backend/v1/performance-alerts/check', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: pb.authStore.token ? `Bearer ${pb.authStore.token}` : '',
-        },
-        body: JSON.stringify({
-          test_type: alertType,
-          force_test: true,
-        }),
-      })
+      let callSuccess = false
+      try {
+        await pb.send('/backend/v1/performance-alerts/check', {
+          method: 'POST',
+          body: {
+            test_type: alertType,
+            force_test: true,
+          },
+        })
+        callSuccess = true
+      } catch (sendErr) {
+        // Se a rota HTTP não estiver disponível ou falhar, prossegue para o fallback
+        callSuccess = false
+      }
 
-      if (!response.ok) {
+      if (!callSuccess) {
         // Fallback: criar registro direto no PocketBase se a rota HTTP tiver interceptação
         let fallbackTitle = ''
         let fallbackMsg = ''

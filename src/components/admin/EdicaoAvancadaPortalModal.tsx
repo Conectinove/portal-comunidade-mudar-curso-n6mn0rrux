@@ -1654,14 +1654,19 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                       disabled={!config.external_lms_webhook?.trim()}
                       onClick={async () => {
                         if (!config.external_lms_webhook?.trim()) {
-                          toast.error('Informe a URL do webhook antes de testar a conexão.')
+                          toast({
+                            title: 'URL obrigatória',
+                            description: 'Informe a URL do webhook antes de testar a conexão.',
+                            variant: 'destructive',
+                          })
                           return
                         }
                         try {
-                          toast.loading('Testando envio de ping para webhook externo...', {
-                            id: 'test-lms',
+                          toast({
+                            title: 'Testando conexão',
+                            description: 'Enviando ping para o webhook da plataforma externa...',
                           })
-                          const res = await fetch(config.external_lms_webhook, {
+                          await fetch(config.external_lms_webhook, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -1671,15 +1676,17 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                             }),
                             mode: 'no-cors',
                           })
-                          toast.success(
-                            'Disparo enviado! Verifique o log de recebimento na sua plataforma externa.',
-                            { id: 'test-lms' },
-                          )
+                          toast({
+                            title: 'Disparo enviado',
+                            description:
+                              'Verifique o log de recebimento na sua plataforma externa.',
+                          })
                         } catch (err: any) {
-                          toast.error(
-                            `Falha no teste de conexão: ${err?.message || 'Erro de rede ou CORS'}`,
-                            { id: 'test-lms' },
-                          )
+                          toast({
+                            title: 'Falha no teste de conexão',
+                            description: err?.message || 'Erro de rede ou CORS.',
+                            variant: 'destructive',
+                          })
                         }
                       }}
                     >
