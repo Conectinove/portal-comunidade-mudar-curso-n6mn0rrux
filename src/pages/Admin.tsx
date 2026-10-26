@@ -78,6 +78,7 @@ import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatricula
 import { AdminSubscribersDashboard } from '@/components/admin/AdminSubscribersDashboard'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { CrmIntegrationCard } from '@/components/admin/CrmIntegrationCard'
+import { AdminCrmTab } from '@/components/admin/AdminCrmTab'
 import { AdminB2CFunnelTab } from '@/components/admin/AdminB2CFunnelTab'
 import { AdminGamificationTab } from '@/components/admin/AdminGamificationTab'
 import { AdminChatbotReportTab } from '@/components/admin/AdminChatbotReportTab'
@@ -1172,6 +1173,16 @@ export default function Admin() {
             Funil de Vendas B2C
           </TabsTrigger>
           <TabsTrigger
+            value="crm"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-emerald-600/20 via-teal-600/20 to-violet-600/20 text-emerald-800 dark:text-emerald-300 data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600 data-[state=active]:text-white shadow-xs"
+          >
+            <Target className="h-3.5 w-3.5 text-emerald-600" />
+            CRM & Pipeline
+            <Badge className="bg-emerald-500 text-white font-black text-[9px] px-1 py-0 uppercase">
+              Novo
+            </Badge>
+          </TabsTrigger>
+          <TabsTrigger
             value="crm-integracoes"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/15 to-indigo-600/15 text-violet-700 dark:text-violet-300 data-[state=active]:from-violet-600 data-[state=active]:to-indigo-600 data-[state=active]:text-white shadow-xs"
           >
@@ -1368,6 +1379,11 @@ export default function Admin() {
         {/* TAB: FUNIL DE VENDAS B2C DEDICADO */}
         <TabsContent value="funil-b2c" className="space-y-4">
           <AdminB2CFunnelTab />
+        </TabsContent>
+
+        {/* TAB: CRM OPERACIONAL & PIPELINE DE VENDAS */}
+        <TabsContent value="crm" className="space-y-4">
+          <AdminCrmTab />
         </TabsContent>
 
         {/* TAB: INTEGRAÇÃO CRM EXTERNO */}

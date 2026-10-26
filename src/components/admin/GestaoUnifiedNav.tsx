@@ -102,12 +102,21 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
   },
   {
     id: 'consultor-crm',
+    label: 'CRM & Pipeline Comercial',
+    category: 'visao-geral',
+    icon: Target,
+    isDirectLink: '/comunidade/admin?tab=crm',
+    badgeColor: 'emerald',
+    description: 'Pipeline de leads, atendimento WhatsApp Donna, registro de contatos e conversão',
+  },
+  {
+    id: 'painel-consultor',
     label: 'Painel do Consultor',
     category: 'visao-geral',
     icon: Briefcase,
     isDirectLink: '/consultor',
     badgeColor: 'violet',
-    description: 'Pipeline comercial kanban, metas individuais e comissões do vendedor',
+    description: 'Metas individuais e comissões do vendedor',
   },
   {
     id: 'dashboard-conversao',

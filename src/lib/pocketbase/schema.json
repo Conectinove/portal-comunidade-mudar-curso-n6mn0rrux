@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T15:48:07.209Z",
+  "generatedAt": "2026-10-26T16:57:09.203Z",
   "collections": [
     {
       "name": "users",
@@ -10681,6 +10681,36 @@
             "Consultivo",
             "Vendas Técnicas"
           ]
+        },
+        {
+          "name": "score",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "score_tier",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "funnel_stage",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_contact_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "history",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

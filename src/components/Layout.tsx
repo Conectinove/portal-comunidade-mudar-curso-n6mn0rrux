@@ -83,41 +83,97 @@ import { trackNavigationClick } from '@/services/portalAnalyticsService'
 import { getStoredMenuLayout, type MenuLayoutPreference } from '@/services/portfolio'
 import { usePortalConfig } from '@/hooks/usePortalConfig'
 
-type NavItem = {
+export type AccessTier = 'comum' | 'premium' | 'professor' | 'vendedor' | 'master'
+
+export interface NavItem {
   label: string
   path: string
   icon: React.ComponentType<{ className?: string }>
   exact?: boolean
   external?: boolean
+  tier: AccessTier
+  badge?: string
 }
 
-const navItems: NavItem[] = [
-  { label: 'Sala do Aluno', path: '/aluno', icon: GraduationCap },
-  { label: 'Playbook', path: '/aluno/playbook', icon: BookOpen },
-  { label: 'Primeiros Passos', path: '/aluno/onboarding', icon: Sparkles },
-  { label: 'Central do Aluno', path: '/dashboard', icon: LayoutDashboard },
-  { label: 'Comunidade', path: '/comunidade', icon: Home, exact: true },
-  { label: 'Matrículas', path: '/gestao?tab=matriculas', icon: GraduationCap },
-  { label: 'Gestão', path: '/gestao', icon: Sparkles },
-  { label: 'Sala de Aula', path: '/comunidade/sala-de-aula', icon: GraduationCap },
-  { label: 'Simulado & Quiz', path: '/comunidade/simulado', icon: Zap },
-  { label: 'Metas', path: '/comunidade/metas', icon: Target },
-  { label: 'Séries', path: '/series', icon: Layers },
-  { label: 'Carreiras Criativas', path: '/carreiras-criativas', icon: Sparkles },
-  { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
-  { label: 'Certificados', path: '/comunidade/certificados', icon: Award },
-  { label: 'Materiais', path: '/comunidade/materiais', icon: FileDown },
-  { label: 'Carreiras (114)', path: '/comunidade/carreiras', icon: Briefcase },
-  { label: 'Calendário', path: '/comunidade/calendario', icon: CalendarDays },
-  { label: 'Indicações', path: '/comunidade/indicacoes', icon: UserPlus },
-  { label: 'Fórum', path: '/comunidade/forum', icon: MessageSquare },
-  { label: 'Webinars', path: '/comunidade/webinars', icon: Video },
-  { label: 'Gamificação', path: '/comunidade/gamificacao', icon: Trophy },
-  { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
-  { label: 'Grupos', path: '/comunidade/grupos', icon: UsersRound },
-  { label: 'Ranking & Recordes', path: '/comunidade/ranking', icon: Trophy },
-  { label: 'Duelo de XP', path: '/comunidade/membros?aba=duelos', icon: Swords },
-  { label: 'Recompensas', path: '/comunidade/recompensas', icon: Gift },
+export interface NavGroupSection {
+  tier: AccessTier
+  title: string
+  items: NavItem[]
+}
+
+// Ordem estrita por classificação solicitada pelo usuário:
+// 1) Comum a todos visitantes; 2) Alunos Premium; 3) Professores; 4) Vendedor; 5) Master
+const ALL_NAV_ITEMS: NavItem[] = [
+  // 1. COMUM A TODOS VISITANTES
+  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, tier: 'comum' },
+  { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText, tier: 'comum' },
+  { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays, tier: 'comum' },
+  { label: 'Catálogo', path: '/catalogo', icon: BookOpen, tier: 'comum' },
+  { label: 'Grupos de Estudo', path: '/comunidade/grupos', icon: UsersRound, tier: 'comum' },
+  { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy, tier: 'comum' },
+  { label: 'Recompensas', path: '/comunidade/recompensas', icon: Gift, tier: 'comum' },
+  { label: 'Donna Assistente', path: '/comunidade/assistente', icon: Sparkles, tier: 'comum' },
+  { label: 'Carreiras', path: '/comunidade/carreiras', icon: Briefcase, tier: 'comum' },
+
+  // 2. ALUNOS PREMIUM
+  { label: 'Sala do Aluno', path: '/aluno', icon: GraduationCap, tier: 'premium', badge: 'VIP' },
+  { label: 'Meus Cursos', path: '/comunidade/sala-de-aula', icon: GraduationCap, tier: 'premium' },
+  { label: 'Playbook MUDAR', path: '/aluno/playbook', icon: BookOpen, tier: 'premium' },
+  { label: 'Certificados', path: '/comunidade/certificados', icon: Award, tier: 'premium' },
+  { label: 'Assinatura SERPRÓ', path: '/matricula/serpro', icon: CreditCard, tier: 'premium' },
+
+  // 3. PROFESSORES
+  { label: 'Gestão de Turmas', path: '/gestao?tab=turmas', icon: BookOpen, tier: 'professor' },
+  { label: 'Painel do Professor', path: '/gestao?tab=painel', icon: Sparkles, tier: 'professor' },
+  { label: 'Quiz & Simulados', path: '/gestao?tab=quizzes', icon: Zap, tier: 'professor' },
+  { label: 'Materiais de Apoio', path: '/gestao?tab=materiais', icon: FileDown, tier: 'professor' },
+  {
+    label: 'MagicAuthor',
+    path: '/gestao?tab=magic-author',
+    icon: Sparkles,
+    tier: 'professor',
+    badge: 'IA',
+  },
+
+  // 4. VENDEDOR
+  {
+    label: 'CRM & Leads',
+    path: '/comunidade/admin?tab=crm',
+    icon: Target,
+    tier: 'vendedor',
+    badge: 'Novo',
+  },
+  {
+    label: 'Kit de Divulgação',
+    path: '/comunidade/admin?tab=divulgacao',
+    icon: Sparkles,
+    tier: 'vendedor',
+  },
+  { label: 'Portal de Vendas', path: '/gestao?tab=portal-vendas', icon: Store, tier: 'vendedor' },
+  { label: 'Painel do Consultor', path: '/consultor', icon: Briefcase, tier: 'vendedor' },
+
+  // 5. MASTER
+  {
+    label: 'Painel Master',
+    path: '/comunidade/admin?tab=dashboard',
+    icon: ShieldCheck,
+    tier: 'master',
+    badge: 'Master',
+  },
+  {
+    label: 'Marketing & SEO',
+    path: '/comunidade/admin?tab=marketing-seo',
+    icon: Rocket,
+    tier: 'master',
+  },
+  {
+    label: 'Métricas & KPIs',
+    path: '/comunidade/admin?tab=metricas-engajamento',
+    icon: TrendingUp,
+    tier: 'master',
+  },
+  { label: 'Notificações', path: '/comunidade/admin?tab=notificacoes', icon: Bell, tier: 'master' },
+  { label: 'Configurações', path: '/comunidade/configuracoes', icon: Settings, tier: 'master' },
 ]
 
 const mobileItems = [
@@ -125,7 +181,7 @@ const mobileItems = [
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
   { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
-  { label: 'Donna Simpática', path: '/comunidade/assistente', icon: Sparkles },
+  { label: 'Donna', path: '/comunidade/assistente', icon: Sparkles },
 ]
 
 function matchesPath(pathname: string, path: string, exact?: boolean) {

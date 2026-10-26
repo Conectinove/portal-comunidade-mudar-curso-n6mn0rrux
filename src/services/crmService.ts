@@ -1,5 +1,13 @@
 import pb from '@/lib/pocketbase/client'
 
+export interface CrmLeadHistoryItem {
+  id: string
+  at: string
+  tipo: 'criado' | 'contato' | 'mudanca_status' | 'nota' | 'conversao'
+  descricao: string
+  autor?: string
+}
+
 export interface CrmLead {
   id: string
   nome: string
@@ -15,6 +23,12 @@ export interface CrmLead {
   notas?: string
   proximo_contato?: string
   tentativas_ligacao?: number
+  tone?: string
+  score?: number
+  score_tier?: string
+  funnel_stage?: 'novo' | 'em_contato' | 'proposta' | 'fechado_ganho' | 'perdido'
+  last_contact_at?: string
+  history?: CrmLeadHistoryItem[]
   created?: string
   updated?: string
 }
