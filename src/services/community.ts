@@ -698,9 +698,11 @@ export async function createPost(
   if (extra?.twitter_description) data.append('twitter_description', extra.twitter_description)
   if (extra?.twitter_image) data.append('twitter_image', extra.twitter_image)
   if (extra?.pin_to_top !== undefined) data.append('pin_to_top', String(extra.pin_to_top))
-  if (extra?.blocks) data.append('blocks', JSON.stringify(extra.blocks))
-  if (image) data.append('image', image)
-  const created = await pb
+  if (extra?.blocks) {
+    data.append('blocks', JSON.stringify(extra.blocks))
+    data.append('content_blocks', JSON.stringify(extra.blocks))
+  }
+  if (image) data.append('image', image)  const created = await pb
     .collection<PostRecord>('posts')
     .create(data, { expand: 'author,certificate,duel_friend,community' })
 

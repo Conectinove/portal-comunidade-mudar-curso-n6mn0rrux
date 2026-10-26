@@ -282,7 +282,7 @@ export function InteractiveBlockPicker({
       })
     }
 
-    // 6. Bloco de Imagem
+    // 6. Blocos de Conteúdo Didático & Editorial (Texto, Estrutura, Mídias, CTA, Divisores)
     if (selectedCategory === 'todos' || selectedCategory === 'imagem') {
       list.unshift({
         kind: 'form' as any,
@@ -291,6 +291,53 @@ export function InteractiveBlockPicker({
         subtitle: 'Faça upload do computador ou cole uma URL externa para ilustrar sua publicação.',
         badge: 'Imagem',
       })
+    }
+
+    if (selectedCategory === 'todos') {
+      list.unshift(
+        {
+          kind: 'form' as any,
+          id: 'block-tpl-paragraph',
+          title: '¶ Parágrafo de Texto',
+          subtitle: 'Bloco de texto corrido explicativo com tipografia formatada.',
+          badge: 'Texto',
+        },
+        {
+          kind: 'form' as any,
+          id: 'block-tpl-heading',
+          title: '🔤 Subtítulo / Seção H2-H3',
+          subtitle: 'Divisor de tópicos para hierarquizar a leitura do artigo.',
+          badge: 'Texto',
+        },
+        {
+          kind: 'form' as any,
+          id: 'block-tpl-quote',
+          title: '💬 Citação em Destaque',
+          subtitle: 'Frase de impacto com linha lateral e menção ao autor.',
+          badge: 'Texto',
+        },
+        {
+          kind: 'form' as any,
+          id: 'block-tpl-list',
+          title: '📋 Lista de Itens Práticos',
+          subtitle: 'Lista com marcadores ou passos didáticos sequenciais.',
+          badge: 'Estrutura',
+        },
+        {
+          kind: 'form' as any,
+          id: 'block-tpl-cta',
+          title: '⚡ Chamada para Ação (CTA)',
+          subtitle: 'Card colorido com botão clicável para matrícula ou evento.',
+          badge: 'CTA',
+        },
+        {
+          kind: 'form' as any,
+          id: 'block-tpl-divider',
+          title: '➖ Divisor de Conteúdo',
+          subtitle: 'Linha sutil para separar seções do conteúdo.',
+          badge: 'Divisor',
+        },
+      )
     }
 
     if (!term) return list
@@ -866,8 +913,59 @@ export function InteractiveBlockPicker({
                 type="button"
                 size="sm"
                 onClick={() => {
-                  if ((item as any).id === 'block-image-action') {
+                  const itemId = (item as any).id
+                  if (itemId === 'block-image-action') {
                     setShowImageInserter(true)
+                  } else if (itemId === 'block-tpl-paragraph') {
+                    onInsertBlock({
+                      id: `blk-${Date.now()}`,
+                      type: 'paragraph',
+                      content: 'Insira o parágrafo explicativo da publicação...',
+                    })
+                    toast.success('Parágrafo inserido!')
+                  } else if (itemId === 'block-tpl-heading') {
+                    onInsertBlock({
+                      id: `blk-${Date.now()}`,
+                      type: 'heading',
+                      title: 'Subtítulo da Seção',
+                      content: 'Subtítulo da Seção',
+                    })
+                    toast.success('Subtítulo inserido!')
+                  } else if (itemId === 'block-tpl-quote') {
+                    onInsertBlock({
+                      id: `blk-${Date.now()}`,
+                      type: 'quote',
+                      content: 'O conhecimento transforma quando colocado em prática diária.',
+                      caption: 'Método MudarCurso',
+                    })
+                    toast.success('Citação inserida!')
+                  } else if (itemId === 'block-tpl-list') {
+                    onInsertBlock({
+                      id: `blk-${Date.now()}`,
+                      type: 'list',
+                      items: [
+                        'Passo 1: Fundamento',
+                        'Passo 2: Prática guiada',
+                        'Passo 3: Aplicação',
+                      ],
+                    })
+                    toast.success('Lista inserida!')
+                  } else if (itemId === 'block-tpl-cta') {
+                    onInsertBlock({
+                      id: `blk-${Date.now()}`,
+                      type: 'cta',
+                      title: 'Acesse o conteúdo completo',
+                      content: 'Dê o próximo passo na sua formação com mentoria.',
+                      buttonText: 'Acessar agora',
+                      buttonUrl: 'https://mudarcurso.com.br',
+                    })
+                    toast.success('CTA inserido!')
+                  } else if (itemId === 'block-tpl-divider') {
+                    onInsertBlock({
+                      id: `blk-${Date.now()}`,
+                      type: 'divider',
+                    })
+                    toast.success('Divisor inserido!')
                   } else if (item.kind === 'quiz') handleInsertQuiz(item.data)
                   else if (item.kind === 'course') handleInsertCourse(item.data)
                   else if (item.kind === 'nps') handleInsertNps(item.data)

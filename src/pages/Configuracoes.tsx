@@ -32,6 +32,8 @@ import { MemberAvatar } from '@/components/community/CommunityUI'
 import { SuriIntegrationSettingsPanel } from '@/components/admin/SuriIntegrationSettingsPanel'
 import { AdminAssistenteWhatsAppSection } from '@/components/admin/AdminAssistenteWhatsAppSection'
 import { EdicaoAvancadaPortalModal } from '@/components/admin/EdicaoAvancadaPortalModal'
+import { AdvancedIntegrationsGroupSection } from '@/components/admin/AdvancedIntegrationsGroupSection'
+import { canAccessAdvancedEdition } from '@/lib/roles'
 import { EdicaoAvancadaCentralModal } from '@/components/central/EdicaoAvancadaCentralModal'
 import { EdicaoAvancadaPlaybookModal } from '@/components/classroom/EdicaoAvancadaPlaybookModal'
 import { EdicaoAvancadaMagicAuthorModal } from '@/components/classroom/EdicaoAvancadaMagicAuthorModal'
@@ -1352,29 +1354,31 @@ export default function Configuracoes() {
             </div>
           )}
 
-          {(user?.role === 'admin_master' || user?.role === 'admin') && (
+          {/* Seção Única de Edição Avançada: Analytics, Ads, CRM, E-mail, Asaas e Suri (Exclusivo Admin Master) */}
+          {canAccessAdvancedEdition(user) && (
+            <div id="edicao-avancada-integracoes" className="settings-wide">
+              <AdvancedIntegrationsGroupSection />
+            </div>
+          )}
+
+          {canAccessAdvancedEdition(user) && (
             <Surface
-              id="suri-whatsapp"
+              id="assistente-whatsapp-avancado"
               className="settings-card settings-wide border-violet-500/30"
             >
               <div className="settings-title">
                 <PlugZap className="text-violet-600" />
                 <div>
                   <h2 className="flex items-center gap-2">
-                    WhatsApp via Suri (Integração Oficial)
+                    Assistente IA no WhatsApp (Automação de Diálogos)
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
                       Admin Master
                     </span>
                   </h2>
-                  <p>
-                    Painel de integração WhatsApp via Webhook Customizado da Suri AI e webhook
-                    bidirecional.
-                  </p>
+                  <p>Controle de rotas inteligentes de atendimento automatizado via IA.</p>
                 </div>
               </div>
-              <div className="pt-3 space-y-6">
-                <SuriIntegrationSettingsPanel />
-                {/* Seção Assistente IA no WhatsApp (Frente 3) */}
+              <div className="pt-3">
                 <AdminAssistenteWhatsAppSection />
               </div>
             </Surface>

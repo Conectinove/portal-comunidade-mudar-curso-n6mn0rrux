@@ -18,11 +18,18 @@ import {
   listFeedNews,
   upvoteFeedNews,
   triggerAiNewsRefresh,
+  setFeedNewsApproval,
+  setFeedNewsVisibility,
+  setFeedNewsPinned,
+  deleteFeedNews,
   type FeedNewsRecord,
   type FeedNewsCategory,
 } from '@/services/feedNewsService'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/contexts/AuthContext'
+import { canAccessAdvancedEdition } from '@/lib/roles'
+import { Pin, Eye, EyeOff, Trash2, CheckCircle } from 'lucide-react'
 
 const CATEGORIES: Array<'Todas' | FeedNewsCategory> = [
   'Todas',
@@ -53,6 +60,10 @@ export function FeedNewsSection({
   const [upvotedIds, setUpvotedIds] = useState<Record<string, boolean>>({})
   const [selectedNews, setSelectedNews] = useState<FeedNewsRecord | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [curationFilter, setCurationFilter] = useState<'all' | 'pending' | 'hidden'>('all')
+
+  const { user } = useAuth()
+  const isMaster = canAccessAdvancedEdition(user)
 
   const loadNews = async () => {
     try {
@@ -60,7 +71,9 @@ export function FeedNewsSection({
         category: selectedCategory === 'Todas' ? undefined : selectedCategory,
         search: searchQuery || undefined,
       })
-      setNewsList(res.items)
+      // Para usuários normais, oculta as marcadas como hidden
+      const items = isMaster ? res.items : res.items.filter((it) => !it.hidden)
+      setNewsList(items)
 
       // Se lista estiver vazia pela primeira vez, dispara uma geração por IA automática
       if (res.items.length === 0 && selectedCategory === 'Todas' && !searchQuery) {
@@ -157,6 +170,60 @@ export function FeedNewsSection({
     return `há ${diffDays} dias`
   }
 
+  // Ações de Curadoria Exclusivas Admin Master
+  const handleTogglePin = async (item: FeedNewsRecord, e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    try {
+      const nextPinned = !item.pinned
+      await setFeedNewsPinned(item.id, nextPinned)
+      setNewsList((curr) => curr.map((n) => (n.id === item.id ? { ...n, pinned: nextPinned } : n)))
+      toast.success(nextPinned ? 'Notícia fixada no topo!' : 'Notícia desafixada!')
+    } catch {
+      toast.error('Erro ao atualizar fixação.')
+    }
+  }
+
+  const handleToggleVisibility = async (item: FeedNewsRecord, e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    try {
+      const nextHidden = !item.hidden
+      await setFeedNewsVisibility(item.id, nextHidden)
+      setNewsList((curr) => curr.map((n) => (n.id === item.id ? { ...n, hidden: nextHidden } : n)))
+      toast.success(nextHidden ? 'Notícia ocultada do Feed!' : 'Notícia agora visível no Feed!')
+    } catch {
+      toast.error('Erro ao alternar visibilidade.')
+    }
+  }
+
+  const handleToggleApproval = async (item: FeedNewsRecord, e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    try {
+      const nextApproved = !item.approved
+      await setFeedNewsApproval(item.id, nextApproved)
+      setNewsList((curr) =>
+        curr.map((n) => (n.id === item.id ? { ...n, approved: nextApproved } : n)),
+      )
+      toast.success(
+        nextApproved ? 'Notícia aprovada pela curadoria!' : 'Notícia marcada como pendente!',
+      )
+    } catch {
+      toast.error('Erro ao aprovar notícia.')
+    }
+  }
+
+  const handleDelete = async (item: FeedNewsRecord, e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    if (!window.confirm(`Excluir a notícia "${item.title}" definitivamente?`)) return
+    try {
+      await deleteFeedNews(item.id)
+      setNewsList((curr) => curr.filter((n) => n.id !== item.id))
+      if (selectedNews?.id === item.id) setSelectedNews(null)
+      toast.success('Notícia excluída com sucesso!')
+    } catch {
+      toast.error('Erro ao excluir notícia.')
+    }
+  }
+
   return (
     <div className="space-y-4">
       {/* Banner de Apresentação das Notícias de Carreiras & IA */}
@@ -202,6 +269,41 @@ export function FeedNewsSection({
 
       {/* Barra de Filtros: Categorias em Chips + Busca */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 rounded-2xl border border-violet-100/90 bg-card p-2.5 shadow-2xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
+        {/* Painel de Curadoria Exclusivo Admin Master (se aplicável) */}
+        {isMaster && (
+          <div className="w-full flex items-center justify-between pb-2 mb-2 border-b border-violet-100/80 dark:border-white/5">
+            <span className="text-[11px] font-black uppercase text-violet-600 dark:text-violet-400 flex items-center gap-1">
+              <Sparkles className="h-3 w-3" /> Painel de Curadoria Admin Master
+            </span>
+            <div className="flex items-center gap-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setCurationFilter('all')}
+                className={cn(
+                  'px-2 py-0.5 rounded-full font-bold text-[10px] transition',
+                  curationFilter === 'all'
+                    ? 'bg-violet-600 text-white'
+                    : 'bg-muted/60 text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Todas ({newsList.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurationFilter('hidden')}
+                className={cn(
+                  'px-2 py-0.5 rounded-full font-bold text-[10px] transition',
+                  curationFilter === 'hidden'
+                    ? 'bg-amber-600 text-white'
+                    : 'bg-muted/60 text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Ocultas ({newsList.filter((n) => n.hidden).length})
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Chips de Categorias */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none text-xs font-bold">
           {CATEGORIES.map((cat) => (
@@ -382,10 +484,20 @@ export function FeedNewsSection({
                       <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[#7C3AED] dark:bg-violet-950 dark:text-violet-300">
                         {item.category}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-1.5 py-0.2 text-[9px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-pink-500 to-violet-600 px-2 py-0.5 text-[9px] font-black text-white shadow-xs">
                         <Sparkles className="h-2.5 w-2.5" />
-                        IA
+                        Gerado por IA
                       </span>
+                      {item.pinned && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[9px] font-black text-white shadow-xs">
+                          <Pin className="h-2.5 w-2.5 fill-current" /> Fixado
+                        </span>
+                      )}
+                      {item.hidden && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/80 px-2 py-0.5 text-[9px] font-black text-white shadow-xs">
+                          <EyeOff className="h-2.5 w-2.5" /> Oculta
+                        </span>
+                      )}
                       <span className="text-muted-foreground font-semibold">
                         {formatRelativeTime(item.published_at)}
                       </span>
@@ -431,14 +543,74 @@ export function FeedNewsSection({
                     Ler matéria completa <ChevronRight className="h-3 w-3" />
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={(e) => handleShare(item, e)}
-                    className="text-muted-foreground hover:text-foreground font-bold flex items-center gap-1 transition"
-                  >
-                    <Share2 className="h-3 w-3" />
-                    <span>Compartilhar</span>
-                  </button>
+                  {/* Curadoria Admin Master: aprovar, ocultar, fixar, excluir */}
+                  {isMaster ? (
+                    <div
+                      className="flex items-center gap-1 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => handleTogglePin(item, e)}
+                        title={item.pinned ? 'Desafixar notícia' : 'Fixar notícia no topo'}
+                        className={cn(
+                          'p-1.5 rounded-lg border text-xs font-bold transition',
+                          item.pinned
+                            ? 'bg-amber-100 border-amber-300 text-amber-700 dark:bg-amber-950 dark:border-amber-700'
+                            : 'bg-muted/40 border-muted text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <Pin className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleVisibility(item, e)}
+                        title={item.hidden ? 'Tornar visível' : 'Ocultar notícia'}
+                        className={cn(
+                          'p-1.5 rounded-lg border text-xs font-bold transition',
+                          item.hidden
+                            ? 'bg-rose-100 border-rose-300 text-rose-700 dark:bg-rose-950 dark:border-rose-700'
+                            : 'bg-muted/40 border-muted text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {item.hidden ? (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleApproval(item, e)}
+                        title={item.approved ? 'Remover aprovação' : 'Aprovar notícia'}
+                        className={cn(
+                          'p-1.5 rounded-lg border text-xs font-bold transition',
+                          item.approved
+                            ? 'bg-emerald-100 border-emerald-300 text-emerald-700 dark:bg-emerald-950 dark:border-emerald-700'
+                            : 'bg-muted/40 border-muted text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <CheckCircle className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDelete(item, e)}
+                        title="Excluir notícia"
+                        className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/40 text-xs font-bold transition"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => handleShare(item, e)}
+                      className="text-muted-foreground hover:text-foreground font-bold flex items-center gap-1 transition"
+                    >
+                      <Share2 className="h-3 w-3" />
+                      <span>Compartilhar</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )

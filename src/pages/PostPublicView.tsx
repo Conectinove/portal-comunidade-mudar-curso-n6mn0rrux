@@ -224,7 +224,11 @@ export default function PostPublicView() {
   })
   const layout = post.layout || 'editorial'
   const blocks: PostBlockItem[] =
-    Array.isArray(post.blocks) && post.blocks.length > 0 ? post.blocks : []
+    Array.isArray(post.content_blocks) && post.content_blocks.length > 0
+      ? (post.content_blocks as PostBlockItem[])
+      : Array.isArray(post.blocks) && post.blocks.length > 0
+        ? post.blocks
+        : []
   const embeds: PostEmbedItem[] = Array.isArray(post.embeds) ? post.embeds : []
 
   // Componente que renderiza um bloco individual

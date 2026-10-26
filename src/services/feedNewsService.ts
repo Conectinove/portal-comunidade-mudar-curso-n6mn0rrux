@@ -19,6 +19,8 @@ export interface FeedNewsRecord {
   reading_time_minutes?: number
   upvotes_count?: number
   pinned?: boolean
+  hidden?: boolean
+  approved?: boolean
   published_at?: string
   created: string
   updated: string
@@ -110,4 +112,24 @@ export async function triggerAiNewsRefresh(count = 3): Promise<{
     console.warn('[feedNewsService] triggerAiNewsRefresh failed:', errorDetail)
     throw new Error(errorDetail)
   }
+}
+
+/** Curadoria Admin Master: aprovar ou desaprovar notícia */
+export async function setFeedNewsApproval(id: string, approved: boolean): Promise<FeedNewsRecord> {
+  return pb.collection('feed_news').update<FeedNewsRecord>(id, { approved })
+}
+
+/** Curadoria Admin Master: ocultar ou exibir notícia */
+export async function setFeedNewsVisibility(id: string, hidden: boolean): Promise<FeedNewsRecord> {
+  return pb.collection('feed_news').update<FeedNewsRecord>(id, { hidden })
+}
+
+/** Curadoria Admin Master: fixar ou desafixar no topo */
+export async function setFeedNewsPinned(id: string, pinned: boolean): Promise<FeedNewsRecord> {
+  return pb.collection('feed_news').update<FeedNewsRecord>(id, { pinned })
+}
+
+/** Curadoria Admin Master: excluir notícia definitivamente */
+export async function deleteFeedNews(id: string): Promise<boolean> {
+  return pb.collection('feed_news').delete(id)
 }

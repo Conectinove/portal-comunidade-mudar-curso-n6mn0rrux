@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T07:54:31.862Z",
+  "generatedAt": "2026-10-26T08:37:32.680Z",
   "collections": [
     {
       "name": "users",
@@ -1560,6 +1560,18 @@
         {
           "name": "professor_ia",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lesson_structure",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content_blocks",
+          "type": "json",
           "required": false,
           "system": false
         }
@@ -3168,6 +3180,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "lesson_structure",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

@@ -1040,10 +1040,15 @@ export function RedditPostCard({
           </div>
         )}
 
-        {/* Blocos Interativos Incorporados no Post (Enquetes, NPS, Cursos, Indicação, Iframes) */}
-        {Array.isArray(post.blocks) && post.blocks.length > 0 && (
+        {/* Blocos Interativos Incorporados no Post (Enquetes, NPS, Cursos, Indicação, Iframes ou content_blocks) */}
+        {((Array.isArray(post.content_blocks) && post.content_blocks.length > 0) ||
+          (Array.isArray(post.blocks) && post.blocks.length > 0)) && (
           <div className="mt-3 space-y-3">
-            {post.blocks.map((block: PostBlockItem) => (
+            {(
+              (post.content_blocks && post.content_blocks.length > 0
+                ? post.content_blocks
+                : post.blocks) as PostBlockItem[]
+            ).map((block: PostBlockItem) => (
               <InteractiveBlockRenderer
                 key={block.id}
                 block={block}
