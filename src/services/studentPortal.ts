@@ -424,12 +424,7 @@ export async function getStudentOnboardingProgress(
     if (!record.enrollment_type) {
       try {
         const userRec = await pb.collection('users').getOne(userId, { requestKey: null })
-        if (
-          userRec.is_bolsista ||
-          userRec.bolsista ||
-          userRec.role === 'aluno_bolsista' ||
-          userRec.tipo_aluno === 'bolsista'
-        ) {
+        if (userRec.is_bolsista || userRec.bolsista || userRec.tipo_aluno === 'bolsista') {
           enrollmentType = 'bolsa'
         }
       } catch {
@@ -465,12 +460,7 @@ export async function getStudentOnboardingProgress(
 
     try {
       const userRec = await pb.collection('users').getOne(userId, { requestKey: null })
-      if (
-        userRec.is_bolsista ||
-        userRec.bolsista ||
-        userRec.role === 'aluno_bolsista' ||
-        userRec.tipo_aluno === 'bolsista'
-      ) {
+      if (userRec.is_bolsista || userRec.bolsista || userRec.tipo_aluno === 'bolsista') {
         enrollmentType = 'bolsa'
       }
 

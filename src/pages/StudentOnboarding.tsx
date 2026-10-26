@@ -212,7 +212,9 @@ export default function StudentOnboarding() {
     progressData?.enrollment_type === 'bolsa' ||
     progressData?.enrollment_type === 'isencao' ||
     progressData?.enrollment_type === 'cortesia' ||
-    user?.role === 'aluno_bolsista'
+    Boolean((user as Record<string, unknown> | null | undefined)?.is_bolsista) ||
+    Boolean((user as Record<string, unknown> | null | undefined)?.bolsista) ||
+    (user as Record<string, unknown> | null | undefined)?.tipo_aluno === 'bolsista'
 
   const courseTitle = progressData?.course_title || 'Comunidade MudarCurso'
 
