@@ -6,7 +6,7 @@
  * - Sincronizar contatos nos eventos especificados (lead da landing, cadastro de conta, quiz, checkout, matrícula)
  * - Listar logs em email_marketing_logs e reenviar falhas
  */
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 export type EmailMarketingProvider = 'mailchimp' | 'brevo' | 'activecampaign' | 'webhook'
 
