@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T08:37:32.680Z",
+  "generatedAt": "2026-10-26T09:14:28.601Z",
   "collections": [
     {
       "name": "users",
@@ -14256,6 +14256,60 @@
           "type": "date",
           "required": false,
           "system": false
+        },
+        {
+          "name": "channel_portal",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "channel_email",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "channel_whatsapp",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notify_lesson_completed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notify_certificate_issued",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notify_enrollment_welcome",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notify_abandoned_cart",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notify_group_posts",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notify_admin_sales",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_user_notif_prefs_user ON user_notification_prefs (user)"]
@@ -15296,6 +15350,185 @@
         "CREATE INDEX idx_em_logs_event ON email_marketing_logs (event_type)",
         "CREATE INDEX idx_em_logs_status ON email_marketing_logs (status)",
         "CREATE INDEX idx_em_logs_created ON email_marketing_logs (created DESC)"
+      ]
+    },
+    {
+      "name": "engagement_events",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\" || @request.auth.role = \"professor\")",
+        "view": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\" || @request.auth.role = \"professor\")",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "event_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "login",
+            "lesson_completed",
+            "lesson_started",
+            "post_created",
+            "comment_created",
+            "like_created",
+            "share_created",
+            "quiz_completed",
+            "certificate_issued",
+            "group_joined",
+            "event_participated",
+            "streak_day"
+          ]
+        },
+        {
+          "name": "entity_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "entity_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "session_ip",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_engagement_events_user ON engagement_events (user)",
+        "CREATE INDEX idx_engagement_events_type ON engagement_events (event_type)",
+        "CREATE INDEX idx_engagement_events_created ON engagement_events (created)"
+      ]
+    },
+    {
+      "name": "notification_logs",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "view": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "channel",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["portal", "email", "whatsapp", "crm"]
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "recipient_masked",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["success", "error", "skipped"]
+        },
+        {
+          "name": "status_code",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "message_snippet",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_notif_logs_user ON notification_logs (user)",
+        "CREATE INDEX idx_notif_logs_channel ON notification_logs (channel)",
+        "CREATE INDEX idx_notif_logs_event ON notification_logs (event_type)",
+        "CREATE INDEX idx_notif_logs_created ON notification_logs (created)"
       ]
     }
   ]
