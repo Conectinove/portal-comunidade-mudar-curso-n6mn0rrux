@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T02:23:41.822Z",
+  "generatedAt": "2026-10-26T03:04:15.610Z",
   "collections": [
     {
       "name": "users",
@@ -2940,6 +2940,12 @@
         {
           "name": "published_at",
           "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content_blocks",
+          "type": "json",
           "required": false,
           "system": false
         }
