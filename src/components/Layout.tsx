@@ -45,6 +45,7 @@ import {
 } from 'lucide-react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { NewsletterBand } from '@/components/common/NewsletterBand'
+import { FooterNewsletterSubscription } from '@/components/common/FooterNewsletterSubscription'
 import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
 import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 import { CommandPalette } from '@/components/common/CommandPalette'
@@ -961,6 +962,9 @@ export default function Layout() {
       />
 
       <footer className="mx-auto w-full max-w-[1500px] border-t border-violet-100 dark:border-[#2e285d] px-4 sm:px-6 py-6 text-xs text-muted-foreground">
+        {/* Bloco Funcional de Assinatura de Newsletter no Rodapé do Portal */}
+        <FooterNewsletterSubscription />
+
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3 text-center md:text-left">
             <Link to="/comunidade" className="inline-flex items-center focus:outline-hidden">

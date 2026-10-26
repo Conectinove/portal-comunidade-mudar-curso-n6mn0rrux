@@ -48,6 +48,7 @@ import {
 import { listCentralPosts, type CentralPost } from '@/services/centralNewsletterService'
 import { AdminChannelConversionMatrix } from './AdminChannelConversionMatrix'
 import { AsaasSalesFunnelConfigCard } from './AsaasSalesFunnelConfigCard'
+import { AdminFunnelDiagnostics } from './AdminFunnelDiagnostics'
 import { AdminFunnelGoalsCard } from './AdminFunnelGoalsCard'
 import { GoogleAdsFunnelSection } from './GoogleAdsFunnelSection'
 import { getFunnelGoal, type SalesFunnelGoalRecord } from '@/services/salesFunnelGoalsService'
@@ -237,6 +238,9 @@ export function AdminSalesFunnelTab() {
     <div ref={printableRef} className="space-y-6">
       {/* CARD DE CONFIGURAÇÃO DO GATEWAY ASAAS & STATUS WEBHOOK */}
       <AsaasSalesFunnelConfigCard />
+
+      {/* CARD DE DIAGNÓSTICO & SIMULAÇÃO GUIADA DO FUNIL (AUDITORIA 360°) */}
+      <AdminFunnelDiagnostics />
 
       {/* CARD DE METAS DO FUNIL (FRENTE 1) */}
       <AdminFunnelGoalsCard

@@ -1,7 +1,7 @@
 export type PopupTriggerType = 'exit_intent' | 'delay' | 'scroll'
 export type PopupFrequencyType = 'once_per_visitor' | 'every_visit'
 export type LeadChannelType = 'email' | 'whatsapp'
-export type LeadSourceType = 'faixa' | 'popup' | 'checkout' | 'outros'
+export type LeadSourceType = 'faixa' | 'popup' | 'checkout' | 'rodape' | 'outros'
 
 export interface LeadCaptureSettingsRecord {
   id: string

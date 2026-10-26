@@ -68,6 +68,7 @@ import { AdminCommunityContentTab } from '@/components/admin/AdminCommunityConte
 import { CareerPerformanceTab } from '@/components/admin/CareerPerformanceTab'
 import { AdminLeadsByChannelTab } from '@/components/admin/AdminLeadsByChannelTab'
 import { AdminSalesFunnelTab } from '@/components/admin/AdminSalesFunnelTab'
+import { AdminSalesReportTab } from '@/components/admin/AdminSalesReportTab'
 import { AdminActiveStudentsTab } from '@/components/admin/AdminActiveStudentsTab'
 import { AdminCourseFeedbackTab } from '@/components/admin/AdminCourseFeedbackTab'
 import { CareerSeoSettings } from '@/components/admin/CareerSeoSettings'
@@ -1133,6 +1134,13 @@ export default function Admin() {
             Leads por Canal
           </TabsTrigger>
           <TabsTrigger
+            value="relatorio-vendas"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-emerald-600/20 via-teal-600/15 to-violet-600/15 text-emerald-800 dark:text-emerald-300 data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600 data-[state=active]:text-white shadow-xs"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
+            Relatório de Vendas
+          </TabsTrigger>
+          <TabsTrigger
             value="funil-vendas"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-emerald-600/15 to-violet-600/15 text-emerald-700 dark:text-emerald-300 data-[state=active]:from-emerald-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
           >
@@ -1294,6 +1302,11 @@ export default function Admin() {
         {/* TAB: RELATÓRIO DE LEADS POR CANAL DE ORIGEM */}
         <TabsContent value="leads-canal" className="space-y-4">
           <AdminLeadsByChannelTab />
+        </TabsContent>
+
+        {/* TAB: RELATÓRIO EXECUTIVO DE VENDAS (ASAAS, CENTRAL E CURSOS) */}
+        <TabsContent value="relatorio-vendas" className="space-y-4">
+          <AdminSalesReportTab />
         </TabsContent>
 
         {/* TAB: FUNIL DE VENDAS DA CENTRAL & ASAAS */}
