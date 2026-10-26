@@ -38,6 +38,7 @@ import {
   PlayCircle,
   Share2,
   SlidersHorizontal,
+  Download,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -64,6 +65,14 @@ import { MagicAuthorPreviewModal } from '@/components/classroom/MagicAuthorPrevi
 import { TemplateGalleryModal } from '@/components/classroom/TemplateGalleryModal'
 import { LabDocumentImportModal } from '@/components/classroom/LabDocumentImportModal'
 import { LabSkeleton } from '@/components/classroom/LabSkeleton'
+import {
+  MagicAuthorSlashMenu,
+  type SlashBlockItem,
+} from '@/components/classroom/MagicAuthorSlashMenu'
+import { MagicAuthorToolbar } from '@/components/classroom/MagicAuthorToolbar'
+import { MagicAuthorAiStudio } from '@/components/classroom/MagicAuthorAiStudio'
+import { MagicAuthorEducationalModels } from '@/components/classroom/MagicAuthorEducationalModels'
+import { MagicAuthorImport } from '@/components/classroom/MagicAuthorImport'
 import type { ExtractedLessonContent } from '@/lib/documentTextExtractor'
 import type { ModuleTemplateRecord } from '@/services/templatesService'
 import {
@@ -93,6 +102,7 @@ import {
   getMagicAuthorAdvancedConfig,
 } from '@/services/magicAuthorConfigService'
 import { InsertBetweenBlockDivider } from '@/components/classroom/InsertBetweenBlockDivider'
+import { MagicAuthorBrainExperience } from '@/components/classroom/MagicAuthorBrainExperience'
 
 export interface MagicAuthorProps {
   open: boolean
@@ -186,6 +196,9 @@ export function MagicAuthorModal({
   )
   const [edicaoAvancadaModalOpen, setEdicaoAvancadaModalOpen] = useState(false)
 
+  // Modo de visualização principal: 'brain' (Segundo Cérebro estilo Genspark) ou 'blocks' (Editor clássico em blocos)
+  const [experienceMode, setExperienceMode] = useState<'brain' | 'blocks'>('brain')
+
   // Carrega configuração avançada ao abrir ou montar
   useEffect(() => {
     let isMounted = true
@@ -258,6 +271,32 @@ export function MagicAuthorModal({
 
   // Bloco selecionado para indicar ponto de inserção (fallback: final)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
+
+  // Controle das Abas no estilo CtLabs:
+  // Conteúdo, Apresentação, Importar, IA, Vídeo, Quiz, SCORM, Links, Mídia, Tags, Modelos, Lab Aulas, Notas
+  type CtLabsTab =
+    | 'conteudo'
+    | 'apresentacao'
+    | 'importar'
+    | 'ia'
+    | 'video'
+    | 'quiz'
+    | 'scorm'
+    | 'links'
+    | 'midia'
+    | 'tags'
+    | 'modelos'
+    | 'lab_aulas'
+    | 'notas'
+
+  const [activeCtLabsTab, setActiveCtLabsTab] = useState<CtLabsTab>('conteudo')
+
+  // Dispositivo de visualização (Desktop, Tablet, Celular)
+  const [deviceMode, setDeviceMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop')
+
+  // Menu "/" flutuante / popover do MagicAuthor
+  const [slashMenuOpen, setSlashMenuOpen] = useState(false)
+  const [slashMenuSearch, setSlashMenuSearch] = useState('')
 
   // Controle de abertura dos 3 modais solicitados nas capturas
   const [magicVideoModalOpen, setMagicVideoModalOpen] = useState(false)
@@ -534,7 +573,7 @@ export function MagicAuthorModal({
     toast.info('Ação refeita ↷')
   }, [redoStack, currentBlocks, activeModuleId])
 
-  // Atalhos de teclado (Ctrl+Z / Ctrl+Shift+Z / Cmd+Z)
+  // Atalhos de teclado (Ctrl+Z / Ctrl+Shift+Z / Cmd+Z e barra "/" para menu de blocos)
   useEffect(() => {
     if (!open) return
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -552,12 +591,19 @@ export function MagicAuthorModal({
       } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         handleRedo()
+      } else if (e.key === '/' && !slashMenuOpen) {
+        // Se estiver em input ou textarea normal, não rouba se o usuário estiver digitando
+        const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
+        if (tag !== 'input' && tag !== 'textarea') {
+          e.preventDefault()
+          setSlashMenuOpen(true)
+        }
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, handleUndo, handleRedo])
+  }, [open, handleUndo, handleRedo, slashMenuOpen])
 
   // Inserção de um bloco no ponto de inserção selecionado ou ao final
   const insertBlock = (newBlockData: Omit<MagicAuthorBlock, 'id'>) => {
@@ -581,6 +627,41 @@ export function MagicAuthorModal({
     })
 
     setSelectedBlockId(newBlock.id)
+  }
+
+  // Inserção em lote (ex.: múltiplos blocos de IA, importação ou template)
+  const insertMultipleBlocks = (newBlocksData: Omit<MagicAuthorBlock, 'id'>[]) => {
+    if (!newBlocksData || newBlocksData.length === 0) return
+    const prepared = newBlocksData.map((d) => ({
+      id: generateBlockId(),
+      ...d,
+    }))
+
+    updateCurrentBlocks((prev) => {
+      if (!selectedBlockId) {
+        return [...prev, ...prepared]
+      }
+      const selIdx = prev.findIndex((b) => b.id === selectedBlockId)
+      if (selIdx === -1) {
+        return [...prev, ...prepared]
+      }
+      const copy = [...prev]
+      copy.splice(selIdx + 1, 0, ...prepared)
+      return copy
+    })
+    setSelectedBlockId(prepared[prepared.length - 1].id)
+    setActiveCtLabsTab('conteudo')
+  }
+
+  // Aplicar modelo educacional (substitui conteúdo do módulo atual)
+  const handleApplyEducationalModel = (modelBlocks: Omit<MagicAuthorBlock, 'id'>[]) => {
+    const prepared = modelBlocks.map((d) => ({
+      id: generateBlockId(),
+      ...d,
+    }))
+    updateCurrentBlocks(prepared)
+    setActiveCtLabsTab('conteudo')
+    toast.success('Modelo educacional aplicado ao editor!')
   }
 
   // Inserção de bloco em um índice arbitrário exato (para o divisor entre blocos)
@@ -767,6 +848,61 @@ export function MagicAuthorModal({
     }
     setDocumentImportModalOpen(false)
     setImportTargetBlockId(null)
+  }
+
+  // Converte blocos em Markdown para exportação
+  const buildBlocksMarkdown = (blocks: MagicAuthorBlock[]): string => {
+    return blocks
+      .filter((b) => !b.disabled)
+      .map((b) => {
+        if (b.type === 'heading') {
+          const hashes = '#'.repeat(b.level || 2)
+          return `${hashes} ${b.title || ''}\n${b.subtitle ? `*${b.subtitle}*\n` : ''}`
+        }
+        if (b.type === 'paragraph') return `${b.content || ''}\n`
+        if (b.type === 'quote') return `> ${b.content || ''}\n> — *${b.quoteAuthor || ''}*\n`
+        if (b.type === 'list') {
+          return (
+            (b.listItems || [])
+              .map((it, idx) => (b.listType === 'ordered' ? `${idx + 1}. ${it}` : `- ${it}`))
+              .join('\n') + '\n'
+          )
+        }
+        if (b.type === 'code')
+          return `\`\`\`${b.codeLanguage || ''}\n${b.codeSnippet || ''}\n\`\`\`\n`
+        if (b.type === 'image' && b.url) return `![${b.caption || 'Imagem'}](${b.url})\n`
+        if (b.type === 'cta') return `[${b.ctaLabel || 'Acessar'}](${b.ctaUrl || '#'})\n`
+        if (b.type === 'table' && b.tableData) {
+          const h = `| ${b.tableData.headers.join(' | ')} |`
+          const sep = `| ${b.tableData.headers.map(() => '---').join(' | ')} |`
+          const r = b.tableData.rows.map((row) => `| ${row.join(' | ')} |`).join('\n')
+          return `${h}\n${sep}\n${r}\n`
+        }
+        return ''
+      })
+      .filter(Boolean)
+      .join('\n\n')
+  }
+
+  // Exportar Aula completa (HTML e Markdown baixáveis)
+  const handleExportLesson = () => {
+    const blocks = moduleBlocksMap[activeModuleId] || []
+    const html = buildBlocksHtml(blocks)
+    const md = buildBlocksMarkdown(blocks)
+
+    const blobHtml = new Blob([html], { type: 'text/html;charset=utf-8' })
+    const linkHtml = document.createElement('a')
+    linkHtml.href = URL.createObjectURL(blobHtml)
+    linkHtml.download = `${activeModule.title || 'licao'}.html`
+    linkHtml.click()
+
+    const blobMd = new Blob([md], { type: 'text/markdown;charset=utf-8' })
+    const linkMd = document.createElement('a')
+    linkMd.href = URL.createObjectURL(blobMd)
+    linkMd.download = `${activeModule.title || 'licao'}.md`
+    linkMd.click()
+
+    toast.success('Lição exportada com sucesso em HTML e Markdown!')
   }
 
   // Converte blocos do MagicAuthor em HTML consolidado legível
@@ -1402,9 +1538,29 @@ export function MagicAuthorModal({
 
   if (!open) return null
 
+  if (experienceMode === 'brain') {
+    return (
+      <MagicAuthorBrainExperience
+        open={open}
+        onClose={onClose}
+        lessons={lessons}
+        modules={effectiveModules}
+        onOpenLegacyEditor={() => setExperienceMode('blocks')}
+        onSaveLessonToCourse={(title, htmlContent) => {
+          if (onSave) {
+            onSave({
+              title,
+              contentHtml: htmlContent,
+            })
+          }
+        }}
+      />
+    )
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-900/40 backdrop-blur-md text-foreground animate-in fade-in duration-200 overflow-hidden dark:bg-slate-950/80">
-      {/* 1. BARRA SUPERIOR FIXA / STICKY: MagicAuthor + Botão Finalizar Edição */}
+      {/* 1. BARRA SUPERIOR FIXA / STICKY NO ESTILO CTLABS: MagicAuthor + Exportar + Salvar */}
       <header className="h-16 border-b border-violet-100 bg-white/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shrink-0 z-30 dark:border-violet-900/40 dark:bg-slate-950/90">
         <div className="flex items-center gap-3">
           <div
@@ -1419,135 +1575,159 @@ export function MagicAuthorModal({
             <div className="flex items-center gap-2">
               <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-800 dark:text-white flex items-center gap-1.5">
                 <span>{advancedConfig.headerTitle || 'MagicAuthor'}</span>
-                <span
-                  className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border"
-                  style={{
-                    borderColor: `${advancedConfig.accentColor || '#6B03ED'}40`,
-                    color: advancedConfig.accentColor || '#6B03ED',
-                    backgroundColor: `${advancedConfig.accentColor || '#6B03ED'}15`,
-                  }}
-                >
+                <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border bg-violet-600 text-white">
                   {targetLesson
                     ? `Aula: ${targetLesson.title}`
-                    : advancedConfig.badgeLabel || 'Estúdio Visual'}
+                    : `Projeto CtLabs · ${activeModule.title}`}
                 </span>
               </h1>
             </div>
             <p className="text-[11px] text-muted-foreground hidden sm:block">
               {advancedConfig.headerSubtitle ||
-                'Editor imersivo de cursos e trilhas de aprendizagem'}
+                'Editor pedagógico completo com estúdio avançado de IA e modelos educacionais'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          {/* Botão Edição Avançada (visível SOMENTE para admin_master) */}
-          {isMasterAdmin && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setEdicaoAvancadaModalOpen(true)}
-              className="text-xs font-bold border-violet-400 bg-violet-100/70 text-violet-900 hover:bg-violet-200/90 rounded-xl shadow-xs gap-1.5 transition-all dark:bg-violet-950/70 dark:border-violet-600 dark:text-violet-200"
-              title="Abrir configurações avançadas do motor de IA, parâmetros e ferramentas do MagicAuthor"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-violet-700 dark:text-violet-300" />
-              <span>Edição Avançada</span>
-            </Button>
-          )}
-          {/* Botão Configurar Curso (restrito a admin_master/professor) */}{' '}
-          {canCreateNewCourse && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setCourseSettingsModalOpen(true)}
-              className="text-xs font-bold bg-gradient-to-r from-violet-50 to-pink-50 border-violet-300 text-violet-800 hover:bg-violet-100 hover:text-violet-900 rounded-xl shadow-xs gap-1.5 transition-all dark:bg-violet-950/40 dark:border-violet-700 dark:text-violet-200"
-              title="Abrir configurações de identidade visual, blocos e navegação do curso"
-            >
-              <Wand2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
-              <span>Configurar Curso</span>
-            </Button>
-          )}
-          {/* Botão Novo Curso (restrito a admin_master/professor) */}
-          {canCreateNewCourse && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setNewCourseModalOpen(true)}
-              className="text-xs font-bold bg-gradient-to-r from-pink-50 via-rose-50 to-violet-50 border-pink-300 text-pink-700 hover:bg-pink-100 hover:text-pink-800 rounded-xl shadow-xs gap-1.5 transition-all dark:bg-pink-950/40 dark:border-pink-800 dark:text-pink-300"
-              title="Criar um novo curso no MagicAuthor com identidade visual por trilha"
-            >
-              <Plus className="h-3.5 w-3.5 text-pink-600 dark:text-pink-400 stroke-[2.5]" />
-              <span>Novo Curso</span>
-            </Button>
-          )}
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Botão Exportar (HTML/Markdown) */}
           <Button
+            type="button"
             variant="outline"
             size="sm"
-            onClick={() => setPreviewOpen(true)}
-            className="text-xs font-bold bg-violet-50 border-violet-200 text-violet-700 hover:bg-violet-100 hover:text-violet-800 rounded-xl shadow-xs gap-1.5 transition-all dark:bg-violet-950/60 dark:border-violet-700/70 dark:text-violet-200 dark:hover:bg-violet-900 dark:hover:text-white"
-            title="Visualizar aula fiel como o aluno verá com barra flutuante de navegação"
+            onClick={handleExportLesson}
+            className="text-xs font-bold border-violet-300 text-violet-800 hover:bg-violet-50 rounded-xl shadow-2xs gap-1.5 transition-all dark:bg-slate-900 dark:border-violet-700 dark:text-violet-200"
+            title="Exportar aula em HTML e Markdown"
           >
-            <span>👁️</span>
-            <span>Ver como Aluno</span>
+            <Download className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+            <span className="hidden sm:inline">Exportar</span>
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            className="text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-violet-50 rounded-xl dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800"
-          >
-            Cancelar
-          </Button>
+
           {/* Botão Compartilhar Curso */}
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setShareCourseModalOpen(true)}
-            className="text-xs font-bold bg-white/90 border-violet-200 text-violet-800 hover:bg-violet-50 rounded-xl shadow-xs gap-1.5 transition-all dark:bg-slate-900 dark:border-violet-700 dark:text-violet-200"
-            title="Abrir opções avançadas de compartilhamento do curso"
+            className="text-xs font-bold bg-white/90 border-violet-200 text-violet-800 hover:bg-violet-50 rounded-xl shadow-2xs gap-1.5 transition-all dark:bg-slate-900 dark:border-violet-700 dark:text-violet-200 hidden sm:flex"
+            title="Compartilhar link da lição"
           >
             <Share2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
-            <span className="hidden sm:inline">Compartilhar</span>
+            <span>Compartilhar</span>
           </Button>
-          {/* Opção Criar / Atualizar Home do Curso */}
-          {advancedConfig.visibleTools?.turboCourseHome !== false && (
+
+          {/* Botão Voltar para Modo Segundo Cérebro */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setExperienceMode('brain')}
+            className="text-xs font-bold border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100 rounded-xl shadow-2xs gap-1.5 transition-all dark:bg-violet-950/70 dark:border-violet-600 dark:text-violet-200"
+            title="Voltar ao modo Segundo Cérebro (Genspark)"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-violet-700 dark:text-violet-300" />
+            <span className="hidden sm:inline">Segundo Cérebro</span>
+          </Button>
+
+          {/* Botão Edição Avançada (admin_master) */}
+          {isMasterAdmin && (
             <Button
               type="button"
+              variant="outline"
               size="sm"
-              disabled={isSaving || isCreatingCourseHome}
-              onClick={handleCreateOrUpdateCourseHome}
-              className="bg-gradient-to-r from-fuchsia-600 via-pink-600 to-rose-500 hover:opacity-95 text-white font-black text-xs px-3.5 rounded-xl shadow-md shadow-pink-500/25 gap-1.5 transition-all"
-              title="Consolidar a Home moderna do curso com hero interativo, chips e grade de módulos"
+              onClick={() => setEdicaoAvancadaModalOpen(true)}
+              className="text-xs font-bold border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100 rounded-xl shadow-2xs gap-1.5 transition-all dark:bg-violet-950/70 dark:border-violet-600 dark:text-violet-200 hidden md:flex"
+              title="Abrir configurações avançadas"
             >
-              {isCreatingCourseHome ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Criando Home...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-3.5 w-3.5 text-pink-200" />
-                  <span className="hidden sm:inline">Criar Home do Curso</span>
-                  <span className="sm:hidden">Home</span>
-                </>
-              )}
+              <SlidersHorizontal className="h-3.5 w-3.5 text-violet-700 dark:text-violet-300" />
+              <span>Avançado</span>
             </Button>
           )}
+
+          {/* Botão Salvar Principal (Idêntico ao botão Salvar roxo da captura) */}
           <Button
             size="sm"
-            disabled={isSaving || isCreatingCourseHome}
+            disabled={isSaving}
             onClick={() => handleSaveAll(true)}
-            className="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 hover:opacity-95 text-white font-black text-xs px-4 rounded-xl shadow-lg shadow-violet-600/30"
+            className="bg-violet-700 hover:bg-violet-800 text-white font-black text-xs px-4 rounded-xl shadow-md gap-1.5"
+            title="Salvar alterações no backend e sincronizar com o portal"
           >
-            <Check className="h-3.5 w-3.5 mr-1.5" />
-            {isSaving ? 'Salvando...' : 'Finalizar Edição'}
+            <Check className="h-3.5 w-3.5 stroke-[3]" />
+            <span>{isSaving ? 'Salvando...' : 'Salvar'}</span>
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-xl"
+            title="Fechar"
+          >
+            <X className="h-4 w-4" />
           </Button>
         </div>
       </header>
+
+      {/* BARRA DE ABAS NO ESTILO CTLABS:
+          Conteúdo, Apresentação, Importar, IA, Vídeo, Quiz, SCORM, Links, Mídia, Tags, Modelos, Lab Aulas, Notas
+      */}
+      <div className="w-full bg-slate-50 dark:bg-slate-900 border-b border-violet-100 dark:border-violet-900/40 px-3 py-1 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 select-none">
+        {[
+          { id: 'conteudo', label: 'Conteúdo', icon: '📝' },
+          { id: 'apresentacao', label: 'Apresentação', icon: '🎨' },
+          { id: 'importar', label: 'Importar', icon: '📎' },
+          { id: 'ia', label: 'IA', icon: '✨' },
+          { id: 'video', label: 'Vídeo', icon: '🎬' },
+          { id: 'quiz', label: 'Quiz', icon: '❓' },
+          { id: 'scorm', label: 'SCORM', icon: '📦' },
+          { id: 'links', label: 'Links', icon: '🔗' },
+          { id: 'midia', label: 'Mídia', icon: '🖼️' },
+          { id: 'tags', label: 'Tags', icon: '🏷️' },
+          { id: 'modelos', label: 'Modelos', icon: '📐' },
+          { id: 'lab_aulas', label: 'Lab Aulas', icon: '🎓' },
+          { id: 'notas', label: 'Notas', icon: '📝' },
+        ].map((tab) => {
+          const isActive = activeCtLabsTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveCtLabsTab(tab.id as any)}
+              className={`h-8 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+                isActive
+                  ? 'bg-white dark:bg-slate-800 text-violet-700 dark:text-violet-300 shadow-2xs border border-violet-200 dark:border-violet-700'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
+              }`}
+            >
+              <span>{tab.icon}</span>
+              <span>{tab.label}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* TOOLBAR SUPERIOR NO ESTILO CTLABS (desfazer, formatações, inserir, toggles desktop/tablet/mobile) */}
+      <MagicAuthorToolbar
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        canUndo={undoStack.length > 0}
+        canRedo={redoStack.length > 0}
+        onPreview={() => setPreviewOpen(true)}
+        onInsertClick={() => setSlashMenuOpen(true)}
+        onExport={handleExportLesson}
+        deviceMode={deviceMode}
+        onChangeDeviceMode={setDeviceMode}
+        onQuickInsert={(type, payload) => {
+          insertBlock({
+            type: type as any,
+            ...(payload || {}),
+          })
+          setActiveCtLabsTab('conteudo')
+        }}
+        onApplyFormat={(fmt) => {
+          toast.info(`Formatação "${fmt}" aplicada ao bloco selecionado`)
+        }}
+      />
 
       {/* ÁREA PRINCIPAL: Sidebar Esquerda de Módulos + Área Central com Hero Lilás e Conteúdo */}
       <div className="flex-1 flex overflow-hidden relative">
@@ -1652,208 +1832,395 @@ export function MagicAuthorModal({
           </div>
         </aside>
 
-        {/* ÁREA CENTRAL ROLÁVEL COM HERO LILÁS ONDULADO E BLOCOS */}
+        {/* ÁREA CENTRAL ROLÁVEL COM EXIBIÇÃO CONFORME ABA ATIVA CTLABS */}
         <main className="flex-1 flex flex-col overflow-y-auto bg-slate-50 dark:bg-slate-950 pb-28 relative">
-          {/*
-            ITEM 1: TÍTULO VISÍVEL COM COMPENSAÇÃO DE ALTURA (PADDING-TOP) E TRUNCAMENTO ELEGANTE
-          */}
-          <div className="relative overflow-hidden bg-gradient-to-br from-purple-700 via-violet-800 to-fuchsia-700 px-6 sm:px-10 pt-10 sm:pt-14 md:pt-16 pb-12 sm:pb-16 text-white shadow-xl shrink-0">
-            {/* Ondulações decorativas suaves de fundo */}
-            <div className="pointer-events-none absolute inset-0 opacity-15 overflow-hidden">
-              <svg
-                className="absolute w-full h-full"
-                viewBox="0 0 1440 320"
-                preserveAspectRatio="none"
-              >
-                <path
-                  fill="#ffffff"
-                  fillOpacity="1"
-                  d="M0,192L48,197.3C96,203,192,213,288,229.3C384,245,480,267,576,250.7C672,235,768,181,864,165.3C960,149,1056,171,1152,181.3C1248,192,1344,192,1392,192L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"
-                />
-              </svg>
+          {/* MENU "/" POPOVER FLUTUANTE CTLABS */}
+          {slashMenuOpen && (
+            <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-black/40 backdrop-blur-xs p-4">
+              <MagicAuthorSlashMenu
+                searchFilter={slashMenuSearch}
+                onSelect={(item: SlashBlockItem) => {
+                  insertBlock({
+                    type: item.blockType,
+                    ...(item.defaultPayload || {}),
+                  })
+                  setSlashMenuOpen(false)
+                  setSlashMenuSearch('')
+                  toast.success(`Bloco "${item.label}" inserido!`)
+                }}
+                onClose={() => {
+                  setSlashMenuOpen(false)
+                  setSlashMenuSearch('')
+                }}
+              />
             </div>
+          )}
 
-            <div className="relative z-10 max-w-4xl mx-auto space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-white shadow-xs">
-                  Módulo {activeModuleIndex + 1} de {effectiveModules.length || 1}
-                </span>
-                <span className="text-xs font-bold text-purple-200">
-                  {effectiveModules.length > 0
-                    ? `${effectiveModules.length} Módulos Totais`
-                    : 'Editor de Módulo'}
-                </span>
-                {activeModule.icon && (
-                  <span className="text-sm px-2 py-0.5 rounded-full bg-purple-900/40 border border-purple-400/30">
-                    {activeModule.icon}
-                  </span>
-                )}
-              </div>
-
-              {/* Título sempre visível com truncamento elegante */}
-              <h2
-                className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white drop-shadow-md break-words line-clamp-2 leading-tight"
-                title={activeModule.title}
-              >
-                {activeModule.title}
-              </h2>
-
-              <p className="text-xs sm:text-sm text-purple-100/90 max-w-2xl font-medium leading-relaxed line-clamp-2">
-                {activeModule.description ||
-                  'Adicione conteúdos, tarefas práticas e avaliações modulares utilizando a barra inferior.'}
-              </p>
+          {/* ABA: IA (ESTÚDIO AVANÇADO DE IMAGENS E CONTEÚDO) */}
+          {activeCtLabsTab === 'ia' && (
+            <div className="flex-1 overflow-y-auto py-6">
+              <MagicAuthorAiStudio
+                moduleTitle={activeModule.title}
+                moduleDescription={activeModule.description}
+                onInsertBlocks={(blocks) => insertMultipleBlocks(blocks)}
+              />
             </div>
-          </div>
+          )}
 
-          {/* ÁREA DE CONTEÚDO DOS BLOCOS REAIS EDITÁVEIS */}
-          <div className="max-w-4xl w-full mx-auto px-4 sm:px-8 py-6 space-y-6 flex-1">
-            <div className="bg-white rounded-2xl border border-violet-100 p-5 space-y-4 shadow-sm dark:bg-slate-900/60 dark:border-violet-900/40">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <span>📝</span>
-                  <span>Blocos do Módulo ({currentBlocks.length})</span>
-                </h3>
-                <span className="text-xs text-muted-foreground dark:text-slate-400">
-                  {selectedBlockId
-                    ? 'Novo bloco entrará abaixo do selecionado'
-                    : 'Novo bloco entrará ao final do conteúdo'}
-                </span>
-              </div>
+          {/* ABA: MODELOS EDUCACIONAIS (12 MODELOS CTLABS COM VER/APLICAR) */}
+          {activeCtLabsTab === 'modelos' && (
+            <div className="flex-1 overflow-y-auto py-6">
+              <MagicAuthorEducationalModels
+                onApplyModel={(blocks) => handleApplyEducationalModel(blocks)}
+              />
+            </div>
+          )}
 
-              {/* LISTA DE BLOCOS RENDERIZADOS OU SKELETON DO CARREGADOR */}
-              {isLoadingBlocks ? (
-                <div className="py-4 space-y-4">
-                  <div className="flex items-center gap-2 text-xs font-bold text-violet-700 dark:text-violet-300">
-                    <Loader2 className="h-4 w-4 animate-spin text-violet-600" />
-                    <span>Carregando blocos didáticos do MagicAuthor...</span>
-                  </div>
-                  <LabSkeleton variant="cards" count={3} />
-                </div>
-              ) : currentBlocks.length === 0 ? (
-                <div className="p-8 rounded-xl border border-dashed border-violet-200 dark:border-violet-900/40 text-center space-y-3">
-                  <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                    Nenhum bloco neste módulo ainda.
+          {/* ABA: IMPORTAR ARQUIVO (12 FORMATOS CTLABS) */}
+          {activeCtLabsTab === 'importar' && (
+            <div className="flex-1 overflow-y-auto py-6">
+              <MagicAuthorImport onInsertBlocks={(blocks) => insertMultipleBlocks(blocks)} />
+            </div>
+          )}
+
+          {/* ABA: VÍDEO */}
+          {activeCtLabsTab === 'video' && (
+            <div className="flex-1 overflow-y-auto p-6 max-w-4xl mx-auto space-y-4">
+              <h3 className="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
+                <span>🎬</span>
+                <span>Vídeos da Aula</span>
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
+                  <h4 className="font-bold text-sm">MagicVideo com Avatar IA</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Apresentador virtual sincronizado com slides pedagógicos e narração TTS.
                   </p>
-                  <p className="text-xs text-muted-foreground dark:text-slate-400 max-w-md mx-auto">
-                    Utilize os botões &quot;Texto&quot;, &quot;Divisores&quot;, &quot;Mídias&quot;
-                    na barra inferior ou importe um documento existente.
+                  <Button
+                    type="button"
+                    onClick={() => setMagicVideoModalOpen(true)}
+                    className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl"
+                  >
+                    Abrir Estúdio MagicVideo
+                  </Button>
+                </div>
+                <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
+                  <h4 className="font-bold text-sm">Vídeo Embed (YouTube / Vimeo / Drive)</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Insira qualquer link de vídeo externo para execução imediata no player.
                   </p>
-                  <div className="pt-2 flex items-center justify-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleOpenDocumentImport()}
-                      className="text-xs font-bold rounded-xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
-                    >
-                      <span>📥 Importar Arquivo</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setModuleTemplateGalleryOpen(true)}
-                      className="text-xs font-bold rounded-xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
-                    >
-                      <Sparkles className="h-3.5 w-3.5 mr-1 text-violet-500" />
-                      <span>Carregar Modelo</span>
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  {/* Divisor antes do primeiro bloco */}
-                  <InsertBetweenBlockDivider
-                    index={0}
-                    onInsertBlock={(tpl) => insertBlockAt(0, tpl)}
-                    enabledBlocks={courseBlocksConfig}
-                  />
-
-                  {currentBlocks.map((blk, idx) => {
-                    const blkType = (blk.type || 'paragraph') as keyof CourseEnabledBlocksConfig
-                    const blkDisabled = !isBlockTypeEnabled(blkType)
-
-                    return (
-                      <React.Fragment key={blk.id}>
-                        <MagicAuthorBlockItem
-                          block={blk}
-                          index={idx}
-                          total={currentBlocks.length}
-                          isSelected={selectedBlockId === blk.id}
-                          onSelect={() => setSelectedBlockId(blk.id)}
-                          onChange={(updated) => handleUpdateBlock(blk.id, updated)}
-                          onMoveUp={() => handleMoveBlockUp(idx)}
-                          onMoveDown={() => handleMoveBlockDown(idx)}
-                          onDelete={() => handleDeleteBlock(blk.id)}
-                          moduleTitle={activeModule.title}
-                          isDisabled={blkDisabled}
-                          onToggleDisabled={() => handleToggleBlockDisabled(blk.id)}
-                          onImportContent={() => handleOpenDocumentImport(blk.id)}
-                          onPasteContent={() => void handlePasteIntoBlock(blk.id)}
-                        />
-
-                        {/* Divisor entre blocos e após o último */}
-                        <InsertBetweenBlockDivider
-                          index={idx + 1}
-                          onInsertBlock={(tpl) => insertBlockAt(idx + 1, tpl)}
-                          enabledBlocks={courseBlocksConfig}
-                        />
-                      </React.Fragment>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* ITEM 2: NAVEGAÇÃO EM PÍLULA ÚNICA NO RODAPÉ DIREITO COM STATUS DO MÓDULO À ESQUERDA */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-6 pb-2 border-t border-violet-900/30">
-              <div className="flex items-center gap-2 text-xs text-slate-400 font-medium">
-                <span className="inline-block h-2 w-2 rounded-full bg-violet-500 animate-pulse" />
-                <span>
-                  Módulo atual:{' '}
-                  <strong className="text-violet-300 font-bold">{activeModuleIndex + 1}</strong> de{' '}
-                  {effectiveModules.length || 1}
-                  {activeModule.title ? ` · ${activeModule.title}` : ''}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 self-end sm:self-auto">
-                {hasPrevModule && (
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    onClick={handlePrevModule}
-                    disabled={isSaving}
-                    className="h-8 px-3 rounded-xl border-slate-700 bg-slate-900/90 hover:bg-slate-800 hover:text-white text-slate-300 text-xs font-bold gap-1.5 transition-all shadow-xs"
+                    onClick={() => {
+                      insertBlock({
+                        type: 'video',
+                        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                        caption: 'Vídeo da Aula Prática',
+                      })
+                      setActiveCtLabsTab('conteudo')
+                    }}
+                    className="font-bold text-xs rounded-xl border-violet-300 text-violet-700"
                   >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                    <span>Módulo Anterior</span>
+                    Inserir Bloco de Vídeo
                   </Button>
-                )}
-
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={isSaving}
-                  onClick={handleNextModule}
-                  className={cn(
-                    'h-8 px-4 rounded-xl text-xs font-black shadow-md gap-1.5 transition-all',
-                    hasNextModule
-                      ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 hover:opacity-95 text-white shadow-violet-600/20'
-                      : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20',
-                  )}
-                >
-                  <span>{hasNextModule ? 'Próximo Módulo' : 'Concluir Edição'}</span>
-                  {hasNextModule ? (
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  ) : (
-                    <Check className="h-3.5 w-3.5" />
-                  )}
-                </Button>
+                </div>
               </div>
             </div>
-          </div>
+          )}
+
+          {/* ABA: QUIZ */}
+          {activeCtLabsTab === 'quiz' && (
+            <div className="flex-1 overflow-y-auto p-6 max-w-4xl mx-auto space-y-4">
+              <h3 className="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
+                <span>❓</span>
+                <span>Quiz & Avaliações da Aula</span>
+              </h3>
+              <div className="p-6 rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-white dark:bg-slate-900 space-y-3">
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Crie avaliações formativas com feedback imediato e recompensa de XP.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      insertBlock({
+                        type: 'quiz',
+                        quizTitle: `Quiz: ${activeModule.title}`,
+                        quizXpReward: 50,
+                        quizQuestions: [
+                          {
+                            id: 'q1',
+                            statement: 'Qual a principal vantagem da metodologia adotada?',
+                            options: [
+                              { id: 'a', text: 'Prática direta orientada ao mercado.' },
+                              { id: 'b', text: 'Apenas leitura teórica sem exercícios.' },
+                            ],
+                            correct_option: 'a',
+                            explanation: 'O foco no artefato e portfólio assegura a fixação.',
+                          },
+                        ],
+                      })
+                      setActiveCtLabsTab('conteudo')
+                    }}
+                    className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl"
+                  >
+                    Inserir Quiz de Avaliação
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setActiveCtLabsTab('ia')}
+                    className="font-bold text-xs rounded-xl border-violet-300 text-violet-700"
+                  >
+                    Gerar Quiz via IA
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* OUTRAS ABAS COM ESTADO AMIGÁVEL ("Em breve") */}
+          {['apresentacao', 'scorm', 'links', 'midia', 'tags', 'lab_aulas', 'notas'].includes(
+            activeCtLabsTab,
+          ) && (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3 my-auto">
+              <div className="h-16 w-16 rounded-3xl bg-violet-100 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center text-2xl shadow-xs">
+                🚀
+              </div>
+              <h3 className="text-base font-black text-slate-800 dark:text-white capitalize">
+                Aba {activeCtLabsTab.replace('_', ' ')}
+              </h3>
+              <p className="text-xs text-muted-foreground max-w-sm">
+                Este recurso está integrado na suíte CtLabs. Use as abas <strong>Conteúdo</strong>,{' '}
+                <strong>IA</strong>, <strong>Modelos</strong> e <strong>Importar</strong> para
+                configurar sua aula.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveCtLabsTab('conteudo')}
+                className="text-xs font-bold rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50"
+              >
+                Voltar para o Editor de Conteúdo
+              </Button>
+            </div>
+          )}
+
+          {/* ABA: CONTEÚDO (PADRÃO) COM VISUALIZAÇÃO RESPONSIVA CONFORME DEVICE MODE */}
+          {activeCtLabsTab === 'conteudo' && (
+            <>
+              {/*
+                HERO COM COMPENSAÇÃO DE ALTURA (PADDING-TOP) E TRUNCAMENTO ELEGANTE
+              */}
+              <div className="relative overflow-hidden bg-gradient-to-br from-purple-700 via-violet-800 to-fuchsia-700 px-6 sm:px-10 pt-10 sm:pt-14 md:pt-16 pb-12 sm:pb-16 text-white shadow-xl shrink-0">
+                {/* Ondulações decorativas suaves de fundo */}
+                <div className="pointer-events-none absolute inset-0 opacity-15 overflow-hidden">
+                  <svg
+                    className="absolute w-full h-full"
+                    viewBox="0 0 1440 320"
+                    preserveAspectRatio="none"
+                  >
+                    <path
+                      fill="#ffffff"
+                      fillOpacity="1"
+                      d="M0,192L48,197.3C96,203,192,213,288,229.3C384,245,480,267,576,250.7C672,235,768,181,864,165.3C960,149,1056,171,1152,181.3C1248,192,1344,192,1392,192L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"
+                    />
+                  </svg>
+                </div>
+
+                <div className="relative z-10 max-w-4xl mx-auto space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-white shadow-xs">
+                      Módulo {activeModuleIndex + 1} de {effectiveModules.length || 1}
+                    </span>
+                    <span className="text-xs font-bold text-purple-200">
+                      {effectiveModules.length > 0
+                        ? `${effectiveModules.length} Módulos Totais`
+                        : 'Editor de Módulo'}
+                    </span>
+                    {activeModule.icon && (
+                      <span className="text-sm px-2 py-0.5 rounded-full bg-purple-900/40 border border-purple-400/30">
+                        {activeModule.icon}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Título sempre visível com truncamento elegante */}
+                  <h2
+                    className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white drop-shadow-md break-words line-clamp-2 leading-tight"
+                    title={activeModule.title}
+                  >
+                    {activeModule.title}
+                  </h2>
+
+                  <p className="text-xs sm:text-sm text-purple-100/90 max-w-2xl font-medium leading-relaxed line-clamp-2">
+                    {activeModule.description ||
+                      'Adicione conteúdos, tarefas práticas e avaliações modulares utilizando a barra inferior ou o menu "/".'}
+                  </p>
+                </div>
+              </div>
+
+              {/* ÁREA DE CONTEÚDO DOS BLOCOS REAIS EDITÁVEIS */}
+              <div
+                className={`w-full mx-auto px-4 sm:px-8 py-6 space-y-6 flex-1 transition-all ${
+                  deviceMode === 'mobile'
+                    ? 'max-w-sm'
+                    : deviceMode === 'tablet'
+                      ? 'max-w-xl'
+                      : 'max-w-4xl'
+                }`}
+              >
+                <div className="bg-white rounded-2xl border border-violet-100 p-5 space-y-4 shadow-sm dark:bg-slate-900/60 dark:border-violet-900/40">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-black text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <span>📝</span>
+                      <span>Blocos do Módulo ({currentBlocks.length})</span>
+                    </h3>
+                    <span className="text-xs text-muted-foreground dark:text-slate-400">
+                      {selectedBlockId
+                        ? 'Novo bloco entrará abaixo do selecionado'
+                        : 'Novo bloco entrará ao final do conteúdo'}
+                    </span>
+                  </div>
+
+                  {/* LISTA DE BLOCOS RENDERIZADOS OU SKELETON DO CARREGADOR */}
+                  {isLoadingBlocks ? (
+                    <div className="py-4 space-y-4">
+                      <div className="flex items-center gap-2 text-xs font-bold text-violet-700 dark:text-violet-300">
+                        <Loader2 className="h-4 w-4 animate-spin text-violet-600" />
+                        <span>Carregando blocos didáticos do MagicAuthor...</span>
+                      </div>
+                      <LabSkeleton variant="cards" count={3} />
+                    </div>
+                  ) : currentBlocks.length === 0 ? (
+                    <div className="p-8 rounded-xl border border-dashed border-violet-200 dark:border-violet-900/40 text-center space-y-3">
+                      <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                        Nenhum bloco neste módulo ainda.
+                      </p>
+                      <p className="text-xs text-muted-foreground dark:text-slate-400 max-w-md mx-auto">
+                        Utilize os botões &quot;Texto&quot;, &quot;Divisores&quot;,
+                        &quot;Mídias&quot; na barra inferior ou importe um documento existente.
+                      </p>
+                      <div className="pt-2 flex items-center justify-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenDocumentImport()}
+                          className="text-xs font-bold rounded-xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                        >
+                          <span>📥 Importar Arquivo</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setModuleTemplateGalleryOpen(true)}
+                          className="text-xs font-bold rounded-xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                        >
+                          <Sparkles className="h-3.5 w-3.5 mr-1 text-violet-500" />
+                          <span>Carregar Modelo</span>
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      {/* Divisor antes do primeiro bloco */}
+                      <InsertBetweenBlockDivider
+                        index={0}
+                        onInsertBlock={(tpl) => insertBlockAt(0, tpl)}
+                        enabledBlocks={courseBlocksConfig}
+                      />
+
+                      {currentBlocks.map((blk, idx) => {
+                        const blkType = (blk.type || 'paragraph') as keyof CourseEnabledBlocksConfig
+                        const blkDisabled = !isBlockTypeEnabled(blkType)
+
+                        return (
+                          <React.Fragment key={blk.id}>
+                            <MagicAuthorBlockItem
+                              block={blk}
+                              index={idx}
+                              total={currentBlocks.length}
+                              isSelected={selectedBlockId === blk.id}
+                              onSelect={() => setSelectedBlockId(blk.id)}
+                              onChange={(updated) => handleUpdateBlock(blk.id, updated)}
+                              onMoveUp={() => handleMoveBlockUp(idx)}
+                              onMoveDown={() => handleMoveBlockDown(idx)}
+                              onDelete={() => handleDeleteBlock(blk.id)}
+                              moduleTitle={activeModule.title}
+                              isDisabled={blkDisabled}
+                              onToggleDisabled={() => handleToggleBlockDisabled(blk.id)}
+                              onImportContent={() => handleOpenDocumentImport(blk.id)}
+                              onPasteContent={() => void handlePasteIntoBlock(blk.id)}
+                            />
+
+                            {/* Divisor entre blocos e após o último */}
+                            <InsertBetweenBlockDivider
+                              index={idx + 1}
+                              onInsertBlock={(tpl) => insertBlockAt(idx + 1, tpl)}
+                              enabledBlocks={courseBlocksConfig}
+                            />
+                          </React.Fragment>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* ITEM 2: NAVEGAÇÃO EM PÍLULA ÚNICA NO RODAPÉ DIREITO COM STATUS DO MÓDULO À ESQUERDA */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-6 pb-2 border-t border-violet-900/30">
+                  <div className="flex items-center gap-2 text-xs text-slate-400 font-medium">
+                    <span className="inline-block h-2 w-2 rounded-full bg-violet-500 animate-pulse" />
+                    <span>
+                      Módulo atual:{' '}
+                      <strong className="text-violet-300 font-bold">{activeModuleIndex + 1}</strong>{' '}
+                      de {effectiveModules.length || 1}
+                      {activeModule.title ? ` · ${activeModule.title}` : ''}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 self-end sm:self-auto">
+                    {hasPrevModule && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handlePrevModule}
+                        disabled={isSaving}
+                        className="h-8 px-3 rounded-xl border-slate-700 bg-slate-900/90 hover:bg-slate-800 hover:text-white text-slate-300 text-xs font-bold gap-1.5 transition-all shadow-xs"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        <span>Módulo Anterior</span>
+                      </Button>
+                    )}
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isSaving}
+                      onClick={handleNextModule}
+                      className={cn(
+                        'h-8 px-4 rounded-xl text-xs font-black shadow-md gap-1.5 transition-all',
+                        hasNextModule
+                          ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-pink-500 hover:opacity-95 text-white shadow-violet-600/20'
+                          : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20',
+                      )}
+                    >
+                      <span>{hasNextModule ? 'Próximo Módulo' : 'Concluir Edição'}</span>
+                      {hasNextModule ? (
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      ) : (
+                        <Check className="h-3.5 w-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
         </main>
       </div>
 

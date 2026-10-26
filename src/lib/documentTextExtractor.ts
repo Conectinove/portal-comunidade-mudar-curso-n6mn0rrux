@@ -529,3 +529,7 @@ export async function extractDocumentText(file: File): Promise<ExtractionResult>
     `Formato de arquivo não suportado (${file.name}). Por favor envie arquivos em PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), HTML, JSON ou TXT.`,
   )
 }
+
+export async function extractTextFromDocument(file: File): Promise<ExtractionResult> {
+  return extractDocumentText(file)
+}

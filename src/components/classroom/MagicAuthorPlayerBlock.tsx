@@ -22,6 +22,8 @@ import {
   ListOrdered,
   ImageIcon,
   Music,
+  BookOpen,
+  Download,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -450,6 +452,307 @@ export function MagicAuthorPlayerBlock({
   // ==========================================================================
   if (block.type === 'magicvideo') {
     return <MagicVideoPlayerItem block={block} />
+  }
+
+  // ==========================================================================
+  // 18. CÓDIGO FONTE FORMATADO (CTLabs)
+  // ==========================================================================
+  if (block.type === 'code') {
+    return (
+      <div className="my-5 rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 shadow-md">
+        <div className="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-xs">
+          <span className="font-mono text-violet-400 font-bold">
+            {block.codeLanguage || 'code'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (block.codeSnippet) {
+                navigator.clipboard.writeText(block.codeSnippet)
+                toast.success('Código copiado!')
+              }
+            }}
+            className="text-[10px] text-slate-400 hover:text-white font-mono"
+          >
+            Copiar
+          </button>
+        </div>
+        <pre className="p-4 text-xs font-mono text-emerald-400 overflow-x-auto leading-relaxed">
+          <code>{block.codeSnippet || '// Nenhum código fornecido'}</code>
+        </pre>
+      </div>
+    )
+  }
+
+  // ==========================================================================
+  // 19. TABELA ESTRUTURADA (CTLabs)
+  // ==========================================================================
+  if (block.type === 'table') {
+    const table = block.tableData || { headers: [], rows: [] }
+    return (
+      <div className="my-5 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <table className="w-full text-left text-xs sm:text-sm">
+          {table.headers.length > 0 && (
+            <thead className="bg-violet-50 dark:bg-violet-950/50 border-b border-slate-200 dark:border-slate-800 text-violet-900 dark:text-violet-200 font-black">
+              <tr>
+                {table.headers.map((h, i) => (
+                  <th key={i} className="px-3.5 py-2.5">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+          )}
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {table.rows.map((row, rIdx) => (
+              <tr key={rIdx} className="hover:bg-slate-50/60 dark:hover:bg-slate-900/60 transition">
+                {row.map((cell, cIdx) => (
+                  <td key={cIdx} className="px-3.5 py-2.5 text-slate-700 dark:text-slate-300">
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+
+  // ==========================================================================
+  // 20. SEÇÃO / CAIXA DE DESTAQUE
+  // ==========================================================================
+  if (block.type === 'section') {
+    return (
+      <div className="my-5 rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-gradient-to-br from-violet-50/40 via-white to-purple-50/30 dark:from-violet-950/20 dark:via-slate-900/40 dark:to-slate-950 p-5 shadow-xs space-y-2">
+        {block.title && (
+          <h3 className="text-base sm:text-lg font-black text-violet-900 dark:text-violet-200 flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-violet-600" />
+            <span>{block.title}</span>
+          </h3>
+        )}
+        {block.content && (
+          <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+            {block.content}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  // ==========================================================================
+  // 21. COLUNAS (2)
+  // ==========================================================================
+  if (block.type === 'columns2') {
+    return (
+      <div className="my-5 space-y-2">
+        {block.title && (
+          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">{block.title}</h4>
+        )}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line">
+            {block.columnLeftContent || ''}
+          </div>
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line">
+            {block.columnRightContent || ''}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ==========================================================================
+  // 22. PAUSA DO ASSINANTE
+  // ==========================================================================
+  if (block.type === 'subscriber_pause') {
+    return (
+      <div className="my-6 p-4 sm:p-5 rounded-2xl border-2 border-amber-300 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/30 flex items-start gap-3.5 shadow-sm">
+        <span className="text-2xl shrink-0">⏸️</span>
+        <div className="space-y-1">
+          <h4 className="text-sm font-black text-amber-900 dark:text-amber-200">
+            {block.title || 'Pausa do Assinante · Checkpoint'}
+          </h4>
+          <p className="text-xs sm:text-sm text-amber-800 dark:text-amber-300 leading-relaxed whitespace-pre-line">
+            {block.content || 'Faça uma pausa e revise os pontos principais antes de continuar.'}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // ==========================================================================
+  // 23. ÍNDICE (TOC)
+  // ==========================================================================
+  if (block.type === 'toc') {
+    return (
+      <div className="my-5 p-4 rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-violet-50/50 dark:bg-violet-950/20 space-y-2">
+        <div className="flex items-center gap-2 text-xs font-black uppercase text-violet-800 dark:text-violet-300">
+          <BookOpen className="h-4 w-4" />
+          <span>{block.title || 'Nesta lição você verá:'}</span>
+        </div>
+        <ul className="text-xs space-y-1.5 pl-4 list-disc text-slate-700 dark:text-slate-300">
+          <li>Fundamentos e contextualização do método</li>
+          <li>Demonstração prática e atalhos essenciais</li>
+          <li>Exercício de fixação e validação de artefato</li>
+        </ul>
+      </div>
+    )
+  }
+
+  // ==========================================================================
+  // 24. ANEXO DE ARQUIVO
+  // ==========================================================================
+  if (block.type === 'file_attachment') {
+    return (
+      <div className="my-4 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 shadow-2xs">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-10 w-10 rounded-xl bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 flex items-center justify-center font-bold text-xs shrink-0">
+            {block.fileType || 'DOC'}
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+              {block.fileName || 'Material Complementar.pdf'}
+            </p>
+            <p className="text-[11px] text-muted-foreground">{block.fileSize || 'Arquivo anexo'}</p>
+          </div>
+        </div>
+        <a
+          href={block.fileUrl || '#'}
+          download={block.fileName}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow-2xs shrink-0"
+        >
+          <Download className="h-3.5 w-3.5" />
+          <span>Baixar</span>
+        </a>
+      </div>
+    )
+  }
+
+  // ==========================================================================
+  // 25. MERGE TAGS
+  // ==========================================================================
+  if (block.type === 'merge_tags') {
+    return (
+      <div className="my-4 p-3.5 rounded-2xl border border-purple-200 dark:border-purple-900/50 bg-purple-50/50 dark:bg-purple-950/20 text-xs sm:text-sm text-purple-950 dark:text-purple-200 leading-relaxed">
+        {block.content?.replace(/\{\{aluno\.nome\}\}/g, 'Aluno(a)') || ''}
+      </div>
+    )
+  }
+
+  // ==========================================================================
+  // 26. ETIQUETA DE PREÇO
+  // ==========================================================================
+  if (block.type === 'price_tag') {
+    return (
+      <div className="my-6 p-6 rounded-3xl border-2 border-emerald-500/50 bg-gradient-to-b from-emerald-50/60 to-white dark:from-emerald-950/30 dark:to-slate-900 max-w-md mx-auto text-center space-y-3 shadow-lg">
+        {block.priceBadge && (
+          <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-600 text-white shadow-2xs inline-block">
+            {block.priceBadge}
+          </span>
+        )}
+        <h4 className="text-base font-bold text-slate-900 dark:text-white">
+          {block.title || 'Oferta'}
+        </h4>
+        <div className="flex items-baseline justify-center gap-2">
+          {block.priceOriginal && (
+            <span className="text-xs text-slate-400 line-through">{block.priceOriginal}</span>
+          )}
+          <span className="text-3xl font-black text-emerald-600 dark:text-emerald-400">
+            {block.priceValue || 'R$ 497'}
+          </span>
+        </div>
+        {block.pricePeriod && (
+          <p className="text-[11px] text-muted-foreground">{block.pricePeriod}</p>
+        )}
+        <a
+          href={block.priceCtaUrl || '#'}
+          className="block w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md"
+        >
+          {block.priceCtaText || 'Garantir Vaga'}
+        </a>
+      </div>
+    )
+  }
+
+  // ==========================================================================
+  // 27. LISTA DE TAREFAS / CHECKLIST
+  // ==========================================================================
+  if (block.type === 'task_list') {
+    const tasks = block.taskItems || []
+    return (
+      <div className="my-5 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 space-y-2.5">
+        {block.title && (
+          <h4 className="text-xs sm:text-sm font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 text-violet-600" />
+            <span>{block.title}</span>
+          </h4>
+        )}
+        <div className="space-y-1.5">
+          {tasks.map((t, idx) => (
+            <label
+              key={t.id || idx}
+              className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
+            >
+              <input
+                type="checkbox"
+                defaultChecked={t.completed}
+                className="rounded border-slate-300 dark:border-slate-700 text-violet-600 h-4 w-4"
+              />
+              <span className="select-none leading-snug">{t.text}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  // ==========================================================================
+  // 28. IMAGEM GERADA POR IA (SVG ou URL)
+  // ==========================================================================
+  if (block.type === 'ai_image') {
+    return (
+      <figure className="my-5 space-y-2">
+        <div className="overflow-hidden rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-black/5 dark:bg-black/40 shadow-md flex items-center justify-center p-1">
+          {block.url ? (
+            <img
+              src={block.url}
+              alt={block.caption || 'Ilustração didática por IA'}
+              className="max-h-[460px] w-full object-contain rounded-xl"
+              loading="lazy"
+            />
+          ) : block.imageSvg ? (
+            <div
+              className="w-full flex items-center justify-center"
+              dangerouslySetInnerHTML={{ __html: block.imageSvg }}
+            />
+          ) : null}
+        </div>
+        {block.caption && (
+          <figcaption className="text-center text-[11px] text-muted-foreground italic">
+            ✨ {block.caption}
+          </figcaption>
+        )}
+      </figure>
+    )
+  }
+
+  // ==========================================================================
+  // 29. MAPA MENTAL ESTRUTURADO
+  // ==========================================================================
+  if (block.type === 'mindmap') {
+    return (
+      <div className="my-5 p-5 rounded-3xl border border-violet-200 dark:border-violet-900/60 bg-gradient-to-br from-violet-50/60 to-purple-50/40 dark:from-violet-950/30 dark:to-slate-900/50 space-y-3">
+        <h4 className="text-sm font-black text-violet-900 dark:text-violet-200 flex items-center gap-2">
+          <span>🧠</span>
+          <span>{block.title || 'Mapa Mental da Lição'}</span>
+        </h4>
+        <div className="p-3.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-violet-150 dark:border-violet-900/40 text-xs text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+          {block.content || 'Estrutura hierárquica conceitual do conteúdo.'}
+        </div>
+      </div>
+    )
   }
 
   return null

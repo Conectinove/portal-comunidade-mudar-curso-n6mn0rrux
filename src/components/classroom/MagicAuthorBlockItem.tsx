@@ -1719,6 +1719,301 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
             </div>
           </div>
         )}
+
+        {/* 21. BLOCO DE CÓDIGO (CTLabs) */}
+        {block.type === 'code' && (
+          <div className="space-y-2 rounded-xl bg-slate-950 p-3.5 border border-slate-800">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-violet-400 font-mono">
+                💻 Bloco de Código
+              </span>
+              <Input
+                value={block.codeLanguage || 'javascript'}
+                onChange={(e) => onChange({ codeLanguage: e.target.value })}
+                placeholder="Linguagem (ex: javascript, python, sql)"
+                className="h-6 w-32 text-[10px] bg-slate-900 border-slate-700 text-slate-300 rounded"
+              />
+            </div>
+            <Textarea
+              value={block.codeSnippet || ''}
+              onChange={(e) => onChange({ codeSnippet: e.target.value })}
+              rows={4}
+              placeholder="// Digite ou cole o código aqui..."
+              className="font-mono text-xs bg-slate-900 border-slate-800 text-emerald-400 rounded-lg"
+            />
+          </div>
+        )}
+
+        {/* 22. TABELA ESTRUTURADA (CTLabs) */}
+        {block.type === 'table' && (
+          <div className="space-y-2 rounded-xl bg-slate-950/70 p-3.5 border border-slate-800">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-200">📊 Tabela de Dados</span>
+              <span className="text-[10px] text-muted-foreground">
+                {(block.tableData?.rows || []).length} linha(s) configurada(s)
+              </span>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400">
+                Cabeçalhos (separados por vírgula):
+              </label>
+              <Input
+                value={(block.tableData?.headers || []).join(', ')}
+                onChange={(e) =>
+                  onChange({
+                    tableData: {
+                      headers: e.target.value.split(',').map((h) => h.trim()),
+                      rows: block.tableData?.rows || [],
+                    },
+                  })
+                }
+                className="h-8 text-xs bg-slate-900 border-slate-800 text-white rounded-lg"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* 23. SEÇÃO / CAIXA DE DESTAQUE */}
+        {block.type === 'section' && (
+          <div className="space-y-2 rounded-xl bg-gradient-to-br from-violet-950/30 to-slate-950 p-3.5 border border-violet-800/50">
+            <label className="text-[11px] font-bold text-violet-300">Título da Seção:</label>
+            <Input
+              value={block.title || ''}
+              onChange={(e) => onChange({ title: e.target.value })}
+              placeholder="Ex: Módulo Especial"
+              className="h-8 text-xs font-bold bg-slate-900 border-slate-800 text-white rounded-lg"
+            />
+            <Textarea
+              value={block.content || ''}
+              onChange={(e) => onChange({ content: e.target.value })}
+              rows={2}
+              placeholder="Conteúdo destacado..."
+              className="text-xs bg-slate-900 border-slate-800 text-slate-200 rounded-lg"
+            />
+          </div>
+        )}
+
+        {/* 24. COLUNAS (2) */}
+        {block.type === 'columns2' && (
+          <div className="space-y-2 rounded-xl bg-slate-950/60 p-3.5 border border-slate-800">
+            <label className="text-[11px] font-bold text-slate-300">Layout 2 Colunas:</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <Textarea
+                value={block.columnLeftContent || ''}
+                onChange={(e) => onChange({ columnLeftContent: e.target.value })}
+                rows={3}
+                placeholder="Coluna da Esquerda..."
+                className="text-xs bg-slate-900 border-slate-800 text-slate-200 rounded-lg"
+              />
+              <Textarea
+                value={block.columnRightContent || ''}
+                onChange={(e) => onChange({ columnRightContent: e.target.value })}
+                rows={3}
+                placeholder="Coluna da Direita..."
+                className="text-xs bg-slate-900 border-slate-800 text-slate-200 rounded-lg"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* 25. PAUSA DO ASSINANTE */}
+        {block.type === 'subscriber_pause' && (
+          <div className="rounded-xl border border-amber-600/50 bg-amber-950/20 p-3.5 space-y-2">
+            <span className="text-xs font-bold text-amber-300">
+              ⏸️ Pausa do Assinante · Checkpoint
+            </span>
+            <Input
+              value={block.title || ''}
+              onChange={(e) => onChange({ title: e.target.value })}
+              placeholder="Título do Checkpoint"
+              className="h-8 text-xs font-bold bg-slate-900 border-slate-800 text-white rounded-lg"
+            />
+            <Textarea
+              value={block.content || ''}
+              onChange={(e) => onChange({ content: e.target.value })}
+              rows={2}
+              placeholder="Instrução para pausa e reflexão..."
+              className="text-xs bg-slate-900 border-slate-800 text-slate-200 rounded-lg"
+            />
+          </div>
+        )}
+
+        {/* 26. ÍNDICE (TOC) */}
+        {block.type === 'toc' && (
+          <div className="rounded-xl border border-violet-800/40 bg-slate-950/70 p-3.5 space-y-1">
+            <span className="text-xs font-bold text-violet-300">📖 Índice Automático (TOC)</span>
+            <p className="text-[11px] text-muted-foreground">
+              Este bloco compila automaticamente todos os cabeçalhos (H1, H2, H3) da aula no player
+              do aluno.
+            </p>
+          </div>
+        )}
+
+        {/* 27. ANEXO DE ARQUIVO */}
+        {block.type === 'file_attachment' && (
+          <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 space-y-2">
+            <span className="text-xs font-bold text-slate-200">
+              📎 Anexo de Arquivo para Download
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                value={block.fileName || ''}
+                onChange={(e) => onChange({ fileName: e.target.value })}
+                placeholder="Nome do arquivo (ex: roteiro.pdf)"
+                className="h-8 text-xs bg-slate-900 border-slate-800 text-white rounded-lg"
+              />
+              <Input
+                value={block.fileSize || ''}
+                onChange={(e) => onChange({ fileSize: e.target.value })}
+                placeholder="Tamanho (ex: 1.2 MB)"
+                className="h-8 text-xs bg-slate-900 border-slate-800 text-white rounded-lg"
+              />
+            </div>
+            <Input
+              value={block.fileUrl || ''}
+              onChange={(e) => onChange({ fileUrl: e.target.value })}
+              placeholder="URL do arquivo / anexo"
+              className="h-8 text-xs bg-slate-900 border-slate-800 text-white rounded-lg"
+            />
+          </div>
+        )}
+
+        {/* 28. MERGE TAGS */}
+        {block.type === 'merge_tags' && (
+          <div className="rounded-xl border border-purple-800/40 bg-purple-950/20 p-3.5 space-y-2">
+            <span className="text-xs font-bold text-purple-300">🏷️ Merge Tags Personalizadas</span>
+            <p className="text-[10px] text-muted-foreground">
+              Tags suportadas: &#123;&#123;aluno.nome&#125;&#125;,
+              &#123;&#123;curso.nome&#125;&#125;, &#123;&#123;turma.nome&#125;&#125;
+            </p>
+            <Textarea
+              value={block.content || ''}
+              onChange={(e) => onChange({ content: e.target.value })}
+              rows={2}
+              placeholder="Olá, {{aluno.nome}}! Bem-vindo ao {{curso.nome}}..."
+              className="text-xs bg-slate-900 border-slate-800 text-slate-200 rounded-lg"
+            />
+          </div>
+        )}
+
+        {/* 29. ETIQUETA DE PREÇO */}
+        {block.type === 'price_tag' && (
+          <div className="rounded-xl border border-emerald-800/40 bg-emerald-950/20 p-3.5 space-y-2">
+            <span className="text-xs font-bold text-emerald-300">
+              💲 Etiqueta de Preço / Oferta
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                value={block.priceValue || ''}
+                onChange={(e) => onChange({ priceValue: e.target.value })}
+                placeholder="Preço (ex: R$ 497)"
+                className="h-8 text-xs font-black bg-slate-900 border-slate-800 text-emerald-400 rounded-lg"
+              />
+              <Input
+                value={block.priceOriginal || ''}
+                onChange={(e) => onChange({ priceOriginal: e.target.value })}
+                placeholder="Preço anterior (ex: R$ 997)"
+                className="h-8 text-xs bg-slate-900 border-slate-800 text-slate-400 rounded-lg"
+              />
+            </div>
+            <Input
+              value={block.priceCtaText || ''}
+              onChange={(e) => onChange({ priceCtaText: e.target.value })}
+              placeholder="Texto do Botão CTA (ex: Garantir Vaga)"
+              className="h-8 text-xs bg-slate-900 border-slate-800 text-white rounded-lg"
+            />
+          </div>
+        )}
+
+        {/* 30. LISTA DE TAREFAS */}
+        {block.type === 'task_list' && (
+          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2">
+            <span className="text-xs font-bold text-slate-200">
+              ☑️ Lista de Tarefas / Checklist
+            </span>
+            <Input
+              value={block.title || ''}
+              onChange={(e) => onChange({ title: e.target.value })}
+              placeholder="Título da lista de tarefas"
+              className="h-8 text-xs font-bold bg-slate-900 border-slate-800 text-white rounded-lg"
+            />
+            <div className="space-y-1">
+              {(block.taskItems || []).map((t, idx) => (
+                <div key={t.id || idx} className="flex items-center gap-2 text-xs text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={t.completed}
+                    onChange={(e) => {
+                      const updated = [...(block.taskItems || [])]
+                      updated[idx] = { ...t, completed: e.target.checked }
+                      onChange({ taskItems: updated })
+                    }}
+                    className="rounded border-slate-700 bg-slate-900 text-violet-600"
+                  />
+                  <input
+                    type="text"
+                    value={t.text}
+                    onChange={(e) => {
+                      const updated = [...(block.taskItems || [])]
+                      updated[idx] = { ...t, text: e.target.value }
+                      onChange({ taskItems: updated })
+                    }}
+                    className="h-7 flex-1 text-xs bg-slate-900/60 border border-slate-800 text-slate-200 rounded px-2"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 31. IMAGEM GERADA POR IA (SVG ou Procedural) */}
+        {block.type === 'ai_image' && (
+          <div className="rounded-xl border border-fuchsia-800/40 bg-fuchsia-950/20 p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-fuchsia-300">
+                ✨ Imagem Ilustrativa por IA
+              </span>
+              <span className="text-[10px] text-fuchsia-400 font-mono uppercase">
+                {block.imageStyle || 'cover'}
+              </span>
+            </div>
+            {block.url && (
+              <div className="rounded-lg overflow-hidden border border-slate-800 max-h-56 flex items-center justify-center bg-black/40">
+                <img
+                  src={block.url}
+                  alt={block.caption || 'Imagem IA'}
+                  className="max-h-52 w-auto object-contain"
+                />
+              </div>
+            )}
+            <Input
+              value={block.caption || ''}
+              onChange={(e) => onChange({ caption: e.target.value })}
+              placeholder="Legenda da imagem"
+              className="h-8 text-xs bg-slate-900 border-slate-800 text-slate-300 rounded-lg"
+            />
+          </div>
+        )}
+
+        {/* 32. MAPA MENTAL ESTRUTURADO */}
+        {block.type === 'mindmap' && (
+          <div className="rounded-xl border border-violet-800/40 bg-violet-950/20 p-3.5 space-y-2">
+            <span className="text-xs font-bold text-violet-300">🧠 Mapa Mental Estruturado</span>
+            <Input
+              value={block.title || ''}
+              onChange={(e) => onChange({ title: e.target.value })}
+              placeholder="Conceito Central do Mapa"
+              className="h-8 text-xs font-bold bg-slate-900 border-slate-800 text-white rounded-lg"
+            />
+            <Textarea
+              value={block.content || ''}
+              onChange={(e) => onChange({ content: e.target.value })}
+              rows={3}
+              placeholder="Estrutura de ramos e subtópicos..."
+              className="text-xs bg-slate-900 border-slate-800 text-slate-200 rounded-lg"
+            />
+          </div>
+        )}
       </div>
     </div>
   )
@@ -1764,6 +2059,30 @@ function getBlockLabel(type: MagicAuthorBlock['type']): string {
       return 'Carrossel'
     case 'magicvideo':
       return 'MagicVideo'
+    case 'code':
+      return 'Bloco de Código'
+    case 'table':
+      return 'Tabela Estruturada'
+    case 'section':
+      return 'Seção Destacada'
+    case 'columns2':
+      return 'Colunas (2)'
+    case 'subscriber_pause':
+      return 'Pausa do Assinante'
+    case 'toc':
+      return 'Índice (TOC)'
+    case 'file_attachment':
+      return 'Anexo de Arquivo'
+    case 'merge_tags':
+      return 'Merge Tags'
+    case 'price_tag':
+      return 'Etiqueta de Preço'
+    case 'task_list':
+      return 'Lista de Tarefas'
+    case 'ai_image':
+      return 'Imagem por IA'
+    case 'mindmap':
+      return 'Mapa Mental'
     default:
       return 'Bloco'
   }

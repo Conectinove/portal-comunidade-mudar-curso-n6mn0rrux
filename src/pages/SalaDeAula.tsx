@@ -1339,11 +1339,11 @@ export default function SalaDeAula() {
                 <Button
                   onClick={() => setMagicAuthorOpen(true)}
                   size="sm"
-                  variant="outline"
-                  className="rounded-full border-purple-200 text-purple-700 hover:bg-purple-50 dark:border-purple-800 dark:text-purple-300 text-xs font-black shadow-xs hover:opacity-95"
+                  className="rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-black shadow-sm"
+                  title="Abrir MagicAuthor — Segundo Cérebro (Genspark)"
                 >
-                  <Sparkles className="mr-1.5 h-3.5 w-3.5 text-pink-500" />
-                  MagicAuthor
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5 text-yellow-300" />
+                  MagicAuthor Segundo Cérebro
                 </Button>
                 <Button
                   onClick={() => setTurboModalOpen(true)}

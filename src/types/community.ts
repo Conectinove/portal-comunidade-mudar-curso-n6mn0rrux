@@ -2322,6 +2322,19 @@ export type MagicAuthorBlockType =
   | 'embed'
   | 'carousel'
   | 'magicvideo'
+  // Novos blocos avançados (referência CtLabs)
+  | 'code'
+  | 'table'
+  | 'section'
+  | 'columns2'
+  | 'subscriber_pause'
+  | 'toc'
+  | 'file_attachment'
+  | 'merge_tags'
+  | 'price_tag'
+  | 'task_list'
+  | 'ai_image'
+  | 'mindmap'
 
 /**
  * Configuração de blocos habilitados no MagicAuthor por curso.
@@ -2436,6 +2449,17 @@ export interface QuizQuestionBlockItem {
   explanation?: string
 }
 
+export interface MagicAuthorTableData {
+  headers: string[]
+  rows: string[][]
+}
+
+export interface MagicAuthorTaskItem {
+  id: string
+  text: string
+  completed: boolean
+}
+
 export interface MagicAuthorBlock {
   id: string
   type: MagicAuthorBlockType
@@ -2443,7 +2467,7 @@ export interface MagicAuthorBlock {
   content?: string
   title?: string
   subtitle?: string
-  level?: 1 | 2 | 3
+  level?: 1 | 2 | 3 | 4 | 5 | 6
   quoteAuthor?: string
   listType?: 'bullet' | 'ordered'
   listItems?: string[]
@@ -2488,6 +2512,29 @@ export interface MagicAuthorBlock {
   magicVideoAvatar?: MagicVideoAvatarDef
   magicVideoStyle?: string
   magicVideoSlides?: MagicVideoSlideItem[]
+  // 9. Novos campos CtLabs
+  codeLanguage?: string
+  codeSnippet?: string
+  tableData?: MagicAuthorTableData
+  sectionVariant?: 'card' | 'gradient' | 'bordered'
+  columnLeftContent?: string
+  columnRightContent?: string
+  fileName?: string
+  fileSize?: string
+  fileUrl?: string
+  fileType?: string
+  priceValue?: string
+  priceOriginal?: string
+  pricePeriod?: string
+  priceBadge?: string
+  priceCtaText?: string
+  priceCtaUrl?: string
+  taskItems?: MagicAuthorTaskItem[]
+  imagePrompt?: string
+  imageStyle?: 'cover' | 'diagram' | 'illustration' | 'banner'
+  imageSvg?: string
+  mindmapNodes?: Array<{ id: string; label: string; children?: string[] }>
+  tocHeaders?: Array<{ id: string; text: string; level: number }>
 }
 
 export interface PollVoteRecord {
