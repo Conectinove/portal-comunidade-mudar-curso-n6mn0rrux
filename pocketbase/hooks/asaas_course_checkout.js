@@ -61,6 +61,7 @@ routerAdd(
     ).trim()
     const studentEmail = (body.email || user.getString('email') || '').trim()
     const coursePrice = 497.0 // Preço aprovado: R$ 497,00 por curso
+    const installmentsInput = Math.max(1, Math.min(12, parseInt(body.installments || 1, 10) || 1))
 
     // Mapeamento do método para billingType do Asaas
     let asaasBillingType = 'PIX'
@@ -116,6 +117,7 @@ routerAdd(
           reason: 'asaas_api_key_missing',
           student_name: studentName,
           student_email: studentEmail,
+          installments: installmentsInput,
         }),
       )
       $app.save(paymentRec)
@@ -202,6 +204,13 @@ routerAdd(
           postalService: false,
         }
 
+        // Suporte a parcelamento no cartão de crédito em até 12x
+        if (asaasBillingType === 'CREDIT_CARD' && installmentsInput > 1) {
+          paymentPayload.installmentCount = installmentsInput
+          paymentPayload.totalValue = coursePrice
+          delete paymentPayload.value
+        }
+
         const payRes = $http.send({
           url: asaasBaseUrl + '/payments',
           method: 'POST',
@@ -283,6 +292,7 @@ routerAdd(
         billing_type: asaasBillingType,
         student_name: studentName,
         student_email: studentEmail,
+        installments: installmentsInput,
         error_detail: asaasErrorDetail || undefined,
       }),
     )

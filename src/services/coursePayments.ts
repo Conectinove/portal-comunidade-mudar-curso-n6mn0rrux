@@ -35,6 +35,7 @@ export interface CoursePaymentRecord {
 export interface CourseCheckoutPayload {
   course_id: string
   method: 'pix' | 'cartao' | 'boleto'
+  installments?: number
   name?: string
   email?: string
   cpf?: string
