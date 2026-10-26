@@ -55,7 +55,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 import { canAccessAdvancedEdition } from '@/lib/roles'
-import ContinueLearningCard from '@/components/classroom/ContinueLearningCard'
+import { ContinueLearningCard } from '@/components/classroom/ContinueLearningCard'
 import {
   getStudentShortcuts,
   updateStudentShortcuts,
