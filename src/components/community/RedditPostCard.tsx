@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { FeedShareModal } from '@/components/community/FeedShareModal'
-import { PostCommentsSection } from '@/components/community/PostCommentsSection'
+
 import { recordPostVisitHistory } from '@/services/community'
 import {
   AlertTriangle,

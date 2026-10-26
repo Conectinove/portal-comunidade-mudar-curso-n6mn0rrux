@@ -148,7 +148,7 @@ export function EditPostModal({
         type: 'paragraph',
         content:
           post.content || 'Comece a escrever o conteúdo detalhado deste artigo em blocos ricos...',
-      },
+      } as PostBlockItem,
     ]
   }, [post.content_blocks, post.blocks, post.content])
 
@@ -203,18 +203,17 @@ export function EditPostModal({
     setSummary(post.summary || '')
     setContent(post.content || '')
     setCoverImage(post.cover_image || '')
-    const postBlocks =
+    const fallbackBlock: PostBlockItem = {
+      id: 'b-1',
+      type: 'paragraph',
+      content: post.content || '',
+    }
+    const postBlocks: PostBlockItem[] =
       Array.isArray(post.content_blocks) && post.content_blocks.length > 0
         ? (post.content_blocks as PostBlockItem[])
         : Array.isArray(post.blocks) && post.blocks.length > 0
           ? post.blocks
-          : [
-              {
-                id: 'b-1',
-                type: 'paragraph',
-                content: post.content || '',
-              },
-            ]
+          : [fallbackBlock]
     setBlocks(postBlocks)
     setEmbeds(Array.isArray(post.embeds) ? post.embeds : [])
     setSeoTitle(post.seo_title || '')
@@ -468,21 +467,23 @@ export function EditPostModal({
       buttonText: type === 'cta' ? 'Acessar agora' : undefined,
       buttonUrl: type === 'cta' ? 'https://www.mudarcurso.com.br' : undefined,
     }
-    setBlocks((prev) => [...prev, newBlock])
+    setBlocks((prev: PostBlockItem[]) => [...prev, newBlock])
     toast.success(`Bloco de ${type} adicionado!`)
   }
 
   const updateBlock = (blockId: string, partial: Partial<PostBlockItem>) => {
-    setBlocks((prev) => prev.map((b) => (b.id === blockId ? { ...b, ...partial } : b)))
+    setBlocks((prev: PostBlockItem[]) =>
+      prev.map((b) => (b.id === blockId ? { ...b, ...partial } : b)),
+    )
   }
 
   const removeBlock = (blockId: string) => {
-    setBlocks((prev) => prev.filter((b) => b.id !== blockId))
+    setBlocks((prev: PostBlockItem[]) => prev.filter((b) => b.id !== blockId))
   }
 
   // Mover bloco para cima ou para baixo
   const moveBlock = (index: number, direction: 'up' | 'down') => {
-    setBlocks((prev) => {
+    setBlocks((prev: PostBlockItem[]) => {
       const targetIndex = direction === 'up' ? index - 1 : index + 1
       if (targetIndex < 0 || targetIndex >= prev.length) return prev
       const copy = [...prev]
@@ -493,21 +494,50 @@ export function EditPostModal({
   }
 
   // Inserir bloco em uma posição específica usando InsertBetweenBlockDivider
-  const insertBlockAt = (index: number, template: any) => {
+  const insertBlockAt = (
+    index: number,
+    template: Parameters<typeof InsertBetweenBlockDivider>[0]['onInsertBlock'] extends (
+      blockTemplate: infer T,
+    ) => void
+      ? T
+      : any,
+  ) => {
     const newId = `b-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const t = template as Record<string, any>
+    const typeMapping: Record<string, PostBlockItem['type']> = {
+      heading: 'heading',
+      paragraph: 'paragraph',
+      quote: 'quote',
+      list: 'list',
+      image: 'image',
+      video: 'video',
+      audio: 'embed',
+      embed: 'embed',
+      carousel: 'image',
+      poll: 'quiz',
+      callout: 'callout',
+      cta: 'cta',
+      quiz: 'quiz',
+      assignment: 'cta',
+      divider: 'divider',
+      spacer: 'divider',
+      code: 'code',
+    }
+    const resolvedType: PostBlockItem['type'] = typeMapping[t.type] || 'paragraph'
+
     const newBlock: PostBlockItem = {
       id: newId,
-      type: template.type || 'paragraph',
-      content: template.content || '',
-      title: template.title || '',
-      items: template.listItems || template.items,
-      url: template.url || '',
-      caption: template.caption || template.quoteAuthor || '',
-      buttonText: template.ctaLabel || template.buttonText,
-      buttonUrl: template.ctaUrl || template.buttonUrl,
-      config: template.config,
+      type: resolvedType,
+      content: t.content || t.statement || t.assignmentInstructions || '',
+      title: t.title || t.quizTitle || t.assignmentTitle || t.pollQuestion || '',
+      items: t.listItems || t.items,
+      url: t.url || t.embedUrl || '',
+      caption: t.caption || t.quoteAuthor || '',
+      buttonText: t.ctaLabel || t.buttonText,
+      buttonUrl: t.ctaUrl || t.buttonUrl,
+      config: t.config,
     }
-    setBlocks((prev) => {
+    setBlocks((prev: PostBlockItem[]) => {
       const copy = [...prev]
       copy.splice(index, 0, newBlock)
       return copy
@@ -977,8 +1007,8 @@ export function EditPostModal({
               <TabsContent value="blocos" className="m-0 space-y-4">
                 {/* Seção Superior: Inserir Blocos Interativos */}
                 <InteractiveBlockPicker
-                  onInsertBlock={(newBlock) => {
-                    setBlocks((prev) => [...prev, newBlock])
+                  onInsertBlock={(newBlock: PostBlockItem) => {
+                    setBlocks((prev: PostBlockItem[]) => [...prev, newBlock])
                   }}
                 />
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-muted/40 border">

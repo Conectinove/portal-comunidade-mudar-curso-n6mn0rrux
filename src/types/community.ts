@@ -365,7 +365,7 @@ export type PostRecord = RecordModel & {
   summary?: string
   cover_image?: string
   blocks?: PostBlockItem[]
-  content_blocks?: any[]
+  content_blocks?: PostBlockItem[]
   embeds?: PostEmbedItem[]
   seo_title?: string
   seo_description?: string
