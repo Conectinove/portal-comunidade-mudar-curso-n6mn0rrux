@@ -26,6 +26,7 @@ import { Card } from '@/components/ui/card'
 import pb from '@/lib/pocketbase/client'
 import { toast } from 'sonner'
 import { getSalesFunnelReport, type SalesFunnelReport } from '@/services/salesFunnelService'
+import { AdminAdvancedKpisSection } from '@/components/admin/AdminAdvancedKpisSection'
 
 interface AdminUnifiedDashboardTabProps {
   onNavigateTab: (tab: string) => void
@@ -697,7 +698,7 @@ export function AdminUnifiedDashboardTab({ onNavigateTab }: AdminUnifiedDashboar
                 Admin Master
               </Badge>
               <Badge variant="outline" className="border-white/30 text-white text-[10px]">
-                Visão Executiva 360° (14 KPIs)
+                Visão Executiva 360° (24 KPIs)
               </Badge>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
@@ -1006,7 +1007,10 @@ export function AdminUnifiedDashboardTab({ onNavigateTab }: AdminUnifiedDashboar
         </div>
       </div>
 
-      {/* SEÇÃO 2: KPIS FINANCEIROS & CONVERSÃO (6 CARDS) */}
+      {/* SEÇÃO 2: INDICADORES AVANÇADOS & EFICIÊNCIA OPERACIONAL (10 NOVOS KPIS) */}
+      <AdminAdvancedKpisSection onNavigateTab={onNavigateTab} />
+
+      {/* SEÇÃO 3: KPIS FINANCEIROS & CONVERSÃO (6 CARDS) */}
       <div className="space-y-2">
         <div className="flex items-center justify-between px-1">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
