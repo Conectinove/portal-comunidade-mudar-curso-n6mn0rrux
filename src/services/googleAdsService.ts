@@ -168,17 +168,92 @@ class GoogleAdsService {
 
   /**
    * 1. Compra Concluída no Checkout (com valor em BRL e ID da transação)
+   * Suporta tanto chamada com objeto { transactionId, value, currency? }
+   * quanto a sobrecarga posicional (value: number, transactionId?: string, currency?: string).
    */
-  public trackPurchaseConversion(params: {
-    transactionId: string
-    value: number
-    currency?: string
-  }): void {
+  public trackPurchaseConversion(
+    paramsOrValue:
+      | {
+          transactionId: string
+          value: number
+          currency?: string
+        }
+      | number,
+    maybeTxId?: string,
+    maybeCurrency?: string,
+  ): void {
+    let transactionId = ''
+    let value = 0
+    let currency = 'BRL'
+
+    if (typeof paramsOrValue === 'number') {
+      value = paramsOrValue
+      transactionId = maybeTxId || ''
+      currency = maybeCurrency || 'BRL'
+    } else if (paramsOrValue && typeof paramsOrValue === 'object') {
+      value = Number(paramsOrValue.value) || 0
+      transactionId = paramsOrValue.transactionId || ''
+      currency = paramsOrValue.currency || 'BRL'
+    }
+
     this.sendConversion('purchase', {
-      transaction_id: params.transactionId,
-      value: Number(params.value) || 0,
-      currency: params.currency || 'BRL',
+      transaction_id: transactionId,
+      value,
+      currency,
     })
+  }
+
+  /**
+   * Retorna o status de configuração do Google Ads diretamente da memória
+   * ou checando se há ID AW- configurado.
+   */
+  public getStatus(): { isConfigured: boolean; enabled: boolean; conversionId: string } {
+    return {
+      isConfigured: Boolean(this.conversionId && this.conversionId.length > 0),
+      enabled: this.enabled,
+      conversionId: this.conversionId,
+    }
+  }
+
+  /**
+   * Checagem assíncrona garantindo leitura da configuração atual do portal
+   */
+  public async checkConfigStatus(): Promise<{
+    isConfigured: boolean
+    enabled: boolean
+    hasPurchaseLabel: boolean
+    hasLeadLabel: boolean
+    conversionIdMasked: string
+  }> {
+    try {
+      const cfg = await getPortalConfig()
+      const ads = (cfg as any).google_ads as GoogleAdsConfig | undefined
+      const id = ads?.ads_conversion_id?.trim() || this.conversionId
+      const isConfigured = Boolean(id && (id.startsWith('AW-') || id.length >= 6))
+      const enabled = Boolean(ads ? ads.enabled : this.enabled)
+
+      let conversionIdMasked = ''
+      if (isConfigured && id) {
+        const clean = id.startsWith('AW-') ? id : `AW-${id}`
+        conversionIdMasked = `${clean.slice(0, 5)}•••${clean.slice(-2)}`
+      }
+
+      return {
+        isConfigured,
+        enabled,
+        hasPurchaseLabel: Boolean(ads?.labels?.purchase?.trim()),
+        hasLeadLabel: Boolean(ads?.labels?.lead_creative?.trim()),
+        conversionIdMasked,
+      }
+    } catch {
+      return {
+        isConfigured: Boolean(this.conversionId),
+        enabled: this.enabled,
+        hasPurchaseLabel: Boolean(this.labels?.purchase),
+        hasLeadLabel: Boolean(this.labels?.lead_creative),
+        conversionIdMasked: this.conversionId ? 'AW-•••' : '',
+      }
+    }
   }
 
   /**

@@ -173,7 +173,7 @@ export async function captureNewsletterLead(
 
     // Disparar conversão Google Ads (Lead)
     import('@/services/googleAdsService')
-      .then((m) => m.googleAdsService.trackCreativeLeadConversion(input.name))
+      .then((m) => m.googleAdsService.trackCreativeLeadConversion(created.id, payload.name))
       .catch(() => {})
 
     return created

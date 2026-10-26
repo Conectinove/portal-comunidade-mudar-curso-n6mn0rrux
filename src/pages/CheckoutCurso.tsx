@@ -135,7 +135,11 @@ export default function CheckoutCurso() {
             setPaymentConfirmed(true)
             import('@/services/googleAdsService')
               .then((m) =>
-                m.googleAdsService.trackPurchaseConversion(PRICE_BRL, checkoutResult.payment_id!),
+                m.googleAdsService.trackPurchaseConversion({
+                  value: PRICE_BRL,
+                  transactionId: checkoutResult.payment_id!,
+                  currency: 'BRL',
+                }),
               )
               .catch(() => {})
             toast.success('Pagamento confirmado com sucesso! Matrícula ativada.')
@@ -225,7 +229,11 @@ export default function CheckoutCurso() {
         // Disparar conversão Google Ads
         import('@/services/googleAdsService')
           .then((m) =>
-            m.googleAdsService.trackPurchaseConversion(PRICE_BRL, checkoutResult.payment_id),
+            m.googleAdsService.trackPurchaseConversion({
+              value: PRICE_BRL,
+              transactionId: checkoutResult.payment_id || '',
+              currency: 'BRL',
+            }),
           )
           .catch(() => {})
         toast.success('🎉 Pagamento confirmado com sucesso! Aulas liberadas.')

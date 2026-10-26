@@ -24,18 +24,28 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { useToast } from '@/hooks/use-toast'
 import { fetchB2CFunnelData, type B2CFunnelData } from '@/services/b2cFunnelService'
+import {
+  getGoogleAdsFunnelData,
+  type GoogleAdsFunnelSummary,
+} from '@/services/googleAdsFunnelService'
+import { GoogleAdsFunnelSection } from './GoogleAdsFunnelSection'
 
 export const AdminB2CFunnelTab: React.FC = () => {
   const { toast } = useToast()
   const [periodDays, setPeriodDays] = useState<number>(30)
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<B2CFunnelData | null>(null)
+  const [googleAdsData, setGoogleAdsData] = useState<GoogleAdsFunnelSummary | null>(null)
 
   const loadData = async () => {
     setLoading(true)
     try {
-      const res = await fetchB2CFunnelData(periodDays)
+      const [res, gAds] = await Promise.all([
+        fetchB2CFunnelData(periodDays),
+        getGoogleAdsFunnelData(periodDays),
+      ])
       setData(res)
+      setGoogleAdsData(gAds)
     } catch (err: any) {
       toast({
         title: 'Erro ao carregar Funil B2C',
@@ -105,6 +115,18 @@ export const AdminB2CFunnelTab: React.FC = () => {
                 <Badge className="bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300 font-bold border-pink-200">
                   Jornada do Aluno
                 </Badge>
+                {googleAdsData?.status?.isConfigured && googleAdsData.status.enabled ? (
+                  <Badge className="bg-emerald-600 text-white font-bold border-transparent text-[10px] hidden sm:inline-flex">
+                    Google Ads: Ativo
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="border-amber-300 text-amber-700 dark:text-amber-300 text-[10px] hidden sm:inline-flex"
+                  >
+                    Google Ads: Inativo
+                  </Badge>
+                )}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Acompanhe a conversão completa: do visitante do portal até a matrícula paga de R$
@@ -350,6 +372,9 @@ export const AdminB2CFunnelTab: React.FC = () => {
           </CardContent>
         </Card>
       )}
+
+      {/* SEÇÃO CONVERSÕES DO GOOGLE ADS COM ATRIBUIÇÃO POR CAMPANHA */}
+      <GoogleAdsFunnelSection data={googleAdsData} loading={loading} titleSuffix="— Funil B2C" />
 
       {/* Grid: Origens dos Alunos + Tendência Diária */}
       {data && (

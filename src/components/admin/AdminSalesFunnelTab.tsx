@@ -49,7 +49,12 @@ import { listCentralPosts, type CentralPost } from '@/services/centralNewsletter
 import { AdminChannelConversionMatrix } from './AdminChannelConversionMatrix'
 import { AsaasSalesFunnelConfigCard } from './AsaasSalesFunnelConfigCard'
 import { AdminFunnelGoalsCard } from './AdminFunnelGoalsCard'
+import { GoogleAdsFunnelSection } from './GoogleAdsFunnelSection'
 import { getFunnelGoal, type SalesFunnelGoalRecord } from '@/services/salesFunnelGoalsService'
+import {
+  getGoogleAdsFunnelData,
+  type GoogleAdsFunnelSummary,
+} from '@/services/googleAdsFunnelService'
 
 export function AdminSalesFunnelTab() {
   const [loading, setLoading] = useState(true)
@@ -57,6 +62,7 @@ export function AdminSalesFunnelTab() {
   const [selectedPostId, setSelectedPostId] = useState<string>('all')
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null)
   const [currentGoal, setCurrentGoal] = useState<SalesFunnelGoalRecord | null>(null)
+  const [googleAdsData, setGoogleAdsData] = useState<GoogleAdsFunnelSummary | null>(null)
   const [postsList, setPostsList] = useState<CentralPost[]>([])
   const [report, setReport] = useState<SalesFunnelReport | null>(null)
   const printableRef = useRef<HTMLDivElement>(null)
@@ -71,11 +77,15 @@ export function AdminSalesFunnelTab() {
   const loadReport = async () => {
     setLoading(true)
     try {
-      const data = await getSalesFunnelReport({
-        days: Number(periodDays) as 7 | 14 | 30,
-        postId: selectedPostId,
-      })
+      const [data, gAds] = await Promise.all([
+        getSalesFunnelReport({
+          days: Number(periodDays) as 7 | 14 | 30,
+          postId: selectedPostId,
+        }),
+        getGoogleAdsFunnelData(Number(periodDays)),
+      ])
       setReport(data)
+      setGoogleAdsData(gAds)
     } catch (err) {
       console.error('Erro ao carregar funil de vendas:', err)
       toast.error('Não foi possível carregar as métricas do funil.')
@@ -253,6 +263,18 @@ export function AdminSalesFunnelTab() {
             >
               Monetização Ativa
             </Badge>
+            {googleAdsData?.status?.isConfigured && googleAdsData.status.enabled ? (
+              <Badge className="bg-emerald-600 text-white font-bold border-transparent text-[10px] hidden sm:inline-flex">
+                Google Ads: Ativo
+              </Badge>
+            ) : (
+              <Badge
+                variant="outline"
+                className="border-amber-300 text-amber-700 dark:text-amber-300 text-[10px] hidden sm:inline-flex"
+              >
+                Google Ads: Inativo
+              </Badge>
+            )}
           </div>
           <p className="text-xs text-muted-foreground mt-1">
             Rastreamento completo da jornada: do leitor orgânico do post até a conversão e geração
@@ -723,6 +745,13 @@ export function AdminSalesFunnelTab() {
           {report.channelMatrix && (
             <AdminChannelConversionMatrix channelMatrix={report.channelMatrix} />
           )}
+
+          {/* SEÇÃO CONVERSÕES DO GOOGLE ADS COM ATRIBUIÇÃO POR CAMPANHA */}
+          <GoogleAdsFunnelSection
+            data={googleAdsData}
+            loading={loading}
+            titleSuffix="— Central de Posts"
+          />
 
           {/* TABELA: RANKING DE POSTS COM ACCORDION E DETALHAMENTO COMPLETO */}
           <Surface className="p-6 rounded-2xl border-border/80 shadow-sm space-y-4">
