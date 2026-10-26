@@ -1262,6 +1262,7 @@ export interface CourseRecord {
   navigation_settings?: Record<string, any>
   layout_settings?: Record<string, any>
   addons_settings?: Record<string, any>
+  content_blocks?: MagicAuthorBlock[]
   created: string
   updated: string
 }
@@ -2568,6 +2569,7 @@ export interface CourseCustomizationRecord {
   enabled_blocks?: CourseEnabledBlocksConfig
   onboarding_config?: CourseOnboardingConfig
   landing_page_config?: CourseLandingPageConfig
+  content_blocks?: MagicAuthorBlock[]
   created?: string
   updated?: string
 }
