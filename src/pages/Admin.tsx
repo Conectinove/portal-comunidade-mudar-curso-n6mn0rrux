@@ -71,6 +71,7 @@ import { AdminLeadsByChannelTab } from '@/components/admin/AdminLeadsByChannelTa
 import { AdminSalesFunnelTab } from '@/components/admin/AdminSalesFunnelTab'
 import { AdminSalesReportTab } from '@/components/admin/AdminSalesReportTab'
 import { AdminActiveStudentsTab } from '@/components/admin/AdminActiveStudentsTab'
+import { AdminCohortReportTab } from '@/components/admin/AdminCohortReportTab'
 import { AdminCourseFeedbackTab } from '@/components/admin/AdminCourseFeedbackTab'
 import { CareerSeoSettings } from '@/components/admin/CareerSeoSettings'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
@@ -1206,6 +1207,16 @@ export default function Admin() {
             Alunos Ativos
           </TabsTrigger>
           <TabsTrigger
+            value="cohort-report"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/20 via-purple-600/20 to-indigo-600/20 text-violet-800 dark:text-violet-200 data-[state=active]:from-violet-700 data-[state=active]:to-indigo-700 data-[state=active]:text-white shadow-xs"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" />
+            Relatório de Coorte
+            <Badge className="bg-amber-400 text-purple-950 font-black text-[9px] px-1 py-0 uppercase">
+              Master
+            </Badge>
+          </TabsTrigger>
+          <TabsTrigger
             value="feedback-cursos"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-amber-500/15 to-violet-600/15 text-amber-800 dark:text-amber-300 data-[state=active]:from-amber-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
           >
@@ -1382,6 +1393,11 @@ export default function Admin() {
         {/* TAB: RELATÓRIO DE ALUNOS ATIVOS AVANÇADO (FRENTE 4) */}
         <TabsContent value="alunos-ativos" className="space-y-4">
           <AdminActiveStudentsTab />
+        </TabsContent>
+
+        {/* TAB: RELATÓRIO DE RETENÇÃO POR COORTE (FRENTE 4 - EXCLUSIVO MASTER) */}
+        <TabsContent value="cohort-report" className="space-y-4">
+          <AdminCohortReportTab />
         </TabsContent>
 
         {/* TAB: FEEDBACK E AVALIAÇÕES DE CURSOS (ALUNOS & ALERTAS) */}

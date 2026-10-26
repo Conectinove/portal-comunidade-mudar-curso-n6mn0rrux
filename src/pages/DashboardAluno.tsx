@@ -470,7 +470,7 @@ export default function DashboardAluno() {
     }
     showPushNotification('🔔 Teste de Notificação Planner 360', {
       body: 'Sua central do aluno está configurada para receber avisos em tempo real!',
-      onClickUrl: '/dashboard',
+      url: '/dashboard',
     })
     toast.success('Notificação de teste disparada!')
   }

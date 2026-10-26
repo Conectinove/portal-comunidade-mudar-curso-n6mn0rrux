@@ -40,16 +40,6 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-self.addEventListener('fetch', (event) => {
-  const req = event.request
-  const url = new URL(req.url)
-
-  // Ignorar métodos não-GET e extensões de navegador
-  if (req.method !== 'GET' || !url.protocol.startsWith('http')) {
-    return
-  }
-})
-
 // Suporte para Web Push Real no Service Worker
 self.addEventListener('push', (event) => {
   let data = {
@@ -85,21 +75,28 @@ self.addEventListener('notificationclick', (event) => {
   const targetUrl = (event.notification.data && event.notification.data.url) || '/comunidade'
 
   event.waitUntil(
-    self.clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clientList) => {
-        for (const client of clientList) {
-          if (client.url.includes(self.location.origin) && 'focus' in client) {
-            client.navigate(targetUrl)
-            return client.focus()
-          }
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          client.navigate(targetUrl)
+          return client.focus()
         }
-        if (self.clients.openWindow) {
-          return self.clients.openWindow(targetUrl)
-        }
-      }),
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl)
+      }
+    }),
   )
 })
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request
+  const url = new URL(req.url)
+
+  // Ignorar métodos não-GET e extensões de navegador
+  if (req.method !== 'GET' || !url.protocol.startsWith('http')) {
+    return
+  }
 
   // NUNCA cachear chamadas de API do PocketBase ou requisições autenticadas
   if (

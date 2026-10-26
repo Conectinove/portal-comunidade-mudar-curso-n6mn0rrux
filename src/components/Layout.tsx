@@ -62,7 +62,9 @@ import { ThemeCustomizer } from '@/components/common/ThemeCustomizer'
 import { usePortalTheme } from '@/contexts/ThemeContext'
 import {
   getPushPermission,
+  isPushSupported,
   requestPushPermission,
+  setPushEnabledByUser,
   showPushNotification,
 } from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
@@ -206,7 +208,7 @@ export default function Layout() {
         showPushNotification(event.record.title, {
           body: event.record.body || 'Você tem uma nova notificação na Comunidade MudarCurso.',
           icon: '/og-image.png',
-          onClickUrl: targetUrl,
+          url: targetUrl,
         })
       }
     },
@@ -221,7 +223,7 @@ export default function Layout() {
         showPushNotification(`📅 Novo evento: ${event.record.title}`, {
           body: `Um novo encontro foi agendado para ${event.record.date}. Garanta sua vaga!`,
           icon: '/og-image.png',
-          onClickUrl: '/comunidade/eventos',
+          url: '/comunidade/eventos',
         })
       }
     },
@@ -241,7 +243,7 @@ export default function Layout() {
         showPushNotification('🤝 Novo Pedido de Conexão!', {
           body: 'Um colega enviou uma solicitação de amizade para você disputar o Duelo de XP!',
           icon: '/og-image.png',
-          onClickUrl: '/comunidade/membros?aba=solicitacoes',
+          url: '/comunidade/membros?aba=solicitacoes',
         })
       } else if (
         event.action === 'update' &&
@@ -251,7 +253,7 @@ export default function Layout() {
         showPushNotification('🎉 Amizade Aceita no Duelo!', {
           body: 'Sua solicitação foi aceita! O Duelo de XP semanal já está valendo.',
           icon: '/og-image.png',
-          onClickUrl: '/comunidade/membros?aba=duelos',
+          url: '/comunidade/membros?aba=duelos',
         })
       }
     },
@@ -274,7 +276,7 @@ export default function Layout() {
           showPushNotification('Você foi mencionado em um post! 💬', {
             body: content.length > 90 ? `${content.slice(0, 87)}...` : content,
             icon: '/og-image.png',
-            onClickUrl: '/comunidade/feed',
+            url: '/comunidade/feed',
           })
         }
       }
