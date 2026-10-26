@@ -133,6 +133,11 @@ export default function CheckoutCurso() {
           const res = await checkCoursePaymentStatus(checkoutResult.payment_id!)
           if (res.confirmed) {
             setPaymentConfirmed(true)
+            import('@/services/googleAdsService')
+              .then((m) =>
+                m.googleAdsService.trackPurchaseConversion(PRICE_BRL, checkoutResult.payment_id!),
+              )
+              .catch(() => {})
             toast.success('Pagamento confirmado com sucesso! Matrícula ativada.')
           }
         } catch {
@@ -217,6 +222,12 @@ export default function CheckoutCurso() {
       const res = await checkCoursePaymentStatus(checkoutResult.payment_id)
       if (res.confirmed) {
         setPaymentConfirmed(true)
+        // Disparar conversão Google Ads
+        import('@/services/googleAdsService')
+          .then((m) =>
+            m.googleAdsService.trackPurchaseConversion(PRICE_BRL, checkoutResult.payment_id),
+          )
+          .catch(() => {})
         toast.success('🎉 Pagamento confirmado com sucesso! Aulas liberadas.')
       } else {
         toast.info(

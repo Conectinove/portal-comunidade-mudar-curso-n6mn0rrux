@@ -15,6 +15,24 @@ export interface AsaasIntegrationStatus {
   }
 }
 
+export interface AsaasTestCheckoutResult {
+  success: boolean
+  configured: boolean
+  valid?: boolean
+  error_code?: string
+  message: string
+  instruction?: string
+  environment?: string
+  status_code?: number
+  latency_ms?: number
+  total_remote_payments?: number
+  key_origin?: string
+  charge_test?: {
+    status: string
+    deleted_cleanly: boolean
+  }
+}
+
 export const asaasIntegrationService = {
   /**
    * Consulta o status real da chave Asaas e configurações salvas no Skip Cloud
@@ -58,6 +76,42 @@ export const asaasIntegrationService = {
           enableCard: true,
           authorCommissionPercent: 10,
         },
+      }
+    }
+  },
+
+  /**
+   * Executa teste real do checkout Asaas via endpoint server-side /backend/v1/asaas/test-checkout
+   */
+  async testRealCheckout(): Promise<AsaasTestCheckoutResult> {
+    try {
+      const baseUrl = pb.baseUrl || window.location.origin
+      const response = await fetch(`${baseUrl}/backend/v1/asaas/test-checkout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(pb.authStore.token ? { Authorization: `Bearer ${pb.authStore.token}` } : {}),
+        },
+      })
+
+      if (!response.ok) {
+        return {
+          success: false,
+          configured: false,
+          error_code: `HTTP_${response.status}`,
+          message: `Falha na requisição ao backend (HTTP ${response.status}).`,
+        }
+      }
+
+      const data = await response.json()
+      return data
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro de conexão'
+      return {
+        success: false,
+        configured: false,
+        error_code: 'CLIENT_NETWORK_ERROR',
+        message: `Não foi possível contactar o servidor: ${msg}`,
       }
     }
   },

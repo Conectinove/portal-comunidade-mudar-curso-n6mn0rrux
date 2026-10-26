@@ -36,6 +36,29 @@ routerAdd(
       body.message || 'Olá! Esta é uma mensagem de teste do Assistente IA MudarCurso no WhatsApp.',
     ).trim()
 
+    // Diagnóstico detalhado passo a passo
+    const diagnostics = {
+      channel_connected: false,
+      channel_identifier: '',
+      gate_active: false,
+      webhook_receipt_ready: true,
+      custom_webhook_configured: false,
+      custom_webhook_url: '',
+      rejection_reason: null,
+      recommendation: null,
+    }
+
+    // 0. Verificar canal Suri conectado em integrations_settings
+    let suriRec = null
+    try {
+      suriRec = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+      if (suriRec) {
+        diagnostics.channel_connected = Boolean(suriRec.getBool('is_active') !== false)
+        diagnostics.channel_identifier =
+          suriRec.getString('identifier') || suriRec.getString('phone') || ''
+      }
+    } catch (_) {}
+
     // 1. Verificar Gate comms_whatsapp_enabled
     let commsEnabled = false
     try {
@@ -66,22 +89,28 @@ routerAdd(
     } catch (_) {}
 
     const isGateActive = commsEnabled && assistenteEnabled
+    diagnostics.gate_active = isGateActive
 
     // 3. Obter Webhook Customizado
     let customWebhookUrl = ''
     try {
-      const rec = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
-      if (rec) {
-        const extra = JSON.parse(rec.getString('extra_config') || '{}') || {}
+      if (!suriRec) {
+        suriRec = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+      }
+      if (suriRec) {
+        const extra = JSON.parse(suriRec.getString('extra_config') || '{}') || {}
         if (extra && extra.custom_webhook_url) {
           customWebhookUrl = String(extra.custom_webhook_url).trim()
         }
       }
     } catch (_) {}
 
+    // A URL base da Suri sozinha não é um fluxo configurado
     const isCustomUrlConfigured = Boolean(
       customWebhookUrl &&
       customWebhookUrl.startsWith('http') &&
+      customWebhookUrl !== 'https://api.suri.ai' &&
+      customWebhookUrl !== 'https://api.suri.ai/' &&
       (customWebhookUrl.includes('/flow/') ||
         customWebhookUrl.includes('hook') ||
         customWebhookUrl.includes('webhook') ||
@@ -89,16 +118,57 @@ routerAdd(
         customWebhookUrl.includes('api.suri.ai/flow')),
     )
 
+    diagnostics.custom_webhook_configured = isCustomUrlConfigured
+    diagnostics.custom_webhook_url = customWebhookUrl
+
+    if (!diagnostics.channel_connected) {
+      diagnostics.rejection_reason =
+        'Canal Suri desconectado ou inativo em Configurações > Conexão Suri AI.'
+      diagnostics.recommendation = 'Ative a integração com a Suri na aba de Integrações.'
+      return e.json(200, {
+        success: false,
+        gate_active: isGateActive,
+        custom_webhook_url_configured: isCustomUrlConfigured,
+        custom_webhook_url: customWebhookUrl,
+        diagnostics: diagnostics,
+        status_code: 400,
+        message: 'Canal Suri inativo ou não conectado. Verifique os dados do canal.',
+        raw_error: diagnostics.rejection_reason,
+      })
+    }
+
+    if (!isGateActive) {
+      diagnostics.rejection_reason =
+        'Gate geral WhatsApp (comms_whatsapp_enabled) ou atendimento IA está desativado.'
+      diagnostics.recommendation =
+        'Ligue a chave do Gate WhatsApp ou o botão "Atendimento IA" no topo deste painel.'
+      return e.json(200, {
+        success: false,
+        gate_active: false,
+        custom_webhook_url_configured: isCustomUrlConfigured,
+        custom_webhook_url: customWebhookUrl,
+        diagnostics: diagnostics,
+        status_code: 403,
+        message: 'Envio bloqueado pelo Gate: comms_whatsapp_enabled está desligado.',
+        raw_error: diagnostics.rejection_reason,
+      })
+    }
+
     if (!isCustomUrlConfigured) {
+      diagnostics.rejection_reason =
+        'URL do Webhook Customizado ausente ou incompleta. A URL base da Suri não dispara mensagens.'
+      diagnostics.recommendation =
+        'Acesse o portal da Suri (Fluxos → Webhooks), crie um Webhook Customizado e cole a URL do fluxo no Passo 4.'
       return e.json(200, {
         success: false,
         gate_active: isGateActive,
         custom_webhook_url_configured: false,
         custom_webhook_url: customWebhookUrl,
+        diagnostics: diagnostics,
         status_code: 400,
         message:
           'Webhook Customizado não configurado na Suri. Crie o webhook em Fluxos → Webhooks no portal da Suri e salve a URL completa no painel de configurações.',
-        raw_error: 'URL do Webhook Customizado ausente ou incompleta.',
+        raw_error: diagnostics.rejection_reason,
       })
     }
 
@@ -152,26 +222,52 @@ routerAdd(
 
       const success = res.statusCode >= 200 && res.statusCode < 300
 
+      if (!success) {
+        if (
+          res.statusCode === 400 &&
+          String(JSON.stringify(resData || '')).includes('stringToEscape')
+        ) {
+          diagnostics.rejection_reason =
+            'Erro 400 stringToEscape: a URL informada não é de um Webhook Customizado válido de Fluxo.'
+          diagnostics.recommendation =
+            'Certifique-se de que a URL foi gerada em "Fluxos → Webhooks" no portal da Suri.'
+        } else if (res.statusCode === 404) {
+          diagnostics.rejection_reason = 'Endpoint da Suri retornou 404 (rota inexistente).'
+          diagnostics.recommendation =
+            'O endpoint direto da Suri não existe. O disparo DEVE ser via Webhook Customizado de Fluxo.'
+        } else {
+          diagnostics.rejection_reason = 'A Suri respondeu com código HTTP ' + res.statusCode + '.'
+          diagnostics.recommendation =
+            'Verifique se a janela de 24h está aberta ou se o contato já iniciou conversa pelo WhatsApp (556992680811).'
+        }
+      }
+
       return e.json(200, {
         success,
         gate_active: isGateActive,
         custom_webhook_url_configured: true,
         custom_webhook_url: customWebhookUrl,
+        diagnostics: diagnostics,
         status_code: res.statusCode,
         message: success
           ? 'Mensagem de teste disparada com sucesso via Webhook Customizado da Suri!'
           : 'A Suri respondeu com código HTTP ' +
             res.statusCode +
-            '. Verifique o mapeamento de campos no fluxo.',
+            '. ' +
+            (diagnostics.recommendation || 'Verifique o mapeamento de campos no fluxo.'),
         raw_error: success ? null : JSON.stringify(resData || ''),
         suri_data: resData,
       })
     } catch (httpErr) {
       console.error('[Assistente WhatsApp Test] Erro de requisição:', httpErr)
+      diagnostics.rejection_reason = 'Falha ao contatar a URL do Webhook: ' + String(httpErr)
+      diagnostics.recommendation =
+        'Verifique a conectividade com a internet e a validade da URL do Webhook.'
       return e.json(200, {
         success: false,
         gate_active: isGateActive,
         custom_webhook_url_configured: true,
+        diagnostics: diagnostics,
         status_code: 500,
         message: 'Falha ao contatar a URL do Webhook Customizado: ' + String(httpErr),
         raw_error: String(httpErr),
@@ -253,6 +349,8 @@ routerAdd(
       const isConfigured = Boolean(
         customWebhookUrl &&
         customWebhookUrl.startsWith('http') &&
+        customWebhookUrl !== 'https://api.suri.ai' &&
+        customWebhookUrl !== 'https://api.suri.ai/' &&
         (customWebhookUrl.includes('/flow/') ||
           customWebhookUrl.includes('hook') ||
           customWebhookUrl.includes('webhook') ||
@@ -260,12 +358,24 @@ routerAdd(
           customWebhookUrl.includes('api.suri.ai/flow')),
       )
 
+      let channelConnected = false
+      let channelId = ''
+      try {
+        const suriRec = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+        if (suriRec) {
+          channelConnected = Boolean(suriRec.getBool('is_active') !== false)
+          channelId = suriRec.getString('identifier') || suriRec.getString('phone') || ''
+        }
+      } catch (_) {}
+
       return e.json(200, {
         chats,
         gate_active: commsEnabled,
         assistente_enabled: assistenteEnabled,
         custom_webhook_configured: isConfigured,
         custom_webhook_url: customWebhookUrl,
+        channel_connected: channelConnected,
+        channel_identifier: channelId,
       })
     } catch (err) {
       return e.json(500, { error: 'Falha ao buscar conversas: ' + String(err) })

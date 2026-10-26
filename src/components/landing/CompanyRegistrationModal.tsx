@@ -124,6 +124,10 @@ export function CompanyRegistrationModal({
       }
       await submitCompanyRegistration(payload)
       setSuccess(true)
+      // Disparar conversão Google Ads (Cadastro Empresa / B2B)
+      import('@/services/googleAdsService')
+        .then((m) => m.googleAdsService.trackCompanyRegistrationConversion())
+        .catch(() => {})
       toast.success(config.successMessage)
     } catch {
       toast.error('Erro ao enviar solicitação. Verifique sua conexão e tente novamente.')

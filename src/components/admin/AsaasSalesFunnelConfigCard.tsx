@@ -12,6 +12,11 @@ import {
   QrCode,
   FileText,
   Percent,
+  PlayCircle,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Sparkles,
 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -23,6 +28,7 @@ import { toast } from '@/hooks/use-toast'
 import {
   asaasIntegrationService,
   type AsaasIntegrationStatus,
+  type AsaasTestCheckoutResult,
 } from '@/services/asaasIntegrationService'
 
 export function AsaasSalesFunnelConfigCard() {
@@ -30,6 +36,8 @@ export function AsaasSalesFunnelConfigCard() {
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
   const [status, setStatus] = useState<AsaasIntegrationStatus | null>(null)
+  const [testingCheckout, setTestingCheckout] = useState(false)
+  const [testResult, setTestResult] = useState<AsaasTestCheckoutResult | null>(null)
 
   // Campos de configuração
   const [enablePix, setEnablePix] = useState(true)
@@ -71,6 +79,42 @@ export function AsaasSalesFunnelConfigCard() {
       description: 'Cole esta URL no painel do Asaas em Configurações > Webhooks > Cobranças.',
     })
     setTimeout(() => setCopied(false), 2500)
+  }
+
+  const handleTestCheckout = async () => {
+    setTestingCheckout(true)
+    setTestResult(null)
+    try {
+      const result = await asaasIntegrationService.testRealCheckout()
+      setTestResult(result)
+      if (result.success && result.valid) {
+        toast({
+          title: 'Checkout Asaas validado com sucesso!',
+          description: result.message,
+        })
+      } else if (!result.configured) {
+        toast({
+          title: 'Chave ASAAS_API_KEY ausente',
+          description: 'Siga a instrução para cadastrar a chave no painel do Skip Cloud.',
+          variant: 'destructive',
+        })
+      } else {
+        toast({
+          title: 'Falha no teste de checkout Asaas',
+          description: result.message,
+          variant: 'destructive',
+        })
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha desconhecida'
+      toast({
+        title: 'Erro ao testar checkout',
+        description: msg,
+        variant: 'destructive',
+      })
+    } finally {
+      setTestingCheckout(false)
+    }
   }
 
   const handleSave = async () => {
@@ -135,17 +179,108 @@ export function AsaasSalesFunnelConfigCard() {
           </div>
         </div>
 
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={loadStatus}
-          disabled={loading}
-          className="rounded-xl text-xs font-bold gap-1.5 self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Atualizar Status
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <Button
+            size="sm"
+            onClick={handleTestCheckout}
+            disabled={testingCheckout || loading}
+            className="gradient-button rounded-xl text-xs font-black gap-1.5 shadow-sm"
+          >
+            {testingCheckout ? (
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <PlayCircle className="h-3.5 w-3.5" />
+            )}
+            Testar checkout real
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={loadStatus}
+            disabled={loading}
+            className="rounded-xl text-xs font-bold gap-1.5"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Atualizar Status
+          </Button>
+        </div>
       </div>
+
+      {/* Resultado do Teste de Checkout Real */}
+      {testResult && (
+        <div
+          className={`rounded-2xl border p-4 transition-all ${
+            testResult.success && testResult.valid
+              ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-500/10'
+              : !testResult.configured
+                ? 'border-amber-300 dark:border-amber-800 bg-amber-500/10'
+                : 'border-rose-300 dark:border-rose-800 bg-rose-500/10'
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            {testResult.success && testResult.valid ? (
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+            ) : !testResult.configured ? (
+              <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+            ) : (
+              <XCircle className="h-5 w-5 text-rose-600 dark:text-rose-400 mt-0.5 shrink-0" />
+            )}
+
+            <div className="space-y-1.5 text-xs flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-sm font-black text-foreground">
+                  {testResult.success && testResult.valid
+                    ? '🎉 Checkout Asaas 100% Operacional e Válido'
+                    : !testResult.configured
+                      ? '⚠️ Configuração Pendente: Adicionar Chave no Painel Skip Cloud'
+                      : '❌ Falha na Comunicação com Gateway Asaas'}
+                </strong>
+
+                <div className="flex items-center gap-1.5">
+                  {testResult.environment && (
+                    <Badge variant="outline" className="text-[10px] uppercase font-bold">
+                      {testResult.environment}
+                    </Badge>
+                  )}
+                  {testResult.latency_ms !== undefined && (
+                    <Badge variant="secondary" className="text-[10px] font-mono gap-1">
+                      <Clock className="h-3 w-3" />
+                      {testResult.latency_ms}ms
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              <p className="text-muted-foreground leading-relaxed">{testResult.message}</p>
+
+              {testResult.instruction && (
+                <div className="mt-2 p-2.5 rounded-xl bg-background/80 border border-border text-[11px] space-y-1">
+                  <span className="font-bold text-foreground flex items-center gap-1">
+                    <Sparkles className="h-3.5 w-3.5 text-violet-500" /> Passo a Passo para
+                    Ativação:
+                  </span>
+                  <p className="text-muted-foreground">{testResult.instruction}</p>
+                </div>
+              )}
+
+              {testResult.charge_test && (
+                <div className="text-[10px] text-muted-foreground pt-1 flex items-center gap-2">
+                  <span>Simulação de cobrança:</span>
+                  <Badge variant="outline" className="text-[10px]">
+                    {testResult.charge_test.status}
+                  </Badge>
+                  {testResult.charge_test.deleted_cleanly && (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                      ✓ Cobrança temporária excluída após validação (painel limpo)
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Alerta de Status da Chave ASAAS_API_KEY */}
       {!loading && !status?.configured && (

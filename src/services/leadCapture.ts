@@ -170,6 +170,12 @@ export async function captureNewsletterLead(
     const created = await pb
       .collection('newsletter_leads')
       .create<NewsletterLeadRecord>(recordData, { requestKey: null })
+
+    // Disparar conversão Google Ads (Lead)
+    import('@/services/googleAdsService')
+      .then((m) => m.googleAdsService.trackCreativeLeadConversion(input.name))
+      .catch(() => {})
+
     return created
   } catch (err: any) {
     console.warn('Tentando registrar lead:', err?.message)

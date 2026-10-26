@@ -186,6 +186,11 @@ export default function Login() {
             origin_path: originPath,
             referrer: docReferrer || undefined,
           })
+
+          // Disparar conversão Google Ads (Cadastro de Conta)
+          import('@/services/googleAdsService')
+            .then((m) => m.googleAdsService.trackAccountRegistrationConversion())
+            .catch(() => {})
         } catch (trackingErr) {
           console.warn('Aviso ao registrar tracking de cadastro:', trackingErr)
         }
