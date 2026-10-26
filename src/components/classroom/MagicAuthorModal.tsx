@@ -81,7 +81,7 @@ import {
   setCoursePublishedStatus,
 } from '@/services/community'
 import { useAuth } from '@/contexts/AuthContext'
-import { getUserPermissions } from '@/lib/roles'
+import { getUserPermissions, canAccessAdvancedEdition } from '@/lib/roles'
 import { MagicAuthorNewCourseModal } from '@/components/classroom/MagicAuthorNewCourseModal'
 import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
 import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
@@ -176,8 +176,9 @@ export function MagicAuthorModal({
 }: MagicAuthorProps) {
   const { user } = useAuth()
   const perms = getUserPermissions(user)
+  const isMasterAdmin = canAccessAdvancedEdition(user)
   // Criação de cursos restrita a admin_master ou professor
-  const canCreateNewCourse = perms.isAdminMaster || perms.isProfessor || perms.canCreateContent
+  const canCreateNewCourse = isMasterAdmin || perms.isProfessor || perms.canCreateContent
 
   // Configuração avançada do MagicAuthor (persistência real em app_settings)
   const [advancedConfig, setAdvancedConfig] = useState<MagicAuthorAdvancedConfig>(
@@ -1441,7 +1442,7 @@ export function MagicAuthorModal({
 
         <div className="flex items-center gap-2.5">
           {/* Botão Edição Avançada (visível SOMENTE para admin_master) */}
-          {perms.isAdminMaster && (
+          {isMasterAdmin && (
             <Button
               type="button"
               variant="outline"
@@ -1922,7 +1923,7 @@ export function MagicAuthorModal({
                       </p>
                     </div>
                   </div>
-                  {perms.isAdminMaster && (
+                  {isMasterAdmin && (
                     <button
                       type="button"
                       onClick={() => {
@@ -3074,7 +3075,7 @@ export function MagicAuthorModal({
       />
 
       {/* MODAL 9: EDIÇÃO AVANÇADA DO MAGICAUTHOR (EXCLUSIVO ADMIN MASTER) */}
-      {perms.isAdminMaster && (
+      {isMasterAdmin && (
         <EdicaoAvancadaMagicAuthorModal
           open={edicaoAvancadaModalOpen}
           onOpenChange={setEdicaoAvancadaModalOpen}

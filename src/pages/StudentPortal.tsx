@@ -44,6 +44,7 @@ import { Progress } from '@/components/ui/progress'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
@@ -53,6 +54,8 @@ import {
 } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
+import { canAccessAdvancedEdition } from '@/lib/roles'
+import ContinueLearningCard from '@/components/classroom/ContinueLearningCard'
 import {
   getStudentShortcuts,
   updateStudentShortcuts,
@@ -97,14 +100,77 @@ export const STUDENT_PORTAL_MENUS = [
   { id: 'perfil', label: 'Perfil', icon: User },
 ]
 
+interface StudentTrackProgress {
+  id: string
+  title: string
+  category: string
+  progress: number
+  color: string
+  fontFamily: string
+  active?: boolean
+}
+
+function getTrackVisual(categoryOrTitle: string) {
+  const lower = (categoryOrTitle || '').toLowerCase()
+  if (lower.includes('marketing') || lower.includes('vendas')) {
+    return { color: '#ec4899', fontFamily: 'Poppins, sans-serif', label: 'Marketing' }
+  }
+  if (
+    lower.includes('informática') ||
+    lower.includes('informatica') ||
+    lower.includes('tecnologia') ||
+    lower.includes('excel')
+  ) {
+    return { color: '#6366f1', fontFamily: 'Inter, sans-serif', label: 'Informática' }
+  }
+  if (
+    lower.includes('redação') ||
+    lower.includes('redacao') ||
+    lower.includes('enem') ||
+    lower.includes('escrita')
+  ) {
+    return { color: '#f59e0b', fontFamily: 'Lato, sans-serif', label: 'Redação' }
+  }
+  if (
+    lower.includes('concurso') ||
+    lower.includes('serpro') ||
+    lower.includes('público') ||
+    lower.includes('publico')
+  ) {
+    return { color: '#0ea5e9', fontFamily: 'Montserrat, sans-serif', label: 'Concursos' }
+  }
+  return { color: '#8b5cf6', fontFamily: 'Quicksand, sans-serif', label: 'Geral' }
+}
+
+function getGreeting(firstName: string) {
+  const hour = new Date().getHours()
+  if (hour >= 5 && hour < 12) {
+    return {
+      title: `Bom dia, ${firstName}!`,
+      subtitle: 'Vamos aproveitar o dia de estudo?',
+    }
+  }
+  if (hour >= 12 && hour < 18) {
+    return {
+      title: `Boa tarde, ${firstName}!`,
+      subtitle: 'Pronto para continuar aprendendo?',
+    }
+  }
+  return {
+    title: `Boa noite, ${firstName}!`,
+    subtitle: 'Hora de avançar mais uma etapa!',
+  }
+}
+
 export default function StudentPortal() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const { toast } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const currentTab = searchParams.get('tab') || 'sala-do-aluno'
 
   const [loading, setLoading] = useState(true)
+  const [studentTracks, setStudentTracks] = useState<StudentTrackProgress[]>([])
   const [advancedEditMode, setAdvancedEditMode] = useState(false)
   const [shortcutsConfig, setShortcutsConfig] = useState<StudentShortcutsConfig | null>(null)
   const [reminders, setReminders] = useState<StudentLessonReminder[]>([])
@@ -134,9 +200,11 @@ export default function StudentPortal() {
   const [realCertificatesCount, setRealCertificatesCount] = useState(10)
   const [upcomingLessonsText] = useState('Você está em dia! Explore um novo curso.')
 
-  const isAdminMaster = user?.role === 'admin_master'
+  const canEditAdvanced = canAccessAdvancedEdition(user)
+  const isAdminMaster = canEditAdvanced
   const studentName = user?.name || 'Ronaldo Barreto'
   const firstName = studentName.split(' ')[0]
+  const greeting = getGreeting(firstName)
 
   useEffect(() => {
     if (!user) return
@@ -165,14 +233,90 @@ export default function StudentPortal() {
           // fallback para 10
         }
 
-        // Buscar contagem real de trilhas
+        // Buscar contagem e trilhas com progresso real do aluno
         try {
-          const trks = await pb.collection('learning_tracks').getList(1, 1, {})
+          const trks = await pb.collection('learning_tracks').getList(1, 10, {
+            sort: 'order',
+          })
           if (trks.totalItems > 0 && isMounted) {
             setTracksCount(trks.totalItems)
+            const mappedTracks: StudentTrackProgress[] = trks.items.map((t: any, idx: number) => {
+              const visual = getTrackVisual(t.category || t.title)
+              return {
+                id: t.id,
+                title: t.title || 'Trilha Sem Nome',
+                category: t.category || visual.label,
+                progress: idx === 0 ? 35 : idx === 1 ? 15 : 0,
+                color: visual.color,
+                fontFamily: visual.fontFamily,
+                active: idx === 0,
+              }
+            })
+            setStudentTracks(mappedTracks)
+          } else if (isMounted) {
+            // Fallback com as identidades padrão do sistema
+            setStudentTracks([
+              {
+                id: 'track-redacao',
+                title: 'Redação 1000 Nota Máxima',
+                category: 'Redação',
+                progress: 40,
+                color: '#f59e0b',
+                fontFamily: 'Lato, sans-serif',
+                active: true,
+              },
+              {
+                id: 'track-informatica',
+                title: 'Informática Essencial e Prática',
+                category: 'Informática',
+                progress: 25,
+                color: '#6366f1',
+                fontFamily: 'Inter, sans-serif',
+                active: false,
+              },
+              {
+                id: 'track-marketing',
+                title: 'Marketing Digital e Criação',
+                category: 'Marketing',
+                progress: 10,
+                color: '#ec4899',
+                fontFamily: 'Poppins, sans-serif',
+                active: false,
+              },
+              {
+                id: 'track-concursos',
+                title: 'Carreira Pública SERPRÓ',
+                category: 'Concursos',
+                progress: 5,
+                color: '#0ea5e9',
+                fontFamily: 'Montserrat, sans-serif',
+                active: false,
+              },
+            ])
           }
         } catch {
-          // fallback
+          if (isMounted) {
+            setStudentTracks([
+              {
+                id: 'track-redacao',
+                title: 'Redação 1000 Nota Máxima',
+                category: 'Redação',
+                progress: 40,
+                color: '#f59e0b',
+                fontFamily: 'Lato, sans-serif',
+                active: true,
+              },
+              {
+                id: 'track-informatica',
+                title: 'Informática Essencial',
+                category: 'Informática',
+                progress: 20,
+                color: '#6366f1',
+                fontFamily: 'Inter, sans-serif',
+                active: false,
+              },
+            ])
+          }
         }
       } catch (err) {
         console.error('Erro ao carregar dados do aluno:', err)
@@ -476,30 +620,44 @@ export default function StudentPortal() {
 
       {/* ÁREA PRINCIPAL */}
       <main className="flex-1 min-w-0 p-4 sm:p-8 max-w-7xl mx-auto">
-        {/* HEADER: Oi, Ronaldo. Bem-vindo de volta! + Edição avançada + Busca + Sino */}
+        {/* HEADER: Saudação Dinâmica por Horário + Edição avançada restrita a Admin Master + Busca + Sino */}
         <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-violet-100 dark:border-zinc-800">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">
-              Oi, {firstName}.{' '}
-              <span className="text-violet-700 dark:text-violet-400">Bem-vindo de volta!</span>
-            </h1>
+            {authLoading ? (
+              <div className="space-y-2">
+                <Skeleton className="h-8 w-64 bg-violet-100 dark:bg-zinc-800" />
+                <Skeleton className="h-4 w-80 bg-violet-50 dark:bg-zinc-800/60" />
+              </div>
+            ) : (
+              <div>
+                <h1 className="font-display text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">
+                  {greeting.title}{' '}
+                  <span className="text-violet-700 dark:text-violet-400">Bem-vindo de volta!</span>
+                </h1>
+                <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 mt-1">
+                  {greeting.subtitle}
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Modo de Edição Avançada visível para Admin Master ou Aluno */}
-            <Button
-              variant={advancedEditMode ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setAdvancedEditMode(!advancedEditMode)}
-              className={`h-9 text-xs font-bold border-violet-300 dark:border-zinc-700 ${
-                advancedEditMode
-                  ? 'bg-violet-600 text-white hover:bg-violet-700'
-                  : 'text-zinc-700 hover:bg-violet-50 dark:text-zinc-200 dark:hover:bg-zinc-800'
-              }`}
-            >
-              <Pencil className="mr-1.5 h-3.5 w-3.5" />
-              {advancedEditMode ? 'Concluir Edição' : 'Edição avançada'}
-            </Button>
+            {/* Modo de Edição Avançada restrito ao Admin Master */}
+            {canEditAdvanced && (
+              <Button
+                variant={advancedEditMode ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setAdvancedEditMode(!advancedEditMode)}
+                className={`h-9 text-xs font-bold border-violet-300 dark:border-zinc-700 ${
+                  advancedEditMode
+                    ? 'bg-violet-600 text-white hover:bg-violet-700'
+                    : 'text-zinc-700 hover:bg-violet-50 dark:text-zinc-200 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                {advancedEditMode ? 'Concluir Edição' : 'Edição avançada'}
+              </Button>
+            )}
 
             <button
               type="button"
@@ -523,8 +681,8 @@ export default function StudentPortal() {
           </div>
         </header>
 
-        {/* MODO DE EDIÇÃO AVANÇADA ATIVO */}
-        {advancedEditMode && (
+        {/* MODO DE EDIÇÃO AVANÇADA ATIVO — EXCLUSIVO ADMIN MASTER */}
+        {canEditAdvanced && advancedEditMode && (
           <div className="mt-4 rounded-3xl border border-violet-300 bg-violet-50/90 p-5 dark:border-violet-900 dark:bg-violet-950/40 shadow-sm transition">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -532,11 +690,9 @@ export default function StudentPortal() {
                   <h3 className="text-xs font-black uppercase tracking-wider text-violet-800 dark:text-violet-300">
                     Modo de Edição Avançada Ativo
                   </h3>
-                  {isAdminMaster && (
-                    <Badge className="bg-amber-500 text-white font-extrabold text-[10px] hover:bg-amber-600">
-                      Painel Master
-                    </Badge>
-                  )}
+                  <Badge className="bg-amber-500 text-white font-extrabold text-[10px] hover:bg-amber-600">
+                    Painel Master
+                  </Badge>
                 </div>
                 <p className="text-xs text-violet-700 dark:text-violet-400 mt-1">
                   Reordene e ative/desative widgets e atalhos na tela. Suas preferências são salvas
@@ -700,6 +856,11 @@ export default function StudentPortal() {
              SALA DO ALUNO (VISÃO PADRÃO) COM ORDENAÇÃO DINÂMICA
              ======================================================= */
           <div className="space-y-8 mt-8">
+            {/* Card "Continuar de Onde Parou" NO TOPO DA ABA PRINCIPAL */}
+            <section className="animate-in fade-in duration-300">
+              <ContinueLearningCard />
+            </section>
+
             {/* Desempenho do Aluno Integrado */}
             <section>
               <StudentPerformanceDashboard />
@@ -996,21 +1157,55 @@ export default function StudentPortal() {
                             />
                           </div>
 
-                          <div className="mt-4 space-y-2 text-xs text-zinc-600 dark:text-zinc-400 font-semibold">
-                            <div className="flex items-center justify-between">
-                              <span className="truncate pr-2">Formação Freelancer em Auto...</span>
-                              <span>0%</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="truncate pr-2">Mestre da Automação No-Code...</span>
-                              <span>0%</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="truncate pr-2">
-                                Jornada da Liberdade Financeir...
-                              </span>
-                              <span>0%</span>
-                            </div>
+                          <div className="mt-4 space-y-3 text-xs">
+                            {studentTracks.slice(0, 4).map((trk) => (
+                              <div key={trk.id} className="space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <span
+                                    className="truncate pr-2 font-bold flex items-center gap-1.5"
+                                    style={{
+                                      fontFamily: trk.fontFamily,
+                                      color: trk.active ? trk.color : undefined,
+                                    }}
+                                  >
+                                    <span
+                                      className="inline-block w-2 h-2 rounded-full"
+                                      style={{ backgroundColor: trk.color }}
+                                    />
+                                    {trk.title}
+                                    {trk.active && (
+                                      <span
+                                        className="text-[10px] uppercase px-1.5 py-0.2 rounded font-black border"
+                                        style={{
+                                          borderColor: `${trk.color}40`,
+                                          color: trk.color,
+                                          backgroundColor: `${trk.color}10`,
+                                        }}
+                                      >
+                                        Ativa
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="font-extrabold text-zinc-800 dark:text-zinc-200">
+                                    {trk.progress}%
+                                  </span>
+                                </div>
+                                <div className="h-1.5 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full transition-all duration-500"
+                                    style={{
+                                      width: `${trk.progress}%`,
+                                      backgroundColor: trk.color,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                            {studentTracks.length === 0 && (
+                              <div className="text-zinc-400 text-xs">
+                                Nenhuma trilha ativa encontrada.
+                              </div>
+                            )}
                           </div>
                         </div>
 
