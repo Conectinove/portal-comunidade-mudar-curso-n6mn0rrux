@@ -52,7 +52,7 @@ import {
   createGroup,
   updateGroup,
   deleteGroup,
-  getCommunityPermissions,
+  deleteGroupMessage,
   listGroupInvites,
   listGroupMessages,
   listGroups,

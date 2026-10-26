@@ -228,6 +228,7 @@ export interface PostBlockItem {
     | 'course'
     | 'referral'
     | 'iframe_tool'
+    | 'embed'
   content?: string
   title?: string
   items?: string[]

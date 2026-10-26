@@ -57,7 +57,7 @@ import {
 } from '@/services/crmIntegrationService'
 import { useToast } from '@/hooks/use-toast'
 
-export default function CrmIntegrationCard() {
+export function CrmIntegrationCard() {
   const { toast } = useToast()
   const [integrations, setIntegrations] = useState<CrmIntegration[]>([])
   const [loading, setLoading] = useState(true)
@@ -1112,3 +1112,5 @@ export default function CrmIntegrationCard() {
     </Card>
   )
 }
+
+export default CrmIntegrationCard
