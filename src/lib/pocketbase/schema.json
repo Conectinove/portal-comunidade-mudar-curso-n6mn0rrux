@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T03:04:15.610Z",
+  "generatedAt": "2026-10-26T03:46:43.299Z",
   "collections": [
     {
       "name": "users",
@@ -448,6 +448,12 @@
         },
         {
           "name": "playbook_summary",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content_blocks",
           "type": "json",
           "required": false,
           "system": false
@@ -9661,7 +9667,7 @@
         "list": "status = 'aprovado' || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin'))",
         "view": "status = 'aprovado' || (@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin'))",
         "create": "@request.auth.id != '' && author = @request.auth.id",
-        "update": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        "update": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.body.likes_count:changed = true)",
         "delete": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
       },
       "fields": [
@@ -9712,6 +9718,12 @@
           "required": false,
           "system": false,
           "collectionRef": "post_comments"
+        },
+        {
+          "name": "likes_count",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -10341,6 +10353,12 @@
         {
           "name": "read_complete_count",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content_blocks",
+          "type": "json",
           "required": false,
           "system": false
         }

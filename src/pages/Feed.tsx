@@ -1037,8 +1037,8 @@ export default function Feed() {
         />
       )}
 
-      {/* Modal de Edição Avançada de Post (Admin Master) */}
-      {isAdmin && editingPost && (
+      {/* Modal de Edição Avançada de Post (Admin Master, Professor ou Autor) */}
+      {editingPost && (
         <EditPostModal
           open={Boolean(editingPost)}
           onOpenChange={(open) => {

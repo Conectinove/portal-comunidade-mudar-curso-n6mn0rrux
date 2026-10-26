@@ -89,12 +89,25 @@ export async function triggerAiNewsRefresh(count = 3): Promise<{
   success: boolean
   generated_count: number
   message: string
+  used_ai?: boolean
 }> {
-  return pb.send<{ success: boolean; generated_count: number; message: string }>(
-    '/backend/v1/feed-news/generate',
-    {
+  try {
+    return await pb.send<{
+      success: boolean
+      generated_count: number
+      message: string
+      used_ai?: boolean
+    }>('/backend/v1/feed-news/generate', {
       method: 'POST',
       body: JSON.stringify({ count }),
-    },
-  )
+    })
+  } catch (err: any) {
+    const errorDetail =
+      err?.data?.message ||
+      err?.data?.error ||
+      err?.message ||
+      'Erro ao conectar ao serviço de inteligência artificial'
+    console.warn('[feedNewsService] triggerAiNewsRefresh failed:', errorDetail)
+    throw new Error(errorDetail)
+  }
 }

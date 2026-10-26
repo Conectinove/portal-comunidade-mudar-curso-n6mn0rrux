@@ -83,9 +83,13 @@ export function FeedNewsSection({
       const res = await triggerAiNewsRefresh(3)
       if (showToast) {
         if (res.generated_count > 0) {
-          toast.success(`${res.generated_count} novas notícias geradas com IA! ✨`)
+          toast.success(
+            res.used_ai
+              ? `${res.generated_count} novas notícias geradas com IA! ✨`
+              : `${res.generated_count} novas notícias adicionadas ao Feed! 📰`,
+          )
         } else {
-          toast.info('As notícias mais recentes já estão atualizadas.')
+          toast.info(res.message || 'As notícias mais recentes já estão atualizadas.')
         }
       }
       const refreshed = await listFeedNews({
@@ -95,7 +99,9 @@ export function FeedNewsSection({
       setNewsList(refreshed.items)
     } catch (err: any) {
       console.error('Erro no refresh por IA:', err)
-      if (showToast) toast.error('Não foi possível gerar novas notícias agora.')
+      const msg =
+        err?.message || 'Falha ao conectar com o serviço de IA. Tente novamente em instantes.'
+      if (showToast) toast.error(msg)
     } finally {
       setRefreshing(false)
     }
@@ -181,12 +187,12 @@ export function FeedNewsSection({
               {refreshing ? (
                 <>
                   <LoaderCircle className="h-3.5 w-3.5 animate-spin text-[#7C3AED]" />
-                  Atualizando IA...
+                  <span>Gerando notícias...</span>
                 </>
               ) : (
                 <>
-                  <RefreshCw className="h-3.5 w-3.5 text-[#7C3AED]" />
-                  Atualizar com IA
+                  <Sparkles className="h-3.5 w-3.5 text-[#7C3AED]" />
+                  <span>Atualizar com IA</span>
                 </>
               )}
             </Button>
