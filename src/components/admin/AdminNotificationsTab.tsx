@@ -110,7 +110,7 @@ export function AdminNotificationsTab() {
   const [prefs, setPrefs] = useState<UserNotificationPrefs | null>(null)
 
   // Disparo de Teste
-  const [testChannel, setTestChannel] = useState<'portal' | 'email' | 'whatsapp'>('portal')
+  const [testChannel, setTestChannel] = useState<'portal' | 'push' | 'email' | 'whatsapp'>('portal')
   const [testEvent, setTestEvent] = useState('notify_lesson_completed')
   const [testTitle, setTestTitle] = useState('Parabéns pela dedicação!')
   const [testMessage, setTestMessage] = useState(
@@ -350,9 +350,78 @@ export function AdminNotificationsTab() {
         </Card>
       </div>
 
+      {/* Painel de Status WhatsApp Suri & Janela de 24h */}
+      <Card className="border-border/60 bg-gradient-to-br from-violet-950/20 via-background to-emerald-950/20">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500">
+                <Smartphone className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-sm md:text-base font-bold flex items-center gap-2">
+                  Status do Canal WhatsApp (Suri AI)
+                  <Badge
+                    variant="outline"
+                    className={`text-[10px] font-black uppercase ${
+                      overview?.channels.whatsapp.active
+                        ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                        : 'bg-amber-500/15 text-amber-500 border-amber-500/30'
+                    }`}
+                  >
+                    {overview?.channels.whatsapp.active
+                      ? 'Conectado & Ativo'
+                      : 'Não Configurado / Gate Fechado'}
+                  </Badge>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Disparos oficiais operam exclusivamente via Webhook Customizado da Suri.
+                </CardDescription>
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3 pt-0">
+          <div className="p-3.5 rounded-xl bg-muted/40 border border-border/50 text-xs space-y-2">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold text-foreground">
+                  Regra da Janela de 24 Horas do WhatsApp:
+                </p>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Pelas políticas da Meta/WhatsApp, mensagens de texto livre só são entregues se o
+                  aluno enviou uma mensagem para o número da instituição nas últimas 24 horas. Se a
+                  janela estiver fechada, o aluno precisa mandar qualquer mensagem ao número oficial
+                  para reabrir, ou você deve utilizar um template pré-aprovado na Meta via fluxo da
+                  Suri.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="p-3 rounded-lg border border-border/40 bg-card/30">
+              <span className="text-muted-foreground text-[11px] block">
+                Caminho de Integração:
+              </span>
+              <span className="font-mono text-[11px] text-foreground font-semibold">
+                Suri Webhook Customizado (/flow/hook)
+              </span>
+            </div>
+            <div className="p-3 rounded-lg border border-border/40 bg-card/30">
+              <span className="text-muted-foreground text-[11px] block">Webhook no Servidor:</span>
+              <span className="font-mono text-[11px] text-foreground font-semibold">
+                {overview?.channels.whatsapp.custom_webhook_url || 'Pendente'}
+              </span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Status dos Canais Globais */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {/* Portal */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        {/* Portal */}{' '}
         <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 flex items-start gap-3">
           <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
             <Bell className="h-4 w-4" />
@@ -373,8 +442,27 @@ export function AdminNotificationsTab() {
             </p>
           </div>
         </div>
-
-        {/* E-mail */}
+        {/* Push */}
+        <div className="p-4 rounded-xl border border-border/60 bg-card/60 flex items-start gap-3">
+          <div className="p-2 rounded-lg bg-pink-500/10 text-pink-500 shrink-0">
+            <Smartphone className="h-4 w-4" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-bold text-foreground">Web Push (Navegador)</p>
+              <Badge
+                variant="outline"
+                className="text-[10px] bg-pink-500/15 text-pink-500 border-pink-500/30"
+              >
+                Ativo ({overview?.channels.push?.subscribers_count ?? 0})
+              </Badge>
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Service Worker e Notification API com VAPID para desktop e celulares.
+            </p>
+          </div>
+        </div>
+        {/* E-mail */}{' '}
         <div className="p-4 rounded-xl border border-border/60 bg-card/60 flex items-start gap-3">
           <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500 shrink-0">
             <Mail className="h-4 w-4" />
@@ -398,7 +486,6 @@ export function AdminNotificationsTab() {
             </p>
           </div>
         </div>
-
         {/* WhatsApp Suri */}
         <div className="p-4 rounded-xl border border-border/60 bg-card/60 flex items-start gap-3">
           <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
@@ -457,7 +544,7 @@ export function AdminNotificationsTab() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-muted/30 border border-border/50">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-muted/30 border border-border/50">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold text-foreground">Canal Portal</p>
@@ -466,6 +553,18 @@ export function AdminNotificationsTab() {
                   <Switch
                     checked={prefs?.channel_portal ?? true}
                     onCheckedChange={(val) => void handleTogglePref('channel_portal', val)}
+                    disabled={savingPrefs || loadingPrefs}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 border-t sm:border-t-0 sm:border-l border-border/40 pt-3 sm:pt-0 sm:pl-4">
+                  <div>
+                    <p className="text-xs font-bold text-foreground">Canal Push</p>
+                    <p className="text-[11px] text-muted-foreground">Web Push Navegador</p>
+                  </div>
+                  <Switch
+                    checked={prefs?.channel_push ?? true}
+                    onCheckedChange={(val) => void handleTogglePref('channel_push', val)}
                     disabled={savingPrefs || loadingPrefs}
                   />
                 </div>
@@ -571,6 +670,7 @@ export function AdminNotificationsTab() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="portal">Portal da Comunidade (In-App)</SelectItem>
+                      <SelectItem value="push">Notificação Push no Navegador</SelectItem>
                       <SelectItem value="email">E-mail Marketing (Brevo / Webhook)</SelectItem>
                       <SelectItem value="whatsapp">WhatsApp (Suri AI Webhook)</SelectItem>
                     </SelectContent>
@@ -724,6 +824,7 @@ export function AdminNotificationsTab() {
                   <SelectContent>
                     <SelectItem value="todos">Todos os Canais</SelectItem>
                     <SelectItem value="portal">Portal</SelectItem>
+                    <SelectItem value="push">Push</SelectItem>
                     <SelectItem value="email">E-mail</SelectItem>
                     <SelectItem value="whatsapp">WhatsApp</SelectItem>
                     <SelectItem value="crm">CRM</SelectItem>

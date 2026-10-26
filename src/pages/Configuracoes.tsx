@@ -775,25 +775,75 @@ export default function Configuracoes() {
                   </span>
                 </span>
                 <div className="flex items-center gap-2">
-                  {!pushEnabled && isPushSupported() && getPushPermission() !== 'granted' && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void handleTogglePush(true)}
-                      className="rounded-full text-[11px] font-bold h-7 px-3"
-                    >
-                      Ativar notificações
-                    </Button>
-                  )}
                   <Switch
                     checked={pushEnabled}
                     onCheckedChange={(value) => void handleTogglePush(value)}
                   />
                 </div>
-              </label>{' '}
+              </label>
+
+              {/* Bloco explicativo com os 3 estados de permissão do navegador */}
+              {isPushSupported() && (
+                <div className="mt-2 p-3 rounded-xl border text-xs">
+                  {getPushPermission() === 'default' && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-violet-50/60 dark:bg-violet-950/20 p-2.5 rounded-lg border border-violet-200/50">
+                      <div className="space-y-0.5">
+                        <strong className="text-[11px] text-violet-800 dark:text-violet-300 block font-bold">
+                          Permissão do Navegador: Pendente
+                        </strong>
+                        <p className="text-[10px] text-muted-foreground">
+                          Clique abaixo para solicitar autorização de envio diretamente ao seu
+                          navegador.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => void handleTogglePush(true)}
+                        className="bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold h-8 shrink-0"
+                      >
+                        Ativar notificações push
+                      </Button>
+                    </div>
+                  )}
+
+                  {getPushPermission() === 'granted' && (
+                    <div className="flex items-center justify-between gap-3 bg-emerald-50/60 dark:bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-200/50">
+                      <div className="space-y-0.5">
+                        <strong className="text-[11px] text-emerald-800 dark:text-emerald-300 block font-bold">
+                          ✓ Permissão Concedida (Navegador Autorizado)
+                        </strong>
+                        <p className="text-[10px] text-muted-foreground">
+                          Seu navegador está configurado para receber notificações em tempo real.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleTogglePush(false)}
+                        className="text-xs h-7 rounded-lg text-muted-foreground hover:text-rose-500"
+                      >
+                        Desativar
+                      </Button>
+                    </div>
+                  )}
+
+                  {getPushPermission() === 'denied' && (
+                    <div className="space-y-1 bg-amber-50/60 dark:bg-amber-950/20 p-2.5 rounded-lg border border-amber-200/50">
+                      <strong className="text-[11px] text-amber-900 dark:text-amber-300 block font-bold">
+                        ⚠️ Permissão Bloqueada pelo Navegador
+                      </strong>
+                      <p className="text-[10px] text-muted-foreground leading-relaxed">
+                        As notificações foram bloqueadas nas permissões deste site. Para reativar,
+                        clique no cadeado ao lado do endereço do site na barra do navegador, mude a
+                        permissão de &ldquo;Notificações&rdquo; para &ldquo;Permitir&rdquo; e
+                        recarregue a página.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </Surface>
-
           {/* SEÇÃO: INSTALAR APLICATIVO NO CELULAR (PWA) */}
           <div className="settings-wide">
             <PwaInstallButton variant="card" showWhenInstalled={true} />

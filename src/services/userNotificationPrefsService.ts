@@ -21,6 +21,7 @@ export interface UserNotificationPrefs {
   comments_paused_until?: string | null // ISO string com data/hora até quando notificações estão pausadas
   // Canais
   channel_portal?: boolean
+  channel_push?: boolean
   channel_email?: boolean
   channel_whatsapp?: boolean
   // Eventos transacionais
@@ -46,6 +47,7 @@ export const DEFAULT_USER_NOTIFICATION_PREFS: Omit<UserNotificationPrefs, 'user'
   muted_posts: [],
   comments_paused_until: null,
   channel_portal: true,
+  channel_push: true,
   channel_email: true,
   channel_whatsapp: true,
   notify_lesson_completed: true,
@@ -103,6 +105,7 @@ export async function getUserNotificationPrefs(
           : [],
       comments_paused_until: record.comments_paused_until || null,
       channel_portal: record.channel_portal ?? true,
+      channel_push: record.channel_push ?? true,
       channel_email: record.channel_email ?? true,
       channel_whatsapp: record.channel_whatsapp ?? true,
       notify_lesson_completed: record.notify_lesson_completed ?? true,
@@ -188,6 +191,7 @@ export async function saveUserNotificationPrefs(
         ? updates.comments_paused_until
         : (current.comments_paused_until ?? null),
     channel_portal: updates.channel_portal ?? current.channel_portal ?? true,
+    channel_push: updates.channel_push ?? current.channel_push ?? true,
     channel_email: updates.channel_email ?? current.channel_email ?? true,
     channel_whatsapp: updates.channel_whatsapp ?? current.channel_whatsapp ?? true,
     notify_lesson_completed:
@@ -230,6 +234,7 @@ export async function saveUserNotificationPrefs(
         : [],
     comments_paused_until: resultRecord.comments_paused_until || null,
     channel_portal: resultRecord.channel_portal ?? true,
+    channel_push: resultRecord.channel_push ?? true,
     channel_email: resultRecord.channel_email ?? true,
     channel_whatsapp: resultRecord.channel_whatsapp ?? true,
     notify_lesson_completed: resultRecord.notify_lesson_completed ?? true,

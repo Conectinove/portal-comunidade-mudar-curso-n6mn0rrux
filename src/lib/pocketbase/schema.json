@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T12:08:01.598Z",
+  "generatedAt": "2026-10-26T12:45:54.568Z",
   "collections": [
     {
       "name": "users",
@@ -14310,6 +14310,12 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "channel_push",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_user_notif_prefs_user ON user_notification_prefs (user)"]
@@ -15458,7 +15464,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["portal", "email", "whatsapp", "crm"]
+          "selectValues": ["portal", "email", "whatsapp", "crm", "push"]
         },
         {
           "name": "event_type",
@@ -15760,6 +15766,74 @@
         "CREATE INDEX idx_blog_articles_level ON blog_articles (level)",
         "CREATE INDEX idx_blog_articles_status ON blog_articles (status)",
         "CREATE INDEX idx_blog_articles_featured ON blog_articles (featured)"
+      ]
+    },
+    {
+      "name": "push_subscriptions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "view": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "endpoint",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "p256dh",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "auth",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user_agent",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_push_sub_user ON push_subscriptions (user)",
+        "CREATE INDEX idx_push_sub_endpoint ON push_subscriptions (endpoint)"
       ]
     }
   ]

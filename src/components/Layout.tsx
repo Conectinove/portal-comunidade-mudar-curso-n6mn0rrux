@@ -508,26 +508,68 @@ export default function Layout() {
                         )}
                       </div>
                     </div>
-                    {/* Convite discreto para ativar notificações push caso ainda default */}
-                    {getPushPermission() === 'default' && (
-                      <div className="mt-2.5 rounded-xl bg-violet-50/80 p-2.5 text-xs dark:bg-white/5">
-                        <p className="text-[11px] font-bold leading-tight text-violet-700 dark:text-violet-300">
-                          🔔 Ative alertas no navegador para saber de menções e novos eventos em
-                          tempo real.
-                        </p>
-                        <button
-                          onClick={async () => {
-                            const ok = await requestPushPermission()
-                            if (ok) {
-                              showPushNotification('Notificações ativadas! 🎉', {
-                                body: 'Você receberá avisos da Comunidade MudarCurso em tempo real.',
-                              })
-                            }
-                          }}
-                          className="mt-1.5 inline-block text-[10px] font-black text-violet-600 underline hover:text-violet-800 dark:text-violet-400"
-                        >
-                          Ativar notificações agora
-                        </button>
+                    {/* 3 Estados Visuais de Permissão Push (default, granted, denied) */}
+                    {isPushSupported() && (
+                      <div className="mt-2.5 rounded-xl border p-2.5 text-xs">
+                        {getPushPermission() === 'default' && (
+                          <div className="bg-violet-50/80 dark:bg-violet-950/30 p-2 rounded-lg border border-violet-200/50 space-y-1.5">
+                            <p className="text-[11px] font-bold leading-tight text-violet-700 dark:text-violet-300">
+                              🔔 Ative notificações push no navegador para receber avisos em tempo
+                              real.
+                            </p>
+                            <button
+                              onClick={async () => {
+                                const ok = await requestPushPermission()
+                                if (ok) {
+                                  showPushNotification('Notificações push ativadas! 🎉', {
+                                    body: 'Você receberá avisos da Comunidade MudarCurso em tempo real.',
+                                  })
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 text-[10px] font-black px-2.5 py-1 rounded-md bg-violet-600 text-white hover:bg-violet-700 transition"
+                            >
+                              Ativar notificações push
+                            </button>
+                          </div>
+                        )}
+
+                        {getPushPermission() === 'granted' && (
+                          <div className="bg-emerald-50/80 dark:bg-emerald-950/30 p-2 rounded-lg border border-emerald-200/50 flex items-center justify-between gap-2">
+                            <div className="space-y-0.5">
+                              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                                ✓ Notificações push ativadas
+                              </span>
+                              <span className="text-[9px] text-muted-foreground block">
+                                Avisos de aulas, certificados e mensagens.
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => {
+                                setPushEnabledByUser(false)
+                                showPushNotification('Push desativado localmente.', {
+                                  body: 'Você pode reativar nas configurações.',
+                                })
+                              }}
+                              className="text-[9px] font-semibold text-muted-foreground hover:text-rose-500 underline"
+                              title="Silenciar push"
+                            >
+                              Desativar
+                            </button>
+                          </div>
+                        )}
+
+                        {getPushPermission() === 'denied' && (
+                          <div className="bg-amber-50/80 dark:bg-amber-950/30 p-2 rounded-lg border border-amber-200/50 space-y-1">
+                            <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 block">
+                              ⚠️ Notificações bloqueadas pelo navegador
+                            </span>
+                            <span className="text-[9px] text-muted-foreground block leading-tight">
+                              Para reativar: clique no ícone de cadeado/ajustes ao lado da URL no
+                              navegador e altere &ldquo;Notificações&rdquo; para
+                              &ldquo;Permitir&rdquo;.
+                            </span>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

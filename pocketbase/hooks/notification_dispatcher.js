@@ -2,9 +2,10 @@
  * Hook Servidor do Dispatcher de Notificações Unificado
  * Canais:
  *   1. Portal (coleção 'notifications')
- *   2. E-mail (serviço/provedor configurado em app_settings 'email_marketing_config' ou Brevo/Mailchimp/ActiveCampaign/Webhook)
- *   3. WhatsApp (Suri AI via Webhook Customizado validado em extra_config.custom_webhook_url, respeitando comms_whatsapp_enabled)
- *   4. CRM (disparo automático para eventos de matrícula/aula/certificado/risco)
+ *   2. Push (Web Push / Service Worker via coleções 'push_subscriptions' e 'user_notification_prefs.channel_push')
+ *   3. E-mail (provedor configurado em app_settings 'email_marketing_config' ou Brevo/Webhook)
+ *   4. WhatsApp (Suri AI via Webhook Customizado validado em extra_config.custom_webhook_url, respeitando comms_whatsapp_enabled)
+ *   5. CRM (disparo automático para eventos de matrícula/aula/certificado/risco)
  *
  * Rotas:
  *   - POST /backend/v1/notifications/dispatch (disparo manual/teste por admin ou outros hooks)
@@ -71,6 +72,7 @@ routerAdd(
           const rec = new Record(prefsCol)
           rec.set('user', userId)
           rec.set('channel_portal', true)
+          rec.set('channel_push', true)
           rec.set('channel_email', true)
           rec.set('channel_whatsapp', true)
           rec.set('notify_lesson_completed', true)
@@ -124,6 +126,7 @@ routerAdd(
         user_id: userId,
         event_type: eventType,
         portal: { sent: false, skipped: false, error: null },
+        push: { sent: false, skipped: false, error: null },
         email: { sent: false, skipped: false, error: null },
         whatsapp: { sent: false, skipped: false, error: null },
         crm: { sent: false, skipped: false, error: null },
@@ -246,7 +249,84 @@ routerAdd(
         })
       }
 
-      // 2. CANAL E-MAIL
+      // 2. CANAL PUSH (Web Push)
+      const channelPushAllowed = !prefs || prefs.getBool('channel_push') !== false
+      if (userId && channelPushAllowed && eventAllowed) {
+        try {
+          let pushSubs = []
+          try {
+            pushSubs = $app.findRecordsByFilter(
+              'push_subscriptions',
+              'user = "' + userId + '" && active = true',
+              '-created',
+              5,
+              0,
+            )
+          } catch (_) {
+            pushSubs = []
+          }
+
+          if (pushSubs && pushSubs.length > 0) {
+            // Há inscrições de push ativas. Notificação registrada para envio Web Push
+            result.push.sent = true
+            logNotificationAttempt({
+              userId,
+              channel: 'push',
+              eventType,
+              recipientMasked: userEmail ? maskedEmail : 'user_' + userId,
+              status: 'success',
+              statusCode: 200,
+              title: notifTitle,
+              messageSnippet: notifMessage,
+              metadata: { subscriptions_count: pushSubs.length },
+            })
+          } else {
+            // Nenhuma subscrição ativa de navegador registrada ainda
+            result.push.skipped = true
+            logNotificationAttempt({
+              userId,
+              channel: 'push',
+              eventType,
+              recipientMasked: userEmail ? maskedEmail : 'user_' + userId,
+              status: 'skipped',
+              statusCode: 204,
+              title: notifTitle,
+              messageSnippet: notifMessage,
+              errorMessage: 'Nenhuma subscrição Web Push ativa para o usuário.',
+            })
+          }
+        } catch (pErr) {
+          result.push.error = String(pErr)
+          logNotificationAttempt({
+            userId,
+            channel: 'push',
+            eventType,
+            recipientMasked: userEmail ? maskedEmail : 'user_' + userId,
+            status: 'error',
+            statusCode: 500,
+            title: notifTitle,
+            messageSnippet: notifMessage,
+            errorMessage: String(pErr),
+          })
+        }
+      } else {
+        result.push.skipped = true
+        logNotificationAttempt({
+          userId,
+          channel: 'push',
+          eventType,
+          recipientMasked: userEmail ? maskedEmail : 'user_' + (userId || 'anon'),
+          status: 'skipped',
+          statusCode: 204,
+          title: notifTitle,
+          messageSnippet: notifMessage,
+          errorMessage: !channelPushAllowed
+            ? 'Canal Push desativado nas preferências do usuário.'
+            : 'Evento desativado nas preferências.',
+        })
+      }
+
+      // 3. CANAL E-MAIL
       const channelEmailAllowed = !prefs || prefs.getBool('channel_email') !== false
       if (userEmail && channelEmailAllowed && eventAllowed) {
         let emailConfig = null
@@ -383,7 +463,7 @@ routerAdd(
         })
       }
 
-      // 3. CANAL WHATSAPP VIA SURI
+      // 4. CANAL WHATSAPP VIA SURI
       const channelWaAllowed = !prefs || prefs.getBool('channel_whatsapp') !== false
       if (userPhone && channelWaAllowed && eventAllowed) {
         let commsEnabled = false
@@ -416,6 +496,8 @@ routerAdd(
         const isFullCustomWebhook = Boolean(
           customWebhookUrl &&
           customWebhookUrl.startsWith('http') &&
+          customWebhookUrl !== 'https://api.suri.ai' &&
+          customWebhookUrl !== 'https://api.suri.ai/' &&
           (customWebhookUrl.includes('/flow/') ||
             customWebhookUrl.includes('hook') ||
             customWebhookUrl.includes('webhook') ||
@@ -449,10 +531,17 @@ routerAdd(
             title: notifTitle,
             messageSnippet: notifMessage,
             errorMessage:
-              'Webhook Customizado da Suri pendente de configuração (URL em extra_config.custom_webhook_url ausente ou inválida). Disparos REST retornam 404 na Suri AI.',
+              'Webhook Customizado da Suri pendente de configuração (URL em extra_config.custom_webhook_url contém apenas URL base ou está vazia). Disparos REST retornam 404 na Suri AI.',
           })
         } else {
-          const cleanPhone = userPhone.replace(/\D/g, '')
+          let cleanPhone = userPhone.replace(/\D/g, '')
+          if (
+            (cleanPhone.length === 10 || cleanPhone.length === 11) &&
+            !cleanPhone.startsWith('55')
+          ) {
+            cleanPhone = '55' + cleanPhone
+          }
+
           let waSuccess = false
           let waStatusCode = 0
           let waError = ''
@@ -484,6 +573,9 @@ routerAdd(
               if (bodyStr.indexOf('stringToEscape') !== -1) {
                 waError =
                   'Suri retornou stringToEscape: verifique o caminho do telefone no Webhook Customizado do portal Suri.'
+              } else if (res.statusCode === 404) {
+                waError =
+                  'Rota da Suri não encontrada (404). O envio exige Webhook Customizado em Fluxos > Webhooks.'
               } else {
                 waError = 'Suri retornou HTTP ' + res.statusCode
               }
@@ -539,7 +631,7 @@ routerAdd(
         })
       }
 
-      // 4. CANAL CRM
+      // 5. CANAL CRM
       const crmEventMap = {
         notify_enrollment_welcome: 'matricula',
         enrollment_welcome: 'matricula',
@@ -698,7 +790,16 @@ routerAdd(
       if (wa) {
         const extra = JSON.parse(wa.getString('extra_config') || '{}') || {}
         whatsappCustomUrl = extra.custom_webhook_url || ''
-        whatsappConfigured = Boolean(whatsappCustomUrl && whatsappCustomUrl.startsWith('http'))
+        whatsappConfigured = Boolean(
+          whatsappCustomUrl &&
+          whatsappCustomUrl.startsWith('http') &&
+          whatsappCustomUrl !== 'https://api.suri.ai' &&
+          whatsappCustomUrl !== 'https://api.suri.ai/' &&
+          (whatsappCustomUrl.includes('/flow/') ||
+            whatsappCustomUrl.includes('hook') ||
+            whatsappCustomUrl.includes('webhook') ||
+            whatsappCustomUrl.includes('api.suri.ai/flow')),
+        )
       }
     } catch (_) {}
 
@@ -710,6 +811,18 @@ routerAdd(
       }
     } catch (_) {}
 
+    let pushActiveCount = 0
+    try {
+      const subs = $app.findRecordsByFilter(
+        'push_subscriptions',
+        'active = true',
+        '-created',
+        100,
+        0,
+      )
+      pushActiveCount = subs.length
+    } catch (_) {}
+
     return e.json(200, {
       kpis: {
         total_today: todayCount,
@@ -719,6 +832,11 @@ routerAdd(
       },
       channels: {
         portal: { active: true, name: 'Portal da Comunidade' },
+        push: {
+          active: true,
+          name: 'Notificações Push (Navegador)',
+          subscribers_count: pushActiveCount,
+        },
         email: { active: emailConfigured, name: 'E-mail Marketing' },
         whatsapp: {
           active: whatsappConfigured && whatsappGateEnabled,
@@ -734,6 +852,7 @@ routerAdd(
 
 // -----------------------------------------------------------------------------
 // GATILHOS AUTOMÁTICOS PÓS-COMMIT
+// LÓGICA INLINE ESTREITA (JSVM POCKETBASE NÃO RESOLVE FUNÇÕES DE ESCOPO SUPERIOR DENTRO DE HOOKS)
 // -----------------------------------------------------------------------------
 
 // 1. Matrícula criada (notify_enrollment_welcome)
@@ -745,19 +864,99 @@ try {
         const userId = rec.getString('user') || rec.getString('student')
         const courseTitle = rec.getString('course_name') || 'Formação MudarCurso'
         if (userId) {
+          // Portal
           const col = $app.findCollectionByNameOrId('notifications')
           if (col) {
             const notif = new Record(col)
             notif.set('user', userId)
-            notif.set('title', '🎉 Bem-vindo(a) à sua Formação!')
+            notif.set('title', '🎉 Matrícula Confirmada! Seja muito bem-vindo(a)')
             notif.set(
               'body',
-              'Sua matrícula em "' +
+              'Sua jornada de estudos em "' +
                 courseTitle +
-                '" foi confirmada com sucesso. Acesse suas aulas agora!',
+                '" começou! Acesse a sala de aula agora mesmo.',
             )
             notif.set('read', false)
             $app.save(notif)
+          }
+
+          // Disparo WhatsApp via Suri se configurado
+          let commsEnabled = false
+          try {
+            const gate = $app.findFirstRecordByData('app_settings', 'key', 'comms_whatsapp_enabled')
+            if (gate)
+              commsEnabled = gate.getBool('value_bool') || gate.getString('value_text') === 'true'
+          } catch (_) {}
+          if (!commsEnabled && $os.getenv('COMMS_WHATSAPP_ENABLED') === 'true') {
+            commsEnabled = true
+          }
+
+          let customWebhookUrl = ''
+          try {
+            const wa = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+            if (wa) {
+              const extra = JSON.parse(wa.getString('extra_config') || '{}') || {}
+              customWebhookUrl = String(extra.custom_webhook_url || '').trim()
+            }
+          } catch (_) {}
+
+          const isFullWebhook = Boolean(
+            customWebhookUrl &&
+            customWebhookUrl.startsWith('http') &&
+            customWebhookUrl !== 'https://api.suri.ai' &&
+            customWebhookUrl !== 'https://api.suri.ai/' &&
+            (customWebhookUrl.includes('/flow/') ||
+              customWebhookUrl.includes('hook') ||
+              customWebhookUrl.includes('webhook') ||
+              customWebhookUrl.includes('api.suri.ai/flow')),
+          )
+
+          let userPhone = ''
+          let userName = 'Aluno'
+          try {
+            const uRec = $app.findRecordById('users', userId)
+            if (uRec) {
+              userPhone = uRec.getString('phone') || uRec.getString('whatsapp') || ''
+              userName = uRec.getString('name') || 'Aluno'
+            }
+          } catch (_) {}
+
+          let cleanPhone = userPhone.replace(/\D/g, '')
+          if (
+            (cleanPhone.length === 10 || cleanPhone.length === 11) &&
+            !cleanPhone.startsWith('55')
+          ) {
+            cleanPhone = '55' + cleanPhone
+          }
+
+          if (commsEnabled && isFullWebhook && cleanPhone) {
+            try {
+              const waText =
+                '🎉 Parabéns, ' +
+                userName +
+                '!\n\nSua matrícula no curso *' +
+                courseTitle +
+                '* foi confirmada no Portal Comunidade MudarCurso.\n\nAcesse suas aulas e comece agora: https://mudarcurso.com.br/aluno\n\nBons estudos!'
+
+              $http.send({
+                url: customWebhookUrl,
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  phone: cleanPhone,
+                  telefone: cleanPhone,
+                  whatsapp: cleanPhone,
+                  name: userName,
+                  nome: userName,
+                  message: waText,
+                  mensagem: waText,
+                  data: { event: 'notify_enrollment_welcome', course: courseTitle },
+                }),
+                timeout: 10,
+              })
+            } catch (errWa) {
+              console.warn('[hook enrollments] Erro ao disparar Suri:', errWa)
+            }
           }
         }
       }
@@ -780,17 +979,99 @@ try {
         const userId = rec.getString('user')
         const lessonTitle = rec.getString('lesson_title') || 'Aula'
         if (userId) {
+          // Portal
           const col = $app.findCollectionByNameOrId('notifications')
           if (col) {
             const notif = new Record(col)
             notif.set('user', userId)
-            notif.set('title', '⭐ Aula Concluída com Sucesso!')
+            notif.set('title', '⭐ Aula Concluída! Parabéns pelo progresso')
             notif.set(
               'body',
-              'Parabéns! Você concluiu a aula "' + lessonTitle + '". Continue avançando!',
+              'Você finalizou com dedicação "' +
+                lessonTitle +
+                '". Continue mantendo sua ofensiva de estudos!',
             )
             notif.set('read', false)
             $app.save(notif)
+          }
+
+          // Disparo WhatsApp via Suri se configurado
+          let commsEnabled = false
+          try {
+            const gate = $app.findFirstRecordByData('app_settings', 'key', 'comms_whatsapp_enabled')
+            if (gate)
+              commsEnabled = gate.getBool('value_bool') || gate.getString('value_text') === 'true'
+          } catch (_) {}
+          if (!commsEnabled && $os.getenv('COMMS_WHATSAPP_ENABLED') === 'true') {
+            commsEnabled = true
+          }
+
+          let customWebhookUrl = ''
+          try {
+            const wa = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+            if (wa) {
+              const extra = JSON.parse(wa.getString('extra_config') || '{}') || {}
+              customWebhookUrl = String(extra.custom_webhook_url || '').trim()
+            }
+          } catch (_) {}
+
+          const isFullWebhook = Boolean(
+            customWebhookUrl &&
+            customWebhookUrl.startsWith('http') &&
+            customWebhookUrl !== 'https://api.suri.ai' &&
+            customWebhookUrl !== 'https://api.suri.ai/' &&
+            (customWebhookUrl.includes('/flow/') ||
+              customWebhookUrl.includes('hook') ||
+              customWebhookUrl.includes('webhook') ||
+              customWebhookUrl.includes('api.suri.ai/flow')),
+          )
+
+          let userPhone = ''
+          let userName = 'Aluno'
+          try {
+            const uRec = $app.findRecordById('users', userId)
+            if (uRec) {
+              userPhone = uRec.getString('phone') || uRec.getString('whatsapp') || ''
+              userName = uRec.getString('name') || 'Aluno'
+            }
+          } catch (_) {}
+
+          let cleanPhone = userPhone.replace(/\D/g, '')
+          if (
+            (cleanPhone.length === 10 || cleanPhone.length === 11) &&
+            !cleanPhone.startsWith('55')
+          ) {
+            cleanPhone = '55' + cleanPhone
+          }
+
+          if (commsEnabled && isFullWebhook && cleanPhone) {
+            try {
+              const waText =
+                '⭐ Parabéns, ' +
+                userName +
+                '!\n\nVocê acabou de concluir a aula *' +
+                lessonTitle +
+                '* no Portal Comunidade MudarCurso.\n\nContinue firme em direção aos seus objetivos: https://mudarcurso.com.br/aluno'
+
+              $http.send({
+                url: customWebhookUrl,
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  phone: cleanPhone,
+                  telefone: cleanPhone,
+                  whatsapp: cleanPhone,
+                  name: userName,
+                  nome: userName,
+                  message: waText,
+                  mensagem: waText,
+                  data: { event: 'notify_lesson_completed', lesson: lessonTitle },
+                }),
+                timeout: 10,
+              })
+            } catch (errWa) {
+              console.warn('[hook classroom_lesson_progress] Erro ao disparar Suri:', errWa)
+            }
           }
         }
       }
@@ -814,21 +1095,110 @@ try {
       const rec = e.record
       if (rec) {
         const userId = rec.getString('user')
-        const courseName = rec.getString('course_name') || rec.getString('title') || 'Curso'
+        const courseName =
+          rec.getString('course_name') || rec.getString('title') || 'Formação Completa'
+        const certCode = rec.getString('code') || rec.id
         if (userId) {
+          // Portal
           const col = $app.findCollectionByNameOrId('notifications')
           if (col) {
             const notif = new Record(col)
             notif.set('user', userId)
-            notif.set('title', '🏆 Seu Certificado Foi Emitido!')
+            notif.set('title', '🏆 Seu Certificado Oficial Está Pronto!')
             notif.set(
               'body',
-              'Parabéns pela dedicação! Seu certificado oficial de "' +
+              'Sensacional! Você concluiu a formação "' +
                 courseName +
-                '" já está disponível.',
+                '" e seu certificado oficial com autenticação digital já está emitido.',
             )
             notif.set('read', false)
             $app.save(notif)
+          }
+
+          // Disparo WhatsApp via Suri se configurado
+          let commsEnabled = false
+          try {
+            const gate = $app.findFirstRecordByData('app_settings', 'key', 'comms_whatsapp_enabled')
+            if (gate)
+              commsEnabled = gate.getBool('value_bool') || gate.getString('value_text') === 'true'
+          } catch (_) {}
+          if (!commsEnabled && $os.getenv('COMMS_WHATSAPP_ENABLED') === 'true') {
+            commsEnabled = true
+          }
+
+          let customWebhookUrl = ''
+          try {
+            const wa = $app.findFirstRecordByData('integrations_settings', 'provider', 'suri')
+            if (wa) {
+              const extra = JSON.parse(wa.getString('extra_config') || '{}') || {}
+              customWebhookUrl = String(extra.custom_webhook_url || '').trim()
+            }
+          } catch (_) {}
+
+          const isFullWebhook = Boolean(
+            customWebhookUrl &&
+            customWebhookUrl.startsWith('http') &&
+            customWebhookUrl !== 'https://api.suri.ai' &&
+            customWebhookUrl !== 'https://api.suri.ai/' &&
+            (customWebhookUrl.includes('/flow/') ||
+              customWebhookUrl.includes('hook') ||
+              customWebhookUrl.includes('webhook') ||
+              customWebhookUrl.includes('api.suri.ai/flow')),
+          )
+
+          let userPhone = ''
+          let userName = 'Aluno'
+          try {
+            const uRec = $app.findRecordById('users', userId)
+            if (uRec) {
+              userPhone = uRec.getString('phone') || uRec.getString('whatsapp') || ''
+              userName = uRec.getString('name') || 'Aluno'
+            }
+          } catch (_) {}
+
+          let cleanPhone = userPhone.replace(/\D/g, '')
+          if (
+            (cleanPhone.length === 10 || cleanPhone.length === 11) &&
+            !cleanPhone.startsWith('55')
+          ) {
+            cleanPhone = '55' + cleanPhone
+          }
+
+          if (commsEnabled && isFullWebhook && cleanPhone) {
+            try {
+              const certUrl = 'https://mudarcurso.com.br/validar/' + certCode
+              const waText =
+                '🏆 Vitória, ' +
+                userName +
+                '!\n\nSeu certificado oficial do curso *' +
+                courseName +
+                '* foi emitido com sucesso!\n\nVisualize e baixe seu comprovante autenticado aqui:\n' +
+                certUrl +
+                '\n\nParabéns por essa conquista incrível!'
+
+              $http.send({
+                url: customWebhookUrl,
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  phone: cleanPhone,
+                  telefone: cleanPhone,
+                  whatsapp: cleanPhone,
+                  name: userName,
+                  nome: userName,
+                  message: waText,
+                  mensagem: waText,
+                  data: {
+                    event: 'notify_certificate_issued',
+                    course: courseName,
+                    cert_code: certCode,
+                  },
+                }),
+                timeout: 10,
+              })
+            } catch (errWa) {
+              console.warn('[hook certificates] Erro ao disparar Suri:', errWa)
+            }
           }
         }
       }

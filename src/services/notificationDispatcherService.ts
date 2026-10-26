@@ -7,7 +7,7 @@ import pb from '@/lib/pocketbase/client'
 export interface NotificationLogItem {
   id: string
   user?: string
-  channel: 'portal' | 'email' | 'whatsapp' | 'crm'
+  channel: 'portal' | 'push' | 'email' | 'whatsapp' | 'crm'
   event_type: string
   recipient_masked: string
   status: 'success' | 'error' | 'skipped'
@@ -29,6 +29,7 @@ export interface NotificationOverviewResponse {
   }
   channels: {
     portal: { active: boolean; name: string }
+    push?: { active: boolean; name: string; subscribers_count?: number }
     email: { active: boolean; name: string }
     whatsapp: {
       active: boolean
@@ -45,7 +46,7 @@ export interface DispatchNotificationPayload {
   title: string
   message: string
   data?: Record<string, any>
-  test_channel?: 'portal' | 'email' | 'whatsapp'
+  test_channel?: 'portal' | 'push' | 'email' | 'whatsapp'
   test_email?: string
   test_phone?: string
   test_name?: string
@@ -93,6 +94,7 @@ export async function getNotificationsOverview(): Promise<NotificationOverviewRe
       },
       channels: {
         portal: { active: true, name: 'Portal da Comunidade' },
+        push: { active: true, name: 'Notificações Push' },
         email: { active: false, name: 'E-mail Marketing' },
         whatsapp: {
           active: false,
