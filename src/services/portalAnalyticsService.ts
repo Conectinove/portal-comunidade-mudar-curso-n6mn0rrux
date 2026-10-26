@@ -426,6 +426,18 @@ export function trackSocialShare(contentType: string, channel: string, itemId?: 
     method: channel,
     item_id: itemId,
   })
+
+  if (typeof window !== 'undefined') {
+    import('./facebookAdsService')
+      .then((m) =>
+        m.facebookAdsService.trackEvent('Share', {
+          content_type: contentType,
+          channel: channel,
+          content_id: itemId,
+        }),
+      )
+      .catch(() => {})
+  }
 }
 
 /**
@@ -442,6 +454,19 @@ export function trackCheckoutOpen(params: {
     value: params.price,
     currency: params.currency || 'BRL',
   })
+
+  // Disparo para Facebook Ads / Meta CAPI (InitiateCheckout)
+  if (typeof window !== 'undefined') {
+    import('./facebookAdsService')
+      .then((m) =>
+        m.facebookAdsService.trackEvent('InitiateCheckout', {
+          content_name: params.productTitle,
+          value: params.price,
+          currency: params.currency || 'BRL',
+        }),
+      )
+      .catch(() => {})
+  }
 
   // Dispara também para o bridge central
   void trackCentralGaEvent('checkout_open', {
@@ -476,6 +501,20 @@ export function trackCheckoutPurchase(params: {
           transactionId: txId,
           value: params.value,
           currency: params.currency || 'BRL',
+        }),
+      )
+      .catch(() => {})
+  }
+
+  // Disparo para o Facebook Ads (Purchase)
+  if (typeof window !== 'undefined') {
+    import('./facebookAdsService')
+      .then((m) =>
+        m.facebookAdsService.trackPurchase({
+          value: params.value,
+          orderId: txId,
+          currency: params.currency || 'BRL',
+          contentName: params.productTitle,
         }),
       )
       .catch(() => {})

@@ -419,7 +419,25 @@
     @apply h-4 w-4 text-violet-500;
   }
   .mobile-nav {
-    @apply fixed inset-x-0 bottom-0 z-50 grid grid-cols-6 border-t border-violet-200/80 bg-white/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(124,58,237,0.1)] backdrop-blur-xl dark:border-violet-900/60 dark:bg-[#0F0B1F]/95 sm:hidden;
+    @apply fixed inset-x-0 bottom-0 z-50 grid grid-cols-6 border-t border-violet-200/80 bg-white/95 px-1 pt-1.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(124,58,237,0.1)] backdrop-blur-xl dark:border-violet-900/60 dark:bg-[#0F0B1F]/95 sm:hidden;
+  }
+
+  /* Fade indicator para scroll horizontal de chips */
+  .scroll-fade-mask {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 16px,
+      black calc(100% - 16px),
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 16px,
+      black calc(100% - 16px),
+      transparent
+    );
   }
   .mobile-nav > a,
   .mobile-nav > button,

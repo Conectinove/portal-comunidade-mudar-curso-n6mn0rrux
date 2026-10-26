@@ -154,6 +154,11 @@ export function CourseShareModal({
 
   const trackShare = (channel: ShareOption['key']) => {
     void recordCourseShareEvent({ courseId, channel, shareUrl: publicCourseUrl })
+    if (typeof window !== 'undefined') {
+      import('@/services/portalAnalyticsService')
+        .then((m) => m.trackSocialShare('course', channel, courseId))
+        .catch(() => {})
+    }
   }
 
   const copyToClipboard = async (text: string, label: string) => {

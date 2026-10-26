@@ -119,11 +119,11 @@ const navItems: NavItem[] = [
 ]
 
 const mobileItems = [
-  { label: 'Sala Aluno', path: '/aluno', icon: GraduationCap },
-  { label: 'Playbook', path: '/aluno/playbook', icon: BookOpen },
-  { label: 'Início', path: '/comunidade', icon: Home, exact: true },
-  { label: 'Aulas', path: '/comunidade/sala-de-aula', icon: Layers },
+  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
+  { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
+  { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
+  { label: 'Assistente', path: '/comunidade/assistente', icon: Sparkles },
 ]
 
 function matchesPath(pathname: string, path: string, exact?: boolean) {
@@ -415,31 +415,34 @@ export default function Layout() {
             })}
           </nav>
 
-          {/* Chips roláveis horizontalmente no tablet (640px - 1024px) */}
-          <nav
-            className="hidden sm:flex lg:hidden min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-2 py-1 scrollbar-none"
-            aria-label="Navegação tablet em chips"
-          >
-            {navItems.slice(0, 7).map((item) => {
-              const Icon = item.icon
-              const active = !item.external && matchesPath(location.pathname, item.path, item.exact)
-              return (
-                <Link
-                  key={item.label}
-                  to={item.path}
-                  className={cn(
-                    'flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition whitespace-nowrap',
-                    active
-                      ? 'bg-violet-600 text-white shadow-xs'
-                      : 'bg-white/70 text-muted-foreground hover:bg-white hover:text-foreground dark:bg-card/70 dark:hover:bg-card',
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{item.label}</span>
-                </Link>
-              )
-            })}
-          </nav>
+          {/* Chips horizontalmente roláveis com scroll-snap e indicador de fade nas bordas (<1024px) */}
+          <div className="relative hidden sm:flex lg:hidden min-w-0 flex-1 items-center overflow-hidden">
+            <nav
+              className="scroll-fade-mask flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-3 py-1 scroll-smooth snap-x snap-mandatory scrollbar-none"
+              aria-label="Navegação em chips roláveis"
+            >
+              {navItems.map((item) => {
+                const Icon = item.icon
+                const active =
+                  !item.external && matchesPath(location.pathname, item.path, item.exact)
+                return (
+                  <Link
+                    key={item.label}
+                    to={item.path}
+                    className={cn(
+                      'snap-start flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition whitespace-nowrap touch-manipulation',
+                      active
+                        ? 'bg-violet-600 text-white shadow-xs'
+                        : 'bg-white/80 text-muted-foreground hover:bg-white hover:text-foreground border border-violet-100/70 dark:border-violet-900/40 dark:bg-card/80 dark:hover:bg-card',
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{item.label}</span>
+                  </Link>
+                )
+              })}
+            </nav>
+          </div>
 
           <div className="header-actions">
             {/* Botão de Busca / Paleta de Comandos (Ctrl+K) */}
@@ -897,7 +900,54 @@ export default function Layout() {
       </header>
 
       <main id="main-content" className="app-main">
-        <div className="flex w-full items-start">
+        <div className="flex w-full items-start gap-0 sm:gap-3">
+          {/* Tablet (641px–1024px): rail lateral compacto somente com ícones que expande no hover/toque com rótulos */}
+          <aside
+            className="group/rail hidden sm:flex lg:hidden flex-col w-14 hover:w-56 shrink-0 sticky top-20 self-start p-2 mr-2 rounded-2xl border border-violet-100 bg-white/95 shadow-md transition-all duration-300 ease-in-out z-30 dark:border-[#2e285d] dark:bg-[#1E1B4B]/95 overflow-hidden"
+            aria-label="Rail lateral tablet"
+          >
+            <div className="flex flex-col gap-1 max-h-[calc(100vh-140px)] overflow-y-auto scrollbar-none">
+              {navItems.map((item) => {
+                const Icon = item.icon
+                const active =
+                  !item.external && matchesPath(location.pathname, item.path, item.exact)
+                return item.external ? (
+                  <a
+                    key={item.label}
+                    href={item.path}
+                    className={cn(
+                      'flex items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-bold transition whitespace-nowrap',
+                      'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
+                    )}
+                    title={item.label}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="opacity-0 group-hover/rail:opacity-100 transition-opacity duration-200">
+                      {item.label}
+                    </span>
+                  </a>
+                ) : (
+                  <Link
+                    key={item.label}
+                    to={item.path}
+                    className={cn(
+                      'flex items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-bold transition whitespace-nowrap',
+                      active
+                        ? 'bg-violet-600 text-white shadow-xs font-black'
+                        : 'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
+                    )}
+                    title={item.label}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="opacity-0 group-hover/rail:opacity-100 transition-opacity duration-200">
+                      {item.label}
+                    </span>
+                  </Link>
+                )
+              })}
+            </div>
+          </aside>
+
           {/* Menu Lateral Desktop quando layout "lateral" estiver ativo */}
           <aside className="app-layout-sidebar-container" aria-label="Menu Lateral Vertical">
             <div className="px-3 py-2 border-b border-violet-100/60 dark:border-violet-900/40 mb-2">
@@ -1060,7 +1110,7 @@ export default function Layout() {
 
       <nav className="mobile-nav" aria-label="Navegação móvel">
         {mobileItems.map((item) => {
-          const active = matchesPath(location.pathname, item.path, item.exact)
+          const active = matchesPath(location.pathname, item.path)
           return (
             <Link key={item.label} to={item.path} className={cn(active && 'active')}>
               <item.icon />
@@ -1077,12 +1127,26 @@ export default function Layout() {
           </SheetTrigger>
           <SheetContent
             side="bottom"
-            className="rounded-t-[28px] border-violet-100 pb-10 dark:border-violet-900"
+            className="rounded-t-[28px] border-violet-100 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-h-[85vh] overflow-y-auto dark:border-violet-900"
           >
             <SheetHeader>
               <SheetTitle>Explore a Comunidade</SheetTitle>
             </SheetHeader>
             <div className="mt-5 grid grid-cols-2 gap-2">
+              {/* Links do Planner */}
+              <Link className="sheet-nav-item" to="/comunidade/metas">
+                <Target />
+                Metas Mensais (Planner 360)
+              </Link>
+              <a
+                className="sheet-nav-item"
+                href="https://www.mudarcurso.com.br/planner-360.html?v=0"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Compass />
+                Planner 360 (Site)
+              </a>
               {navItems
                 .filter((item) => !mobileItems.some((mobile) => mobile.path === item.path))
                 .map((item) =>

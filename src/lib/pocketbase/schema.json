@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T10:27:44.276Z",
+  "generatedAt": "2026-10-26T11:52:47.826Z",
   "collections": [
     {
       "name": "users",
@@ -15610,6 +15610,156 @@
         "CREATE INDEX idx_crm_contact_status_user ON crm_contact_status (user)",
         "CREATE INDEX idx_crm_contact_status_status ON crm_contact_status (sync_status)",
         "CREATE INDEX idx_crm_contact_status_email ON crm_contact_status (contact_email)"
+      ]
+    },
+    {
+      "name": "blog_articles",
+      "type": "base",
+      "apiRules": {
+        "list": "status = 'publicado' || @request.auth.id != ''",
+        "view": "status = 'publicado' || @request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "theme",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "level",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["rascunho", "publicado"]
+        },
+        {
+          "name": "author",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "featured",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "published_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cover_image",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cover_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "series_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "series_article_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reading_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "seo_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "seo_description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_blog_articles_slug ON blog_articles (slug)",
+        "CREATE INDEX idx_blog_articles_theme ON blog_articles (theme)",
+        "CREATE INDEX idx_blog_articles_level ON blog_articles (level)",
+        "CREATE INDEX idx_blog_articles_status ON blog_articles (status)",
+        "CREATE INDEX idx_blog_articles_featured ON blog_articles (featured)"
       ]
     }
   ]

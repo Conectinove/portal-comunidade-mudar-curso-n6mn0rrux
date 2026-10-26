@@ -94,6 +94,11 @@ export function CentralPostShareModal({ open, onOpenChange, post }: CentralPostS
       eventType: 'share',
       channel: 'facebook',
     })
+    if (typeof window !== 'undefined') {
+      import('@/services/portalAnalyticsService')
+        .then((m) => m.trackSocialShare('central_post', 'facebook', post.id))
+        .catch(() => {})
+    }
     const encodedUrl = encodeURIComponent(fullPublicUrl)
     window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`, '_blank')
   }

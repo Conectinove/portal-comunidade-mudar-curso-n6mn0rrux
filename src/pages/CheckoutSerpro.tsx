@@ -332,6 +332,47 @@ export default function CheckoutSerpro() {
         payment_method: selectedInstallment.times > 1 ? 'BOLETO' : 'UNDEFINED',
       })
       setResult(resp)
+
+      // Disparos automáticos de conversão nos canais configurados (Google Ads + Facebook Ads)
+      if (typeof window !== 'undefined') {
+        const orderValue = Number(resp.amount || 0)
+        const txId = resp.asaas?.payment_id || resp.access_code || `serpro_${Date.now()}`
+        const courseName = config.product_title || 'Curso SERPRO'
+
+        import('@/services/googleAdsService')
+          .then((m) =>
+            m.googleAdsService.trackPurchaseConversion({
+              transactionId: txId,
+              value: orderValue,
+              currency: 'BRL',
+            }),
+          )
+          .catch(() => {})
+
+        import('@/services/facebookAdsService')
+          .then((m) =>
+            m.facebookAdsService.trackPurchase({
+              value: orderValue,
+              orderId: txId,
+              currency: 'BRL',
+              contentName: courseName,
+            }),
+          )
+          .catch(() => {})
+
+        import('@/services/portalAnalyticsService')
+          .then((m) =>
+            m.trackCheckoutPurchase({
+              orderId: txId,
+              productTitle: courseName,
+              value: orderValue,
+              currency: 'BRL',
+              paymentMethod: selectedInstallment.times > 1 ? 'boleto' : 'pix',
+            }),
+          )
+          .catch(() => {})
+      }
+
       toast.success('Inscrição registrada com sucesso!')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (err) {
