@@ -620,7 +620,13 @@ export default function SalaDeAula() {
       <LessonPlayerModal
         open={playerOpen}
         lesson={lessonToPlay}
+        courseTitle={activeCourse?.title || headerSettings?.title || 'Illustrator Profissional'}
+        courseModules={courseModules}
+        allLessons={activeCourseLessons}
         onClose={() => setPlayerOpen(false)}
+        onSelectLesson={(lesson) => openPlayer(lesson)}
+        onProgressUpdated={() => void loadData()}
+        onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'basico')}
       />
       <LabPracticalConfigModal
         open={labPracticalConfigOpen}

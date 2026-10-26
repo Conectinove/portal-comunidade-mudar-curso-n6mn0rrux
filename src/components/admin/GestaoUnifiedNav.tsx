@@ -203,6 +203,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: '11 KPIs executivos, evolução de matrículas e alertas operacionais',
   },
   {
+    id: 'metricas-engajamento',
+    label: 'Métricas de Engajamento',
+    category: 'visao-geral',
+    icon: TrendingUp,
+    badgeColor: 'violet',
+    description: 'DAU/WAU, interações sociais, conclusão de aulas e alunos em risco',
+  },
+  {
     id: 'perfis-usuarios',
     label: 'Perfis de Usuários',
     category: 'visao-geral',
@@ -1088,6 +1096,7 @@ export function GestaoUnifiedNav({
     if (item.id === 'onboarding') return currentTab === 'onboarding'
     if (item.id === 'comunidade-desafios') return currentTab === 'desafios'
     if (item.id === 'comunidade-premios') return currentTab === 'premios'
+    if (item.id === 'metricas-engajamento') return currentTab === 'metricas-engajamento'
 
     return currentTab === item.id
   }

@@ -43,6 +43,7 @@ import type {
 } from '@/types/community'
 import { downloadBonusHtml, formatMarkdownToHtml } from '@/lib/bonusExport'
 import { MagicAuthorPlayerBlock } from '@/components/classroom/MagicAuthorPlayerBlock'
+import { StructuredLessonPlayerView } from '@/components/courses/StructuredLessonPlayerView'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
 import {
@@ -62,6 +63,12 @@ interface LessonPlayerModalProps {
   lesson: ClassroomLessonRecord | null
   open: boolean
   onClose: () => void
+  courseTitle?: string
+  courseModules?: any[]
+  allLessons?: ClassroomLessonRecord[]
+  onSelectLesson?: (lesson: ClassroomLessonRecord) => void
+  onProgressUpdated?: () => void
+  onOpenAdvancedEditor?: (lesson: ClassroomLessonRecord) => void
 }
 
 /**
@@ -119,7 +126,17 @@ function getVimeoEmbedUrl(url: string, start?: string): string | null {
   return `https://player.vimeo.com/video/${videoId}${hash}`
 }
 
-export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalProps) {
+export function LessonPlayerModal({
+  lesson,
+  open,
+  onClose,
+  courseTitle,
+  courseModules,
+  allLessons,
+  onSelectLesson,
+  onProgressUpdated,
+  onOpenAdvancedEditor,
+}: LessonPlayerModalProps) {
   const { user } = useAuth()
   const [completedLabTasks, setCompletedLabTasks] = useState<Record<string, boolean>>({})
   const [activeTab, setActiveTab] = useState<'video' | 'lab' | 'scorm' | 'links'>('video')
@@ -205,6 +222,29 @@ export function LessonPlayerModal({ lesson, open, onClose }: LessonPlayerModalPr
   }, [open, lesson])
 
   if (!lesson) return null
+
+  // Se a lição possui lesson_structure configurado, renderiza o modelo estruturado
+  if (lesson.lesson_structure && Object.keys(lesson.lesson_structure).length > 0) {
+    return (
+      <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+        <DialogContent className="h-[100dvh] sm:h-auto sm:max-h-[94vh] overflow-y-auto w-full sm:max-w-5xl p-0 gap-0 rounded-none sm:rounded-3xl border border-border bg-background pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <StructuredLessonPlayerView
+            lesson={lesson}
+            courseTitle={
+              courseTitle ||
+              (lesson.track ? `Curso de ${lesson.track}` : 'Illustrator Profissional')
+            }
+            courseModules={courseModules}
+            allLessons={allLessons}
+            onClose={onClose}
+            onSelectLesson={onSelectLesson}
+            onProgressUpdated={onProgressUpdated}
+            onOpenAdvancedEditor={onOpenAdvancedEditor}
+          />
+        </DialogContent>
+      </Dialog>
+    )
+  }
 
   // ====================================================================
   // VERIFICAÇÃO DE REGRA PREMIUM (Bloqueio por Plano ou XP)

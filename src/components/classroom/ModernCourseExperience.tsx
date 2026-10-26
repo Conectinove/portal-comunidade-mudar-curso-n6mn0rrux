@@ -65,6 +65,7 @@ import {
 } from '@/services/community'
 import { TemplateGalleryModal } from './TemplateGalleryModal'
 import { LessonPlayerModal } from './LessonPlayerModal'
+import { StructuredLessonPlayerView } from '@/components/courses/StructuredLessonPlayerView'
 import { useAuth } from '@/contexts/AuthContext'
 import type { LessonTemplateRecord } from '@/services/templatesService'
 import {
@@ -266,6 +267,10 @@ export function ModernCourseExperience({
   const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([])
   const [batchTargetModuleId, setBatchTargetModuleId] = useState<string>('')
   const [batchActionLoading, setBatchActionLoading] = useState(false)
+
+  // Player de Lição Estruturada direto no ModernCourseExperience caso lição tenha lesson_structure
+  const [structuredPlayerLesson, setStructuredPlayerLesson] =
+    useState<ClassroomLessonRecord | null>(null)
 
   // Organizar módulos por ordem
   const sortedModules = useMemo(() => {
@@ -1571,6 +1576,13 @@ export function ModernCourseExperience({
                                   'A Sala de Aula segue uma ordem lógica pedagógica estrita.',
                               },
                             )
+                            return
+                          }
+                          if (
+                            lesson.lesson_structure &&
+                            Object.keys(lesson.lesson_structure).length > 0
+                          ) {
+                            setStructuredPlayerLesson(lesson)
                             return
                           }
                           if (onPlayLesson) {
@@ -3308,6 +3320,38 @@ export function ModernCourseExperience({
           SEÇÕES DINÂMICAS REORDENÁVEIS VIA LAYOUT_SETTINGS (DESPACHANTE)
           ======================================================== */}
       {normalizedSectionsOrder.map((sectionKey) => renderSection(sectionKey))}
+      {/* Modal do Player Estruturado se disparado internamente */}
+      {structuredPlayerLesson && (
+        <ModalDialog
+          open={Boolean(structuredPlayerLesson)}
+          onOpenChange={(v) => !v && setStructuredPlayerLesson(null)}
+        >
+          <ModalDialogContent className="h-[100dvh] sm:h-auto sm:max-h-[94vh] overflow-y-auto w-full sm:max-w-5xl p-0 gap-0 rounded-none sm:rounded-3xl border border-border bg-background pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <StructuredLessonPlayerView
+              lesson={structuredPlayerLesson}
+              courseTitle={headerSettings?.title || 'Illustrator Profissional'}
+              courseModules={courseModules}
+              allLessons={lessons}
+              onClose={() => setStructuredPlayerLesson(null)}
+              onSelectLesson={(l) => {
+                if (l.lesson_structure && Object.keys(l.lesson_structure).length > 0) {
+                  setStructuredPlayerLesson(l)
+                } else {
+                  setStructuredPlayerLesson(null)
+                  if (onPlayLesson) onPlayLesson(l)
+                }
+              }}
+              onProgressUpdated={() => {
+                onReloadLessons()
+              }}
+              onOpenAdvancedEditor={(l) => {
+                setStructuredPlayerLesson(null)
+                if (onOpenAdvancedEditor) onOpenAdvancedEditor(l)
+              }}
+            />
+          </ModalDialogContent>
+        </ModalDialog>
+      )}
       {/* MODAL: Galeria de Modelos de Aula para "+ Modelo" */}
       <TemplateGalleryModal
         open={lessonTemplateGalleryOpen}
