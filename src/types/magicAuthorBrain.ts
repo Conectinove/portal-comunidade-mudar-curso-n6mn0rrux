@@ -1,22 +1,34 @@
 // Tipos do MagicAuthor Segundo Cérebro (Genspark inspired)
 import type { MagicAuthorBlock } from '@/types/community'
 
-export type MagicAuthorItemType = 'aula' | 'quiz' | 'material' | 'apresentacao'
+export type MagicAuthorItemType =
+  | 'aula'
+  | 'quiz'
+  | 'material'
+  | 'apresentacao'
+  | 'docx'
+  | 'pptx'
+  | 'jsx'
+  | 'md'
+  | 'xlsx'
+  | 'pdf'
 
 export interface MagicAuthorBrainItem {
   id: string
   title: string
-  location: string // e.g. "Meu Drive", "Turma 1 — Informática", "Redação 1000"
+  location: string // e.g. "Meu Drive", "Notas particulares", "Projeto Genspark"
   type: MagicAuthorItemType
-  createdBy: string
+  createdBy: string // e.g. "Ronaldo Barreto", "—", "MudarCurso IA"
+  creatorAvatar?: string
   createdAt: string
-  modifiedAt: string
+  modifiedAt: string // e.g. "Hoje 17:47", "10 de dez. de 2025 11:17"
   lessonId?: string
   moduleId?: string
   courseSlug?: string
   contentHtml?: string
   blocks?: MagicAuthorBlock[]
   icon?: string
+  source?: 'drive' | 'notas' | 'projeto' | 'gmail' | 'docs' | 'sheets'
 }
 
 export interface MagicAuthorContextAttachment {

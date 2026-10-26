@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react'
-import { X, Sparkles, Layers, ArrowLeft, SlidersHorizontal, FolderOpen } from 'lucide-react'
+import { X, Layers, Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { MagicAuthorSidebar } from './MagicAuthorSidebar'
 import { MagicAuthorBrainHome } from './MagicAuthorBrainHome'
 import { MagicAuthorChatPreview } from './MagicAuthorChatPreview'
-import { MagicAuthorConnectorsBar } from './MagicAuthorConnectorsBar'
 import {
   loadBrainItems,
   saveBrainItem,
@@ -32,7 +32,7 @@ export function MagicAuthorBrainExperience({
   open,
   onClose,
   lessons = [],
-  modules = [],
+  modules: _modules = [],
   onOpenLegacyEditor,
   onSaveLessonToCourse,
 }: MagicAuthorBrainExperienceProps) {
@@ -47,11 +47,10 @@ export function MagicAuthorBrainExperience({
   // Lista de itens recentes
   const [items, setItems] = useState<MagicAuthorBrainItem[]>([])
 
-  // Sidebar e layout
+  // Sidebar e layout responsivo
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [activeSidebarView, setActiveSidebarView] = useState<
-    'home' | 'turmas' | 'mapa' | 'drive' | 'historico'
-  >('home')
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+  const [activeSidebarView, setActiveSidebarView] = useState<string>('home')
 
   // Contextos pedagógicos anexados globalmente
   const [globalContexts, setGlobalContexts] = useState<MagicAuthorContextAttachment[]>([])
@@ -73,20 +72,20 @@ export function MagicAuthorBrainExperience({
     setCurrentScreen('editor')
   }
 
-  // Criar nova aula em branco
+  // 1. "Nova nota" (.md) / Nova aula em branco
   const handleNewBlankLesson = () => {
     const blank: MagicAuthorBrainItem = {
       id: `blank-${Date.now()}`,
-      title: 'Nova Aula Interativa.html',
-      location: 'Meu Drive · Rascunhos',
-      type: 'aula',
-      createdBy: 'Professor',
+      title: 'Nova Nota.md',
+      location: 'Meu Drive · Notas particulares',
+      type: 'md',
+      createdBy: 'Ronaldo Barreto',
       createdAt: new Date().toISOString(),
       modifiedAt:
         'Hoje ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-      contentHtml: `<div class="max-w-3xl mx-auto p-8 rounded-3xl bg-slate-900 text-white font-sans border border-violet-500/30">
-        <h2 class="text-2xl font-black text-violet-300">Nova Aula em Branco</h2>
-        <p class="text-xs text-slate-300 mt-2">Comece a estruturar seus tópicos didáticos ou use o chat à esquerda para orientar a IA.</p>
+      contentHtml: `<div class="max-w-3xl mx-auto p-8 rounded-3xl bg-slate-900 text-white font-sans border border-zinc-700">
+        <h2 class="text-2xl font-bold text-white"># Nova Nota em Branco</h2>
+        <p class="text-xs text-slate-300 mt-2">Escreva livremente suas ideias, estruture tópicos ou use a IA à esquerda para expandir.</p>
       </div>`,
     }
     saveBrainItem(blank)
@@ -94,19 +93,109 @@ export function MagicAuthorBrainExperience({
     setActiveItem(blank)
     setInitialPrompt(undefined)
     setCurrentScreen('editor')
+    setMobileDrawerOpen(false)
+  }
+
+  // 2. "Nova pasta"
+  const handleNewFolder = () => {
+    const folderName = prompt('Nome da nova pasta:')
+    if (folderName?.trim()) {
+      toast.success(`Pasta "${folderName.trim()}" criada em Meu Drive.`)
+    }
+  }
+
+  // 3 e 4. Upload de arquivos / pasta
+  const handleUploadFiles = () => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.multiple = true
+    input.accept = '.pdf,.docx,.xlsx,.pptx,.txt,.md,.jsx,.tsx'
+    input.onchange = (e: any) => {
+      const fileList = Array.from(e.target.files || []) as File[]
+      if (fileList.length > 0) {
+        fileList.forEach((file) => {
+          const extension = file.name.split('.').pop()?.toLowerCase() || 'docx'
+          const newItem: MagicAuthorBrainItem = {
+            id: `upload-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            title: file.name,
+            location: 'Meu Drive',
+            type: extension as any,
+            createdBy: 'Ronaldo Barreto',
+            createdAt: new Date().toISOString(),
+            modifiedAt:
+              'Hoje ' +
+              new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+            source: 'drive',
+          }
+          saveBrainItem(newItem)
+          setItems((prev) => [newItem, ...prev])
+          handleAttachContext({
+            id: 'file-' + Date.now(),
+            title: file.name,
+            type: 'arquivo',
+            sizeOrSource: `${Math.round(file.size / 1024)} KB`,
+          })
+        })
+        toast.success(`${fileList.length} arquivo(s) carregado(s) com sucesso no seu cérebro!`)
+      }
+    }
+    input.click()
+    setMobileDrawerOpen(false)
+  }
+
+  // 5. AI Docs (.docx)
+  const handleAiDocs = () => {
+    handleNewAiLesson('Criar documento estruturado AI Docs', 'Ultra', 'docx')
+  }
+
+  // 6. AI Sheets (.xlsx)
+  const handleAiSheets = () => {
+    handleNewAiLesson('Criar planilha analítica de aula AI Sheets', 'Pro', 'xlsx')
+  }
+
+  // 7. AI Slides (.pptx)
+  const handleAiSlides = () => {
+    handleNewAiLesson('Criar apresentação de slides interativos AI Slides', 'Ultra', 'pptx')
+  }
+
+  // 8. AI PDF (.pdf)
+  const handleAiPdf = () => {
+    handleNewAiLesson('Gerar apostila pedagógica em formato AI PDF', 'Ultra', 'pdf')
+  }
+
+  // 9. AI Markdown (.md)
+  const handleAiMarkdown = () => {
+    handleNewAiLesson('Criar documentação e notas didáticas em AI Markdown', 'Padrão', 'md')
   }
 
   // Criar nova aula com prompt inicial e intensidade de IA
-  const handleNewAiLesson = (promptText?: string, intensity: ModelIntensity = 'Ultra') => {
+  const handleNewAiLesson = (
+    promptText?: string,
+    intensity: ModelIntensity = 'Ultra',
+    fileType: 'aula' | 'docx' | 'pptx' | 'xlsx' | 'pdf' | 'md' = 'aula',
+  ) => {
+    const ext =
+      fileType === 'docx'
+        ? '.docx'
+        : fileType === 'pptx'
+          ? '.pptx'
+          : fileType === 'xlsx'
+            ? '.xlsx'
+            : fileType === 'pdf'
+              ? '.pdf'
+              : fileType === 'md'
+                ? '.md'
+                : '.html'
     const newAiItem: MagicAuthorBrainItem = {
       id: `ai-${Date.now()}`,
-      title: promptText ? `${promptText.substring(0, 30)}.html` : 'Aula Gerada por IA.html',
+      title: promptText ? `${promptText.substring(0, 30)}${ext}` : `Novo Material${ext}`,
       location: 'Meu Drive · IA Studio',
-      type: 'aula',
+      type: fileType,
       createdBy: 'MudarCurso IA',
       createdAt: new Date().toISOString(),
       modifiedAt:
         'Hoje ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      source: 'drive',
     }
     saveBrainItem(newAiItem)
     setItems((prev) => [newAiItem, ...prev])
@@ -114,6 +203,7 @@ export function MagicAuthorBrainExperience({
     setInitialPrompt(promptText)
     setInitialIntensity(intensity)
     setCurrentScreen('editor')
+    setMobileDrawerOpen(false)
   }
 
   // Duplicar item
@@ -121,7 +211,7 @@ export function MagicAuthorBrainExperience({
     const cloned = duplicateBrainItem(itemId)
     if (cloned) {
       setItems((prev) => [cloned, ...prev])
-      toast.success('Aula duplicada com sucesso!')
+      toast.success('Material duplicado com sucesso!')
     }
   }
 
@@ -138,10 +228,10 @@ export function MagicAuthorBrainExperience({
         id: `item-${Date.now()}`,
         type: 'aula',
         location: 'Meu Drive',
-        createdBy: 'Professor',
+        createdBy: 'Ronaldo Barreto',
         createdAt: new Date().toISOString(),
       }),
-      title: title.endsWith('.html') ? title : `${title}.html`,
+      title: title.endsWith('.html') || title.includes('.') ? title : `${title}.html`,
       contentHtml: htmlContent,
       modifiedAt:
         'Hoje ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
@@ -168,52 +258,104 @@ export function MagicAuthorBrainExperience({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex bg-background text-foreground overflow-hidden animate-in fade-in duration-200">
-      {/* 1. BARRA LATERAL FINA ESCURA ESTILO GENSPARK (Responsiva) */}
-      <div className="hidden md:flex shrink-0">
+    <div className="fixed inset-0 z-50 flex bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 overflow-hidden animate-in fade-in duration-200">
+      {/* 1. SIDEBAR DESKTOP & TABLET: CLARA/BRANCA COM ITENS PRETOS (COLAPSÁVEL PARA RAIL) */}
+      <div className="hidden md:flex shrink-0 h-full">
         <MagicAuthorSidebar
           activeView={activeSidebarView}
           onSelectView={(v) => {
             setActiveSidebarView(v)
             if (v === 'home') setCurrentScreen('home')
           }}
-          onNewLessonClick={() => handleNewAiLesson('Criar aula interativa')}
-          onOpenConnectorsModal={() => {
-            toast.info('Abra a barra de conectores acima para conectar contas.')
+          onNewBlankNote={handleNewBlankLesson}
+          onNewFolder={handleNewFolder}
+          onUploadFiles={handleUploadFiles}
+          onUploadFolder={handleUploadFiles}
+          onAiDocs={handleAiDocs}
+          onAiSheets={handleAiSheets}
+          onAiSlides={handleAiSlides}
+          onAiPdf={handleAiPdf}
+          onAiMarkdown={handleAiMarkdown}
+          onOpenGmail={() => {
+            toast.info('Conector Gmail selecionado no seu Segundo Cérebro.')
           }}
+          onConnectMore={() => {
+            toast.info('Abra a barra de conectores abaixo da busca para conectar mais contas.')
+          }}
+          onOpenProfile={() => toast.info('Perfil do Segundo Cérebro: Ronaldo Barreto')}
+          onOpenSettings={() => toast.info('Preferências de Memória e IA do MagicAuthor ativas.')}
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
         />
       </div>
 
-      {/* 2. ÁREA DE CONTEÚDO PRINCIPAL (HOME OU CHAT + PREVIEW) */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Barra de controle rápida para fechar ou alternar modo */}
-        <div className="h-12 border-b border-border px-4 flex items-center justify-between bg-card shrink-0">
+      {/* 2. DRAWER MOBILE: ABERTO PELO BOTÃO "≡" NO TOPO */}
+      <Sheet open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
+        <SheetContent
+          side="left"
+          className="p-0 w-72 max-w-[85vw] border-r border-zinc-200 dark:border-zinc-800"
+        >
+          <MagicAuthorSidebar
+            activeView={activeSidebarView}
+            onSelectView={(v) => {
+              setActiveSidebarView(v)
+              if (v === 'home') setCurrentScreen('home')
+              setMobileDrawerOpen(false)
+            }}
+            onNewBlankNote={handleNewBlankLesson}
+            onNewFolder={handleNewFolder}
+            onUploadFiles={handleUploadFiles}
+            onUploadFolder={handleUploadFiles}
+            onAiDocs={handleAiDocs}
+            onAiSheets={handleAiSheets}
+            onAiSlides={handleAiSlides}
+            onAiPdf={handleAiPdf}
+            onAiMarkdown={handleAiMarkdown}
+            onOpenGmail={() => {
+              toast.info('Conector Gmail selecionado.')
+              setMobileDrawerOpen(false)
+            }}
+            onConnectMore={() => {
+              toast.info('Conectores disponíveis na tela principal.')
+              setMobileDrawerOpen(false)
+            }}
+            collapsed={false}
+          />
+        </SheetContent>
+      </Sheet>
+
+      {/* 3. ÁREA DE CONTEÚDO PRINCIPAL */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#fafafa] dark:bg-zinc-950">
+        {/* Barra superior fina e minimalista como na referência */}
+        <div className="h-10 border-b border-zinc-200/80 dark:border-zinc-800/80 px-3 sm:px-4 flex items-center justify-between bg-white dark:bg-zinc-900 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-600 text-white font-black text-xs">
-              ⚡
-            </span>
-            <span className="font-black text-xs text-foreground uppercase tracking-wider">
-              MagicAuthor · Segundo Cérebro
-            </span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 font-bold border border-violet-200 dark:border-violet-800 hidden sm:inline">
-              Inspiração Genspark
+            {/* Botão de Menu para Celular */}
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              className="p-1.5 rounded-lg text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 md:hidden"
+              title="Abrir menu lateral"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+
+            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 hidden sm:inline">
+              Segundo Cérebro · MagicAuthor
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {/* Alternar para o Editor de Blocos Clássico se desejado */}
             {onOpenLegacyEditor && (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 onClick={onOpenLegacyEditor}
-                className="h-7 px-2.5 text-xs font-bold gap-1 rounded-lg text-muted-foreground hover:text-foreground"
+                className="h-7 px-2 text-xs font-medium gap-1 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
                 title="Abrir editor de blocos tradicional do MagicAuthor"
               >
-                <Layers className="w-3.5 h-3.5 text-violet-600" />
+                <Layers className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Editor de Blocos</span>
               </Button>
             )}
@@ -223,7 +365,7 @@ export function MagicAuthorBrainExperience({
               variant="ghost"
               size="icon"
               onClick={onClose}
-              className="h-7 w-7 text-muted-foreground hover:text-foreground rounded-lg"
+              className="h-7 w-7 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-lg"
               title="Fechar MagicAuthor"
             >
               <X className="w-4 h-4" />
@@ -231,7 +373,7 @@ export function MagicAuthorBrainExperience({
           </div>
         </div>
 
-        {/* TELA: HOME (SEGUNDO CÉREBRO) */}
+        {/* TELA: HOME (SEGUNDO CÉREBRO IDÊNTICO À CAPTURA) */}
         {currentScreen === 'home' && (
           <div className="flex-1 overflow-y-auto">
             <MagicAuthorBrainHome
@@ -239,25 +381,7 @@ export function MagicAuthorBrainExperience({
               onOpenItem={handleOpenItem}
               onNewBlankLesson={handleNewBlankLesson}
               onNewAiLesson={handleNewAiLesson}
-              onUploadMaterial={() => {
-                const input = document.createElement('input')
-                input.type = 'file'
-                input.accept = '.pdf,.docx,.txt,.md,.pptx'
-                input.onchange = (e: any) => {
-                  const file = e.target.files?.[0]
-                  if (file) {
-                    handleAttachContext({
-                      id: 'file-' + Date.now(),
-                      title: file.name,
-                      type: 'arquivo',
-                      sizeOrSource: `${Math.round(file.size / 1024)} KB`,
-                    })
-                    toast.success(`"${file.name}" carregado como contexto pedagógico!`)
-                    handleNewAiLesson(`Criar aula baseada no arquivo ${file.name}`)
-                  }
-                }
-                input.click()
-              }}
+              onUploadMaterial={handleUploadFiles}
               onDuplicateItem={handleDuplicateItem}
               onDeleteItem={handleDeleteItem}
               onAttachContext={handleAttachContext}
@@ -267,7 +391,7 @@ export function MagicAuthorBrainExperience({
           </div>
         )}
 
-        {/* TELA: CHAT + PRÉ-VISUALIZAÇÃO AO VIVO (SEGUNDA CAPTURA) */}
+        {/* TELA: CHAT + PRÉ-VISUALIZAÇÃO AO VIVO */}
         {currentScreen === 'editor' && (
           <div className="flex-1 overflow-hidden flex flex-col">
             <MagicAuthorChatPreview
@@ -292,10 +416,10 @@ export function MagicAuthorBrainExperience({
                       <head>
                         <meta charset="UTF-8" />
                         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-                        <title>${title} · Apresentação MudarCurso</title>
+                        <title>${title} · Segundo Cérebro</title>
                         <script src="https://cdn.tailwindcss.com"></script>
                       </head>
-                      <body class="bg-slate-950 text-white min-h-screen flex items-center justify-center p-6">
+                      <body class="bg-zinc-950 text-white min-h-screen flex items-center justify-center p-6">
                         ${html}
                       </body>
                     </html>

@@ -6,103 +6,95 @@ const STORAGE_KEY = 'magicauthor_brain_recent_items_v1'
 export const INITIAL_BRAIN_ITEMS: MagicAuthorBrainItem[] = [
   {
     id: 'brain-1',
-    title: '3 Pillars of Business Success.html',
-    location: 'Meu Drive · Gestão 360',
-    type: 'aula',
+    title: 'sdfsdfdsf.docx',
+    location: 'Meu Drive',
+    type: 'docx',
     createdBy: 'Ronaldo Barreto',
-    createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-    modifiedAt: 'Hoje 16:51',
-    contentHtml: `<div class="max-w-4xl mx-auto p-8 rounded-3xl bg-gradient-to-br from-[#12082b] via-[#1a0f3d] to-[#0d041e] text-white shadow-2xl border border-violet-500/20 font-sans">
-  <div class="text-center space-y-3 mb-10">
-    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-bold tracking-wider uppercase border border-violet-400/30">
-      ★ A Simple Framework
-    </span>
-    <h1 class="text-4xl md:text-5xl font-black tracking-tight bg-gradient-to-r from-white via-violet-100 to-emerald-300 bg-clip-text text-transparent">
-      3 Pillars of Business Success
-    </h1>
-    <p class="text-slate-300 text-sm max-w-xl mx-auto">
-      Build your foundation for sustainable growth with proven operational frameworks.
-    </p>
-  </div>
-
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-    <!-- Pillar 1 -->
-    <div class="p-6 rounded-2xl bg-white/5 border border-white/10 hover:border-violet-400/50 transition-all flex flex-col items-center text-center space-y-3 backdrop-blur-md">
-      <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-2xl">
-        🎯
-      </div>
-      <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400">01</span>
-      <h3 class="text-xl font-black text-white">Vision</h3>
-      <p class="text-xs text-slate-300 leading-relaxed">
-        Know where you're headed. Write it down and revisit every quarter with execution metrics.
-      </p>
-    </div>
-
-    <!-- Pillar 2 -->
-    <div class="p-6 rounded-2xl bg-white/5 border border-white/10 hover:border-violet-400/50 transition-all flex flex-col items-center text-center space-y-3 backdrop-blur-md">
-      <div class="w-14 h-14 rounded-2xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-2xl">
-        ⚡
-      </div>
-      <span class="text-[10px] font-black uppercase tracking-wider text-purple-400">02</span>
-      <h3 class="text-xl font-black text-white">Execution</h3>
-      <p class="text-xs text-slate-300 leading-relaxed">
-        Turn strategy into measurable action. Weekly, not monthly check-ins keep teams synchronized.
-      </p>
-    </div>
-
-    <!-- Pillar 3 -->
-    <div class="p-6 rounded-2xl bg-white/5 border border-white/10 hover:border-violet-400/50 transition-all flex flex-col items-center text-center space-y-3 backdrop-blur-md">
-      <div class="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl">
-        💎
-      </div>
-      <span class="text-[10px] font-black uppercase tracking-wider text-amber-400">03</span>
-      <h3 class="text-xl font-black text-white">Resilience</h3>
-      <p class="text-xs text-slate-300 leading-relaxed">
-        Adapt and evolve through every challenge — bounce back fast with iterative adjustments.
-      </p>
-    </div>
-  </div>
-</div>`,
+    createdAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+    modifiedAt: 'Hoje 17:47',
+    source: 'drive',
+    contentHtml: `<div class="max-w-4xl mx-auto p-8 rounded-3xl bg-slate-900 text-white font-sans">
+      <h1 class="text-3xl font-black text-blue-300">Documento de Aula Estruturada</h1>
+      <p class="text-slate-300 mt-3 text-sm">Estrutura didática importada para o Segundo Cérebro do MagicAuthor.</p>
+    </div>`,
   },
   {
     id: 'brain-2',
-    title: 'CriticalThinking.jsx',
-    location: 'Meu Drive · Redação 1000',
-    type: 'aula',
-    createdBy: 'MudarCurso IA',
-    createdAt: new Date(Date.now() - 1000 * 60 * 75).toISOString(),
-    modifiedAt: 'Hoje 16:50',
-    contentHtml: `<div class="p-8 rounded-3xl bg-slate-900 text-white font-sans max-w-3xl mx-auto border border-violet-500/30">
-      <h2 class="text-2xl font-black text-violet-300">Pensamento Crítico & Estruturação de Argumentos</h2>
-      <p class="text-sm text-slate-300 mt-2">Como construir repertório legítimo, produtivo e pertinente na redação nota 1000.</p>
+    title: 'Sem título.pptx',
+    location: 'Meu Drive',
+    type: 'pptx',
+    createdBy: 'Ronaldo Barreto',
+    createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
+    modifiedAt: 'Hoje 17:47',
+    source: 'drive',
+    contentHtml: `<div class="max-w-4xl mx-auto p-8 rounded-3xl bg-slate-900 text-white font-sans">
+      <h1 class="text-3xl font-black text-orange-400">Apresentação de Slides</h1>
+      <p class="text-slate-300 mt-3 text-sm">Slides gerados para exibição em sala de aula ou projeção interativa.</p>
     </div>`,
   },
   {
     id: 'brain-3',
-    title: 'BaseDeConhecimento.jsx',
-    location: 'Meu Drive · Tutoriais',
-    type: 'material',
-    createdBy: 'Prof. Ronaldo',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-    modifiedAt: 'Ontem 11:17',
+    title: 'CriticalThinking.jsx',
+    location: 'Meu Drive',
+    type: 'jsx',
+    createdBy: '—',
+    createdAt: new Date(Date.now() - 1000 * 60 * 75).toISOString(),
+    modifiedAt: 'Hoje 16:50',
+    source: 'drive',
+    contentHtml: `<div class="p-8 rounded-3xl bg-slate-900 text-white font-sans max-w-3xl mx-auto border border-violet-500/30">
+      <h2 class="text-2xl font-black text-violet-300">Pensamento Crítico & Argumentação</h2>
+      <p class="text-sm text-slate-300 mt-2">Como construir repertório legítimo, produtivo e pertinente na redação nota 1000.</p>
+    </div>`,
   },
   {
     id: 'brain-4',
-    title: 'AICourseCreator.jsx',
-    location: 'Meu Drive · Templates',
-    type: 'apresentacao',
-    createdBy: 'Donna IA',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
-    modifiedAt: '10 de dez. 11:17',
+    title: 'KnowledgeBase.jsx',
+    location: 'Meu Drive',
+    type: 'jsx',
+    createdBy: '—',
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
+    modifiedAt: '10 de dez. de 2025 11:17',
+    source: 'drive',
   },
   {
     id: 'brain-5',
+    title: 'AICourseCreator.jsx',
+    location: 'Meu Drive',
+    type: 'jsx',
+    createdBy: '—',
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
+    modifiedAt: '10 de dez. de 2025 11:17',
+    source: 'drive',
+  },
+  {
+    id: 'brain-6',
     title: 'WelcomeSurvey.jsx',
-    location: 'Meu Drive · Onboarding',
-    type: 'quiz',
-    createdBy: 'Comunidade MudarCurso',
+    location: 'Meu Drive',
+    type: 'jsx',
+    createdBy: '—',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 72).toISOString(),
-    modifiedAt: '10 de dez. 11:17',
+    modifiedAt: '10 de dez. de 2025 11:17',
+    source: 'drive',
+  },
+  {
+    id: 'brain-7',
+    title: 'SkillsHub.jsx',
+    location: 'Meu Drive',
+    type: 'jsx',
+    createdBy: '—',
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 96).toISOString(),
+    modifiedAt: '10 de dez. de 2025 11:17',
+    source: 'drive',
+  },
+  {
+    id: 'brain-8',
+    title: 'ResumeBuilder.jsx',
+    location: 'Meu Drive',
+    type: 'jsx',
+    createdBy: '—',
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 120).toISOString(),
+    modifiedAt: '10 de dez. de 2025 11:17',
+    source: 'drive',
   },
 ]
 
