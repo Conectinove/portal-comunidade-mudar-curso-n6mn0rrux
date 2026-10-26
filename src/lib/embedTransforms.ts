@@ -473,6 +473,32 @@ export function convertCommonLinkToNativeEmbed(
     }
   }
 
+  // 15.1. Figma (Design, Prototype, FigJam)
+  const figmaMatch = targetUrl.match(
+    /(?:https?:\/\/)?(?:www\.)?figma\.com\/(file|design|proto|board)\/([a-zA-Z0-9]+)/i,
+  )
+  if (figmaMatch || targetUrl.includes('figma.com/embed')) {
+    const embedUrl = targetUrl.includes('figma.com/embed')
+      ? targetUrl
+      : `https://www.figma.com/embed?embed_host=share&url=${encodeURIComponent(targetUrl)}`
+    return {
+      provider: 'canva', // compatível com layouts visuais de apresentação/design
+      providerLabel: 'Figma Design & Protótipo',
+      originalUrl: targetUrl,
+      embedUrl,
+      aspectRatio: '16/9',
+      defaultHeight: '480px',
+      isFullWidth: true,
+      iframeHtml: `<iframe src="${embedUrl}" title="${title || 'Protótipo Figma'}" allowfullscreen="true" style="border:0; width:100%; height:480px; border-radius:18px;"></iframe>`,
+      cardNativePreview: {
+        title: title || 'Protótipo Figma',
+        badge: 'Figma',
+        icon: 'Layout',
+        description: 'Design de interface e protótipo interativo do Figma.',
+      },
+    }
+  }
+
   // 16. Fallback com preview enriquecido para links genéricos da web (HTTP/HTTPS)
   if (/^https?:\/\/[^\s]+$/i.test(targetUrl)) {
     let hostname = ''

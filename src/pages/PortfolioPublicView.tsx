@@ -22,12 +22,18 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   getPortfolioByUsername,
-  listPortfolioItems,
-  getPortfolioPhotoUrl,
   getPortfolioItemImageUrl,
-  type PortfolioRecord,
+  getPortfolioPhotoUrl,
+  listPortfolioItems,
+  resolveCourseTrackIdentity,
   type PortfolioItemRecord,
+  type PortfolioRecord,
+  type TrackVisualIdentity,
 } from '@/services/portfolio'
+import {
+  PortfolioItemStoreCard,
+  PortfolioItemDetailsModal,
+} from '@/components/community/PortfolioItemStoreCard'
 import { BrandLogo } from '@/components/common/BrandLogo'
 import { NewsletterBand } from '@/components/common/NewsletterBand'
 import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
@@ -38,6 +44,8 @@ export default function PortfolioPublicView() {
   const [portfolio, setPortfolio] = useState<PortfolioRecord | null>(null)
   const [items, setItems] = useState<PortfolioItemRecord[]>([])
   const [copied, setCopied] = useState(false)
+  const [selectedPublicItem, setSelectedPublicItem] = useState<PortfolioItemRecord | null>(null)
+  const [publicModalOpen, setPublicModalOpen] = useState(false)
 
   useEffect(() => {
     if (!username) {
@@ -120,15 +128,23 @@ export default function PortfolioPublicView() {
 
   const photoUrl = getPortfolioPhotoUrl(portfolio)
 
-  // Agrupa itens por curso / seções
-  const groupedCoursesMap = new Map<string, { title: string; items: PortfolioItemRecord[] }>()
+  // Agrupa itens por curso / seções com identidade visual de trilha
+  const groupedCoursesMap = new Map<
+    string,
+    { title: string; track: TrackVisualIdentity; items: PortfolioItemRecord[] }
+  >()
 
   items.forEach((item) => {
     const courseTitle =
       item.course_title ||
       (item.expand?.course ? item.expand.course.title : 'Projetos Práticos & Autorais')
     if (!groupedCoursesMap.has(courseTitle)) {
-      groupedCoursesMap.set(courseTitle, { title: courseTitle, items: [] })
+      const track = resolveCourseTrackIdentity(
+        courseTitle,
+        item.expand?.course?.slug,
+        item.expand?.course?.accent_color,
+      )
+      groupedCoursesMap.set(courseTitle, { title: courseTitle, track, items: [] })
     }
     groupedCoursesMap.get(courseTitle)!.items.push(item)
   })
@@ -368,65 +384,20 @@ export default function PortfolioPublicView() {
                     </span>
                   </div>
 
-                  {/* Grid de Trabalhos do Curso */}
+                  {/* Grid de Trabalhos do Curso com estilo Vitrine */}
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {group.items.map((item) => {
-                      const imgUrl = getPortfolioItemImageUrl(item)
-                      return (
-                        <div
-                          key={item.id}
-                          className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-violet-100 bg-violet-50/20 p-4 transition-all hover:border-violet-300 hover:shadow-md dark:border-white/5 dark:bg-white/5 dark:hover:border-violet-500/40"
-                        >
-                          <div className="space-y-3">
-                            {imgUrl ? (
-                              <div className="overflow-hidden rounded-xl bg-violet-100 dark:bg-violet-950">
-                                <img
-                                  src={imgUrl}
-                                  alt={item.title}
-                                  className="h-44 w-full object-cover transition duration-300 group-hover:scale-105"
-                                />
-                              </div>
-                            ) : (
-                              <div className="h-28 w-full rounded-xl bg-violet-100/60 dark:bg-white/5 grid place-items-center text-muted-foreground text-xs font-bold">
-                                Sem anexo visual
-                              </div>
-                            )}
-
-                            <div>
-                              <h4 className="text-sm font-black text-foreground group-hover:text-violet-600 transition">
-                                {item.title}
-                              </h4>
-                              {item.description && (
-                                <p className="mt-1 text-xs text-muted-foreground leading-relaxed line-clamp-3">
-                                  {item.description}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="pt-4 mt-3 border-t border-violet-100/60 dark:border-white/5 flex items-center justify-between">
-                            {item.link ? (
-                              <a
-                                href={item.link}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-black text-violet-600 hover:underline dark:text-violet-400"
-                              >
-                                Ver projeto completo <ExternalLink className="h-3 w-3 ml-0.5" />
-                              </a>
-                            ) : (
-                              <span className="text-[10px] text-muted-foreground">
-                                Projeto Autoral
-                              </span>
-                            )}
-
-                            <span className="text-[10px] text-muted-foreground">
-                              {new Date(item.created).toLocaleDateString('pt-BR')}
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    })}
+                    {group.items.map((item) => (
+                      <PortfolioItemStoreCard
+                        key={item.id}
+                        item={item}
+                        track={group.track}
+                        canEdit={false}
+                        onSelect={(it) => {
+                          setSelectedPublicItem(it)
+                          setPublicModalOpen(true)
+                        }}
+                      />
+                    ))}
                   </div>
                 </div>
               ))}
@@ -461,6 +432,19 @@ export default function PortfolioPublicView() {
           </div>
         </footer>
       </main>
+
+      {/* Modal de Detalhes Públicos com Suporte a Embed, PDF e Preço */}
+      <PortfolioItemDetailsModal
+        item={selectedPublicItem}
+        open={publicModalOpen}
+        onOpenChange={setPublicModalOpen}
+        track={
+          selectedPublicItem
+            ? resolveCourseTrackIdentity(selectedPublicItem.course_title)
+            : undefined
+        }
+        canEdit={false}
+      />
 
       {/* Faixa e Popup de Captação de Leads */}
       <NewsletterBand />

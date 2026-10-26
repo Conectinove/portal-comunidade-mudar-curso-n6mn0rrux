@@ -24,6 +24,8 @@ export interface PortfolioRecord {
   }
 }
 
+export type PortfolioContentType = 'embed' | 'pdf' | 'anexos' | 'post' | 'projeto'
+
 export interface PortfolioItemRecord {
   id: string
   portfolio: string
@@ -34,11 +36,151 @@ export interface PortfolioItemRecord {
   image?: string
   link?: string
   position?: number
+  // Novos campos avançados:
+  content_type?: PortfolioContentType
+  embed_url?: string
+  pdf_file?: string
+  attachments?: string[]
+  price?: number | null
+  tags?: string[]
+  is_published?: boolean
+  is_featured?: boolean
+  post_id?: string
   created: string
   updated: string
   expand?: {
     course?: CourseRecord
+    portfolio?: PortfolioRecord
   }
+}
+
+export interface TrackVisualIdentity {
+  id: string
+  name: string
+  accentColor: string
+  fontFamily: string
+  badgeBg: string
+  badgeText: string
+  ringColor: string
+}
+
+export const TRACK_IDENTITIES: Record<string, TrackVisualIdentity> = {
+  marketing: {
+    id: 'marketing',
+    name: 'Marketing & Vendas',
+    accentColor: '#ec4899',
+    fontFamily: 'Poppins',
+    badgeBg:
+      'bg-pink-500/10 text-pink-600 dark:bg-pink-950/40 dark:text-pink-300 border-pink-200 dark:border-pink-800',
+    badgeText: 'text-pink-600 dark:text-pink-400',
+    ringColor: 'ring-pink-500/30',
+  },
+  informatica: {
+    id: 'informatica',
+    name: 'Informática & Tecnologia',
+    accentColor: '#6366f1',
+    fontFamily: 'Inter',
+    badgeBg:
+      'bg-indigo-500/10 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
+    badgeText: 'text-indigo-600 dark:text-indigo-400',
+    ringColor: 'ring-indigo-500/30',
+  },
+  redacao: {
+    id: 'redacao',
+    name: 'Redação & Comunicação',
+    accentColor: '#f59e0b',
+    fontFamily: 'Lato',
+    badgeBg:
+      'bg-amber-500/10 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+    badgeText: 'text-amber-600 dark:text-amber-400',
+    ringColor: 'ring-amber-500/30',
+  },
+  concursos: {
+    id: 'concursos',
+    name: 'Concursos & Carreira Pública',
+    accentColor: '#0ea5e9',
+    fontFamily: 'Montserrat',
+    badgeBg:
+      'bg-sky-500/10 text-sky-600 dark:bg-sky-950/40 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+    badgeText: 'text-sky-600 dark:text-sky-400',
+    ringColor: 'ring-sky-500/30',
+  },
+  demais: {
+    id: 'demais',
+    name: 'Metodologia & Outros',
+    accentColor: '#8b5cf6',
+    fontFamily: 'Quicksand',
+    badgeBg:
+      'bg-violet-500/10 text-violet-600 dark:bg-violet-950/40 dark:text-violet-300 border-violet-200 dark:border-violet-800',
+    badgeText: 'text-violet-600 dark:text-violet-400',
+    ringColor: 'ring-violet-500/30',
+  },
+}
+
+/**
+ * Resolve a identidade visual da trilha a partir do título do curso, slug ou cor
+ */
+export function resolveCourseTrackIdentity(
+  title?: string,
+  slug?: string,
+  accentColor?: string,
+): TrackVisualIdentity {
+  const fullText = `${title || ''} ${slug || ''}`.toLowerCase()
+
+  if (
+    accentColor?.toLowerCase() === '#ec4899' ||
+    fullText.includes('marketing') ||
+    fullText.includes('vendas') ||
+    fullText.includes('tráfego') ||
+    fullText.includes('social media') ||
+    fullText.includes('anúncio') ||
+    fullText.includes('funil')
+  ) {
+    return TRACK_IDENTITIES.marketing
+  }
+
+  if (
+    accentColor?.toLowerCase() === '#6366f1' ||
+    fullText.includes('informática') ||
+    fullText.includes('informatica') ||
+    fullText.includes('tecnologia') ||
+    fullText.includes('programação') ||
+    fullText.includes('computador') ||
+    fullText.includes('windows') ||
+    fullText.includes('word') ||
+    fullText.includes('excel') ||
+    fullText.includes('dados') ||
+    fullText.includes('software')
+  ) {
+    return TRACK_IDENTITIES.informatica
+  }
+
+  if (
+    accentColor?.toLowerCase() === '#f59e0b' ||
+    fullText.includes('redação') ||
+    fullText.includes('redacao') ||
+    fullText.includes('copywriting') ||
+    fullText.includes('comunicação') ||
+    fullText.includes('escrita') ||
+    fullText.includes('português') ||
+    fullText.includes('portugues')
+  ) {
+    return TRACK_IDENTITIES.redacao
+  }
+
+  if (
+    accentColor?.toLowerCase() === '#0ea5e9' ||
+    fullText.includes('concurso') ||
+    fullText.includes('enem') ||
+    fullText.includes('serpró') ||
+    fullText.includes('serpro') ||
+    fullText.includes('tribunal') ||
+    fullText.includes('carreira pública')
+  ) {
+    return TRACK_IDENTITIES.concursos
+  }
+
+  return TRACK_IDENTITIES.demais
 }
 
 export interface PortfolioGroupedCourse {
@@ -47,6 +189,7 @@ export interface PortfolioGroupedCourse {
   courseSlug?: string
   courseCover?: string
   accentColor?: string
+  track: TrackVisualIdentity
   items: PortfolioItemRecord[]
 }
 
@@ -190,7 +333,7 @@ export async function savePortfolio(
 /**
  * Adiciona um novo item de trabalho a um portfólio
  */
-export async function createPortfolioItem(data: {
+export interface CreatePortfolioItemParams {
   portfolioId: string
   courseId?: string | null
   courseTitle?: string
@@ -199,7 +342,47 @@ export async function createPortfolioItem(data: {
   link?: string
   position?: number
   image?: File | null
-}): Promise<PortfolioItemRecord> {
+  contentType?: PortfolioContentType
+  embedUrl?: string
+  pdfFile?: File | null
+  attachments?: File[]
+  price?: number | null
+  tags?: string[]
+  isPublished?: boolean
+  isFeatured?: boolean
+  postToFeed?: boolean
+  feedPostContent?: string
+}
+
+export interface UpdatePortfolioItemParams {
+  courseId?: string | null
+  courseTitle?: string
+  title?: string
+  description?: string
+  link?: string
+  position?: number
+  image?: File | null
+  removeImage?: boolean
+  contentType?: PortfolioContentType
+  embedUrl?: string
+  pdfFile?: File | null
+  removePdf?: boolean
+  attachments?: File[]
+  removeAttachments?: boolean
+  price?: number | null
+  tags?: string[]
+  isPublished?: boolean
+  isFeatured?: boolean
+  postToFeed?: boolean
+  feedPostContent?: string
+}
+
+/**
+ * Adiciona um novo item de trabalho a um portfólio
+ */
+export async function createPortfolioItem(
+  data: CreatePortfolioItemParams,
+): Promise<PortfolioItemRecord> {
   const formData = new FormData()
   formData.append('portfolio', data.portfolioId)
   if (data.courseId) formData.append('course', data.courseId)
@@ -210,9 +393,54 @@ export async function createPortfolioItem(data: {
   formData.append('position', String(data.position ?? 0))
   if (data.image) formData.append('image', data.image)
 
-  return await pb.collection('portfolio_items').create<PortfolioItemRecord>(formData, {
+  if (data.contentType) formData.append('content_type', data.contentType)
+  if (data.embedUrl !== undefined) formData.append('embed_url', data.embedUrl.trim())
+  if (data.pdfFile) formData.append('pdf_file', data.pdfFile)
+  if (data.attachments && data.attachments.length > 0) {
+    for (const file of data.attachments) {
+      formData.append('attachments', file)
+    }
+  }
+  if (data.price !== undefined && data.price !== null) {
+    formData.append('price', String(data.price))
+  }
+  if (data.tags) {
+    formData.append('tags', JSON.stringify(data.tags))
+  }
+  formData.append('is_published', data.isPublished !== false ? 'true' : 'false')
+  formData.append('is_featured', data.isFeatured ? 'true' : 'false')
+
+  const created = await pb.collection('portfolio_items').create<PortfolioItemRecord>(formData, {
     expand: 'course',
   })
+
+  // Se o usuário optou por postar também no Feed da Comunidade
+  if (data.postToFeed) {
+    try {
+      const { createPost } = await import('@/services/community')
+      const content =
+        data.feedPostContent?.trim() ||
+        `Acabei de publicar um novo item no meu portfólio profissional: "${data.title}"${
+          data.courseTitle ? ` no curso de ${data.courseTitle}` : ''
+        }! Venha conferir na minha vitrine.`
+
+      const post = await createPost(content, data.image || undefined, false, {
+        title: data.title,
+        summary: data.description ? data.description.slice(0, 160) : undefined,
+      })
+
+      if (post?.id) {
+        await pb.collection('portfolio_items').update(created.id, {
+          post_id: post.id,
+        })
+        created.post_id = post.id
+      }
+    } catch (postErr) {
+      console.warn('Erro ao criar post vinculado no Feed:', postErr)
+    }
+  }
+
+  return created
 }
 
 /**
@@ -220,16 +448,7 @@ export async function createPortfolioItem(data: {
  */
 export async function updatePortfolioItem(
   itemId: string,
-  data: {
-    courseId?: string | null
-    courseTitle?: string
-    title?: string
-    description?: string
-    link?: string
-    position?: number
-    image?: File | null
-    removeImage?: boolean
-  },
+  data: UpdatePortfolioItemParams,
 ): Promise<PortfolioItemRecord> {
   const formData = new FormData()
   if (data.courseId !== undefined) {
@@ -249,9 +468,76 @@ export async function updatePortfolioItem(
     formData.append('image', '')
   }
 
-  return await pb.collection('portfolio_items').update<PortfolioItemRecord>(itemId, formData, {
-    expand: 'course',
-  })
+  if (data.contentType !== undefined) formData.append('content_type', data.contentType)
+  if (data.embedUrl !== undefined) formData.append('embed_url', data.embedUrl.trim())
+
+  if (data.pdfFile) {
+    formData.append('pdf_file', data.pdfFile)
+  } else if (data.removePdf) {
+    formData.append('pdf_file', '')
+  }
+
+  if (data.attachments && data.attachments.length > 0) {
+    for (const file of data.attachments) {
+      formData.append('attachments', file)
+    }
+  } else if (data.removeAttachments) {
+    formData.append('attachments', '')
+  }
+
+  if (data.price !== undefined) {
+    if (data.price === null || data.price === 0) {
+      formData.append('price', '0')
+    } else {
+      formData.append('price', String(data.price))
+    }
+  }
+
+  if (data.tags !== undefined) {
+    formData.append('tags', JSON.stringify(data.tags))
+  }
+
+  if (data.isPublished !== undefined) {
+    formData.append('is_published', data.isPublished ? 'true' : 'false')
+  }
+
+  if (data.isFeatured !== undefined) {
+    formData.append('is_featured', data.isFeatured ? 'true' : 'false')
+  }
+
+  const updated = await pb
+    .collection('portfolio_items')
+    .update<PortfolioItemRecord>(itemId, formData, {
+      expand: 'course',
+    })
+
+  // Se solicitou postar no feed e ainda não tem post_id ou deseja publicar agora
+  if (data.postToFeed && !updated.post_id) {
+    try {
+      const { createPost } = await import('@/services/community')
+      const content =
+        data.feedPostContent?.trim() ||
+        `Acabei de publicar um novo item no meu portfólio profissional: "${updated.title}"${
+          updated.course_title ? ` no curso de ${updated.course_title}` : ''
+        }! Venha conferir na minha vitrine.`
+
+      const post = await createPost(content, data.image || undefined, false, {
+        title: updated.title,
+        summary: updated.description ? updated.description.slice(0, 160) : undefined,
+      })
+
+      if (post?.id) {
+        await pb.collection('portfolio_items').update(updated.id, {
+          post_id: post.id,
+        })
+        updated.post_id = post.id
+      }
+    } catch (postErr) {
+      console.warn('Erro ao criar post vinculado no Feed ao atualizar item:', postErr)
+    }
+  }
+
+  return updated
 }
 
 /**
@@ -315,4 +601,24 @@ export function getPortfolioItemImageUrl(
 ): string | null {
   if (!item || !item.image) return null
   return pb.files.getURL(item, item.image)
+}
+
+/**
+ * Retorna a URL do arquivo PDF anexado ao item
+ */
+export function getPortfolioItemPdfUrl(
+  item: PortfolioItemRecord | null | undefined,
+): string | null {
+  if (!item || !item.pdf_file) return null
+  return pb.files.getURL(item, item.pdf_file)
+}
+
+/**
+ * Retorna as URLs de todos os anexos do item
+ */
+export function getPortfolioItemAttachmentUrls(
+  item: PortfolioItemRecord | null | undefined,
+): string[] {
+  if (!item || !item.attachments || !Array.isArray(item.attachments)) return []
+  return item.attachments.map((filename) => pb.files.getURL(item, filename))
 }

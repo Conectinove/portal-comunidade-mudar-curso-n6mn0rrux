@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T04:07:38.572Z",
+  "generatedAt": "2026-10-26T04:53:07.395Z",
   "collections": [
     {
       "name": "users",
@@ -7824,8 +7824,8 @@
         "list": "",
         "view": "",
         "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "update": "@request.auth.id != '' && (portfolio.user = @request.auth.id || @request.auth.role = 'admin_master')",
+        "delete": "@request.auth.id != '' && (portfolio.user = @request.auth.id || @request.auth.role = 'admin_master')"
       },
       "fields": [
         {
@@ -7891,6 +7891,61 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "content_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["embed", "pdf", "anexos", "post", "projeto"]
+        },
+        {
+          "name": "embed_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pdf_file",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attachments",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_published",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_featured",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "post_id",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

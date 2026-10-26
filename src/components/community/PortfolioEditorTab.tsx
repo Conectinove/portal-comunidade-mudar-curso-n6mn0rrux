@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   Briefcase,
   Camera,
@@ -6,7 +6,9 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  Flame,
   Globe,
+  Grid,
   Instagram,
   Layers,
   Layout,
@@ -18,35 +20,20 @@ import {
   Save,
   Share2,
   Sparkles,
+  Store,
+  Tag,
   Trash2,
   Upload,
   User,
-  AlertCircle,
-  Bell,
   Wand2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { generateImage } from '@/lib/proceduralImageGenerator'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Badge } from '@/components/ui/badge'
 import {
   COLOR_THEMES,
   applyColorTheme,
@@ -55,19 +42,18 @@ import {
 } from '@/lib/accessibility'
 import {
   applyMenuLayout,
-  createPortfolioItem,
   deletePortfolioItem,
   getPortfolioByUserId,
-  getPortfolioItemImageUrl,
   getPortfolioPhotoUrl,
   getStoredMenuLayout,
   listPortfolioItems,
   listUserAvailableCourses,
+  resolveCourseTrackIdentity,
   savePortfolio,
-  updatePortfolioItem,
   type MenuLayoutPreference,
   type PortfolioItemRecord,
   type PortfolioRecord,
+  type TrackVisualIdentity,
 } from '@/services/portfolio'
 import {
   getUserNotificationPreferences,
@@ -75,6 +61,11 @@ import {
 } from '@/services/notificationPreferences'
 import type { UserRecord } from '@/types/community'
 import { cn } from '@/lib/utils'
+import {
+  PortfolioItemStoreCard,
+  PortfolioItemDetailsModal,
+} from '@/components/community/PortfolioItemStoreCard'
+import { PortfolioItemEditorModal } from '@/components/community/PortfolioItemEditorModal'
 
 export interface PortfolioEditorTabProps {
   user: UserRecord | null
@@ -85,7 +76,6 @@ export interface PortfolioEditorTabProps {
 export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditorTabProps) {
   const canUsePortfolio = isPremium || isAdmin
   const photoInputRef = useRef<HTMLInputElement>(null)
-  const itemImageInputRef = useRef<HTMLInputElement>(null)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -94,6 +84,15 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
   const [courses, setCourses] = useState<
     Array<{ id: string; title: string; slug: string; course_cover?: string; accent_color?: string }>
   >([])
+
+  // Visualização ativa: 'cursos' (organizado por curso com identidade visual) ou 'vitrine' (modo loja completo)
+  const [viewMode, setViewMode] = useState<'cursos' | 'vitrine'>('cursos')
+
+  // Curso selecionado na aba de cursos ('todos', 'geral' ou ID do curso)
+  const [selectedCourseTab, setSelectedCourseTab] = useState<string>('todos')
+
+  // Filtro de tag no modo vitrine
+  const [activeTagFilter, setActiveTagFilter] = useState<string>('todas')
 
   // Formulário do Portfólio
   const [username, setUsername] = useState('')
@@ -117,20 +116,15 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
   const [notifEmail, setNotifEmail] = useState(true)
   const [notifPush, setNotifPush] = useState(true)
 
-  // Modal de Item
-  const [itemModalOpen, setItemModalOpen] = useState(false)
+  // Modais de Criação / Edição Avançada e Visualização
+  const [editorModalOpen, setEditorModalOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<PortfolioItemRecord | null>(null)
-  const [itemCourseId, setItemCourseId] = useState<string>('geral')
-  const [itemCourseTitle, setItemCourseTitle] = useState('')
-  const [itemTitle, setItemTitle] = useState('')
-  const [itemDescription, setItemDescription] = useState('')
-  const [itemLink, setItemLink] = useState('')
-  const [itemPosition, setItemPosition] = useState(1)
-  const [itemImageFile, setItemImageFile] = useState<File | null>(null)
-  const [itemImagePreview, setItemImagePreview] = useState<string | null>(null)
-  const [removeItemImage, setRemoveItemImage] = useState(false)
-  const [savingItem, setSavingItem] = useState(false)
-  const [generatingItemImage, setGeneratingItemImage] = useState(false)
+  const [presetCourseId, setPresetCourseId] = useState<string | undefined>(undefined)
+
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false)
+  const [selectedItemForDetails, setSelectedItemForDetails] = useState<PortfolioItemRecord | null>(
+    null,
+  )
 
   // Carrega dados iniciais
   useEffect(() => {
@@ -144,7 +138,6 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
       .then(async ([port, userCourses, notifPrefs]) => {
         setCourses(userCourses)
 
-        // Configura preferências de canais
         setNotifApp(notifPrefs['carreira_visualizacoes_portfolio'] ?? true)
         setNotifEmail(notifPrefs['conta_atualizacoes_assinatura'] ?? true)
         setNotifPush(notifPrefs['comunidade_mencoes'] ?? true)
@@ -172,7 +165,6 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
           const portItems = await listPortfolioItems(port.id)
           setItems(portItems)
         } else {
-          // Defaults baseados no usuário
           const defaultUsername = (user.name || 'aluno')
             .toLowerCase()
             .normalize('NFD')
@@ -216,7 +208,6 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
     if (photoInputRef.current) photoInputRef.current.value = ''
   }
 
-  // Mudança imediata de cor do app
   const handleThemeChange = (themeKey: ColorThemeKey) => {
     setSelectedTheme(themeKey)
     applyColorTheme(themeKey)
@@ -225,7 +216,6 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
     )
   }
 
-  // Mudança imediata de layout do menu
   const handleLayoutChange = (layout: MenuLayoutPreference) => {
     setSelectedLayout(layout)
     applyMenuLayout(layout)
@@ -287,7 +277,6 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
       setPhotoFile(null)
       setRemovePhoto(false)
 
-      // Atualiza preferências de notificação
       await saveUserNotificationPreferences({
         carreira_visualizacoes_portfolio: notifApp,
         conta_atualizacoes_assinatura: notifEmail,
@@ -307,92 +296,29 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
     }
   }
 
-  // Gerenciamento de Itens por Curso
-  const handleOpenNewItem = (presetCourseId?: string) => {
+  // Abertura dos modais
+  const handleOpenNewItem = (presetCourse?: string) => {
     setEditingItem(null)
-    if (presetCourseId && presetCourseId !== 'geral') {
-      setItemCourseId(presetCourseId)
-      const found = courses.find((c) => c.id === presetCourseId)
-      setItemCourseTitle(found?.title || '')
-    } else {
-      setItemCourseId('geral')
-      setItemCourseTitle('Projetos Práticos Gerais')
-    }
-    setItemTitle('')
-    setItemDescription('')
-    setItemLink('')
-    setItemPosition(items.length + 1)
-    setItemImageFile(null)
-    setItemImagePreview(null)
-    setRemoveItemImage(false)
-    setItemModalOpen(true)
+    setPresetCourseId(presetCourse)
+    setEditorModalOpen(true)
   }
 
   const handleOpenEditItem = (item: PortfolioItemRecord) => {
     setEditingItem(item)
-    setItemCourseId(item.course || 'geral')
-    setItemCourseTitle(item.course_title || '')
-    setItemTitle(item.title)
-    setItemDescription(item.description || '')
-    setItemLink(item.link || '')
-    setItemPosition(item.position ?? 1)
-    setItemImageFile(null)
-    setRemoveItemImage(false)
-    setItemImagePreview(getPortfolioItemImageUrl(item))
-    setItemModalOpen(true)
+    setPresetCourseId(item.course || undefined)
+    setEditorModalOpen(true)
   }
 
-  const handleSaveItem = async () => {
-    if (!portfolio) {
-      toast.error('Salve primeiro as informações principais do portfólio.')
-      return
-    }
+  const handleOpenDetails = (item: PortfolioItemRecord) => {
+    setSelectedItemForDetails(item)
+    setDetailsModalOpen(true)
+  }
 
-    if (!itemTitle.trim()) {
-      toast.error('O título do trabalho/entrega é obrigatório.')
-      return
-    }
-
-    setSavingItem(true)
-    try {
-      const courseId = itemCourseId === 'geral' ? null : itemCourseId
-      const courseTitle =
-        itemCourseTitle ||
-        (courseId ? courses.find((c) => c.id === courseId)?.title : 'Projetos Práticos Gerais')
-
-      if (editingItem) {
-        const updated = await updatePortfolioItem(editingItem.id, {
-          courseId,
-          courseTitle,
-          title: itemTitle,
-          description: itemDescription,
-          link: itemLink,
-          position: itemPosition,
-          image: itemImageFile,
-          removeImage: removeItemImage,
-        })
-        setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)))
-        toast.success('Trabalho atualizado no portfólio!')
-      } else {
-        const created = await createPortfolioItem({
-          portfolioId: portfolio.id,
-          courseId,
-          courseTitle,
-          title: itemTitle,
-          description: itemDescription,
-          link: itemLink,
-          position: itemPosition,
-          image: itemImageFile,
-        })
-        setItems((prev) => [...prev, created])
-        toast.success('Novo trabalho adicionado ao portfólio!')
-      }
-      setItemModalOpen(false)
-    } catch (err) {
-      console.error('Erro ao salvar item:', err)
-      toast.error('Não foi possível salvar o trabalho do curso.')
-    } finally {
-      setSavingItem(false)
+  const handleSavedItem = (saved: PortfolioItemRecord, isNew: boolean) => {
+    if (isNew) {
+      setItems((prev) => [saved, ...prev])
+    } else {
+      setItems((prev) => prev.map((it) => (it.id === saved.id ? saved : it)))
     }
   }
 
@@ -407,30 +333,17 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
     }
   }
 
-  // Gerar imagem do trabalho com IA procedural (mesmo gerador do feed).
-  // A imagem fica como arquivo selecionado do item e é persistida no campo
-  // "image" do portfolio_item ao salvar (create/update no PocketBase).
-  const handleGenerateItemImage = () => {
-    const theme = itemTitle.trim() || itemCourseTitle.trim() || 'Portfólio MudarCurso'
-    setGeneratingItemImage(true)
-    generateImage({ theme })
-      .then((generated) => {
-        setItemImageFile(generated.file)
-        setRemoveItemImage(false)
-        setItemImagePreview(generated.dataUrl)
-        toast.success('Imagem gerada com IA procedural! 🎨', {
-          description: 'Clique em "Salvar Trabalho" para anexar ao portfólio.',
-        })
-      })
-      .catch((err) => {
-        console.error('Erro ao gerar imagem procedural para o portfólio:', err)
-        toast.error('Não foi possível gerar a imagem com IA. Tente novamente.')
-      })
-      .finally(() => setGeneratingItemImage(false))
+  const copyPublicLink = () => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://www.mudarcurso.com.br'
+    const url = `${origin}/portfolio/${username || portfolio?.username}`
+    navigator.clipboard.writeText(url)
+    toast.success('Link do seu portfólio copiado para a área de transferência! 📋')
   }
 
-  // Agrupa itens por curso
+  // Agrupamento por curso com resolução da identidade da trilha
   const groupedCourses = courses.map((course) => {
+    const track = resolveCourseTrackIdentity(course.title, course.slug, course.accent_color)
     const courseItems = items.filter(
       (it) => it.course === course.id || (it.course_title && it.course_title === course.title),
     )
@@ -440,11 +353,13 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
       courseSlug: course.slug,
       courseCover: course.course_cover,
       accentColor: course.accent_color,
+      track,
       items: courseItems,
     }
   })
 
-  // Itens gerais/sem curso específico
+  // Itens gerais/sem curso
+  const generalTrack = resolveCourseTrackIdentity('Geral', '', '#8b5cf6')
   const generalItems = items.filter(
     (it) =>
       !it.course &&
@@ -453,13 +368,25 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
         !courses.some((c) => c.title === it.course_title)),
   )
 
-  const copyPublicLink = () => {
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : 'https://www.mudarcurso.com.br'
-    const url = `${origin}/portfolio/${username || portfolio?.username}`
-    navigator.clipboard.writeText(url)
-    toast.success('Link do seu portfólio copiado para a área de transferência! 📋')
-  }
+  // Cursos filtrados pela aba de cursos
+  const displayedCourses =
+    selectedCourseTab === 'todos'
+      ? groupedCourses
+      : groupedCourses.filter((c) => c.courseId === selectedCourseTab)
+
+  // Todas as tags disponíveis no portfólio
+  const allTags = Array.from(
+    new Set(items.flatMap((it) => (Array.isArray(it.tags) ? it.tags : [])).filter(Boolean)),
+  )
+
+  // Itens da vitrine filtrados por tag
+  const filteredStoreItems = items.filter((it) => {
+    if (activeTagFilter === 'todas') return true
+    return Array.isArray(it.tags) && it.tags.includes(activeTagFilter)
+  })
+
+  // Quantidade de itens em destaque
+  const featuredCount = items.filter((it) => it.is_featured).length
 
   if (loading) {
     return (
@@ -481,12 +408,11 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
             <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Recurso Exclusivo Premium
           </span>
           <h2 className="mt-3 text-2xl sm:text-3xl font-black text-foreground">
-            Crie seu Portfólio Profissional por Curso
+            Crie seu Portfólio Profissional por Curso & Vitrine Loja
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            Exiba suas entregas práticas, códigos, redações e projetos de cada curso em que você
-            estuda no MudarCurso. Obtenha uma URL pública personalizada para compartilhar com
-            recrutadores e empresas.
+            Exiba suas entregas práticas organizadas por curso com as cores de cada trilha ou monte
+            sua vitrine no estilo loja profissional com preços, PDFs, anexos e embeds sanitizados.
           </p>
 
           <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -525,11 +451,17 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
               <Briefcase className="h-4 w-4" />
             </span>
             <strong className="text-sm font-black text-foreground">
-              Portfólio Profissional Ativo
+              Portfólio Profissional & Vitrine Ativos
             </strong>
             <span className="rounded-full bg-violet-100 dark:bg-violet-950 px-2 py-0.5 text-[10px] font-black text-violet-700 dark:text-violet-300">
               PREMIUM
             </span>
+            {featuredCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 px-2 py-0.5 text-[10px] font-black text-amber-800 dark:text-amber-300">
+                <Flame className="h-2.5 w-2.5 fill-current text-amber-500" />
+                {featuredCount} {featuredCount === 1 ? 'destaque' : 'destaques'}
+              </span>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">
             Sua página pública está acessível em:{' '}
@@ -563,7 +495,419 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
         </div>
       </div>
 
-      {/* Formulário Principal */}
+      {/* SEÇÃO PRINCIPAL DE PORTFÓLIO & VITRINE */}
+      <div className="rounded-[26px] border border-violet-100/90 bg-white/90 p-6 sm:p-7 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-6">
+        {/* Topo com Alternância de Modo (Por Curso vs Vitrine Tipo Loja) + Botão de Adicionar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-violet-100 pb-5 dark:border-violet-900/40">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <Layers className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+              <h2 className="text-lg font-black text-foreground">
+                Portfólio Profissional & Vitrine Loja
+              </h2>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Organize seus trabalhos pelas trilhas dos cursos matriculados ou exiba em formato de
+              vitrine de produtos/serviços com capas, preços e embeds interativos.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Seletor de Modo: Por Curso vs Vitrine Loja */}
+            <div className="inline-flex items-center rounded-2xl bg-violet-100/60 p-1 dark:bg-violet-950/40 border border-violet-200/60 dark:border-violet-900/50">
+              <button
+                type="button"
+                onClick={() => setViewMode('cursos')}
+                className={cn(
+                  'flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black transition',
+                  viewMode === 'cursos'
+                    ? 'bg-white text-violet-900 shadow-xs dark:bg-card dark:text-violet-200'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                Por Curso
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('vitrine')}
+                className={cn(
+                  'flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black transition',
+                  viewMode === 'vitrine'
+                    ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Store className="h-3.5 w-3.5" />
+                Modo Loja / Vitrine
+              </button>
+            </div>
+
+            <Button
+              type="button"
+              onClick={() => handleOpenNewItem()}
+              className="rounded-2xl bg-violet-600 text-xs font-black text-white shadow-sm hover:bg-violet-700"
+            >
+              <Plus className="mr-1.5 h-4 w-4" /> Novo Item no Portfólio
+            </Button>
+          </div>
+        </div>
+
+        {/* 1) MODO POR CURSO: com abas e identidade visual por trilha */}
+        {viewMode === 'cursos' && (
+          <div className="space-y-6">
+            {/* Abas de Navegação Rápida entre os Cursos Matriculados */}
+            <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-violet-100/60 dark:border-white/5">
+              <button
+                type="button"
+                onClick={() => setSelectedCourseTab('todos')}
+                className={cn(
+                  'rounded-xl px-3 py-1.5 text-xs font-black transition',
+                  selectedCourseTab === 'todos'
+                    ? 'bg-violet-600 text-white shadow-xs'
+                    : 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300',
+                )}
+              >
+                Todos os Cursos ({items.length})
+              </button>
+
+              {courses.map((course) => {
+                const track = resolveCourseTrackIdentity(
+                  course.title,
+                  course.slug,
+                  course.accent_color,
+                )
+                const count = items.filter(
+                  (it) => it.course === course.id || it.course_title === course.title,
+                ).length
+                const isSelected = selectedCourseTab === course.id
+                return (
+                  <button
+                    key={course.id}
+                    type="button"
+                    onClick={() => setSelectedCourseTab(course.id)}
+                    className={cn(
+                      'flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-black transition border',
+                      isSelected
+                        ? 'text-white shadow-xs'
+                        : 'border-transparent bg-violet-50/60 text-muted-foreground hover:text-foreground dark:bg-white/5',
+                    )}
+                    style={{
+                      fontFamily: track.fontFamily,
+                      borderColor: track.accentColor,
+                      backgroundColor: isSelected ? track.accentColor : undefined,
+                    }}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: track.accentColor }}
+                    />
+                    <span className="truncate max-w-[180px]">{course.title}</span>
+                    <span className="rounded-full bg-black/15 px-1.5 py-0.2 text-[10px]">
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
+
+              {generalItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCourseTab('geral')}
+                  className={cn(
+                    'rounded-xl px-3 py-1.5 text-xs font-black transition',
+                    selectedCourseTab === 'geral'
+                      ? 'bg-violet-600 text-white shadow-xs'
+                      : 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300',
+                  )}
+                >
+                  Projetos Gerais ({generalItems.length})
+                </button>
+              )}
+            </div>
+
+            {/* Listagem das Seções de Cursos com a Identidade Visual da Trilha */}
+            <div className="space-y-6">
+              {displayedCourses.map((c) => {
+                const track = c.track
+                return (
+                  <div
+                    key={c.courseId}
+                    className="rounded-2xl border p-5 space-y-4 transition shadow-xs"
+                    style={{
+                      fontFamily: track.fontFamily,
+                      borderColor: `${track.accentColor}40`,
+                      background: `linear-gradient(135deg, ${track.accentColor}08 0%, transparent 60%)`,
+                    }}
+                  >
+                    {/* Cabeçalho do Curso com Identidade Visual */}
+                    <div
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3.5"
+                      style={{ borderColor: `${track.accentColor}25` }}
+                    >
+                      <div className="flex items-center gap-3">
+                        {c.courseCover ? (
+                          <img
+                            src={c.courseCover}
+                            alt={c.courseTitle}
+                            className="h-11 w-16 rounded-xl object-cover shadow-xs border"
+                            style={{ borderColor: track.accentColor }}
+                          />
+                        ) : (
+                          <div
+                            className="h-11 w-11 rounded-xl flex items-center justify-center text-white shadow-xs font-black"
+                            style={{ backgroundColor: track.accentColor }}
+                          >
+                            {c.courseTitle.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-sm sm:text-base font-black text-foreground">
+                              {c.courseTitle}
+                            </h3>
+                            <Badge
+                              variant="outline"
+                              className={cn('text-[10px] font-black', track.badgeBg)}
+                              style={{ borderColor: track.accentColor }}
+                            >
+                              Trilha {track.name}
+                            </Badge>
+                          </div>
+                          <span
+                            className="text-[11px] font-bold block pt-0.5"
+                            style={{ color: track.accentColor }}
+                          >
+                            {c.items.length}{' '}
+                            {c.items.length === 1 ? 'item publicado' : 'itens publicados'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleOpenNewItem(c.courseId)}
+                        className="rounded-xl text-xs font-bold shrink-0"
+                        style={{ borderColor: `${track.accentColor}60` }}
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" style={{ color: track.accentColor }} />
+                        Novo no curso
+                      </Button>
+                    </div>
+
+                    {/* Grade de Trabalhos do Curso (Estilo Card de Vitrine) */}
+                    {c.items.length > 0 ? (
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {c.items.map((item) => (
+                          <PortfolioItemStoreCard
+                            key={item.id}
+                            item={item}
+                            track={track}
+                            canEdit={true}
+                            onEdit={handleOpenEditItem}
+                            onDelete={handleDeleteItem}
+                            onSelect={handleOpenDetails}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div
+                        className="rounded-xl border border-dashed p-6 text-center text-muted-foreground text-xs"
+                        style={{ borderColor: `${track.accentColor}40` }}
+                      >
+                        Nenhum trabalho adicionado ainda neste curso.{' '}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenNewItem(c.courseId)}
+                          className="font-black underline ml-1"
+                          style={{ color: track.accentColor }}
+                        >
+                          Adicionar primeira entrega
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+
+              {/* Seção Geral (se selecionada ou 'todos') */}
+              {(selectedCourseTab === 'todos' || selectedCourseTab === 'geral') &&
+                generalItems.length > 0 && (
+                  <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-5 bg-violet-50/30 dark:bg-violet-950/10 space-y-4">
+                    <div className="flex items-center justify-between border-b border-violet-100 pb-3 dark:border-white/5">
+                      <div>
+                        <h3 className="text-sm font-black text-foreground">
+                          Projetos Práticos Gerais & Autorais
+                        </h3>
+                        <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400">
+                          {generalItems.length} trabalhos sem curso específico
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleOpenNewItem('geral')}
+                        className="rounded-xl text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar Geral
+                      </Button>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {generalItems.map((item) => (
+                        <PortfolioItemStoreCard
+                          key={item.id}
+                          item={item}
+                          track={generalTrack}
+                          canEdit={true}
+                          onEdit={handleOpenEditItem}
+                          onDelete={handleDeleteItem}
+                          onSelect={handleOpenDetails}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+            </div>
+          </div>
+        )}
+
+        {/* 2) MODO VITRINE / LOJA (Grade unificada com filtros, tags, preços e capas) */}
+        {viewMode === 'vitrine' && (
+          <div className="space-y-6">
+            {/* Banner de Apresentação da Vitrine */}
+            <div className="rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-600 to-pink-600 p-5 text-white shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Store className="h-5 w-5 text-pink-200" />
+                  <strong className="text-base font-black">
+                    Sua Vitrine Comercial & Portfólio Profissional
+                  </strong>
+                </div>
+                <p className="text-xs text-violet-100/90 leading-relaxed max-w-xl">
+                  Aqui todos os seus trabalhos aparecem unificados como produtos e serviços da sua
+                  loja. Você pode definir preços para contratação direta, adicionar PDFs e
+                  incorporar protótipos interativos (Figma/Canva/YouTube).
+                </p>
+              </div>
+
+              <Button
+                type="button"
+                onClick={() => handleOpenNewItem()}
+                className="rounded-xl bg-white text-violet-900 font-black text-xs hover:bg-violet-50 shadow-sm shrink-0"
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> Adicionar à Loja
+              </Button>
+            </div>
+
+            {/* Filtros de Tags da Vitrine */}
+            {allTags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pb-2">
+                <span className="text-xs font-bold text-muted-foreground mr-1 flex items-center gap-1">
+                  <Tag className="h-3 w-3" /> Filtrar por:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTagFilter('todas')}
+                  className={cn(
+                    'rounded-lg px-2.5 py-1 text-xs font-bold transition',
+                    activeTagFilter === 'todas'
+                      ? 'bg-violet-600 text-white'
+                      : 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950 dark:text-violet-300',
+                  )}
+                >
+                  Todas ({items.length})
+                </button>
+                {allTags.map((tag) => {
+                  const count = items.filter(
+                    (it) => Array.isArray(it.tags) && it.tags.includes(tag),
+                  ).length
+                  const isSelected = activeTagFilter === tag
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setActiveTagFilter(tag)}
+                      className={cn(
+                        'rounded-lg px-2.5 py-1 text-xs font-bold transition',
+                        isSelected
+                          ? 'bg-violet-600 text-white'
+                          : 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950 dark:text-violet-300',
+                      )}
+                    >
+                      #{tag} ({count})
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* Grade de Cards da Loja */}
+            {filteredStoreItems.length > 0 ? (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredStoreItems.map((item) => {
+                  const track = resolveCourseTrackIdentity(item.course_title)
+                  return (
+                    <PortfolioItemStoreCard
+                      key={item.id}
+                      item={item}
+                      track={track}
+                      canEdit={true}
+                      onEdit={handleOpenEditItem}
+                      onDelete={handleDeleteItem}
+                      onSelect={handleOpenDetails}
+                    />
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="text-center p-10 rounded-2xl border border-dashed border-violet-200 dark:border-violet-900/60 space-y-3">
+                <Store className="h-10 w-10 text-muted-foreground mx-auto stroke-1" />
+                <strong className="block text-sm font-black text-foreground">
+                  Nenhum item encontrado na vitrine
+                </strong>
+                <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                  {activeTagFilter !== 'todas'
+                    ? `Nenhum item com a tag "${activeTagFilter}".`
+                    : 'Adicione seu primeiro trabalho ou produto/serviço para compor a sua vitrine profissional.'}
+                </p>
+                <Button
+                  type="button"
+                  onClick={() => handleOpenNewItem()}
+                  className="rounded-xl bg-violet-600 text-xs font-black text-white hover:bg-violet-700"
+                >
+                  <Plus className="mr-1.5 h-3.5 w-3.5" /> Adicionar Primeiro Item
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {items.length === 0 && (
+          <div className="text-center p-8 rounded-2xl border border-dashed border-violet-200 dark:border-violet-900/60 space-y-3">
+            <Briefcase className="h-10 w-10 text-muted-foreground mx-auto stroke-1" />
+            <strong className="block text-sm font-black text-foreground">
+              Nenhum trabalho cadastrado ainda
+            </strong>
+            <p className="text-xs text-muted-foreground max-w-md mx-auto">
+              Adicione seu primeiro trabalho ou entrega de curso para compor a vitrine pública do
+              seu portfólio.
+            </p>
+            <Button
+              type="button"
+              onClick={() => handleOpenNewItem()}
+              className="rounded-xl bg-violet-600 text-xs font-black text-white hover:bg-violet-700"
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" /> Adicionar Primeiro Trabalho
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Formulário Principal de Configurações do Perfil Profissional */}
       <form onSubmit={handleSavePortfolio} className="space-y-8">
         {/* SEÇÃO 1: Dados do Perfil */}
         <div className="rounded-[24px] border border-violet-100/90 bg-white/90 p-6 sm:p-7 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-6">
@@ -849,7 +1193,7 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
           </div>
         </div>
 
-        {/* SEÇÃO 3: Opções Avançadas */}
+        {/* SEÇÃO 3: Opções Avançadas de Visibilidade */}
         <div className="rounded-[24px] border border-violet-100/90 bg-white/90 p-6 sm:p-7 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-4">
           <div className="flex items-center gap-2.5 border-b border-violet-100 pb-4 dark:border-violet-900/40">
             <Sparkles className="h-5 w-5 text-violet-600 dark:text-violet-400" />
@@ -882,54 +1226,6 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
           </div>
         </div>
 
-        {/* SEÇÃO 4: Notificações (onde receber cada aviso) */}
-        <div className="rounded-[24px] border border-violet-100/90 bg-white/90 p-6 sm:p-7 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-4">
-          <div className="flex items-center justify-between border-b border-violet-100 pb-4 dark:border-violet-900/40">
-            <div className="flex items-center gap-2.5">
-              <Bell className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-              <div>
-                <h2 className="text-base font-black text-foreground">Notificações</h2>
-                <p className="text-xs text-muted-foreground">
-                  Escolha onde receber cada tipo de aviso (app, email, push).
-                </p>
-              </div>
-            </div>
-
-            <Link
-              to="/comunidade/notificacoes"
-              className="text-xs font-black text-violet-600 hover:underline dark:text-violet-400"
-            >
-              Ver todas as categorias →
-            </Link>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="flex items-center justify-between p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40">
-              <div className="space-y-0.5">
-                <span className="block text-xs font-black text-foreground">🔔 App (In-app)</span>
-                <span className="text-[10px] text-muted-foreground">Sino interno de avisos</span>
-              </div>
-              <Switch checked={notifApp} onCheckedChange={setNotifApp} />
-            </div>
-
-            <div className="flex items-center justify-between p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40">
-              <div className="space-y-0.5">
-                <span className="block text-xs font-black text-foreground">✉️ E-mail</span>
-                <span className="text-[10px] text-muted-foreground">Resumos e propostas</span>
-              </div>
-              <Switch checked={notifEmail} onCheckedChange={setNotifEmail} />
-            </div>
-
-            <div className="flex items-center justify-between p-3.5 rounded-2xl border border-violet-100 dark:border-violet-900/40">
-              <div className="space-y-0.5">
-                <span className="block text-xs font-black text-foreground">📲 Push Navegador</span>
-                <span className="text-[10px] text-muted-foreground">Alertas instantâneos</span>
-              </div>
-              <Switch checked={notifPush} onCheckedChange={setNotifPush} />
-            </div>
-          </div>
-        </div>
-
         {/* Botão de Salvar Configurações Gerais */}
         <div className="flex items-center justify-end">
           <Button
@@ -952,419 +1248,35 @@ export function PortfolioEditorTab({ user, isPremium, isAdmin }: PortfolioEditor
         </div>
       </form>
 
-      {/* SEÇÃO 5: Portfólio de cada Curso (Possibilidade de criar seu portfólio de cada curso) */}
-      <div className="rounded-[24px] border border-violet-100/90 bg-white/90 p-6 sm:p-7 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 pb-4 dark:border-violet-900/40">
-          <div className="flex items-center gap-2.5">
-            <Layers className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-            <div>
-              <h2 className="text-base font-black text-foreground">
-                Portfólio por Curso & Entregas Práticas
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Para cada curso em que você estuda, monte sua seção de trabalhos, entregas e
-                projetos.
-              </p>
-            </div>
-          </div>
+      {/* Modal de Criação / Edição de Item da Vitrine (Suporte a Embed, PDF, Anexos, Post) */}
+      {portfolio && (
+        <PortfolioItemEditorModal
+          open={editorModalOpen}
+          onOpenChange={setEditorModalOpen}
+          portfolioId={portfolio.id}
+          courses={courses}
+          editingItem={editingItem}
+          presetCourseId={presetCourseId}
+          onSaved={handleSavedItem}
+        />
+      )}
 
-          <Button
-            type="button"
-            onClick={() => handleOpenNewItem()}
-            className="rounded-xl bg-violet-600 text-xs font-black text-white shadow-xs hover:bg-violet-700"
-          >
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> Adicionar Trabalho
-          </Button>
-        </div>
-
-        {/* Listagem de seções por curso */}
-        <div className="space-y-6">
-          {groupedCourses
-            .filter((c) => c.items.length > 0)
-            .map((c) => (
-              <div
-                key={c.courseId}
-                className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 sm:p-5 bg-violet-50/30 dark:bg-violet-950/10 space-y-4"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    {c.courseCover && (
-                      <img
-                        src={c.courseCover}
-                        alt={c.courseTitle}
-                        className="h-10 w-16 rounded-lg object-cover shadow-xs"
-                      />
-                    )}
-                    <div>
-                      <h3 className="text-sm font-black text-foreground">{c.courseTitle}</h3>
-                      <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400">
-                        {c.items.length}{' '}
-                        {c.items.length === 1 ? 'projeto publicado' : 'projetos publicados'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleOpenNewItem(c.courseId)}
-                    className="rounded-xl text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
-                  >
-                    <Plus className="mr-1 h-3.5 w-3.5" /> Novo no curso
-                  </Button>
-                </div>
-
-                {/* Grid de Trabalhos do Curso */}
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {c.items.map((item) => {
-                    const imgUrl = getPortfolioItemImageUrl(item)
-                    return (
-                      <div
-                        key={item.id}
-                        className="rounded-xl border border-violet-100 bg-white p-3 shadow-2xs hover:border-violet-300 transition dark:border-white/5 dark:bg-[#1E1B4B] space-y-2"
-                      >
-                        {imgUrl && (
-                          <img
-                            src={imgUrl}
-                            alt={item.title}
-                            className="h-28 w-full rounded-lg object-cover"
-                          />
-                        )}
-                        <strong className="block text-xs font-black text-foreground line-clamp-1">
-                          {item.title}
-                        </strong>
-                        {item.description && (
-                          <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
-                            {item.description}
-                          </p>
-                        )}
-                        <div className="flex items-center justify-between pt-2 border-t border-violet-100/60 dark:border-white/5">
-                          {item.link ? (
-                            <a
-                              href={item.link}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-[10px] font-black text-violet-600 hover:underline inline-flex items-center gap-1 dark:text-violet-400"
-                            >
-                              <LinkIcon className="h-3 w-3" /> Ver link
-                            </a>
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">Sem link</span>
-                          )}
-
-                          <div className="flex items-center gap-1">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleOpenEditItem(item)}
-                              className="h-7 px-2 text-[11px] font-bold"
-                            >
-                              Editar
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleDeleteItem(item.id)}
-                              className="h-7 px-2 text-[11px] font-bold text-red-500 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            ))}
-
-          {/* Seção Geral */}
-          {generalItems.length > 0 && (
-            <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 p-4 sm:p-5 bg-violet-50/30 dark:bg-violet-950/10 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-black text-foreground">
-                    Projetos Práticos & Autorais
-                  </h3>
-                  <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400">
-                    {generalItems.length} trabalhos
-                  </span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleOpenNewItem('geral')}
-                  className="rounded-xl text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
-                >
-                  <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar Geral
-                </Button>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {generalItems.map((item) => {
-                  const imgUrl = getPortfolioItemImageUrl(item)
-                  return (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border border-violet-100 bg-white p-3 shadow-2xs hover:border-violet-300 transition dark:border-white/5 dark:bg-[#1E1B4B] space-y-2"
-                    >
-                      {imgUrl && (
-                        <img
-                          src={imgUrl}
-                          alt={item.title}
-                          className="h-28 w-full rounded-lg object-cover"
-                        />
-                      )}
-                      <strong className="block text-xs font-black text-foreground line-clamp-1">
-                        {item.title}
-                      </strong>
-                      {item.description && (
-                        <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
-                          {item.description}
-                        </p>
-                      )}
-                      <div className="flex items-center justify-between pt-2 border-t border-violet-100/60 dark:border-white/5">
-                        {item.link ? (
-                          <a
-                            href={item.link}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[10px] font-black text-violet-600 hover:underline inline-flex items-center gap-1 dark:text-violet-400"
-                          >
-                            <LinkIcon className="h-3 w-3" /> Ver link
-                          </a>
-                        ) : (
-                          <span className="text-[10px] text-muted-foreground">Sem link</span>
-                        )}
-
-                        <div className="flex items-center gap-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleOpenEditItem(item)}
-                            className="h-7 px-2 text-[11px] font-bold"
-                          >
-                            Editar
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleDeleteItem(item.id)}
-                            className="h-7 px-2 text-[11px] font-bold text-red-500 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {items.length === 0 && (
-            <div className="text-center p-8 rounded-2xl border border-dashed border-violet-200 dark:border-violet-900/60 space-y-3">
-              <Briefcase className="h-10 w-10 text-muted-foreground mx-auto stroke-1" />
-              <strong className="block text-sm font-black text-foreground">
-                Nenhum trabalho cadastrado ainda
-              </strong>
-              <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                Adicione seu primeiro trabalho ou entrega de curso para compor a vitrine pública do
-                seu portfólio.
-              </p>
-              <Button
-                type="button"
-                onClick={() => handleOpenNewItem()}
-                className="rounded-xl bg-violet-600 text-xs font-black text-white hover:bg-violet-700"
-              >
-                <Plus className="mr-1.5 h-3.5 w-3.5" /> Adicionar Primeiro Trabalho
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Modal de Criação/Edição de Trabalho do Curso */}
-      <Dialog open={itemModalOpen} onOpenChange={setItemModalOpen}>
-        <DialogContent className="max-w-lg rounded-[26px]">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-black text-foreground">
-              {editingItem ? 'Editar Trabalho do Curso' : 'Novo Trabalho no Portfólio'}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Vincule a entrega a um curso do seu catálogo com título, imagem e link.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            {/* Seleção do Curso */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">Curso Vinculado</label>
-              <Select
-                value={itemCourseId}
-                onValueChange={(val) => {
-                  setItemCourseId(val)
-                  if (val === 'geral') {
-                    setItemCourseTitle('Projetos Práticos Gerais')
-                  } else {
-                    const c = courses.find((course) => course.id === val)
-                    setItemCourseTitle(c?.title || '')
-                  }
-                }}
-              >
-                <SelectTrigger className="rounded-xl text-xs font-bold">
-                  <SelectValue placeholder="Selecione o curso" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl">
-                  <SelectItem value="geral">Projetos Práticos Gerais (Sem curso fixo)</SelectItem>
-                  {courses.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Título do Trabalho */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">Título do Trabalho *</label>
-              <Input
-                value={itemTitle}
-                onChange={(e) => setItemTitle(e.target.value)}
-                placeholder="Ex: Manual de Padronização Corporativa"
-                className="rounded-xl text-xs font-bold"
-              />
-            </div>
-
-            {/* Descrição */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">Descrição do Projeto</label>
-              <Textarea
-                value={itemDescription}
-                onChange={(e) => setItemDescription(e.target.value)}
-                rows={3}
-                placeholder="Explique o objetivo, ferramentas utilizadas e os resultados obtidos..."
-                className="rounded-xl text-xs font-medium"
-              />
-            </div>
-
-            {/* Link Externo */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-black text-foreground">Link do Projeto / Anexo</label>
-              <Input
-                type="url"
-                value={itemLink}
-                onChange={(e) => setItemLink(e.target.value)}
-                placeholder="https://github.com/..., https://figma.com/..., etc"
-                className="rounded-xl text-xs font-bold"
-              />
-            </div>
-
-            {/* Upload de Imagem do Trabalho */}
-            <div className="space-y-1.5 pt-1">
-              <label className="text-xs font-black text-foreground">
-                Capa / Screenshot da Entrega
-              </label>
-              <div className="flex items-center gap-3">
-                {itemImagePreview && (
-                  <img
-                    src={itemImagePreview}
-                    alt="Prévia"
-                    className="h-16 w-24 rounded-lg object-cover border border-violet-100"
-                  />
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={generatingItemImage}
-                  onClick={handleGenerateItemImage}
-                  className="rounded-xl text-xs font-bold shrink-0 gap-1.5 border-fuchsia-200 text-fuchsia-600 hover:bg-fuchsia-50 hover:text-fuchsia-700 dark:border-fuchsia-900/50 dark:text-fuchsia-300"
-                >
-                  {generatingItemImage ? (
-                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Wand2 className="h-3.5 w-3.5" />
-                  )}
-                  Gerar Imagem com IA
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => itemImageInputRef.current?.click()}
-                  className="rounded-xl text-xs font-bold border-violet-200 hover:bg-violet-50"
-                >
-                  <Upload className="mr-1.5 h-3.5 w-3.5" />
-                  {itemImagePreview ? 'Trocar imagem' : 'Enviar imagem'}
-                </Button>
-                {itemImagePreview && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setItemImageFile(null)
-                      setItemImagePreview(null)
-                      setRemoveItemImage(true)
-                    }}
-                    className="rounded-xl text-xs font-bold text-red-500"
-                  >
-                    Remover
-                  </Button>
-                )}
-                <input
-                  ref={itemImageInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0]
-                    if (f) {
-                      setItemImageFile(f)
-                      setRemoveItemImage(false)
-                      setItemImagePreview(URL.createObjectURL(f))
-                    }
-                  }}
-                  className="hidden"
-                />
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="pt-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setItemModalOpen(false)}
-              className="rounded-xl text-xs font-bold"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              disabled={savingItem}
-              onClick={handleSaveItem}
-              className="rounded-xl bg-violet-600 text-xs font-black text-white hover:bg-violet-700"
-            >
-              {savingItem ? (
-                <>
-                  <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Salvando…
-                </>
-              ) : (
-                'Salvar Trabalho'
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Modal de Visualização Completa de Item da Vitrine / Loja */}
+      <PortfolioItemDetailsModal
+        item={selectedItemForDetails}
+        open={detailsModalOpen}
+        onOpenChange={setDetailsModalOpen}
+        track={
+          selectedItemForDetails
+            ? resolveCourseTrackIdentity(selectedItemForDetails.course_title)
+            : undefined
+        }
+        canEdit={true}
+        onEdit={(it) => {
+          setDetailsModalOpen(false)
+          handleOpenEditItem(it)
+        }}
+      />
     </div>
   )
 }
