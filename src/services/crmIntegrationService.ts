@@ -84,7 +84,225 @@ export const CRM_DEFAULT_EVENTS = [
     label: 'Post Compartilhado',
     desc: 'Ao compartilhar publicação nos canais sociais',
   },
+  {
+    key: 'aula_concluida',
+    label: 'Aula Concluída',
+    desc: 'Ao concluir aula na plataforma (progresso do aluno)',
+  },
+  {
+    key: 'certificado_emitido',
+    label: 'Certificado Emitido',
+    desc: 'Ao emitir certificado oficial de conclusão de curso',
+  },
+  {
+    key: 'aluno_em_risco',
+    label: 'Aluno em Risco (14+ dias)',
+    desc: 'Disparado para retenção quando aluno fica inativo por 14 dias ou mais',
+  },
 ]
+
+export interface CrmContactStatusRecord {
+  id: string
+  user?: string
+  contact_name: string
+  contact_email?: string
+  contact_phone?: string
+  contact_type?: 'aluno' | 'lead' | 'venda'
+  sync_status: 'sincronizado' | 'erro' | 'pendente'
+  last_sync_at?: string
+  last_error?: string
+  integration_id?: string
+  metadata?: Record<string, any>
+  created: string
+  updated?: string
+}
+
+export async function listCrmContactStatuses(params?: {
+  page?: number
+  perPage?: number
+  status?: string
+  search?: string
+}): Promise<{ items: CrmContactStatusRecord[]; totalItems: number }> {
+  const page = params?.page || 1
+  const perPage = params?.perPage || 30
+  const filterParts: string[] = []
+
+  if (params?.status && params.status !== 'todos') {
+    filterParts.push(`sync_status = "${params.status}"`)
+  }
+  if (params?.search && params.search.trim()) {
+    const s = params.search.trim().replace(/"/g, '\\"')
+    filterParts.push(`(contact_name ~ "${s}" || contact_email ~ "${s}" || contact_phone ~ "${s}")`)
+  }
+
+  const filter = filterParts.join(' && ')
+
+  try {
+    const result = await pb
+      .collection('crm_contact_status')
+      .getList<CrmContactStatusRecord>(page, perPage, {
+        filter: filter || undefined,
+        sort: '-updated,-created',
+        requestKey: null,
+      })
+    return {
+      items: result.items,
+      totalItems: result.totalItems,
+    }
+  } catch (err) {
+    console.warn('[crmIntegrationService] Erro ao listar crm_contact_status:', err)
+    return { items: [], totalItems: 0 }
+  }
+}
+
+export async function syncBatchContactsToCrm(
+  integrationId: string,
+  onProgress?: (processed: number, total: number, successes: number, errors: number) => void,
+): Promise<{ total: number; successes: number; errors: number }> {
+  // 1. Busca alunos (users) e leads (crm_leads) para sincronização em lote
+  let students: any[] = []
+  let leads: any[] = []
+
+  try {
+    students = await pb.collection('users').getFullList({
+      filter: 'disabled = false',
+      sort: '-created',
+      requestKey: null,
+    })
+  } catch (err) {
+    console.warn('[syncBatchContactsToCrm] Erro ao buscar alunos:', err)
+  }
+
+  try {
+    leads = await pb.collection('crm_leads').getFullList({
+      sort: '-created',
+      requestKey: null,
+    })
+  } catch (err) {
+    console.warn('[syncBatchContactsToCrm] Erro ao buscar leads:', err)
+  }
+
+  // Prepara lista combinada
+  interface ContactItem {
+    id: string
+    userId?: string
+    name: string
+    email: string
+    phone: string
+    type: 'aluno' | 'lead'
+  }
+
+  const contactsToSync: ContactItem[] = []
+
+  students.forEach((s) => {
+    contactsToSync.push({
+      id: s.id,
+      userId: s.id,
+      name: s.name || 'Aluno MudarCurso',
+      email: s.email || '',
+      phone: s.phone || s.whatsapp || '',
+      type: 'aluno',
+    })
+  })
+
+  leads.forEach((l) => {
+    contactsToSync.push({
+      id: l.id,
+      name: l.nome || 'Lead MudarCurso',
+      email: l.email || '',
+      phone: l.telefone || '',
+      type: 'lead',
+    })
+  })
+
+  const total = contactsToSync.length
+  let successes = 0
+  let errors = 0
+  const BATCH_SIZE = 25
+
+  for (let i = 0; i < total; i += BATCH_SIZE) {
+    const chunk = contactsToSync.slice(i, i + BATCH_SIZE)
+
+    for (const c of chunk) {
+      try {
+        // Envia contato real para o CRM (telefones e emails reais no payload, máscara apenas nos logs)
+        const baseUrl = import.meta.env.VITE_POCKETBASE_URL || ''
+        const resp = await fetch(`${baseUrl}/backend/v1/crm/dispatch`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            integration_id: integrationId,
+            event_type: c.type === 'aluno' ? 'conta_criada' : 'lead_novo',
+            payload: {
+              id: c.id,
+              nome: c.name,
+              email: c.email,
+              whatsapp: c.phone,
+              telefone: c.phone,
+              tipo_contato: c.type,
+              origem: 'sincronizacao_lote_painel',
+              sincronizado_em: new Date().toISOString(),
+            },
+          }),
+        })
+
+        const isOk = resp.ok
+        let errorMsg = ''
+        if (!isOk) {
+          errorMsg = `HTTP ${resp.status}`
+        }
+
+        if (isOk) successes++
+        else errors++
+
+        // Grava / atualiza em crm_contact_status
+        try {
+          const filterStr = c.email
+            ? `contact_email = "${c.email.replace(/"/g, '\\"')}"`
+            : `contact_name = "${c.name.replace(/"/g, '\\"')}"`
+
+          const existingList = await pb.collection('crm_contact_status').getList(1, 1, {
+            filter: filterStr,
+            requestKey: null,
+          })
+
+          const statusPayload = {
+            user: c.userId || undefined,
+            contact_name: c.name,
+            contact_email: c.email || undefined,
+            contact_phone: c.phone || undefined,
+            contact_type: c.type,
+            sync_status: isOk ? 'sincronizado' : 'erro',
+            last_sync_at: new Date().toISOString(),
+            last_error: errorMsg || undefined,
+            integration_id: integrationId,
+          }
+
+          if (existingList.items.length > 0) {
+            await pb
+              .collection('crm_contact_status')
+              .update(existingList.items[0].id, statusPayload, {
+                requestKey: null,
+              })
+          } else {
+            await pb.collection('crm_contact_status').create(statusPayload, { requestKey: null })
+          }
+        } catch (dbErr) {
+          console.warn('[crm_contact_status] Falha ao persistir status do contato:', dbErr)
+        }
+      } catch (err: any) {
+        errors++
+      }
+
+      onProgress?.(successes + errors, total, successes, errors)
+    }
+
+    // Rate limit respeitoso entre lotes (150ms)
+    await new Promise((r) => setTimeout(r, 150))
+  }
+
+  return { total, successes, errors }
+}
 
 export async function listCrmIntegrations(): Promise<CrmIntegration[]> {
   try {

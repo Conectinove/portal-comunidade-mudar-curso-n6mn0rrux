@@ -19,6 +19,17 @@ export interface UserNotificationPrefs {
   daily_digest_enabled?: boolean
   muted_posts?: string[] // IDs de posts que o usuário silenciou individualmente
   comments_paused_until?: string | null // ISO string com data/hora até quando notificações estão pausadas
+  // Canais
+  channel_portal?: boolean
+  channel_email?: boolean
+  channel_whatsapp?: boolean
+  // Eventos transacionais
+  notify_lesson_completed?: boolean
+  notify_certificate_issued?: boolean
+  notify_enrollment_welcome?: boolean
+  notify_abandoned_cart?: boolean
+  notify_group_posts?: boolean
+  notify_admin_sales?: boolean
   created?: string
   updated?: string
 }
@@ -34,6 +45,15 @@ export const DEFAULT_USER_NOTIFICATION_PREFS: Omit<UserNotificationPrefs, 'user'
   daily_digest_enabled: false,
   muted_posts: [],
   comments_paused_until: null,
+  channel_portal: true,
+  channel_email: true,
+  channel_whatsapp: true,
+  notify_lesson_completed: true,
+  notify_certificate_issued: true,
+  notify_enrollment_welcome: true,
+  notify_abandoned_cart: true,
+  notify_group_posts: true,
+  notify_admin_sales: true,
 }
 
 // Cache local por userId para checagens ultra-rápidas sem spam de requisições
@@ -82,6 +102,15 @@ export async function getUserNotificationPrefs(
           ? JSON.parse(record.muted_posts)
           : [],
       comments_paused_until: record.comments_paused_until || null,
+      channel_portal: record.channel_portal ?? true,
+      channel_email: record.channel_email ?? true,
+      channel_whatsapp: record.channel_whatsapp ?? true,
+      notify_lesson_completed: record.notify_lesson_completed ?? true,
+      notify_certificate_issued: record.notify_certificate_issued ?? true,
+      notify_enrollment_welcome: record.notify_enrollment_welcome ?? true,
+      notify_abandoned_cart: record.notify_abandoned_cart ?? true,
+      notify_group_posts: record.notify_group_posts ?? true,
+      notify_admin_sales: record.notify_admin_sales ?? true,
       created: record.created,
       updated: record.updated,
     }
@@ -158,6 +187,18 @@ export async function saveUserNotificationPrefs(
       updates.comments_paused_until !== undefined
         ? updates.comments_paused_until
         : (current.comments_paused_until ?? null),
+    channel_portal: updates.channel_portal ?? current.channel_portal ?? true,
+    channel_email: updates.channel_email ?? current.channel_email ?? true,
+    channel_whatsapp: updates.channel_whatsapp ?? current.channel_whatsapp ?? true,
+    notify_lesson_completed:
+      updates.notify_lesson_completed ?? current.notify_lesson_completed ?? true,
+    notify_certificate_issued:
+      updates.notify_certificate_issued ?? current.notify_certificate_issued ?? true,
+    notify_enrollment_welcome:
+      updates.notify_enrollment_welcome ?? current.notify_enrollment_welcome ?? true,
+    notify_abandoned_cart: updates.notify_abandoned_cart ?? current.notify_abandoned_cart ?? true,
+    notify_group_posts: updates.notify_group_posts ?? current.notify_group_posts ?? true,
+    notify_admin_sales: updates.notify_admin_sales ?? current.notify_admin_sales ?? true,
   }
 
   let resultRecord: any
@@ -188,6 +229,15 @@ export async function saveUserNotificationPrefs(
         ? JSON.parse(resultRecord.muted_posts)
         : [],
     comments_paused_until: resultRecord.comments_paused_until || null,
+    channel_portal: resultRecord.channel_portal ?? true,
+    channel_email: resultRecord.channel_email ?? true,
+    channel_whatsapp: resultRecord.channel_whatsapp ?? true,
+    notify_lesson_completed: resultRecord.notify_lesson_completed ?? true,
+    notify_certificate_issued: resultRecord.notify_certificate_issued ?? true,
+    notify_enrollment_welcome: resultRecord.notify_enrollment_welcome ?? true,
+    notify_abandoned_cart: resultRecord.notify_abandoned_cart ?? true,
+    notify_group_posts: resultRecord.notify_group_posts ?? true,
+    notify_admin_sales: resultRecord.notify_admin_sales ?? true,
     created: resultRecord.created,
     updated: resultRecord.updated,
   }

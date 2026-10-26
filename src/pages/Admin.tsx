@@ -79,6 +79,8 @@ import { CrmIntegrationCard } from '@/components/admin/CrmIntegrationCard'
 import { AdminB2CFunnelTab } from '@/components/admin/AdminB2CFunnelTab'
 import { AdminGamificationTab } from '@/components/admin/AdminGamificationTab'
 import { AdminChatbotReportTab } from '@/components/admin/AdminChatbotReportTab'
+import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
+import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
 import { RoleBadge } from '@/components/common/RoleBadge'
@@ -1162,6 +1164,20 @@ export default function Admin() {
             Integração CRM
           </TabsTrigger>
           <TabsTrigger
+            value="notificacoes"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-purple-600/15 to-pink-600/15 text-purple-700 dark:text-purple-300 data-[state=active]:from-purple-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+          >
+            <Bell className="h-3.5 w-3.5 text-purple-600" />
+            Notificações
+          </TabsTrigger>
+          <TabsTrigger
+            value="metricas-engajamento"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/15 to-fuchsia-600/15 text-violet-700 dark:text-violet-300 data-[state=active]:from-violet-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white shadow-xs"
+          >
+            <TrendingUp className="h-3.5 w-3.5 text-violet-600" />
+            Métricas de Engajamento
+          </TabsTrigger>
+          <TabsTrigger
             value="chatbot-analytics"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-indigo-600/15 to-purple-600/15 text-indigo-700 dark:text-indigo-300 data-[state=active]:from-indigo-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
           >
@@ -1325,6 +1341,16 @@ export default function Admin() {
         {/* TAB: INTEGRAÇÃO CRM EXTERNO */}
         <TabsContent value="crm-integracoes" className="space-y-4">
           <CrmIntegrationCard />
+        </TabsContent>
+
+        {/* TAB: NOTIFICAÇÕES MULTICANAL (FRENTE 2) */}
+        <TabsContent value="notificacoes" className="space-y-4">
+          <AdminNotificationsTab />
+        </TabsContent>
+
+        {/* TAB: MÉTRICAS DE ENGAJAMENTO (FRENTE 1) */}
+        <TabsContent value="metricas-engajamento" className="space-y-4">
+          <AdminEngagementMetricsTab />
         </TabsContent>
 
         {/* TAB: RELATÓRIO DE PERFORMANCE DO CHATBOT */}

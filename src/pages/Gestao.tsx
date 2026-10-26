@@ -74,6 +74,8 @@ import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AdminLogoSettingsPanel } from '@/components/admin/AdminLogoSettingsPanel'
 import { AdminMarketingAiToolsTab } from '@/components/admin/AdminMarketingAiToolsTab'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
+import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
+import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
 import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
 import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
 import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
@@ -1131,6 +1133,10 @@ export default function Gestao() {
       list.push({ label: 'Onboarding de Alunos', active: true })
     } else if (activeTab === 'desafios') {
       list.push({ label: 'Desafios & Metas (XP)', active: true })
+    } else if (activeTab === 'notificacoes') {
+      list.push({ label: 'Central de Notificações Multicanal', active: true })
+    } else if (activeTab === 'metricas-engajamento') {
+      list.push({ label: 'Métricas de Engajamento', active: true })
     } else if (activeTab === 'trilhas') {
       list.push({ label: 'Trilhas & Carreiras Consolidadas', active: true })
     } else if (activeTab === 'asaas') {
@@ -1330,6 +1336,24 @@ export default function Gestao() {
             >
               <TrendingUp className="h-4 w-4" />
               Dashboard Conversão
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="notificacoes"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Bell className="h-4 w-4" />
+              Notificações
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="metricas-engajamento"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
+            >
+              <TrendingUp className="h-4 w-4" />
+              Métricas de Engajamento
             </TabsTrigger>
           )}
           {isAdminMaster && (
@@ -2768,6 +2792,24 @@ export default function Gestao() {
         {(isAdmin || isVendedor) && (
           <TabsContent value="pesquisas-nps" className="space-y-6">
             <AdminPesquisasPanel />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA NOTIFICAÇÕES MULTICANAL (ADMIN MASTER) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="notificacoes" className="space-y-6">
+            <AdminNotificationsTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA MÉTRICAS DE ENGAJAMENTO (ADMIN MASTER) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="metricas-engajamento" className="space-y-6">
+            <AdminEngagementMetricsTab />
           </TabsContent>
         )}
 
