@@ -304,7 +304,13 @@ class GoogleAdsService {
         hasPurchaseLabel: Boolean(this.labels?.purchase),
         hasLeadLabel: Boolean(this.labels?.lead_creative),
         conversionIdMasked: this.conversionId ? 'AW-•••' : '',
-        labels: { ...this.labels },
+        labels: {
+          purchase: this.labels?.purchase || DEFAULT_GOOGLE_ADS_LABELS.purchase,
+          lead_creative: this.labels?.lead_creative || DEFAULT_GOOGLE_ADS_LABELS.lead_creative,
+          company_partner:
+            this.labels?.company_partner || DEFAULT_GOOGLE_ADS_LABELS.company_partner,
+          user_signup: this.labels?.user_signup || DEFAULT_GOOGLE_ADS_LABELS.user_signup,
+        },
       }
     }
   }

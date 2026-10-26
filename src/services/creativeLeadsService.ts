@@ -63,6 +63,17 @@ export async function submitCreativeLead(data: CreateCreativeLeadInput) {
           ),
         )
         .catch(() => {})
+
+      import('./facebookAdsService')
+        .then((m) =>
+          m.facebookAdsService.trackLead({
+            leadId: record.id,
+            email: data.email?.toLowerCase(),
+            phone: data.whatsapp,
+            track: data.material_interesse || data.origem || 'Carreiras Criativas',
+          }),
+        )
+        .catch(() => {})
     }
     return record
   } catch (error) {
@@ -81,6 +92,16 @@ export async function submitCompanyRegistration(data: CreateCompanyRegistrationI
       import('./googleAdsService')
         .then((m) =>
           m.googleAdsService.trackCompanyRegistrationConversion(data.empresa_ou_instituicao),
+        )
+        .catch(() => {})
+
+      import('./facebookAdsService')
+        .then((m) =>
+          m.facebookAdsService.trackCompanyRegistration({
+            companyName: data.empresa_ou_instituicao,
+            email: data.email?.toLowerCase(),
+            phone: data.telefone,
+          }),
         )
         .catch(() => {})
     }

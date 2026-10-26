@@ -55,6 +55,7 @@ import {
   getGoogleAdsFunnelData,
   type GoogleAdsFunnelSummary,
 } from '@/services/googleAdsFunnelService'
+import { facebookAdsService, type MetaAdsStatus } from '@/services/facebookAdsService'
 
 export function AdminSalesFunnelTab() {
   const [loading, setLoading] = useState(true)
@@ -63,6 +64,7 @@ export function AdminSalesFunnelTab() {
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null)
   const [currentGoal, setCurrentGoal] = useState<SalesFunnelGoalRecord | null>(null)
   const [googleAdsData, setGoogleAdsData] = useState<GoogleAdsFunnelSummary | null>(null)
+  const [fbAdsStatus, setFbAdsStatus] = useState<MetaAdsStatus | null>(null)
   const [postsList, setPostsList] = useState<CentralPost[]>([])
   const [report, setReport] = useState<SalesFunnelReport | null>(null)
   const printableRef = useRef<HTMLDivElement>(null)
@@ -77,15 +79,17 @@ export function AdminSalesFunnelTab() {
   const loadReport = async () => {
     setLoading(true)
     try {
-      const [data, gAds] = await Promise.all([
+      const [data, gAds, fbStatus] = await Promise.all([
         getSalesFunnelReport({
           days: Number(periodDays) as 7 | 14 | 30,
           postId: selectedPostId,
         }),
         getGoogleAdsFunnelData(Number(periodDays)),
+        facebookAdsService.getStatus().catch(() => null),
       ])
       setReport(data)
       setGoogleAdsData(gAds)
+      if (fbStatus) setFbAdsStatus(fbStatus)
     } catch (err) {
       console.error('Erro ao carregar funil de vendas:', err)
       toast.error('Não foi possível carregar as métricas do funil.')
@@ -273,6 +277,18 @@ export function AdminSalesFunnelTab() {
                 className="border-amber-300 text-amber-700 dark:text-amber-300 text-[10px] hidden sm:inline-flex"
               >
                 Google Ads: Inativo
+              </Badge>
+            )}
+            {fbAdsStatus?.configured && fbAdsStatus.enabled ? (
+              <Badge className="bg-blue-600 text-white font-bold border-transparent text-[10px] hidden sm:inline-flex">
+                Facebook Ads: Ativo ({fbAdsStatus.pixel_id_masked || 'Pixel'})
+              </Badge>
+            ) : (
+              <Badge
+                variant="outline"
+                className="border-amber-300 text-amber-700 dark:text-amber-300 text-[10px] hidden sm:inline-flex"
+              >
+                Facebook Ads: Inativo
               </Badge>
             )}
           </div>

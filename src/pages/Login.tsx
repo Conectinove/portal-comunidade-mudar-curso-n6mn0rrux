@@ -191,6 +191,17 @@ export default function Login() {
           import('@/services/googleAdsService')
             .then((m) => m.googleAdsService.trackAccountRegistrationConversion())
             .catch(() => {})
+
+          // Disparar conversão Facebook Ads (CompleteRegistration)
+          import('@/services/facebookAdsService')
+            .then((m) =>
+              m.facebookAdsService.trackRegistration({
+                email: email.trim().toLowerCase(),
+                phone: phone.trim() || undefined,
+                method: 'Email and Password',
+              }),
+            )
+            .catch(() => {})
         } catch (trackingErr) {
           console.warn('Aviso ao registrar tracking de cadastro:', trackingErr)
         }

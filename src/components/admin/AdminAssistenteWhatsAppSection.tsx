@@ -17,7 +17,10 @@ import {
   ArrowRight,
   Info,
   ShieldAlert,
+  ShieldCheck,
   History,
+  HelpCircle,
+  AlertTriangle,
 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -25,7 +28,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
-import { useToast } from '@/hooks/use-toast'
+import { toast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 import { SuriAuditLogsTab } from './SuriAuditLogsTab'
 

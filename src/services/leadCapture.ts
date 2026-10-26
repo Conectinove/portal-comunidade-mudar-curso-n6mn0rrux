@@ -176,6 +176,18 @@ export async function captureNewsletterLead(
       .then((m) => m.googleAdsService.trackCreativeLeadConversion(created.id, payload.name))
       .catch(() => {})
 
+    // Disparar conversão Facebook Ads (Lead)
+    import('@/services/facebookAdsService')
+      .then((m) =>
+        m.facebookAdsService.trackLead({
+          leadId: created.id,
+          email: payload.email?.toLowerCase(),
+          phone: payload.whatsapp || undefined,
+          track: payload.area_interesse || 'Lead Landing Page',
+        }),
+      )
+      .catch(() => {})
+
     return created
   } catch (err: any) {
     console.warn('Tentando registrar lead:', err?.message)

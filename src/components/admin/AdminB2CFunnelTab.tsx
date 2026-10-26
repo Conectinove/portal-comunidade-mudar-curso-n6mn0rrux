@@ -28,6 +28,7 @@ import {
   getGoogleAdsFunnelData,
   type GoogleAdsFunnelSummary,
 } from '@/services/googleAdsFunnelService'
+import { facebookAdsService, type MetaAdsStatus } from '@/services/facebookAdsService'
 import { GoogleAdsFunnelSection } from './GoogleAdsFunnelSection'
 
 export const AdminB2CFunnelTab: React.FC = () => {
@@ -36,16 +37,19 @@ export const AdminB2CFunnelTab: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<B2CFunnelData | null>(null)
   const [googleAdsData, setGoogleAdsData] = useState<GoogleAdsFunnelSummary | null>(null)
+  const [fbAdsStatus, setFbAdsStatus] = useState<MetaAdsStatus | null>(null)
 
   const loadData = async () => {
     setLoading(true)
     try {
-      const [res, gAds] = await Promise.all([
+      const [res, gAds, fbStatus] = await Promise.all([
         fetchB2CFunnelData(periodDays),
         getGoogleAdsFunnelData(periodDays),
+        facebookAdsService.getStatus().catch(() => null),
       ])
       setData(res)
       setGoogleAdsData(gAds)
+      if (fbStatus) setFbAdsStatus(fbStatus)
     } catch (err: any) {
       toast({
         title: 'Erro ao carregar Funil B2C',
@@ -125,6 +129,18 @@ export const AdminB2CFunnelTab: React.FC = () => {
                     className="border-amber-300 text-amber-700 dark:text-amber-300 text-[10px] hidden sm:inline-flex"
                   >
                     Google Ads: Inativo
+                  </Badge>
+                )}
+                {fbAdsStatus?.configured && fbAdsStatus.enabled ? (
+                  <Badge className="bg-blue-600 text-white font-bold border-transparent text-[10px] hidden sm:inline-flex">
+                    Facebook Ads: Ativo ({fbAdsStatus.pixel_id_masked || 'Pixel'})
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="border-amber-300 text-amber-700 dark:text-amber-300 text-[10px] hidden sm:inline-flex"
+                  >
+                    Facebook Ads: Inativo
                   </Badge>
                 )}
               </h3>

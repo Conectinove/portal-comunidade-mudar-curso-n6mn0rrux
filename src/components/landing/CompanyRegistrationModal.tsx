@@ -128,6 +128,18 @@ export function CompanyRegistrationModal({
       import('@/services/googleAdsService')
         .then((m) => m.googleAdsService.trackCompanyRegistrationConversion())
         .catch(() => {})
+
+      // Disparar conversão Facebook Ads (Lead / Cadastro Empresa)
+      import('@/services/facebookAdsService')
+        .then((m) =>
+          m.facebookAdsService.trackCompanyRegistration({
+            companyName: organizacao.trim() || undefined,
+            email: email.trim().toLowerCase(),
+            phone: telefone.trim(),
+          }),
+        )
+        .catch(() => {})
+
       toast.success(config.successMessage)
     } catch {
       toast.error('Erro ao enviar solicitação. Verifique sua conexão e tente novamente.')

@@ -142,6 +142,18 @@ export default function CheckoutCurso() {
                 }),
               )
               .catch(() => {})
+            // Disparar conversão Facebook Ads (Purchase)
+            import('@/services/facebookAdsService')
+              .then((m) =>
+                m.facebookAdsService.trackPurchase({
+                  value: PRICE_BRL,
+                  orderId: checkoutResult.payment_id!,
+                  currency: 'BRL',
+                  email: email.trim().toLowerCase() || undefined,
+                  contentName: course?.title || 'Curso MudarCurso',
+                }),
+              )
+              .catch(() => {})
             toast.success('Pagamento confirmado com sucesso! Matrícula ativada.')
           }
         } catch {
@@ -233,6 +245,18 @@ export default function CheckoutCurso() {
               value: PRICE_BRL,
               transactionId: checkoutResult.payment_id || '',
               currency: 'BRL',
+            }),
+          )
+          .catch(() => {})
+        // Disparar conversão Facebook Ads (Purchase)
+        import('@/services/facebookAdsService')
+          .then((m) =>
+            m.facebookAdsService.trackPurchase({
+              value: PRICE_BRL,
+              orderId: checkoutResult.payment_id || '',
+              currency: 'BRL',
+              email: email.trim().toLowerCase() || undefined,
+              contentName: course?.title || 'Curso MudarCurso',
             }),
           )
           .catch(() => {})
