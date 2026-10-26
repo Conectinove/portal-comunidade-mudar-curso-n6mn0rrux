@@ -84,6 +84,7 @@ import { AdminGamificationTab } from '@/components/admin/AdminGamificationTab'
 import { AdminChatbotReportTab } from '@/components/admin/AdminChatbotReportTab'
 import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
 import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
+import { AdminFluxoAlunosTab } from '@/components/admin/AdminFluxoAlunosTab'
 import { AdminUnifiedDashboardTab } from '@/components/admin/AdminUnifiedDashboardTab'
 import { AdminEvasaoReportTab } from '@/components/admin/AdminEvasaoReportTab'
 import { AdminSalesGoalsTab } from '@/components/admin/AdminSalesGoalsTab'
@@ -1214,6 +1215,13 @@ export default function Admin() {
             Performance do Chatbot
           </TabsTrigger>
           <TabsTrigger
+            value="fluxo-alunos"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/20 via-purple-600/20 to-pink-600/20 text-violet-800 dark:text-violet-200 data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
+          >
+            <GraduationCap className="h-3.5 w-3.5 text-violet-600" />
+            Fluxo de Alunos (9 Etapas)
+          </TabsTrigger>
+          <TabsTrigger
             value="alunos-ativos"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-indigo-600/15 via-violet-600/15 to-pink-600/15 text-indigo-700 dark:text-indigo-300 data-[state=active]:from-indigo-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
           >
@@ -1436,6 +1444,11 @@ export default function Admin() {
         {/* TAB: MÉTRICAS DE ENGAJAMENTO (FRENTE 1) */}
         <TabsContent value="metricas-engajamento" className="space-y-4">
           <AdminEngagementMetricsTab />
+        </TabsContent>
+
+        {/* TAB: FLUXO DE ALUNOS (9 ETAPAS COM TEMPO MÉDIO E REENGAJAMENTO VIA DONNA) */}
+        <TabsContent value="fluxo-alunos" className="space-y-4">
+          <AdminFluxoAlunosTab />
         </TabsContent>
 
         {/* TAB: RELATÓRIO DE PERFORMANCE DO CHATBOT */}

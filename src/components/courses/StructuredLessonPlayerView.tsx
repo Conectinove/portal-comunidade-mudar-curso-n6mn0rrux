@@ -105,6 +105,32 @@ export function StructuredLessonPlayerView({
     try {
       await updateLessonProgress(lesson.id, 'concluida')
       toast.success('Lição concluída com sucesso! Parabéns!')
+
+      // Disparar evento de conclusão de aula na coleção engagement_events
+      try {
+        const uid = user?.id || pb.authStore.model?.id
+        if (uid) {
+          pb.collection('engagement_events')
+            .create({
+              user: uid,
+              event_type: 'lesson_completed',
+              entity_id: lesson.id,
+              entity_name: lesson.title,
+              metadata: {
+                course_title: courseTitle,
+                track: lesson.track,
+                lesson_order: lesson.order,
+                timestamp: new Date().toISOString(),
+              },
+            })
+            .catch((err: any) =>
+              console.warn('[StructuredLesson] Erro ao gravar lesson_completed:', err),
+            )
+        }
+      } catch (evtErr) {
+        console.warn('[StructuredLesson] Erro ao registrar conclusão:', evtErr)
+      }
+
       if (onProgressUpdated) onProgressUpdated()
       if (nextLesson && onSelectLesson) {
         onSelectLesson(nextLesson)

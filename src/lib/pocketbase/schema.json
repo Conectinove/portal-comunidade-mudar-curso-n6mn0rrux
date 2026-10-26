@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T22:13:18.279Z",
+  "generatedAt": "2026-10-26T23:04:21.484Z",
   "collections": [
     {
       "name": "users",
@@ -15437,7 +15437,11 @@
             "certificate_issued",
             "group_joined",
             "event_participated",
-            "streak_day"
+            "streak_day",
+            "lesson_progress_25",
+            "lesson_progress_50",
+            "lesson_progress_75",
+            "lesson_watch_time"
           ]
         },
         {
@@ -15989,7 +15993,10 @@
             "evasao_alta",
             "lead_sem_contato_24h",
             "aluno_em_risco",
-            "custom"
+            "custom",
+            "ritmo_vendas_baixo",
+            "checkout_abandonado_4h",
+            "cupom_donna10_alto_uso"
           ]
         },
         {

@@ -938,6 +938,30 @@ function QuizPlayerItem({ block }: { block: MagicAuthorBlock }) {
     setQuizScore({ correct: correctCount, total: questions.length })
     setQuizSubmitted(true)
 
+    // Instrumentação real do Quiz concluído na coleção engagement_events
+    try {
+      const currentUserId = user?.id || pb.authStore.model?.id
+      if (currentUserId) {
+        pb.collection('engagement_events')
+          .create({
+            user: currentUserId,
+            event_type: 'quiz_completed',
+            entity_id: block.id,
+            entity_name: block.quizTitle || 'Quiz da Aula',
+            metadata: {
+              correct_count: correctCount,
+              total_questions: questions.length,
+              score_percent: Math.round((correctCount / questions.length) * 100),
+              xp_reward: block.quizXpReward || 20,
+              timestamp: new Date().toISOString(),
+            },
+          })
+          .catch((err: any) => console.warn('[MagicAuthor] Erro ao gravar quiz_completed:', err))
+      }
+    } catch (evtErr) {
+      console.warn('[MagicAuthor] Erro evento quiz:', evtErr)
+    }
+
     if (correctCount === questions.length) {
       toast.success(`Parabéns! Você gabaritou o quiz e ganhou +${block.quizXpReward || 20} XP!`)
     } else {

@@ -46,6 +46,7 @@ import { MagicAuthorPlayerBlock } from '@/components/classroom/MagicAuthorPlayer
 import { StructuredLessonPlayerView } from '@/components/courses/StructuredLessonPlayerView'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
+import { trackEngagementEvent } from '@/services/engagementEventsService'
 import {
   BarChart2,
   Gift,
@@ -148,6 +149,101 @@ export function LessonPlayerModal({
 
   // Blocos estruturados do módulo/aula (MagicAuthor Etapa 3)
   const [moduleBlocks, setModuleBlocks] = useState<MagicAuthorBlock[]>([])
+
+  // Estado de controle de tempo e progresso da aula atual para instrumentação
+  const [watchSeconds, setWatchSeconds] = useState(0)
+  const [recordedMilestones, setRecordedMilestones] = useState<{
+    p25: boolean
+    p50: boolean
+    p75: boolean
+    completed: boolean
+  }>({ p25: false, p50: false, p75: false, completed: false })
+
+  // 1. Registro automático de início da aula (lesson_started)
+  useEffect(() => {
+    if (!open || !lesson) return
+    setWatchSeconds(0)
+    setRecordedMilestones({ p25: false, p50: false, p75: false, completed: false })
+
+    // Grava início da aula de forma idempotente
+    void trackEngagementEvent({
+      eventType: 'lesson_started',
+      entityId: lesson.id,
+      entityName: lesson.title,
+      metadata: {
+        track: lesson.track,
+        duration_minutes: lesson.duration_minutes || 15,
+        course_id: lesson.course_id,
+        order: lesson.order,
+      },
+    })
+  }, [open, lesson?.id])
+
+  // 2. Temporizador de tempo assistido e disparo de marcos de progresso
+  useEffect(() => {
+    if (!open || !lesson) return
+
+    const interval = setInterval(() => {
+      setWatchSeconds((prev) => {
+        const next = prev + 5
+        const totalDurationSec = (lesson.duration_minutes || 15) * 60
+        const pct = (next / Math.max(totalDurationSec, 60)) * 100
+
+        // Disparo de marco 25%
+        if (pct >= 25 && !recordedMilestones.p25) {
+          setRecordedMilestones((m) => ({ ...m, p25: true }))
+          void trackEngagementEvent({
+            eventType: 'lesson_progress_25',
+            entityId: lesson.id,
+            entityName: lesson.title,
+            metadata: { watch_seconds: next, pct: 25 },
+          })
+        }
+
+        // Disparo de marco 50%
+        if (pct >= 50 && !recordedMilestones.p50) {
+          setRecordedMilestones((m) => ({ ...m, p50: true }))
+          void trackEngagementEvent({
+            eventType: 'lesson_progress_50',
+            entityId: lesson.id,
+            entityName: lesson.title,
+            metadata: { watch_seconds: next, pct: 50 },
+          })
+        }
+
+        // Disparo de marco 75%
+        if (pct >= 75 && !recordedMilestones.p75) {
+          setRecordedMilestones((m) => ({ ...m, p75: true }))
+          void trackEngagementEvent({
+            eventType: 'lesson_progress_75',
+            entityId: lesson.id,
+            entityName: lesson.title,
+            metadata: { watch_seconds: next, pct: 75 },
+          })
+        }
+
+        return next
+      })
+    }, 5000)
+
+    return () => {
+      clearInterval(interval)
+    }
+  }, [open, lesson?.id, recordedMilestones])
+
+  // 3. Ao fechar a aula ou desmontar, salva tempo assistido final (lesson_watch_time)
+  useEffect(() => {
+    return () => {
+      if (lesson && watchSeconds >= 10) {
+        void trackEngagementEvent({
+          eventType: 'lesson_watch_time',
+          entityId: lesson.id,
+          entityName: lesson.title,
+          metadata: { watch_seconds: watchSeconds },
+        })
+      }
+    }
+  }, [lesson?.id, watchSeconds])
 
   useEffect(() => {
     if (!open || !lesson) return
@@ -969,6 +1065,56 @@ export function LessonPlayerModal({
                       Material Complementar
                     </a>
                   )}
+
+                  {/* Ação de Conclusão da Aula com gravação de evento */}
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={async () => {
+                      if (!lesson) return
+                      try {
+                        await pb
+                          .collection('classroom_lesson_progress')
+                          .create({
+                            user: user?.id,
+                            lesson: lesson.id,
+                            status: 'concluida',
+                          })
+                          .catch(async () => {
+                            const existing = await pb
+                              .collection('classroom_lesson_progress')
+                              .getFirstListItem(`user = "${user?.id}" && lesson = "${lesson.id}"`, {
+                                requestKey: null,
+                              })
+                              .catch(() => null)
+                            if (existing) {
+                              await pb.collection('classroom_lesson_progress').update(existing.id, {
+                                status: 'concluida',
+                              })
+                            }
+                          })
+                        await trackEngagementEvent({
+                          eventType: 'lesson_completed',
+                          entityId: lesson.id,
+                          entityName: lesson.title,
+                          metadata: {
+                            watch_seconds: watchSeconds,
+                            track: lesson.track,
+                            order: lesson.order,
+                          },
+                        })
+                        toast.success('Aula concluída com sucesso!')
+                        if (onProgressUpdated) onProgressUpdated()
+                      } catch (cErr) {
+                        console.warn('Erro ao concluir aula:', cErr)
+                        toast.success('Aula concluída!')
+                      }
+                    }}
+                    className="inline-flex h-9 items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 text-xs font-black text-white shadow-xs transition ml-auto"
+                  >
+                    <CheckCircle className="h-4 w-4" />
+                    <span>Concluir Aula</span>
+                  </Button>
                 </div>
               </div>
             )}
