@@ -59,6 +59,7 @@ import {
   ExternalLink,
   MessageSquare,
   Upload,
+  GraduationCap,
 } from 'lucide-react'
 import logoOficialMudarCurso from '@/assets/logo-m-mudarcurso-icone-roxo-2-5a6a9.png'
 
@@ -1587,6 +1588,106 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
 
               {/* Card Facebook Ads & Conversions API */}
               <FacebookAdsSettingsCard />
+
+              {/* Card Plataformas de Cursos (Externo) */}
+              <div className="rounded-xl border p-5 bg-card space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center font-bold text-sm">
+                      <GraduationCap className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold flex items-center gap-2">
+                        Plataformas de Cursos (Externo)
+                        <Badge variant="outline" className="text-[10px] bg-muted/50">
+                          Webhook Inbound / Outbound
+                        </Badge>
+                      </h4>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Integração configurável para sincronizar matrículas, conclusão de aulas e
+                        eventos com plataformas externas de LMS/membros.
+                      </p>
+                    </div>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="text-xs self-start sm:self-auto border-amber-300 text-amber-700 dark:text-amber-400 bg-amber-500/10"
+                  >
+                    Não configurado
+                  </Badge>
+                </div>
+
+                <div className="space-y-3 pt-2 border-t">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">
+                      URL de Webhook da Plataforma Externa
+                    </Label>
+                    <Input
+                      placeholder="https://sua-plataforma.com/api/webhooks/mudarcurso"
+                      value={config.external_lms_webhook || ''}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          external_lms_webhook: e.target.value,
+                        }))
+                      }
+                      className="text-xs font-mono"
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Insira a URL que receberá os payloads de progresso de alunos e emissão de
+                      certificados.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[11px] text-muted-foreground">
+                      Status da conexão:{' '}
+                      <strong className="font-semibold text-foreground">
+                        Aguardando preenchimento da URL
+                      </strong>
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="text-xs h-8"
+                      disabled={!config.external_lms_webhook?.trim()}
+                      onClick={async () => {
+                        if (!config.external_lms_webhook?.trim()) {
+                          toast.error('Informe a URL do webhook antes de testar a conexão.')
+                          return
+                        }
+                        try {
+                          toast.loading('Testando envio de ping para webhook externo...', {
+                            id: 'test-lms',
+                          })
+                          const res = await fetch(config.external_lms_webhook, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              event: 'ping_test',
+                              portal: 'MudarCurso',
+                              timestamp: new Date().toISOString(),
+                            }),
+                            mode: 'no-cors',
+                          })
+                          toast.success(
+                            'Disparo enviado! Verifique o log de recebimento na sua plataforma externa.',
+                            { id: 'test-lms' },
+                          )
+                        } catch (err: any) {
+                          toast.error(
+                            `Falha no teste de conexão: ${err?.message || 'Erro de rede ou CORS'}`,
+                            { id: 'test-lms' },
+                          )
+                        }
+                      }}
+                    >
+                      Testar Conexão
+                    </Button>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

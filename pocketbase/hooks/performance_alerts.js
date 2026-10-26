@@ -1,0 +1,621 @@
+/**
+ * Hook Servidor: Alertas de Desempenho e Guardião Operacional (PocketBase JSVM)
+ * FRENTE 4:
+ *   - Cron diário às 6h da manhã (0 6 * * *)
+ *   - Dispara alerta quando:
+ *       (a) meta do mês projetada ficar abaixo de 80% no dia 15 ou 70% no dia 20 (meta_risco)
+ *       (b) taxa de evasão 30d subir mais de 5 p.p. vs. mês anterior (evasao_alta)
+ *       (c) leads sem primeiro contato por mais de 24h (lead_sem_contato_24h)
+ *       (d) aluno marcado em risco no relatório de evasão (aluno_em_risco)
+ *   - Evita duplicar alertas no mesmo dia através de deduplication_key
+ *   - Canal: Portal + WhatsApp da Donna (via dispatcher/Suri existente com comms_whatsapp_enabled)
+ *   - Rotas HTTP para o painel Admin:
+ *       - POST /backend/v1/performance-alerts/check (executar checagem manual ou teste de tipo)
+ *       - GET /backend/v1/performance-alerts/toggles (obter toggles de configuração dos alertas)
+ *       - POST /backend/v1/performance-alerts/toggles (salvar toggles de configuração)
+ *
+ * Regras estritas PocketBase v0.23 JSVM:
+ *   - Zero funções top-level chamadas em callbacks (todas inline ou dentro do handler)
+ *   - Usar e.requestInfo().body ou e.bindBody(struct) ao invés de $apis.requestInfo(e)
+ *   - Sem $apis.activityLogger
+ */
+
+// -----------------------------------------------------------------------------
+// 1. Cron diário às 6h da manhã
+// -----------------------------------------------------------------------------
+cronAdd('performance-alerts-daily-check', '0 6 * * *', () => {
+  try {
+    function getAdminUsers() {
+      try {
+        return $app.findRecordsByFilter('users', 'role = "admin_master"', '-created', 20, 0)
+      } catch (_) {
+        return []
+      }
+    }
+
+    function isDedupTriggeredToday(dedupKey) {
+      if (!dedupKey) return false
+      try {
+        const records = $app.findRecordsByFilter(
+          'performance_alerts',
+          'deduplication_key = "' + dedupKey + '"',
+          '-created',
+          1,
+          0,
+        )
+        return records && records.length > 0
+      } catch (_) {
+        return false
+      }
+    }
+
+    function recordAlertAndNotify(alertData) {
+      try {
+        const dedupKey = alertData.deduplication_key || ''
+        if (dedupKey && isDedupTriggeredToday(dedupKey)) {
+          return null
+        }
+
+        const col = $app.findCollectionByNameOrId('performance_alerts')
+        if (!col) return null
+
+        const rec = new Record(col)
+        rec.set('alert_type', alertData.alert_type)
+        rec.set('title', alertData.title)
+        rec.set('message', alertData.message)
+        rec.set('severity', alertData.severity || 'warning')
+        rec.set('status', 'disparado')
+        rec.set('channel', alertData.channel || 'portal_whatsapp')
+        rec.set('deduplication_key', dedupKey)
+        if (alertData.metadata) rec.set('metadata', alertData.metadata)
+        rec.set('triggered_at', new Date().toISOString())
+        $app.save(rec)
+
+        // Notificar Admin Masters no Portal e via WhatsApp Donna
+        const admins = getAdminUsers()
+        for (const admin of admins) {
+          const adminId = admin.id
+          try {
+            const notifCol = $app.findCollectionByNameOrId('notifications')
+            if (notifCol && adminId) {
+              const notif = new Record(notifCol)
+              notif.set('user', adminId)
+              notif.set('title', '🚨 ' + alertData.title)
+              notif.set('body', alertData.message)
+              notif.set('read', false)
+              $app.save(notif)
+            }
+          } catch (_) {}
+        }
+
+        // Enviar via WhatsApp da Donna caso gate esteja habilitado
+        try {
+          const gateRec = $app.findFirstRecordByData(
+            'app_settings',
+            'key',
+            'comms_whatsapp_enabled',
+          )
+          const isGateActive = gateRec && gateRec.getBool('value_bool')
+
+          const integrationRec = $app.findFirstRecordByData(
+            'integrations_settings',
+            'provider',
+            'suri_ai',
+          )
+          let customWebhookUrl = ''
+          if (integrationRec && integrationRec.getString('extra_config')) {
+            try {
+              const cfg = JSON.parse(integrationRec.getString('extra_config'))
+              customWebhookUrl = cfg.custom_webhook_url || ''
+            } catch (_) {}
+          }
+
+          if (isGateActive && customWebhookUrl) {
+            $http.send({
+              url: customWebhookUrl,
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                event: 'performance_alert',
+                alert_type: alertData.alert_type,
+                title: alertData.title,
+                message: alertData.message,
+                severity: alertData.severity,
+                donna_number: '5569992680811',
+                timestamp: new Date().toISOString(),
+              }),
+              timeout: 10,
+            })
+          }
+        } catch (waErr) {
+          console.warn('[performance_alerts] Erro ao disparar webhook Donna/WhatsApp:', waErr)
+        }
+
+        return rec
+      } catch (err) {
+        console.error('[performance_alerts] Erro ao gravar alerta:', err)
+        return null
+      }
+    }
+
+    const todayDate = new Date()
+    const todayStr = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`
+    const currentMonthKey = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}`
+    const dayOfMonth = todayDate.getDate()
+
+    // Ler toggles de configuração
+    let toggles = {
+      meta_risco: true,
+      evasao_alta: true,
+      lead_sem_contato_24h: true,
+      aluno_em_risco: true,
+    }
+    try {
+      const toggleRec = $app.findFirstRecordByData(
+        'app_settings',
+        'key',
+        'performance_alerts_config',
+      )
+      if (toggleRec && toggleRec.getString('value_text')) {
+        toggles = { ...toggles, ...JSON.parse(toggleRec.getString('value_text')) }
+      }
+    } catch (_) {}
+
+    // (a) META DO MÊS PROJETADA ABAIXO DO ALVO
+    if (toggles.meta_risco && dayOfMonth >= 15) {
+      try {
+        const goalRecords = $app.findRecordsByFilter(
+          'sales_goals',
+          'period_key = "' + currentMonthKey + '"',
+          '-created',
+          1,
+          0,
+        )
+        if (goalRecords && goalRecords.length > 0) {
+          const goal = goalRecords[0]
+          const targetRevenue = goal.getFloat('target_revenue') || 0
+
+          if (targetRevenue > 0) {
+            // Calcular receita confirmada até agora neste mês
+            const firstDayMonthIso = new Date(
+              todayDate.getFullYear(),
+              todayDate.getMonth(),
+              1,
+            ).toISOString()
+            const payments = $app.findRecordsByFilter(
+              'course_payments',
+              'created >= "' + firstDayMonthIso + '" && (status = "confirmed" || status = "paid")',
+              '-created',
+              500,
+              0,
+            )
+            let currRevenue = 0
+            for (const p of payments) {
+              currRevenue += p.getFloat('amount') || 0
+            }
+
+            const daysInMonth = new Date(
+              todayDate.getFullYear(),
+              todayDate.getMonth() + 1,
+              0,
+            ).getDate()
+            const daysPassed = Math.max(1, dayOfMonth)
+            const dailyRate = currRevenue / daysPassed
+            const projectedRevenue = dailyRate * daysInMonth
+            const projectedRatio = projectedRevenue / targetRevenue
+
+            let shouldAlert = false
+            let reason = ''
+            if (dayOfMonth >= 20 && projectedRatio < 0.7) {
+              shouldAlert = true
+              reason =
+                'Projeção de receita do mês está em ' +
+                Math.round(projectedRatio * 100) +
+                '% (< 70% no dia ' +
+                dayOfMonth +
+                ').'
+            } else if (dayOfMonth >= 15 && dayOfMonth < 20 && projectedRatio < 0.8) {
+              shouldAlert = true
+              reason =
+                'Projeção de receita do mês está em ' +
+                Math.round(projectedRatio * 100) +
+                '% (< 80% no dia ' +
+                dayOfMonth +
+                ').'
+            }
+
+            if (shouldAlert) {
+              recordAlertAndNotify({
+                alert_type: 'meta_risco',
+                title: 'Meta Mensal em Risco de Desvio',
+                message:
+                  reason +
+                  ' Meta: R$ ' +
+                  targetRevenue.toFixed(2) +
+                  ' | Realizado até hoje: R$ ' +
+                  currRevenue.toFixed(2) +
+                  '.',
+                severity: 'critical',
+                deduplication_key: 'meta_risco_' + currentMonthKey + '_' + todayStr,
+                metadata: {
+                  targetRevenue,
+                  currRevenue,
+                  projectedRevenue,
+                  projectedRatio,
+                  dayOfMonth,
+                },
+              })
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[performance_alerts] Falha ao verificar meta do mês:', err)
+      }
+    }
+
+    // (b) TAXA DE EVASÃO 30D SUBIU MAIS DE 5 P.P. VS. MÊS ANTERIOR
+    if (toggles.evasao_alta) {
+      try {
+        const nowMs = todayDate.getTime()
+        const thirtyDaysAgoIso = new Date(nowMs - 30 * 24 * 60 * 60 * 1000).toISOString()
+        const sixtyDaysAgoIso = new Date(nowMs - 60 * 24 * 60 * 60 * 1000).toISOString()
+
+        const users = $app.findRecordsByFilter('users', 'disabled = false', '-created', 1000, 0)
+        let totalCurrentBase = 0
+        let currentInactive30d = 0
+        let totalPreviousBase = 0
+        let previousInactive30d = 0
+
+        for (const u of users) {
+          const uCreated = u.getString('created')
+          const uLastSeen = u.getString('last_seen_at') || u.getString('updated') || uCreated
+
+          // Base atual: alunos cadastrados há mais de 30 dias
+          if (uCreated <= thirtyDaysAgoIso) {
+            totalCurrentBase++
+            if (uLastSeen < thirtyDaysAgoIso) {
+              currentInactive30d++
+            }
+          }
+
+          // Base anterior: alunos cadastrados há mais de 60 dias analisados na janela 30-60d
+          if (uCreated <= sixtyDaysAgoIso) {
+            totalPreviousBase++
+            if (uLastSeen < sixtyDaysAgoIso) {
+              previousInactive30d++
+            }
+          }
+        }
+
+        const currRate = totalCurrentBase > 0 ? (currentInactive30d / totalCurrentBase) * 100 : 0
+        const prevRate = totalPreviousBase > 0 ? (previousInactive30d / totalPreviousBase) * 100 : 0
+        const deltaPp = currRate - prevRate
+
+        if (deltaPp >= 5) {
+          recordAlertAndNotify({
+            alert_type: 'evasao_alta',
+            title: 'Alerta de Aumento Crítico na Taxa de Evasão 30d',
+            message:
+              'A taxa de alunos evadidos (30+ dias sem acesso) subiu ' +
+              deltaPp.toFixed(1) +
+              ' p.p. em relação ao período anterior (atual: ' +
+              currRate.toFixed(1) +
+              '%, anterior: ' +
+              prevRate.toFixed(1) +
+              '%).',
+            severity: 'critical',
+            deduplication_key: 'evasao_alta_' + todayStr,
+            metadata: {
+              currRate,
+              prevRate,
+              deltaPp,
+              currentInactive30d,
+              totalCurrentBase,
+            },
+          })
+        }
+      } catch (err) {
+        console.warn('[performance_alerts] Falha ao verificar evasão:', err)
+      }
+    }
+
+    // (c) LEADS SEM PRIMEIRO CONTATO POR MAIS DE 24H
+    if (toggles.lead_sem_contato_24h) {
+      try {
+        const twentyFourHoursAgoIso = new Date(
+          todayDate.getTime() - 24 * 60 * 60 * 1000,
+        ).toISOString()
+        const uncontactedLeads = $app.findRecordsByFilter(
+          'crm_leads',
+          'status = "novo" && created <= "' + twentyFourHoursAgoIso + '"',
+          '-created',
+          50,
+          0,
+        )
+
+        if (uncontactedLeads && uncontactedLeads.length > 0) {
+          recordAlertAndNotify({
+            alert_type: 'lead_sem_contato_24h',
+            title: 'Leads no CRM Sem Primeiro Contato há +24h',
+            message:
+              'Existem ' +
+              uncontactedLeads.length +
+              ' lead(s) com status "novo" aguardando primeiro contato comercial há mais de 24 horas.',
+            severity: 'warning',
+            deduplication_key: 'leads_uncontacted_' + todayStr,
+            metadata: {
+              count: uncontactedLeads.length,
+              sample_names: uncontactedLeads.slice(0, 3).map((l) => l.getString('nome')),
+            },
+          })
+        }
+      } catch (err) {
+        console.warn('[performance_alerts] Falha ao checar leads sem contato:', err)
+      }
+    }
+
+    // (d) ALUNO MARCADO EM RISCO NO RELATÓRIO DE EVASÃO
+    if (toggles.aluno_em_risco) {
+      try {
+        const fourteenDaysAgoIso = new Date(
+          todayDate.getTime() - 14 * 24 * 60 * 60 * 1000,
+        ).toISOString()
+        const twentyNineDaysAgoIso = new Date(
+          todayDate.getTime() - 29 * 24 * 60 * 60 * 1000,
+        ).toISOString()
+
+        const usersAtRisk = $app.findRecordsByFilter(
+          'users',
+          'disabled = false && role != "admin_master"',
+          '-created',
+          300,
+          0,
+        )
+
+        let atRiskCount = 0
+        const sampleAtRisk = []
+        for (const u of usersAtRisk) {
+          const uLastSeen =
+            u.getString('last_seen_at') || u.getString('updated') || u.getString('created')
+          if (uLastSeen <= fourteenDaysAgoIso && uLastSeen >= twentyNineDaysAgoIso) {
+            atRiskCount++
+            if (sampleAtRisk.length < 3) {
+              sampleAtRisk.push(u.getString('name') || u.getString('email'))
+            }
+          }
+        }
+
+        if (atRiskCount > 0) {
+          recordAlertAndNotify({
+            alert_type: 'aluno_em_risco',
+            title: 'Alunos Identificados Em Risco de Abandono (14-29d)',
+            message:
+              atRiskCount +
+              ' aluno(s) estão entre 14 e 29 dias sem acessar a plataforma. Recomenda-se acionamento imediato via WhatsApp/Donna.',
+            severity: 'warning',
+            deduplication_key: 'alunos_em_risco_' + todayStr,
+            metadata: {
+              count: atRiskCount,
+              sample: sampleAtRisk,
+            },
+          })
+        }
+      } catch (err) {
+        console.warn('[performance_alerts] Falha ao checar alunos em risco:', err)
+      }
+    }
+  } catch (outerErr) {
+    console.error('[performance_alerts] Erro no job diário de alertas de desempenho:', outerErr)
+  }
+})
+
+// -----------------------------------------------------------------------------
+// 2. Rota POST /backend/v1/performance-alerts/check (disparo manual / teste)
+// -----------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/performance-alerts/check', (e) => {
+  function getAdminUsers() {
+    try {
+      return $app.findRecordsByFilter('users', 'role = "admin_master"', '-created', 20, 0)
+    } catch (_) {
+      return []
+    }
+  }
+
+  try {
+    const reqInfo = e.requestInfo()
+    const data = reqInfo && reqInfo.body ? reqInfo.body : {}
+    const testType = data.test_type || ''
+    const forceTest = !!data.force_test
+
+    const todayDate = new Date()
+    const todayStr = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`
+    const testDedupSuffix = forceTest ? '_test_' + Date.now() : '_' + todayStr
+
+    let title = ''
+    let message = ''
+    let severity = 'warning'
+    let alertType = testType || 'custom'
+
+    if (testType === 'meta_risco') {
+      alertType = 'meta_risco'
+      title = 'Alerta de Teste: Meta Mensal em Risco'
+      message = 'Disparo de validação: Projeção de receita do mês abaixo de 80% no dia corrente.'
+      severity = 'critical'
+    } else if (testType === 'evasao_alta') {
+      alertType = 'evasao_alta'
+      title = 'Alerta de Teste: Taxa de Evasão Alta'
+      message = 'Disparo de validação: Taxa de evasão 30d registrou aumento superior a 5 p.p.'
+      severity = 'critical'
+    } else if (testType === 'lead_sem_contato_24h') {
+      alertType = 'lead_sem_contato_24h'
+      title = 'Alerta de Teste: Leads sem Contato 24h'
+      message = 'Disparo de validação: Há leads comerciais aguardando resposta da equipe comercial.'
+      severity = 'warning'
+    } else if (testType === 'aluno_em_risco') {
+      alertType = 'aluno_em_risco'
+      title = 'Alerta de Teste: Aluno em Risco de Evasão'
+      message =
+        'Disparo de validação: Aluno identificado com mais de 14 dias sem acesso à plataforma.'
+      severity = 'warning'
+    } else {
+      title = data.title || 'Alerta Operacional do Portal'
+      message = data.message || 'Verificação de desempenho realizada com sucesso.'
+      severity = data.severity || 'info'
+    }
+
+    const col = $app.findCollectionByNameOrId('performance_alerts')
+    if (!col) {
+      return e.json(500, { success: false, error: 'Coleção performance_alerts não encontrada' })
+    }
+
+    const rec = new Record(col)
+    rec.set('alert_type', alertType)
+    rec.set('title', title)
+    rec.set('message', message)
+    rec.set('severity', severity)
+    rec.set('status', 'disparado')
+    rec.set('channel', 'portal_whatsapp')
+    rec.set('deduplication_key', alertType + testDedupSuffix)
+    rec.set('metadata', {
+      manual_trigger: true,
+      test: forceTest,
+      timestamp: new Date().toISOString(),
+    })
+    rec.set('triggered_at', new Date().toISOString())
+    $app.save(rec)
+
+    // Grava notificação in-app para Admin Masters
+    const admins = getAdminUsers()
+    for (const admin of admins) {
+      try {
+        const notifCol = $app.findCollectionByNameOrId('notifications')
+        if (notifCol && admin.id) {
+          const notif = new Record(notifCol)
+          notif.set('user', admin.id)
+          notif.set('title', '🚨 ' + title)
+          notif.set('body', message)
+          notif.set('read', false)
+          $app.save(notif)
+        }
+      } catch (_) {}
+    }
+
+    // Envia via webhook se configurado
+    let waStatus = 'skipped'
+    try {
+      const gateRec = $app.findFirstRecordByData('app_settings', 'key', 'comms_whatsapp_enabled')
+      const isGateActive = gateRec && gateRec.getBool('value_bool')
+
+      const integrationRec = $app.findFirstRecordByData(
+        'integrations_settings',
+        'provider',
+        'suri_ai',
+      )
+      let customWebhookUrl = ''
+      if (integrationRec && integrationRec.getString('extra_config')) {
+        const cfg = JSON.parse(integrationRec.getString('extra_config'))
+        customWebhookUrl = cfg.custom_webhook_url || ''
+      }
+
+      if (isGateActive && customWebhookUrl) {
+        const res = $http.send({
+          url: customWebhookUrl,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: 'performance_alert_test',
+            alert_type: alertType,
+            title: title,
+            message: message,
+            severity: severity,
+            donna_number: '5569992680811',
+            timestamp: new Date().toISOString(),
+          }),
+          timeout: 10,
+        })
+        waStatus =
+          res.statusCode >= 200 && res.statusCode < 400 ? 'sent' : 'error_' + res.statusCode
+      }
+    } catch (err) {
+      waStatus = 'error: ' + String(err)
+    }
+
+    return e.json(200, {
+      success: true,
+      alert_id: rec.id,
+      alert_type: alertType,
+      title: title,
+      whatsapp_status: waStatus,
+    })
+  } catch (err) {
+    console.error('[performance_alerts] Erro no endpoint check:', err)
+    return e.json(500, { success: false, error: String(err) })
+  }
+})
+
+// -----------------------------------------------------------------------------
+// 3. Rota GET /backend/v1/performance-alerts/toggles
+// -----------------------------------------------------------------------------
+routerAdd('GET', '/backend/v1/performance-alerts/toggles', (e) => {
+  try {
+    const defaultToggles = {
+      meta_risco: true,
+      evasao_alta: true,
+      lead_sem_contato_24h: true,
+      aluno_em_risco: true,
+    }
+
+    let toggles = { ...defaultToggles }
+    try {
+      const rec = $app.findFirstRecordByData('app_settings', 'key', 'performance_alerts_config')
+      if (rec && rec.getString('value_text')) {
+        toggles = { ...defaultToggles, ...JSON.parse(rec.getString('value_text')) }
+      }
+    } catch (_) {}
+
+    return e.json(200, { success: true, toggles })
+  } catch (err) {
+    return e.json(500, { success: false, error: String(err) })
+  }
+})
+
+// -----------------------------------------------------------------------------
+// 4. Rota POST /backend/v1/performance-alerts/toggles
+// -----------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/performance-alerts/toggles', (e) => {
+  try {
+    const reqInfo = e.requestInfo()
+    const body = reqInfo && reqInfo.body ? reqInfo.body : {}
+    const toggles = {
+      meta_risco: body.meta_risco !== false,
+      evasao_alta: body.evasao_alta !== false,
+      lead_sem_contato_24h: body.lead_sem_contato_24h !== false,
+      aluno_em_risco: body.aluno_em_risco !== false,
+    }
+
+    let rec = null
+    try {
+      rec = $app.findFirstRecordByData('app_settings', 'key', 'performance_alerts_config')
+    } catch (_) {}
+
+    if (rec) {
+      rec.set('value_text', JSON.stringify(toggles))
+      rec.set('value_bool', true)
+      $app.save(rec)
+    } else {
+      const col = $app.findCollectionByNameOrId('app_settings')
+      if (col) {
+        const newRec = new Record(col)
+        newRec.set('key', 'performance_alerts_config')
+        newRec.set('value_text', JSON.stringify(toggles))
+        newRec.set('value_bool', true)
+        newRec.set('description', 'Toggles de ativação de alertas operacionais de desempenho')
+        $app.save(newRec)
+      }
+    }
+
+    return e.json(200, { success: true, toggles })
+  } catch (err) {
+    return e.json(500, { success: false, error: String(err) })
+  }
+})

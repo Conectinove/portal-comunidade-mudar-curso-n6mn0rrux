@@ -85,6 +85,9 @@ import { AdminChatbotReportTab } from '@/components/admin/AdminChatbotReportTab'
 import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
 import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
 import { AdminUnifiedDashboardTab } from '@/components/admin/AdminUnifiedDashboardTab'
+import { AdminEvasaoReportTab } from '@/components/admin/AdminEvasaoReportTab'
+import { AdminSalesGoalsTab } from '@/components/admin/AdminSalesGoalsTab'
+import { AdminPerformanceAlertsSection } from '@/components/admin/AdminPerformanceAlertsSection'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
 import { RoleBadge } from '@/components/common/RoleBadge'
@@ -1217,6 +1220,25 @@ export default function Admin() {
             <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
             Alunos Ativos
           </TabsTrigger>
+          {isAdmin && (
+            <TabsTrigger
+              value="evasao-report"
+              className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-rose-600/20 via-pink-600/15 to-violet-600/15 text-rose-800 dark:text-rose-300 data-[state=active]:from-rose-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+            >
+              <TrendingDown className="h-3.5 w-3.5 text-rose-600" />
+              Relatório de Evasão
+              <Badge className="bg-rose-500 text-white font-black text-[9px] px-1 py-0 uppercase">
+                Master
+              </Badge>
+            </TabsTrigger>
+          )}
+          <TabsTrigger
+            value="metas-vendas"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-emerald-600/15 via-teal-600/15 to-purple-600/15 text-emerald-800 dark:text-emerald-300 data-[state=active]:from-emerald-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
+          >
+            <Target className="h-3.5 w-3.5 text-emerald-600" />
+            Metas de Vendas
+          </TabsTrigger>
           <TabsTrigger
             value="cohort-report"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/20 via-purple-600/20 to-indigo-600/20 text-violet-800 dark:text-violet-200 data-[state=active]:from-violet-700 data-[state=active]:to-indigo-700 data-[state=active]:text-white shadow-xs"
@@ -1391,9 +1413,24 @@ export default function Admin() {
           <CrmIntegrationCard />
         </TabsContent>
 
-        {/* TAB: NOTIFICAÇÕES MULTICANAL (FRENTE 2) */}
-        <TabsContent value="notificacoes" className="space-y-4">
-          <AdminNotificationsTab />
+        {/* TAB: NOTIFICAÇÕES MULTICANAL & ALERTAS DE DESEMPENHO */}
+        <TabsContent value="notificacoes" className="space-y-6">
+          <AdminPerformanceAlertsSection />
+          <div className="pt-6 border-t">
+            <AdminNotificationsTab />
+          </div>
+        </TabsContent>
+
+        {/* TAB: RELATÓRIO DE EVASÃO DE ALUNOS (EXCLUSIVO ADMIN MASTER) */}
+        {isAdmin && (
+          <TabsContent value="evasao-report" className="space-y-4">
+            <AdminEvasaoReportTab userRole={user?.role} />
+          </TabsContent>
+        )}
+
+        {/* TAB: METAS DE VENDAS & FATURAMENTO */}
+        <TabsContent value="metas-vendas" className="space-y-4">
+          <AdminSalesGoalsTab userRole={user?.role} />
         </TabsContent>
 
         {/* TAB: MÉTRICAS DE ENGAJAMENTO (FRENTE 1) */}

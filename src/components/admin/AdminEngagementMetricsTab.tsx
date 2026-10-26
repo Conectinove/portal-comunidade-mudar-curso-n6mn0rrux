@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import pb from '@/lib/pocketbase/client'
 import { toast } from 'sonner'
+import { getUnifiedCoursePlatformData } from '@/services/coursePlatformService'
 
 export function AdminEngagementMetricsTab() {
   const [periodDays, setPeriodDays] = useState<7 | 30>(30)
@@ -38,21 +39,21 @@ export function AdminEngagementMetricsTab() {
   const loadAllData = async () => {
     setLoading(true)
     try {
-      const [usersRes, postsRes, commentsRes, likesRes, progressRes, eventsRes] =
-        await Promise.allSettled([
-          pb.collection('users').getFullList({ sort: '-created', requestKey: null }),
-          pb.collection('posts').getFullList({ sort: '-created', requestKey: null }),
-          pb.collection('post_comments').getFullList({ sort: '-created', requestKey: null }),
-          pb.collection('post_likes').getFullList({ sort: '-created', requestKey: null }),
-          pb.collection('lesson_progress').getFullList({ sort: '-created', requestKey: null }),
-          pb.collection('engagement_events').getFullList({ sort: '-created', requestKey: null }),
-        ])
+      const [platformData, postsRes, commentsRes, likesRes, eventsRes] = await Promise.allSettled([
+        getUnifiedCoursePlatformData(),
+        pb.collection('posts').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('post_comments').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('post_likes').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('engagement_events').getFullList({ sort: '-created', requestKey: null }),
+      ])
 
-      if (usersRes.status === 'fulfilled') setUsers(usersRes.value as any[])
+      if (platformData.status === 'fulfilled') {
+        setUsers(platformData.value.users)
+        setLessonProgress(platformData.value.lessonProgress)
+      }
       if (postsRes.status === 'fulfilled') setPosts(postsRes.value as any[])
       if (commentsRes.status === 'fulfilled') setComments(commentsRes.value as any[])
       if (likesRes.status === 'fulfilled') setLikes(likesRes.value as any[])
-      if (progressRes.status === 'fulfilled') setLessonProgress(progressRes.value as any[])
       if (eventsRes.status === 'fulfilled') setEngagementEvents(eventsRes.value as any[])
     } catch (err) {
       console.warn('Erro ao carregar dados de engajamento:', err)

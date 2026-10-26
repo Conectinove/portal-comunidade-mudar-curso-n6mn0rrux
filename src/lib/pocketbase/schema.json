@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T17:49:22.204Z",
+  "generatedAt": "2026-10-26T18:14:29.909Z",
   "collections": [
     {
       "name": "users",
@@ -15878,6 +15878,189 @@
       "indexes": [
         "CREATE INDEX idx_push_sub_user ON push_subscriptions (user)",
         "CREATE INDEX idx_push_sub_endpoint ON push_subscriptions (endpoint)"
+      ]
+    },
+    {
+      "name": "sales_goals",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin_master'"
+      },
+      "fields": [
+        {
+          "name": "period_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["month", "week", "quarter"]
+        },
+        {
+          "name": "period_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "target_revenue",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "achieved_revenue",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_enrollments",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "achieved_enrollments",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "owner",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["active", "achieved", "exceeded", "missed", "closed"]
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_sales_goals_period ON sales_goals (period_type, period_key)",
+        "CREATE INDEX idx_sales_goals_status ON sales_goals (status)"
+      ]
+    },
+    {
+      "name": "performance_alerts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin_master'"
+      },
+      "fields": [
+        {
+          "name": "alert_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "meta_risco",
+            "evasao_alta",
+            "lead_sem_contato_24h",
+            "aluno_em_risco",
+            "custom"
+          ]
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "severity",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["info", "warning", "critical"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["disparado", "pendente", "resolvido", "ignorado"]
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "deduplication_key",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "triggered_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_performance_alerts_dedup ON performance_alerts (deduplication_key)",
+        "CREATE INDEX idx_performance_alerts_type ON performance_alerts (alert_type)",
+        "CREATE INDEX idx_performance_alerts_created ON performance_alerts (created DESC)"
       ]
     }
   ]
