@@ -208,10 +208,40 @@ export async function updateLeadScoreRecord(
   newTier: LeadScoreTier,
 ): Promise<void> {
   try {
-    await pb.collection(collection).update(leadId, {
+    const updatedRec = await pb.collection(collection).update(leadId, {
       score: newScore,
       score_tier: newTier,
     })
+
+    // Disparar sincronização automática com CRM externo se qualificado ou criado
+    try {
+      const baseUrl = import.meta.env.VITE_POCKETBASE_URL || ''
+      if (baseUrl) {
+        const isQualified = newScore >= 70
+        await fetch(`${baseUrl}/backend/v1/crm/dispatch`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event_type: isQualified ? 'lead_qualificado' : 'lead_novo',
+            payload: {
+              id: leadId,
+              nome: (updatedRec as any).nome || '',
+              email: (updatedRec as any).email || '',
+              whatsapp: (updatedRec as any).whatsapp || '',
+              score: newScore,
+              score_tier: newTier,
+              curso_interesse: (updatedRec as any).material_interesse || '',
+              origem: (updatedRec as any).origem || '',
+              utm_source: (updatedRec as any).utm_source || '',
+              utm_medium: (updatedRec as any).utm_medium || '',
+              utm_campaign: (updatedRec as any).utm_campaign || '',
+            },
+          }),
+        }).catch((e) => console.warn('[leadScoringService] Aviso CRM dispatch:', e))
+      }
+    } catch {
+      /* intentionally ignored */
+    }
   } catch (err) {
     console.warn(`[leadScoringService] Erro ao persistir score em ${collection}:`, err)
   }

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T00:05:18.346Z",
+  "generatedAt": "2026-10-26T00:21:05.199Z",
   "collections": [
     {
       "name": "users",
@@ -14565,6 +14565,290 @@
         "CREATE INDEX idx_awc_phone ON assistente_whatsapp_chats (phone)",
         "CREATE INDEX idx_awc_updated ON assistente_whatsapp_chats (updated DESC)"
       ]
+    },
+    {
+      "name": "crm_integrations",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "create": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "endpoint_url",
+          "type": "url",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "api_key_hint",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "auth_header_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "auth_header_prefix",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "events_enabled",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "mask_phone",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_sync_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_sync_status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_sync_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "success_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "error_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_payload_sample",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "gamification_events",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "view": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "aula_assistida",
+            "simulado_concluido",
+            "ofensiva_dia",
+            "quiz_perfeito",
+            "curso_concluido",
+            "avaliacao_enviada",
+            "post_publicado",
+            "comentario",
+            "login_dia"
+          ]
+        },
+        {
+          "name": "pontos",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "dedup_key",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "chatbot_logs",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "view": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "create": "",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
+        "delete": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
+      },
+      "fields": [
+        {
+          "name": "canal",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["web", "whatsapp"]
+        },
+        {
+          "name": "session_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sender_phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pergunta",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "resposta",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "categoria",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["cursos", "precos", "planner", "certificado", "suporte", "duvida_geral"]
+        },
+        {
+          "name": "tempo_resposta_ms",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tokens_estimados",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resolvido",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "encaminhado_humano",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
     }
   ]
 }

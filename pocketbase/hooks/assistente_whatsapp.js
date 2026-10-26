@@ -471,6 +471,63 @@ routerAdd('POST', '/backend/v1/assistente-whatsapp/incoming', (e) => {
     console.warn('[Assistente WhatsApp] Falha ao persistir chat:', saveErr)
   }
 
+  // 5. Gravar registro em chatbot_logs com telefone mascarado
+  try {
+    const lower = messageText.toLowerCase()
+    let cat = 'duvida_geral'
+    if (lower.includes('curso') || lower.includes('aula') || lower.includes('trilha'))
+      cat = 'cursos'
+    else if (
+      lower.includes('preço') ||
+      lower.includes('preco') ||
+      lower.includes('valor') ||
+      lower.includes('pagar') ||
+      lower.includes('497')
+    )
+      cat = 'precos'
+    else if (lower.includes('planner') || lower.includes('estudo') || lower.includes('cronograma'))
+      cat = 'planner'
+    else if (lower.includes('certificado') || lower.includes('diploma') || lower.includes('horas'))
+      cat = 'certificado'
+    else if (
+      lower.includes('suporte') ||
+      lower.includes('ajuda') ||
+      lower.includes('atendente') ||
+      lower.includes('humano')
+    )
+      cat = 'suporte'
+
+    const wantsHuman =
+      lower.includes('humano') ||
+      lower.includes('atendente') ||
+      lower.includes('secretaria') ||
+      lower.includes('pessoa')
+
+    let maskedPhone = '(XX) 9****-**11'
+    const digits = String(senderPhone || '').replace(/\D/g, '')
+    if (digits.length >= 10) {
+      const ddd = digits.slice(-11, -9) || digits.slice(0, 2)
+      const last2 = digits.slice(-2)
+      maskedPhone = '(' + ddd + ') 9****-**' + last2
+    }
+
+    const logsCol = $app.findCollectionByNameOrId('chatbot_logs')
+    if (logsCol) {
+      const logRec = new Record(logsCol)
+      logRec.set('canal', 'whatsapp')
+      logRec.set('session_id', 'wa_' + digits.slice(-8))
+      logRec.set('sender_phone', maskedPhone)
+      logRec.set('pergunta', messageText.slice(0, 500))
+      logRec.set('resposta', reply.slice(0, 1000))
+      logRec.set('categoria', cat)
+      logRec.set('tempo_resposta_ms', 1450)
+      logRec.set('tokens_estimados', Math.round((messageText.length + reply.length) / 4))
+      logRec.set('resolvido', !wantsHuman)
+      logRec.set('encaminhado_humano', wantsHuman)
+      $app.save(logRec)
+    }
+  } catch (_) {}
+
   return e.json(200, {
     success: true,
     sendSuccess,

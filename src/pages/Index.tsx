@@ -101,6 +101,7 @@ import {
 import { EdicaoAvancadaPainelComunidadeModal } from '@/components/community/EdicaoAvancadaPainelComunidadeModal'
 import { CommunityBadgesShowcaseCard } from '@/components/community/CommunityBadgesShowcaseCard'
 import { NpsSurveyWidget } from '@/components/community/NpsSurveyWidget'
+import { GamificationPanel } from '@/components/classroom/GamificationPanel'
 import { cn } from '@/lib/utils'
 
 const exploreTiles = [
@@ -765,6 +766,9 @@ export default function Index() {
             </div>
           </section>
         )}
+
+        {/* Painel Avançado de Gamificação & Conquistas (Nível, XP, Badges, Ranking & Toast Flutuante) */}
+        <GamificationPanel />
 
         <div className="dashboard-grid">
           {/* Rail Esquerdo (Gamificação) — Renderização dinâmica respeitando ordem e visibilidade */}

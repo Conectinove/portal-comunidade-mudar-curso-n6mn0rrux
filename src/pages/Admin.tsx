@@ -48,6 +48,7 @@ import {
   Star,
   Globe,
   TrendingUp,
+  Bot,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
@@ -73,6 +74,10 @@ import { CareerSeoSettings } from '@/components/admin/CareerSeoSettings'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { AdminSubscribersDashboard } from '@/components/admin/AdminSubscribersDashboard'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
+import { CrmIntegrationCard } from '@/components/admin/CrmIntegrationCard'
+import { AdminB2CFunnelTab } from '@/components/admin/AdminB2CFunnelTab'
+import { AdminGamificationTab } from '@/components/admin/AdminGamificationTab'
+import { AdminChatbotReportTab } from '@/components/admin/AdminChatbotReportTab'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
 import { RoleBadge } from '@/components/common/RoleBadge'
@@ -1132,7 +1137,28 @@ export default function Admin() {
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-emerald-600/15 to-violet-600/15 text-emerald-700 dark:text-emerald-300 data-[state=active]:from-emerald-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
           >
             <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
-            Funil de Vendas
+            Funil de Vendas (Posts)
+          </TabsTrigger>
+          <TabsTrigger
+            value="funil-b2c"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-pink-600/15 to-violet-600/15 text-pink-700 dark:text-pink-300 data-[state=active]:from-pink-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
+          >
+            <TrendingUp className="h-3.5 w-3.5 text-pink-500" />
+            Funil de Vendas B2C
+          </TabsTrigger>
+          <TabsTrigger
+            value="crm-integracoes"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/15 to-indigo-600/15 text-violet-700 dark:text-violet-300 data-[state=active]:from-violet-600 data-[state=active]:to-indigo-600 data-[state=active]:text-white shadow-xs"
+          >
+            <Globe className="h-3.5 w-3.5 text-violet-600" />
+            Integração CRM
+          </TabsTrigger>
+          <TabsTrigger
+            value="chatbot-analytics"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-indigo-600/15 to-purple-600/15 text-indigo-700 dark:text-indigo-300 data-[state=active]:from-indigo-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
+          >
+            <Bot className="h-3.5 w-3.5 text-indigo-600" />
+            Performance do Chatbot
           </TabsTrigger>
           <TabsTrigger
             value="alunos-ativos"
@@ -1273,6 +1299,24 @@ export default function Admin() {
         {/* TAB: FUNIL DE VENDAS DA CENTRAL & ASAAS */}
         <TabsContent value="funil-vendas" className="space-y-4">
           <AdminSalesFunnelTab />
+          <div className="mt-8 pt-8 border-t border-violet-100 dark:border-violet-900">
+            <CrmIntegrationCard />
+          </div>
+        </TabsContent>
+
+        {/* TAB: FUNIL DE VENDAS B2C DEDICADO */}
+        <TabsContent value="funil-b2c" className="space-y-4">
+          <AdminB2CFunnelTab />
+        </TabsContent>
+
+        {/* TAB: INTEGRAÇÃO CRM EXTERNO */}
+        <TabsContent value="crm-integracoes" className="space-y-4">
+          <CrmIntegrationCard />
+        </TabsContent>
+
+        {/* TAB: RELATÓRIO DE PERFORMANCE DO CHATBOT */}
+        <TabsContent value="chatbot-analytics" className="space-y-4">
+          <AdminChatbotReportTab />
         </TabsContent>
 
         {/* TAB: RELATÓRIO DE ALUNOS ATIVOS AVANÇADO (FRENTE 4) */}
@@ -1317,7 +1361,10 @@ export default function Admin() {
 
         {/* TAB: SISTEMA DE GAMIFICAÇÃO & XP */}
         <TabsContent value="gamificacao" className="space-y-4">
-          <AdminGamificacaoTab />
+          <AdminGamificationTab />
+          <div className="mt-8 pt-8 border-t border-violet-100 dark:border-violet-900">
+            <AdminGamificacaoTab />
+          </div>
         </TabsContent>
 
         {/* TAB: GERENCIAMENTO DE PERFIS E PAPÉIS */}
