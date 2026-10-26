@@ -46,7 +46,7 @@ import type { VideoTestimonialRecord } from '@/types/community'
 import { cn } from '@/lib/utils'
 
 const PRODUCTION_SERPRO_URL = 'https://portal-comunidade-mudar-curso-93990.goskip.app/curso/serpro'
-const OWNER_PHONE = '+556992686170'
+const OWNER_PHONE = '+556992680811'
 
 interface PromoCopy {
   id: string
@@ -94,7 +94,7 @@ O que você terá acesso imediato:
 ✅ Materiais de apoio mastigados e mapas mentais em PDF
 ✅ Simulados no padrão da banca com ranking de acertos
 ✅ Certificado oficial autenticado para prova de títulos
-✅ Acompanhamento no WhatsApp pela Donna Simpática (+55 69 9268-6170)
+✅ Acompanhamento no WhatsApp pela Donna Simpática (+55 69 99268-0811)
 
 🔥 CONDIÇÃO ESPECIAL DO LOTE 1:
 De R$ 597,00 por APENAS R$ 297,00 (à vista no Pix com liberação imediata ou em até 12x no cartão via Asaas).

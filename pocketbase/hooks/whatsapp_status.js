@@ -41,7 +41,7 @@ routerAdd(
       connected: isConnected,
       endpoint: endpoint ? endpoint.replace(/\/[^/]+$/, '/***') : '',
       profile_name: profileName || 'Donna Simpática',
-      sender_phone: senderPhone || '+556992686170',
+      sender_phone: senderPhone || '+556992680811',
       phone_number_id: phoneNumberId || '1238595032673922',
       bsuid: bsuid || 'BR.3315415158637582',
       contact_attribute: contactAttr || 'whatsapp_14798024855',

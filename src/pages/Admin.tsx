@@ -266,7 +266,7 @@ export default function Admin() {
   // WhatsApp / WATI
   const [whatsappStatus, setWhatsappStatus] = useState<WhatsAppStatusResponse | null>(null)
   const [loadingWhatsapp, setLoadingWhatsapp] = useState(false)
-  const [testPhone, setTestPhone] = useState('')
+  const [testPhone, setTestPhone] = useState('(69) 99268-0811')
   const [testMessage, setTestMessage] = useState('')
   const [sendingTestWa, setSendingTestWa] = useState(false)
   const [lastTestResult, setLastTestResult] = useState<{
@@ -2317,7 +2317,7 @@ export default function Admin() {
                   Número Remetente
                 </span>
                 <span className="text-sm font-black text-foreground font-mono">
-                  {whatsappStatus?.sender_phone || '+556992686170'}
+                  {whatsappStatus?.sender_phone || '+556992680811'}
                 </span>
               </div>
 
@@ -2366,7 +2366,7 @@ export default function Admin() {
                     type="tel"
                     value={testPhone}
                     onChange={(e) => setTestPhone(e.target.value)}
-                    placeholder="(69) 99268-6170"
+                    placeholder="(69) 99268-0811"
                     className="rounded-xl text-xs font-bold bg-white dark:bg-card"
                   />
                 </div>

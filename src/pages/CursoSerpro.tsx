@@ -113,7 +113,7 @@ const FAQS = [
   {
     question: 'Como funciona o suporte com a Donna Simpática pelo WhatsApp?',
     answer:
-      'Ao se matricular e autorizar o contato, a Donna Simpática (+556992686170) envia para você o aviso de confirmação da matrícula, seu código exclusivo e links diretos, além de lembretes pedagógicos e avisos de novas transmissões ao vivo da turma.',
+      'Ao se matricular e autorizar o contato, a Donna Simpática (+55 69 99268-0811) envia para você o aviso de confirmação da matrícula, seu código exclusivo e links diretos, além de lembretes pedagógicos e avisos de novas transmissões ao vivo da turma.',
   },
   {
     question: 'E se eu não gostar do curso? Existe garantia?',

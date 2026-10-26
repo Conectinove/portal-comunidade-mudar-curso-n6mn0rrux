@@ -467,7 +467,7 @@ export function generateMaterialHtml(
       </div>
 
       <div class="card-info">
-        <div>📱 <strong>WhatsApp:</strong> ${data.contactPhone || portalConfig.identity?.contactPhone || '(69) 99268-6170'}</div>
+        <div>📱 <strong>WhatsApp:</strong> ${data.contactPhone || portalConfig.identity?.contactPhone || '(69) 99268-0811'}</div>
         <div>✉️ <strong>E-mail:</strong> ${data.contactEmail || portalConfig.identity?.contactEmail || 'oi@mudarcurso.com.br'}</div>
         <div>🌐 <strong>Portal:</strong> ${portalConfig.identity?.portalName || 'mudarcurso.com.br'}</div>
       </div>
@@ -624,7 +624,7 @@ export function generateMaterialHtml(
       <div>
         <div style="font-size: 16px; font-weight: 900;">Informações & Secretaria</div>
         <div style="font-size: 12px; opacity: 0.8; margin-top: 2px;">
-          WhatsApp: ${data.contactPhone || portalConfig.identity?.contactPhone || '(69) 99268-6170'}
+          WhatsApp: ${data.contactPhone || portalConfig.identity?.contactPhone || '(69) 99268-0811'}
         </div>
       </div>
       <div style="font-size: 14px; font-weight: 800; background: ${accentColor}; padding: 10px 20px; border-radius: 10px;">
