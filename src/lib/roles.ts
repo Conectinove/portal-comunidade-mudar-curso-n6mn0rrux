@@ -185,6 +185,13 @@ export function isMasterAdmin(user: UserRecord | null | undefined): boolean {
   return normalizeUserRole(user.role) === 'admin_master'
 }
 
+/**
+ * Regra central para acesso a recursos de Edição Avançada (exclusivo para Admin Master)
+ */
+export function canAccessAdvancedEdition(user: UserRecord | null | undefined): boolean {
+  return isMasterAdmin(user)
+}
+
 export function getUserPermissions(user: UserRecord | null | undefined) {
   if (!user) {
     return {
