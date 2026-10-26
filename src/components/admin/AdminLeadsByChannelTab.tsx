@@ -31,6 +31,11 @@ import {
   fetchLeadsByChannelReport,
   type LeadsByChannelReport,
 } from '@/services/leadsByChannelService'
+import {
+  getScoreTierBadgeStyle,
+  notifyAdminMasterHotLead,
+  type LeadScoreTier,
+} from '@/services/leadScoringService'
 
 export function AdminLeadsByChannelTab() {
   const [loading, setLoading] = useState(true)
@@ -38,6 +43,7 @@ export function AdminLeadsByChannelTab() {
   const [report, setReport] = useState<LeadsByChannelReport | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [channelFilter, setChannelFilter] = useState('all')
+  const [scoreTierFilter, setScoreTierFilter] = useState('all')
 
   const loadData = async () => {
     setLoading(true)
@@ -71,10 +77,21 @@ export function AdminLeadsByChannelTab() {
         item.channelLabel.toLowerCase().includes(searchTerm.toLowerCase())
 
       const matchesChannel = channelFilter === 'all' || item.channel === channelFilter
+      const matchesScoreTier = scoreTierFilter === 'all' || item.scoreTier === scoreTierFilter
 
-      return matchesSearch && matchesChannel
+      return matchesSearch && matchesChannel && matchesScoreTier
     })
-  }, [report, searchTerm, channelFilter])
+  }, [report, searchTerm, channelFilter, scoreTierFilter])
+
+  // Pipeline de leads (contagem por faixa e lead mais quente)
+  const allLeads = report?.leads || []
+  const pipelineCounts = {
+    muitoQuente: allLeads.filter((l) => l.scoreTier === 'Muito Quente').length,
+    quente: allLeads.filter((l) => l.scoreTier === 'Quente').length,
+    morno: allLeads.filter((l) => l.scoreTier === 'Morno').length,
+    frio: allLeads.filter((l) => l.scoreTier === 'Frio').length,
+  }
+  const topHottestLead = [...allLeads].sort((a, b) => (b.score || 0) - (a.score || 0))[0] || null
 
   // Exportação CSV com WhatsApp Mascarado
   const handleExportCsv = () => {
@@ -214,6 +231,144 @@ export function AdminLeadsByChannelTab() {
         </Card>
       ) : report ? (
         <>
+          {/* PAINEL RESUMO PIPELINE DE LEADS (FRENTE 2) */}
+          <Card className="p-5 rounded-2xl border bg-gradient-to-br from-card via-card to-violet-500/5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400">
+                  <Sparkles className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-foreground">
+                    Pipeline de Lead Scoring
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Classificação 0–100 baseada em sinais reais (campanhas pagas, navegação no
+                    portal, eventos e B2B).
+                  </p>
+                </div>
+              </div>
+              {topHottestLead && (
+                <div className="flex items-center gap-2 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 px-3 py-1.5 rounded-xl">
+                  <span className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                    🔥 Lead Mais Quente:
+                  </span>
+                  <span className="text-xs font-black text-foreground">{topHottestLead.name}</span>
+                  <Badge className="bg-rose-600 text-white font-black text-[10px] h-5">
+                    {topHottestLead.score || 95} pts
+                  </Badge>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      const ok = await notifyAdminMasterHotLead({
+                        id: topHottestLead.id,
+                        name: topHottestLead.name,
+                        score: topHottestLead.score || 95,
+                        source: topHottestLead.channelLabel,
+                      })
+                      if (ok) {
+                        toast({
+                          title: 'Notificação enviada! 🔥',
+                          description: 'Admin Master foi alertado sobre este lead no portal.',
+                        })
+                      }
+                    }}
+                    className="h-6 px-2 text-[10px] font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 rounded-lg"
+                  >
+                    Notificar Admin
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div
+                onClick={() =>
+                  setScoreTierFilter(scoreTierFilter === 'Muito Quente' ? 'all' : 'Muito Quente')
+                }
+                className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                  scoreTierFilter === 'Muito Quente'
+                    ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 ring-1 ring-rose-500'
+                    : 'bg-card/70 hover:bg-card border-border'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-rose-700 dark:text-rose-400">
+                    Muito Quente (90+)
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-rose-600 animate-pulse" />
+                </div>
+                <div className="text-2xl font-black text-foreground mt-1">
+                  {pipelineCounts.muitoQuente}
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  Prontos para fechamento
+                </div>
+              </div>
+
+              <div
+                onClick={() => setScoreTierFilter(scoreTierFilter === 'Quente' ? 'all' : 'Quente')}
+                className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                  scoreTierFilter === 'Quente'
+                    ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/40 ring-1 ring-orange-500'
+                    : 'bg-card/70 hover:bg-card border-border'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-orange-700 dark:text-orange-400">
+                    Quente (70–89)
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-orange-500" />
+                </div>
+                <div className="text-2xl font-black text-foreground mt-1">
+                  {pipelineCounts.quente}
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">Alto engajamento</div>
+              </div>
+
+              <div
+                onClick={() => setScoreTierFilter(scoreTierFilter === 'Morno' ? 'all' : 'Morno')}
+                className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                  scoreTierFilter === 'Morno'
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 ring-1 ring-amber-500'
+                    : 'bg-card/70 hover:bg-card border-border'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-amber-700 dark:text-amber-400">
+                    Morno (40–69)
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                </div>
+                <div className="text-2xl font-black text-foreground mt-1">
+                  {pipelineCounts.morno}
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">Interesse moderado</div>
+              </div>
+
+              <div
+                onClick={() => setScoreTierFilter(scoreTierFilter === 'Frio' ? 'all' : 'Frio')}
+                className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                  scoreTierFilter === 'Frio'
+                    ? 'border-slate-500 bg-slate-50 dark:bg-slate-950/40 ring-1 ring-slate-500'
+                    : 'bg-card/70 hover:bg-card border-border'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-400">
+                    Frio (0–39)
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-slate-400" />
+                </div>
+                <div className="text-2xl font-black text-foreground mt-1">
+                  {pipelineCounts.frio}
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">Nutrição inicial</div>
+              </div>
+            </div>
+          </Card>
+
           {/* 1. KPIS NO TOPO */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <Card className="p-4 rounded-2xl border-border/80 shadow-xs space-y-1 bg-card">
@@ -411,6 +566,20 @@ export function AdminLeadsByChannelTab() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {/* Filtro por Faixa de Score */}
+                <Select value={scoreTierFilter} onValueChange={setScoreTierFilter}>
+                  <SelectTrigger className="w-40 h-8 text-xs font-bold rounded-xl">
+                    <SelectValue placeholder="Faixa de Score" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todas as Faixas</SelectItem>
+                    <SelectItem value="Muito Quente">🔥 Muito Quente (90+)</SelectItem>
+                    <SelectItem value="Quente">Quente (70–89)</SelectItem>
+                    <SelectItem value="Morno">Morno (40–69)</SelectItem>
+                    <SelectItem value="Frio">Frio (0–39)</SelectItem>
+                  </SelectContent>
+                </Select>
+
                 {/* Filtro por Canal */}
                 <Select value={channelFilter} onValueChange={setChannelFilter}>
                   <SelectTrigger className="w-44 h-8 text-xs font-bold rounded-xl">
@@ -444,6 +613,7 @@ export function AdminLeadsByChannelTab() {
                 <thead>
                   <tr className="border-b text-[11px] font-bold text-muted-foreground uppercase">
                     <th className="py-2.5 px-3">Lead / Contato</th>
+                    <th className="py-2.5 px-3">Score & Faixa</th>
                     <th className="py-2.5 px-3">WhatsApp Mascarado</th>
                     <th className="py-2.5 px-3">Canal de Origem</th>
                     <th className="py-2.5 px-3">Campanha</th>
@@ -466,6 +636,29 @@ export function AdminLeadsByChannelTab() {
                           <span className="text-[10px] text-muted-foreground">
                             {lead.emailMasked}
                           </span>
+                        </td>
+                        <td className="py-3 px-3">
+                          {(() => {
+                            const tier = (lead.scoreTier || 'Frio') as LeadScoreTier
+                            const style = getScoreTierBadgeStyle(tier)
+                            const scoreVal = lead.score !== undefined ? lead.score : 35
+                            return (
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-xs font-black text-foreground min-w-[24px]">
+                                  {scoreVal}
+                                </span>
+                                <Badge
+                                  variant="outline"
+                                  className={`text-[10px] px-1.5 py-0.5 rounded-lg border ${style.badgeClass}`}
+                                >
+                                  <span
+                                    className={`h-1.5 w-1.5 rounded-full mr-1 ${style.dotClass}`}
+                                  />
+                                  {tier}
+                                </Badge>
+                              </div>
+                            )
+                          })()}
                         </td>
                         <td className="py-3 px-3 font-mono font-bold text-foreground">
                           {lead.maskedPhone}

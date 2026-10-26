@@ -67,6 +67,7 @@ import { AdminCommunityContentTab } from '@/components/admin/AdminCommunityConte
 import { CareerPerformanceTab } from '@/components/admin/CareerPerformanceTab'
 import { AdminLeadsByChannelTab } from '@/components/admin/AdminLeadsByChannelTab'
 import { AdminSalesFunnelTab } from '@/components/admin/AdminSalesFunnelTab'
+import { AdminActiveStudentsTab } from '@/components/admin/AdminActiveStudentsTab'
 import { AdminCourseFeedbackTab } from '@/components/admin/AdminCourseFeedbackTab'
 import { CareerSeoSettings } from '@/components/admin/CareerSeoSettings'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
@@ -1134,6 +1135,13 @@ export default function Admin() {
             Funil de Vendas
           </TabsTrigger>
           <TabsTrigger
+            value="alunos-ativos"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-indigo-600/15 via-violet-600/15 to-pink-600/15 text-indigo-700 dark:text-indigo-300 data-[state=active]:from-indigo-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
+          >
+            <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
+            Alunos Ativos
+          </TabsTrigger>
+          <TabsTrigger
             value="feedback-cursos"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-amber-500/15 to-violet-600/15 text-amber-800 dark:text-amber-300 data-[state=active]:from-amber-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
           >
@@ -1265,6 +1273,11 @@ export default function Admin() {
         {/* TAB: FUNIL DE VENDAS DA CENTRAL & ASAAS */}
         <TabsContent value="funil-vendas" className="space-y-4">
           <AdminSalesFunnelTab />
+        </TabsContent>
+
+        {/* TAB: RELATÓRIO DE ALUNOS ATIVOS AVANÇADO (FRENTE 4) */}
+        <TabsContent value="alunos-ativos" className="space-y-4">
+          <AdminActiveStudentsTab />
         </TabsContent>
 
         {/* TAB: FEEDBACK E AVALIAÇÕES DE CURSOS (ALUNOS & ALERTAS) */}

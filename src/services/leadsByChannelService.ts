@@ -43,6 +43,8 @@ export interface UnifiedLeadItem {
   materialFormat: string
   typeLabel: string
   created: string
+  score?: number
+  scoreTier?: string
 }
 
 export interface ChannelPerformanceMetric {
@@ -191,6 +193,19 @@ export async function fetchLeadsByChannelReport(params?: {
 
   creativeLeads.forEach((c) => {
     const ch = normalizeChannelName(c.utm_source, c.origem)
+    const rawScore = (c as unknown as Record<string, unknown>).score as number | undefined
+    const rawTier = (c as unknown as Record<string, unknown>).score_tier as string | undefined
+    // fallback se não tiver score calculado
+    const computedFallbackScore =
+      rawScore !== undefined ? rawScore : ch.key.includes('ads') ? 55 : 35
+    let fallbackTier = rawTier
+    if (!fallbackTier) {
+      if (computedFallbackScore >= 90) fallbackTier = 'Muito Quente'
+      else if (computedFallbackScore >= 70) fallbackTier = 'Quente'
+      else if (computedFallbackScore >= 40) fallbackTier = 'Morno'
+      else fallbackTier = 'Frio'
+    }
+
     unifiedList.push({
       id: c.id,
       collection: 'creative_leads',
@@ -204,11 +219,24 @@ export async function fetchLeadsByChannelReport(params?: {
       materialFormat: c.material_interesse || 'E-book PDF',
       typeLabel: 'Aluno / Carreira',
       created: c.created,
+      score: computedFallbackScore,
+      scoreTier: fallbackTier,
     })
   })
 
   companyRegs.forEach((cmp) => {
     const ch = normalizeChannelName(cmp.utm_source, cmp.tipo)
+    const rawScore = (cmp as unknown as Record<string, unknown>).score as number | undefined
+    const rawTier = (cmp as unknown as Record<string, unknown>).score_tier as string | undefined
+    const computedFallbackScore = rawScore !== undefined ? rawScore : 65
+    let fallbackTier = rawTier
+    if (!fallbackTier) {
+      if (computedFallbackScore >= 90) fallbackTier = 'Muito Quente'
+      else if (computedFallbackScore >= 70) fallbackTier = 'Quente'
+      else if (computedFallbackScore >= 40) fallbackTier = 'Morno'
+      else fallbackTier = 'Frio'
+    }
+
     unifiedList.push({
       id: cmp.id,
       collection: 'company_registrations',
@@ -223,6 +251,8 @@ export async function fetchLeadsByChannelReport(params?: {
       materialFormat: cmp.tipo || 'Parceria',
       typeLabel: 'Empresa / B2B',
       created: cmp.created,
+      score: computedFallbackScore,
+      scoreTier: fallbackTier,
     })
   })
 

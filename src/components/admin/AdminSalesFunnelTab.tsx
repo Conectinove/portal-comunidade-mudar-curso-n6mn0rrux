@@ -48,19 +48,23 @@ import {
 import { listCentralPosts, type CentralPost } from '@/services/centralNewsletterService'
 import { AdminChannelConversionMatrix } from './AdminChannelConversionMatrix'
 import { AsaasSalesFunnelConfigCard } from './AsaasSalesFunnelConfigCard'
+import { AdminFunnelGoalsCard } from './AdminFunnelGoalsCard'
+import { getFunnelGoal, type SalesFunnelGoalRecord } from '@/services/salesFunnelGoalsService'
 
 export function AdminSalesFunnelTab() {
   const [loading, setLoading] = useState(true)
   const [periodDays, setPeriodDays] = useState<'7' | '14' | '30'>('30')
   const [selectedPostId, setSelectedPostId] = useState<string>('all')
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null)
+  const [currentGoal, setCurrentGoal] = useState<SalesFunnelGoalRecord | null>(null)
   const [postsList, setPostsList] = useState<CentralPost[]>([])
   const [report, setReport] = useState<SalesFunnelReport | null>(null)
   const printableRef = useRef<HTMLDivElement>(null)
 
-  // Carregar lista de posts para o filtro
+  // Carregar lista de posts para o filtro e metas do mês
   useEffect(() => {
     listCentralPosts().then(setPostsList).catch(console.warn)
+    getFunnelGoal().then(setCurrentGoal).catch(console.warn)
   }, [])
 
   // Carregar dados do relatório
@@ -219,6 +223,19 @@ export function AdminSalesFunnelTab() {
     <div ref={printableRef} className="space-y-6">
       {/* CARD DE CONFIGURAÇÃO DO GATEWAY ASAAS & STATUS WEBHOOK */}
       <AsaasSalesFunnelConfigCard />
+
+      {/* CARD DE METAS DO FUNIL (FRENTE 1) */}
+      <AdminFunnelGoalsCard
+        actuals={{
+          views: report?.totalViews || 0,
+          readComplete: report?.totalReadComplete || 0,
+          productClicks: report?.totalProductClicks || 0,
+          checkoutOpens: report?.totalCheckoutOpens || 0,
+          purchases: report?.totalPurchases || 0,
+          revenue: report?.totalPotentialRevenue || 0,
+        }}
+        onGoalsUpdated={(g) => setCurrentGoal(g)}
+      />
 
       {/* Topo: Título e Controles de Filtro / Exportação */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-border/60">
@@ -462,7 +479,34 @@ export function AdminSalesFunnelTab() {
                       <h4 className="text-xs font-bold text-foreground line-clamp-1">
                         {stage.name}
                       </h4>
-                      <div className="text-2xl font-black text-foreground">{stage.count}</div>
+                      {(() => {
+                        let stageTarget: number | null = null
+                        if (currentGoal) {
+                          if (stage.key === 'views') stageTarget = currentGoal.target_views
+                          else if (stage.key === 'read_complete')
+                            stageTarget = currentGoal.target_read_complete
+                          else if (stage.key === 'product_clicks')
+                            stageTarget = currentGoal.target_product_clicks
+                          else if (stage.key === 'checkout_open')
+                            stageTarget = currentGoal.target_checkout_opens
+                          else if (stage.key === 'checkout_purchase')
+                            stageTarget = currentGoal.target_purchases
+                        }
+                        const pctOfGoal =
+                          stageTarget && stageTarget > 0
+                            ? Math.round((stage.count / stageTarget) * 100)
+                            : null
+                        return (
+                          <div>
+                            <div className="text-2xl font-black text-foreground">{stage.count}</div>
+                            {stageTarget !== null && stageTarget > 0 ? (
+                              <div className="text-[11px] font-bold text-violet-600 dark:text-violet-400 mt-0.5">
+                                {stage.count} de {stageTarget} ({pctOfGoal}%)
+                              </div>
+                            ) : null}
+                          </div>
+                        )
+                      })()}
                     </div>
 
                     {/* Barra de Conversão Geral */}

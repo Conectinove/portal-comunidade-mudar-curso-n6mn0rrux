@@ -30,6 +30,7 @@ import { toast } from 'sonner'
 import { AdvancedIntegrationsSection } from '@/components/community/AdvancedIntegrationsSection'
 import { MemberAvatar } from '@/components/community/CommunityUI'
 import { SuriIntegrationSettingsPanel } from '@/components/admin/SuriIntegrationSettingsPanel'
+import { AdminAssistenteWhatsAppSection } from '@/components/admin/AdminAssistenteWhatsAppSection'
 import { EdicaoAvancadaPortalModal } from '@/components/admin/EdicaoAvancadaPortalModal'
 import { EdicaoAvancadaCentralModal } from '@/components/central/EdicaoAvancadaCentralModal'
 import { EdicaoAvancadaPlaybookModal } from '@/components/classroom/EdicaoAvancadaPlaybookModal'
@@ -1371,8 +1372,10 @@ export default function Configuracoes() {
                   </p>
                 </div>
               </div>
-              <div className="pt-3">
+              <div className="pt-3 space-y-6">
                 <SuriIntegrationSettingsPanel />
+                {/* Seção Assistente IA no WhatsApp (Frente 3) */}
+                <AdminAssistenteWhatsAppSection />
               </div>
             </Surface>
           )}

@@ -875,11 +875,16 @@ routerAdd('GET', '/backend/v1/suri/webhook', (e) => {
 
 // 6. POST /backend/v1/suri/webhook - Recebimento de eventos da Suri
 // Responde 200 rápido e grava mensagens e status em whatsapp_messages
+// Além disso, se for mensagem de texto recebida de usuário, roteia para o Assistente IA (Frente 3)
 routerAdd('POST', '/backend/v1/suri/webhook', (e) => {
   let rawBody = {}
   try {
     rawBody = e.requestInfo().body || {}
   } catch (_) {}
+
+  let senderPhone = ''
+  let messageText = ''
+  let contactName = 'Aluno'
 
   try {
     const msgCol = $app.findCollectionByNameOrId('whatsapp_messages')
@@ -889,11 +894,12 @@ routerAdd('POST', '/backend/v1/suri/webhook', (e) => {
 
     const eventType = String(rawBody.type || rawBody.event || 'message')
     const contact = rawBody.contact || rawBody.user || rawBody.sender || {}
-    const senderPhone = String(
+    senderPhone = String(
       contact.phone || contact.phoneNumber || rawBody.phone || rawBody.from || '',
     )
+    contactName = String(contact.name || rawBody.name || 'Aluno').trim()
     const messageObj = rawBody.message || rawBody.data || {}
-    const messageText = String(
+    messageText = String(
       typeof messageObj === 'string'
         ? messageObj
         : messageObj.text || messageObj.body || messageObj.content || rawBody.text || '',
@@ -912,6 +918,24 @@ routerAdd('POST', '/backend/v1/suri/webhook', (e) => {
     console.warn('Erro ao gravar evento de webhook da Suri:', saveErr)
   }
 
+  // Roteamento para Assistente IA no WhatsApp (Frente 3) via chamada HTTP local ao endpoint /incoming
+  if (senderPhone && messageText && messageText.trim() && !messageText.startsWith('[Evento')) {
+    try {
+      $http.send({
+        url: 'http://127.0.0.1:8090/backend/v1/assistente-whatsapp/incoming',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: senderPhone,
+          text: messageText,
+          name: contactName,
+        }),
+        timeout: 10,
+      })
+    } catch (asstErr) {
+      console.warn('[Suri Webhook] Falha ao acionar endpoint de incoming da IA:', asstErr)
+    }
+  }
   // Responder 200 rápido com JSON seguro
   return e.json(200, {
     received: true,

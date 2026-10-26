@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-25T23:52:00.384Z",
+  "generatedAt": "2026-10-26T00:05:18.346Z",
   "collections": [
     {
       "name": "users",
@@ -14235,6 +14235,18 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "score",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "score_tier",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": []
@@ -14317,6 +14329,18 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "score",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "score_tier",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": []
@@ -14383,6 +14407,163 @@
         "CREATE INDEX idx_cf_user ON course_feedback (user)",
         "CREATE INDEX idx_cf_course ON course_feedback (course)",
         "CREATE INDEX idx_cf_rating ON course_feedback (rating)"
+      ]
+    },
+    {
+      "name": "sales_funnel_goals",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'admin_master')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'admin_master')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'admin_master')"
+      },
+      "fields": [
+        {
+          "name": "period_month",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "target_views",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_read_complete",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_product_clicks",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_checkout_opens",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_purchases",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_revenue_brl",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_sales_funnel_goals_month ON sales_funnel_goals (period_month)"
+      ]
+    },
+    {
+      "name": "assistente_whatsapp_chats",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": null,
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "phone",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "contact_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conversation_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_user_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_assistant_response",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "message_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_interaction",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_awc_phone ON assistente_whatsapp_chats (phone)",
+        "CREATE INDEX idx_awc_updated ON assistente_whatsapp_chats (updated DESC)"
       ]
     }
   ]
