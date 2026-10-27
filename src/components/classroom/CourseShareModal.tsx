@@ -61,8 +61,8 @@ const SHARE_OPTIONS: ShareOption[] = [
   },
   {
     key: 'telegram',
-    title: 'Telegram',
-    subtitle: 'Enviar para contatos',
+    title: 'Enviar para contatos',
+    subtitle: 'Enviar para contatos e alunos via Telegram/Zap',
     bgClass: 'bg-sky-100 dark:bg-sky-950/60',
     iconClass: 'text-sky-600 dark:text-sky-400',
   },
@@ -121,8 +121,35 @@ export function CourseShareModal({
 
   // Sincroniza o estado interno quando o modal reabre com dados atualizados
   useEffect(() => {
-    if (open) setPublished(isPublished)
-  }, [open, isPublished])
+    if (!open) return
+    let isMounted = true
+
+    // Carrega o status do curso diretamente do PocketBase para refletir o banco real
+    const fetchFreshStatus = async () => {
+      try {
+        if (!courseId) return
+        const courseRec = await pb.collection('courses').getOne(courseId, {
+          requestKey: null,
+        })
+        if (isMounted && courseRec) {
+          const isPub = Boolean(
+            (courseRec as any).published ??
+            (courseRec as any).is_published ??
+            (courseRec as any).share_enabled ??
+            isPublished,
+          )
+          setPublished(isPub)
+        }
+      } catch {
+        if (isMounted) setPublished(isPublished)
+      }
+    }
+
+    void fetchFreshStatus()
+    return () => {
+      isMounted = false
+    }
+  }, [open, courseId, isPublished])
 
   const publicCourseUrl = useMemo(() => {
     if (typeof window === 'undefined') return ''
@@ -211,7 +238,7 @@ export function CourseShareModal({
         break
       case 'incorporar':
       case 'qr_code':
-        // Painéis abaixo já abertos mostram o código/QR
+        setCopiedOption((prev) => (prev === key ? null : key))
         break
     }
   }
@@ -396,7 +423,6 @@ export function CourseShareModal({
               </button>
             </div>
           )}
-          =======
         </div>
       </DialogContent>
     </Dialog>
