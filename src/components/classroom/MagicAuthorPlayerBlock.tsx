@@ -39,6 +39,7 @@ import {
   submitLessonAssignment,
 } from '@/services/community'
 import { useAuth } from '@/contexts/AuthContext'
+import pb from '@/lib/pocketbase/client'
 import { extractVideoEmbedUrl } from '@/components/classroom/MagicAuthorBlockItem'
 
 interface MagicAuthorPlayerBlockProps {
@@ -913,6 +914,7 @@ function PollPlayerItem({
 }
 
 function QuizPlayerItem({ block }: { block: MagicAuthorBlock }) {
+  const { user } = useAuth()
   const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({})
   const [quizSubmitted, setQuizSubmitted] = useState(false)
   const [quizScore, setQuizScore] = useState<{ correct: number; total: number } | null>(null)

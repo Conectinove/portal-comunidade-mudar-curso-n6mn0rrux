@@ -149,6 +149,9 @@ cronAdd('performance-alerts-daily-check', '0 6 * * *', () => {
       evasao_alta: true,
       lead_sem_contato_24h: true,
       aluno_em_risco: true,
+      ritmo_vendas_baixo: true,
+      checkout_abandonado_4h: true,
+      cupom_donna10_alto_uso: true,
     }
     try {
       const toggleRec = $app.findFirstRecordByData(
@@ -404,6 +407,300 @@ cronAdd('performance-alerts-daily-check', '0 6 * * *', () => {
         console.warn('[performance_alerts] Falha ao checar alunos em risco:', err)
       }
     }
+
+    // (e) RITMO DE VENDAS VS. META MENSAL (ritmo_vendas_baixo)
+    if (toggles.ritmo_vendas_baixo && dayOfMonth >= 10) {
+      try {
+        const goalRecords = $app.findRecordsByFilter(
+          'sales_goals',
+          'period_key = "' + currentMonthKey + '"',
+          '-created',
+          1,
+          0,
+        )
+        if (goalRecords && goalRecords.length > 0) {
+          const goal = goalRecords[0]
+          const targetRevenue = goal.getFloat('target_revenue') || 0
+
+          if (targetRevenue > 0) {
+            const firstDayMonthIso = new Date(
+              todayDate.getFullYear(),
+              todayDate.getMonth(),
+              1,
+            ).toISOString()
+            const payments = $app.findRecordsByFilter(
+              'course_payments',
+              'created >= "' + firstDayMonthIso + '" && (status = "confirmed" || status = "paid")',
+              '-created',
+              500,
+              0,
+            )
+            let currRevenue = 0
+            for (const p of payments) {
+              currRevenue += p.getFloat('amount') || 0
+            }
+
+            const daysInMonth = new Date(
+              todayDate.getFullYear(),
+              todayDate.getMonth() + 1,
+              0,
+            ).getDate()
+            const daysPassed = Math.max(1, dayOfMonth)
+            const dailyRate = currRevenue / daysPassed
+            const projectedRevenue = dailyRate * daysInMonth
+            const projectedRatio = projectedRevenue / targetRevenue
+
+            let shouldAlert = false
+            let reason = ''
+            let sev = 'warning'
+
+            if (dayOfMonth >= 20 && projectedRatio < 0.7) {
+              shouldAlert = true
+              sev = 'critical'
+              reason =
+                'Ritmo de vendas crítico: projeção mensal atingiu apenas ' +
+                Math.round(projectedRatio * 100) +
+                '% da meta após o dia 20 (< 70% esperado).'
+            } else if (dayOfMonth >= 15 && projectedRatio < 0.8) {
+              shouldAlert = true
+              sev = 'critical'
+              reason =
+                'Ritmo de vendas abaixo do necessário: projeção em ' +
+                Math.round(projectedRatio * 100) +
+                '% da meta após o dia 15 (< 80% esperado).'
+            } else if (dayOfMonth >= 10 && dayOfMonth < 15 && projectedRatio < 0.75) {
+              shouldAlert = true
+              sev = 'warning'
+              reason =
+                'Aviso de tendência de vendas: projeção em ' +
+                Math.round(projectedRatio * 100) +
+                '% da meta no dia ' +
+                dayOfMonth +
+                '.'
+            }
+
+            if (shouldAlert) {
+              recordAlertAndNotify({
+                alert_type: 'ritmo_vendas_baixo',
+                title: 'Ritmo de Vendas Abaixo da Meta do Mês',
+                message:
+                  reason +
+                  ' Faturamento realizado: R$ ' +
+                  currRevenue.toFixed(2) +
+                  ' | Meta: R$ ' +
+                  targetRevenue.toFixed(2) +
+                  ' | Projeção: R$ ' +
+                  projectedRevenue.toFixed(2) +
+                  '.',
+                severity: sev,
+                deduplication_key: 'ritmo_vendas_' + currentMonthKey + '_' + todayStr,
+                metadata: {
+                  targetRevenue,
+                  currRevenue,
+                  projectedRevenue,
+                  projectedRatio,
+                  dayOfMonth,
+                },
+              })
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[performance_alerts] Falha ao verificar ritmo de vendas:', err)
+      }
+    }
+
+    // (f) CHECKOUT ABANDONADO 4H+ (checkout_abandonado_4h)
+    if (toggles.checkout_abandonado_4h) {
+      try {
+        const fourHoursAgoMs = todayDate.getTime() - 4 * 60 * 60 * 1000
+        const fourHoursAgoIso = new Date(fourHoursAgoMs).toISOString()
+        const fortyEightHoursAgoIso = new Date(
+          todayDate.getTime() - 48 * 60 * 60 * 1000,
+        ).toISOString()
+
+        const candidates = []
+        try {
+          const leads = $app.findRecordsByFilter(
+            'checkout_leads',
+            'matriculado = false && visited_at <= "' +
+              fourHoursAgoIso +
+              '" && visited_at >= "' +
+              fortyEightHoursAgoIso +
+              '"',
+            '-visited_at',
+            100,
+            0,
+          )
+          for (const cl of leads) {
+            candidates.push({
+              email: cl.getString('email'),
+              nome: cl.getString('nome') || '',
+              visited_at: cl.getString('visited_at'),
+            })
+          }
+        } catch (_) {}
+
+        try {
+          const events = $app.findRecordsByFilter(
+            'engagement_events',
+            'event_type = "checkout_initiated" && created <= "' +
+              fourHoursAgoIso +
+              '" && created >= "' +
+              fortyEightHoursAgoIso +
+              '"',
+            '-created',
+            100,
+            0,
+          )
+          for (const ev of events) {
+            const uId = ev.getString('user')
+            if (uId) {
+              try {
+                const u = $app.findRecordById('users', uId)
+                if (u && !candidates.some((c) => c.email === u.getString('email'))) {
+                  candidates.push({
+                    email: u.getString('email'),
+                    nome: u.getString('name') || '',
+                    visited_at: ev.getString('created'),
+                  })
+                }
+              } catch (_) {}
+            }
+          }
+        } catch (_) {}
+
+        const abandonedList = []
+        for (const cand of candidates) {
+          if (!cand.email) continue
+          let hasPaid = false
+          try {
+            const enrolls = $app.findRecordsByFilter(
+              'enrollments',
+              'student_email = "' + cand.email + '" && payment_status = "paga"',
+              '-created',
+              1,
+              0,
+            )
+            if (enrolls && enrolls.length > 0) hasPaid = true
+          } catch (_) {}
+
+          if (!hasPaid) {
+            try {
+              const uRec = $app.findFirstRecordByData('users', 'email', cand.email)
+              if (uRec) {
+                const pays = $app.findRecordsByFilter(
+                  'course_payments',
+                  'user = "' + uRec.id + '" && (status = "confirmed" || status = "paid")',
+                  '-created',
+                  1,
+                  0,
+                )
+                if (pays && pays.length > 0) hasPaid = true
+              }
+            } catch (_) {}
+          }
+
+          if (!hasPaid) {
+            abandonedList.push(cand)
+          }
+        }
+
+        if (abandonedList.length > 0) {
+          const sample = abandonedList
+            .slice(0, 3)
+            .map((a) => (a.nome ? a.nome + ' (' + a.email + ')' : a.email))
+            .join(', ')
+
+          recordAlertAndNotify({
+            alert_type: 'checkout_abandonado_4h',
+            title: 'Checkouts Abandonados há +4 Horas (' + abandonedList.length + ')',
+            message:
+              'Foram detectados ' +
+              abandonedList.length +
+              ' checkout(s) iniciados há mais de 4 horas sem pagamento confirmado correspondente. Alunos/leads: ' +
+              sample +
+              '. Sugerido reengajamento via Donna no WhatsApp.',
+            severity: 'warning',
+            deduplication_key: 'checkout_abandonado_4h_' + todayStr,
+            metadata: {
+              count: abandonedList.length,
+              sample_leads: abandonedList.slice(0, 5),
+            },
+          })
+        }
+      } catch (err) {
+        console.warn('[performance_alerts] Falha ao verificar checkouts abandonados:', err)
+      }
+    }
+
+    // (g) USO DO CUPOM DONNA10 ACIMA DO ESPERADO (cupom_donna10_alto_uso)
+    if (toggles.cupom_donna10_alto_uso) {
+      try {
+        let maxThreshold = 50
+        try {
+          const threshRec = $app.findFirstRecordByData(
+            'app_settings',
+            'key',
+            'donna10_alert_threshold',
+          )
+          if (threshRec && threshRec.getInt('value_int') > 0) {
+            maxThreshold = threshRec.getInt('value_int')
+          }
+        } catch (_) {}
+
+        const firstDayMonthIso = new Date(
+          todayDate.getFullYear(),
+          todayDate.getMonth(),
+          1,
+        ).toISOString()
+
+        let donna10UsesMonth = 0
+        try {
+          const usages = $app.findRecordsByFilter(
+            'coupon_usages',
+            'coupon_code = "DONNA10" && created >= "' + firstDayMonthIso + '"',
+            '-created',
+            500,
+            0,
+          )
+          if (usages) donna10UsesMonth = usages.length
+        } catch (_) {}
+
+        let couponTotalUses = 0
+        try {
+          const cRec = $app.findFirstRecordByData('coupons', 'code', 'DONNA10')
+          if (cRec) {
+            couponTotalUses = cRec.getInt('used_count') || 0
+          }
+        } catch (_) {}
+
+        const countToEvaluate = donna10UsesMonth > 0 ? donna10UsesMonth : couponTotalUses
+
+        if (countToEvaluate >= maxThreshold) {
+          recordAlertAndNotify({
+            alert_type: 'cupom_donna10_alto_uso',
+            title: 'Uso do Cupom DONNA10 Acima do Limiar (' + countToEvaluate + ' usos)',
+            message:
+              'O cupom exclusivo DONNA10 atingiu ' +
+              countToEvaluate +
+              ' usos neste mês (limiar configurado: ' +
+              maxThreshold +
+              '). Recomenda-se auditar possíveis vazamentos ou abusos comerciais.',
+            severity: 'warning',
+            deduplication_key: 'donna10_alto_uso_' + currentMonthKey + '_' + todayStr,
+            metadata: {
+              usesMonth: donna10UsesMonth,
+              totalUses: couponTotalUses,
+              threshold: maxThreshold,
+              period: currentMonthKey,
+            },
+          })
+        }
+      } catch (err) {
+        console.warn('[performance_alerts] Falha ao verificar uso do cupom DONNA10:', err)
+      }
+    }
   } catch (outerErr) {
     console.error('[performance_alerts] Erro no job diário de alertas de desempenho:', outerErr)
   }
@@ -456,6 +753,24 @@ routerAdd('POST', '/backend/v1/performance-alerts/check', (e) => {
       title = 'Alerta de Teste: Aluno em Risco de Evasão'
       message =
         'Disparo de validação: Aluno identificado com mais de 14 dias sem acesso à plataforma.'
+      severity = 'warning'
+    } else if (testType === 'ritmo_vendas_baixo') {
+      alertType = 'ritmo_vendas_baixo'
+      title = 'Alerta de Teste: Ritmo de Vendas Abaixo da Meta'
+      message =
+        'Disparo de validação: Ritmo de vendas diário acumulado inferior ao projetado para a meta mensal.'
+      severity = 'critical'
+    } else if (testType === 'checkout_abandonado_4h') {
+      alertType = 'checkout_abandonado_4h'
+      title = 'Alerta de Teste: Checkout Abandonado há 4h+'
+      message =
+        'Disparo de validação: 3 checkouts iniciados há mais de 4 horas sem confirmação de pagamento detectados.'
+      severity = 'warning'
+    } else if (testType === 'cupom_donna10_alto_uso') {
+      alertType = 'cupom_donna10_alto_uso'
+      title = 'Alerta de Teste: Uso do Cupom DONNA10 Acima do Esperado'
+      message =
+        'Disparo de validação: Utilização do cupom DONNA10 ultrapassou o limiar de 50 usos no mês corrente.'
       severity = 'warning'
     } else {
       title = data.title || 'Alerta Operacional do Portal'
@@ -563,6 +878,9 @@ routerAdd('GET', '/backend/v1/performance-alerts/toggles', (e) => {
       evasao_alta: true,
       lead_sem_contato_24h: true,
       aluno_em_risco: true,
+      ritmo_vendas_baixo: true,
+      checkout_abandonado_4h: true,
+      cupom_donna10_alto_uso: true,
     }
 
     let toggles = { ...defaultToggles }
@@ -591,6 +909,9 @@ routerAdd('POST', '/backend/v1/performance-alerts/toggles', (e) => {
       evasao_alta: body.evasao_alta !== false,
       lead_sem_contato_24h: body.lead_sem_contato_24h !== false,
       aluno_em_risco: body.aluno_em_risco !== false,
+      ritmo_vendas_baixo: body.ritmo_vendas_baixo !== false,
+      checkout_abandonado_4h: body.checkout_abandonado_4h !== false,
+      cupom_donna10_alto_uso: body.cupom_donna10_alto_uso !== false,
     }
 
     let rec = null

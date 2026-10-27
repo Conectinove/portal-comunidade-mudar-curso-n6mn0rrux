@@ -31,6 +31,9 @@ export interface UserNotificationPrefs {
   notify_abandoned_cart?: boolean
   notify_group_posts?: boolean
   notify_admin_sales?: boolean
+  ritmo_vendas_baixo?: boolean
+  checkout_abandonado_4h?: boolean
+  cupom_donna10_alto_uso?: boolean
   created?: string
   updated?: string
 }
@@ -56,6 +59,9 @@ export const DEFAULT_USER_NOTIFICATION_PREFS: Omit<UserNotificationPrefs, 'user'
   notify_abandoned_cart: true,
   notify_group_posts: true,
   notify_admin_sales: true,
+  ritmo_vendas_baixo: true,
+  checkout_abandonado_4h: true,
+  cupom_donna10_alto_uso: true,
 }
 
 // Cache local por userId para checagens ultra-rápidas sem spam de requisições
@@ -114,6 +120,9 @@ export async function getUserNotificationPrefs(
       notify_abandoned_cart: record.notify_abandoned_cart ?? true,
       notify_group_posts: record.notify_group_posts ?? true,
       notify_admin_sales: record.notify_admin_sales ?? true,
+      ritmo_vendas_baixo: record.ritmo_vendas_baixo ?? true,
+      checkout_abandonado_4h: record.checkout_abandonado_4h ?? true,
+      cupom_donna10_alto_uso: record.cupom_donna10_alto_uso ?? true,
       created: record.created,
       updated: record.updated,
     }
@@ -203,6 +212,11 @@ export async function saveUserNotificationPrefs(
     notify_abandoned_cart: updates.notify_abandoned_cart ?? current.notify_abandoned_cart ?? true,
     notify_group_posts: updates.notify_group_posts ?? current.notify_group_posts ?? true,
     notify_admin_sales: updates.notify_admin_sales ?? current.notify_admin_sales ?? true,
+    ritmo_vendas_baixo: updates.ritmo_vendas_baixo ?? current.ritmo_vendas_baixo ?? true,
+    checkout_abandonado_4h:
+      updates.checkout_abandonado_4h ?? current.checkout_abandonado_4h ?? true,
+    cupom_donna10_alto_uso:
+      updates.cupom_donna10_alto_uso ?? current.cupom_donna10_alto_uso ?? true,
   }
 
   let resultRecord: any
@@ -243,6 +257,9 @@ export async function saveUserNotificationPrefs(
     notify_abandoned_cart: resultRecord.notify_abandoned_cart ?? true,
     notify_group_posts: resultRecord.notify_group_posts ?? true,
     notify_admin_sales: resultRecord.notify_admin_sales ?? true,
+    ritmo_vendas_baixo: resultRecord.ritmo_vendas_baixo ?? true,
+    checkout_abandonado_4h: resultRecord.checkout_abandonado_4h ?? true,
+    cupom_donna10_alto_uso: resultRecord.cupom_donna10_alto_uso ?? true,
     created: resultRecord.created,
     updated: resultRecord.updated,
   }

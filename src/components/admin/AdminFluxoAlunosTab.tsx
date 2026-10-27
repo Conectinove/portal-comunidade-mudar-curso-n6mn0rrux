@@ -25,7 +25,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import pb from '@/lib/pocketbase/client'
 import { toast } from 'sonner'
-import { DONNA_WHATSAPP_NUMBER } from '@/components/admin/AdminAssistenteWhatsAppSection'
+import { DONNA_WHATSAPP_NUMBER } from '@/constants/donna'
 
 // As 9 etapas oficiais da Jornada do Aluno MudarCurso (Spec MD)
 export interface StudentFunnelStage {

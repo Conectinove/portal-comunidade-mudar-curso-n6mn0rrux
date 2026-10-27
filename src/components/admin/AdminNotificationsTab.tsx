@@ -21,6 +21,8 @@ import {
   ShoppingCart,
   DollarSign,
   MessageSquare,
+  Target,
+  Tag,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -93,6 +95,29 @@ const TRANSACTIONAL_EVENTS = [
     description: 'Notificação instantânea para os administradores ao confirmar pagamento',
     icon: DollarSign,
     tag: 'Operação',
+  },
+  {
+    key: 'ritmo_vendas_baixo' as const,
+    label: 'Ritmo de Vendas vs. Meta Mensal',
+    description:
+      'Compara receita confirmada acumulada com a meta de sales_goals (alerta < 80% dia 15 ou < 70% dia 20)',
+    icon: Target,
+    tag: 'Vendas',
+  },
+  {
+    key: 'checkout_abandonado_4h' as const,
+    label: 'Checkout Abandonado há +4h',
+    description:
+      'Checkouts iniciados sem confirmação de pagamento após 4 horas com lista de reengajamento',
+    icon: ShoppingCart,
+    tag: 'Vendas',
+  },
+  {
+    key: 'cupom_donna10_alto_uso' as const,
+    label: 'Uso Excessivo do Cupom DONNA10',
+    description: 'Alerta quando o cupom exclusivo DONNA10 ultrapassar 50 usos no mês corrente',
+    icon: Tag,
+    tag: 'Vendas',
   },
 ]
 
@@ -694,6 +719,15 @@ export function AdminNotificationsTab() {
                       <SelectItem value="notify_abandoned_cart">Recuperação de Carrinho</SelectItem>
                       <SelectItem value="notify_group_posts">Novidades dos Grupos</SelectItem>
                       <SelectItem value="notify_admin_sales">Alerta de Nova Venda</SelectItem>
+                      <SelectItem value="ritmo_vendas_baixo">
+                        Alerta: Ritmo de Vendas vs. Meta
+                      </SelectItem>
+                      <SelectItem value="checkout_abandonado_4h">
+                        Alerta: Checkout Abandonado (+4h)
+                      </SelectItem>
+                      <SelectItem value="cupom_donna10_alto_uso">
+                        Alerta: Cupom DONNA10 Acima do Esperado
+                      </SelectItem>
                       <SelectItem value="teste_manual">Teste Manual Genérico</SelectItem>
                     </SelectContent>
                   </Select>

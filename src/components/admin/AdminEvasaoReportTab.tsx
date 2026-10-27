@@ -40,7 +40,7 @@ import {
   type CourseDropPoint,
 } from '@/services/coursePlatformService'
 
-const DONNA_WHATSAPP_NUMBER = '5569992680811'
+import { DONNA_WHATSAPP_NUMBER } from '@/constants/donna'
 
 interface AdminEvasaoReportTabProps {
   userRole?: string

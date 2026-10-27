@@ -19,12 +19,23 @@ import {
   Play,
   ShieldAlert,
   MessageSquare,
+  ShoppingCart,
+  Tag,
+  DollarSign,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
 export interface PerformanceAlertRecord {
   id: string
-  alert_type: 'meta_risco' | 'evasao_alta' | 'lead_sem_contato_24h' | 'aluno_em_risco' | 'custom'
+  alert_type:
+    | 'meta_risco'
+    | 'evasao_alta'
+    | 'lead_sem_contato_24h'
+    | 'aluno_em_risco'
+    | 'ritmo_vendas_baixo'
+    | 'checkout_abandonado_4h'
+    | 'cupom_donna10_alto_uso'
+    | 'custom'
   title: string
   message: string
   severity: 'info' | 'warning' | 'critical'
@@ -42,6 +53,9 @@ export interface AlertToggles {
   evasao_alta: boolean
   lead_sem_contato_24h: boolean
   aluno_em_risco: boolean
+  ritmo_vendas_baixo: boolean
+  checkout_abandonado_4h: boolean
+  cupom_donna10_alto_uso: boolean
 }
 
 export const AdminPerformanceAlertsSection: React.FC = () => {
@@ -54,6 +68,9 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
     evasao_alta: true,
     lead_sem_contato_24h: true,
     aluno_em_risco: true,
+    ritmo_vendas_baixo: true,
+    checkout_abandonado_4h: true,
+    cupom_donna10_alto_uso: true,
   })
 
   const [alerts, setAlerts] = useState<PerformanceAlertRecord[]>([])
@@ -82,6 +99,9 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
             evasao_alta: parsed.evasao_alta !== false,
             lead_sem_contato_24h: parsed.lead_sem_contato_24h !== false,
             aluno_em_risco: parsed.aluno_em_risco !== false,
+            ritmo_vendas_baixo: parsed.ritmo_vendas_baixo !== false,
+            checkout_abandonado_4h: parsed.checkout_abandonado_4h !== false,
+            cupom_donna10_alto_uso: parsed.cupom_donna10_alto_uso !== false,
           })
         }
       } catch (tErr) {
@@ -171,9 +191,24 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
           fallbackMsg =
             'Disparo de validação: Existem leads comerciais aguardando resposta da equipe comercial.'
           sev = 'warning'
-        } else {
+        } else if (alertType === 'aluno_em_risco') {
           fallbackTitle = 'Alerta de Teste: Aluno em Risco de Evasão'
           fallbackMsg = 'Disparo de validação: Aluno identificado com mais de 14 dias sem acesso.'
+          sev = 'warning'
+        } else if (alertType === 'ritmo_vendas_baixo') {
+          fallbackTitle = 'Alerta de Teste: Ritmo de Vendas Abaixo da Meta'
+          fallbackMsg =
+            'Disparo de validação: Ritmo de receita diário acumulado inferior ao necessário para meta mensal.'
+          sev = 'critical'
+        } else if (alertType === 'checkout_abandonado_4h') {
+          fallbackTitle = 'Alerta de Teste: Checkout Abandonado há 4h+'
+          fallbackMsg =
+            'Disparo de validação: 3 checkouts iniciados há mais de 4 horas sem confirmação de pagamento detectados.'
+          sev = 'warning'
+        } else if (alertType === 'cupom_donna10_alto_uso') {
+          fallbackTitle = 'Alerta de Teste: Uso do Cupom DONNA10 Acima do Esperado'
+          fallbackMsg =
+            'Disparo de validação: Utilização do cupom DONNA10 ultrapassou o limiar de 50 usos no mês corrente.'
           sev = 'warning'
         }
 
@@ -393,6 +428,156 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
                 className="text-xs h-7 gap-1"
               >
                 <Play className="w-3 h-3 text-blue-600" />
+                Testar Alerta
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Regra E (Vendas): Ritmo de Vendas vs. Meta */}
+        <Card className="border shadow-xs border-emerald-500/20 bg-emerald-500/[0.02]">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600">
+                  <DollarSign className="w-4 h-4" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-foreground">Ritmo de Vendas vs. Meta</h4>
+                    <Badge
+                      variant="outline"
+                      className="text-[9px] text-emerald-600 border-emerald-200"
+                    >
+                      Vendas
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Receita acumulada do mês abaixo do ritmo diário projetado
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={toggles.ritmo_vendas_baixo}
+                disabled={savingToggles}
+                onCheckedChange={(c) => handleToggleChange('ritmo_vendas_baixo', c)}
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg">
+              Monitora <strong>course_payments</strong> contra <strong>sales_goals</strong> e
+              dispara alerta crítico se a projeção linear ficar abaixo de 80% (dia 15+) ou 70% (dia
+              20+).
+            </p>
+            <div className="flex justify-end pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleTestAlert('ritmo_vendas_baixo')}
+                disabled={testingType !== null}
+                className="text-xs h-7 gap-1"
+              >
+                <Play className="w-3 h-3 text-emerald-600" />
+                Testar Alerta
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Regra F (Vendas): Checkout Abandonado 4h+ */}
+        <Card className="border shadow-xs border-orange-500/20 bg-orange-500/[0.02]">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-orange-500/10 text-orange-600">
+                  <ShoppingCart className="w-4 h-4" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-foreground">Checkout Abandonado (+4h)</h4>
+                    <Badge
+                      variant="outline"
+                      className="text-[9px] text-orange-600 border-orange-200"
+                    >
+                      Vendas
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Checkout iniciado sem confirmação de pagamento após 4 horas
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={toggles.checkout_abandonado_4h}
+                disabled={savingToggles}
+                onCheckedChange={(c) => handleToggleChange('checkout_abandonado_4h', c)}
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg">
+              Detecta <strong>checkout_leads</strong> e eventos de checkout sem pagamento
+              confirmado, preparando lista de resgate via Donna WhatsApp (5569992680811).
+            </p>
+            <div className="flex justify-end pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleTestAlert('checkout_abandonado_4h')}
+                disabled={testingType !== null}
+                className="text-xs h-7 gap-1"
+              >
+                <Play className="w-3 h-3 text-orange-600" />
+                Testar Alerta
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Regra G (Vendas): Cupom DONNA10 Acima do Esperado */}
+        <Card className="border shadow-xs border-indigo-500/20 bg-indigo-500/[0.02]">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-indigo-500/10 text-indigo-600">
+                  <Tag className="w-4 h-4" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-foreground">
+                      Cupom DONNA10 Acima do Limiar
+                    </h4>
+                    <Badge
+                      variant="outline"
+                      className="text-[9px] text-indigo-600 border-indigo-200"
+                    >
+                      Vendas
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Mais de 50 usos do cupom DONNA10 no mês atual
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={toggles.cupom_donna10_alto_uso}
+                disabled={savingToggles}
+                onCheckedChange={(c) => handleToggleChange('cupom_donna10_alto_uso', c)}
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg">
+              Monitora usos do cupom DONNA10 em <strong>coupon_usages</strong> e previne abusos ou
+              vazamentos em grupos públicos de descontos.
+            </p>
+            <div className="flex justify-end pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleTestAlert('cupom_donna10_alto_uso')}
+                disabled={testingType !== null}
+                className="text-xs h-7 gap-1"
+              >
+                <Play className="w-3 h-3 text-indigo-600" />
                 Testar Alerta
               </Button>
             </div>

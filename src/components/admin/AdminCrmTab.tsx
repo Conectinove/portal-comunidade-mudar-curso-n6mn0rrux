@@ -71,7 +71,8 @@ import {
 import { getScoreTierBadgeStyle, type LeadScoreTier } from '@/services/leadScoringService'
 
 // Número do WhatsApp oficial da Donna Simpática
-export const DONNA_WHATSAPP_NUMBER = '5569992680811'
+import { DONNA_WHATSAPP_NUMBER } from '@/constants/donna'
+export { DONNA_WHATSAPP_NUMBER }
 
 export type CrmFunnelStage = 'novo' | 'em_contato' | 'proposta' | 'fechado_ganho' | 'perdido'
 

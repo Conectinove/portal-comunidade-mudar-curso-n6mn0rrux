@@ -32,6 +32,9 @@ import { toast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 import { SuriAuditLogsTab } from './SuriAuditLogsTab'
 import { DonnaAbTonePerformancePanel } from './DonnaAbTonePerformancePanel'
+import { DONNA_WHATSAPP_NUMBER } from '@/constants/donna'
+
+export { DONNA_WHATSAPP_NUMBER }
 
 interface WhatsAppChatRecord {
   id: string
@@ -71,7 +74,7 @@ export function AdminAssistenteWhatsAppSection() {
   const [subTab, setSubTab] = useState<'guia' | 'ab_performance' | 'logs'>('guia')
 
   // Estado do teste
-  const [testPhone, setTestPhone] = useState('5569992680811')
+  const [testPhone, setTestPhone] = useState(DONNA_WHATSAPP_NUMBER)
   const [testMessage, setTestMessage] = useState(
     'Olá! Mensagem de teste do Assistente MudarCurso no WhatsApp.',
   )
