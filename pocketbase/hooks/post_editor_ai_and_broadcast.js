@@ -120,6 +120,16 @@ routerAdd(
           '\n\n' +
           'Responda APENAS um JSON estrito no formato:\n' +
           '{"rewritten": "Texto reescrito com clareza, gancho envolvente e fluidez impecável."}'
+      } else if (action === 'donna_cta') {
+        systemPrompt =
+          'Você é Donna, a mentora e assistente oficial da Comunidade MudarCurso. ' +
+          'Seu tom é consultivo, acolhedor, motivacional, empático, dinâmico e inspirador, com emojis pontuais e calorosos em Português do Brasil (PT-BR). ' +
+          'Com base no título ou contexto do post abaixo, gere um Call to Action (CTA) magnético e irresistível para ser colocado no botão ou fechamento do post, convidando o aluno a dar o próximo passo na carreira/estudos.\n\n' +
+          'Texto ou tema base: ' +
+          baseText +
+          '\n\n' +
+          'Responda APENAS um JSON estrito no formato:\n' +
+          '{"cta_text": "Texto do botão/CTA (ex: 🚀 Transforme Sua Carreira Hoje Mesmo!)", "cta_subtitle": "Frase motivacional de apoio em 1 linha"}'
       } else {
         return e.badRequestError('Ação de IA desconhecida.')
       }
@@ -184,6 +194,11 @@ routerAdd(
                 existingTitle ||
                 'Aprenda métodos práticos para transformar sua rotina de estudos com disciplina e segurança.') +
               ' Um passo a passo direto ao ponto para aplicar hoje mesmo.',
+          }
+        } else if (action === 'donna_cta') {
+          parsed = {
+            cta_text: '🚀 Transformar Minha Carreira Agora!',
+            cta_subtitle: 'Dê o próximo passo com o Método MudarCurso e acelere seu futuro 💜',
           }
         }
       }

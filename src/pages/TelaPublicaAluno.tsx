@@ -71,6 +71,21 @@ export default function TelaPublicaAluno() {
     toast.success('Código copiado para a área de transferência!')
   }
 
+  // Próxima aula a continuar: primeira não concluída ou a primeira da lista
+  const nextLesson = useMemo(() => {
+    if (!data || !data.lessons || data.lessons.length === 0) return null
+    return (
+      data.lessons.find((l) => !data.completed_lessons.some((c) => c.id === l.id)) ||
+      data.lessons[0]
+    )
+  }, [data])
+
+  // Progresso do curso (% de completed_lessons sobre total de aulas)
+  const progressPct = useMemo(() => {
+    if (!data || !data.lessons || data.lessons.length === 0) return 0
+    return Math.round((data.completed_lessons.length / data.lessons.length) * 100)
+  }, [data])
+
   if (loading) {
     return (
       <div className="min-h-screen grid place-items-center bg-background px-4">
@@ -104,21 +119,6 @@ export default function TelaPublicaAluno() {
   }
 
   const isPaid = data.payment_status === 'paga'
-
-  // Próxima aula a continuar: primeira não concluída ou a primeira da lista
-  const nextLesson = useMemo(() => {
-    if (!data || !data.lessons || data.lessons.length === 0) return null
-    return (
-      data.lessons.find((l) => !data.completed_lessons.some((c) => c.id === l.id)) ||
-      data.lessons[0]
-    )
-  }, [data])
-
-  // Progresso do curso (% de completed_lessons sobre total de aulas)
-  const progressPct = useMemo(() => {
-    if (!data || !data.lessons || data.lessons.length === 0) return 0
-    return Math.round((data.completed_lessons.length / data.lessons.length) * 100)
-  }, [data])
 
   // Adaptador seguro para ClassroomLessonRecord para renderização no LessonPlayerModal
   const adaptToClassroomLesson = (lesson: (typeof data.lessons)[0]): ClassroomLessonRecord => {

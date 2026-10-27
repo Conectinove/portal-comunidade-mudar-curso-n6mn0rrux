@@ -26,6 +26,11 @@ import {
   ExternalLink,
   Settings,
   Share2,
+  Trash2,
+  FileSpreadsheet,
+  LayoutTemplate,
+  Bot,
+  CheckCircle2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -36,6 +41,24 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import { AccessDenied } from '@/components/common/AccessDenied'
@@ -115,6 +138,21 @@ export default function CentralPostAdvancedEditor() {
     espacamento: true,
     contorno: true,
   })
+
+  // Modais de ferramentas avançadas (Frente 3)
+  const [clearDialogOpen, setClearDialogOpen] = useState(false)
+  const [modelsDialogOpen, setModelsDialogOpen] = useState(false)
+  const [csvDialogOpen, setCsvDialogOpen] = useState(false)
+  const [csvRows, setCsvRows] = useState<Array<Record<string, string>>>([])
+  const [csvHeaders, setCsvHeaders] = useState<string[]>([])
+  const [csvFileName, setCsvFileName] = useState('')
+  const [generatingDonnaCta, setGeneratingDonnaCta] = useState(false)
+  const [manualCtaInput, setManualCtaInput] = useState('')
+  const [ctaModalOpen, setCtaModalOpen] = useState(false)
+  const [lastGeneratedCta, setLastGeneratedCta] = useState<{
+    text: string
+    subtitle?: string
+  } | null>(null)
 
   // Banner superior de anúncio dentro do canvas (fiel à captura 1: "Ganhe dinheiro com esta newsletter!")
   const [showAdBanner, setShowAdBanner] = useState(true)
@@ -664,6 +702,404 @@ export default function CentralPostAdvancedEditor() {
     setOpenSections((prev) => ({ ...prev, [s]: !prev[s] }))
   }
 
+  // Modelos Prontos aplicando ao canvas
+  const handleApplyPresetModel = (modelType: 'newsletter' | 'estudo_caso' | 'comunicado') => {
+    const timestamp = Date.now()
+
+    if (modelType === 'newsletter') {
+      const newsletterBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: 'BOLETIM SEMANAL • TRANSFORMAÇÃO E CARREIRA',
+          meta: {
+            subtitle: 'Insights diretos ao ponto para acelerar sua trajetória profissional',
+            badgeText: 'Edição Especial Donna',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-lead-${timestamp}`,
+          type: 'callout',
+          content:
+            '💡 Nesta edição: As 3 competências mais buscadas pelo mercado e como dominá-las em semanas, não em anos.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'O mercado de trabalho valoriza quem tem iniciativa e clareza de método. Nesta semana, compilamos as estratégias comprovadas pelos nossos alunos de maior destaque.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-poll-${timestamp}`,
+          type: 'poll',
+          content: 'Qual a sua principal meta de capacitação neste mês?',
+          meta: {
+            question: 'Qual a sua principal meta de capacitação neste mês?',
+            options: [
+              { id: 'opt-1', text: 'Conquistar meu primeiro emprego ou transição', votes: 42 },
+              {
+                id: 'opt-2',
+                text: 'Dominar ferramentas práticas de tecnologia e escritório',
+                votes: 68,
+              },
+              { id: 'opt-3', text: 'Gabaritar provas e concursos públicos', votes: 35 },
+            ],
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🚀 Quero Acelerar Minha Carreira Agora',
+          meta: { url: 'https://mudarcurso.com.br/catalogo' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-f-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            navLinks: [
+              { label: 'CATÁLOGO', url: '/catalogo' },
+              { label: 'CARREIRAS', url: '/carreiras' },
+              { label: 'CHECKOUT', url: '/checkout' },
+            ],
+            copyrightText: '© 2026 Comunidade MudarCurso',
+            addressLine1: 'Rua Guaporé, 5333',
+            addressLine2: 'Rolim de Moura, RO',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Newsletter Semanal: Acelere Sua Carreira',
+        subtitle: 'Dicas práticas, enquetes e planos de ação para a sua semana 🚀',
+        canvas_bg_color: '#4c1d95',
+        post_bg_color: '#ffffff',
+        border_color: '#7c3aed',
+        border_radius_px: 12,
+        border_width_px: 1,
+        padding_px: 32,
+        margin_px: 40,
+      }))
+      setBlocks(newsletterBlocks)
+      setSelectedBlockId(newsletterBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Newsletter" aplicado com sucesso!')
+    } else if (modelType === 'estudo_caso') {
+      const caseBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'heading',
+          content: '🏆 Estudo de Caso: Do Zero à Aprovação com o Método MudarCurso',
+          styles: { ...paragraphStyles, fontSizePx: 26, fontWeight: 'bold' },
+        },
+        {
+          id: `block-sub-${timestamp}`,
+          type: 'subtitle',
+          content: 'Como a aluna Mariana estruturou sua rotina e alcançou 960 pontos em Redação',
+          styles: { ...paragraphStyles, fontSizePx: 17, fontWeight: 'medium' },
+        },
+        {
+          id: `block-c-${timestamp}`,
+          type: 'callout',
+          content:
+            '📌 Ponto de Partida: Sem tempo para estudar, conciliando trabalho presencial e sem método fixo.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'A virada de chave aconteceu ao aplicar blocos de 30 minutos diários orientados pela Donna no portal da Comunidade. A prática consistente superou longas horas sem foco.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '✨ Ver Trilha Completa do Método MudarCurso',
+          meta: { url: '/catalogo' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Estudo de Caso: Do Zero à Aprovação',
+        subtitle: 'A jornada real de quem aplicou o método e transformou resultados',
+        canvas_bg_color: '#0f172a',
+        post_bg_color: '#f8fafc',
+        border_color: '#0ea5e9',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 36,
+        margin_px: 30,
+      }))
+      setBlocks(caseBlocks)
+      setSelectedBlockId(caseBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Estudo de Caso" aplicado!')
+    } else if (modelType === 'comunicado') {
+      const comBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: 'COMUNICADO OFICIAL • COMUNIDADE MUDARCURSO',
+          meta: {
+            subtitle: 'Atualização importante sobre calendários e novas turmas',
+            badgeText: 'Aviso Institucional',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Prezados alunos e comunidade: informamos que os novos simulados e laboratórios práticos já estão disponíveis com acesso ilimitado para todos os membros com matrícula ativa.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-c-${timestamp}`,
+          type: 'callout',
+          content:
+            '🔔 Atenção aos prazos: as inscrições para as mentorias ao vivo com a Donna encerram nesta sexta-feira às 23h59.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '📢 Confirmar Minha Vaga na Mentoria',
+          meta: { url: '/calendario' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Comunicado Oficial: Atualização de Turmas e Laboratórios',
+        subtitle: 'Novos recursos e orientações para o semestre letivo',
+        canvas_bg_color: '#1e1b4b',
+        post_bg_color: '#fafafa',
+        border_color: '#e11d48',
+        border_radius_px: 8,
+        border_width_px: 2,
+        padding_px: 30,
+        margin_px: 20,
+      }))
+      setBlocks(comBlocks)
+      setSelectedBlockId(comBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Comunicado Oficial" aplicado!')
+    }
+  }
+
+  // Limpar Canvas com confirmação
+  const handleClearCanvas = () => {
+    const emptyBlock: CentralBlock = {
+      id: `block-p-${Date.now()}`,
+      type: 'paragraph',
+      content: '',
+      styles: { ...DEFAULT_PARAGRAPH_STYLES },
+    }
+    setPost((prev) => ({
+      ...prev,
+      title: '',
+      subtitle: '',
+      words_count: 0,
+      preview_text: '',
+      canvas_bg_color: DEFAULT_POST_STYLES.canvasBg,
+      post_bg_color: DEFAULT_POST_STYLES.postBg,
+      border_color: DEFAULT_POST_STYLES.borderColor,
+      margin_px: DEFAULT_POST_STYLES.margin,
+      margin_mode: DEFAULT_POST_STYLES.marginMode,
+      padding_px: DEFAULT_POST_STYLES.padding,
+      padding_mode: DEFAULT_POST_STYLES.paddingMode,
+      border_radius_px: DEFAULT_POST_STYLES.borderRadius,
+      border_width_px: DEFAULT_POST_STYLES.borderWidth,
+    }))
+    setBlocks([emptyBlock])
+    setSelectedBlockId(emptyBlock.id)
+    setClearDialogOpen(false)
+    toast.info('Canvas limpo com sucesso.')
+  }
+
+  // Parsear CSV e abrir pré-visualização
+  const handleCsvFileUpload = (file: File) => {
+    setCsvFileName(file.name)
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      const text = e.target?.result as string
+      if (!text) {
+        toast.error('Arquivo CSV vazio.')
+        return
+      }
+
+      // Dividir linhas e colunas (suporta delimitador vírgula ou ponto-e-vírgula)
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+
+      if (lines.length < 1) {
+        toast.error('Arquivo CSV não contém linhas válidas.')
+        return
+      }
+
+      const delimiter = lines[0].includes(';') ? ';' : ','
+      const headers = lines[0].split(delimiter).map((h) => h.replace(/^"|"$/g, '').trim())
+
+      const rows: Array<Record<string, string>> = []
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(delimiter).map((c) => c.replace(/^"|"$/g, '').trim())
+        const row: Record<string, string> = {}
+        headers.forEach((h, idx) => {
+          row[h || `col_${idx + 1}`] = cols[idx] || ''
+        })
+        rows.push(row)
+      }
+
+      setCsvHeaders(headers)
+      setCsvRows(rows)
+      setCsvDialogOpen(true)
+    }
+    reader.onerror = () => {
+      toast.error('Erro ao ler o arquivo CSV.')
+    }
+    reader.readAsText(file)
+  }
+
+  // Confirmar importação do CSV para o Canvas
+  const handleConfirmCsvImport = () => {
+    if (csvRows.length === 0) {
+      toast.error('Nenhum registro para importar.')
+      return
+    }
+
+    const timestamp = Date.now()
+    const importedBlocks: CentralBlock[] = []
+
+    // 1 Bloco de título com o nome da importação
+    importedBlocks.push({
+      id: `block-h-${timestamp}`,
+      type: 'heading',
+      content: `📊 Dados Importados: ${csvFileName || 'Arquivo CSV'}`,
+      styles: { ...paragraphStyles, fontSizePx: 22, fontWeight: 'bold' },
+    })
+
+    // Se temos linhas com 'titulo' / 'conteudo' ou colunas genéricas
+    csvRows.slice(0, 30).forEach((row, idx) => {
+      const keys = Object.keys(row)
+      const titleKey = keys.find((k) => /titulo|title|nome|name|assunto/i.test(k))
+      const contentKey = keys.find((k) => /conteudo|content|texto|text|descricao|desc/i.test(k))
+
+      if (titleKey && row[titleKey]) {
+        importedBlocks.push({
+          id: `block-t-${timestamp}-${idx}`,
+          type: 'subtitle',
+          content: row[titleKey],
+          styles: { ...paragraphStyles, fontSizePx: 16, fontWeight: 'bold' },
+        })
+      }
+
+      if (contentKey && row[contentKey]) {
+        importedBlocks.push({
+          id: `block-p-${timestamp}-${idx}`,
+          type: 'paragraph',
+          content: row[contentKey],
+          styles: { ...paragraphStyles },
+        })
+      } else if (!titleKey && !contentKey) {
+        // Linha com todas as colunas formatadas
+        const summary = keys.map((k) => `${k}: ${row[k]}`).join(' | ')
+        importedBlocks.push({
+          id: `block-p-${timestamp}-${idx}`,
+          type: 'paragraph',
+          content: summary,
+          styles: { ...paragraphStyles },
+        })
+      }
+    })
+
+    setBlocks((prev) => [...prev, ...importedBlocks])
+    setCsvDialogOpen(false)
+    toast.success(`${csvRows.length} registro(s) do CSV importados para o post!`)
+  }
+
+  // IA CTA no tom da Donna (consultivo, motivacional, com emojis, PT-BR)
+  const handleGenerateDonnaCta = async () => {
+    try {
+      setGeneratingDonnaCta(true)
+      const contextText = [
+        post.title,
+        post.subtitle,
+        blocks
+          .map((b) => b.content)
+          .filter(Boolean)
+          .slice(0, 3)
+          .join(' '),
+      ]
+        .filter(Boolean)
+        .join(' — ')
+
+      const res = await fetch('/backend/v1/posts/ai-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'donna_cta',
+          title: post.title || 'Capacitação e Crescimento',
+          content: contextText || 'Comunidade MudarCurso',
+        }),
+      })
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`)
+      }
+
+      const json = await res.json()
+      const ctaData = json.result || {}
+      const text = ctaData.cta_text || '🚀 Transforme Seu Futuro com a Donna!'
+      const subtitle =
+        ctaData.cta_subtitle || 'Dê o próximo passo rumo à sua aprovação e estabilidade 💜'
+
+      setLastGeneratedCta({ text, subtitle })
+      setManualCtaInput(text)
+      setCtaModalOpen(true)
+      toast.success('CTA motivacional da Donna gerado com sucesso! ✨')
+    } catch (err) {
+      console.warn('Falha na IA CTA Donna:', err)
+      toast.info('IA temporariamente ocupada. Você pode definir seu CTA personalizado manualmente!')
+      setLastGeneratedCta(null)
+      setManualCtaInput('🚀 Quero Dar o Próximo Passo na Minha Carreira!')
+      setCtaModalOpen(true)
+    } finally {
+      setGeneratingDonnaCta(false)
+    }
+  }
+
+  // Inserir CTA no Canvas
+  const handleApplyCtaToCanvas = (ctaText: string) => {
+    if (!ctaText.trim()) return
+    const newBlock: CentralBlock = {
+      id: `block-cta-${Date.now()}`,
+      type: 'cta_button',
+      content: ctaText.trim(),
+      meta: { url: 'https://mudarcurso.com.br/catalogo' },
+      styles: { ...paragraphStyles },
+    }
+    setBlocks((prev) => [...prev, newBlock])
+    setSelectedBlockId(newBlock.id)
+    setCtaModalOpen(false)
+    toast.success('Botão de CTA adicionado ao post!')
+  }
+
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'D'
 
   return (
@@ -854,6 +1290,65 @@ export default function CentralPostAdvancedEditor() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {/* Botão Modelos Prontos (Frente 3) */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setModelsDialogOpen(true)}
+            className="h-8 rounded-xl text-xs font-bold gap-1.5 border-border hover:bg-muted text-foreground"
+            title="Modelos Prontos (Newsletter, Estudo de Caso, Comunicado Oficial)"
+          >
+            <LayoutTemplate className="h-3.5 w-3.5 text-indigo-600" />
+            <span className="hidden lg:inline">Modelos</span>
+          </Button>
+
+          {/* Botão Importar CSV (Frente 3) */}
+          <label className="cursor-pointer">
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) handleCsvFileUpload(file)
+                e.target.value = ''
+              }}
+            />
+            <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl border border-border text-xs font-bold bg-background hover:bg-muted text-foreground transition select-none">
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+              <span className="hidden lg:inline">Importar CSV</span>
+            </span>
+          </label>
+
+          {/* Botão IA CTA Donna (Frente 3) */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleGenerateDonnaCta}
+            disabled={generatingDonnaCta}
+            className="h-8 rounded-xl text-xs font-bold gap-1.5 border-pink-200 dark:border-pink-900 bg-pink-50/50 dark:bg-pink-950/30 text-pink-700 dark:text-pink-300 hover:bg-pink-100 dark:hover:bg-pink-900/40"
+            title="Gerar CTA persuasivo com a IA no tom da Donna"
+          >
+            {generatingDonnaCta ? (
+              <RefreshCw className="h-3.5 w-3.5 animate-spin text-pink-600" />
+            ) : (
+              <Bot className="h-3.5 w-3.5 text-pink-600" />
+            )}
+            <span className="hidden md:inline">IA CTA</span>
+          </Button>
+
+          {/* Botão Limpar Canvas (Frente 3) */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setClearDialogOpen(true)}
+            className="h-8 rounded-xl text-xs font-bold gap-1.5 border-border hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 text-muted-foreground"
+            title="Limpar todo o canvas com confirmação"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">Limpar</span>
+          </Button>
 
           {/* Botão de Inserir Novos Blocos no Topo */}
           <BlockInsertMenu
@@ -1739,6 +2234,262 @@ export default function CentralPostAdvancedEditor() {
         lessonTitle={post.title || 'Módulo 1: Conhecendo o Windows 11'}
         courseTitle="domine-informatica"
       />
+
+      {/* ========================================================= */}
+      {/* MODAL 1: CONFIRMAÇÃO DE LIMPEZA DO CANVAS (Frente 3) */}
+      {/* ========================================================= */}
+      <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
+        <AlertDialogContent className="max-w-md rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-red-600">
+              <Trash2 className="h-5 w-5" />
+              <span>Limpar Canvas?</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Esta ação removerá todos os blocos, títulos e redefinirá os estilos para os padrões
+              iniciais. Alterações não salvas serão perdidas.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl text-xs">Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleClearCanvas}
+              className="rounded-xl text-xs bg-red-600 hover:bg-red-700 text-white font-bold"
+            >
+              Sim, Limpar Canvas
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* ========================================================= */}
+      {/* MODAL 2: MODELOS PRONTOS (Newsletter, Estudo de Caso, Comunicado) */}
+      {/* ========================================================= */}
+      <Dialog open={modelsDialogOpen} onOpenChange={setModelsDialogOpen}>
+        <DialogContent className="max-w-2xl rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-foreground font-black text-lg">
+              <LayoutTemplate className="h-5 w-5 text-indigo-600" />
+              <span>Modelos Prontos de Publicação</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Escolha uma estrutura profissional pronta para acelerar a criação do seu conteúdo.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 py-3">
+            {/* Modelo 1: Newsletter */}
+            <div className="rounded-2xl border border-violet-200 dark:border-violet-900/60 p-4 bg-violet-50/40 dark:bg-violet-950/20 hover:border-violet-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-violet-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  ✉️
+                </div>
+                <h4 className="font-black text-sm text-foreground">Newsletter</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Cabeçalho oficial, chamada de destaque, parágrafos, enquete interativa, botão CTA
+                  e rodapé institucional.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('newsletter')}
+                className="w-full rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white"
+              >
+                Aplicar Newsletter
+              </Button>
+            </div>
+
+            {/* Modelo 2: Estudo de Caso */}
+            <div className="rounded-2xl border border-sky-200 dark:border-sky-900/60 p-4 bg-sky-50/40 dark:bg-sky-950/20 hover:border-sky-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-sky-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  🏆
+                </div>
+                <h4 className="font-black text-sm text-foreground">Estudo de Caso</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Foco em provas sociais, relatos de sucesso dos alunos, ponto de partida, método
+                  aplicado e chamada para ação.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('estudo_caso')}
+                className="w-full rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white"
+              >
+                Aplicar Estudo de Caso
+              </Button>
+            </div>
+
+            {/* Modelo 3: Comunicado Oficial */}
+            <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 p-4 bg-rose-50/40 dark:bg-rose-950/20 hover:border-rose-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  📢
+                </div>
+                <h4 className="font-black text-sm text-foreground">Comunicado Oficial</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Estrutura institucional para avisos sobre turmas, simulados, prazos de matrícula e
+                  diretrizes pedagógicas.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('comunicado')}
+                className="w-full rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white"
+              >
+                Aplicar Comunicado
+              </Button>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setModelsDialogOpen(false)}
+              className="rounded-xl text-xs"
+            >
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================= */}
+      {/* MODAL 3: PRÉ-VISUALIZAÇÃO DE CSV ANTES DE IMPORTAR (Frente 3) */}
+      {/* ========================================================= */}
+      <Dialog open={csvDialogOpen} onOpenChange={setCsvDialogOpen}>
+        <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-foreground font-black text-lg">
+              <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
+              <span>Conferência de Importação CSV</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Arquivo: <span className="font-mono font-bold text-foreground">{csvFileName}</span> •
+              Total de {csvRows.length} registro(s) identificados. Confira abaixo antes de confirmar
+              a importação para o editor.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-auto border border-border rounded-xl my-2 max-h-[350px]">
+            <table className="w-full text-xs text-left border-collapse">
+              <thead className="bg-muted/70 sticky top-0 border-b border-border text-[11px] font-black uppercase text-muted-foreground">
+                <tr>
+                  <th className="p-2 border-r border-border w-10 text-center">#</th>
+                  {csvHeaders.map((h, i) => (
+                    <th key={i} className="p-2 border-r border-border last:border-r-0">
+                      {h || `Coluna ${i + 1}`}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {csvRows.slice(0, 50).map((row, rIdx) => (
+                  <tr key={rIdx} className="border-b border-border/50 hover:bg-muted/30">
+                    <td className="p-2 border-r border-border text-center font-mono text-[10px] text-muted-foreground">
+                      {rIdx + 1}
+                    </td>
+                    {csvHeaders.map((h, cIdx) => (
+                      <td
+                        key={cIdx}
+                        className="p-2 border-r border-border last:border-r-0 max-w-xs truncate font-medium"
+                      >
+                        {row[h] || '—'}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {csvRows.length > 50 && (
+            <p className="text-[11px] text-muted-foreground italic">
+              Exibindo os primeiros 50 registros na pré-visualização.
+            </p>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCsvDialogOpen(false)
+                setCsvRows([])
+                setCsvHeaders([])
+              }}
+              className="rounded-xl text-xs"
+            >
+              Cancelar
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleConfirmCsvImport}
+              className="rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              <span>Confirmar e Importar para o Canvas</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================= */}
+      {/* MODAL 4: IA CTA NO TOM DA DONNA (Frente 3) */}
+      {/* ========================================================= */}
+      <Dialog open={ctaModalOpen} onOpenChange={setCtaModalOpen}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-foreground font-black text-lg">
+              <Bot className="h-5 w-5 text-pink-600" />
+              <span>Chamada para Ação (CTA Donna)</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Sugestão gerada no tom consultivo, acolhedor e motivacional da Donna. Você pode editar
+              o texto antes de inserir no post.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3.5 py-2">
+            {lastGeneratedCta?.subtitle && (
+              <div className="p-2.5 rounded-xl bg-pink-50 dark:bg-pink-950/30 border border-pink-200 dark:border-pink-900/50 text-xs text-pink-800 dark:text-pink-300 font-medium italic">
+                💬 Donna: “{lastGeneratedCta.subtitle}”
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-foreground">Texto do Botão / Chamada:</label>
+              <Input
+                value={manualCtaInput}
+                onChange={(e) => setManualCtaInput(e.target.value)}
+                placeholder="Ex: 🚀 Quero Dar o Próximo Passo Hoje Mesmo!"
+                className="text-xs rounded-xl h-9"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCtaModalOpen(false)}
+              className="rounded-xl text-xs"
+            >
+              Cancelar
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => handleApplyCtaToCanvas(manualCtaInput)}
+              disabled={!manualCtaInput.trim()}
+              className="rounded-xl text-xs font-bold bg-pink-600 hover:bg-pink-700 text-white gap-1.5"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Inserir CTA no Canvas</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

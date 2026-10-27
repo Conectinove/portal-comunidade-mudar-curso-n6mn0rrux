@@ -446,6 +446,18 @@ async function syncCentralPostToFeed(
 
   const feedContent = `${postSubtitle ? `*${postSubtitle}*\n\n` : ''}${postText}\n\n👉 [Ler publicação completa online](${publicUrl})`
 
+  // Payload com estilos visuais completos para sincronização na coleção "posts"
+  const feedStylePayload: Record<string, any> = {
+    canvas_bg_color: centralRecord.canvas_bg_color || '',
+    post_bg_color: centralRecord.post_bg_color || '',
+    border_color: centralRecord.border_color || '',
+    margin_px: centralRecord.margin_px ?? 0,
+    padding_px: centralRecord.padding_px ?? 30,
+    border_radius_px: centralRecord.border_radius_px ?? 10,
+    border_width_px: centralRecord.border_width_px ?? 0,
+    advanced_styles: centralRecord.advanced_styles || {},
+  }
+
   if (effectiveStatus === 'publicado') {
     const feedPayload: Record<string, any> = {
       title: postTitle,
@@ -461,6 +473,7 @@ async function syncCentralPostToFeed(
       cover_image: centralRecord.cover_image || '',
       published_at: centralRecord.published_at || new Date().toISOString(),
       shares_count: centralRecord.shares_count || 0,
+      ...feedStylePayload,
     }
 
     if (feedPostId) {
@@ -486,14 +499,17 @@ async function syncCentralPostToFeed(
     )
     return newFeedPost.id
   } else {
-    // Se foi despublicado / voltou para rascunho: ocultar ou despublicar espelho no Feed
+    // Se foi despublicado / voltou para rascunho: atualizar estilos e ocultar ou despublicar espelho no Feed
     if (feedPostId) {
       try {
         await pb.collection('posts').update(
           feedPostId,
           {
+            title: postTitle,
+            subtitle: postSubtitle,
             status: 'rascunho',
             hidden: true,
+            ...feedStylePayload,
           },
           { requestKey: null },
         )

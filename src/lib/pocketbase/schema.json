@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-27T04:54:34.592Z",
+  "generatedAt": "2026-10-27T05:13:16.012Z",
   "collections": [
     {
       "name": "users",
@@ -454,6 +454,54 @@
         },
         {
           "name": "content_blocks",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "canvas_bg_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "post_bg_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "border_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "margin_px",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "padding_px",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "border_radius_px",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "border_width_px",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "advanced_styles",
           "type": "json",
           "required": false,
           "system": false
