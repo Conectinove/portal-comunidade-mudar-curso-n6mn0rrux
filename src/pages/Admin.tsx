@@ -51,46 +51,182 @@ import {
   Bot,
   Bell,
 } from 'lucide-react'
+import { Suspense } from 'react'
+import { Loader2 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
-import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
-import { CommunityHealthTab } from '@/components/admin/CommunityHealthTab'
-import { SuriIntegrationSettingsPanel } from '@/components/admin/SuriIntegrationSettingsPanel'
-import { QuizQuestionsModal } from '@/components/admin/QuizQuestionsModal'
-import { AdminDivulgacaoKitTab } from '@/components/admin/AdminDivulgacaoKitTab'
-import { AdminCheckoutTab } from '@/components/admin/AdminCheckoutTab'
-import { AdminLandingPagesTab } from '@/components/admin/AdminLandingPagesTab'
-import { AdminGamificacaoTab } from '@/components/admin/AdminGamificacaoTab'
-import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
-import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
-import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
-import AdminHomePageTab from '@/components/admin/AdminHomePageTab'
-import { AdminMarketingSeoDashboard } from '@/components/admin/AdminMarketingSeoDashboard'
-import { AdminCommunityContentTab } from '@/components/admin/AdminCommunityContentTab'
-import { CareerPerformanceTab } from '@/components/admin/CareerPerformanceTab'
-import { AdminLeadsByChannelTab } from '@/components/admin/AdminLeadsByChannelTab'
-import { AdminSalesFunnelTab } from '@/components/admin/AdminSalesFunnelTab'
-import { AdminSalesReportTab } from '@/components/admin/AdminSalesReportTab'
-import { AdminActiveStudentsTab } from '@/components/admin/AdminActiveStudentsTab'
-import { AdminCohortReportTab } from '@/components/admin/AdminCohortReportTab'
-import { AdminCourseFeedbackTab } from '@/components/admin/AdminCourseFeedbackTab'
-import { CareerSeoSettings } from '@/components/admin/CareerSeoSettings'
-import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
-import { AdminSubscribersDashboard } from '@/components/admin/AdminSubscribersDashboard'
-import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
-import { CrmIntegrationCard } from '@/components/admin/CrmIntegrationCard'
-import { AdminCrmTab } from '@/components/admin/AdminCrmTab'
-import { AdminB2CFunnelTab } from '@/components/admin/AdminB2CFunnelTab'
-import { AdminGamificationTab } from '@/components/admin/AdminGamificationTab'
-import { AdminChatbotReportTab } from '@/components/admin/AdminChatbotReportTab'
-import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
-import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
-import { AdminFluxoAlunosTab } from '@/components/admin/AdminFluxoAlunosTab'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { AdminUnifiedDashboardTab } from '@/components/admin/AdminUnifiedDashboardTab'
-import { AdminEvasaoReportTab } from '@/components/admin/AdminEvasaoReportTab'
-import { AdminSalesGoalsTab } from '@/components/admin/AdminSalesGoalsTab'
-import { AdminPerformanceAlertsSection } from '@/components/admin/AdminPerformanceAlertsSection'
-import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
+
+// Lazy loading das abas e modais pesados do Admin (com fallback Suspense e retry em erro de chunk)
+const AdminMarketingSeoDashboard = lazyWithRetry(() =>
+  import('@/components/admin/AdminMarketingSeoDashboard').then((m) => ({
+    default: m.AdminMarketingSeoDashboard,
+  })),
+)
+const CareerSeoSettings = lazyWithRetry(() =>
+  import('@/components/admin/CareerSeoSettings').then((m) => ({ default: m.CareerSeoSettings })),
+)
+const AdminEmailMarketingTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminEmailMarketingTab').then((m) => ({
+    default: m.AdminEmailMarketingTab,
+  })),
+)
+const AdminSubscribersDashboard = lazyWithRetry(() =>
+  import('@/components/admin/AdminSubscribersDashboard').then((m) => ({
+    default: m.AdminSubscribersDashboard,
+  })),
+)
+const AdminMatriculasTab = lazyWithRetry(() =>
+  import('@/components/admin/matriculas/AdminMatriculasTab').then((m) => ({
+    default: m.AdminMatriculasTab,
+  })),
+)
+const HubComunicacaoPanel = lazyWithRetry(() => import('@/components/admin/HubComunicacaoPanel'))
+const AdminReguasAtendimentoTab = lazyWithRetry(
+  () => import('@/components/admin/AdminReguasAtendimentoTab'),
+)
+const AdminHomePageTab = lazyWithRetry(() => import('@/components/admin/AdminHomePageTab'))
+const CareerPerformanceTab = lazyWithRetry(() =>
+  import('@/components/admin/CareerPerformanceTab').then((m) => ({
+    default: m.CareerPerformanceTab,
+  })),
+)
+const AdminLeadsByChannelTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminLeadsByChannelTab').then((m) => ({
+    default: m.AdminLeadsByChannelTab,
+  })),
+)
+const AdminSalesReportTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminSalesReportTab').then((m) => ({
+    default: m.AdminSalesReportTab,
+  })),
+)
+const AdminSalesFunnelTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminSalesFunnelTab').then((m) => ({
+    default: m.AdminSalesFunnelTab,
+  })),
+)
+const CrmIntegrationCard = lazyWithRetry(() =>
+  import('@/components/admin/CrmIntegrationCard').then((m) => ({ default: m.CrmIntegrationCard })),
+)
+const AdminB2CFunnelTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminB2CFunnelTab').then((m) => ({ default: m.AdminB2CFunnelTab })),
+)
+const AdminCrmTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminCrmTab').then((m) => ({ default: m.AdminCrmTab })),
+)
+const AdminPerformanceAlertsSection = lazyWithRetry(() =>
+  import('@/components/admin/AdminPerformanceAlertsSection').then((m) => ({
+    default: m.AdminPerformanceAlertsSection,
+  })),
+)
+const AdminNotificationsTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminNotificationsTab').then((m) => ({
+    default: m.AdminNotificationsTab,
+  })),
+)
+const AdminEvasaoReportTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminEvasaoReportTab').then((m) => ({
+    default: m.AdminEvasaoReportTab,
+  })),
+)
+const AdminSalesGoalsTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminSalesGoalsTab').then((m) => ({ default: m.AdminSalesGoalsTab })),
+)
+const AdminEngagementMetricsTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminEngagementMetricsTab').then((m) => ({
+    default: m.AdminEngagementMetricsTab,
+  })),
+)
+const AdminFluxoAlunosTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminFluxoAlunosTab').then((m) => ({
+    default: m.AdminFluxoAlunosTab,
+  })),
+)
+const AdminChatbotReportTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminChatbotReportTab').then((m) => ({
+    default: m.AdminChatbotReportTab,
+  })),
+)
+const AdminActiveStudentsTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminActiveStudentsTab').then((m) => ({
+    default: m.AdminActiveStudentsTab,
+  })),
+)
+const AdminCohortReportTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminCohortReportTab').then((m) => ({
+    default: m.AdminCohortReportTab,
+  })),
+)
+const AdminCourseFeedbackTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminCourseFeedbackTab').then((m) => ({
+    default: m.AdminCourseFeedbackTab,
+  })),
+)
+const AdminLandingPagesTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminLandingPagesTab').then((m) => ({
+    default: m.AdminLandingPagesTab,
+  })),
+)
+const AdminCheckoutTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminCheckoutTab').then((m) => ({ default: m.AdminCheckoutTab })),
+)
+const AdminDivulgacaoKitTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminDivulgacaoKitTab').then((m) => ({
+    default: m.AdminDivulgacaoKitTab,
+  })),
+)
+const AdminLeadCapturePanel = lazyWithRetry(() =>
+  import('@/components/admin/AdminLeadCapturePanel').then((m) => ({
+    default: m.AdminLeadCapturePanel,
+  })),
+)
+const AdminCommunityContentTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminCommunityContentTab').then((m) => ({
+    default: m.AdminCommunityContentTab,
+  })),
+)
+const CommunityHealthTab = lazyWithRetry(() =>
+  import('@/components/admin/CommunityHealthTab').then((m) => ({ default: m.CommunityHealthTab })),
+)
+const AdminGamificationTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminGamificationTab').then((m) => ({
+    default: m.AdminGamificationTab,
+  })),
+)
+const AdminGamificacaoTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminGamificacaoTab').then((m) => ({
+    default: m.AdminGamificacaoTab,
+  })),
+)
+const RoleManagementPanel = lazyWithRetry(() =>
+  import('@/components/admin/RoleManagementPanel').then((m) => ({
+    default: m.RoleManagementPanel,
+  })),
+)
+const AdminMaterialsTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminMaterialsTab').then((m) => ({ default: m.AdminMaterialsTab })),
+)
+const SuriIntegrationSettingsPanel = lazyWithRetry(() =>
+  import('@/components/admin/SuriIntegrationSettingsPanel').then((m) => ({
+    default: m.SuriIntegrationSettingsPanel,
+  })),
+)
+const QuizQuestionsModal = lazyWithRetry(() =>
+  import('@/components/admin/QuizQuestionsModal').then((m) => ({ default: m.QuizQuestionsModal })),
+)
+
+function AdminTabFallback({ label }: { label?: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-violet-100 bg-white/50 dark:border-violet-900/40 dark:bg-card/40">
+      <Loader2 className="w-6 h-6 animate-spin text-violet-600 mb-2" />
+      <span className="text-xs font-bold text-muted-foreground">
+        Carregando {label || 'módulo'}…
+      </span>
+    </div>
+  )
+}
 import { RoleBadge } from '@/components/common/RoleBadge'
 import { getUserPermissions } from '@/lib/roles'
 import { getNurtureStatus } from '@/services/community'
@@ -1339,185 +1475,247 @@ export default function Admin() {
 
         {/* TAB: MARKETING & SEO (PAINEL 360 COM 18 ABAS, DIAGNÓSTICO E EDIÇÃO AVANÇADA) */}
         <TabsContent value="marketing-seo" className="space-y-4">
-          <AdminMarketingSeoDashboard
-            initialSubTab={searchParams.get('subtab') || searchParams.get('tab_mkt') || 'seo'}
-            onSubTabChange={(slug) => {
-              const currentTab = searchParams.get('tab') || 'marketing-seo'
-              setSearchParams({ tab: currentTab, subtab: slug }, { replace: true })
-            }}
-          />
+          <Suspense fallback={<AdminTabFallback label="Marketing & SEO" />}>
+            <AdminMarketingSeoDashboard
+              initialSubTab={searchParams.get('subtab') || searchParams.get('tab_mkt') || 'seo'}
+              onSubTabChange={(slug) => {
+                const currentTab = searchParams.get('tab') || 'marketing-seo'
+                setSearchParams({ tab: currentTab, subtab: slug }, { replace: true })
+              }}
+            />
 
-          {/* Seção Exclusiva de SEO das Novas Páginas de Carreiras */}
-          <div className="mt-8 pt-8 border-t border-violet-100 dark:border-violet-900">
-            <CareerSeoSettings />
-          </div>
+            {/* Seção Exclusiva de SEO das Novas Páginas de Carreiras */}
+            <div className="mt-8 pt-8 border-t border-violet-100 dark:border-violet-900">
+              <CareerSeoSettings />
+            </div>
+          </Suspense>
         </TabsContent>
 
         {/* TAB: E-MAIL MARKETING OFICIAL (DISPARO REAL & CAMPANHAS) */}
         <TabsContent value="email-marketing" className="space-y-4">
-          <AdminEmailMarketingTab />
+          <Suspense fallback={<AdminTabFallback label="E-mail Marketing" />}>
+            <AdminEmailMarketingTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: ASSINANTES DA NEWSLETTER (CENTRAL & BROADCAST) */}
         <TabsContent value="subscribers" className="space-y-4">
-          <AdminSubscribersDashboard />
+          <Suspense fallback={<AdminTabFallback label="Assinantes" />}>
+            <AdminSubscribersDashboard />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: MATRÍCULAS PRESENCIAIS (WIZARD + SIDEBAR + LISTA CONFORME PRINTS) */}
         <TabsContent value="matriculas" className="space-y-4">
-          <AdminMatriculasTab onNavigateToCheckoutEdit={() => setActiveTab('checkout')} />
+          <Suspense fallback={<AdminTabFallback label="Matrículas" />}>
+            <AdminMatriculasTab onNavigateToCheckoutEdit={() => setActiveTab('checkout')} />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: HUB DE COMUNICAÇÃO 360 */}
         <TabsContent value="hub-comunicacao" className="space-y-4">
-          <HubComunicacaoPanel />
+          <Suspense fallback={<AdminTabFallback label="Hub de Comunicação" />}>
+            <HubComunicacaoPanel />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: RÉGUA DE ATENDIMENTO AUTOMATIZADA */}
         <TabsContent value="regua-atendimento" className="space-y-4">
-          <AdminReguasAtendimentoTab />
+          <Suspense fallback={<AdminTabFallback label="Régua de Atendimento" />}>
+            <AdminReguasAtendimentoTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: GERENCIADOR DA HOME PAGE OFICIAL MUDARCURSO */}
         <TabsContent value="home-page" className="space-y-4">
-          <AdminHomePageTab />
+          <Suspense fallback={<AdminTabFallback label="Home Page" />}>
+            <AdminHomePageTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: RELATÓRIO DE DESEMPENHO DE CARREIRAS (LANDING, EXPLORAR & LEADS) */}
         <TabsContent value="carreiras" className="space-y-4">
-          <CareerPerformanceTab />
+          <Suspense fallback={<AdminTabFallback label="Carreiras" />}>
+            <CareerPerformanceTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: RELATÓRIO DE LEADS POR CANAL DE ORIGEM */}
         <TabsContent value="leads-canal" className="space-y-4">
-          <AdminLeadsByChannelTab />
+          <Suspense fallback={<AdminTabFallback label="Leads por Canal" />}>
+            <AdminLeadsByChannelTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: RELATÓRIO EXECUTIVO DE VENDAS (ASAAS, CENTRAL E CURSOS) */}
         <TabsContent value="relatorio-vendas" className="space-y-4">
-          <AdminSalesReportTab />
+          <Suspense fallback={<AdminTabFallback label="Relatório de Vendas" />}>
+            <AdminSalesReportTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: FUNIL DE VENDAS DA CENTRAL & ASAAS */}
         <TabsContent value="funil-vendas" className="space-y-4">
-          <AdminSalesFunnelTab />
-          <div className="mt-8 pt-8 border-t border-violet-100 dark:border-violet-900">
-            <CrmIntegrationCard />
-          </div>
+          <Suspense fallback={<AdminTabFallback label="Funil de Vendas" />}>
+            <AdminSalesFunnelTab />
+            <div className="mt-8 pt-8 border-t border-violet-100 dark:border-violet-900">
+              <CrmIntegrationCard />
+            </div>
+          </Suspense>
         </TabsContent>
 
         {/* TAB: FUNIL DE VENDAS B2C DEDICADO */}
         <TabsContent value="funil-b2c" className="space-y-4">
-          <AdminB2CFunnelTab />
+          <Suspense fallback={<AdminTabFallback label="Funil B2C" />}>
+            <AdminB2CFunnelTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: CRM OPERACIONAL & PIPELINE DE VENDAS */}
         <TabsContent value="crm" className="space-y-4">
-          <AdminCrmTab />
+          <Suspense fallback={<AdminTabFallback label="CRM & Pipeline" />}>
+            <AdminCrmTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: INTEGRAÇÃO CRM EXTERNO */}
         <TabsContent value="crm-integracoes" className="space-y-4">
-          <CrmIntegrationCard />
+          <Suspense fallback={<AdminTabFallback label="Integrações CRM" />}>
+            <CrmIntegrationCard />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: NOTIFICAÇÕES MULTICANAL & ALERTAS DE DESEMPENHO */}
         <TabsContent value="notificacoes" className="space-y-6">
-          <AdminPerformanceAlertsSection />
-          <div className="pt-6 border-t">
-            <AdminNotificationsTab />
-          </div>
+          <Suspense fallback={<AdminTabFallback label="Notificações & Alertas" />}>
+            <AdminPerformanceAlertsSection />
+            <div className="pt-6 border-t">
+              <AdminNotificationsTab />
+            </div>
+          </Suspense>
         </TabsContent>
 
         {/* TAB: RELATÓRIO DE EVASÃO DE ALUNOS (EXCLUSIVO ADMIN MASTER) */}
         {isAdmin && (
           <TabsContent value="evasao-report" className="space-y-4">
-            <AdminEvasaoReportTab userRole={user?.role} />
+            <Suspense fallback={<AdminTabFallback label="Relatório de Evasão" />}>
+              <AdminEvasaoReportTab userRole={user?.role} />
+            </Suspense>
           </TabsContent>
         )}
 
         {/* TAB: METAS DE VENDAS & FATURAMENTO */}
         <TabsContent value="metas-vendas" className="space-y-4">
-          <AdminSalesGoalsTab userRole={user?.role} />
+          <Suspense fallback={<AdminTabFallback label="Metas de Vendas" />}>
+            <AdminSalesGoalsTab userRole={user?.role} />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: MÉTRICAS DE ENGAJAMENTO (FRENTE 1) */}
         <TabsContent value="metricas-engajamento" className="space-y-4">
-          <AdminEngagementMetricsTab />
+          <Suspense fallback={<AdminTabFallback label="Métricas de Engajamento" />}>
+            <AdminEngagementMetricsTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: FLUXO DE ALUNOS (9 ETAPAS COM TEMPO MÉDIO E REENGAJAMENTO VIA DONNA) */}
         <TabsContent value="fluxo-alunos" className="space-y-4">
-          <AdminFluxoAlunosTab />
+          <Suspense fallback={<AdminTabFallback label="Fluxo de Alunos" />}>
+            <AdminFluxoAlunosTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: RELATÓRIO DE PERFORMANCE DO CHATBOT */}
         <TabsContent value="chatbot-analytics" className="space-y-4">
-          <AdminChatbotReportTab />
+          <Suspense fallback={<AdminTabFallback label="Analytics do Chatbot" />}>
+            <AdminChatbotReportTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: RELATÓRIO DE ALUNOS ATIVOS AVANÇADO (FRENTE 4) */}
         <TabsContent value="alunos-ativos" className="space-y-4">
-          <AdminActiveStudentsTab />
+          <Suspense fallback={<AdminTabFallback label="Alunos Ativos" />}>
+            <AdminActiveStudentsTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: RELATÓRIO DE RETENÇÃO POR COORTE (FRENTE 4 - EXCLUSIVO MASTER) */}
         <TabsContent value="cohort-report" className="space-y-4">
-          <AdminCohortReportTab />
+          <Suspense fallback={<AdminTabFallback label="Relatório de Coortes" />}>
+            <AdminCohortReportTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: FEEDBACK E AVALIAÇÕES DE CURSOS (ALUNOS & ALERTAS) */}
         <TabsContent value="feedback-cursos" className="space-y-4">
-          <AdminCourseFeedbackTab />
+          <Suspense fallback={<AdminTabFallback label="Feedback dos Cursos" />}>
+            <AdminCourseFeedbackTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: PÁGINAS QUE VENDEM (SISTEMA AVANÇADO DE LANDING PAGES) */}
         <TabsContent value="landing-pages" className="space-y-4">
-          <AdminLandingPagesTab />
+          <Suspense fallback={<AdminTabFallback label="Landing Pages" />}>
+            <AdminLandingPagesTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: CHECKOUT PERSONALIZADO & EDITÁVEL */}
         <TabsContent value="checkout" className="space-y-4">
-          <AdminCheckoutTab />
+          <Suspense fallback={<AdminTabFallback label="Checkout" />}>
+            <AdminCheckoutTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: KIT DE DIVULGAÇÃO SERPRÓ */}
         <TabsContent value="divulgacao" className="space-y-4">
-          <AdminDivulgacaoKitTab />
+          <Suspense fallback={<AdminTabFallback label="Kit de Divulgação" />}>
+            <AdminDivulgacaoKitTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: POPUPS & CAPTURA DE LEADS (NEWSLETTER + EXIT INTENT) */}
         <TabsContent value="popups-lead-capture" className="space-y-4">
-          <AdminLeadCapturePanel />
+          <Suspense fallback={<AdminTabFallback label="Captura de Leads" />}>
+            <AdminLeadCapturePanel />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: CONTEÚDO DA COMUNIDADE (CENTRAL EDITORIAL + FEED UNIFICADOS) */}
         <TabsContent value="community-content" className="space-y-4">
-          <AdminCommunityContentTab />
+          <Suspense fallback={<AdminTabFallback label="Conteúdo da Comunidade" />}>
+            <AdminCommunityContentTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: SAÚDE DA COMUNIDADE */}
         <TabsContent value="health" className="space-y-4">
-          <CommunityHealthTab />
+          <Suspense fallback={<AdminTabFallback label="Saúde da Comunidade" />}>
+            <CommunityHealthTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB: SISTEMA DE GAMIFICAÇÃO & XP */}
         <TabsContent value="gamificacao" className="space-y-4">
-          <AdminGamificationTab />
-          <div className="mt-8 pt-8 border-t border-violet-100 dark:border-violet-900">
-            <AdminGamificacaoTab />
-          </div>
+          <Suspense fallback={<AdminTabFallback label="Gamificação" />}>
+            <AdminGamificationTab />
+            <div className="mt-8 pt-8 border-t border-violet-100 dark:border-violet-900">
+              <AdminGamificacaoTab />
+            </div>
+          </Suspense>
         </TabsContent>
 
         {/* TAB: GERENCIAMENTO DE PERFIS E PAPÉIS */}
         <TabsContent value="roles" className="space-y-4">
-          <RoleManagementPanel
-            users={members}
-            onUsersUpdated={async () => {
-              const refreshed = await listUsers()
-              setMembers(refreshed)
-            }}
-          />
+          <Suspense fallback={<AdminTabFallback label="Perfis e Permissões" />}>
+            <RoleManagementPanel
+              users={members}
+              onUsersUpdated={async () => {
+                const refreshed = await listUsers()
+                setMembers(refreshed)
+              }}
+            />
+          </Suspense>
         </TabsContent>
 
         {/* TAB 1: MODERAÇÃO DE POSTS */}
@@ -2330,13 +2528,17 @@ export default function Admin() {
 
         {/* TAB 3.5: MATERIAIS DE APOIO (PDFs E RESUMOS) */}
         <TabsContent value="materials" className="space-y-4">
-          <AdminMaterialsTab />
+          <Suspense fallback={<AdminTabFallback label="Materiais de Apoio" />}>
+            <AdminMaterialsTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB SURI AI (WHATSAPP GATEWAY) */}
         <TabsContent value="suri" className="space-y-4">
           <Surface className="p-6">
-            <SuriIntegrationSettingsPanel />
+            <Suspense fallback={<AdminTabFallback label="Suri AI" />}>
+              <SuriIntegrationSettingsPanel />
+            </Suspense>
           </Surface>
         </TabsContent>
 
@@ -3285,15 +3487,19 @@ export default function Admin() {
       </Dialog>
 
       {/* MODAL DE GERENCIAMENTO DE QUESTÕES DO SIMULADO */}
-      <QuizQuestionsModal
-        quiz={questionsQuiz}
-        open={quizQuestionsModalOpen}
-        onClose={() => {
-          setQuizQuestionsModalOpen(false)
-          setQuestionsQuiz(null)
-        }}
-        onQuestionsUpdated={() => void loadOverview()}
-      />
+      {quizQuestionsModalOpen && (
+        <Suspense fallback={null}>
+          <QuizQuestionsModal
+            quiz={questionsQuiz}
+            open={quizQuestionsModalOpen}
+            onClose={() => {
+              setQuizQuestionsModalOpen(false)
+              setQuestionsQuiz(null)
+            }}
+            onQuestionsUpdated={() => void loadOverview()}
+          />
+        </Suspense>
+      )}
 
       {/* MODAL DE CRIAÇÃO / EDIÇÃO DE RECOMPENSA */}
       <Dialog open={rewardModalOpen} onOpenChange={setRewardModalOpen}>

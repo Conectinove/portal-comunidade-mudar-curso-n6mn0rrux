@@ -30,19 +30,51 @@ import {
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
 import type { ClassroomLessonRecord, LessonProgressRecord } from '@/types/community'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Suspense } from 'react'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { LessonEditorModal } from '@/components/classroom/LessonEditorModal'
 import { LessonPlayerModal } from '@/components/classroom/LessonPlayerModal'
-import { LessonAdvancedEditorModal } from '@/components/classroom/LessonAdvancedEditorModal'
 import { ExcelCourseLessonListView } from '@/components/classroom/ExcelCourseLessonListView'
 import { ModernCourseExperience } from '@/components/classroom/ModernCourseExperience'
-import { CourseTurboGeneratorModal } from '@/components/classroom/CourseTurboGeneratorModal'
-import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
-import { CourseMindMapModal } from '@/components/classroom/CourseMindMapModal'
-import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConfigModal'
-import { MagicCastModal } from '@/components/classroom/MagicCastModal'
-import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
-import { StandardizeCatalogModal } from '@/components/classroom/StandardizeCatalogModal'
 import { ImportLessonModal } from '@/components/student/ImportLessonModal'
+
+// Lazy loading de modais grandes de autoria da Sala de Aula
+const MagicAuthorModal = lazyWithRetry(() =>
+  import('@/components/classroom/MagicAuthorModal').then((m) => ({ default: m.MagicAuthorModal })),
+)
+const LessonAdvancedEditorModal = lazyWithRetry(() =>
+  import('@/components/classroom/LessonAdvancedEditorModal').then((m) => ({
+    default: m.LessonAdvancedEditorModal,
+  })),
+)
+const CourseTurboGeneratorModal = lazyWithRetry(() =>
+  import('@/components/classroom/CourseTurboGeneratorModal').then((m) => ({
+    default: m.CourseTurboGeneratorModal,
+  })),
+)
+const CourseMindMapModal = lazyWithRetry(() =>
+  import('@/components/classroom/CourseMindMapModal').then((m) => ({
+    default: m.CourseMindMapModal,
+  })),
+)
+const LabPracticalConfigModal = lazyWithRetry(() =>
+  import('@/components/classroom/LabPracticalConfigModal').then((m) => ({
+    default: m.LabPracticalConfigModal,
+  })),
+)
+const MagicCastModal = lazyWithRetry(() =>
+  import('@/components/classroom/MagicCastModal').then((m) => ({ default: m.MagicCastModal })),
+)
+const CourseSettingsModal = lazyWithRetry(() =>
+  import('@/components/classroom/CourseSettingsModal').then((m) => ({
+    default: m.CourseSettingsModal,
+  })),
+)
+const StandardizeCatalogModal = lazyWithRetry(() =>
+  import('@/components/classroom/StandardizeCatalogModal').then((m) => ({
+    default: m.StandardizeCatalogModal,
+  })),
+)
 import { listCourses } from '@/services/community'
 import { CourseRecord } from '@/types/community'
 import { LearningTracksView } from '@/components/classroom/LearningTracksView'
@@ -527,75 +559,99 @@ export default function SalaDeAula() {
   return (
     <>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
-      <CourseSettingsModal
-        open={courseSettingsModalOpen}
-        onClose={() => setCourseSettingsModalOpen(false)}
-        settings={headerSettings}
-        courseSlug="domine-informatica"
-        onSave={async (updated) => {
-          const merged = { ...headerSettings, ...updated }
-          const saved = await saveCourseHeaderSettings(merged)
-          setHeaderSettings(saved || merged)
-          await loadData()
-        }}
-      />
-      <StandardizeCatalogModal
-        open={standardizeCatalogOpen}
-        onClose={() => setStandardizeCatalogOpen(false)}
-        courses={allCourses}
-        onCourseUpdated={() => {
-          void loadData()
-        }}
-      />
-      <MagicAuthorModal
-        open={magicAuthorOpen}
-        onClose={() => setMagicAuthorOpen(false)}
-        modules={courseModules}
-        lessons={lessons}
-        onSave={() => void loadData()}
-        onNavigateToCourseHome={() => {
-          setViewMode('modern')
-          void loadData()
-        }}
-        onSaveCourseHome={(settings) => {
-          if (settings) {
-            setHeaderSettings((prev) => ({ ...prev, ...settings }))
-          }
-          setViewMode('modern')
-          void loadData()
-        }}
-      />
-      <CourseTurboGeneratorModal
-        open={turboModalOpen}
-        onClose={() => setTurboModalOpen(false)}
-        onCourseCreated={() => void loadData()}
-        onOpenMagicAuthor={(_firstModuleId) => {
-          setViewMode('modern')
-          setMagicAuthorOpen(true)
-        }}
-        onOpenMindMap={(courseTitle) => {
-          if (courseTitle) {
-            setHeaderSettings((prev) => ({ ...prev, title: courseTitle }))
-          }
-          setMindMapOpen(true)
-        }}
-        onNavigateToCourseHome={() => {
-          setViewMode('modern')
-          void loadData()
-        }}
-      />
-      <CourseMindMapModal
-        isOpen={mindMapOpen}
-        onClose={() => setMindMapOpen(false)}
-        courseSlug="domine-informatica"
-        courseTitle={headerSettings.title || 'Informática Essencial'}
-      />
-      <MagicCastModal
-        isOpen={magicCastOpen}
-        onClose={() => setMagicCastOpen(false)}
-        courseSlug="domine-informatica"
-        courseTitle={headerSettings.title || 'Informática Essencial'}
-      />
+      {courseSettingsModalOpen && (
+        <Suspense fallback={null}>
+          <CourseSettingsModal
+            open={courseSettingsModalOpen}
+            onClose={() => setCourseSettingsModalOpen(false)}
+            settings={headerSettings}
+            courseSlug="domine-informatica"
+            onSave={async (updated) => {
+              const merged = { ...headerSettings, ...updated }
+              const saved = await saveCourseHeaderSettings(merged)
+              setHeaderSettings(saved || merged)
+              await loadData()
+            }}
+          />
+        </Suspense>
+      )}
+      {standardizeCatalogOpen && (
+        <Suspense fallback={null}>
+          <StandardizeCatalogModal
+            open={standardizeCatalogOpen}
+            onClose={() => setStandardizeCatalogOpen(false)}
+            courses={allCourses}
+            onCourseUpdated={() => {
+              void loadData()
+            }}
+          />
+        </Suspense>
+      )}
+      {magicAuthorOpen && (
+        <Suspense fallback={null}>
+          <MagicAuthorModal
+            open={magicAuthorOpen}
+            onClose={() => setMagicAuthorOpen(false)}
+            modules={courseModules}
+            lessons={lessons}
+            onSave={() => void loadData()}
+            onNavigateToCourseHome={() => {
+              setViewMode('modern')
+              void loadData()
+            }}
+            onSaveCourseHome={(settings) => {
+              if (settings) {
+                setHeaderSettings((prev) => ({ ...prev, ...settings }))
+              }
+              setViewMode('modern')
+              void loadData()
+            }}
+          />
+        </Suspense>
+      )}
+      {turboModalOpen && (
+        <Suspense fallback={null}>
+          <CourseTurboGeneratorModal
+            open={turboModalOpen}
+            onClose={() => setTurboModalOpen(false)}
+            onCourseCreated={() => void loadData()}
+            onOpenMagicAuthor={(_firstModuleId) => {
+              setViewMode('modern')
+              setMagicAuthorOpen(true)
+            }}
+            onOpenMindMap={(courseTitle) => {
+              if (courseTitle) {
+                setHeaderSettings((prev) => ({ ...prev, title: courseTitle }))
+              }
+              setMindMapOpen(true)
+            }}
+            onNavigateToCourseHome={() => {
+              setViewMode('modern')
+              void loadData()
+            }}
+          />
+        </Suspense>
+      )}
+      {mindMapOpen && (
+        <Suspense fallback={null}>
+          <CourseMindMapModal
+            isOpen={mindMapOpen}
+            onClose={() => setMindMapOpen(false)}
+            courseSlug="domine-informatica"
+            courseTitle={headerSettings.title || 'Informática Essencial'}
+          />
+        </Suspense>
+      )}
+      {magicCastOpen && (
+        <Suspense fallback={null}>
+          <MagicCastModal
+            isOpen={magicCastOpen}
+            onClose={() => setMagicCastOpen(false)}
+            courseSlug="domine-informatica"
+            courseTitle={headerSettings.title || 'Informática Essencial'}
+          />
+        </Suspense>
+      )}
       <LessonEditorModal
         open={editorOpen}
         lessonToEdit={lessonToEdit}
@@ -606,17 +662,21 @@ export default function SalaDeAula() {
           openAdvancedEditor(lesson, 'basico')
         }}
       />{' '}
-      <LessonAdvancedEditorModal
-        open={advancedEditorOpen}
-        lesson={advancedEditorLesson}
-        allLessons={lessons}
-        initialTab={advancedEditorInitialTab}
-        onClose={() => setAdvancedEditorOpen(false)}
-        onSaved={() => {
-          void loadData()
-          toast.success('Aula atualizada com sucesso!')
-        }}
-      />
+      {advancedEditorOpen && (
+        <Suspense fallback={null}>
+          <LessonAdvancedEditorModal
+            open={advancedEditorOpen}
+            lesson={advancedEditorLesson}
+            allLessons={lessons}
+            initialTab={advancedEditorInitialTab}
+            onClose={() => setAdvancedEditorOpen(false)}
+            onSaved={() => {
+              void loadData()
+              toast.success('Aula atualizada com sucesso!')
+            }}
+          />
+        </Suspense>
+      )}
       <LessonPlayerModal
         open={playerOpen}
         lesson={lessonToPlay}
@@ -628,14 +688,18 @@ export default function SalaDeAula() {
         onProgressUpdated={() => void loadData()}
         onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'basico')}
       />
-      <LabPracticalConfigModal
-        open={labPracticalConfigOpen}
-        onClose={() => setLabPracticalConfigOpen(false)}
-        onSaved={() => {
-          void loadData()
-          toast.success('Configurações do Laboratório CtOnline atualizadas!')
-        }}
-      />
+      {labPracticalConfigOpen && (
+        <Suspense fallback={null}>
+          <LabPracticalConfigModal
+            open={labPracticalConfigOpen}
+            onClose={() => setLabPracticalConfigOpen(false)}
+            onSaved={() => {
+              void loadData()
+              toast.success('Configurações do Laboratório CtOnline atualizadas!')
+            }}
+          />
+        </Suspense>
+      )}
       {/* Modal Unificado de Criação de Trilhas, Cursos, Módulos e Aulas */}
       <SalaDeAulaCreationModal
         open={creationModalOpen}

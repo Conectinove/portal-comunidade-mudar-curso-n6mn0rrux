@@ -97,29 +97,43 @@ export interface CrmKpiSummary {
 // ---------------------------------------------------------------
 // LEADS
 // ---------------------------------------------------------------
-export async function listCrmLeads(filter?: string): Promise<CrmLead[]> {
-  try {
-    return await pb.collection('crm_leads').getFullList<CrmLead>({
-      filter: filter || '',
-      sort: '-created',
-    })
-  } catch (error) {
-    console.error('Erro ao listar leads CRM:', error)
-    return []
-  }
+import { fetchWithCache, invalidateCache } from '@/lib/queryCache'
+
+export async function listCrmLeads(filter?: string, force = false): Promise<CrmLead[]> {
+  const cacheKey = `crm_leads_${filter || 'all'}`
+  return fetchWithCache(
+    cacheKey,
+    async () => {
+      try {
+        return await pb.collection('crm_leads').getFullList<CrmLead>({
+          filter: filter || '',
+          sort: '-created',
+        })
+      } catch (error) {
+        console.error('Erro ao listar leads CRM:', error)
+        return []
+      }
+    },
+    { ttlMs: 30_000, force },
+  )
 }
 
 export async function createCrmLead(data: Partial<CrmLead>): Promise<CrmLead> {
-  return await pb.collection('crm_leads').create<CrmLead>(data)
+  const result = await pb.collection('crm_leads').create<CrmLead>(data)
+  invalidateCache('crm_leads')
+  return result
 }
 
 export async function updateCrmLead(id: string, data: Partial<CrmLead>): Promise<CrmLead> {
-  return await pb.collection('crm_leads').update<CrmLead>(id, data)
+  const result = await pb.collection('crm_leads').update<CrmLead>(id, data)
+  invalidateCache('crm_leads')
+  return result
 }
 
 export async function deleteCrmLead(id: string): Promise<boolean> {
   try {
     await pb.collection('crm_leads').delete(id)
+    invalidateCache('crm_leads')
     return true
   } catch {
     return false

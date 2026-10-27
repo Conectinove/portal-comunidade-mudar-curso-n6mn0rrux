@@ -11,6 +11,7 @@
  * e pelas Métricas de Engajamento sem consultas duplicadas.
  */
 import pb from '@/lib/pocketbase/client'
+import { fetchWithCache, invalidateCache } from '@/lib/queryCache'
 
 export interface UnifiedCoursePlatformData {
   lessons: any[]
@@ -53,9 +54,7 @@ export interface CourseDropPoint {
   percentOfDropouts: number
 }
 
-let cachedData: UnifiedCoursePlatformData | null = null
-let cacheTimestamp = 0
-const CACHE_TTL_MS = 60 * 1000 // 1 minuto de cache em memória para evitar queries repetidas entre abas
+const CACHE_TTL_MS = 45 * 1000 // 45 segundos de cache em memória para evitar queries repetidas entre abas
 
 /**
  * Consulta unificada e agregada da plataforma de cursos interna
@@ -63,51 +62,49 @@ const CACHE_TTL_MS = 60 * 1000 // 1 minuto de cache em memória para evitar quer
 export async function getUnifiedCoursePlatformData(
   forceRefresh = false,
 ): Promise<UnifiedCoursePlatformData> {
-  const now = Date.now()
-  if (!forceRefresh && cachedData && now - cacheTimestamp < CACHE_TTL_MS) {
-    return cachedData
-  }
+  return fetchWithCache(
+    'unified_course_platform_data',
+    async () => {
+      const now = Date.now()
+      const [
+        lessonsRes,
+        progressRes,
+        classesRes,
+        enrollmentsRes,
+        certificatesRes,
+        coursesRes,
+        usersRes,
+      ] = await Promise.allSettled([
+        pb.collection('classroom_lessons').getFullList({ sort: 'order', requestKey: null }),
+        pb.collection('lesson_progress').getFullList({ sort: '-updated', requestKey: null }),
+        pb.collection('course_classes').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('enrollments').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('certificates').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('courses').getFullList({ sort: 'title', requestKey: null }),
+        pb.collection('users').getFullList({ sort: '-created', requestKey: null }),
+      ])
 
-  const [
-    lessonsRes,
-    progressRes,
-    classesRes,
-    enrollmentsRes,
-    certificatesRes,
-    coursesRes,
-    usersRes,
-  ] = await Promise.allSettled([
-    pb.collection('classroom_lessons').getFullList({ sort: 'order', requestKey: null }),
-    pb.collection('lesson_progress').getFullList({ sort: '-updated', requestKey: null }),
-    pb.collection('course_classes').getFullList({ sort: '-created', requestKey: null }),
-    pb.collection('enrollments').getFullList({ sort: '-created', requestKey: null }),
-    pb.collection('certificates').getFullList({ sort: '-created', requestKey: null }),
-    pb.collection('courses').getFullList({ sort: 'title', requestKey: null }),
-    pb.collection('users').getFullList({ sort: '-created', requestKey: null }),
-  ])
-
-  const result: UnifiedCoursePlatformData = {
-    lessons: lessonsRes.status === 'fulfilled' ? (lessonsRes.value as any[]) : [],
-    lessonProgress: progressRes.status === 'fulfilled' ? (progressRes.value as any[]) : [],
-    classes: classesRes.status === 'fulfilled' ? (classesRes.value as any[]) : [],
-    enrollments: enrollmentsRes.status === 'fulfilled' ? (enrollmentsRes.value as any[]) : [],
-    certificates: certificatesRes.status === 'fulfilled' ? (certificatesRes.value as any[]) : [],
-    courses: coursesRes.status === 'fulfilled' ? (coursesRes.value as any[]) : [],
-    users: usersRes.status === 'fulfilled' ? (usersRes.value as any[]) : [],
-    lastFetchedAt: now,
-  }
-
-  cachedData = result
-  cacheTimestamp = now
-  return result
+      return {
+        lessons: lessonsRes.status === 'fulfilled' ? (lessonsRes.value as any[]) : [],
+        lessonProgress: progressRes.status === 'fulfilled' ? (progressRes.value as any[]) : [],
+        classes: classesRes.status === 'fulfilled' ? (classesRes.value as any[]) : [],
+        enrollments: enrollmentsRes.status === 'fulfilled' ? (enrollmentsRes.value as any[]) : [],
+        certificates:
+          certificatesRes.status === 'fulfilled' ? (certificatesRes.value as any[]) : [],
+        courses: coursesRes.status === 'fulfilled' ? (coursesRes.value as any[]) : [],
+        users: usersRes.status === 'fulfilled' ? (usersRes.value as any[]) : [],
+        lastFetchedAt: now,
+      }
+    },
+    { ttlMs: CACHE_TTL_MS, force: forceRefresh },
+  )
 }
 
 /**
  * Limpa o cache para forçar refresh
  */
 export function invalidateCoursePlatformCache() {
-  cachedData = null
-  cacheTimestamp = 0
+  invalidateCache('unified_course_platform_data')
 }
 
 /**

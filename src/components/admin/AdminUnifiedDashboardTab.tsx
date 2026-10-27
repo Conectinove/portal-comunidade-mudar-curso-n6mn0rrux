@@ -27,6 +27,7 @@ import pb from '@/lib/pocketbase/client'
 import { toast } from 'sonner'
 import { getSalesFunnelReport, type SalesFunnelReport } from '@/services/salesFunnelService'
 import { AdminAdvancedKpisSection } from '@/components/admin/AdminAdvancedKpisSection'
+import { fetchWithCache, invalidateCache } from '@/lib/queryCache'
 
 interface AdminUnifiedDashboardTabProps {
   onNavigateTab: (tab: string) => void
@@ -116,7 +117,7 @@ export function AdminUnifiedDashboardTab({ onNavigateTab }: AdminUnifiedDashboar
     return Math.round(((curr - prev) / prev) * 1000) / 10
   }
 
-  const loadUnifiedData = async () => {
+  const loadUnifiedData = async (forceRefresh = false) => {
     try {
       const now = new Date()
       const nowMs = now.getTime()
@@ -139,8 +140,8 @@ export function AdminUnifiedDashboardTab({ onNavigateTab }: AdminUnifiedDashboar
       const sixtyDaysAgo = nowMs - 60 * 24 * 60 * 60 * 1000
       const ninetyDaysAgo = nowMs - 90 * 24 * 60 * 60 * 1000
 
-      // Consultas simultâneas protegidas
-      const [
+      // Consultas com cache de 45s para evitar refetch a cada troca de aba
+      const {
         usersRes,
         postsRes,
         commentsRes,
@@ -152,19 +153,41 @@ export function AdminUnifiedDashboardTab({ onNavigateTab }: AdminUnifiedDashboar
         enrollmentsRes,
         lessonProgressRes,
         npsResponsesRes,
-      ] = await Promise.allSettled([
-        pb.collection('users').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('posts').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('post_comments').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('engagement_events').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('newsletter_leads').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('course_payments').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('central_post_events').getFullList({ sort: '-created', requestKey: null }),
-        getSalesFunnelReport({ days: 30 }),
-        pb.collection('enrollments').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('lesson_progress').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('nps_responses').getFullList({ sort: '-created', requestKey: null }),
-      ])
+      } = await fetchWithCache(
+        'admin_unified_dashboard_raw_lists',
+        async () => {
+          const [u, p, c, ee, nl, cp, cpe, fn, enr, lp, nps] = await Promise.allSettled([
+            pb.collection('users').getFullList({ sort: '-created', requestKey: null }),
+            pb.collection('posts').getFullList({ sort: '-created', requestKey: null }),
+            pb.collection('post_comments').getFullList({ sort: '-created', requestKey: null }),
+            pb.collection('engagement_events').getFullList({ sort: '-created', requestKey: null }),
+            pb.collection('newsletter_leads').getFullList({ sort: '-created', requestKey: null }),
+            pb.collection('course_payments').getFullList({ sort: '-created', requestKey: null }),
+            pb
+              .collection('central_post_events')
+              .getFullList({ sort: '-created', requestKey: null }),
+            getSalesFunnelReport({ days: 30 }),
+            pb.collection('enrollments').getFullList({ sort: '-created', requestKey: null }),
+            pb.collection('lesson_progress').getFullList({ sort: '-created', requestKey: null }),
+            pb.collection('nps_responses').getFullList({ sort: '-created', requestKey: null }),
+          ])
+
+          return {
+            usersRes: u,
+            postsRes: p,
+            commentsRes: c,
+            engagementEventsRes: ee,
+            newsletterLeadsRes: nl,
+            coursePaymentsRes: cp,
+            centralPostEventsRes: cpe,
+            funnelReportRes: fn,
+            enrollmentsRes: enr,
+            lessonProgressRes: lp,
+            npsResponsesRes: nps,
+          }
+        },
+        { ttlMs: 45_000, force: forceRefresh },
+      )
 
       const usersList = usersRes.status === 'fulfilled' ? usersRes.value : []
       const postsList = postsRes.status === 'fulfilled' ? postsRes.value : []
@@ -716,7 +739,8 @@ export function AdminUnifiedDashboardTab({ onNavigateTab }: AdminUnifiedDashboar
               size="sm"
               onClick={() => {
                 setRefreshing(true)
-                void loadUnifiedData()
+                invalidateCache('admin_unified_dashboard_raw_lists')
+                void loadUnifiedData(true)
               }}
               disabled={refreshing}
               className="rounded-xl text-xs font-bold gap-1.5 bg-white/15 hover:bg-white/25 text-white border-white/20 backdrop-blur-sm"

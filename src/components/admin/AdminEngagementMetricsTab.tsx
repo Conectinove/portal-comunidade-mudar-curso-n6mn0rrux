@@ -29,17 +29,7 @@ import { Input } from '@/components/ui/input'
 import pb from '@/lib/pocketbase/client'
 import { toast } from 'sonner'
 import { getUnifiedCoursePlatformData } from '@/services/coursePlatformService'
-
-// Cache em memória curto (60s) para não reconsultar a cada render
-let engagementCache: {
-  timestamp: number
-  users: any[]
-  lessonProgress: any[]
-  posts: any[]
-  comments: any[]
-  likes: any[]
-  engagementEvents: any[]
-} | null = null
+import { fetchWithCache, invalidateCache } from '@/lib/queryCache'
 
 export function AdminEngagementMetricsTab() {
   const [periodDays, setPeriodDays] = useState<7 | 30>(30)
@@ -54,52 +44,41 @@ export function AdminEngagementMetricsTab() {
   const [engagementEvents, setEngagementEvents] = useState<any[]>([])
 
   const loadAllData = async (forceRefresh = false) => {
-    const now = Date.now()
-    if (!forceRefresh && engagementCache && now - engagementCache.timestamp < 60000) {
-      setUsers(engagementCache.users)
-      setLessonProgress(engagementCache.lessonProgress)
-      setPosts(engagementCache.posts)
-      setComments(engagementCache.comments)
-      setLikes(engagementCache.likes)
-      setEngagementEvents(engagementCache.engagementEvents)
-      setLoading(false)
-      return
-    }
-
     setLoading(true)
     try {
-      const [platformData, postsRes, commentsRes, likesRes, eventsRes] = await Promise.allSettled([
-        getUnifiedCoursePlatformData(),
-        pb.collection('posts').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('post_comments').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('post_likes').getFullList({ sort: '-created', requestKey: null }),
-        pb.collection('engagement_events').getFullList({ sort: '-created', requestKey: null }),
-      ])
+      const cachedResult = await fetchWithCache(
+        'admin_engagement_metrics_all',
+        async () => {
+          const [platformData, postsRes, commentsRes, likesRes, eventsRes] =
+            await Promise.allSettled([
+              getUnifiedCoursePlatformData(forceRefresh),
+              pb.collection('posts').getFullList({ sort: '-created', requestKey: null }),
+              pb.collection('post_comments').getFullList({ sort: '-created', requestKey: null }),
+              pb.collection('post_likes').getFullList({ sort: '-created', requestKey: null }),
+              pb
+                .collection('engagement_events')
+                .getFullList({ sort: '-created', requestKey: null }),
+            ])
 
-      const fetchedUsers = platformData.status === 'fulfilled' ? platformData.value.users : []
-      const fetchedProgress =
-        platformData.status === 'fulfilled' ? platformData.value.lessonProgress : []
-      const fetchedPosts = postsRes.status === 'fulfilled' ? (postsRes.value as any[]) : []
-      const fetchedComments = commentsRes.status === 'fulfilled' ? (commentsRes.value as any[]) : []
-      const fetchedLikes = likesRes.status === 'fulfilled' ? (likesRes.value as any[]) : []
-      const fetchedEvents = eventsRes.status === 'fulfilled' ? (eventsRes.value as any[]) : []
+          return {
+            users: platformData.status === 'fulfilled' ? platformData.value.users : [],
+            lessonProgress:
+              platformData.status === 'fulfilled' ? platformData.value.lessonProgress : [],
+            posts: postsRes.status === 'fulfilled' ? (postsRes.value as any[]) : [],
+            comments: commentsRes.status === 'fulfilled' ? (commentsRes.value as any[]) : [],
+            likes: likesRes.status === 'fulfilled' ? (likesRes.value as any[]) : [],
+            engagementEvents: eventsRes.status === 'fulfilled' ? (eventsRes.value as any[]) : [],
+          }
+        },
+        { ttlMs: 45_000, force: forceRefresh },
+      )
 
-      setUsers(fetchedUsers)
-      setLessonProgress(fetchedProgress)
-      setPosts(fetchedPosts)
-      setComments(fetchedComments)
-      setLikes(fetchedLikes)
-      setEngagementEvents(fetchedEvents)
-
-      engagementCache = {
-        timestamp: Date.now(),
-        users: fetchedUsers,
-        lessonProgress: fetchedProgress,
-        posts: fetchedPosts,
-        comments: fetchedComments,
-        likes: fetchedLikes,
-        engagementEvents: fetchedEvents,
-      }
+      setUsers(cachedResult.users)
+      setLessonProgress(cachedResult.lessonProgress)
+      setPosts(cachedResult.posts)
+      setComments(cachedResult.comments)
+      setLikes(cachedResult.likes)
+      setEngagementEvents(cachedResult.engagementEvents)
     } catch (err) {
       console.warn('Erro ao carregar dados de engajamento:', err)
       toast.error('Erro ao carregar métricas de engajamento')
@@ -714,7 +693,10 @@ export function AdminEngagementMetricsTab() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => loadAllData(true)}
+            onClick={() => {
+              invalidateCache('admin_engagement_metrics_all')
+              void loadAllData(true)
+            }}
             disabled={loading}
             className="h-9 px-3 rounded-xl text-xs font-bold gap-1.5"
           >

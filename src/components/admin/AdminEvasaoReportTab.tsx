@@ -33,6 +33,7 @@ import {
 import { toast } from 'sonner'
 import {
   getUnifiedCoursePlatformData,
+  invalidateCoursePlatformCache,
   buildStudentEvasionSummaries,
   calculateAbandonmentPoints,
   calculateWeeklyRetention,
@@ -74,6 +75,9 @@ export const AdminEvasaoReportTab: React.FC<AdminEvasaoReportTabProps> = ({ user
   const loadData = async (force = false) => {
     setLoading(true)
     try {
+      if (force) {
+        invalidateCoursePlatformCache()
+      }
       const data = await getUnifiedCoursePlatformData(force)
       const summaries = buildStudentEvasionSummaries(data)
       setStudents(summaries)

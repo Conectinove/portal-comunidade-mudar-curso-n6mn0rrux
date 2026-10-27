@@ -246,10 +246,10 @@ export function AdminCrmTab() {
   const [savingNota, setSavingNota] = useState(false)
 
   // Carregar dados de crm_leads
-  const loadData = async () => {
+  const loadData = async (force = false) => {
     setLoading(true)
     try {
-      const data = await listCrmLeads()
+      const data = await listCrmLeads(undefined, force)
       setLeads(data)
     } catch (err) {
       console.warn('Erro ao carregar leads do CRM:', err)
@@ -467,7 +467,7 @@ export function AdminCrmTab() {
     } catch (err) {
       console.error('Erro ao atualizar estágio do lead:', err)
       toast.error('Erro ao atualizar status do lead.')
-      void loadData()
+      void loadData(true)
     }
   }
 
