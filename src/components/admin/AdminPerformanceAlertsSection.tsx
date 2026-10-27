@@ -22,8 +22,13 @@ import {
   ShoppingCart,
   Tag,
   DollarSign,
+  Users,
+  MessageCircle,
+  AlertOctagon,
+  Flame,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { DONNA_WHATSAPP_NUMBER } from '@/constants/donna'
 
 export interface PerformanceAlertRecord {
   id: string
@@ -35,6 +40,10 @@ export interface PerformanceAlertRecord {
     | 'ritmo_vendas_baixo'
     | 'checkout_abandonado_4h'
     | 'cupom_donna10_alto_uso'
+    | 'presenca_turma_baixa'
+    | 'feed_sem_posts_7d'
+    | 'pico_evasao_semanal'
+    | 'receita_semanal_zerada'
     | 'custom'
   title: string
   message: string
@@ -56,6 +65,10 @@ export interface AlertToggles {
   ritmo_vendas_baixo: boolean
   checkout_abandonado_4h: boolean
   cupom_donna10_alto_uso: boolean
+  presenca_turma_baixa: boolean
+  feed_sem_posts_7d: boolean
+  pico_evasao_semanal: boolean
+  receita_semanal_zerada: boolean
 }
 
 export const AdminPerformanceAlertsSection: React.FC = () => {
@@ -71,6 +84,10 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
     ritmo_vendas_baixo: true,
     checkout_abandonado_4h: true,
     cupom_donna10_alto_uso: true,
+    presenca_turma_baixa: true,
+    feed_sem_posts_7d: true,
+    pico_evasao_semanal: true,
+    receita_semanal_zerada: true,
   })
 
   const [alerts, setAlerts] = useState<PerformanceAlertRecord[]>([])
@@ -102,6 +119,10 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
             ritmo_vendas_baixo: parsed.ritmo_vendas_baixo !== false,
             checkout_abandonado_4h: parsed.checkout_abandonado_4h !== false,
             cupom_donna10_alto_uso: parsed.cupom_donna10_alto_uso !== false,
+            presenca_turma_baixa: parsed.presenca_turma_baixa !== false,
+            feed_sem_posts_7d: parsed.feed_sem_posts_7d !== false,
+            pico_evasao_semanal: parsed.pico_evasao_semanal !== false,
+            receita_semanal_zerada: parsed.receita_semanal_zerada !== false,
           })
         }
       } catch (tErr) {
@@ -210,6 +231,26 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
           fallbackMsg =
             'Disparo de validação: Utilização do cupom DONNA10 ultrapassou o limiar de 50 usos no mês corrente.'
           sev = 'warning'
+        } else if (alertType === 'presenca_turma_baixa') {
+          fallbackTitle = 'Alerta de Teste: Presença da Turma Abaixo de 70%'
+          fallbackMsg =
+            'Disparo de validação: A turma registrou presença abaixo de 70% na última chamada de aula.'
+          sev = 'warning'
+        } else if (alertType === 'feed_sem_posts_7d') {
+          fallbackTitle = 'Alerta de Teste: Comunidade Parada (7d sem posts)'
+          fallbackMsg =
+            'Disparo de validação: O feed da comunidade não tem publicações há mais de 7 dias consecutivos.'
+          sev = 'warning'
+        } else if (alertType === 'pico_evasao_semanal') {
+          fallbackTitle = 'Alerta de Teste: Pico de Evasão Semanal (+5 alunos)'
+          fallbackMsg =
+            'Disparo de validação: 5 ou mais alunos entraram na faixa de risco (+14 dias inativos) na última semana.'
+          sev = 'critical'
+        } else if (alertType === 'receita_semanal_zerada') {
+          fallbackTitle = 'Alerta de Teste: Receita Semanal Zerada'
+          fallbackMsg =
+            'Disparo de validação: Nenhum pagamento confirmado registrado nos últimos 7 dias na plataforma.'
+          sev = 'critical'
         }
 
         await pb.collection('performance_alerts').create({
@@ -251,8 +292,8 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Monitoramento preventivo com envio multicanal (Portal + WhatsApp da Donna
-            5569992680811). Deduplicação diária ativa.
+            Monitoramento preventivo com envio multicanal (Portal + WhatsApp da Donna{' '}
+            {DONNA_WHATSAPP_NUMBER}). Deduplicação diária ativa.
           </p>
         </div>
 
@@ -515,7 +556,7 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
             </div>
             <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg">
               Detecta <strong>checkout_leads</strong> e eventos de checkout sem pagamento
-              confirmado, preparando lista de resgate via Donna WhatsApp (5569992680811).
+              confirmado, preparando lista de resgate via Donna WhatsApp ({DONNA_WHATSAPP_NUMBER}).
             </p>
             <div className="flex justify-end pt-1">
               <Button
@@ -578,6 +619,196 @@ export const AdminPerformanceAlertsSection: React.FC = () => {
                 className="text-xs h-7 gap-1"
               >
                 <Play className="w-3 h-3 text-indigo-600" />
+                Testar Alerta
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Regra H: Presença da Turma Abaixo do Limiar (70%) */}
+        <Card className="border shadow-xs border-cyan-500/20 bg-cyan-500/[0.02]">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-cyan-500/10 text-cyan-600">
+                  <Users className="w-4 h-4" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-foreground">
+                      Presença da Turma &lt; 70%
+                    </h4>
+                    <Badge variant="outline" className="text-[9px] text-cyan-600 border-cyan-200">
+                      Presença
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Taxa de presença na última aula realizada inferior ao limiar mínimo
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={toggles.presenca_turma_baixa}
+                disabled={savingToggles}
+                onCheckedChange={(c) => handleToggleChange('presenca_turma_baixa', c)}
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg">
+              Verifica os registros de <strong>attendance_records</strong> da última chamada de cada
+              turma. Dispara alerta para a coordenação pedagógica quando a presença fica crítica.
+            </p>
+            <div className="flex justify-end pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleTestAlert('presenca_turma_baixa')}
+                disabled={testingType !== null}
+                className="text-xs h-7 gap-1"
+              >
+                <Play className="w-3 h-3 text-cyan-600" />
+                Testar Alerta
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Regra I: Nenhum Post Novo no Feed há 7+ Dias */}
+        <Card className="border shadow-xs border-amber-500/20 bg-amber-500/[0.02]">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-amber-500/10 text-amber-600">
+                  <MessageCircle className="w-4 h-4" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-foreground">
+                      Comunidade Parada (7d sem posts)
+                    </h4>
+                    <Badge variant="outline" className="text-[9px] text-amber-600 border-amber-200">
+                      Comunidade
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Sem novas publicações de administradores ou membros nos últimos 7 dias
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={toggles.feed_sem_posts_7d}
+                disabled={savingToggles}
+                onCheckedChange={(c) => handleToggleChange('feed_sem_posts_7d', c)}
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg">
+              Analisa a coleção de posts do Feed. Alerta quando a comunidade esfria para que o time
+              dispare uma pauta nova ou desafio semanal.
+            </p>
+            <div className="flex justify-end pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleTestAlert('feed_sem_posts_7d')}
+                disabled={testingType !== null}
+                className="text-xs h-7 gap-1"
+              >
+                <Play className="w-3 h-3 text-amber-600" />
+                Testar Alerta
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Regra J: Pico de Evasão Semanal */}
+        <Card className="border shadow-xs border-red-500/20 bg-red-500/[0.02]">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-red-500/10 text-red-600">
+                  <AlertOctagon className="w-4 h-4" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-foreground">
+                      Pico de Evasão Semanal (5+ alunos)
+                    </h4>
+                    <Badge variant="outline" className="text-[9px] text-red-600 border-red-200">
+                      Retenção
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Mais de 5 alunos entraram na zona de risco de abandono nos últimos 7 dias
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={toggles.pico_evasao_semanal}
+                disabled={savingToggles}
+                onCheckedChange={(c) => handleToggleChange('pico_evasao_semanal', c)}
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg">
+              Detecta migrações em massa para o status de inatividade e sugere intervenção imediata
+              via WhatsApp da Donna.
+            </p>
+            <div className="flex justify-end pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleTestAlert('pico_evasao_semanal')}
+                disabled={testingType !== null}
+                className="text-xs h-7 gap-1"
+              >
+                <Play className="w-3 h-3 text-red-600" />
+                Testar Alerta
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Regra K: Receita Semanal Zerada */}
+        <Card className="border shadow-xs border-rose-500/20 bg-rose-500/[0.02]">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-rose-500/10 text-rose-600">
+                  <Flame className="w-4 h-4" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-foreground">Receita Semanal Zerada</h4>
+                    <Badge variant="outline" className="text-[9px] text-rose-600 border-rose-200">
+                      Financeiro
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Nenhum pagamento confirmado nos últimos 7 dias
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={toggles.receita_semanal_zerada}
+                disabled={savingToggles}
+                onCheckedChange={(c) => handleToggleChange('receita_semanal_zerada', c)}
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg">
+              Audita confirmações de pagamentos no gateway e notifica a diretoria quando a entrada
+              de novos alunos e parcelas cessa.
+            </p>
+            <div className="flex justify-end pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleTestAlert('receita_semanal_zerada')}
+                disabled={testingType !== null}
+                className="text-xs h-7 gap-1"
+              >
+                <Play className="w-3 h-3 text-rose-600" />
                 Testar Alerta
               </Button>
             </div>

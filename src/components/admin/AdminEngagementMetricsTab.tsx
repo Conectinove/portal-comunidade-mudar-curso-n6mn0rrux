@@ -9,6 +9,7 @@ import {
   ThumbsUp,
   Share2,
   TrendingUp,
+  TrendingDown,
   Calendar,
   AlertTriangle,
   Download,
@@ -29,6 +30,17 @@ import pb from '@/lib/pocketbase/client'
 import { toast } from 'sonner'
 import { getUnifiedCoursePlatformData } from '@/services/coursePlatformService'
 
+// Cache em memória curto (60s) para não reconsultar a cada render
+let engagementCache: {
+  timestamp: number
+  users: any[]
+  lessonProgress: any[]
+  posts: any[]
+  comments: any[]
+  likes: any[]
+  engagementEvents: any[]
+} | null = null
+
 export function AdminEngagementMetricsTab() {
   const [periodDays, setPeriodDays] = useState<7 | 30>(30)
   const [loading, setLoading] = useState(true)
@@ -41,7 +53,19 @@ export function AdminEngagementMetricsTab() {
   const [lessonProgress, setLessonProgress] = useState<any[]>([])
   const [engagementEvents, setEngagementEvents] = useState<any[]>([])
 
-  const loadAllData = async () => {
+  const loadAllData = async (forceRefresh = false) => {
+    const now = Date.now()
+    if (!forceRefresh && engagementCache && now - engagementCache.timestamp < 60000) {
+      setUsers(engagementCache.users)
+      setLessonProgress(engagementCache.lessonProgress)
+      setPosts(engagementCache.posts)
+      setComments(engagementCache.comments)
+      setLikes(engagementCache.likes)
+      setEngagementEvents(engagementCache.engagementEvents)
+      setLoading(false)
+      return
+    }
+
     setLoading(true)
     try {
       const [platformData, postsRes, commentsRes, likesRes, eventsRes] = await Promise.allSettled([
@@ -52,14 +76,30 @@ export function AdminEngagementMetricsTab() {
         pb.collection('engagement_events').getFullList({ sort: '-created', requestKey: null }),
       ])
 
-      if (platformData.status === 'fulfilled') {
-        setUsers(platformData.value.users)
-        setLessonProgress(platformData.value.lessonProgress)
+      const fetchedUsers = platformData.status === 'fulfilled' ? platformData.value.users : []
+      const fetchedProgress =
+        platformData.status === 'fulfilled' ? platformData.value.lessonProgress : []
+      const fetchedPosts = postsRes.status === 'fulfilled' ? (postsRes.value as any[]) : []
+      const fetchedComments = commentsRes.status === 'fulfilled' ? (commentsRes.value as any[]) : []
+      const fetchedLikes = likesRes.status === 'fulfilled' ? (likesRes.value as any[]) : []
+      const fetchedEvents = eventsRes.status === 'fulfilled' ? (eventsRes.value as any[]) : []
+
+      setUsers(fetchedUsers)
+      setLessonProgress(fetchedProgress)
+      setPosts(fetchedPosts)
+      setComments(fetchedComments)
+      setLikes(fetchedLikes)
+      setEngagementEvents(fetchedEvents)
+
+      engagementCache = {
+        timestamp: Date.now(),
+        users: fetchedUsers,
+        lessonProgress: fetchedProgress,
+        posts: fetchedPosts,
+        comments: fetchedComments,
+        likes: fetchedLikes,
+        engagementEvents: fetchedEvents,
       }
-      if (postsRes.status === 'fulfilled') setPosts(postsRes.value as any[])
-      if (commentsRes.status === 'fulfilled') setComments(commentsRes.value as any[])
-      if (likesRes.status === 'fulfilled') setLikes(likesRes.value as any[])
-      if (eventsRes.status === 'fulfilled') setEngagementEvents(eventsRes.value as any[])
     } catch (err) {
       console.warn('Erro ao carregar dados de engajamento:', err)
       toast.error('Erro ao carregar métricas de engajamento')
@@ -424,6 +464,59 @@ export function AdminEngagementMetricsTab() {
       .slice(0, 10)
   }, [users, periodProgress, periodPosts, periodComments, periodLikes])
 
+  // Alunos menos engajados (cruzando os menores scores com risco de evasão)
+  const leastEngagedStudents = useMemo(() => {
+    const scores: Record<
+      string,
+      {
+        userId: string
+        name: string
+        email: string
+        phone: string
+        completedLessons: number
+        totalScore: number
+        daysInactive: number
+        riskLevel: 'critico' | 'alto' | 'moderado'
+      }
+    > = {}
+
+    const now = Date.now()
+    users.forEach((u) => {
+      let latest = u.created ? new Date(u.created).getTime() : 0
+      if (u.last_seen_at) latest = Math.max(latest, new Date(u.last_seen_at).getTime())
+      const daysInactive = Math.floor((now - latest) / (24 * 60 * 60 * 1000))
+
+      let riskLevel: 'critico' | 'alto' | 'moderado' = 'moderado'
+      if (daysInactive >= 21) riskLevel = 'critico'
+      else if (daysInactive >= 14) riskLevel = 'alto'
+
+      scores[u.id] = {
+        userId: u.id,
+        name: u.name || u.username || 'Aluno',
+        email: u.email || '',
+        phone: u.whatsapp || u.phone || '',
+        completedLessons: 0,
+        totalScore: 0,
+        daysInactive,
+        riskLevel,
+      }
+    })
+
+    periodProgress.forEach((p) => {
+      if (p.status === 'concluida' && scores[p.user]) {
+        scores[p.user].completedLessons++
+        scores[p.user].totalScore += 20
+      }
+    })
+
+    return Object.values(scores)
+      .sort((a, b) => {
+        if (a.totalScore !== b.totalScore) return a.totalScore - b.totalScore
+        return b.daysInactive - a.daysInactive
+      })
+      .slice(0, 10)
+  }, [users, periodProgress])
+
   // Alunos em risco (sem login / atividade há mais de 14 dias)
   const atRiskStudents = useMemo(() => {
     const now = Date.now()
@@ -621,7 +714,7 @@ export function AdminEngagementMetricsTab() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={loadAllData}
+            onClick={() => loadAllData(true)}
             disabled={loading}
             className="h-9 px-3 rounded-xl text-xs font-bold gap-1.5"
           >
@@ -656,11 +749,13 @@ export function AdminEngagementMetricsTab() {
         {/* KPI 2: WAU */}
         <div className="p-4 rounded-2xl bg-card border border-border shadow-2xs space-y-1">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-bold uppercase tracking-wider">WAU (7d)</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">WAU / MAU</span>
             <Flame className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="text-2xl font-black text-foreground">{wau}</div>
-          <p className="text-[10px] text-muted-foreground">Ativos últimos 7 dias</p>
+          <div className="text-2xl font-black text-foreground">
+            {wau} <span className="text-xs text-muted-foreground font-normal">/ {mau}</span>
+          </div>
+          <p className="text-[10px] text-muted-foreground">7d vs. 30d ativos</p>
         </div>
 
         {/* KPI 3: Posts & Comentários */}
@@ -965,8 +1060,131 @@ export function AdminEngagementMetricsTab() {
         </div>
       </div>
 
-      {/* DUAS COLUNAS: ALUNOS MAIS ENGAJADOS E ALUNOS EM RISCO */}
+      {/* SEÇÃO COMPLETA: TOP 10 MAIS ENGAJADOS VS. TOP 10 MENOS ENGAJADOS (CRUZANDO RISCO DE EVASÃO) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* COLUNA: TOP 10 MENOS ENGAJADOS / RISCO */}
+        <div className="p-5 rounded-2xl bg-card border border-border shadow-2xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black text-foreground flex items-center gap-1.5">
+              <TrendingDown className="w-4 h-4 text-rose-500" />
+              Alunos Menos Engajados (Cruzando Evasão)
+            </h3>
+            <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[10px] font-bold">
+              Bottom 10
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Alunos com menores índices de interação cruzados com tempo de inatividade para contato
+            prioritário.
+          </p>
+
+          <div className="space-y-2">
+            {leastEngagedStudents.length > 0 ? (
+              leastEngagedStudents.map((st, idx) => (
+                <div
+                  key={st.userId}
+                  className="flex items-center justify-between p-3 rounded-xl bg-rose-500/[0.04] border border-rose-200 dark:border-rose-900/40 hover:bg-rose-500/[0.08] transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-xs font-bold text-foreground truncate">{st.name}</h4>
+                        <Badge
+                          variant="outline"
+                          className="text-[9px] text-rose-600 border-rose-300 py-0 px-1"
+                        >
+                          {st.daysInactive}d sem login
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground truncate">{st.email}</p>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0 space-y-0.5">
+                    <span className="text-xs font-black text-rose-600 dark:text-rose-400">
+                      {st.totalScore} pts
+                    </span>
+                    <p className="text-[10px] text-muted-foreground">
+                      {st.completedLessons} aulas concluídas
+                    </p>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-xs text-muted-foreground text-center py-4">
+                Nenhum registro encontrado.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* COLUNA: TOP 10 MAIS ENGAJADOS */}
+        <div className="p-5 rounded-2xl bg-card border border-border shadow-2xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black text-foreground flex items-center gap-1.5">
+              <Award className="w-4 h-4 text-amber-500" />
+              Top Alunos Mais Engajados
+            </h3>
+            <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[10px] font-bold">
+              Top 10
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Alunos com maior pontuação acumulada em aulas assistidas, comentários e interações no
+            portal.
+          </p>
+
+          <div className="space-y-2">
+            {topEngagedStudents.length > 0 ? (
+              topEngagedStudents.map((st, idx) => (
+                <div
+                  key={st.userId}
+                  className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border/80 hover:bg-muted/70 transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
+                        idx === 0
+                          ? 'bg-amber-500 text-white shadow-xs'
+                          : idx === 1
+                            ? 'bg-neutral-400 text-white'
+                            : idx === 2
+                              ? 'bg-amber-700 text-white'
+                              : 'bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-bold text-foreground truncate">{st.name}</h4>
+                      <p className="text-[11px] text-muted-foreground truncate">{st.email}</p>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0 space-y-0.5">
+                    <span className="text-xs font-black text-violet-600 dark:text-violet-400">
+                      {st.totalScore} pts
+                    </span>
+                    <p className="text-[10px] text-muted-foreground">
+                      {st.completedLessons} aulas · {st.postsCount} posts
+                    </p>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-xs text-muted-foreground text-center py-4">
+                Nenhuma pontuação registrada no período.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ALUNOS EM ALERTA DE EVASÃO */}
+      <div className="grid grid-cols-1 gap-6">
         {/* COLUNA 1: ALUNOS MAIS ENGAJADOS */}
         <div className="p-5 rounded-2xl bg-card border border-border shadow-2xs space-y-4">
           <div className="flex items-center justify-between">

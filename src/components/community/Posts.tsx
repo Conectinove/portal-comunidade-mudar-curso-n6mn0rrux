@@ -240,7 +240,12 @@ export function PostComposer({
         </div>
         {preview && (
           <div className="relative ml-0 mt-3 overflow-hidden rounded-2xl sm:ml-[52px]">
-            <img src={preview} alt="Prévia da imagem" className="max-h-72 w-full object-cover" />
+            <img
+              src={preview}
+              alt="Prévia da imagem"
+              loading="lazy"
+              className="max-h-72 w-full object-cover"
+            />
             <button
               type="button"
               onClick={() => {

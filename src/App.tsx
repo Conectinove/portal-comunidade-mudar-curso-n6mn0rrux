@@ -13,10 +13,10 @@ import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/lib/lazyWithRetry'
 import Login from '@/pages/Login'
 import Index from '@/pages/Index'
-import SalaDeAula from '@/pages/SalaDeAula'
-import CoursePortal from '@/pages/CoursePortal'
 import NotFound from '@/pages/NotFound'
 
+const SalaDeAula = lazy(() => import('@/pages/SalaDeAula'))
+const CoursePortal = lazy(() => import('@/pages/CoursePortal'))
 const Admin = lazy(() => import('@/pages/Admin'))
 const Gestao = lazy(() => import('@/pages/Gestao'))
 const Central = lazy(() => import('@/pages/Central'))

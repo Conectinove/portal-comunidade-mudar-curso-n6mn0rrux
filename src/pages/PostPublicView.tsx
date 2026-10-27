@@ -426,7 +426,12 @@ export default function PostPublicView() {
           <div>
             {coverImage && (
               <div className="relative w-full h-[360px] sm:h-[480px] bg-muted overflow-hidden">
-                <img src={coverImage} alt={title} className="w-full h-full object-cover" />
+                <img
+                  src={coverImage}
+                  alt={title}
+                  loading="lazy"
+                  className="w-full h-full object-cover"
+                />
                 <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent" />
                 <div className="absolute bottom-6 left-0 right-0 max-w-4xl mx-auto px-4 sm:px-6">
                   <h1 className="text-2xl sm:text-4xl font-black text-foreground tracking-tight drop-shadow-sm">
@@ -505,7 +510,12 @@ export default function PostPublicView() {
               <div className="lg:col-span-8 space-y-4">
                 {coverImage && (
                   <div className="rounded-3xl overflow-hidden border max-h-[420px]">
-                    <img src={coverImage} alt={title} className="w-full h-full object-cover" />
+                    <img
+                      src={coverImage}
+                      alt={title}
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                 )}
 
@@ -645,7 +655,12 @@ export default function PostPublicView() {
 
             {coverImage && (
               <div className="rounded-3xl overflow-hidden border my-6 max-h-[460px]">
-                <img src={coverImage} alt={title} className="w-full h-full object-cover" />
+                <img
+                  src={coverImage}
+                  alt={title}
+                  loading="lazy"
+                  className="w-full h-full object-cover"
+                />
               </div>
             )}
 

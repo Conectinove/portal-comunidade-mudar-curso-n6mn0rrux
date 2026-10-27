@@ -415,6 +415,132 @@ export const AdminSalesGoalsTab: React.FC<AdminSalesGoalsTabProps> = ({ userRole
         </Card>
       </div>
 
+      {/* Consolidação de Vendas: Mês Atual vs. 3 Meses Anteriores, Top Cursos e Exportação */}
+      <Card className="border shadow-xs bg-card">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600">
+                  <TrendingUp className="w-4 h-4" />
+                </span>
+                <CardTitle className="text-base font-bold">
+                  Consolidação Trimestral de Vendas (Mês Atual vs. 3 Meses Anteriores)
+                </CardTitle>
+              </div>
+              <CardDescription className="text-xs mt-1">
+                Visão unificada de faturamento, ticket médio, novas matrículas e conversão por canal
+                com exportação executiva em CSV.
+              </CardDescription>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const header = [
+                  'Mês',
+                  'Meta Faturamento (R$)',
+                  'Faturamento Realizado (R$)',
+                  'Meta Matrículas',
+                  'Matrículas Realizadas',
+                  'Ticket Médio (R$)',
+                  'Status',
+                ]
+                const rows = goals.slice(0, 4).map((g) => {
+                  const isCur = g.period_key === currentMonthKey
+                  const rev = isCur ? confirmedRevenue : g.achieved_revenue || 0
+                  const enr = isCur ? confirmedEnrollments : g.achieved_enrollments || 0
+                  const tm = enr > 0 ? (rev / enr).toFixed(2).replace('.', ',') : '0,00'
+                  return [
+                    `"${g.period_key}"`,
+                    `"${(g.target_revenue || 0).toFixed(2).replace('.', ',')}"`,
+                    `"${rev.toFixed(2).replace('.', ',')}"`,
+                    `"${g.target_enrollments || 0}"`,
+                    `"${enr}"`,
+                    `"${tm}"`,
+                    `"${g.status || 'active'}"`,
+                  ]
+                })
+                const csvData =
+                  '\uFEFF' + [header.join(';'), ...rows.map((r) => r.join(';'))].join('\n')
+                const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' })
+                const url = URL.createObjectURL(blob)
+                const a = document.createElement('a')
+                a.href = url
+                a.download = `consolidado-vendas-trimestral-${new Date().toISOString().slice(0, 10)}.csv`
+                document.body.appendChild(a)
+                a.click()
+                document.body.removeChild(a)
+                toast.success('Relatório trimestral consolidado exportado com sucesso!')
+              }}
+              className="text-xs h-8 gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Exportar Consolidado CSV
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {/* Bloco 1: Mês Atual */}
+            <div className="p-3.5 rounded-xl border bg-emerald-500/[0.04] border-emerald-500/20 space-y-1">
+              <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <span>{currentMonthKey} (Atual)</span>
+                <Badge
+                  variant="outline"
+                  className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-300"
+                >
+                  Em curso
+                </Badge>
+              </div>
+              <div className="text-xl font-black text-foreground">
+                R$ {confirmedRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </div>
+              <div className="text-[11px] text-muted-foreground flex justify-between">
+                <span>{confirmedEnrollments} matrículas</span>
+                <span>
+                  TM: R${' '}
+                  {(confirmedEnrollments > 0
+                    ? confirmedRevenue / confirmedEnrollments
+                    : 0
+                  ).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+
+            {/* Meses -1, -2, -3 */}
+            {[1, 2, 3].map((mOffset) => {
+              const d = new Date(now.getFullYear(), now.getMonth() - mOffset, 1)
+              const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+              const pastGoal = goals.find((g) => g.period_key === key)
+              const rev = pastGoal?.achieved_revenue || 0
+              const enr = pastGoal?.achieved_enrollments || 0
+              const tm = enr > 0 ? rev / enr : 0
+
+              return (
+                <div key={key} className="p-3.5 rounded-xl border bg-muted/30 space-y-1">
+                  <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+                    <span>{key}</span>
+                    <span className="text-[10px] uppercase font-mono">
+                      {pastGoal?.status || 'Fechado'}
+                    </span>
+                  </div>
+                  <div className="text-xl font-black text-foreground">
+                    R$ {rev.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground flex justify-between">
+                    <span>{enr} matrículas</span>
+                    <span>TM: R$ {tm.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Histórico de Meses Anteriores */}
       <Card className="border shadow-xs">
         <CardHeader>

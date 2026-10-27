@@ -398,7 +398,12 @@ export default function CentralPostPublicView() {
           {/* Imagem de Capa se houver */}
           {post.cover_image && (
             <div className="rounded-2xl overflow-hidden border border-black/10 dark:border-white/10 shadow-sm max-h-[380px]">
-              <img src={post.cover_image} alt={post.title} className="w-full h-full object-cover" />
+              <img
+                src={post.cover_image}
+                alt={post.title}
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
             </div>
           )}
           {/* Cabeçalho do Post */}

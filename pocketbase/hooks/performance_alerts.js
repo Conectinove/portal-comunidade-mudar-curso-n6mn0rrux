@@ -152,6 +152,10 @@ cronAdd('performance-alerts-daily-check', '0 6 * * *', () => {
       ritmo_vendas_baixo: true,
       checkout_abandonado_4h: true,
       cupom_donna10_alto_uso: true,
+      presenca_turma_baixa: true,
+      feed_sem_posts_7d: true,
+      pico_evasao_semanal: true,
+      receita_semanal_zerada: true,
     }
     try {
       const toggleRec = $app.findFirstRecordByData(
@@ -707,6 +711,230 @@ cronAdd('performance-alerts-daily-check', '0 6 * * *', () => {
 })
 
 // -----------------------------------------------------------------------------
+// (h) PRESENÇA DA TURMA ABAIXO DO LIMIAR NA ÚLTIMA AULA (presenca_turma_baixa)
+// -----------------------------------------------------------------------------
+if (toggles.presenca_turma_baixa) {
+  try {
+    let minPresencePct = 70
+    try {
+      const pctRec = $app.findFirstRecordByData('app_settings', 'key', 'presenca_alert_threshold')
+      if (pctRec && pctRec.getInt('value_int') > 0) {
+        minPresencePct = pctRec.getInt('value_int')
+      }
+    } catch (_) {}
+
+    // Agrupar registros de presença por turma usando a data mais recente de cada
+    const attendanceRecords = $app.findRecordsByFilter(
+      'attendance_records',
+      'status != ""',
+      '-date',
+      500,
+      0,
+    )
+    const classesMap = {}
+    for (const att of attendanceRecords) {
+      const classId = att.getString('class')
+      if (!classId) continue
+      if (!classesMap[classId]) {
+        classesMap[classId] = { lastDate: att.getString('date'), total: 0, present: 0 }
+      }
+      const cd = att.getString('date')
+      if (cd >= classesMap[classId].lastDate) {
+        if (cd === classesMap[classId].lastDate) {
+          classesMap[classId].total++
+          const st = att.getString('status')
+          if (st === 'present' || st === 'late') classesMap[classId].present++
+        } else {
+          classesMap[classId].lastDate = cd
+          classesMap[classId].total = 1
+          const st = att.getString('status')
+          classesMap[classId].present = st === 'present' || st === 'late' ? 1 : 0
+        }
+      }
+    }
+
+    for (const classId of Object.keys(classesMap)) {
+      const info = classesMap[classId]
+      if (!info.total || info.total < 3) continue
+      const pct = Math.round((info.present / info.total) * 100)
+      if (pct < minPresencePct) {
+        let className = 'Turma ' + classId
+        try {
+          const classRec = $app.findRecordById('course_classes', classId)
+          if (classRec && classRec.getString('name')) {
+            className = classRec.getString('name')
+          }
+        } catch (_) {}
+
+        recordAlertAndNotify({
+          alert_type: 'presenca_turma_baixa',
+          title: 'Presença da Turma Abaixo do Limiar (' + pct + '%)',
+          message:
+            'A turma "' +
+            className +
+            '" registrou ' +
+            pct +
+            '% de presença na última aula (' +
+            info.present +
+            '/' +
+            info.total +
+            '), abaixo do limiar de ' +
+            minPresencePct +
+            '%.',
+          severity: 'warning',
+          deduplication_key: 'presenca_turma_baixa_' + classId + '_' + info.lastDate,
+          metadata: {
+            classId,
+            className,
+            presentPct: pct,
+            present: info.present,
+            total: info.total,
+            date: info.lastDate,
+          },
+        })
+        break // um alerta por dia cobre a turma mais crítica
+      }
+    }
+  } catch (err) {
+    console.warn('[performance_alerts] Falha ao checar presença das turmas:', err)
+  }
+}
+
+// -----------------------------------------------------------------------------
+// (i) NENHUM POST NOVO NO FEED HÁ 7+ DIAS (feed_sem_posts_7d)
+// -----------------------------------------------------------------------------
+if (toggles.feed_sem_posts_7d) {
+  try {
+    const sevenDaysAgoIso = new Date(todayDate.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
+    const recentPosts = $app.findRecordsByFilter(
+      'posts',
+      'created >= "' + sevenDaysAgoIso + '"',
+      '-created',
+      1,
+      0,
+    )
+    if (!recentPosts || recentPosts.length === 0) {
+      let lastPostTitle = ''
+      try {
+        const lastPost = $app.findRecordsByFilter('posts', '', '-created', 1, 0)
+        if (lastPost && lastPost.length > 0) {
+          lastPostTitle = lastPost[0].getString('title') || ''
+        }
+      } catch (_) {}
+
+      recordAlertAndNotify({
+        alert_type: 'feed_sem_posts_7d',
+        title: 'Comunidade Parada: Nenhum Post Novo há 7+ Dias',
+        message:
+          'O feed da comunidade não recebe publicações há mais de 7 dias' +
+          (lastPostTitle ? ' (último post: "' + lastPostTitle + '")' : '') +
+          '. Publique um conteúdo novo para reativar o engajamento dos alunos.',
+        severity: 'warning',
+        deduplication_key: 'feed_sem_posts_7d_' + todayStr,
+        metadata: {
+          lastPostTitle,
+          threshold_days: 7,
+        },
+      })
+    }
+  } catch (err) {
+    console.warn('[performance_alerts] Falha ao checar atividade do feed:', err)
+  }
+}
+
+// -----------------------------------------------------------------------------
+// (j) PICO DE EVASÃO: N+ ALUNOS ENTRARAM EM RISCO NA SEMANA (pico_evasao_semanal)
+// -----------------------------------------------------------------------------
+if (toggles.pico_evasao_semanal) {
+  try {
+    let riskThreshold = 5
+    try {
+      const riskRec = $app.findFirstRecordByData('app_settings', 'key', 'evasao_alert_threshold')
+      if (riskRec && riskRec.getInt('value_int') > 0) {
+        riskThreshold = riskRec.getInt('value_int')
+      }
+    } catch (_) {}
+
+    const sevenDaysAgoIso = new Date(todayDate.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
+    const fourteenDaysAgoIso = new Date(
+      todayDate.getTime() - 14 * 24 * 60 * 60 * 1000,
+    ).toISOString()
+    const usersAll = $app.findRecordsByFilter(
+      'users',
+      'disabled = false && role != "admin_master"',
+      '-created',
+      500,
+      0,
+    )
+    let newAtRisk = 0
+    const sampleRisk = []
+    for (const u of usersAll) {
+      const uCreated = u.getString('created')
+      if (uCreated > sevenDaysAgoIso) continue // novatos ainda não contam como evasão
+      const uLastSeen = u.getString('last_seen_at') || u.getString('updated') || uCreated
+      if (uLastSeen <= fourteenDaysAgoIso && uLastSeen > sevenDaysAgoIso) {
+        newAtRisk++
+        if (sampleRisk.length < 3) {
+          sampleRisk.push(u.getString('name') || u.getString('email'))
+        }
+      }
+    }
+    if (newAtRisk >= riskThreshold) {
+      recordAlertAndNotify({
+        alert_type: 'pico_evasao_semanal',
+        title: 'Pico de Evasão: ' + newAtRisk + ' Alunos Entraram em Risco na Semana',
+        message:
+          'Nesta semana ' +
+          newAtRisk +
+          ' aluno(s) cruzaram a marca de 14 dias sem acessar a plataforma (limiar: ' +
+          riskThreshold +
+          '). Sugestão: rodar campanha de reengajamento via Donna no WhatsApp.',
+        severity: 'critical',
+        deduplication_key: 'pico_evasao_semanal_' + todayStr,
+        metadata: {
+          newAtRisk,
+          threshold: riskThreshold,
+          sample: sampleRisk,
+        },
+      })
+    }
+  } catch (err) {
+    console.warn('[performance_alerts] Falha ao checar pico de evasão semanal:', err)
+  }
+}
+
+// -----------------------------------------------------------------------------
+// (k) RECEITA SEMANAL ZERADA (receita_semanal_zerada)
+// -----------------------------------------------------------------------------
+if (toggles.receita_semanal_zerada) {
+  try {
+    const sevenDaysAgoIso = new Date(todayDate.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
+    const weeklyPayments = $app.findRecordsByFilter(
+      'course_payments',
+      'created >= "' + sevenDaysAgoIso + '" && (status = "confirmed" || status = "paid")',
+      '-created',
+      1,
+      0,
+    )
+    if (!weeklyPayments || weeklyPayments.length === 0) {
+      recordAlertAndNotify({
+        alert_type: 'receita_semanal_zerada',
+        title: 'Receita Semanal Zerada (7 dias sem pagamento confirmado)',
+        message:
+          'Nenhum pagamento foi confirmado nos últimos 7 dias. Verifique o gateway Asaas, campanhas ativas e o funil de checkout.',
+        severity: 'critical',
+        deduplication_key: 'receita_semanal_zerada_' + todayStr,
+        metadata: {
+          threshold_days: 7,
+        },
+      })
+    }
+  } catch (err) {
+    console.warn('[performance_alerts] Falha ao checar receita semanal:', err)
+  }
+}
+
+// -----------------------------------------------------------------------------
 // 2. Rota POST /backend/v1/performance-alerts/check (disparo manual / teste)
 // -----------------------------------------------------------------------------
 routerAdd('POST', '/backend/v1/performance-alerts/check', (e) => {
@@ -772,6 +1000,30 @@ routerAdd('POST', '/backend/v1/performance-alerts/check', (e) => {
       message =
         'Disparo de validação: Utilização do cupom DONNA10 ultrapassou o limiar de 50 usos no mês corrente.'
       severity = 'warning'
+    } else if (testType === 'presenca_turma_baixa') {
+      alertType = 'presenca_turma_baixa'
+      title = 'Alerta de Teste: Presença da Turma Abaixo de 70%'
+      message =
+        'Disparo de validação: A turma registrou taxa de presença inferior ao limiar mínimo configurado na última aula realizada.'
+      severity = 'warning'
+    } else if (testType === 'feed_sem_posts_7d') {
+      alertType = 'feed_sem_posts_7d'
+      title = 'Alerta de Teste: Comunidade Parada (7d sem posts)'
+      message =
+        'Disparo de validação: O feed da comunidade não recebeu nenhuma publicação nos últimos 7 dias.'
+      severity = 'warning'
+    } else if (testType === 'pico_evasao_semanal') {
+      alertType = 'pico_evasao_semanal'
+      title = 'Alerta de Teste: Pico de Evasão Semanal'
+      message =
+        'Disparo de validação: Mais de 5 alunos entraram em risco de evasão (+14 dias sem acesso) nesta semana.'
+      severity = 'critical'
+    } else if (testType === 'receita_semanal_zerada') {
+      alertType = 'receita_semanal_zerada'
+      title = 'Alerta de Teste: Receita Semanal Zerada'
+      message =
+        'Disparo de validação: Nenhum pagamento de curso ou matrícula foi confirmado nos últimos 7 dias.'
+      severity = 'critical'
     } else {
       title = data.title || 'Alerta Operacional do Portal'
       message = data.message || 'Verificação de desempenho realizada com sucesso.'
@@ -881,6 +1133,10 @@ routerAdd('GET', '/backend/v1/performance-alerts/toggles', (e) => {
       ritmo_vendas_baixo: true,
       checkout_abandonado_4h: true,
       cupom_donna10_alto_uso: true,
+      presenca_turma_baixa: true,
+      feed_sem_posts_7d: true,
+      pico_evasao_semanal: true,
+      receita_semanal_zerada: true,
     }
 
     let toggles = { ...defaultToggles }
@@ -912,6 +1168,10 @@ routerAdd('POST', '/backend/v1/performance-alerts/toggles', (e) => {
       ritmo_vendas_baixo: body.ritmo_vendas_baixo !== false,
       checkout_abandonado_4h: body.checkout_abandonado_4h !== false,
       cupom_donna10_alto_uso: body.cupom_donna10_alto_uso !== false,
+      presenca_turma_baixa: body.presenca_turma_baixa !== false,
+      feed_sem_posts_7d: body.feed_sem_posts_7d !== false,
+      pico_evasao_semanal: body.pico_evasao_semanal !== false,
+      receita_semanal_zerada: body.receita_semanal_zerada !== false,
     }
 
     let rec = null
