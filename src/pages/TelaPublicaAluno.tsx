@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import {
   GraduationCap,
@@ -16,14 +16,20 @@ import {
   AlertCircle,
   Copy,
   ChevronRight,
+  Play,
+  PlayCircle,
+  BookOpen,
+  Info,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
 import { Surface, LoadingState, EmptyState } from '@/components/community/CommunityUI'
 import { getStudentPortalData } from '@/services/community'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
-import type { StudentPortalData } from '@/types/community'
+import { LessonPlayerModal } from '@/components/classroom/LessonPlayerModal'
+import type { StudentPortalData, ClassroomLessonRecord } from '@/types/community'
 import { cn } from '@/lib/utils'
 import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
 
@@ -32,6 +38,11 @@ export default function TelaPublicaAluno() {
   const [data, setData] = useState<StudentPortalData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Controle do Player de Aulas
+  const [playerOpen, setPlayerOpen] = useState(false)
+  const [selectedLessonForPlayer, setSelectedLessonForPlayer] =
+    useState<ClassroomLessonRecord | null>(null)
 
   useEffect(() => {
     if (!codigo) {
@@ -93,6 +104,97 @@ export default function TelaPublicaAluno() {
   }
 
   const isPaid = data.payment_status === 'paga'
+
+  // Próxima aula a continuar: primeira não concluída ou a primeira da lista
+  const nextLesson = useMemo(() => {
+    if (!data || !data.lessons || data.lessons.length === 0) return null
+    return (
+      data.lessons.find((l) => !data.completed_lessons.some((c) => c.id === l.id)) ||
+      data.lessons[0]
+    )
+  }, [data])
+
+  // Progresso do curso (% de completed_lessons sobre total de aulas)
+  const progressPct = useMemo(() => {
+    if (!data || !data.lessons || data.lessons.length === 0) return 0
+    return Math.round((data.completed_lessons.length / data.lessons.length) * 100)
+  }, [data])
+
+  // Adaptador seguro para ClassroomLessonRecord para renderização no LessonPlayerModal
+  const adaptToClassroomLesson = (lesson: (typeof data.lessons)[0]): ClassroomLessonRecord => {
+    return {
+      id: lesson.id,
+      title: lesson.title,
+      description: lesson.summary || 'Conteúdo oficial da grade preparatória.',
+      order: lesson.order,
+      duration_minutes: lesson.duration_minutes || 45,
+      track: (data.course?.title || 'Informática') as any,
+      video_url: lesson.recording_url,
+      material_url: lesson.material_url,
+      published: true,
+      created: new Date().toISOString(),
+      updated: new Date().toISOString(),
+      collectionId: 'classroom_lessons',
+      collectionName: 'classroom_lessons',
+    }
+  }
+
+  // Verifica status de desbloqueio e motivo de bloqueio
+  const getLessonAccessStatus = (lesson: (typeof data.lessons)[0], idx: number) => {
+    if (!isPaid) {
+      return {
+        unlocked: false,
+        reason: 'Pagamento pendente no Asaas',
+      }
+    }
+
+    // Regra de pré-requisito: aula anterior (índice idx - 1 ou order - 1) concluída
+    if (idx > 0) {
+      const prevLesson = data.lessons[idx - 1]
+      const prevCompleted = data.completed_lessons.some(
+        (c) => c.id === prevLesson.id || c.order === prevLesson.order,
+      )
+      if (!prevCompleted) {
+        return {
+          unlocked: false,
+          reason: 'Conclua a aula anterior',
+        }
+      }
+    }
+
+    return {
+      unlocked: true,
+      reason: null,
+    }
+  }
+
+  // Abrir aula no player
+  const handleOpenLesson = (lesson: (typeof data.lessons)[0], idx: number) => {
+    const access = getLessonAccessStatus(lesson, idx)
+    if (!access.unlocked) {
+      if (access.reason === 'Pagamento pendente no Asaas') {
+        toast.error('Aula bloqueada: Pagamento pendente no Asaas', {
+          description:
+            'A liberação ocorre de forma 100% automática após a confirmação do pagamento.',
+        })
+      } else {
+        toast.warning('Aula bloqueada: Conclua a aula anterior', {
+          description: 'Complete as lições anteriores para desbloquear esta etapa da sua jornada.',
+        })
+      }
+      return
+    }
+
+    setSelectedLessonForPlayer(adaptToClassroomLesson(lesson))
+    setPlayerOpen(true)
+  }
+
+  // Continuar aula
+  const handleContinueLesson = () => {
+    if (!nextLesson) return
+    const idx = data.lessons.findIndex((l) => l.id === nextLesson.id)
+    handleOpenLesson(nextLesson, idx >= 0 ? idx : 0)
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-violet-50/40 via-background to-background dark:from-violet-950/20 text-foreground transition-colors duration-200">
@@ -217,79 +319,144 @@ export default function TelaPublicaAluno() {
             )}
           </Surface>
 
-          {/* Grade Curricular / Aulas Liberadas */}
+          {/* Minhas Aulas Liberadas agrupadas por curso */}
           <Surface className="p-5 space-y-4 md:col-span-2">
-            <div className="flex items-center justify-between border-b pb-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
               <div>
-                <h3 className="font-extrabold text-sm flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-pink-500" />
-                  Grade de Aulas & Conteúdos
+                <h3 className="font-black text-base flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-pink-500" />
+                  Minhas Aulas Liberadas
                 </h3>
-                <p className="text-[11px] text-muted-foreground">
-                  {data.completed_lessons.length} de {data.lessons.length} aulas concluídas
+                <p className="text-xs text-muted-foreground">
+                  Curso:{' '}
+                  <strong className="text-foreground">
+                    {data.course?.title || 'SERPRÓ — Capacitação'}
+                  </strong>{' '}
+                  · {data.completed_lessons.length} de {data.lessons.length} aulas concluídas (
+                  {progressPct}%)
                 </p>
               </div>
-              {isPaid ? (
-                <Badge className="bg-emerald-600 text-white text-[10px] font-bold">
-                  <Unlock className="h-3 w-3 mr-1" /> AULAS LIBERADAS
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="text-amber-600 text-[10px]">
-                  <Lock className="h-3 w-3 mr-1" /> AGUARDANDO PAGAMENTO
-                </Badge>
-              )}
+
+              <div className="flex items-center gap-2 shrink-0">
+                {isPaid ? (
+                  <Badge className="bg-emerald-600 text-white text-[10px] font-bold">
+                    <Unlock className="h-3 w-3 mr-1" /> ACESSO LIBERADO
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="border-amber-500 text-amber-700 dark:text-amber-300 text-[10px] font-bold"
+                  >
+                    <Lock className="h-3 w-3 mr-1" /> PAGAMENTO PENDENTE
+                  </Badge>
+                )}
+
+                {nextLesson && (
+                  <Button
+                    type="button"
+                    onClick={handleContinueLesson}
+                    size="sm"
+                    className="gradient-button h-8 rounded-xl text-xs font-black shadow-xs gap-1.5"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    Continuar aula
+                  </Button>
+                )}
+              </div>
             </div>
 
-            <div className="space-y-2.5">
-              {data.lessons.map((lesson) => {
-                const isConcluida = lesson.status === 'concluida'
-                const isLiberada = isPaid
+            {/* Barra de Progresso do Curso */}
+            <div className="space-y-1.5 bg-muted/40 p-3 rounded-2xl border border-border/60">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span className="text-muted-foreground">Progresso no Curso</span>
+                <span className="text-violet-600 dark:text-violet-400 font-black">
+                  {progressPct}% ({data.completed_lessons.length}/{data.lessons.length} aulas)
+                </span>
+              </div>
+              <Progress value={progressPct} className="h-2 rounded-full" />
+            </div>
+
+            {/* Lista Responsiva de Aulas: mobile empilha, tablet 2 colunas, desktop lista completa */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-2.5">
+              {data.lessons.map((lesson, idx) => {
+                const isConcluida = data.completed_lessons.some(
+                  (c) => c.id === lesson.id || c.order === lesson.order,
+                )
+                const access = getLessonAccessStatus(lesson, idx)
+                const isNext = nextLesson?.id === lesson.id
 
                 return (
                   <div
                     key={lesson.id}
+                    onClick={() => handleOpenLesson(lesson, idx)}
                     className={cn(
-                      'rounded-2xl border p-3.5 transition flex items-center justify-between gap-3',
+                      'rounded-2xl border p-3.5 transition-all duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer',
                       isConcluida
-                        ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/40 dark:bg-emerald-950/20'
-                        : isLiberada
-                          ? 'border-violet-100 bg-card dark:border-violet-900/40'
-                          : 'border-border/60 bg-muted/30 opacity-70',
+                        ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/40 dark:bg-emerald-950/20 hover:border-emerald-400'
+                        : access.unlocked
+                          ? isNext
+                            ? 'border-violet-400 ring-2 ring-violet-400/30 bg-card shadow-sm hover:border-violet-500'
+                            : 'border-violet-100 bg-card dark:border-violet-900/40 hover:border-violet-300 dark:hover:border-violet-700'
+                          : 'border-border/60 bg-muted/30 opacity-75 hover:opacity-90',
                     )}
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
                       <span
                         className={cn(
-                          'flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-xs font-black',
+                          'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-black shadow-2xs',
                           isConcluida
                             ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300'
-                            : 'bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-300',
+                            : access.unlocked
+                              ? 'bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-300'
+                              : 'bg-muted text-muted-foreground',
                         )}
                       >
-                        {lesson.order}
+                        {isConcluida ? '✓' : lesson.order}
                       </span>
-                      <div>
-                        <h4 className="font-extrabold text-xs flex items-center gap-2">
-                          {lesson.title}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="font-extrabold text-xs sm:text-sm text-foreground truncate">
+                            {lesson.title}
+                          </h4>
                           {isConcluida && (
                             <Badge className="bg-emerald-600 text-white text-[9px] py-0">
-                              Assistida ✓
+                              Concluída ✓
                             </Badge>
                           )}
-                        </h4>
+                          {isNext && access.unlocked && (
+                            <Badge className="bg-violet-600 text-white text-[9px] py-0 animate-pulse">
+                              Próxima Aula
+                            </Badge>
+                          )}
+                        </div>
                         <p className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
-                          {lesson.summary || 'Conteúdo oficial da grade preparatória.'}
+                          {lesson.summary ||
+                            'Conteúdo oficial com práticas e orientações passo a passo.'}
                         </p>
                       </div>
                     </div>
 
-                    <div className="shrink-0">
-                      {isLiberada ? (
-                        <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400">
-                          {lesson.duration_minutes || 90} min
-                        </span>
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40">
+                      {access.unlocked ? (
+                        <>
+                          <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {lesson.duration_minutes || 45} min
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-7 px-2.5 rounded-lg text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white gap-1 shadow-2xs"
+                          >
+                            <Play className="h-3 w-3 fill-current" />
+                            Assistir
+                          </Button>
+                        </>
                       ) : (
-                        <Lock className="h-4 w-4 text-muted-foreground" />
+                        <div className="flex items-center gap-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-200 border border-amber-200/60 dark:border-amber-900/40">
+                          <Lock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                          <span>{access.reason}</span>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -404,6 +571,18 @@ export default function TelaPublicaAluno() {
           </div>
         </Surface>
       </main>
+
+      {/* Modal do Player Oficial da Aula */}
+      <LessonPlayerModal
+        open={playerOpen}
+        lesson={selectedLessonForPlayer}
+        courseTitle={data.course?.title || 'SERPRÓ — Capacitação'}
+        allLessons={data.lessons.map(adaptToClassroomLesson)}
+        onClose={() => setPlayerOpen(false)}
+        onSelectLesson={(l) => {
+          setSelectedLessonForPlayer(l)
+        }}
+      />
 
       {/* Rodapé Oficial */}
       <footer className="border-t py-6 text-center text-xs text-muted-foreground space-y-2">

@@ -18,12 +18,24 @@ import {
   Video,
   X,
 } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Surface } from '@/components/community/CommunityUI'
 import { cn } from '@/lib/utils'
 import { fileUrl } from '@/services/community'
+import { Users, Trash2, Play, Eye as EyeIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import type { ClassroomLessonRecord, LessonProgressRecord, LessonTrack } from '@/types/community'
 
 export interface CoursesCatalogViewProps {
@@ -44,6 +56,8 @@ export interface CoursesCatalogViewProps {
     trackLessons: ClassroomLessonRecord[],
   ) => Promise<void> | void
   onSelectTrackView?: (trackName: string) => void
+  onDeleteLesson?: (lesson: ClassroomLessonRecord) => Promise<void> | void
+  onOpenStudentsModal?: (trackOrCourseId: string, trackOrCourseTitle: string) => void
 }
 
 const trackMeta: Record<
@@ -93,7 +107,14 @@ export function CoursesCatalogView({
   onOpenEditModal,
   onStatusChange,
   onIssueCertificate,
+  onDeleteLesson,
+  onOpenStudentsModal,
 }: CoursesCatalogViewProps) {
+  // Estado para exclusão segura com confirmação
+  const [lessonToDelete, setLessonToDelete] = useState<ClassroomLessonRecord | null>(null)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+
   // Filtros locais da visão de catálogo
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTrack, setSelectedTrack] = useState('todas')
@@ -503,7 +524,25 @@ export function CoursesCatalogView({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    {/* Botão Estudantes da Trilha / Curso */}
+                    {onOpenStudentsModal && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const firstCourseId = trackLessons[0]?.course_id || trackName
+                          onOpenStudentsModal(firstCourseId, trackName)
+                        }}
+                        className="h-7 rounded-xl border-violet-200 dark:border-violet-800 text-[11px] font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 gap-1 px-2.5"
+                        title="Ver estudantes matriculados nesta trilha/curso"
+                      >
+                        <Users className="h-3 w-3" />
+                        Estudantes
+                      </Button>
+                    )}
+
                     {trackPct === 100 && (
                       <Button
                         size="sm"
@@ -578,31 +617,52 @@ export function CoursesCatalogView({
                               </div>
                             </div>
 
-                            {/* Ações (Acessar/Continuar, Detalhes) como ícones compactos h-7 w-7 no hover (sempre visíveis no mobile) */}
+                            {/* Ações Rápidas no Cabeçalho do Card */}
                             <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                              {/* Botão Prévia da Aula */}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onPlayLesson(lesson)}
+                                className="h-7 px-2 rounded-lg text-[10px] font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-100/80 dark:hover:bg-violet-900/50 gap-1"
+                                title="Prévia da aula no player oficial"
+                              >
+                                <EyeIcon className="h-3 w-3" />
+                                <span className="hidden sm:inline">Prévia</span>
+                              </Button>
+
+                              {/* Botão Editar (MagicAuthor/Editor) */}
                               {isAdmin && (
                                 <Button
                                   type="button"
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => onOpenEditModal(lesson)}
-                                  className="h-7 w-7 p-0 rounded-lg text-muted-foreground hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-900/40"
-                                  title="Editar aula (Admin)"
+                                  className="h-7 px-2 rounded-lg text-[10px] font-bold text-muted-foreground hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-900/40 gap-1"
+                                  title="Editar aula (MagicAuthor / Propriedades)"
                                 >
-                                  <Pencil className="h-3.5 w-3.5" />
+                                  <Pencil className="h-3 w-3" />
+                                  <span className="hidden sm:inline">Editar</span>
                                 </Button>
                               )}
 
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => onPlayLesson(lesson)}
-                                className="h-7 w-7 p-0 rounded-lg text-violet-700 dark:text-violet-300 hover:bg-violet-100/80 dark:hover:bg-violet-900/50"
-                                title="Acessar / Ver detalhes da aula"
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                              </Button>
+                              {/* Botão Excluir Seguro (com confirmação modal) */}
+                              {isAdmin && onDeleteLesson && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setLessonToDelete(lesson)
+                                    setDeleteDialogOpen(true)
+                                  }}
+                                  className="h-7 w-7 p-0 rounded-lg text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                  title="Excluir aula (com confirmação)"
+                                >
+                                  <Trash2 className="h-3 w-3 text-rose-500" />
+                                </Button>
+                              )}
                             </div>
                           </div>
 
@@ -725,12 +785,16 @@ export function CoursesCatalogView({
                                     <Button
                                       type="button"
                                       size="sm"
-                                      variant="ghost"
+                                      variant="outline"
                                       disabled={isBusy}
-                                      onClick={() => void onStatusChange(lesson.id, 'em_andamento')}
-                                      className="h-7 px-2 rounded-lg text-[10px] font-bold text-muted-foreground hover:text-foreground"
-                                      title="Marcar como em andamento"
+                                      onClick={() => {
+                                        void onStatusChange(lesson.id, 'em_andamento')
+                                        onPlayLesson(lesson)
+                                      }}
+                                      className="h-7 px-2.5 rounded-xl border-violet-300 dark:border-violet-700 text-[10px] font-black text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 gap-1"
+                                      title="Iniciar aula no player"
                                     >
+                                      <Play className="h-2.5 w-2.5 fill-current" />
                                       Iniciar
                                     </Button>
                                   )}
@@ -771,6 +835,55 @@ export function CoursesCatalogView({
           })}
         </div>
       )}
+
+      {/* Modal de Confirmação para Excluir Aula — Nunca excluir sem confirmação */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent className="rounded-3xl max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-black flex items-center gap-2 text-rose-600">
+              <Trash2 className="h-5 w-5" />
+              Excluir Aula do Catálogo?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Você tem certeza de que deseja excluir a aula{' '}
+              <strong className="text-foreground">&quot;{lessonToDelete?.title}&quot;</strong>? Esta
+              ação removerá o registro e materiais vinculados. Esta operação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-0">
+            <AlertDialogCancel
+              disabled={isDeleting}
+              onClick={() => {
+                setDeleteDialogOpen(false)
+                setLessonToDelete(null)
+              }}
+              className="rounded-xl text-xs font-bold"
+            >
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDeleting}
+              onClick={async () => {
+                if (!lessonToDelete || !onDeleteLesson) return
+                setIsDeleting(true)
+                try {
+                  await onDeleteLesson(lessonToDelete)
+                  toast.success(`Aula "${lessonToDelete.title}" excluída com sucesso!`)
+                  setDeleteDialogOpen(false)
+                  setLessonToDelete(null)
+                } catch {
+                  toast.error('Erro ao excluir aula do catálogo.')
+                } finally {
+                  setIsDeleting(false)
+                }
+              }}
+              className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black"
+            >
+              {isDeleting ? 'Excluindo...' : 'Sim, Excluir Aula'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

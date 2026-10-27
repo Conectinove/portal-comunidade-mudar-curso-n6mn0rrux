@@ -79,6 +79,8 @@ import { listCourses } from '@/services/community'
 import { CourseRecord } from '@/types/community'
 import { LearningTracksView } from '@/components/classroom/LearningTracksView'
 import { CoursesCatalogView } from '@/components/classroom/CoursesCatalogView'
+import { CourseStudentsModal } from '@/components/classroom/CourseStudentsModal'
+import { deleteClassroomLesson } from '@/services/community'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { RoleBadge } from '@/components/common/RoleBadge'
 import { AccessDenied } from '@/components/common/AccessDenied'
@@ -210,6 +212,11 @@ export default function SalaDeAula() {
   const [lessonToPlay, setLessonToPlay] = useState<ClassroomLessonRecord | null>(null)
   const [certificates, setCertificates] = useState<any[]>([])
   const [issuingTrack, setIssuingTrack] = useState<string | null>(null)
+
+  // Modal de Estudantes do Curso/Trilha
+  const [studentsModalOpen, setStudentsModalOpen] = useState(false)
+  const [studentsModalCourseId, setStudentsModalCourseId] = useState('')
+  const [studentsModalCourseTitle, setStudentsModalCourseTitle] = useState('')
 
   const loadData = async () => {
     try {
@@ -1513,6 +1520,15 @@ export default function SalaDeAula() {
             onOpenEditModal={(lesson) => openEditModal(lesson)}
             onStatusChange={handleStatusChange}
             onIssueCertificate={handleIssueCertificate}
+            onDeleteLesson={async (lesson) => {
+              await deleteClassroomLesson(lesson.id)
+              await loadData()
+            }}
+            onOpenStudentsModal={(courseId, courseTitle) => {
+              setStudentsModalCourseId(courseId)
+              setStudentsModalCourseTitle(courseTitle)
+              setStudentsModalOpen(true)
+            }}
           />
         )}
 
@@ -1545,6 +1561,14 @@ export default function SalaDeAula() {
             userId={user?.id || ''}
           />
         )}
+
+        {/* Modal de Estudantes Matriculados no Curso / Trilha */}
+        <CourseStudentsModal
+          open={studentsModalOpen}
+          onOpenChange={setStudentsModalOpen}
+          courseId={studentsModalCourseId || selectedCourseId}
+          courseTitle={studentsModalCourseTitle || headerSettings.title || 'Curso'}
+        />
       </div>
     </>
   )
