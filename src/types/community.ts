@@ -555,12 +555,34 @@ export type RedemptionRecord = RecordModel & {
 
 export type CertificateRecord = RecordModel & {
   user: string
-  track: LessonTrack
+  track: LessonTrack | string
   user_name: string
   duration_hours: number
   issued_at: string
   code: string
   lessons_count: number
+  student_name?: string
+  course_title?: string
+  course?: string
+  score?: number
+}
+
+export type CourseCertificateRecord = RecordModel & {
+  user: string
+  course: string
+  code: string
+  issued_at?: string
+  score?: number
+  student_name?: string
+  course_title?: string
+  instructor_name?: string
+  track?: string
+  duration_hours?: number
+  metadata?: Record<string, any>
+  expand?: {
+    user?: UserRecord
+    course?: CourseRecord
+  }
 }
 
 export type AppSettingRecord = RecordModel & {
