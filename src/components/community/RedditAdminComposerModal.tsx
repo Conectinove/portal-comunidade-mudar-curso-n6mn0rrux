@@ -18,6 +18,7 @@ import {
   Tag,
   FileText,
   Trash2,
+  Calendar,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -82,6 +83,8 @@ export function RedditAdminComposerModal({
   const [pinToTop, setPinToTop] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [publishDirectly, setPublishDirectly] = useState(true)
+  const [isScheduled, setIsScheduled] = useState(false)
+  const [scheduledAt, setScheduledAt] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const ogFileInputRef = useRef<HTMLInputElement>(null)
 
@@ -212,6 +215,16 @@ export function RedditAdminComposerModal({
           ? coverPreview || finalCoverImage || undefined
           : ogImage.trim() || undefined
 
+      // Se agendamento estiver ativo, valida se data está preenchida
+      if (isScheduled && !scheduledAt) {
+        toast.error('Informe a data e horário para o agendamento.')
+        setPublishing(false)
+        return
+      }
+
+      const finalScheduledAt =
+        isScheduled && scheduledAt ? new Date(scheduledAt).toISOString() : undefined
+
       const post = await createPost(
         fullContent,
         image,
@@ -238,6 +251,7 @@ export function RedditAdminComposerModal({
           twitter_title: finalMetaTitle,
           twitter_description: finalMetaDesc,
           twitter_image: finalOgImage,
+          scheduled_at: finalScheduledAt,
         },
       )
 
@@ -249,9 +263,11 @@ export function RedditAdminComposerModal({
       })
 
       toast.success(
-        publishDirectly
-          ? 'Publicação no Feed criada com sucesso! 🚀'
-          : 'Publicação salva como pendente de aprovação! 📋',
+        finalScheduledAt
+          ? `Publicação agendada com sucesso para ${new Date(scheduledAt).toLocaleString('pt-BR')}! ⏰`
+          : publishDirectly
+            ? 'Publicação no Feed criada com sucesso! 🚀'
+            : 'Publicação salva como pendente de aprovação! 📋',
       )
 
       setTitle('')
@@ -265,6 +281,8 @@ export function RedditAdminComposerModal({
       setOgImage('')
       setBlocks([])
       setPinToTop(false)
+      setIsScheduled(false)
+      setScheduledAt('')
       setImage(undefined)
       setCoverUrl('')
       setCoverMode('upload')
@@ -820,7 +838,7 @@ export function RedditAdminComposerModal({
             </TabsContent>
           </Tabs>
 
-          {/* Opções de Publicação: Visibilidade Imediata & Fixar no Topo */}
+          {/* Opções de Publicação: Visibilidade Imediata, Agendamento & Fixar no Topo */}
           <div className="space-y-2 rounded-2xl bg-violet-50/60 p-3.5 text-xs dark:bg-white/[.02] border border-violet-100/70 dark:border-white/5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -830,25 +848,95 @@ export function RedditAdminComposerModal({
                     Visibilidade Imediata
                   </strong>
                   <span className="text-[11px] text-muted-foreground">
-                    {publishDirectly
-                      ? 'Aparecerá imediatamente no feed de todos os alunos e visitantes'
-                      : 'Ficará na fila de moderação pendente'}
+                    {isScheduled
+                      ? 'Desativado — post será publicado automaticamente na data e hora agendada'
+                      : publishDirectly
+                        ? 'Aparecerá imediatamente no feed de todos os alunos e visitantes'
+                        : 'Ficará na fila de moderação pendente'}
                   </span>
                 </div>
               </div>
               <button
                 type="button"
+                disabled={isScheduled}
                 onClick={() => setPublishDirectly(!publishDirectly)}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                  publishDirectly ? 'bg-[#7C3AED]' : 'bg-slate-300 dark:bg-slate-700'
+                  isScheduled
+                    ? 'opacity-40 cursor-not-allowed bg-slate-300 dark:bg-slate-700'
+                    : publishDirectly
+                      ? 'bg-[#7C3AED]'
+                      : 'bg-slate-300 dark:bg-slate-700'
                 }`}
               >
                 <span
                   className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
-                    publishDirectly ? 'translate-x-5' : 'translate-x-0'
+                    !isScheduled && publishDirectly ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />
               </button>
+            </div>
+
+            {/* Agendar Publicação */}
+            <div className="pt-2 border-t border-violet-100/60 dark:border-white/5 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-pink-500" />
+                  <div>
+                    <strong className="block text-foreground font-black flex items-center gap-1.5">
+                      Agendar Publicação
+                      {isScheduled && (
+                        <span className="rounded-md bg-pink-100 px-1.5 py-0.2 text-[10px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300">
+                          Ativo
+                        </span>
+                      )}
+                    </strong>
+                    <span className="text-[11px] text-muted-foreground">
+                      Define dia e horário futuros. O post fica invisível ao público até o cron
+                      publicar.
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !isScheduled
+                    setIsScheduled(next)
+                    if (next && !scheduledAt) {
+                      // Sugere 1 hora à frente
+                      const inOneHour = new Date(Date.now() + 60 * 60 * 1000)
+                      inOneHour.setMinutes(Math.ceil(inOneHour.getMinutes() / 5) * 5)
+                      const pad = (n: number) => String(n).padStart(2, '0')
+                      const localIso = `${inOneHour.getFullYear()}-${pad(inOneHour.getMonth() + 1)}-${pad(inOneHour.getDate())}T${pad(inOneHour.getHours())}:${pad(inOneHour.getMinutes())}`
+                      setScheduledAt(localIso)
+                    }
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                    isScheduled
+                      ? 'bg-gradient-to-r from-[#7C3AED] to-[#F472B6]'
+                      : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                      isScheduled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {isScheduled && (
+                <div className="rounded-xl border border-pink-200 bg-pink-50/50 p-2.5 dark:border-pink-900/40 dark:bg-pink-950/20">
+                  <label className="block text-[11px] font-bold text-pink-900 dark:text-pink-200 mb-1">
+                    Data e horário da publicação automática (cron a cada 2-5 min):
+                  </label>
+                  <Input
+                    type="datetime-local"
+                    value={scheduledAt}
+                    onChange={(e) => setScheduledAt(e.target.value)}
+                    className="h-9 rounded-xl border-pink-300 bg-white text-xs font-bold dark:border-pink-900 dark:bg-slate-900"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-violet-100/60 dark:border-white/5">
@@ -896,10 +984,16 @@ export function RedditAdminComposerModal({
             >
               {publishing ? (
                 <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+              ) : isScheduled ? (
+                <Calendar className="mr-2 h-4 w-4" />
               ) : (
                 <Send className="mr-2 h-4 w-4" />
               )}
-              {publishDirectly ? 'Publicar no Feed' : 'Salvar como Rascunho'}
+              {isScheduled
+                ? 'Agendar Publicação'
+                : publishDirectly
+                  ? 'Publicar no Feed'
+                  : 'Salvar como Rascunho'}
             </Button>
           </div>
         </form>

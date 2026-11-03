@@ -468,20 +468,24 @@ async function syncCentralPostToFeed(
     blocks: centralRecord.content_blocks || centralRecord.advanced_styles?.blocks || [],
   }
 
-  if (effectiveStatus === 'publicado') {
+  if (effectiveStatus === 'publicado' || effectiveStatus === 'agendado') {
     const feedPayload: Record<string, any> = {
       title: postTitle,
       subtitle: postSubtitle,
       content: feedContent,
       author: authorId,
-      status: 'publicado',
-      hidden: false,
+      status: effectiveStatus,
+      scheduled_at: centralRecord.scheduled_at || '',
+      hidden: effectiveStatus === 'agendado', // Agendado fica invisível ao público
       post_type: 'regular',
       summary:
         centralRecord.preview_text ||
         (postText.length > 180 ? postText.slice(0, 177) + '...' : postText),
       cover_image: centralRecord.cover_image || '',
-      published_at: centralRecord.published_at || new Date().toISOString(),
+      published_at:
+        effectiveStatus === 'publicado'
+          ? centralRecord.published_at || new Date().toISOString()
+          : '',
       shares_count: centralRecord.shares_count || 0,
       ...feedStylePayload,
     }

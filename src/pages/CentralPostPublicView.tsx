@@ -233,12 +233,12 @@ export default function CentralPostPublicView() {
   }
 
   // Handlers de Comentários
-  const handleAddComment = async (text: string) => {
-    if (!post?.id) return
+  const handleAddComment = async (text: string): Promise<boolean> => {
+    if (!post?.id) return false
     if (!user) {
       setGuestActionText('comentar')
       setGuestAuthOpen(true)
-      return
+      return false
     }
 
     try {
@@ -253,28 +253,29 @@ export default function CentralPostPublicView() {
       // Disparar notificação in-app para o autor
       void notifyPostCommented({
         postId: post.id,
-        postAuthorId: (post as any).author || undefined,
-        commenterName: user.name || 'Membro da Comunidade',
+        targetAuthorId: (post as any).author || undefined,
+        actorName: user.name || 'Membro da Comunidade',
         commentSnippet: text,
         postTitle: post.title,
       })
+      return true
     } catch (err: any) {
       console.error('Erro ao adicionar comentário:', err)
       toast.error(err?.message || 'Não foi possível enviar o comentário.')
+      return false
     }
   }
 
-  const handleAddReply = async (parentId: string, text: string) => {
-    if (!post?.id) return
+  const handleAddReply = async (parentComment: CommentRecord, text: string): Promise<boolean> => {
+    if (!post?.id) return false
     if (!user) {
       setGuestActionText('responder comentário')
       setGuestAuthOpen(true)
-      return
+      return false
     }
 
     try {
-      const parentComment = comments.find((c) => c.id === parentId)
-      const { comment, isPending } = await addComment(post.id, text, parentId)
+      const { comment, isPending } = await addComment(post.id, text, parentComment.id)
       setComments((prev) => [...prev, comment])
       if (isPending) {
         toast.info('Resposta enviada e aguardando aprovação.')
@@ -283,18 +284,18 @@ export default function CentralPostPublicView() {
       }
 
       // Notificar quem foi respondido
-      if (parentComment?.author) {
+      if (parentComment?.id) {
         void notifyCommentReplied({
-          postId: post.id,
-          parentAuthorId: parentComment.author,
-          replierName: user.name || 'Membro da Comunidade',
+          parentCommentId: parentComment.id,
+          actorName: user.name || 'Membro da Comunidade',
           replySnippet: text,
-          postTitle: post.title,
         })
       }
+      return true
     } catch (err: any) {
       console.error('Erro ao responder comentário:', err)
       toast.error(err?.message || 'Não foi possível enviar a resposta.')
+      return false
     }
   }
 

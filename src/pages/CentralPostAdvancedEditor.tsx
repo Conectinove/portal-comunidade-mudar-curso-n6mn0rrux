@@ -750,7 +750,10 @@ export default function CentralPostAdvancedEditor() {
   }
 
   // Salvar no PocketBase
-  const handleSave = async (statusOverride?: 'rascunho' | 'publicado') => {
+  const handleSave = async (
+    statusOverride?: 'rascunho' | 'publicado' | 'agendado',
+    extraOptions?: { scheduled_at?: string },
+  ) => {
     try {
       setSaving(true)
       const effectiveStatus = statusOverride || post.status || 'rascunho'
@@ -792,6 +795,9 @@ export default function CentralPostAdvancedEditor() {
         content_blocks: blocks,
         visual_styles: completeStyles,
         advanced_styles: completeStyles,
+        ...(extraOptions?.scheduled_at !== undefined
+          ? { scheduled_at: extraOptions.scheduled_at }
+          : {}),
       }
 
       const saved = await saveCentralPost(toSave)
@@ -808,7 +814,9 @@ export default function CentralPostAdvancedEditor() {
       toast.success(
         effectiveStatus === 'publicado'
           ? 'Post publicado com sucesso e espelhado no Feed da comunidade! 🚀'
-          : 'Post e configurações de estilo salvos no banco!',
+          : effectiveStatus === 'agendado'
+            ? `Post agendado para ${toSave.scheduled_at ? new Date(toSave.scheduled_at).toLocaleString('pt-BR') : 'publicação automática'}! ⏰`
+            : 'Post e configurações de estilo salvos no banco!',
       )
       // Se publicou com sucesso, abre modal de compartilhamento Web & Zap
       if (effectiveStatus === 'publicado' && saved.id) {
@@ -2925,8 +2933,8 @@ export default function CentralPostAdvancedEditor() {
             </Button>
           </div>
 
-          {/* Botão Despublicar (se já publicado) */}
-          {post.status === 'publicado' && (
+          {/* Botão Despublicar (se já publicado ou agendado) */}
+          {(post.status === 'publicado' || post.status === 'agendado') && (
             <Button
               size="sm"
               variant="outline"
@@ -2939,6 +2947,32 @@ export default function CentralPostAdvancedEditor() {
             </Button>
           )}
 
+          {/* Badge se o post estiver agendado */}
+          {post.status === 'agendado' && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300 font-bold text-xs border border-pink-200 dark:border-pink-900">
+              <Calendar className="h-3 w-3" />
+              <span>
+                Agendado{' '}
+                {post.scheduled_at
+                  ? `para ${new Date(post.scheduled_at).toLocaleDateString('pt-BR')} às ${new Date(post.scheduled_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                  : ''}
+              </span>
+            </span>
+          )}
+
+          {/* Botão Agendar / Configurar Publicação */}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setAdvancedConfigOpen(true)}
+            disabled={saving}
+            className="h-8 rounded-xl border-pink-300 dark:border-pink-800 text-pink-700 dark:text-pink-300 hover:bg-pink-50 dark:hover:bg-pink-950/40 font-bold text-xs px-2.5 gap-1"
+            title="Agendar data e horário para publicação automática"
+          >
+            <Calendar className="h-3.5 w-3.5 text-pink-600" />
+            <span className="hidden sm:inline">Agendar</span>
+          </Button>
+
           {/* Botão Publicar / Próximo (escuro) */}
           <Button
             size="sm"
@@ -2947,7 +2981,7 @@ export default function CentralPostAdvancedEditor() {
             className="h-8 rounded-xl bg-[#0f0a1d] hover:bg-[#1f153d] text-white font-black text-xs px-3 shadow-sm"
           >
             {saving ? <RefreshCw className="h-3 w-3 animate-spin mr-1" /> : null}
-            {post.status === 'publicado' ? 'Re-publicar' : 'Próximo'}
+            {post.status === 'publicado' ? 'Re-publicar' : 'Publicar Agora'}
           </Button>
 
           {/* Pré-visualização com Dropdown */}
@@ -3902,6 +3936,7 @@ export default function CentralPostAdvancedEditor() {
           meta_description: post.advanced_styles?.meta_description || post.subtitle || '',
           og_image: post.advanced_styles?.og_image || '',
           status: (post.status as any) || 'rascunho',
+          scheduled_at: post.scheduled_at || '',
           allow_comments: post.advanced_styles?.allow_comments ?? true,
           allow_likes: post.advanced_styles?.allow_likes ?? true,
           show_newsletter_footer: post.advanced_styles?.show_newsletter_footer ?? true,
@@ -3924,10 +3959,11 @@ export default function CentralPostAdvancedEditor() {
             id: post.id || (id && id !== 'novo' ? id : `temp-${Date.now()}`),
             slug: updatedConfig.slug,
             status: updatedConfig.status,
+            scheduled_at: updatedConfig.scheduled_at || '',
             advanced_styles: nextStyles,
           } as CentralPost
           setPost(updatedPost)
-          handleSave(updatedConfig.status === 'publicado' ? 'publicado' : 'rascunho')
+          handleSave(updatedConfig.status, { scheduled_at: updatedConfig.scheduled_at })
         }}
       />
 
