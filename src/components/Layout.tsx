@@ -455,7 +455,7 @@ export default function Layout() {
             <BrandLogo variant="responsive" size="md" interactive={true} />
           </Link>
 
-          {/* Navegação Desktop completa (>1024px) */}
+          {/* Navegação Desktop completa (≥1024px) no topo, visível e centrada */}
           <nav className="desktop-nav" aria-label="Navegação principal">
             {navItems.map((item) => {
               // Verifica se o item foi renomeado ou ocultado pelo Admin Master em portal_config
@@ -470,9 +470,20 @@ export default function Layout() {
                 trackNavigationClick(displayLabel, item.path)
               }
               return item.external ? (
-                <a key={item.label} href={item.path} onClick={handleNavClick} className={className}>
+                <a
+                  key={item.label}
+                  href={item.path}
+                  onClick={handleNavClick}
+                  className={className}
+                  title={displayLabel}
+                >
                   <Icon />
-                  {displayLabel}
+                  <span className="truncate">{displayLabel}</span>
+                  {item.badge && (
+                    <span className="ml-1 px-1.5 py-0.2 rounded-full text-[9px] font-black bg-pink-500 text-white">
+                      {item.badge}
+                    </span>
+                  )}
                 </a>
               ) : (
                 <Link
@@ -480,9 +491,15 @@ export default function Layout() {
                   to={item.path}
                   onClick={handleNavClick}
                   className={className}
+                  title={displayLabel}
                 >
                   <Icon />
-                  {displayLabel}
+                  <span className="truncate">{displayLabel}</span>
+                  {item.badge && (
+                    <span className="ml-1 px-1.5 py-0.2 rounded-full text-[9px] font-black bg-pink-500 text-white">
+                      {item.badge}
+                    </span>
+                  )}
                 </Link>
               )
             })}

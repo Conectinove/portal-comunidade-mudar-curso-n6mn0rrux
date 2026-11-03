@@ -37,7 +37,8 @@ export interface CourseStudentItem {
 
 interface CourseStudentsModalProps {
   open: boolean
-  onClose: () => void
+  onClose?: () => void
+  onOpenChange?: (open: boolean) => void
   courseId: string
   courseTitle: string
 }
@@ -45,9 +46,14 @@ interface CourseStudentsModalProps {
 export function CourseStudentsModal({
   open,
   onClose,
+  onOpenChange,
   courseId,
   courseTitle,
 }: CourseStudentsModalProps) {
+  const handleClose = () => {
+    if (onOpenChange) onOpenChange(false)
+    if (onClose) onClose()
+  }
   const [students, setStudents] = useState<CourseStudentItem[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -184,7 +190,7 @@ export function CourseStudentsModal({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
       <DialogContent className="max-w-3xl w-[95vw] rounded-3xl p-6 border-border shadow-2xl bg-card max-h-[90vh] overflow-y-auto">
         <DialogHeader className="space-y-1">
           <div className="flex items-center gap-2">

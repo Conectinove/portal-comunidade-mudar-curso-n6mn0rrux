@@ -503,14 +503,22 @@ export default function DashboardAluno() {
     return new Date(dateStr).toLocaleDateString('pt-BR')
   }
 
-  // Ranking do aluno (posição entre os usuários)
+  // Ranking do aluno (posição entre os usuários) com cache de 60s
   const [allUsers, setAllUsers] = useState<any[]>([])
 
   useEffect(() => {
-    pb.collection('users')
-      .getFullList({ sort: '-xp_total', fields: 'id,name,xp_total,level,streak' })
-      .then(setAllUsers)
-      .catch(() => {})
+    import('@/lib/queryCache').then(({ fetchWithCache }) => {
+      fetchWithCache(
+        'dashboard_ranking_users',
+        () =>
+          pb
+            .collection('users')
+            .getFullList({ sort: '-xp_total', fields: 'id,name,xp_total,level,streak' }),
+        { ttlMs: 60_000 },
+      )
+        .then(setAllUsers)
+        .catch(() => {})
+    })
   }, [])
 
   const studentRank = useMemo(() => {

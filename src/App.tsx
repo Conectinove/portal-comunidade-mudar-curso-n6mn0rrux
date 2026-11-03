@@ -11,8 +11,8 @@ import { AuthProvider } from '@/contexts/AuthContext'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/lib/lazyWithRetry'
-import Login from '@/pages/Login'
-import Index from '@/pages/Index'
+const Login = lazy(() => import('@/pages/Login'))
+const Index = lazy(() => import('@/pages/Index'))
 import NotFound from '@/pages/NotFound'
 
 const SalaDeAula = lazy(() => import('@/pages/SalaDeAula'))

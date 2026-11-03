@@ -150,8 +150,14 @@ export async function claimMission(missionId: string) {
   )
 }
 
+import { fetchWithCache } from '@/lib/queryCache'
+
 export async function listEvents(): Promise<EventRecord[]> {
-  return pb.collection<EventRecord>('events').getFullList({ sort: 'date' })
+  return fetchWithCache(
+    'community_events_all',
+    () => pb.collection<EventRecord>('events').getFullList({ sort: 'date' }),
+    { ttlMs: 45_000 },
+  )
 }
 
 export async function toggleAttendance(eventId: string) {
@@ -161,10 +167,15 @@ export async function toggleAttendance(eventId: string) {
 }
 
 export async function listGroups(): Promise<GroupRecord[]> {
-  return pb.collection<GroupRecord>('groups').getFullList({
-    sort: '-created',
-    expand: 'owner',
-  })
+  return fetchWithCache(
+    'community_groups_all',
+    () =>
+      pb.collection<GroupRecord>('groups').getFullList({
+        sort: '-created',
+        expand: 'owner',
+      }),
+    { ttlMs: 45_000 },
+  )
 }
 
 export async function createGroup(
@@ -305,7 +316,12 @@ export async function toggleGroupMembership(groupId: string) {
 
 export async function listRewards(includeInactive = false): Promise<RewardRecord[]> {
   const filter = includeInactive ? '' : 'active = true'
-  return pb.collection<RewardRecord>('rewards').getFullList({ filter, sort: 'xp_cost' })
+  const cacheKey = `community_rewards_${includeInactive ? 'all' : 'active'}`
+  return fetchWithCache(
+    cacheKey,
+    () => pb.collection<RewardRecord>('rewards').getFullList({ filter, sort: 'xp_cost' }),
+    { ttlMs: 60_000 },
+  )
 }
 
 export async function createReward(data: {
@@ -388,7 +404,11 @@ export async function listImportantDates(): Promise<ImportantDateRecord[]> {
 }
 
 export async function listAchievements(): Promise<AchievementRecord[]> {
-  return pb.collection<AchievementRecord>('achievements').getFullList({ sort: 'created' })
+  return fetchWithCache(
+    'community_achievements_all',
+    () => pb.collection<AchievementRecord>('achievements').getFullList({ sort: 'created' }),
+    { ttlMs: 120_000 },
+  )
 }
 
 export async function listBadges(userId?: string): Promise<BadgeRecord[]> {
