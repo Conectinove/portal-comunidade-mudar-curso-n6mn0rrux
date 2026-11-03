@@ -54,6 +54,9 @@ export function CentralBlockContextMenu({
   onDuplicate,
   onCopyToClipboard,
   onDelete,
+  onMoveUp,
+  onMoveDown,
+  onToggleEnabled,
   onClose,
 }: CentralBlockContextMenuProps) {
   // Submenus abertos

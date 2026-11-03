@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -80,6 +80,7 @@ import { CentralSlashMenu } from '@/components/central/CentralSlashMenu'
 import { CentralBlockContextMenu } from '@/components/central/CentralBlockContextMenu'
 import { CentralInteractiveBlock } from '@/components/central/CentralInteractiveBlock'
 import { CentralParagraphStylePanel } from '@/components/central/CentralParagraphStylePanel'
+import { CentralPostImportModal } from '@/components/central/CentralPostImportModal'
 import { CentralPostShareModal } from '@/components/central/CentralPostShareModal'
 import { BlockInsertMenu } from '@/components/central/BlockInsertMenu'
 import {
@@ -124,6 +125,10 @@ export default function CentralPostAdvancedEditor() {
   // Blocos estruturados do post
   const [blocks, setBlocks] = useState<CentralBlock[]>(INITIAL_POST_BLOCKS)
 
+  // Histórico de Undo / Redo
+  const [history, setHistory] = useState<CentralBlock[][]>([INITIAL_POST_BLOCKS])
+  const [historyIndex, setHistoryIndex] = useState(0)
+
   // Bloco selecionado para edição de parágrafo / estilos
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>('block-p-1')
 
@@ -163,6 +168,7 @@ export default function CentralPostAdvancedEditor() {
   const [shareModalOpen, setShareModalOpen] = useState(false)
   const [advancedConfigOpen, setAdvancedConfigOpen] = useState(false)
   const [studentPreviewOpen, setStudentPreviewOpen] = useState(false)
+  const [importModalOpen, setImportModalOpen] = useState(false)
 
   // Modal / painel lateral colapsado ou aberto
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -179,6 +185,77 @@ export default function CentralPostAdvancedEditor() {
   // Referência do container do editor
   const editorContainerRef = useRef<HTMLDivElement>(null)
 
+  // Função utilitária para atualizar blocos e empurrar estado no histórico de Undo/Redo
+  const updateBlocksWithHistory = useCallback(
+    (updater: CentralBlock[] | ((prev: CentralBlock[]) => CentralBlock[]), addToHistory = true) => {
+      setBlocks((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater
+        if (addToHistory) {
+          setHistory((currHist) => {
+            const cut = currHist.slice(0, historyIndex + 1)
+            return [...cut, next]
+          })
+          setHistoryIndex((prevIdx) => prevIdx + 1)
+        }
+        return next
+      })
+    },
+    [historyIndex],
+  )
+
+  const handleUndo = useCallback(() => {
+    if (historyIndex > 0) {
+      const prevIdx = historyIndex - 1
+      const prevBlocks = history[prevIdx]
+      if (prevBlocks) {
+        setBlocks(prevBlocks)
+        setHistoryIndex(prevIdx)
+        toast.info('Alteração desfeita.')
+      }
+    } else {
+      toast.info('Não há mais alterações para desfazer.')
+    }
+  }, [history, historyIndex])
+
+  const handleRedo = useCallback(() => {
+    if (historyIndex < history.length - 1) {
+      const nextIdx = historyIndex + 1
+      const nextBlocks = history[nextIdx]
+      if (nextBlocks) {
+        setBlocks(nextBlocks)
+        setHistoryIndex(nextIdx)
+        toast.info('Alteração refeita.')
+      }
+    } else {
+      toast.info('Não há mais alterações para refazer.')
+    }
+  }, [history, historyIndex])
+
+  // Atalhos de teclado globais Ctrl+Z / Ctrl+Shift+Z / Cmd+Z / Cmd+Shift+Z
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Se o foco estiver em um input de texto padrão sem ser inline block, permitir navegação nativa
+      const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0
+      const isCmdOrCtrl = isMac ? e.metaKey : e.ctrlKey
+
+      if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
+        if (e.shiftKey) {
+          e.preventDefault()
+          handleRedo()
+        } else {
+          e.preventDefault()
+          handleUndo()
+        }
+      } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y' && !isMac) {
+        e.preventDefault()
+        handleRedo()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [handleUndo, handleRedo])
+
   // Carregar post existente ou novo
   useEffect(() => {
     let isMounted = true
@@ -194,6 +271,8 @@ export default function CentralPostAdvancedEditor() {
                 ? loaded.advanced_styles.blocks
                 : INITIAL_POST_BLOCKS
             setBlocks(loadedBlocks)
+            setHistory([loadedBlocks])
+            setHistoryIndex(0)
             if (loadedBlocks[0]?.id) {
               setSelectedBlockId(loadedBlocks[0].id)
             }
@@ -222,6 +301,8 @@ export default function CentralPostAdvancedEditor() {
             },
           })
           setBlocks(INITIAL_POST_BLOCKS)
+          setHistory([INITIAL_POST_BLOCKS])
+          setHistoryIndex(0)
           setSelectedBlockId(INITIAL_POST_BLOCKS[0]?.id || null)
         }
         const offers = await listCentralAdOffers()
@@ -312,7 +393,7 @@ export default function CentralPostAdvancedEditor() {
 
     // Se temos um bloco selecionado, guarda no bloco também
     if (selectedBlockId) {
-      setBlocks((prev) =>
+      updateBlocksWithHistory((prev) =>
         prev.map((b) =>
           b.id === selectedBlockId ? { ...b, styles: { ...(b.styles || {}), [key]: value } } : b,
         ),
@@ -552,7 +633,7 @@ export default function CentralPostAdvancedEditor() {
         break
     }
 
-    setBlocks((prev) => {
+    updateBlocksWithHistory((prev) => {
       const idx = slashInsertIndex !== null ? slashInsertIndex : prev.length
       const next = [...prev]
       next.splice(idx, 0, newBlock)
@@ -567,33 +648,35 @@ export default function CentralPostAdvancedEditor() {
 
   // Operações do Menu de Contexto do Bloco
   const handleGroupSection = (blockId: string) => {
-    setBlocks((prev) =>
+    updateBlocksWithHistory((prev) =>
       prev.map((b) => (b.id === blockId ? { ...b, sectionId: `section-${Date.now()}` } : b)),
     )
     toast.success('Bloco agrupado na seção!')
   }
 
   const handleAddComment = (blockId: string, comment: string) => {
-    setBlocks((prev) => prev.map((b) => (b.id === blockId ? { ...b, comment } : b)))
+    updateBlocksWithHistory((prev) => prev.map((b) => (b.id === blockId ? { ...b, comment } : b)))
   }
 
   const handleApplyStylePreset = (blockId: string, patch: Partial<CentralParagraphStyles>) => {
-    setBlocks((prev) =>
+    updateBlocksWithHistory((prev) =>
       prev.map((b) => (b.id === blockId ? { ...b, styles: { ...(b.styles || {}), ...patch } } : b)),
     )
     toast.success('Estilo predefinido aplicado ao bloco!')
   }
 
   const handleSetVisibility = (blockId: string, visibility: CentralBlock['visibility']) => {
-    setBlocks((prev) => prev.map((b) => (b.id === blockId ? { ...b, visibility } : b)))
+    updateBlocksWithHistory((prev) =>
+      prev.map((b) => (b.id === blockId ? { ...b, visibility } : b)),
+    )
   }
 
   const handleSetAnchor = (blockId: string, anchor: string) => {
-    setBlocks((prev) => prev.map((b) => (b.id === blockId ? { ...b, anchor } : b)))
+    updateBlocksWithHistory((prev) => prev.map((b) => (b.id === blockId ? { ...b, anchor } : b)))
   }
 
   const handleResetFormatting = (blockId: string) => {
-    setBlocks((prev) =>
+    updateBlocksWithHistory((prev) =>
       prev.map((b) => (b.id === blockId ? { ...b, styles: { ...DEFAULT_PARAGRAPH_STYLES } } : b)),
     )
     toast.info('Formatação de texto redefinida para o padrão.')
@@ -610,7 +693,7 @@ export default function CentralPostAdvancedEditor() {
     const idx = blocks.findIndex((b) => b.id === blockId)
     const next = [...blocks]
     next.splice(idx + 1, 0, duplicated)
-    setBlocks(next)
+    updateBlocksWithHistory(next)
     setSelectedBlockId(duplicated.id)
     toast.success('Bloco duplicado!')
   }
@@ -623,8 +706,43 @@ export default function CentralPostAdvancedEditor() {
     }
   }
 
+  const handleMoveUpBlock = (blockId: string) => {
+    updateBlocksWithHistory((prev) => {
+      const idx = prev.findIndex((b) => b.id === blockId)
+      if (idx <= 0) return prev
+      const next = [...prev]
+      const [item] = next.splice(idx, 1)
+      next.splice(idx - 1, 0, item)
+      return next
+    })
+    toast.success('Bloco movido para cima!')
+  }
+
+  const handleMoveDownBlock = (blockId: string) => {
+    updateBlocksWithHistory((prev) => {
+      const idx = prev.findIndex((b) => b.id === blockId)
+      if (idx < 0 || idx >= prev.length - 1) return prev
+      const next = [...prev]
+      const [item] = next.splice(idx, 1)
+      next.splice(idx + 1, 0, item)
+      return next
+    })
+    toast.success('Bloco movido para baixo!')
+  }
+
+  const handleToggleBlockEnabled = (blockId: string) => {
+    updateBlocksWithHistory((prev) =>
+      prev.map((b) => {
+        if (b.id !== blockId) return b
+        const willBeEnabled = b.enabled === false ? true : false
+        toast.info(willBeEnabled ? 'Bloco reativado no corpo.' : 'Bloco desabilitado/oculto.')
+        return { ...b, enabled: willBeEnabled }
+      }),
+    )
+  }
+
   const handleDeleteBlock = (blockId: string) => {
-    setBlocks((prev) => prev.filter((b) => b.id !== blockId))
+    updateBlocksWithHistory((prev) => prev.filter((b) => b.id !== blockId))
     if (selectedBlockId === blockId) {
       setSelectedBlockId(null)
     }
@@ -671,12 +789,20 @@ export default function CentralPostAdvancedEditor() {
         padding_mode: completeStyles.paddingMode,
         border_radius_px: completeStyles.borderRadius,
         border_width_px: completeStyles.borderWidth,
+        content_blocks: blocks,
+        visual_styles: completeStyles,
         advanced_styles: completeStyles,
       }
 
       const saved = await saveCentralPost(toSave)
       setPost(saved)
-      if (saved.advanced_styles?.blocks) {
+      if (
+        saved.content_blocks &&
+        Array.isArray(saved.content_blocks) &&
+        saved.content_blocks.length > 0
+      ) {
+        setBlocks(saved.content_blocks)
+      } else if (saved.advanced_styles?.blocks) {
         setBlocks(saved.advanced_styles.blocks)
       }
       toast.success(
@@ -805,7 +931,7 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 34,
         margin_px: 32,
       }))
-      setBlocks(aulaVivoBlocks)
+      updateBlocksWithHistory(aulaVivoBlocks)
       setSelectedBlockId(aulaVivoBlocks[0].id)
       setModelsDialogOpen(false)
       toast.success('Modelo "Convite para Aula ao Vivo" aplicado com sucesso! 🔴')
@@ -875,7 +1001,7 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 32,
         margin_px: 28,
       }))
-      setBlocks(workshopBlocks)
+      updateBlocksWithHistory(workshopBlocks)
       setSelectedBlockId(workshopBlocks[0].id)
       setModelsDialogOpen(false)
       toast.success('Modelo "Workshop Especial" aplicado! 🛠️')
@@ -946,7 +1072,7 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 32,
         margin_px: 28,
       }))
-      setBlocks(encontroBlocks)
+      updateBlocksWithHistory(encontroBlocks)
       setSelectedBlockId(encontroBlocks[0].id)
       setModelsDialogOpen(false)
       toast.success('Modelo "Encontro da Comunidade" aplicado! 🤝')
@@ -1025,10 +1151,10 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 32,
         margin_px: 28,
       }))
-      setBlocks(liveBlocks)
+      updateBlocksWithHistory(liveBlocks)
       setSelectedBlockId(liveBlocks[0].id)
       setModelsDialogOpen(false)
-      toast.success('Modelo "Live Semanal" aplicado! 🎙️')
+      toast.success('Modelo "Live Semanal com a Donna" aplicado! 📺')
       return
     } else if (modelType === 'evento_avaliacao_semana') {
       const avaliacaoBlocks: CentralBlock[] = [
@@ -1096,10 +1222,10 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 34,
         margin_px: 30,
       }))
-      setBlocks(avaliacaoBlocks)
+      updateBlocksWithHistory(avaliacaoBlocks)
       setSelectedBlockId(avaliacaoBlocks[0].id)
       setModelsDialogOpen(false)
-      toast.success('Modelo "Avaliação da Semana" aplicado! 🎯')
+      toast.success('Modelo "Avaliação da Semana" aplicado! 📝')
       return
     } else if (modelType === 'evento_formatura_certificacao') {
       const formaturaCertBlocks: CentralBlock[] = [
@@ -1167,7 +1293,7 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 36,
         margin_px: 30,
       }))
-      setBlocks(formaturaCertBlocks)
+      updateBlocksWithHistory(formaturaCertBlocks)
       setSelectedBlockId(formaturaCertBlocks[0].id)
       setModelsDialogOpen(false)
       toast.success('Modelo "Formatura e Certificação" aplicado! 🎓')
@@ -1242,10 +1368,10 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 34,
         margin_px: 32,
       }))
-      setBlocks(aulaAbertaBlocks)
+      updateBlocksWithHistory(aulaAbertaBlocks)
       setSelectedBlockId(aulaAbertaBlocks[0].id)
       setModelsDialogOpen(false)
-      toast.success('Modelo "Convite para Aula Aberta" aplicado com sucesso! 🎓')
+      toast.success('Modelo "Convite para Aula Aberta" aplicado! 🎉')
       return
     } else if (modelType === 'webinar_ao_vivo') {
       const webinarBlocks: CentralBlock[] = [
@@ -1314,7 +1440,7 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 32,
         margin_px: 28,
       }))
-      setBlocks(webinarBlocks)
+      updateBlocksWithHistory(webinarBlocks)
       setSelectedBlockId(webinarBlocks[0].id)
       setModelsDialogOpen(false)
       toast.success('Modelo "Webinar ao Vivo" aplicado! 🎙️')
@@ -1386,10 +1512,10 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 36,
         margin_px: 30,
       }))
-      setBlocks(formaturaBlocks)
+      updateBlocksWithHistory(formaturaBlocks)
       setSelectedBlockId(formaturaBlocks[0].id)
       setModelsDialogOpen(false)
-      toast.success('Modelo "Formatura de Turma" aplicado! 🏆')
+      toast.success('Modelo "Formatura de Turma" aplicado! 🎓')
       return
     } else if (modelType === 'meetup_comunidade') {
       const meetupBlocks: CentralBlock[] = [
@@ -1441,10 +1567,10 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 32,
         margin_px: 28,
       }))
-      setBlocks(meetupBlocks)
+      updateBlocksWithHistory(meetupBlocks)
       setSelectedBlockId(meetupBlocks[0].id)
       setModelsDialogOpen(false)
-      toast.success('Modelo "Meetup da Comunidade" aplicado! 🤝')
+      toast.success('Modelo "Meetup da Comunidade" aplicado! ☕')
       return
     } else if (modelType === 'lancamento_evento_presencial') {
       const presencialBlocks: CentralBlock[] = [
@@ -1505,10 +1631,10 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 34,
         margin_px: 30,
       }))
-      setBlocks(presencialBlocks)
+      updateBlocksWithHistory(presencialBlocks)
       setSelectedBlockId(presencialBlocks[0].id)
       setModelsDialogOpen(false)
-      toast.success('Modelo "Lançamento de Evento Presencial" aplicado! 🏢')
+      toast.success('Modelo "Lançamento Presencial" aplicado! 📍')
       return
     } else if (modelType === 'resultado_sorteio') {
       const sorteioBlocks: CentralBlock[] = [
@@ -1567,7 +1693,7 @@ export default function CentralPostAdvancedEditor() {
         padding_px: 34,
         margin_px: 30,
       }))
-      setBlocks(sorteioBlocks)
+      updateBlocksWithHistory(sorteioBlocks)
       setSelectedBlockId(sorteioBlocks[0].id)
       setModelsDialogOpen(false)
       toast.success('Modelo "Resultado de Sorteio" aplicado! 🎁')
@@ -2488,7 +2614,7 @@ export default function CentralPostAdvancedEditor() {
       border_radius_px: DEFAULT_POST_STYLES.borderRadius,
       border_width_px: DEFAULT_POST_STYLES.borderWidth,
     }))
-    setBlocks([emptyBlock])
+    updateBlocksWithHistory([emptyBlock])
     setSelectedBlockId(emptyBlock.id)
     setClearDialogOpen(false)
     toast.info('Canvas limpo com sucesso.')
@@ -2591,7 +2717,7 @@ export default function CentralPostAdvancedEditor() {
       }
     })
 
-    setBlocks((prev) => [...prev, ...importedBlocks])
+    updateBlocksWithHistory((prev) => [...prev, ...importedBlocks])
     setCsvDialogOpen(false)
     toast.success(`${csvRows.length} registro(s) do CSV importados para o post!`)
   }
@@ -2654,7 +2780,7 @@ export default function CentralPostAdvancedEditor() {
       meta: { url: 'https://mudarcurso.com.br/catalogo' },
       styles: { ...paragraphStyles },
     }
-    setBlocks((prev) => [...prev, newBlock])
+    updateBlocksWithHistory((prev) => [...prev, newBlock])
     setSelectedBlockId(newBlock.id)
     setCtaModalOpen(false)
     toast.success('Botão de CTA adicionado ao post!')
@@ -2729,18 +2855,28 @@ export default function CentralPostAdvancedEditor() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
-              title="Desfazer"
-              onClick={() => toast.info('Desfazer última alteração')}
+              className={`h-8 w-8 rounded-lg ${
+                historyIndex > 0
+                  ? 'text-muted-foreground hover:text-foreground'
+                  : 'text-muted-foreground/40 cursor-not-allowed'
+              }`}
+              title="Desfazer (Ctrl+Z)"
+              onClick={handleUndo}
+              disabled={historyIndex <= 0}
             >
               <Undo2 className="h-3.5 w-3.5" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
-              title="Refazer"
-              onClick={() => toast.info('Refazer alteração')}
+              className={`h-8 w-8 rounded-lg ${
+                historyIndex < history.length - 1
+                  ? 'text-muted-foreground hover:text-foreground'
+                  : 'text-muted-foreground/40 cursor-not-allowed'
+              }`}
+              title="Refazer (Ctrl+Shift+Z)"
+              onClick={handleRedo}
+              disabled={historyIndex >= history.length - 1}
             >
               <Redo2 className="h-3.5 w-3.5" />
             </Button>
@@ -2850,6 +2986,18 @@ export default function CentralPostAdvancedEditor() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {/* Botão Importar Texto / HTML em Blocos Estruturados */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setImportModalOpen(true)}
+            className="h-8 rounded-xl text-xs font-bold gap-1.5 border-violet-200 dark:border-violet-900 bg-violet-50/50 dark:bg-violet-950/30 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/40"
+            title="Importar texto livre ou HTML e converter em blocos editáveis"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+            <span>Importar</span>
+          </Button>
 
           {/* Botão Modelos Prontos (Frente 3) */}
           <Button
@@ -3182,7 +3330,7 @@ export default function CentralPostAdvancedEditor() {
                             isSelected={isSelected}
                             inheritedStyles={paragraphStyles}
                             onUpdateBlock={(patch) => {
-                              setBlocks((prev) =>
+                              updateBlocksWithHistory((prev) =>
                                 prev.map((item) =>
                                   item.id === b.id ? { ...item, ...patch } : item,
                                 ),
@@ -3209,6 +3357,9 @@ export default function CentralPostAdvancedEditor() {
                               onDuplicate={handleDuplicateBlock}
                               onCopyToClipboard={handleCopyToClipboard}
                               onDelete={handleDeleteBlock}
+                              onMoveUp={handleMoveUpBlock}
+                              onMoveDown={handleMoveDownBlock}
+                              onToggleEnabled={handleToggleBlockEnabled}
                               onClose={() => setContextMenuBlockId(null)}
                             />
                           </div>
@@ -3793,6 +3944,24 @@ export default function CentralPostAdvancedEditor() {
         }))}
         lessonTitle={post.title || 'Módulo 1: Conhecendo o Windows 11'}
         courseTitle="domine-informatica"
+      />
+
+      {/* Modal de Importação de Texto Livre / HTML em Blocos Estruturados */}
+      <CentralPostImportModal
+        open={importModalOpen}
+        onOpenChange={setImportModalOpen}
+        onImportBlocks={(importedBlocks, mode) => {
+          if (!importedBlocks || importedBlocks.length === 0) return
+          if (mode === 'replace') {
+            updateBlocksWithHistory(importedBlocks)
+            setSelectedBlockId(importedBlocks[0]?.id || null)
+          } else {
+            // append
+            updateBlocksWithHistory((prev) => [...prev, ...importedBlocks])
+            setSelectedBlockId(importedBlocks[0]?.id || null)
+          }
+          setStyleTab('paragraph')
+        }}
       />
 
       {/* ========================================================= */}

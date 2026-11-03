@@ -100,6 +100,8 @@ export interface CentralPost {
   padding_mode: 'all' | 'vertical' | 'horizontal'
   border_radius_px: number
   border_width_px: number
+  content_blocks?: CentralBlock[]
+  visual_styles?: any
   advanced_styles: CentralPostStyles & {
     blocks?: CentralBlock[]
     meta_title?: string
@@ -614,6 +616,14 @@ function mapRecordToPost(rec: any): CentralPost {
       ? rec.advanced_styles
       : {}
 
+  // Blocos salvos: priorizar rec.content_blocks, depois rawAdv.blocks
+  const parsedBlocks =
+    Array.isArray(rec.content_blocks) && rec.content_blocks.length > 0
+      ? rec.content_blocks
+      : Array.isArray(rawAdv.blocks) && rawAdv.blocks.length > 0
+        ? rawAdv.blocks
+        : undefined
+
   const styles: CentralPostStyles & { blocks?: CentralBlock[] } = {
     ...DEFAULT_POST_STYLES,
     paragraphStyles: {
@@ -621,7 +631,7 @@ function mapRecordToPost(rec: any): CentralPost {
       ...(rawAdv.paragraphStyles || {}),
     },
     blockStyles: rawAdv.blockStyles || {},
-    blocks: Array.isArray(rawAdv.blocks) ? rawAdv.blocks : undefined,
+    blocks: parsedBlocks,
     ...rawAdv,
     canvasBg: rec.canvas_bg_color || rawAdv.canvasBg || DEFAULT_POST_STYLES.canvasBg,
     postBg: rec.post_bg_color || rawAdv.postBg || DEFAULT_POST_STYLES.postBg,
