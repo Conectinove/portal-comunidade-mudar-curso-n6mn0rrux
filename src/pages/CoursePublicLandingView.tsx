@@ -26,11 +26,16 @@ import {
   Share2,
   AlertCircle,
   Lock,
+  FlaskConical,
+  MessageSquare,
+  Star,
+  Copy,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { toast } from '@/hooks/use-toast'
 import type {
   CourseRecord,
@@ -45,6 +50,10 @@ import {
   submitPollVote,
 } from '@/services/community'
 import pb from '@/lib/pocketbase/client'
+import { CourseLabView } from '@/components/courses/CourseLabView'
+import { CourseTemplatesView } from '@/components/courses/CourseTemplatesView'
+import { CourseForumView } from '@/components/courses/CourseForumView'
+import { CourseReviewsSection } from '@/components/courses/CourseReviewsSection'
 
 export const CoursePublicLandingView: React.FC = () => {
   const { slug: routeSlug } = useParams<{ slug?: string }>()
@@ -54,6 +63,7 @@ export const CoursePublicLandingView: React.FC = () => {
   const [course, setCourse] = useState<CourseRecord | null>(null)
   const [customization, setCustomization] = useState<CourseCustomizationRecord | null>(null)
   const [lessons, setLessons] = useState<ClassroomLessonRecord[]>([])
+  const [activeMainTab, setActiveMainTab] = useState<'conteudo' | 'lab'>('lab')
 
   // Formulário de Inscrição State
   const [formData, setFormData] = useState<Record<string, string>>({

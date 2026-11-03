@@ -1336,7 +1336,9 @@ export interface CourseRecord {
   reels_script?: string
   reels_roteiro?: string
   card_text?: string
+  texto_card?: string
   short_message?: string
+  mensagem_curta?: string
   bio_profissional?: string
   initial_products?: string
   weekly_rhythm?: string

@@ -369,7 +369,7 @@ export function ModalEditarMatriculaAvancada({
                   <SelectContent>
                     {classes.map((cl) => (
                       <SelectItem key={cl.id} value={cl.id}>
-                        {cl.title || cl.name || `Turma ${cl.id.slice(0, 6)}`}
+                        {cl.name || `Turma ${cl.id.slice(0, 6)}`}
                       </SelectItem>
                     ))}
                   </SelectContent>
