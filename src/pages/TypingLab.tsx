@@ -44,6 +44,8 @@ import {
   Columns2,
   Square,
   ChevronUp,
+  Share2,
+  ArrowLeft,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -97,6 +99,8 @@ import { evaluateTypingChallenges } from '@/services/challengesService'
 import { LabMechanicsHud } from '@/components/typing/LabMechanicsHud'
 import { LabSidebar } from '@/components/typing/LabSidebar'
 import { useLabMechanics } from '@/hooks/useLabMechanics'
+import { LabQuickStartBlock } from '@/components/typing/LabQuickStartBlock'
+import { useLabQuickStart } from '@/hooks/useLabQuickStart'
 
 // Teclado virtual ABNT2 com destaque das teclas
 interface KeyDef {
@@ -443,8 +447,9 @@ export default function TypingLabPage() {
   const [lastSavedRecord, setLastSavedRecord] = useState<TypingSessionRecord | null>(null)
   const [isRetryingSync, setIsRetryingSync] = useState<boolean>(false)
   const [activeTab, setActiveTab] = useState<
-    'praticar' | 'curso' | 'boas_praticas' | 'corrida' | 'progresso' | 'teclado'
+    'praticar' | 'curso' | 'boas_praticas' | 'corrida' | 'progresso' | 'teclado' | 'inicio_rapido'
   >('praticar')
+  const quickStart = useLabQuickStart()
 
   // Gamificação Local e Persistida
   const [userXp, setUserXp] = useState<number>(() => {
@@ -1829,6 +1834,49 @@ export default function TypingLabPage() {
             )}
           </button>
 
+          {/* Botão Certificados */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/certificados')}
+            className="rounded-xl h-8 text-xs font-bold gap-1.5 border-neutral-200"
+            title="Ver e emitir certificados"
+          >
+            <Award className="w-3.5 h-3.5 text-amber-500" />
+            <span className="hidden md:inline">Certificados</span>
+          </Button>
+
+          {/* Botão Compartilhar */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                navigator.clipboard.writeText(window.location.href)
+                toast.success('Link do Lab de Digitação copiado!')
+              }
+            }}
+            className="rounded-xl h-8 text-xs font-bold gap-1.5 border-neutral-200"
+            title="Compartilhar link do Lab"
+          >
+            <Share2 className="w-3.5 h-3.5 text-neutral-500" />
+            <span className="hidden md:inline">Compartilhar</span>
+          </Button>
+
+          {/* Botão Plano IA */}
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setShowAdvancedEditorModal(true)}
+            className="rounded-xl h-8 text-xs font-extrabold gap-1.5 bg-gradient-to-r from-violet-600 to-pink-500 hover:from-violet-700 hover:to-pink-600 text-white shadow-xs"
+            title="Gerar planos e materiais com IA no Editor Avançado"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Plano IA</span>
+          </Button>
+
           {/* Link Portal */}
           <Link
             to="/comunidade/sala-de-aula"
@@ -1855,6 +1903,38 @@ export default function TypingLabPage() {
 
         {/* 2. ÁREA CENTRAL */}
         <main className="flex-1 p-4 md:p-6 lg:p-8 flex flex-col space-y-6 overflow-y-auto">
+          {/* Aba Início Rápido quando selecionada */}
+          {activeTab === 'inicio_rapido' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setActiveTab('praticar')}
+                  className="text-xs font-bold gap-1.5 text-violet-600 hover:text-violet-700"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Voltar à Prática Livre</span>
+                </Button>
+                <Badge className="bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                  Início Rápido Ativo
+                </Badge>
+              </div>
+              <LabQuickStartBlock
+                completedLessons={quickStart.completedLessons}
+                assessmentPassed={quickStart.assessmentPassed}
+                loading={quickStart.loading}
+                syncState={quickStart.syncState}
+                onToggleLesson={quickStart.toggleLesson}
+                onSubmitAssessment={quickStart.submitAssessment}
+                onResetAssessment={quickStart.resetAssessment}
+                attemptNumber={quickStart.attemptNumber}
+                lastScore={quickStart.lastScore}
+              />
+            </div>
+          )}
+
           {/* HERO / CABEÇALHO PADRÃO ADMIN MASTER */}
           <div className="rounded-[20px] border border-violet-100 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 sm:p-7 shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

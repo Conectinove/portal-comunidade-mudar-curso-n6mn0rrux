@@ -23,6 +23,7 @@ import {
   Compass,
 } from 'lucide-react'
 import { Award } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { QUICK_START_LESSONS } from '@/components/typing/labQuickStartContent'
 import { listQuickStartProgress } from '@/services/labQuickStartProgress'
 import pb from '@/lib/pocketbase/client'
@@ -127,6 +128,7 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
       id: 'inicio-rapido',
       label: `Início Rápido`,
       icon: Compass,
+      tabKey: 'inicio_rapido',
       href: '/typing-lab/inicio-rapido',
       badge: `${quickStartDone}/${totalQuickStartLessons}`,
     },
